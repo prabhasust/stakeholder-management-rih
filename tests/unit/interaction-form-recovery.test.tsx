@@ -133,6 +133,64 @@ describe("Reload after a save conflict (finding 3, FR-017)", () => {
     expect(document.activeElement).toBe(notice);
   });
 
+  /** Opens `held`, makes the user's `change`, meets a conflict and reloads onto `theirs`; returns what the form says. */
+  async function noticeAfterReload(held: InteractionView, theirs: Partial<InteractionView>, change: () => void) {
+    const setup = clients();
+    setup.interaction.getInteraction.mockResolvedValue(held);
+    await openEdit(setup);
+    await screen.findByLabelText("Gas transition");
+    setup.interaction.getInteraction.mockResolvedValue({ ...held, ...theirs, version: "W/\"8\"" });
+    setup.interaction.sendWrite.mockRejectedValueOnce(new RecordsProblem("conflict"));
+    change();
+    press("Save");
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(screen.getByTestId("changed-meanwhile").textContent).not.toBe(""));
+    return screen.getByTestId("changed-meanwhile").textContent;
+  }
+
+  it("fr_017 a source the user changed is said to replace the one held now, even when theirs looks the same", async () => {
+    // They swapped one email for another: the view gives only the type, so the two cannot be told apart.
+    const held = { ...VIEW, source: { sourceType: "email" } as InteractionView["source"] };
+    const said = await noticeAfterReload(held, {}, () => type(/^Email link or id/, "abc123"));
+    expect(said).toContain("You changed Source. Saving replaces the source this interaction holds now.");
+  });
+
+  it("fr_017 when both changed the people, theirs are named with their roles", async () => {
+    const bo = { ...VIEW.people[0], id: OTHER_ID, displayName: "Bo Other", links: [{ linkId: "5eed0005-0000-4000-8000-000000000002", roleId: ROLE_ID }] };
+    const said = await noticeAfterReload(VIEW, { people: [...VIEW.people, bo] }, () => press("Remove Alex Example"));
+    expect(said).toContain("You both changed People. Theirs is “Alex Example (Policy setter), Bo Other (Policy setter)”. Saving puts yours in its place.");
+  });
+
+  it("fr_017 when both changed the topics, theirs are named", async () => {
+    const topics = [{ id: "5eed0006-0000-4000-8000-000000000002", name: "Water pricing", retired: false }];
+    const said = await noticeAfterReload(VIEW, { topics }, () => fireEvent.click(box(/^Gas transition/)));
+    expect(said).toContain("You both changed Topics. Theirs is “Water pricing”. Saving puts yours in its place.");
+  });
+
+  it("fr_017 a change the hub could not confirm offers Reload, and saving then goes on the new version", async () => {
+    const setup = clients();
+    await openEdit(setup);
+    setup.interaction.getInteraction.mockResolvedValue(THEIRS);
+    setup.interaction.sendWrite.mockRejectedValueOnce(new RecordsProblem("outcome_unknown"));
+    type(/^Decisions/, "My decision");
+    press("Save");
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    await screen.findByDisplayValue("Their summary");
+    press("Save");
+    await waitFor(() => expect(setup.interaction.sendWrite).toHaveBeenCalledTimes(2));
+    expect(sentBody(setup, 1).ifMatch).toBe(THEIRS.version);
+  });
+
+  it("fr_017 a new interaction the hub could not confirm offers no Reload", async () => {
+    const setup = clients();
+    refuseWith(setup, new RecordsProblem("outcome_unknown"));
+    renderForm(setup);
+    await fillNewForm();
+    press("Save");
+    await screen.findByTestId("save-problem");
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  });
+
   it("fr_017 saving again sends only the user's own changes, on the new version", async () => {
     const setup = clients();
     await conflictThenReload(setup);

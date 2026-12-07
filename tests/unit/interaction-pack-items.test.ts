@@ -229,8 +229,10 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   // Another role: users who hold neither removing role, and no restore of theirs succeeds.
   "restore-by-other-role": () => {
     const entries = keyEntriesOf("restore-by-other-role");
-    return entries.length > 0 && entries.every((entry) => !rolesOf(entry).includes("se_lead") && !rolesOf(entry).includes("data_steward")
-      && entry.removals!.filter((step) => step.action === "restore").every((step) => step.outcome.expect !== "ok"));
+    const restores = entries.flatMap((entry) => entry.removals!.filter((step) => step.action === "restore"));
+    // At least one restore must be there, or "none succeeds" would be true of nothing.
+    return restores.length > 0 && restores.every((step) => step.outcome.expect !== "ok")
+      && entries.every((entry) => !rolesOf(entry).includes("se_lead") && !rolesOf(entry).includes("data_steward"));
   },
   "own-draft-removal": () => interactionRows().some((row) => isDraft(row) && userOf(ownerOf(row))?.roles.includes("se_lead")) && interactionRows().some((row) => isDraft(row) && userOf(ownerOf(row))?.roles.includes("data_steward")),
   "other-users-draft-removal": () => interactionRows().some((row) => isDraft(row) && !userOf(ownerOf(row))?.roles.includes("se_lead") && !userOf(ownerOf(row))?.roles.includes("data_steward")),
@@ -239,8 +241,9 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   "other-roles-refused": () => {
     const entries = keyEntriesOf("other-roles-refused");
     const others = ROLE_IDS.filter((role) => role !== "se_lead" && role !== "data_steward");
+    const steps = entries.flatMap((entry) => entry.removals ?? []);
     return others.every((role) => entries.some((entry) => rolesOf(entry).includes(role)))
-      && entries.flatMap((entry) => entry.removals ?? []).every((step) => step.outcome.expect === "not_allowed" || step.outcome.expect === "not_found");
+      && steps.length > 0 && steps.every((step) => step.outcome.expect === "not_allowed" || step.outcome.expect === "not_found");
   },
 };
 

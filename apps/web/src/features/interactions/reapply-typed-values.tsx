@@ -7,8 +7,8 @@
 // meanwhile, and which of those saving would now replace.
 import { formatDate, formatTime } from "../../shared/format/date-time";
 import type { InteractionView } from "./interaction-client";
-import { idsText, peopleText, TEXT_FIELDS, TEXT_LABELS, type Values } from "./interaction-form-values";
-import { RELOAD_WORDS } from "./interaction-messages";
+import { heldTopicsOf, idsText, peopleText, TEXT_FIELDS, TEXT_LABELS, type Values } from "./interaction-form-values";
+import { FORM_WORDS, RELOAD_WORDS } from "./interaction-messages";
 
 interface FormPart {
   label: string;
@@ -16,8 +16,21 @@ interface FormPart {
   textOf: (values: Values) => string;
   /** `into` with this part taken from `from`. */
   copy: (from: Values, into: Values) => Values;
-  /** Their value in words, for the parts that are short enough to quote. */
+  /**
+   * Their value in words. Left out for the source only: the view gives just its type, so another email or document of
+   * the same type cannot be told from the one the form was opened with.
+   */
   theirWords?: (view: InteractionView) => string;
+}
+
+/** Their people, each with their roles, so a change of role alone can be seen. */
+function peopleWords(view: InteractionView): string {
+  const withRole = view.people.map((person) => {
+    const roles = person.roles.flatMap((role) => (role === null ? [] : [role.name]));
+    return roles.length === 0 ? person.displayName : `${person.displayName} (${roles.join(" and ")})`;
+  });
+  const withoutRole = (view.peopleWithoutRole ?? []).map((person) => `${person.displayName} (${FORM_WORDS.noRoleYet.toLowerCase()})`);
+  return [...withRole, ...withoutRole].join(", ");
 }
 
 const PARTS: readonly FormPart[] = [
@@ -38,8 +51,11 @@ const PARTS: readonly FormPart[] = [
     copy: (from, into) => ({ ...into, texts: { ...into.texts, [name]: from.texts[name] } }),
     theirWords: (view) => view.fields[name] ?? "",
   })),
-  { label: "People", textOf: (values) => peopleText(values.rows), copy: (from, into) => ({ ...into, rows: from.rows }) },
-  { label: "Topics", textOf: (values) => idsText(values.topics), copy: (from, into) => ({ ...into, topics: from.topics }) },
+  { label: "People", textOf: (values) => peopleText(values.rows), copy: (from, into) => ({ ...into, rows: from.rows }), theirWords: peopleWords },
+  {
+    label: "Topics", textOf: (values) => idsText(values.topics), copy: (from, into) => ({ ...into, topics: from.topics }),
+    theirWords: (view) => heldTopicsOf(view).map((topic) => topic.name).join(", "),
+  },
   { label: "Source", textOf: (values) => JSON.stringify(values.source), copy: (from, into) => ({ ...into, source: from.source }) },
 ];
 
@@ -55,13 +71,23 @@ export function reapplyTypedValues({ before, typed, latest, view }: { before: Va
   let values = latest;
   const changedByThem: string[] = [];
   const replacedBySaving: string[] = [];
+  let sourceMayHaveChanged = false;
   for (const part of PARTS) {
     const changedByUser = part.textOf(typed) !== part.textOf(before);
-    if (changedByUser) values = part.copy(typed, values);
-    if (part.textOf(latest) === part.textOf(before)) continue;
-    changedByThem.push(part.label);
-    if (changedByUser && part.textOf(latest) !== part.textOf(typed)) replacedBySaving.push(RELOAD_WORDS.bothChanged(part.label, part.theirWords?.(view)));
+    const changedHere = part.textOf(latest) !== part.textOf(before);
+    if (changedHere) changedByThem.push(part.label);
+    if (!changedByUser) continue;
+    values = part.copy(typed, values);
+    if (part.theirWords === undefined) {
+      // Theirs may differ without it showing, so the user is always told that saving replaces what is held.
+      sourceMayHaveChanged = true;
+      replacedBySaving.push(RELOAD_WORDS.sourceReplaced);
+    } else if (changedHere && part.textOf(latest) !== part.textOf(typed)) {
+      replacedBySaving.push(RELOAD_WORDS.bothChanged(part.label, part.theirWords(view)));
+    }
   }
-  const summary = changedByThem.length === 0 ? RELOAD_WORDS.nothingHere : RELOAD_WORDS.changed(changedByThem);
-  return { values, lines: [summary, ...replacedBySaving, RELOAD_WORDS.kept] };
+  // "Nothing was changed by them" is not said when a changed source could not be seen.
+  const nothingSeen = sourceMayHaveChanged ? [] : [RELOAD_WORDS.nothingHere];
+  const summary = changedByThem.length === 0 ? nothingSeen : [RELOAD_WORDS.changed(changedByThem)];
+  return { values, lines: [...summary, ...replacedBySaving, RELOAD_WORDS.kept] };
 }

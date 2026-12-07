@@ -3,6 +3,7 @@
 // the earlier and new value of every field that changed, for the interaction and for its links.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AuditedChangeHistoryEntry } from "../../connectors/record-store/mapping";
+import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
   activeRole, creators, externalPersonOf, internalPersonOf, interactionWrites, newInteractionBody, storedLinksOf,
@@ -93,6 +94,35 @@ describe("TS-37 an interaction's create and changes are in the change history", 
     expectWhoAndWhen(kept, user);
     expect(valuesByField(kept).linkDate).toEqual([String(internalLink.linkDate), occurredAt.slice(0, 10)]);
   }, 60_000);
+
+  it("fr_019 a change of source keeps the earlier and new source, when one is replaced and when it is taken away", async () => {
+    // A creator who may open at least two documents, so one source can replace another.
+    let user = "";
+    let links: string[] = [];
+    for (const candidate of creators()) {
+      const listed = await callBackend(system, await system.tokenFor(candidate), "GET", "/api/v1/interactions/source-documents");
+      const found = ((listed.body.documents ?? []) as Array<{ sourceLink: string }>).map((document) => document.sourceLink);
+      if (found.length >= 2) { user = candidate; links = found.slice(0, 2); break; }
+    }
+    expect(links, "a creator who may open two documents").toHaveLength(2);
+    const token = await system.tokenFor(user);
+    const [first, second] = links;
+    const created = await interactionWrites.create(system, token, newInteractionBody(user, { source: { sourceType: "document", reference: first } }));
+    expect(created.status, created.text).toBe(201);
+    const id = String(created.body.id);
+
+    const replaced = await interactionWrites.update(system, token, id, { source: { sourceType: "document", reference: second } }, { version: String(created.body.version) });
+    expect(replaced.status, replaced.text).toBe(200);
+    const afterReplace = await auditedHistoryOf(system, "interaction", id);
+    expectWhoAndWhen(afterReplace, user);
+    expect(valuesByField(afterReplace).sourceLink).toEqual([first, second]);
+
+    const removed = await interactionWrites.update(system, token, id, { source: null }, { version: String(replaced.body.version) });
+    expect(removed.status, removed.text).toBe(200);
+    const afterRemove = valuesByField((await auditedHistoryOf(system, "interaction", id)).slice(-1));
+    expect(afterRemove.sourceLink).toEqual([second, null]);
+    expect(afterRemove.sourceType).toEqual(["document", null]);
+  }, 90_000);
 
   it("fr_019 a confirmation keeps the status before and after", async () => {
     const user = creators()[0];

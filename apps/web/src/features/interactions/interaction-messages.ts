@@ -86,12 +86,11 @@ export function knownRefusalOf(detail: string | undefined): string | undefined {
 export const RELOAD_WORDS = {
   changed: (labels: readonly string[]) => `Changed while you were typing: ${labels.join(", ")}.`,
   nothingHere: "Nothing on this form was changed by them.",
-  /** `theirs` is their value; left out for the people, topics and source, which are not quoted. */
-  bothChanged: (label: string, theirs: string | undefined) => {
-    if (theirs === undefined) return `You both changed ${label}. Saving puts yours in place of theirs.`;
+  bothChanged: (label: string, theirs: string) => {
     const value = theirs === "" ? "empty" : `“${theirs}”`;
     return `You both changed ${label}. Theirs is ${value}. Saving puts yours in its place.`;
   },
+  sourceReplaced: "You changed Source. Saving replaces the source this interaction holds now.",
   kept: "What you typed is still here. Check it, then save.",
 } as const;
 
@@ -177,7 +176,8 @@ export function interactionSaveMessage(problem: InteractionProblem): ProblemMess
     case "bad_request": return { lines: [FORM_WORDS.requestRefused] };
     case "not_allowed": return { lines: [FORM_WORDS.notAllowed] };
     case "conflict": return { lines: [FORM_WORDS.conflict], action: "reload" };
-    case "outcome_unknown": return { lines: [FORM_WORDS.couldNotConfirm] };
+    // Reload is how the edit form checks: without it a change someone else moved past could never be saved (FR-017).
+    case "outcome_unknown": return { lines: [FORM_WORDS.couldNotConfirm], action: "reload" };
     case "log_unavailable": return { lines: [FORM_WORDS.logUnavailable] };
     case "unavailable": case "incomplete_settings": return { lines: [FORM_WORDS.couldNotSave] };
     default: return problemMessage(problem.kind, "save");

@@ -402,9 +402,13 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
-  /** F-016 CR-F016-09: the bound function that says whether a link of the interaction is hidden from the caller. */
+  /**
+   * F-016 CR-F016-09: the bound function that says whether a link of the interaction is hidden from the caller.
+   * Outside simulated mode: `unavailable`, no call, so a confirm and a date change are refused there. The real store
+   * would need an elevated read, which the architect and security lead have not accepted (OI-F016-21).
+   */
   public async hasHiddenLinks(context: CallContext, id: string): Promise<ConnectorResult<{ hidden: boolean }>> {
-    return this.run("hasHiddenLinks", context, async () => {
+    return this.runSimulatedOnly("hasHiddenLinks", context, async () => {
       if (!isRecordId(id)) refuse("id");
       const reply = await this.call(context, {
         method: "GET", path: `${DATA_API_PATH}/${entitySetOf("interaction")}(${id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`,
@@ -658,7 +662,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
-  /** A user operation that F-014 allows in simulated mode only (OI-F014-01). */
+  /** A user operation allowed in simulated mode only, while its real form is not decided (OI-F014-01, OI-F016-21). */
   private async runSimulatedOnly<T>(operation: string, context: CallContext, work: () => Promise<T>): Promise<ConnectorResult<T>> {
     const refusal = context.identity.kind !== "signed-in" ? makeFailure("forbidden")
       : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;

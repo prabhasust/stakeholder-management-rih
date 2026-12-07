@@ -122,6 +122,29 @@ function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filt
 }
 
 /**
+ * "Show more" and "Try again" can go away when the page they asked for arrives, and the keyboard focus would then fall
+ * to the top of the document. It goes to the last entry instead, or to the block when there is none (WCAG 2.4.3).
+ */
+function useFocusKeptAfterMore(state: PagesState) {
+  const block = useRef<HTMLDivElement>(null);
+  const isWaiting = useRef(false);
+  useEffect(() => {
+    // A new subject or filter starts again: what was asked for no longer arrives.
+    if (state.firstPage !== "done") isWaiting.current = false;
+    if (!isWaiting.current || state.morePage !== "idle") return;
+    isWaiting.current = false;
+    // Focus is moved only when it was lost, never from something the user has gone to meanwhile.
+    if (document.activeElement !== document.body) return;
+    const entries = block.current?.querySelectorAll<HTMLElement>("[data-testid='timeline-entry']");
+    const target = entries?.[entries.length - 1] ?? block.current;
+    if (!target) return;
+    target.tabIndex = -1;
+    target.focus();
+  }, [state]);
+  return { block, noteMoreAsked: () => { isWaiting.current = true; } };
+}
+
+/**
  * The actions features have filled for this timeline and the user may use, each by its own name, or nothing when there
  * are none (FR-025). On an empty timeline the log-an-interaction action reads "Log one", beside the sentence; the others
  * keep their names.
@@ -254,6 +277,11 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
   const filterChoices = useFilterChoices(timelineClient, subject);
   const { choices } = filterChoices;
   const { state, loadFirstPage, loadNextPage } = useTimelinePages(timelineClient, subject, JSON.stringify(chosen));
+  const { block, noteMoreAsked } = useFocusKeptAfterMore(state);
+  const showMore = (cursor: string) => {
+    noteMoreAsked();
+    void loadNextPage(cursor);
+  };
   const clearAll = () => {
     setChosen({});
     onClearFilters?.();
@@ -296,7 +324,7 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
   const morePage = state.morePage;
 
   return (
-    <div data-testid="timeline">
+    <div data-testid="timeline" ref={block}>
       {controls}
       {filterChoices.failed && (
         <div role="alert">
@@ -325,11 +353,11 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
       {typeof morePage === "object" && state.nextCursor !== undefined && (
         <ErrorState
           message={failureShown(morePage.failed).message}
-          onTryAgain={failureShown(morePage.failed).canTryAgain ? () => void loadNextPage(state.nextCursor!) : undefined}
+          onTryAgain={failureShown(morePage.failed).canTryAgain ? () => showMore(state.nextCursor!) : undefined}
         />
       )}
       {state.nextCursor !== undefined && (
-        <ShowMoreButton isLoading={morePage === "loading"} onClick={() => void loadNextPage(state.nextCursor!)} />
+        <ShowMoreButton isLoading={morePage === "loading"} onClick={() => showMore(state.nextCursor!)} />
       )}
     </div>
   );

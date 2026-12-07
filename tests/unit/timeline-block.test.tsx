@@ -416,6 +416,31 @@ describe("paging, loading and errors (FR-004, FR-006, TB-W4)", () => {
     expect(document.activeElement).toBe(more);
   });
 
+  async function pressShowMore() {
+    const more = screen.getByRole("button", { name: "Show more" });
+    more.focus();
+    fireEvent.click(more);
+  }
+
+  it("nfr_002 when the last page takes 'Show more' away, focus moves to the last entry (WCAG 2.4.3)", async () => {
+    const { client } = clientOf({
+      first: pageOf([entryOf({ id: "c-1", subject: "First page" })], "cursor-2"),
+      "cursor-2": pageOf([entryOf({ id: "c-2", subject: "Second page" })]),
+    });
+    await showTimeline(client);
+    await pressShowMore();
+    await screen.findByRole("link", { name: "Second page" });
+    await waitFor(() => expect(document.activeElement).toBe(entryNamed("Second page")));
+  });
+
+  it("nfr_002 a last page that leaves nothing to show still keeps focus on the timeline", async () => {
+    const { client } = clientOf({ first: pageOf([], "cursor-2"), "cursor-2": pageOf([]) });
+    await showTimeline(client);
+    await pressShowMore();
+    await screen.findByText("No interactions yet.");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("timeline")));
+  });
+
   it("fr_008 says when an organisation's history covers only the first 300 people", async () => {
     const { client } = clientOf({ first: pageOf([entryOf({ id: "c-1", subject: "One" })], undefined, false) });
     await showTimeline(client);

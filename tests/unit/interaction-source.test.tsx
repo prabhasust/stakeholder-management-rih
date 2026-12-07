@@ -178,6 +178,22 @@ describe("source choice on the form (UI-02, FR-024)", () => {
     expect(screen.getByRole("status")).toBe(region);
   });
 
+  it("nfr_002 a refused pasted link is told beside the paste box, which takes the focus", async () => {
+    let focusTarget: HTMLElement | null = null;
+    render(
+      <InteractionSessionProvider client={{ listSourceDocuments: async () => ({ ...PAGE, complete: false }) } as unknown as InteractionClient}>
+        <SourceChooser
+          value={{ kind: "document", reference: "drive-network/sim-SRC-001" }} onChange={() => undefined} error="Refused."
+          controlRef={(element) => { if (element) focusTarget = element; }}
+        />
+      </InteractionSessionProvider>,
+    );
+    const pasteBox = await screen.findByLabelText("Or paste the document's link");
+    expect(focusTarget).toBe(pasteBox);
+    expect(pasteBox.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Document").getAttribute("aria-invalid")).toBeNull();
+  });
+
   it("fr_024 shows the refusal beside the field, and a kept source is said in words", () => {
     render(
       <InteractionSessionProvider client={{} as InteractionClient}>

@@ -5,6 +5,8 @@
 //   names and counts nobody, and nothing is changed.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { RecordStoreConnector } from "../../connectors/record-store/record-store-connector";
+import { DEFAULT_CONNECTOR_SETTINGS } from "../../connectors/record-store/settings";
 import { WebApiClient } from "../../connectors/record-store/web-api-client";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { decideAction } from "../../packages/access-model";
@@ -140,6 +142,40 @@ describe("FR-021 a confirm with a link the owner may not read", () => {
       expect(storedInteraction(system, id)!.status).toBe("draft");
     } finally {
       spy.mockRestore();
+    }
+  }, 90_000);
+});
+
+describe("CR-F016-09 outside simulated mode, until the change request is accepted (OI-F016-21)", () => {
+  /** The store asks its yes-or-no question as a sandbox connector would; everything else stays simulated. */
+  function askAsSandbox() {
+    const sandbox = new RecordStoreConnector({
+      ...DEFAULT_CONNECTOR_SETTINGS, mode: "sandbox", baseUrl: system.recordsMock.baseUrl, caCertificatePem: system.recordsMock.certificatePem,
+    });
+    const real = RecordStoreConnector.prototype.hasHiddenLinks;
+    return vi.spyOn(RecordStoreConnector.prototype, "hasHiddenLinks").mockImplementation((context, id) => real.call(sandbox, context, id));
+  }
+
+  it("fr_021 a confirm and a date change are refused as unavailable, and nothing is changed", async () => {
+    const owner = creators()[0];
+    const { id, version } = await createdBy(owner);
+    const token = await system.tokenFor(owner);
+    const before = { row: storedInteraction(system, id), links: storedLinksOf(system, id) };
+    const spy = askAsSandbox();
+    const sends = vi.spyOn(WebApiClient.prototype, "send");
+    try {
+      const confirm = await interactionWrites.confirm(system, token, id, { version });
+      const moved = await interactionWrites.update(system, token, id, { occurredAt: "2026-11-02T01:00:00Z" }, { version });
+      for (const reply of [confirm, moved]) {
+        expect([reply.status, reply.body.type], reply.text).toEqual([503, "urn:srih:problem:unavailable"]);
+      }
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(sends.mock.calls.filter(([request]) => request.path.includes("srih_HasHiddenLinks"))).toEqual([]);
+      expect(storedInteraction(system, id)).toEqual(before.row);
+      expect(storedLinksOf(system, id)).toEqual(before.links);
+    } finally {
+      spy.mockRestore();
+      sends.mockRestore();
     }
   }, 90_000);
 });

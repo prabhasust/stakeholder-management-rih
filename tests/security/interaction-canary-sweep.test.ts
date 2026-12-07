@@ -169,7 +169,9 @@ describe("TS-08 the interaction ring fence (FR-010, NFR-RF-01)", () => {
       await softDeleteCanary();
       for (const user of users()) {
         const reply = await interactionWrites.listRemoved(system, await system.tokenFor(user), "removal=soft-deleted&pageSize=100");
-        expect([200, 403], reply.text).toContain(reply.status);
+        // The soft-deleted list is the S&E Lead's: a holder is given it, everyone else is refused.
+        const holdsRight = seededUsers().find((candidate) => candidate.hubUserId === user)!.roles.includes("se_lead");
+        expect(reply.status, reply.text).toBe(holdsRight ? 200 : 403);
         expect(reply.body.nextCursor, "one page holds the whole list").toBeUndefined();
         const found = carriesCanary(reply.text);
         if (found && !userMayOpen(user, canaryRow())) leaks.push(user);
@@ -183,15 +185,19 @@ describe("TS-08 the interaction ring fence (FR-010, NFR-RF-01)", () => {
   }, 300_000);
 
   it("fs_acc_04 a person the user may not open is the same 404 as an unknown one, whatever the timeline holds", async () => {
+    // A user who may open every person has nothing to check; at least one user must have.
+    let checked = 0;
     for (const user of users()) {
       const token = await system.tokenFor(user);
       const hidden = people().find((row) => !userMayOpen(user, row));
       if (!hidden) continue;
+      checked += 1;
       const reply = await interactionDoors.getTimeline(system, token, { recordType: "person", recordId: hidden.id });
       const unknown = await interactionDoors.getTimeline(system, token, { recordType: "person", recordId: "00000000-0000-4000-8000-00000000dead" });
       expect(reply.status, user).toBe(404);
       expect(problemWithoutRequestId(reply), user).toEqual(problemWithoutRequestId(unknown));
     }
+    expect(checked).toBeGreaterThan(0);
   }, 120_000);
 });
 

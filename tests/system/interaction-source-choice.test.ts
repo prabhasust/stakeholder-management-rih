@@ -42,6 +42,8 @@ const storedInteractionCount = () => system.records.readRows("srih_interactions"
 describe("TS-22 listSourceDocuments lists only documents in folders the user may open", () => {
   it("fr_024 each document in the key is listed for a user who may open it, and never for one who may not", async () => {
     expect(documentCases().length).toBeGreaterThan(0);
+    // Both halves of the title must really be checked: a run where every page is cut short would prove nothing.
+    const checked = { listed: 0, kept: 0 };
     for (const entry of documentCases()) {
       const reply = await listFor(entry.seededUser);
       const label = `${entry.seededUser} ${entry.interaction}`;
@@ -49,10 +51,17 @@ describe("TS-22 listSourceDocuments lists only documents in folders the user may
       expect(interactionContractErrors("SourceDocumentPage", reply.body), label).toEqual([]);
       const links = (reply.body.documents as Array<{ sourceLink: string }>).map((document) => document.sourceLink);
       // Not opened is "not yours", or "gone" when the user who cannot read it is the owner.
-      if (entry.outcome === "source_not_yours" || entry.outcome === "source_gone") expect(links, label).not.toContain(linkOf(entry.interaction));
-      // A page that is not complete may leave an openable document off; the form then asks for its link.
-      else if (entry.outcome === "opened" && reply.body.complete === true) expect(links, label).toContain(linkOf(entry.interaction));
+      if (entry.outcome === "source_not_yours" || entry.outcome === "source_gone") {
+        expect(links, label).not.toContain(linkOf(entry.interaction));
+        checked.kept += 1;
+      } else if (entry.outcome === "opened" && reply.body.complete === true) {
+        // A page that is not complete may leave an openable document off; the form then asks for its link.
+        expect(links, label).toContain(linkOf(entry.interaction));
+        checked.listed += 1;
+      }
     }
+    expect(checked.listed, "a document listed for a user who may open it").toBeGreaterThan(0);
+    expect(checked.kept, "a document kept from a user who may not").toBeGreaterThan(0);
   }, 120_000);
 
   it("fr_024 the list is newest first, header fields only, and every entry can be chosen", async () => {

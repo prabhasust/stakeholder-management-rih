@@ -1,7 +1,9 @@
 // F-016 PR gate finding 2 (FR-017, FR-029, SC-005): sending a write again after its outcome was lost is safe. The fault
 // is put on the write step alone: the store makes the change, then its reply (or the read that follows) is lost. The
-// same request with the same Idempotency-Key must then answer with the one change that was made, never a second record
-// and never a refusal of the change the user just made.
+// same request with the same Idempotency-Key then:
+// - for a create, a confirm, a removal and a restore, answers with the one change that was made, never a second record;
+// - for a change of an interaction, answers "outcome unknown": the hub cannot prove whose change moved the version, so
+//   it never says that someone else changed it. The screen then offers Reload.
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";

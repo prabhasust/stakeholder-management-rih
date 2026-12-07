@@ -61,6 +61,10 @@ export function SourceChooser({ value, onChange, error, announceError, controlRe
   const documentChoices: readonly Choice[] = documents.status === "ready"
     ? documents.page.documents.map((document) => ({ value: document.sourceLink, label: document.fileName }))
     : [];
+  const isListed = documentChoices.some((choice) => choice.value === value.reference);
+  const hasPasteBox = documents.status === "failed" || (documents.status === "ready" && !documents.page.complete);
+  // A refusal is shown, and focused, where the source came from: the paste box for a pasted link or when there is no list.
+  const faultsPasteBox = documents.status === "failed" || (hasPasteBox && !isListed && value.reference !== "");
 
   return (
     <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
@@ -82,17 +86,17 @@ export function SourceChooser({ value, onChange, error, announceError, controlRe
           {documents.status === "loading" && <p role="status">{SOURCE_FORM_WORDS.documentsLoading}</p>}
           {documents.status === "ready" && (
             <SelectField
-              label={SOURCE_FORM_WORDS.documentLabel} value={documentChoices.some((choice) => choice.value === value.reference) ? value.reference : ""}
+              label={SOURCE_FORM_WORDS.documentLabel} value={isListed ? value.reference : ""}
               choices={documentChoices} placeholder={SOURCE_FORM_WORDS.documentPlaceholder}
-              hint={documents.page.complete ? undefined : SOURCE_FORM_WORDS.documentsMore} {...fault}
+              hint={documents.page.complete ? undefined : SOURCE_FORM_WORDS.documentsMore} {...(faultsPasteBox ? {} : fault)}
               onChange={(reference) => onChange({ kind: "document", reference })}
             />
           )}
           {documents.status === "failed" && <p role="alert" style={{ margin: 0 }}>{SOURCE_FORM_WORDS.documentsFailed}</p>}
-          {(documents.status === "failed" || (documents.status === "ready" && !documents.page.complete)) && (
+          {hasPasteBox && (
             <TextField
-              label={SOURCE_FORM_WORDS.documentLinkLabel} value={documentChoices.some((choice) => choice.value === value.reference) ? "" : value.reference}
-              {...(documents.status === "failed" ? fault : {})} onChange={(reference) => onChange({ kind: "document", reference })}
+              label={SOURCE_FORM_WORDS.documentLinkLabel} value={isListed ? "" : value.reference}
+              {...(faultsPasteBox ? fault : {})} onChange={(reference) => onChange({ kind: "document", reference })}
             />
           )}
         </>

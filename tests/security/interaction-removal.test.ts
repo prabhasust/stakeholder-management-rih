@@ -29,11 +29,17 @@ const STATUS_OF = { ok: 200, not_found: 404, not_allowed: 403, bad_request: 400 
 /** Who holds which right is F-006's matrix; a test names the seeded users by the roles the pack gives them. */
 const holderOf = (role: "se_lead" | "data_steward") => seededUsers().find((user) => user.roles.includes(role) && user.scopes.includes("network"))!.hubUserId;
 
+const rolesOfUser = (hubUserId: string) => seededUsers().find((user) => user.hubUserId === hubUserId)!.roles;
+
+/** Whether the user holds the right of this kind of removal, and so may list it. */
+const holdsRightOf = (hubUserId: string, kind: "archived" | "soft-deleted") =>
+  rolesOfUser(hubUserId).includes(kind === "archived" ? "data_steward" : "se_lead");
+
 /** The kind of removal a list-removed step asks about: the one the interaction has, else the one the user's right is. */
 function kindToList(step: KeyRemovalStep, hubUserId: string): "archived" | "soft-deleted" {
   const stored = storedInteraction(system, step.interaction)?.removal;
   if (stored === "archived" || stored === "soft-deleted") return stored;
-  return seededUsers().find((user) => user.hubUserId === hubUserId)!.roles.includes("data_steward") ? "archived" : "soft-deleted";
+  return rolesOfUser(hubUserId).includes("data_steward") ? "archived" : "soft-deleted";
 }
 
 async function runStep(hubUserId: string, step: KeyRemovalStep) {
@@ -49,18 +55,25 @@ describe("TS-25 the answer key's removal cases", () => {
 
   it("fr_035 the key holds removal cases for the lead, the steward and the roles that may do neither", () => {
     expect(cases.length).toBeGreaterThan(8);
+    // At least one "absent from the list" step is read as a holder, so it is checked against a list that was given.
+    const absentForAHolder = cases.filter((entry) =>
+      entry.steps.some((step) => step.action === "list-removed" && step.outcome.absentFrom !== undefined)
+      && rolesOfUser(entry.seededUser).some((role) => role === "se_lead" || role === "data_steward"));
+    expect(absentForAHolder.length).toBeGreaterThan(0);
   });
 
   it.each(cases.map((entry) => [`${entry.caseId} as ${entry.seededUser}`, entry] as const))("fr_035 %s", async (_name, entry) => {
     system.records.reset();
     for (const step of entry.steps) {
+      // Asked before the step runs: the kind depends on what the interaction holds now.
+      const listedKind = step.action === "list-removed" ? kindToList(step, entry.seededUser) : undefined;
       const reply = await runStep(entry.seededUser, step);
       const label = `${entry.caseId} ${entry.seededUser} ${step.action} ${step.interaction}: ${reply.text}`;
       if (step.outcome.expect === "ok" && step.action === "list-removed") {
         // A user who does not hold the right of the interaction's kind is refused the list, which shows nothing either.
         if (step.outcome.absentFrom !== undefined) {
           const ids = reply.status === 200 ? (reply.body.items as Array<{ id: string }>).map((item) => item.id) : [];
-          expect([200, 403], label).toContain(reply.status);
+          expect(reply.status, label).toBe(holdsRightOf(entry.seededUser, listedKind!) ? 200 : 403);
           expect(ids, label).not.toContain(step.interaction);
           continue;
         }

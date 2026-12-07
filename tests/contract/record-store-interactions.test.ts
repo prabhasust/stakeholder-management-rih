@@ -549,3 +549,16 @@ describe.each(NEW_OPERATIONS.filter((operation) => operation.kind === "read"))("
     expect(normal.length).toBeGreaterThan(0);
   });
 });
+
+describe("CR-F016-09 outside simulated mode the hidden-link question is not asked (OI-F016-21)", () => {
+  it("fr_021 hasHiddenLinks answers unavailable in sandbox and sends nothing", async () => {
+    const sandbox = await startRegisterStoreHarness({}, { mode: "sandbox" });
+    try {
+      const asked = await sandbox.connector.hasHiddenLinks(sandbox.as(LEAD), "5eed0003-0000-4000-8000-000000000001");
+      expect(asked.status === "failure" && asked.error.category).toBe("unavailable");
+      expect(sandbox.running.manager.status(sandbox.running.run.runId)?.requestLog ?? []).toHaveLength(0);
+    } finally {
+      await sandbox.close();
+    }
+  });
+});

@@ -295,7 +295,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
           <div>
             <FormProblem message={failureWords} />
             {edited.failure !== undefined && <p role="alert" style={{ margin: 0 }}>{FORM_WORDS.openFailed}</p>}
-            {failureWords.action === "reload" && <SecondaryButton label="Reload" onClick={() => void reload()} disabled={edited.isReading} />}
+            {editing && failureWords.action === "reload" && <SecondaryButton label="Reload" onClick={() => void reload()} disabled={edited.isReading} />}
           </div>
         )}
         <div style={{ display: "flex", gap: "var(--space-1)" }}>
