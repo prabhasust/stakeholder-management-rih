@@ -43,3 +43,18 @@ What the tasks stage must carry:
 - Pack version is the next free one at the rebase.
 - **Other features**: F-032 must check each escalation event against its risk (OI-F023-05). F-016 and F-023 both move
   the pack version.
+
+# Impact of tasks feedback 1
+
+Changed now: `tasks.md`, `traceability.md`, `analysis.md`, `analysis-report.md`, `G4-pack.md`. These approved or
+earlier artifacts no longer agree with the tasks:
+
+| Artifact | What differs | Who changes it |
+|---|---|---|
+| `spec.md` FR-031, Story 2 sc. 6, SC-011 | No Home card in this feature (OI-F023-12) | a person |
+| `spec.md` FR-030, Story 6 sc. 5 | "Type strip" is met by the type marker (DEC-F023-15) | a person |
+| `spec.md` Edge Cases ("duplicate") | Reads answer 200 with each record once; writes succeed once | a person |
+| `plan.md` decision table, FR-031 row, Home card line | DEC-F023-15, OI-F023-12 | T003 |
+| `contracts/risk-answer-key.schema.json` | Five parts become required in every entry | T014 |
+| `contracts/risk-screens-ui.md` UI-01, Home card row | Type marker; card not built | T087 |
+| `test-strategy.md` TS-28, TS-31, TS-39 | Type marker; fault rule; not built | T087 |

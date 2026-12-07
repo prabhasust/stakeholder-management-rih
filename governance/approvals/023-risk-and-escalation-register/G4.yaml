@@ -1,0 +1,12 @@
+gate: G4
+feature: 023-risk-and-escalation-register
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/023-risk-and-escalation-register/tasks.md
+    sha256: "dfe8fa34255bf3d9aa834b42669c3d25d8ec4f603acab561d5becc7585a19cca"
+notes: "Tasks gate (G4) approved for F-023 by the coordinator agent under DLG-001, 8 Dec 2026, 00:35.\n- Tasks feedback 1 is applied: no Home card (OI-F023-12), icon tile plus \"Risk\" chip (DEC-F023-15), answer-key parts required with T014 failing first, duplicate fault per the project rule, no design-system change, TitleRow and SensitivityBadge, no trust strip and no sorting. 88 tasks accepted over the cap.\n- Option A (owner decision 7 Dec 2026, 21:50): the coordinator merged `sdd/F-051` (at 8466606) into this branch (3941680), then `chore/e2e-free-ports` (dafa433). Build against the shared parts in this checkout. F-051 is still in its pr round (top bar fix); its later changes arrive when the base is merged again after F-051 lands.\n- `docs/architecture/architecture.md`: F-051's section 14 now sits before this feature's section 15; the section 15 references in T003 and T087 still hold.\n- Browser tests now start on free ports, so this checkout does not wait for another one. Use `webOrigin` and `identityOrigin` from `tests/e2e/support.ts`; never hard-code 5173 or 3101.\n- WVR-PERF-01: owner decision 7 Dec 2026, record pending; quick speed checks only.\n- G3 may show STALE only for plan documents the tasks tell you to update; note it and carry on, per AGENTS.md."

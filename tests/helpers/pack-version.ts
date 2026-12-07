@@ -15,4 +15,4 @@ export function nextMinorVersion(version: string): string {
  * The version `data/synthetic/config/pack.json` and every seed carry on this branch.
  * Source (F-051 pr feedback 2 section 2, 7 Dec 2026): F-028 took 2.10.0 on the base, so F-051 takes the next minor, 2.11.0.
  */
-export const PACK_VERSION = nextMinorVersion(BASE_PACK_VERSION);
+export const PACK_VERSION = BASE_PACK_VERSION; // TEMPORARY F-023: build on the reviewed 2.10.0 seeds; restored by T018

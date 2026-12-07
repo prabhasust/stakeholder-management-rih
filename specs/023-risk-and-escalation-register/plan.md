@@ -89,7 +89,7 @@ Every principle (constitution 1.4.0), its control in `governance/gates/gate-cata
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Pass (plan) | Every FR, NFR and SC maps to a component and a test | "Requirement-to-design map"; `test-strategy.md` |
 | P2 Readable by the human pair | GTE-READ-01 | Pass (plan) | Small modules named for their job (`rating-bands.ts`, `escalation.ts`, `escalation-recipients.ts`, `escalation-ids.ts`, `risk-owner.ts`, `risk-lists.ts`, `risk-relations.ts`), glossary terms from the spec's Terms, a "How to read this change" note per PR | "Project structure" |
-| P3 Simplest solution; one definition | none in catalogue (E06) | Pass (plan) | **Reused**: F-006 rights matrix and `decideAction` (no second rights table; the escalation right is an F-006 grant, CR-F023-02), `Problem` kinds (none added), `IdempotencyKey`, `RequestId`; F-013 conventions RDC-01 to RDC-13, `Cursor`, `PageSize`, messages; F-014 `IfMatch`, `HubUserRef`, `ReferenceValueRef`, `accessOfNamedUser`, `mayOpen`, `OwnerPicker`, the `retired_value` reason, the reference-row pattern (ADR-F014-05) for risk categories, the audit call context for history tests; F-005 `applyChangeSet`, `child-of` scope rule; F-010 `registerFeaturePage`; mock rule ids continue at RS-20 (highest in use RS-19, **Observed** `mocks/record-store/SPEC.md`). **First definitions**: `RiskStatus`, `EscalationLevel`, `ColourLevel`, `RatingBand`, the `risks.*` setting keys and shapes, the refusal reasons of `data-model.md` §5, `SettingIfMatch` (the `new` value for a first setting write), RS-20, RS-21, the three tables. **Changes to others' artifacts by CR only**: CR-F023-01 to CR-F023-04 | "Cross-feature dependencies"; "Simplicity check" |
+| P3 Simplest solution; one definition | none in catalogue (E06) | Pass (plan) | **Reused**: F-006 rights matrix and `decideAction` (no second rights table; the escalation right is an F-006 grant, CR-F023-02), `Problem` kinds (none added), `IdempotencyKey`, `RequestId`; F-013 conventions RDC-01 to RDC-13, `Cursor`, `PageSize`, messages; F-014 `IfMatch`, `HubUserRef`, `ReferenceValueRef`, `accessOfNamedUser`, `mayOpen`, `OwnerPicker`, the `retired_value` reason, the reference-row pattern (ADR-F014-05) for risk categories, the audit call context for history tests; F-005 `applyChangeSet`, `child-of` scope rule; F-010 `registerFeaturePage`; mock rule ids continue at RS-20 (highest in use RS-19, **Observed** `mocks/record-store/SPEC.md`). **First definitions**: `RiskStatus`, `EscalationLevel`, `ColourLevel`, `RatingBand`, the `risks.*` setting keys and shapes, the refusal reasons of `data-model.md` §5, `SettingIfMatch` (the `new` value for a first setting write), RS-20, RS-21, the three tables. **Changes to others' artifacts by CR only**: CR-F023-01 to CR-F023-05 | "Cross-feature dependencies"; "Simplicity check" |
 | P4 Deliberate system boundaries | GTE-ARCH-01, GTE-INT-05 | Pass | Web → backend only; backend → CON-08 only; no direct call; Teams and mail not used (F-032) | "Integration decisions"; architecture §15 |
 | P5 Contracts before implementation | GTE-ARCH-03 | **Open** (first task) | `risk-bff.openapi.yaml`, `risk-settings.schema.json`, `escalation-event.md`, `risk-screens-ui.md`, `risk-answer-key.schema.json` and the CR texts written before code. **Not yet machine-parsed**: running the repository's parser is not permitted in the plan stage's session. The approver approves a contract checked by reading. **TS-01 is the first task** and the tasks stage keeps it first | `contracts/*`; TS-01 |
 | P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | Pass (plan) | Every read and write as the signed-in user, the escalation event included. **No new service-identity use.** The existing F-014 audit call context is used only in CON-08 contract tests (TS-09, TS-23), as F-014 does. No user-facing count uses the count-only service identity. No secret in browser code | `connector-impact.md` |
@@ -103,7 +103,7 @@ Every principle (constitution 1.4.0), its control in `governance/gates/gate-cata
 | P14 Cost is a design input | GTE-COST-01 | Pass | Zero new licence and cloud cost, with the reason; owner named | `cost-model.md` |
 | P15 Approved technology only | GTE-ARCH-04 | Pass | No new package or service | Technical Context |
 | P16 Client-neutral core | GTE-ARCH-02 | Pass | Matrix bands, colour levels, contacts and categories are settings; no band name or threshold in code (P-01: the client supplies the matrix) | R-03, R-12 |
-| P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §15: context, containers, trust boundaries, flows, five text sequences with failure paths | architecture §15 |
+| P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §15: context, containers, trust boundaries, flows, six text sequences with failure paths (§15.4) | architecture §15 |
 | P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | Pass | No new backend; CON-08 and the records mock changed together (CR-F023-01); live refused | `connector-impact.md` |
 | P19 Nothing leaves on its own | GTE-INT-04 | Pass | F-023 sends nothing; the event is delivered by F-032 to hub users only | `escalation-event.md` |
 | P20 Records in approved homes | GTE-ARCH-02 | Pass | History, events and relations are Dataverse rows; the backend keeps no business record | `data-model.md` |
@@ -225,7 +225,7 @@ access → CON-08. The web feature folder registers its pages through `registerF
 | Touchpoint | Target | Connector | Pattern | Matrix row (IA-01) | Mock exists? | Sandbox | Contract file | Sequence |
 |---|---|---|---|---|---|---|---|---|
 | Risk reads (list, matrix, page, escalated, settings) | SYS-006 | CON-08 | BFF + connector, as the user | "hub access rules applied to the result?" yes; "ring-fenced?" yes | Yes (records mock) | UST tenant, a person | `risk-bff.openapi.yaml`; F-005 store contract | §15.4 S1, S2 |
-| Risk writes (create, update, owner, close, archive, links, relations) | SYS-006 | CON-08 | BFF + connector, as the user | same | Yes | a person | same | §15.4 S4 |
+| Risk writes (create, update, owner, close, archive, links, relations) | SYS-006 | CON-08 | BFF + connector, as the user | same | Yes | a person | same | §15.4 S4; links and relations follow S6 |
 | Escalate and clear (change sets with history and event) | SYS-006 | CON-08 `applyChangeSet` | BFF + connector, as the user | same | Yes, changed by CR-F023-01 | a person (OI-F023-01, -02) | same; `escalation-event.md` | §15.4 S3 |
 | Settings (matrix, contacts) | SYS-006 | CON-08 | BFF + connector, as the hub administrator | "configuration?" yes | Yes | a person | `risk-settings.schema.json` | §15.4 S5 |
 | Escalation notification in Teams and mail | SYS-003, SYS-002 | CON-04, CON-02 | **not used by F-023** (F-032, Q1) | — | — | — | — | — |
@@ -284,7 +284,7 @@ Surface list and D14: `ring-fencing-residency.md`.
 
 - Every F-023 screen composes the shared parts of `design/design-system.md`: §8 components and §13 rules everywhere,
   the §9 list pattern for the register, and the §12.1 record-page pattern for a risk's page.
-- F-023 registers Home's "Open risks" card (§10), fed by `getRiskMatrix?status=open`.
+- **Not built (OI-F023-12)**: F-023 registers Home's "Open risks" card (§10), fed by `getRiskMatrix?status=open`.
 - No screen restyles a shared part, and no local styling is invented.
 - A browser review at 1440 × 900 and 390 × 844 comes before G5 (TS-28).
 - `design/design-system.md` is not in this checkout. The coordinator merges the base, with F-051, into this branch
@@ -362,6 +362,8 @@ and the event check depend on F-032 (OI-F023-05); a false history row is not pre
 | DEC-F023-12 | Register order after "escalated first": rating high to low, then title; list cap 1,000 with `complete: false` | product owner | **Open**, G3 (Proposal) |
 | DEC-F023-13 | Speed (**WVR-PERF-01**): SC-007 and Story 2 scenario 7 keep their budget. This feature runs quick checks only (a few loads of the register and matrix at the budget, store-call budgets, the planted-delay test); the 95% measure over many loads is done in the end-to-end performance pass | product owner | **Decided** by the owner (standing rule, recorded 7 Dec 2026). The waiver file is not in this checkout |
 | DEC-F023-14 | CR-F023-05 (F-014's `category` list leaves out risk categories) | product owner | **Open**, G3 |
+| DEC-F023-15 | FR-030, Story 6 scenario 5, UI-01 and TS-28 are met by the design system's type marker (icon tile plus the word Risk), per the owner's acceptance of F-051, 7 Dec 2026. | product owner | Decided (tasks feedback 1) |
+| OI-F023-12 | Home "Open risks" card: decide how a configurable matrix shows on F-051's 3 × 3 Home grid (owner, after F-051 merges). F-023 registers no Home card, so FR-031, Story 2 scenario 6, SC-011 and TS-39 are **not met** by this feature. There is no CR-F023-06. | owner | Open, after F-051 merges |
 | OI-F023-01 | Dataverse calculated column `srih_rating` recalculated inside a `$batch` change set; if not, the backend writes the rating by a further CR | architect | Open, before G5 (sandbox, a person) |
 | OI-F023-02 | Security role giving create and read only on `srih_riskescalation` and `srih_escalationevent` | architect; security lead | Open, before the first sandbox run |
 | OI-F023-03 | D14 confirmation that the surfaces and the event hand-off meet FS-ACC-03 and FS-ACC-04 | compliance owner; security lead | **Open**: interim default as F-051's (plan feedback 1), flagged for the compliance owner; not recorded as confirmed. Decided before G7 at the latest (**Proposal**) |
@@ -374,7 +376,7 @@ and the event check depend on F-032 (OI-F023-05); a false history row is not pre
 | OI-F023-10 | Sandbox: column security on the escalation note mirrors the one on the risk description | architect; security lead; a person runs sandbox | Open, before G5 |
 | OI-F023-11 | Sandbox: store roles let a user who may edit a risk add and end its links and relations, and no wider | architect; security lead; a person runs sandbox | Open, before the first sandbox run |
 | WVR-001 | Single approver (existing) | — | In force to 2027-03-31 |
-| WVR-PERF-01 | No long speed runs inside a feature; one end-to-end performance pass before F-036 | product owner | In force (recorded by the owner, 7 Dec 2026; DEC-F023-13) |
+| WVR-PERF-01 | No long speed runs inside a feature; one end-to-end performance pass before F-036 | product owner | In force: WVR-PERF-01 (owner decision 7 Dec 2026, record pending); DEC-F023-13 |
 
 ## Simplicity check
 
@@ -428,7 +430,7 @@ and the event check depend on F-032 (OI-F023-05); a false history row is not pre
 | FR-028 | seeds, pack version, determinism, reconciliation | TS-33 |
 | FR-029 | screening, safety, writing audit | TS-33 |
 | FR-030 | "Screens and the design foundation"; tokens; screenshots and browser review | TS-28, TS-27 |
-| FR-031 | `getRiskMatrix?status=open`; Home card registered (`design-system.md` §10) | TS-21, TS-39 |
+| FR-031 | **Not built (OI-F023-12)**: `getRiskMatrix?status=open`; Home card registered (`design-system.md` §10) | TS-21; TS-39 not built |
 | NFR-001 | performance config | TS-29 |
 | NFR-002 | every screen | TS-26, TS-27, TS-30 |
 | NFR-003 | offline config; pack only | TS-33, TS-35 |
