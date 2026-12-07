@@ -1,6 +1,7 @@
 // A risk's page (F-023 UI-02; FR-008, FR-022, FR-030): the title row with one main action, the header card of
 // highlights, then the details and actions in the main column (design-system.md 12.1, two columns). It draws only what
 // the backend sent: a masked field says "Hidden", and no trust strip is shown because a risk has no source system.
+import { useCallback, useState } from "react";
 import { MaskedValue } from "../../shared/components/MaskedValue";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { TitleRow } from "../../shared/records/RecordHeader";
@@ -13,6 +14,9 @@ import { RISK_WORDS } from "./risk-messages";
 import { editRiskPathOf, RISKS_PATH } from "./risk-paths";
 import { scaleWords } from "./risk-scale";
 import { useRiskClient } from "./risk-session";
+import { ClearEscalationDialog } from "./ClearEscalationDialog";
+import { EscalateDialog } from "./EscalateDialog";
+import { RiskActionDialog, type RiskAction } from "./RiskActionDialogs";
 import { RiskHighlights } from "./RiskHighlights";
 import "../register/register.css";
 import "./risks.css";
@@ -28,11 +32,54 @@ function categoryWords(category: RiskRecordView["category"]): string {
   return category.retired ? `${category.name} (no longer in use)` : category.name;
 }
 
-function RiskContent({ risk }: { risk: RiskRecordView }) {
-  const edit = risk.riskActions.mayEdit ? { label: "Edit", run: () => navigate(editRiskPathOf(risk.id)) } : undefined;
+type OpenDialog = "escalate" | "clear" | RiskAction;
+
+/**
+ * What the user may do, most urgent first: Escalate, or Clear escalation when it is escalated, else Edit. The first is
+ * the page's one main action and the rest sit under "More actions". The backend says which are allowed.
+ */
+function actionsOf(risk: RiskRecordView, open: (dialog: OpenDialog) => void) {
+  const may = risk.riskActions;
+  const offered = (allowed: boolean, label: string, dialog: OpenDialog) => (allowed ? [{ label, run: () => open(dialog) }] : []);
+  return [
+    ...offered(may.mayClear, "Clear escalation", "clear"),
+    ...offered(may.mayEscalate, "Escalate", "escalate"),
+    ...(may.mayEdit ? [{ label: "Edit", run: () => navigate(editRiskPathOf(risk.id)) }] : []),
+    ...offered(may.mayChangeOwner, "Change owner", "owner"),
+    // An escalated risk still offers Close to someone who may change it, so choosing it says what to do first (FR-006).
+    ...offered(may.mayClose || (may.mayEdit && risk.escalation !== null), "Close risk", "close"),
+    ...offered(may.mayArchive, "Archive", "archive"),
+  ];
+}
+
+interface RiskContentProps {
+  risk: RiskRecordView;
+  /** What the last change did, said on the page. */
+  outcome: string | undefined;
+  onSaved: (risk: RiskRecordView, words?: string) => void;
+  onReload: (words?: string) => void;
+}
+
+function RiskContent({ risk, outcome, onSaved, onReload }: RiskContentProps) {
+  const [dialog, setDialog] = useState<OpenDialog | undefined>(undefined);
+  const [primary, ...more] = actionsOf(risk, setDialog);
+  const close = useCallback(() => setDialog(undefined), []);
+  const done = (saved: RiskRecordView, words?: string) => {
+    close();
+    onSaved(saved, words);
+  };
+  const reload = (words?: string) => {
+    close();
+    onReload(words);
+  };
+  const shared = { risk, onClose: close, onReload: reload };
   return (
     <article data-testid="risk-page" className="register-record">
-      <TitleRow listName="Risks" listPath={RISKS_PATH} name={risk.title} typeLabel="Risk" primaryAction={edit} />
+      <TitleRow listName="Risks" listPath={RISKS_PATH} name={risk.title} typeLabel="Risk" primaryAction={primary} moreActions={more} />
+      {outcome !== undefined && <p role="status" data-testid="risk-outcome">{outcome}</p>}
+      {dialog === "escalate" && <EscalateDialog {...shared} onDone={done} />}
+      {dialog === "clear" && <ClearEscalationDialog {...shared} onDone={done} />}
+      {(dialog === "owner" || dialog === "close" || dialog === "archive") && <RiskActionDialog {...shared} action={dialog} onDone={done} />}
       <RiskHighlights risk={risk} />
       {!risk.complete && <p role="status">{RISK_WORDS.listsCutOff}</p>}
       <div className="register-columns">
@@ -62,6 +109,22 @@ function RiskContent({ risk }: { risk: RiskRecordView }) {
 export function RiskRecordPage({ id }: { id: string }) {
   const client = useRiskClient();
   const { state, tryAgain } = useRegisterRead(`risk:${id}`, () => client.getRisk(id));
+  // A change answers with the page as it now stands, which is shown without reading again.
+  const [saved, setSaved] = useState<RiskRecordView | undefined>(undefined);
+  const [outcome, setOutcome] = useState<string | undefined>(undefined);
+  const onSaved = (risk: RiskRecordView, words?: string) => {
+    setSaved(risk);
+    setOutcome(words);
+  };
+  const onReload = (words?: string) => {
+    setSaved(undefined);
+    setOutcome(words);
+    tryAgain();
+  };
   if (state.status === "failed" && state.kind === "not_found") return <NotFoundRecord />;
-  return <ReadStateView state={state} tryAgain={tryAgain}>{(risk) => <RiskContent risk={risk} />}</ReadStateView>;
+  return (
+    <ReadStateView state={state} tryAgain={tryAgain}>
+      {(read) => <RiskContent risk={saved?.id === id ? saved : read} outcome={outcome} onSaved={onSaved} onReload={onReload} />}
+    </ReadStateView>
+  );
 }

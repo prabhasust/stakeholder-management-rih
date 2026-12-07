@@ -81,6 +81,18 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 - (T045) F-051's screen table has no rows for risk screens; they are listed under its row 27, "any other screen" (`tests/e2e/design-screens.ts`, `scripts/list-routes.ts`).
 - In the local system the owner picker holds only the pack's two paired internal people until the internal-people sync has run.
 
+- ASSUMPTION: (T024) the probe door the test strategy calls `risk-contacts` is `risk-contact-list`, and `risk-one` is
+  `risk-page`. Restricted person items hold the store name "contacts", so the report's restricted-content guard would
+  refuse every record-door report naming `risk-contacts`. The guard is unchanged.
+- ASSUMPTION: (T024) the F-013 probe test's time limit went from 4 to 7 minutes: with six more doors the run takes
+  about 4 minutes 6 seconds. Its assertions are unchanged.
+- ASSUMPTION: (T028) the plan's Local figure for a role-filtered list (6 store calls) counts reads. F-006 adds a log
+  write after each read that returns restricted rows, so all calls together are held to the plan's 36.
+- (T061) F-006's scope-change door refuses every caller until F-049, so no sensitivity can be raised on an escalated
+  risk yet. The test holds the refusal; the escalated case belongs to F-049.
+- (T061) "A replay after restart" is tested as a repeat with the old version and no kept reply, which is what a
+  restarted backend receives.
+
 ## Plan documents updated
 
 - `contracts/risk-answer-key.schema.json` (T014): `register`, `matrix`, `page`, `outcomes` and `events` are required.
@@ -115,3 +127,4 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 | T049, T050 | 07:55 | `npm test -- apps/web/src/features/risks tests/unit/risk-design-foundation`: grid test failed with no component, then 37 passed |
 | T051 to T054 | 08:30 | `npm run test:e2e -- risk-register`: 10 passed. `npm run test:perf:risks`: 2 passed. `type-check` and `lint` pass |
 | T055 | 08:35 | the T046 to T054 tests above, together. Open risks seen in the Local pack: S&E lead 56, general-clearance engager 25, retail engager 6; 41 risks planned by F-023, 3 of them escalated |
+| T059 to T064 | 02:45 (8 Dec) | `npm test -- tests/unit/risk-escalation tests/system/risk-escalation`: written first (no module, doors unbuilt), then 3 files passed. `type-check` and `lint` pass |

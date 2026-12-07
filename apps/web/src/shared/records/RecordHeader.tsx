@@ -1,7 +1,7 @@
 // The record page's header (F-013 FR-016, FR-018, FR-037; design reference §5): initials, the record's name (shortened
 // when long, full on focus and for a screen reader), its type, its status as icon and word, at most four key facts, and
 // for a Sensitive or Ministerial – restricted record the sensitivity badge with its lock.
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "../components/Avatar";
 import { Icon, type IconName } from "../components/Icon";
 import { InAppLink } from "../components/InAppLink";
@@ -59,6 +59,7 @@ interface TitleRowProps {
 export function TitleRow({ listName, listPath, name, typeLabel, primaryAction, moreActions = [] }: TitleRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
+  const menuButton = useRef<HTMLButtonElement>(null);
   return (
     <div className="title-row" data-testid="title-row">
       <InAppLink path={listPath}>{`Back to ${listName}`}</InAppLink>
@@ -68,14 +69,20 @@ export function TitleRow({ listName, listPath, name, typeLabel, primaryAction, m
         {primaryAction !== undefined && <PrimaryButton label={primaryAction.label} onClick={primaryAction.run} />}
         {moreActions.length > 0 && (
           <div className="more-actions">
-            <button type="button" className="button-secondary" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} onClick={() => setMenuOpen(!menuOpen)}>
+            <button ref={menuButton} type="button" className="button-secondary" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} onClick={() => setMenuOpen(!menuOpen)}>
               More actions
             </button>
             {menuOpen && (
               <ul role="menu" id={menuId} className="panel-list">
                 {moreActions.map((action) => (
                   <li key={action.label} role="none">
-                    <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); action.run(); }}>{action.label}</button>
+                    <button type="button" role="menuitem" onClick={() => {
+                      // The item leaves the page with the menu, so focus moves to the menu's button first: a dialog
+                      // the action opens then has somewhere to give focus back to.
+                      menuButton.current?.focus();
+                      setMenuOpen(false);
+                      action.run();
+                    }}>{action.label}</button>
                   </li>
                 ))}
               </ul>

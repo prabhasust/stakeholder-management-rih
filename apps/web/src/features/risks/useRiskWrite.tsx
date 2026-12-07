@@ -10,11 +10,16 @@ export interface RiskWriteFailure {
   field?: string;
 }
 
+/** What one attempt came to: the door's reply, or why it failed. */
+export type RiskWriteOutcome = { value: unknown; failure?: undefined } | { failure: RiskWriteFailure };
+
 export interface RiskWriteState {
   saving: boolean;
   failure: RiskWriteFailure | undefined;
   /** Sends the change; the reply, or undefined when it failed (`failure` then says why). */
   send: (write: RiskWrite) => Promise<unknown>;
+  /** The same, for a caller that needs the reason in the same step rather than on the next render. */
+  attempt: (write: RiskWrite) => Promise<RiskWriteOutcome>;
 }
 
 export function useRiskWrite(): RiskWriteState {
@@ -23,7 +28,7 @@ export function useRiskWrite(): RiskWriteState {
   const [failure, setFailure] = useState<RiskWriteFailure | undefined>(undefined);
   const action = useRef<{ change: string; key: string } | undefined>(undefined);
 
-  async function send(write: RiskWrite): Promise<unknown> {
+  async function attempt(write: RiskWrite): Promise<RiskWriteOutcome> {
     const change = JSON.stringify(write);
     if (action.current?.change !== change) action.current = { change, key: crypto.randomUUID() };
     setSaving(true);
@@ -31,14 +36,20 @@ export function useRiskWrite(): RiskWriteState {
     try {
       const reply = await client.sendWrite(action.current.key, write);
       action.current = undefined;
-      return reply;
+      return { value: reply };
     } catch (problem) {
-      setFailure(problem instanceof RecordsProblem ? { kind: problem.kind, field: problem.field } : { kind: "unavailable" });
-      return undefined;
+      const reason: RiskWriteFailure = problem instanceof RecordsProblem ? { kind: problem.kind, field: problem.field } : { kind: "unavailable" };
+      setFailure(reason);
+      return { failure: reason };
     } finally {
       setSaving(false);
     }
   }
 
-  return { saving, failure, send };
+  async function send(write: RiskWrite): Promise<unknown> {
+    const outcome = await attempt(write);
+    return outcome.failure ? undefined : outcome.value;
+  }
+
+  return { saving, failure, send, attempt };
 }

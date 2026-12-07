@@ -1,0 +1,58 @@
+// The one shape of a risk page's confirm dialogs (F-023 FR-024, FR-030; UI-02): a heading, the dialog's own fields,
+// what went wrong in plain words, then the action and Cancel. What the user typed is kept while a refusal is shown.
+import { useId, type ReactNode } from "react";
+import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { ModalCard } from "../../shared/theme-components/ModalCard";
+import type { RiskWrite } from "./risk-client";
+import { riskSaveMessage, type RiskWriteDoor, type SaveSituation } from "./risk-messages";
+import { useRiskWrite } from "./useRiskWrite";
+import "../../shared/components/primitives.css";
+import "../register/register.css";
+import "./risks.css";
+
+export interface RiskDialogProps {
+  testId: string;
+  title: string;
+  /** The words on the button that makes the change. */
+  confirm: string;
+  door: RiskWriteDoor;
+  situation?: SaveSituation;
+  write: () => RiskWrite;
+  /** The change was made: the reply of the door. */
+  onDone: (reply: unknown) => void;
+  onClose: () => void;
+  /** Reads the page again, after someone else changed the risk. */
+  onReload: () => void;
+  children?: ReactNode;
+}
+
+export function RiskDialog({ testId, title, confirm, door, situation, write, onDone, onClose, onReload, children }: RiskDialogProps) {
+  const headingId = useId();
+  const { saving, failure, send } = useRiskWrite();
+  const problem = failure === undefined ? undefined : riskSaveMessage(failure, door, situation);
+
+  async function submit() {
+    if (saving) return;
+    const reply = await send(write());
+    if (reply !== undefined) onDone(reply);
+  }
+
+  return (
+    <ModalCard labelledBy={headingId} testId={testId} onClose={onClose}>
+      <p id={headingId} className="register-panel-title">{title}</p>
+      {children}
+      {problem && (
+        <div role="alert" data-testid="save-problem">
+          {problem.lines.map((line) => <p key={line} className="register-line">{line}</p>)}
+        </div>
+      )}
+      <div className="register-buttons">
+        {problem?.action === "reload"
+          // Called with nothing: passed as the handler itself, the click event would arrive as the page's message.
+          ? <button type="button" className="button-primary" onClick={() => onReload()}>Reload</button>
+          : <button type="button" className="button-primary" onClick={() => { void submit(); }} disabled={saving}>{saving ? "Saving" : confirm}</button>}
+        <SecondaryButton label="Cancel" onClick={onClose} disabled={saving} />
+      </div>
+    </ModalCard>
+  );
+}

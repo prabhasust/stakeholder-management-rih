@@ -44,6 +44,14 @@ describe("T061 once only (FR-005, FR-013)", () => {
     expect(eventsOf(risk.id)).toHaveLength(1);
   });
 
+  it("sim_con_04 the same request sent again after the kept replies are gone makes no second event", async () => {
+    // A restart forgets every kept reply, so a late repeat arrives as a new request holding the old version.
+    const { risk, send } = await ready();
+    expect((await send("elt", { key: randomUUID() })).status).toBe(200);
+    expect((await send("elt", { key: randomUUID() })).status).toBe(412);
+    expect(eventsOf(risk.id)).toHaveLength(1);
+  });
+
   it("fr_013 ELT and then Board give two events; the same level again changes nothing", async () => {
     const { token, risk, send } = await ready();
     expect((await send("elt")).status).toBe(200);
@@ -67,6 +75,22 @@ describe("T061 once only (FR-005, FR-013)", () => {
       system.records.setFault("none");
     }
   }, 60_000);
+});
+
+describe("T061 sensitivity of an escalated risk (FR-005)", () => {
+  // F-006's scope-change door refuses every caller until F-049 builds it, so nothing can raise a risk's sensitivity
+  // yet. This holds that true: when it changes, the test fails and the escalated case has to be written.
+  it("fr_005 no door raises the sensitivity of an escalated risk yet, and no event is made by asking", async () => {
+    const risk = laidRisk("RSK-ESC-ELT");
+    const token = await system.tokenFor(users().lead);
+    const before = eventsOf(risk.id).length;
+    const reply = await callBackend(system, token, "POST", `/api/v1/records/risk/${risk.id}/scope-change`, {
+      body: { version: await versionOfRisk(system, token, risk.id), scope: "network", sensitivity: "restricted" },
+      headers: { "idempotency-key": randomUUID() },
+    });
+    expect(reply.status, reply.text).toBe(403);
+    expect(eventsOf(risk.id)).toHaveLength(before);
+  });
 });
 
 describe("T061 the escalated list (FR-012)", () => {

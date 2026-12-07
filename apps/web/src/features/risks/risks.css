@@ -15,6 +15,11 @@
 /* Long text keeps the line breaks it was written with. */
 .risk-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* The fields of a risk dialog. */
+.risk-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; border: 0; }
+.risk-field { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-2); }
+.risk-field textarea { width: 100%; box-sizing: border-box; font: inherit; }
+
 /* A row's icon, type word and title on one line, wrapping only when the title is long. */
 .risk-name { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
 .risk-heading { margin: var(--space-2) 0 var(--space-sm); font-size: var(--component-type-heading-size); }
