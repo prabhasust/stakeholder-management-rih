@@ -105,9 +105,9 @@ test("the screens shown before sign-in meet the page-load budget", async ({ page
   for (const screen of MEASURED.filter((candidate) => candidate.user === null)) expectWithinBudget(screen, await measure(page, screen));
 });
 
-// Why skipped: the product owner deferred long-running speed tests to one end-to-end performance pass when the
-// whole app is ready (7 Dec 2026, waiver WVR-PERF-01). One sign-in per user here outlived the login (about an hour).
-const DEFERRED = "Deferred to the end-to-end performance pass after all features (product owner, 7 Dec 2026, WVR-PERF-01)";
+// Why skipped: the product owner deferred the every-screen speed run to one end-to-end performance pass when the
+// whole app is ready (7 Dec 2026, tasks.md T033, waiver WVR-F051-01). One sign-in per user here outlived the login.
+const DEFERRED = "Deferred to the end-to-end performance pass after all features (product owner, 7 Dec 2026)";
 
 USERS.forEach((user, index) => {
   test(`the screens of user ${index + 1} meet the page-load budget`, async ({ page }) => {
@@ -143,7 +143,8 @@ test("a reply delayed past 3 seconds fails the budget (planted)", async ({ page 
   const screen = SIGNED_IN.find((candidate) => candidate.id === "register-stakeholder-list")!;
   await signInAsSeeded(page, screen.user!);
   await acceptPrivacyNoticeIfShown(page);
-  await page.route("**/api/v1/register/**", async (route) => {
+  // Only the page's own reply is held, once in each load: delaying every call would stack the delays.
+  await page.route((url) => url.pathname === "/", async (route) => {
     await new Promise((done) => setTimeout(done, BUDGET.p95LoadMs + 200));
     await route.continue();
   });

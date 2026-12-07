@@ -27,6 +27,13 @@ session) unless marked **Inferred** or **not run**.
 | T024, T025 | 14:50 | `register-dialogs.test`, `register-forms.test`, `form-parts.test` failed first; now pass. `npm run test:e2e -- design-register register-journeys register-accessibility design-people`: 64 passed |
 | T028 | 14:55 | `npm test -- tests/unit/design-screen-list`: passes (it runs `routesWithoutRow` of `scripts/list-routes.ts`). `main` has no commit this branch lacks. **No further screen reached the base**: F-016's interaction screens and F-028's Ask pane are not on it (rows 25 and 26 stay "not on the base") |
 
+| T026, T027 | 18:50 | `style-guide-sample.test.tsx` failed first (no section), now 2 passed; `design-style-guide-theme` passes; `npm run test:e2e:mode-live` 1 passed, 4 skipped |
+| T029, T030 | 18:50 | `design-theme-checks` first found the privacy notice and duplicate-warning heading sizes and the style guide; all entries pass. Second brand 65 passed; lint passes |
+| T031, T032 | 18:50 | Contrast tests 55 passed; `design-accessibility` over every entry in the full browser run |
+| T033 | 19:20 | Every-screen run deferred by the owner: see "Speed (T033)". `test:perf:themed` 2 passed, 7 skipped; bundle test 2 passed |
+| T034, T035 | 18:50 | Scans 40 passed; `test:e2e:shots-families-after` 60 passed; `evidence/after/side-by-side.md` written |
+| T036, T037, T038 | 19:00 | See "Final checks" and "NFR evidence" at the end |
+
 ## T016 and the second run (7 Dec 2026)
 
 **What it built.** `tests/e2e/design-screens.ts` now has 51 entries (was 12): every row and named state of the plan's
@@ -271,3 +278,67 @@ waits for the owner's acceptance of the first screen (`review/owner-acceptance.m
 Results: lint and type check passed. The full `npm test` (780 files: 777 passed, 3 failed) started before the type and
 date fixes. Afterwards the affected files were re-run: 59 tests passed, and only the 2 count-door tests failed. Another
 session was editing the record page at the same time, so these results do not cover its later changes.
+
+## Speed (T033): the every-screen run is deferred
+
+The product owner deferred the every-screen speed run to the end-to-end performance pass after all features
+(7 Dec 2026; amended T033; `governance/approvals/051-design-system-families-for/G4.yaml`). The reason: one sign-in held
+for about an hour outlived the login. Waiver WVR-F051-01 is recorded there as drafted and expires at F-036 pilot
+readiness; **the waiver file itself is not in this checkout.** The per-user tests and the completeness check are marked
+`test.skip`. Run now: the pre-sign-in screen (with its font-request check), the planted slow reply and the bundle
+budget; all pass.
+
+Partial figures measured before the deferral (20 loads each, simulated mode, 29 of the 39 loadable screens): highest
+95th percentile
+1,429 ms (stakeholder list) against 3,000; highest LCP 516 ms against 2,500; highest layout shift 0.085 against 0.1;
+highest input response 16 ms against 200 where timed; 0 font requests.
+**Not measured**: the person page and its two tabs, the organisation page, the archive, confirm, move and owner-picker
+dialogs, the framework record and "not ready: admin". First load is inside 173,532 bytes gzip (bundle test passes).
+
+Two faults of this run's own test were fixed on the way, for the later pass: the privacy-notice entry left the notice
+open, which hung the run until the two-hour background limit stopped it; and the planted delay first named the wrong
+address, then stacked its delays. One fix is still needed before the later pass: each user's screens must sign in again
+before the login expires.
+
+## Final checks (Observed, simulated mode)
+
+| Command | Result |
+|---|---|
+| `npm run build`, `npm run lint`, `npm run type-check` | pass |
+| `npm test` | 792 files passed, 1 failed: `register-offline`, because one internal-people list test inside it failed once. Run again on their own, both files pass (6 tests). Treat as intermittent |
+| `npm run test:e2e` | 1,046 passed, 285 skipped, 1 failed (compact target size on the style guide). Fixed, and that spec re-run with the theme checks: 119 passed. Specs touched later were re-run: 169 passed. The whole suite was not run again |
+| `npm run test:e2e:second-brand` | 65 passed |
+| `npm run test:e2e:mode-live` | 1 passed, 4 skipped |
+| `npm run tokens:contrast` | pass |
+| `npm run probe` | `result=incomplete`: document and Outlook doors pass; record and assistant doors `not-tested`, as at the phase-1 stop |
+| Foundation scan, theme threat tests, bundle budget | 18 passed |
+| Residency, Graph scopes, G4 check | pass |
+| `gitleaks detect` | **not run**: the command needs an approval this session cannot give |
+| `check_traceability.py` | **fails**: FR-059 to FR-062, FR-064 and FR-065 (spec amendments) have no task, and T039 and T040 carry no trace id. Task wording is not this run's to change |
+
+## NFR evidence (D05)
+
+| NFR | Command | Result | Held in |
+|---|---|---|---|
+| NFR-UX-01, -05, -06 | `npm run test:e2e` (`design-accessibility`, `design-motion-density`) | pass after the fix above | the specs |
+| NFR-UX-03 | `npm run tokens:contrast`; `theme-tokens.test.ts` (both brands) | pass | `test-results/contrast-report.json` |
+| NFR-UX-04 | `design-accessibility` forced colours; `design-shell-theme` | pass | the specs |
+| NFR-UX-07 | `npm run lint`; `design-theme-checks` | 0 findings; every entry passes | the specs |
+| NFR-UX-09, -10 | `design-words`, `design-banned-patterns` | pass | the tests |
+| NFR-PERF-02 | `npm run test:perf:themed` | **deferred** by the owner; 29 screens measured before, all inside budget | "Speed" above |
+| NFR-PERF-11, FE-32, FE-33 | same, and `bundle-size.test.ts` | figures for 29 screens; first-load budget passes | "Speed" above |
+| NFR-SEC-D07 | pack tests in `npm test` | pass | `data/synthetic/` |
+| NFR-INT-09, -10 | all suites on loopback, offline suites included | pass, bar the intermittent test above | this table |
+
+## Open items for G5
+
+- D14 interim default (OI-F051-04), REG-004 interim default (OI-F051-05) and the glossary terms (OI-F051-07) stand for
+  their owners.
+- Evidence list: `evidence/after/` (pictures and `side-by-side.md`), `evidence/phase1/` (first screen and `defects.md`),
+  this file, `sandbox-handoff.md` (what a person runs in sandbox mode) and `pipeline/proposed/f051-theme-checks.*`
+  (a code owner installs it). F-016 and F-028 screens are not on the base.
+- The last test runs left four tracked files in `test-results/` deleted or rewritten
+  (`contrast-report-e2e-profile.json`, `debug-t016.txt`, `register-duplicate-timing.json`, `register-performance.json`).
+  Restoring them needs an approval this session cannot give: run `git restore test-results/` before committing.
+- After the 19:00 snapshot commit, `tests/performance/themed-pages.perf.ts`, `tasks.md` and this file have changes that
+  are not committed (this run does not commit).
