@@ -1,12 +1,14 @@
 // F-023 T032 (FR-008, FR-023, FR-025; contracts/risk-bff.openapi.yaml): the risk register's routes and read doors.
 // Every read is made as the signed-in user, so the store and F-006 both decide each row; a risk the user may not open
 // is the same 404 as one that does not exist.
+import { matchingRisks, matrixCellsOf } from "../risks/risk-lists";
 import { riskViewOf, RISK_FIELDS } from "../risks/risk-page";
 import { matrixSettingOf, riskCategoriesOf, rolesOf } from "../risks/risk-reference";
 import {
   checkedQuery, notFound, ok, problemOfRead, readerOf, refused, unavailable, UUID,
   type RiskDoorCall, type RiskDoorOutcome, type RiskDoorServices, type RiskOperation, type RiskRoute,
 } from "./risk-door-call";
+import { FILTER_PARAMETERS, riskFiltersOf, riskPageReply } from "./risk-list-query";
 
 export type { RiskDoorOutcome, RiskDoorServices, RiskRoute } from "./risk-door-call";
 
@@ -72,6 +74,38 @@ export async function getRiskDoor(services: RiskDoorServices, call: RiskDoorCall
   if (row.value === undefined) return notFound;
   const view = await riskViewOf(reader, row.value);
   return view.ok ? ok(view.value) : problemOfRead(reader, view.failure, "one");
+}
+
+/** GET /api/v1/risks: one page of the register, filtered and in its order. */
+export async function listRisksDoor(services: RiskDoorServices, call: RiskDoorCall): Promise<RiskDoorOutcome> {
+  const { values, refusal } = checkedQuery(call.query, [...FILTER_PARAMETERS, "likelihood", "consequence", "pageSize", "cursor"]);
+  if (refusal) return refusal;
+  const asked = riskFiltersOf(values);
+  if ("refusal" in asked) return asked.refusal;
+  const reader = readerOf(services, call);
+  if (!reader || !services.cursorKey) return unavailable;
+  const setting = await matrixSettingOf(reader);
+  if (!setting.ok) return problemOfRead(reader, setting.failure, "many");
+  const matched = await matchingRisks(reader, asked.filters, setting.value.matrix);
+  if (!matched.ok) return problemOfRead(reader, matched.failure, "many");
+  const request = { cursorKey: services.cursorKey, values, bound: { door: "risks", ...asked.filters }, matrix: setting.value.matrix };
+  return riskPageReply(reader, request, matched.value);
+}
+
+/** GET /api/v1/risks/matrix: how many matching risks sit in each of the 25 cells, and each cell's band. */
+export async function getRiskMatrixDoor(services: RiskDoorServices, call: RiskDoorCall): Promise<RiskDoorOutcome> {
+  const { values, refusal } = checkedQuery(call.query, FILTER_PARAMETERS);
+  if (refusal) return refusal;
+  const asked = riskFiltersOf(values);
+  if ("refusal" in asked) return asked.refusal;
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const setting = await matrixSettingOf(reader);
+  if (!setting.ok) return problemOfRead(reader, setting.failure, "many");
+  const matched = await matchingRisks(reader, asked.filters, setting.value.matrix);
+  if (!matched.ok) return problemOfRead(reader, matched.failure, "many");
+  const { rows, complete } = matched.value;
+  return ok({ cells: matrixCellsOf(rows, setting.value.matrix), total: rows.length, complete });
 }
 
 /** GET /api/v1/risks/settings: the matrix, categories, roles and levels the screens need. */

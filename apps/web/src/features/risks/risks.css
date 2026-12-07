@@ -14,3 +14,27 @@
 .risk-details dd { margin: 0; overflow-wrap: anywhere; }
 /* Long text keeps the line breaks it was written with. */
 .risk-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* A row's icon, type word and title on one line, wrapping only when the title is long. */
+.risk-name { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+.risk-heading { margin: var(--space-2) 0 var(--space-sm); font-size: var(--component-type-heading-size); }
+/* A count in the table twin that opens the table for its cell. */
+.risk-link-button { padding: 0; color: inherit; background: transparent; border: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* The matrix: a column of consequence labels, then one column for each likelihood. */
+.risk-matrix { display: flex; flex-direction: column; gap: var(--space-xs); }
+.risk-matrix-row { display: grid; grid-template-columns: max-content repeat(5, minmax(0, 1fr)); gap: var(--space-xs); align-items: stretch; }
+.risk-matrix-row > span:first-child { min-width: calc(var(--space-unit) * 26); }
+.risk-matrix-axis { align-self: center; color: var(--component-text-muted); text-align: center; overflow-wrap: anywhere; }
+.risk-matrix-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-xs);
+  min-height: calc(var(--space-unit) * 18); padding: var(--space-sm);
+  border: 1px solid var(--component-card-border); border-radius: var(--radius-small);
+  font: inherit; cursor: pointer; overflow-wrap: anywhere;
+}
+.risk-matrix-count { font-weight: var(--font-weight-strong); }
+/* The tints and inks are the status chips', which meet contrast in every value set. */
+.risk-tone-good { color: var(--component-chip-ink-good); background: var(--component-chip-tint-good); }
+.risk-tone-cooling { color: var(--component-chip-ink-warn); background: var(--component-chip-tint-warn); }
+.risk-tone-risk { color: var(--component-chip-ink-bad); background: var(--component-chip-tint-bad); }
+.risk-tone-card { color: inherit; background: var(--component-card-background); }

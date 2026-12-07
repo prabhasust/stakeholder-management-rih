@@ -1,6 +1,6 @@
 // F-023 T042 (TS-25; FR-001, FR-003, FR-008, FR-022, FR-024): creating and editing a risk in the started web app.
 import { expect, test, type Page } from "@playwright/test";
-import { resetRecords, seededAccount, setRecordsFault, type RecordsFault } from "./framework-support";
+import { resetRecords, setRecordsFault, type RecordsFault } from "./framework-support";
 import { openAs, packRisk, riskPack, riskPage } from "./risk-support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -26,10 +26,10 @@ async function fillNewRisk(page: Page, title: string): Promise<void> {
   await fields.getByLabel(/^Team/).selectOption("network");
 }
 
-/** The signed-in S&E lead names themselves owner. */
-function ownerName(): string {
-  return seededAccount(riskPack().userIds.lead).displayName;
-}
+// The picker lists the pack's internal people who are paired with a hub account: one per team (hub-records.ts). The
+// Network one may own a Network risk; the Retail-facing one may not.
+const ownerName = () => "Synth InternalNET";
+const OTHER_TEAM_PERSON = "Synth InternalRET";
 
 test("fr_001 a new risk is saved and its page shows rating, band, status, owner and escalation", async ({ page }) => {
   await openAs(page, "lead", "/risks/new");
@@ -74,7 +74,7 @@ test("fr_024 an empty required field and a refused value are named beside the fi
   await fillNewRisk(page, "Kept after a refusal");
   await form(page).getByRole("button", { name: "Change owner" }).click();
   const picker = page.getByTestId("owner-picker");
-  await picker.getByRole("option", { name: new RegExp(seededAccount(riskPack().userIds.retailOwner).displayName) }).click();
+  await picker.getByRole("option", { name: new RegExp(OTHER_TEAM_PERSON) }).click();
   await picker.getByRole("button", { name: "Save", exact: true }).click();
   await form(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(form(page)).toContainText("This person can't own this risk.");

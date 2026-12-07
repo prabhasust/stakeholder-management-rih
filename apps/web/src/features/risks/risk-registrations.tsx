@@ -11,6 +11,7 @@ import { NEW_RISK_PATH, riskPageOf } from "./risk-paths";
 // Loaded when someone opens one, so the first load of the app stays inside F-010's budget.
 const RiskForm = lazy(() => import("./RiskForm").then((module) => ({ default: module.RiskForm })));
 const RiskRecordPage = lazy(() => import("./RiskRecordPage").then((module) => ({ default: module.RiskRecordPage })));
+const RiskRegisterPage = lazy(() => import("./RiskRegisterPage").then((module) => ({ default: module.RiskRegisterPage })));
 
 const view = (title: string, content: ReactNode): FeaturePageView => ({ title, content: <Suspense fallback={<LoadingState />}>{content}</Suspense> });
 
@@ -20,7 +21,7 @@ function riskPage(path: string): FeaturePageView {
   if (address.page === "new") return view("New risk", <RiskForm key="new-risk" />);
   if (address.page === "edit") return view("Edit risk", <RiskForm key={address.id} id={address.id} />);
   if (address.page === "risk") return view("Risk", <RiskRecordPage key={address.id} id={address.id} />);
-  return view("Risks", null);
+  return view("Risks", <RiskRegisterPage key="risk-register" />);
 }
 
 // The shell registers once before its first route decision and again from an effect (Shell.tsx). The quick-create list

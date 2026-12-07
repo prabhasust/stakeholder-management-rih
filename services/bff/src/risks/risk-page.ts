@@ -154,6 +154,23 @@ function headerOf(row: StoredRecord, matrix: RiskMatrix | null, userRef: (hubUse
   };
 }
 
+export type RiskRow = Pick<RiskRecordView,
+  "id" | "title" | "rating" | "band" | "likelihood" | "consequence" | "status" | "owner" | "escalation" | "sensitivity" | "archived">;
+
+/** The register's rows for risks the user has just read: the names of one page's people are read together. */
+export async function riskRowsOf(reader: RegisterReader, rows: readonly StoredRecord[], matrix: RiskMatrix | null): Promise<ReadResult<RiskRow[]>> {
+  const hubUserIds = rows.flatMap((row) => [row.responsiblePerson, row.escalatedBy]).filter((id): id is string => typeof id === "string");
+  const names = await hubUserNamesOf(reader, [...new Set(hubUserIds)]);
+  if (!names.ok) return names;
+  return {
+    ok: true,
+    value: rows.map((row) => {
+      const { version: _version, ...listed } = headerOf(row, matrix, names.value);
+      return listed;
+    }),
+  };
+}
+
 /** The whole page of a risk the user has just been allowed to read (`row`, already masked by F-006). */
 export async function riskViewOf(reader: RegisterReader, row: StoredRecord): Promise<ReadResult<RiskRecordView>> {
   const user = await reader.user();

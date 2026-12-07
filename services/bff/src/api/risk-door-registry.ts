@@ -1,11 +1,13 @@
 // F-023: which function serves each risk operation. Kept apart from the doors, so the write doors may read a risk's
 // page through the read door without the files importing each other.
-import { getRiskDoor, getRiskSettingsDoor } from "./risk-doors";
+import { getRiskDoor, getRiskMatrixDoor, getRiskSettingsDoor, listRisksDoor } from "./risk-doors";
 import type { RiskDoor, RiskDoorCall, RiskDoorOutcome, RiskDoorServices, RiskOperation } from "./risk-door-call";
 import { changeEscalationContactsDoor, changeRiskMatrixDoor, getEscalationContactsDoor } from "./risk-settings-doors";
 import { archiveRiskDoor, changeRiskOwnerDoor, closeRiskDoor, createRiskDoor, updateRiskDoor } from "./risk-write-doors";
 
 const BUILT_RISK_DOORS: Partial<Record<RiskOperation, RiskDoor>> = {
+  listRisks: listRisksDoor,
+  getRiskMatrix: getRiskMatrixDoor,
   getRisk: getRiskDoor,
   getRiskSettings: getRiskSettingsDoor,
   createRisk: createRiskDoor,

@@ -74,6 +74,13 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 - ASSUMPTION (T026): the role-name scan counts a one-word role id (such as `engager`) only when it is written in quotes,
   because the approved message M-04 uses the word. It skips the generated `risk-types.ts`.
 
+- ASSUMPTION: (T043) the spec gives no words for the 1 to 5 scales, so the choices read "1 (lowest)" to "5 (highest)". Client scale names are a setting for a later change.
+- ASSUMPTION: (T044) the sensitivity badge shows on a Sensitive risk as well as a restricted one, as every record header in the hub does (FS 9.5).
+- ASSUMPTION: (T045) "Risk" is added to the header's quick create, the hub's way to start a new record; it is listed only for users who may create business records. F-023's screens contract names no other way to reach `/risks/new`. `framework-record-page.spec.ts` now expects the extra menu item.
+- (T043) F-014's `OwnerPicker` now also hands back the chosen person's name; its other callers are unchanged.
+- (T045) F-051's screen table has no rows for risk screens; they are listed under its row 27, "any other screen" (`tests/e2e/design-screens.ts`, `scripts/list-routes.ts`).
+- In the local system the owner picker holds only the pack's two paired internal people until the internal-people sync has run.
+
 ## Plan documents updated
 
 - `contracts/risk-answer-key.schema.json` (T014): `register`, `matrix`, `page`, `outcomes` and `events` are required.
@@ -103,3 +110,8 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 | T039, T040 | 05:30 | `npm test -- apps/web/src/features/risks apps/web/src/features/register`: the two new files failed with no module, then all 73 passed |
 | T023 to T029 (tests first) | 04:20 | written; they fail on the unbuilt doors, as expected until T076 |
 | T033 to T038 | 05:00 | `npm test -- tests/system/risk-create-update.test.ts tests/system/risk-create-owner.test.ts tests/system/risk-settings.test.ts`: 29 failed before the doors, then 29 passed. `type-check` passes |
+| T041 to T045, T026 | 07:10 | `npm run test:e2e -- risk-form`: 10 passed. Design-foundation and role-name tests failed with no screens, then passed; shell and record-page browser specs 63 passed; `type-check` and `lint` pass |
+| T046 to T048 | 07:40 | `npm test -- tests/unit/risk-lists tests/system/risk-register`: failed before the list code, then 12 passed. The system test raises the local request limit for itself |
+| T049, T050 | 07:55 | `npm test -- apps/web/src/features/risks tests/unit/risk-design-foundation`: grid test failed with no component, then 37 passed |
+| T051 to T054 | 08:30 | `npm run test:e2e -- risk-register`: 10 passed. `npm run test:perf:risks`: 2 passed. `type-check` and `lint` pass |
+| T055 | 08:35 | the T046 to T054 tests above, together. Open risks seen in the Local pack: S&E lead 56, general-clearance engager 25, retail engager 6; 41 risks planned by F-023, 3 of them escalated |

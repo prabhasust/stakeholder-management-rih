@@ -43,6 +43,8 @@ export interface StoredChange {
  */
 export async function changeStoredRisk(
   services: RiskDoorServices, call: RiskDoorCall, action: "edit" | "delete", change: (stored: StoredChange) => Promise<RiskDoorOutcome>,
+  // A further access rule of one door, decided with the others: before a kept reply and before the version is looked at.
+  alsoAllowed?: (stored: StoredChange) => Promise<RiskDoorOutcome | undefined>,
 ): Promise<RiskDoorOutcome> {
   const target = checkedTarget(call);
   if (target) return target;
@@ -55,6 +57,8 @@ export async function changeStoredRisk(
   const id = call.route.id as string;
   const stored = await decideOnStored(reader, call.route.operation, action, "risk", id, RISK_FIELDS);
   if ("refusal" in stored) return stored.refusal;
-  return once(services, call, idempotency.key, async () =>
-    (String(stored.row.version) === version ? change({ reader, row: stored.row, id }) : problem("conflict")));
+  const decided = { reader, row: stored.row, id };
+  const refusal = await alsoAllowed?.(decided);
+  if (refusal) return refusal;
+  return once(services, call, idempotency.key, async () => (String(stored.row.version) === version ? change(decided) : problem("conflict")));
 }
