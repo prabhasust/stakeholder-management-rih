@@ -107,7 +107,7 @@
     "Entry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["caseId", "seededUser", "backend"],
+      "required": ["caseId", "seededUser", "backend", "register", "matrix", "page", "outcomes", "events"],
       "properties": {
         "caseId": { "type": "string", "pattern": "^RSK-[A-Z0-9-]+$" },
         "seededUser": { "type": "string", "minLength": 1, "maxLength": 100 },

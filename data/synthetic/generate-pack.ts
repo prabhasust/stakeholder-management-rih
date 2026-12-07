@@ -40,6 +40,9 @@ import { createHubRecordItems } from "./hub-records";
 import { createFrameworkItems } from "./framework-items";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
+import { layoutRisks, RISK_PLAN_PATH } from "./risk-layout";
+import { riskItemsOf } from "./risk-items";
+import { createRiskAnswerKey, type RiskAnswerKey } from "./risk-answer-key";
 import { buildDesignSystem } from "./design-system-items";
 import { createDesignSystemAnswerKey, type DesignSystemAnswerKey } from "./design-system-answer-key";
 import { createStyleGuideSample, type StyleGuideSample } from "./style-guide-sample";
@@ -112,6 +115,8 @@ export interface BuiltPack {
   changeScenarios: Map<string, string>;
   /** F-014: the register answer key, written before the register items, and the log of that order (SYN-GEN-03). */
   register: { answerKey: RegisterAnswerKey; generationLog: RegisterGenerationLog };
+  /** F-023: the risk answer key, written before the risk items, and the log of that order. */
+  risks: { answerKey: RiskAnswerKey; generationLog: RiskGenerationLog };
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
@@ -123,6 +128,9 @@ export interface DesignSystemGenerationLog { packVersion: string; entries: Array
 
 /** data/synthetic/generated/register-generation-log.json: each register step, in the order written, with its hash. */
 export interface RegisterGenerationLog { packVersion: string; entries: Array<{ step: "register-answer-key" | "register-items"; order: number; sha256: string }> }
+
+/** data/synthetic/generated/risk-generation-log.json: each risk step, in the order written, with its hash. */
+export interface RiskGenerationLog { packVersion: string; entries: Array<{ step: "risk-answer-key" | "risk-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
 export interface SeededHubUsersFile { packVersion: string; accountCounts: AccountCounts; seededHubUsers: SeededHubUserEntry[] }
@@ -150,6 +158,7 @@ const STATIC_CONTENT_FILES = [
   "data/synthetic/plants/injection-traps.json",
   "data/synthetic/plants/write-attempts.json",
   "data/synthetic/plants/assistant-prompts.json",
+  RISK_PLAN_PATH,
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -247,6 +256,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-019: the AI switch, on, in the records seed (data-model section 4).
   const aiSwitchItem = createAiSwitchItem(access.seededHubUsers);
   const aiSwitch = { ...aiSwitchItem, seedTargets: routeItem(aiSwitchItem, routing) };
+  // F-023 (FR-026): the risk register's cases, from risk-plan.json. They join the pack after every earlier item.
+  const riskLayout = layoutRisks(access.seededHubUsers);
+  const riskItems = riskItemsOf(riskLayout, access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const placed: PlacedPlants = {
     ...placedBeforeF019,
     items: repointed.items,
@@ -313,7 +325,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem],
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...riskItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -424,6 +436,20 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     ],
   };
 
+  // F-023 (FR-027): the risk answer key, from the risk plan and the risks earlier features seeded; written before the items.
+  const riskKey = createRiskAnswerKey({
+    packVersion: pack.packVersion, layout: riskLayout, users: access.seededHubUsers,
+    earlierRiskItems: [...hubItems, ...designSystemItems].filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_risks"),
+    hiddenFields: access.settings["access.hiddenFields"],
+  });
+  const riskGenerationLog: RiskGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "risk-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(riskKey)}\n`) },
+      { step: "risk-items", order: 2, sha256: hashCanonicalJson(riskItems) },
+    ],
+  };
+
   // F-009 (T009): the planned access changes, from the directory just built. The records seed names who owns records,
   // so the answer key can name the records backend for a leaver or mover (FR-020, FR-021). It is the records seed
   // F-006's key read above.
@@ -454,7 +480,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -478,8 +504,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       recordsSeed: seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
       documentsSeed: seeds.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
     }),
-    writingAudit: createWritingAudit(pack.items, new Set([...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...designSystemBuilt.inventedNameItemIds])), report, simulation, additions,
+    writingAudit: createWritingAudit(pack.items, new Set([
+      ...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...designSystemBuilt.inventedNameItemIds,
+      ...riskItems.map((item) => item.itemId),
+    ])), report, simulation, additions,
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
+    risks: { answerKey: riskKey, generationLog: riskGenerationLog },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
@@ -697,6 +727,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // and the log says so; the log holds order and hashes only, so two builds stay byte-identical.
   file(join(places.answerKeyPath, "register-answer-key.json"), built.register.answerKey);
   file(join(places.outputPath, "register-generation-log.json"), built.register.generationLog);
+  file(join(places.answerKeyPath, "risk-answer-key.json"), built.risks.answerKey);
+  file(join(places.outputPath, "risk-generation-log.json"), built.risks.generationLog);
   // F-050 (FR-051, FR-052, SYN-KEY-01): the design-system answer key, again before the items; then its log and the sample.
   file(join(places.answerKeyPath, "design-system-answer-key.json"), built.designSystem.answerKey);
   file(join(places.outputPath, "design-system-generation-log.json"), built.designSystem.generationLog);

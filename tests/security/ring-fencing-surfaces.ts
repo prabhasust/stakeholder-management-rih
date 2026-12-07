@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-023" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -97,6 +97,38 @@ export const DESIGN_SYSTEM_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The hover card asks the card view as the signed-in user: a record the user may not open shows the not-found words, and a masked field shows Hidden with a lock" },
   { id: "style-guide-route", builtBy: "F-050", checkedBy: "tests/e2e/style-guide.spec.ts (T031, not yet built)",
     roleRule: "The style guide reads only the synthetic sample, and calls no record door in any mode" },
+];
+
+/**
+ * F-023's risk surfaces (FR-019; CR-F023-02 part C), as `ring-fencing-residency.md` lists them. Kept in their own list
+ * for the same reason as F-014's. The Home card of that table is not built (OI-F023-12), so the matrix surface is the
+ * register's matrix only.
+ */
+export const RISK_SURFACES: readonly RingFencingSurface[] = [
+  { id: "risk-list", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",
+    roleRule: "Only risks the user may open are listed, and the total counts those rows only" },
+  { id: "risk-search", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",
+    roleRule: "A keyword matches the titles of risks already read as the user; the keyword is never logged" },
+  { id: "risk-matrix", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",
+    roleRule: "Cell counts cover only risks the user may open; a user who sees none gets zeros" },
+  { id: "risk-page", builtBy: "F-023", checkedBy: "tests/system/risk-read.test.ts",
+    roleRule: "A risk the user may not open is the same 404 as a missing id; each list is filtered; a restricted read is logged" },
+  { id: "risk-escalated-list", builtBy: "F-023", checkedBy: "tests/system/risk-escalation-once.test.ts",
+    roleRule: "Only escalated risks the user may open are listed" },
+  { id: "risk-role-filter", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",
+    roleRule: "Links are read as the user, only for risks already visible, and a cut read says so" },
+  { id: "risk-link-requests", builtBy: "F-023", checkedBy: "tests/system/risk-links.test.ts",
+    roleRule: "Needs edit on the risk; a hidden person, issue or interaction gets the reply of an unknown one" },
+  { id: "risk-link-ends", builtBy: "F-023", checkedBy: "tests/system/risk-links.test.ts",
+    roleRule: "Needs edit on the risk; the link or relation must be on that risk, else the one 404" },
+  { id: "risk-clearing-note", builtBy: "F-023", checkedBy: "tests/system/risk-read.test.ts",
+    roleRule: "A clearing note is null whenever the risk's description is hidden from the user" },
+  { id: "risk-escalation-event", builtBy: "F-023", checkedBy: "tests/security/risk-event-not-exposed.test.ts",
+    roleRule: "Recipients are only users who may open the risk; no door returns an event" },
+  { id: "risk-settings", builtBy: "F-023", checkedBy: "tests/system/risk-settings.test.ts",
+    roleRule: "Every role holder reads the matrix and categories; only the hub administrator reads or changes contacts" },
+  { id: "person-and-organisation-risks", builtBy: "F-023", checkedBy: "tests/e2e/risk-person-pages.spec.ts",
+    roleRule: "The person and organisation pages list only risks the user may open, with no rating" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

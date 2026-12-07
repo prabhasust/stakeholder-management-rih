@@ -44,7 +44,14 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
   `apps/web/src/features/risks/` only. "Score", "grade" and "star rating" stay banned there, and a new case checks both.
   **For the design-system owner to confirm at G5.**
 
+- ASSUMPTION (T009): earlier expectations changed only where CR-F023-01 and CR-F023-02 change the fact they state:
+  25 tables → 28; the mock's rule list gains RS-20 and RS-21; the S&E lead now holds `approve` (one grant, risks only)
+  in `access-confirm-grant` and in the F-006 access answer-key builder, whose "own draft" row is now asked of position
+  versions only (a risk has no author). RS-21 answers a plain 403, as RS-14 does, so the connector reports `forbidden`.
+
 ## Plan documents updated
+
+- `specs/006-access-model/data-model.md` §3 and F-005's `record-store-webapi.openapi.yaml` (CR-F023-02, CR-F023-01).
 
 - `plan.md`: the four G3 text fixes, the DEC-F023-15 and OI-F023-12 rows, FR-031 marked not built (T003).
 - `contracts/risk-answer-key.schema.json`: T001 found objects that allowed undeclared properties; they are now closed.
@@ -58,3 +65,4 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 | T005 | 00:34 | `git status --short`: none of the three files is changed |
 | T002 | 00:53 | `npm test` (baseline above) |
 | T006, T007, T011 (tests first) | 00:29 | `npm test -- <the three files>`: 34 of 46 failed, before any source change |
+| T004, T006 to T012 | 01:40 | store, access and records-mock suites (124 files) green; `type-check` and `lint` pass |
