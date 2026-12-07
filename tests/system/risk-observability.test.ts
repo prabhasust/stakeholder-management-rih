@@ -74,7 +74,7 @@ describe("T029 one request id through reply, store calls and logs (FR-021)", () 
       const { reply, lines } = await capturing(call);
       expect(reply.status, reply.text).toBe(status);
       all.push(...lines);
-      return reply.body as Record<string, any>;
+      return reply.body as { id: string; version: string; risk: { version: string } };
     };
     const { title, description, actions } = texts;
     const created = await run(() => riskDoors.change(system, token, "POST", "", newRiskBody({ title, description, actions })), 201);

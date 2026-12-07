@@ -1,0 +1,16 @@
+/* The risk screens' own layout (F-023 FR-030). Only spacing and arrangement, from the design tokens: shared parts keep
+   their own look and are never restyled here. */
+.risk-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.risk-rating { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+
+/* The four facts of a risk's header card, side by side and wrapping on a narrow screen. */
+.risk-facts { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-3); margin: 0; }
+.risk-facts dt { color: var(--component-text-muted); }
+.risk-facts dd { margin: 0; }
+
+/* Label and value of the Details card, one pair to a line. */
+.risk-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-sm) var(--space-2); margin: 0; }
+.risk-details dt { color: var(--component-text-muted); }
+.risk-details dd { margin: 0; overflow-wrap: anywhere; }
+/* Long text keeps the line breaks it was written with. */
+.risk-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

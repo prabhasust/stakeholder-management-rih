@@ -35,7 +35,8 @@ import {
 } from "./api/record-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
-import { riskOperationTakesBody, riskRouteOf, serveRiskDoor, type RiskDoorServices } from "./api/risk-doors";
+import { serveRiskDoor } from "./api/risk-door-registry";
+import { riskOperationTakesBody, riskRouteOf, type RiskDoorServices } from "./api/risk-doors";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { groupsOfNamedUser } from "./directory-access/confirm-membership";

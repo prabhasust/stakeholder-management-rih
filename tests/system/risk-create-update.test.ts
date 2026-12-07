@@ -33,9 +33,11 @@ describe("T033 creating a risk (FR-001 to FR-003)", () => {
     });
     expect((reply.body.owner as { id: string }).id).toBe(users().lead);
     expect((reply.body.band as { id: string }).id).toBe(bandOfCell(4, 5));
-    const stored = system.records.readRow("srih_risks", String(reply.body.id))!;
-    expect(JSON.stringify(stored)).toContain("retail-facing");
+    // The team is never returned; who can open the risk shows where it was placed.
     expect(reply.text).not.toContain("retail-facing");
+    const readers = [await system.tokenFor(users().retailOwner), await system.tokenFor(users().engagerOwner)];
+    const statuses = await Promise.all(readers.map(async (token) => (await riskDoors.get(system, token, String(reply.body.id))).status));
+    expect(statuses).toEqual([200, 404]);
   });
 
   it("fs_acc_02 who may create follows F-006: the key's outcomes, and a refusal writes nothing", async () => {
@@ -108,7 +110,7 @@ describe("T033 changing a risk (FR-003, FR-005)", () => {
     let checked = 0;
     for (const entry of entriesFor("RSK-READY", "RSK-OWN", "RSK-ARCHIVED", "RSK-SOFTDEL")) {
       const riskId = (entry.page as { riskId?: string }).riskId;
-      for (const outcome of entry.outcomes.filter((candidate) => candidate.attempt === "edit")) {
+      for (const outcome of entry.outcomes.filter((candidate) => candidate.attempt === "update")) {
         if (riskId === undefined) continue;
         system.records.reset();
         const token = await system.tokenFor(entry.seededUser);

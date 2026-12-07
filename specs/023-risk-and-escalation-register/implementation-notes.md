@@ -60,6 +60,20 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
   setting), so the page, the lists and the settings door read them in one way. The risk write routes accept a body of
   up to 20,000 characters, because a description and actions may each be 4,000.
 
+- ASSUMPTION (T037): beside the plan's modules there are `api/risk-write-call.ts` (the steps every risk write shares),
+  `api/risk-door-registry.ts` (which function serves each operation, so doors do not import each other in a circle) and
+  `risks/risk-write-input.ts` (body limits).
+- ASSUMPTION (T038): the hub administrator holds no right on business records (D5), and hub user names come from
+  internal person records. So `getEscalationContacts` names each contact "Hub user" for an administrator with no other
+  role; the ids are right. **For the F-034 administrator screens to resolve.**
+- The records mock gained one test-only control, `removeRow`, to show a store with no matrix row (no door deletes one).
+
+- ASSUMPTION (T040): the request-sending code of the register's client moved to `shared/records/backend-door.ts`, so
+  the risk client sends requests the same way. `already_related` names the field `link` or `relation`, so the screen
+  can tell it from `record_not_found`.
+- ASSUMPTION (T026): the role-name scan counts a one-word role id (such as `engager`) only when it is written in quotes,
+  because the approved message M-04 uses the word. It skips the generated `risk-types.ts`.
+
 ## Plan documents updated
 
 - `contracts/risk-answer-key.schema.json` (T014): `register`, `matrix`, `page`, `outcomes` and `events` are required.
@@ -86,3 +100,6 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 | T019, T020 | 02:55 | `npm test -- tests/unit/risk-rating-bands.test.ts`: module missing, then 13 passed |
 | T021, T022 | 02:58 | `npm test -- tests/unit/risk-problems.test.ts`: module missing, then 16 passed |
 | T030, T031, T032 | 03:35 | `npm test -- tests/system/risk-read.test.ts`: 6 passed. `register-reference-values-read` expected risk categories in F-014's list; its expectation now leaves them out (CR-F023-05) |
+| T039, T040 | 05:30 | `npm test -- apps/web/src/features/risks apps/web/src/features/register`: the two new files failed with no module, then all 73 passed |
+| T023 to T029 (tests first) | 04:20 | written; they fail on the unbuilt doors, as expected until T076 |
+| T033 to T038 | 05:00 | `npm test -- tests/system/risk-create-update.test.ts tests/system/risk-create-owner.test.ts tests/system/risk-settings.test.ts`: 29 failed before the doors, then 29 passed. `type-check` passes |

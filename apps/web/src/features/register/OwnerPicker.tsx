@@ -24,7 +24,7 @@ export interface OwnerPickerProps {
   /** The dialog's heading and name: "Change primary owner" or "Add secondary owner". */
   title: string;
   /** Saves the choice. Resolves with the words of a refusal to show, or nothing when it was saved. */
-  onChoose: (hubUser: string) => Promise<readonly string[] | void>;
+  onChoose: (hubUser: string, displayName: string) => Promise<readonly string[] | void>;
   onClose: () => void;
   /** Hub users who may not be chosen here (the current owners). */
   exclude?: readonly string[];
@@ -66,7 +66,7 @@ export function OwnerPicker({ title, onChoose, onClose, exclude = [] }: OwnerPic
   async function save() {
     if (chosen === undefined || saving) return;
     setSaving(true);
-    const refused = await onChoose(chosen);
+    const refused = await onChoose(chosen, people?.find((person) => person.hubUser === chosen)?.displayName ?? "");
     setSaving(false);
     setRefusal(refused === undefined || refused.length === 0 ? undefined : refused);
   }

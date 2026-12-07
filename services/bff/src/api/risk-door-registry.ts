@@ -1,0 +1,24 @@
+// F-023: which function serves each risk operation. Kept apart from the doors, so the write doors may read a risk's
+// page through the read door without the files importing each other.
+import { getRiskDoor, getRiskSettingsDoor } from "./risk-doors";
+import type { RiskDoor, RiskDoorCall, RiskDoorOutcome, RiskDoorServices, RiskOperation } from "./risk-door-call";
+import { changeEscalationContactsDoor, changeRiskMatrixDoor, getEscalationContactsDoor } from "./risk-settings-doors";
+import { archiveRiskDoor, changeRiskOwnerDoor, closeRiskDoor, createRiskDoor, updateRiskDoor } from "./risk-write-doors";
+
+const BUILT_RISK_DOORS: Partial<Record<RiskOperation, RiskDoor>> = {
+  getRisk: getRiskDoor,
+  getRiskSettings: getRiskSettingsDoor,
+  createRisk: createRiskDoor,
+  updateRisk: updateRiskDoor,
+  changeRiskOwner: changeRiskOwnerDoor,
+  closeRisk: closeRiskDoor,
+  archiveRisk: archiveRiskDoor,
+  getEscalationContacts: getEscalationContactsDoor,
+  changeEscalationContacts: changeEscalationContactsDoor,
+  changeRiskMatrix: changeRiskMatrixDoor,
+};
+
+export async function serveRiskDoor(services: RiskDoorServices, call: RiskDoorCall): Promise<RiskDoorOutcome> {
+  const door = BUILT_RISK_DOORS[call.route.operation];
+  return door ? door(services, call) : { kind: "not_built" };
+}

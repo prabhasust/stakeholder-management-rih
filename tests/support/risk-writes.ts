@@ -1,6 +1,7 @@
 // F-023: one ready-made call for each of the thirteen changing risk doors and the six reading ones, shared by the
 // cross-door tests (faults, store calls, observability). Each call is prepared on a started system before a fault is
 // set, so the versions it needs are read while the store is well. Test-only.
+import type { RiskRecordView } from "../../apps/web/src/features/risks/risk-client";
 import { hubRowId } from "../../data/synthetic/hub-records";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import type { StartedSystem } from "../helpers/started-system";
@@ -20,7 +21,7 @@ export const newRiskBody = (changes: Record<string, unknown> = {}) => ({
 export async function pageOf(system: StartedSystem, token: string, riskId: string) {
   const reply = await riskDoors.get(system, token, riskId);
   if (reply.status !== 200) throw new Error(`Risk ${riskId} could not be read: ${reply.status} ${reply.text}`);
-  return reply.body as Record<string, any>;
+  return reply.body as unknown as RiskRecordView;
 }
 
 export const versionOfRisk = async (system: StartedSystem, token: string, riskId: string) => String((await pageOf(system, token, riskId)).version);

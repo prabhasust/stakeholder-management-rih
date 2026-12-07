@@ -14,6 +14,7 @@ import {
   type DialogCase,
 } from "./design-screen-states";
 import { moveTo, signInAsSeeded } from "./framework-support";
+import { packRisk, riskPack } from "./risk-support";
 import { acceptPrivacyNoticeIfShown, signInButtonName } from "./support";
 
 /** The three value sets of the token package; the shell picks one from the Teams `theme` value. */
@@ -31,7 +32,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-028" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-023" | "F-028" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */
@@ -200,14 +201,26 @@ const ASK_ENTRIES: readonly DesignScreen[] = [
   { id: "ask-pane-answer", row: 25, states: ["answer"], feature: "F-028", user: userWithRole("engager"), open: openAskAnswer, userMenuCovered: true },
 ];
 
+/** F-023's risk screens, in the table's "any other screen" row. */
+const riskScreen = (id: string, state: string, path: () => string, shown: string): DesignScreen => ({
+  id, row: 27, states: [state], feature: "F-023", user: riskPack().userIds.lead,
+  open: async (page) => { await moveTo(page, path()); await expect(page.getByTestId(shown)).toBeVisible(); },
+});
+
+const RISK_ENTRIES: readonly DesignScreen[] = [
+  riskScreen("risk-register-table", "risk register", () => "/risks", "risk-table"),
+  riskScreen("risk-page", "risk page", () => `/risks/${packRisk("RSK-READY").id}`, "risk-page"),
+  riskScreen("risk-new-form", "new risk form", () => "/risks/new", "risk-form"),
+];
+
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [
   { row: 26, what: "F-016's interaction screens", sourceFolder: "apps/web/src/features/interactions" },
-  { row: 27, what: "any other screen: scripts/list-routes.ts finds none" },
 ];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
+  ...RISK_ENTRIES,
 ];
 
 /**

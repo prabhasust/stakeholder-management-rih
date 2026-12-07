@@ -16,12 +16,16 @@ const riskFiles = (): string[] => FOLDERS.flatMap(({ folder, keep }) => (existsS
   ? readdirSync(folder).filter((name) => /\.tsx?$/.test(name) && keep(name)).map((name) => join(folder, name))
   : []));
 
-const rolesNamedIn = (text: string): string[] => ROLE_IDS.filter((role) => text.includes(role));
+// A role id with an underscore is only ever an id. A one-word id is also an English word that the approved messages
+// use ("an engager", M-04), so it counts when it is written as a value: in quotes.
+const rolesNamedIn = (text: string): string[] =>
+  ROLE_IDS.filter((role) => (role.includes("_") ? text.includes(role) : new RegExp(`["'\`]${role}["'\`]`).test(text)));
 
 describe("TS-37 the risk register names no role (FR-010)", () => {
   it("fs_acc_01 the scan finds a planted role name, so it can fail", () => {
     expect(rolesNamedIn("if (user.roles.includes('se_lead')) allow();")).toEqual(["se_lead"]);
-    expect(rolesNamedIn("if (decideAction('approve', facts)) allow();")).toEqual([]);
+    expect(rolesNamedIn('if (role === "engager") allow();')).toEqual(["engager"]);
+    expect(rolesNamedIn("if (decideAction('approve', facts)) allow(); // an engager may own it")).toEqual([]);
   });
 
   it("fs_acc_01 the scan covers the risk doors, domain and web files", () => {

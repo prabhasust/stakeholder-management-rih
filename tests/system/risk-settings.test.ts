@@ -35,7 +35,7 @@ describe("T035 the risk matrix (FR-004)", () => {
     expect(reply.status, reply.text).toBe(200);
     expect(riskContractErrors("RiskSettingsView", reply.body)).toEqual([]);
     expect(reply.body.matrix).toEqual(moved);
-    expect((await readAsLead(risk.id)).band.id).toBe(changed.band);
+    expect((await readAsLead(risk.id)).band?.id).toBe(changed.band);
     expect(ratings()).toEqual(before);
   });
 

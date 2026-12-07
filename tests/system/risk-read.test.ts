@@ -1,6 +1,7 @@
 // T030 (TS-22, TS-36; FR-008, FR-019, FR-021, FR-023, FS-ACC-08): `getRisk` and `getRiskSettings` through the started
 // system. Every expected page comes from the risk answer key, per seeded user.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { RiskRecordView, RiskSettingsView } from "../../apps/web/src/features/risks/risk-client";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { laidRisk, packDate, riskContractErrors, riskDoors, riskKey, riskLayout } from "../support/risk-doors";
@@ -16,7 +17,7 @@ interface ExpectedPage {
 const pagesOf = (prefix: string) => riskKey().entries.filter((entry) => entry.caseId.startsWith(prefix) && "riskId" in entry.page);
 
 /** The reply of a found risk, cut down to what the key states. */
-function asKeyPage(body: Record<string, any>) {
+function asKeyPage(body: RiskRecordView) {
   return {
     riskId: body.id,
     found: true,
@@ -26,9 +27,9 @@ function asKeyPage(body: Record<string, any>) {
       escalatedOn: body.escalation ? packDate(body.escalation.on) : null,
       sensitivity: body.sensitivity, archived: body.archived,
     },
-    peopleIds: body.people.map((link: any) => link.person.id).sort(),
-    relatedIds: body.related.map((record: any) => record.id).sort(),
-    history: body.history.map((line: any) => ({ entryType: line.entryType, level: line.level, by: line.by.id, on: packDate(line.on), note: line.note })),
+    peopleIds: body.people.map((link) => link.person.id).sort(),
+    relatedIds: body.related.map((record) => record.id).sort(),
+    history: body.history.map((line) =>({ entryType: line.entryType, level: line.level, by: line.by.id, on: packDate(line.on), note: line.note })),
     maskedFields: body.maskedFields,
   };
 }
@@ -46,7 +47,7 @@ describe("T030 the risk page (FR-008, FR-019)", () => {
       }
       expect(reply.status, `${entry.caseId} ${reply.text}`).toBe(200);
       expect(riskContractErrors("RiskRecordView", reply.body)).toEqual([]);
-      expect(asKeyPage(reply.body as Record<string, any>), `${entry.caseId} ${entry.seededUser}`).toEqual(expected);
+      expect(asKeyPage(reply.body as unknown as RiskRecordView),`${entry.caseId} ${entry.seededUser}`).toEqual(expected);
     }
     expect(checked).toBeGreaterThan(20);
   });
@@ -54,19 +55,19 @@ describe("T030 the risk page (FR-008, FR-019)", () => {
   it("fr_008 counts are the list lengths and the actions follow the user's rights", async () => {
     const risk = laidRisk("RSK-READY");
     const { userIds } = riskLayout();
-    const asLead = (await riskDoors.get(system, await system.tokenFor(userIds.lead), risk.id)).body as Record<string, any>;
+    const asLead = (await riskDoors.get(system, await system.tokenFor(userIds.lead), risk.id)).body as unknown as RiskRecordView;
     expect(asLead.counts).toEqual({
       people: asLead.people.length,
-      issues: asLead.related.filter((record: any) => record.table === "issue").length,
-      interactions: asLead.related.filter((record: any) => record.table === "interaction").length,
+      issues: asLead.related.filter((record) => record.table === "issue").length,
+      interactions: asLead.related.filter((record) => record.table === "interaction").length,
       history: asLead.history.length,
     });
     expect(asLead.counts.people).toBeGreaterThan(0);
     expect(asLead.riskActions).toEqual({ mayEdit: true, mayChangeOwner: true, mayClose: true, mayEscalate: true, mayClear: false, mayArchive: true, mayLink: true });
-    const asReader = (await riskDoors.get(system, await system.tokenFor(userIds.execFull), risk.id)).body as Record<string, any>;
+    const asReader = (await riskDoors.get(system, await system.tokenFor(userIds.execFull), risk.id)).body as unknown as RiskRecordView;
     expect(Object.values(asReader.riskActions)).toEqual(Array(7).fill(false));
     // The owner may change and escalate their own risk but may not delete it.
-    const asOwner = (await riskDoors.get(system, await system.tokenFor(userIds.engagerOwner), risk.id)).body as Record<string, any>;
+    const asOwner = (await riskDoors.get(system, await system.tokenFor(userIds.engagerOwner), risk.id)).body as unknown as RiskRecordView;
     expect([asOwner.riskActions.mayEscalate, asOwner.riskActions.mayArchive]).toEqual([true, false]);
   });
 
@@ -99,11 +100,11 @@ describe("T030 the risk page (FR-008, FR-019)", () => {
     try {
       const cleared = laidRisk("RSK-TWICE");
       expect(cleared.history.some((line) => line.note !== null)).toBe(true);
-      const body = (await riskDoors.get(system, await system.tokenFor(userIds.execFull), cleared.id)).body as Record<string, any>;
+      const body = (await riskDoors.get(system, await system.tokenFor(userIds.execFull), cleared.id)).body as unknown as RiskRecordView;
       expect(body.maskedFields).toEqual(["description", "note"]);
       expect(body.description).toBeNull();
       expect(body.history).toHaveLength(cleared.history.length);
-      expect(body.history.map((line: any) => line.note)).toEqual(cleared.history.map(() => null));
+      expect(body.history.map((line) => line.note)).toEqual(cleared.history.map(() => null));
     } finally {
       system.records.reset();
     }
@@ -113,12 +114,12 @@ describe("T030 the risk page (FR-008, FR-019)", () => {
     const reply = await riskDoors.settings(system, await system.tokenFor(riskLayout().userIds.engagerGeneral));
     expect(reply.status).toBe(200);
     expect(riskContractErrors("RiskSettingsView", reply.body)).toEqual([]);
-    const body = reply.body as Record<string, any>;
+    const body = reply.body as unknown as RiskSettingsView;
     expect(body.matrix).toEqual(riskLayout().matrices.synthetic);
     expect(typeof body.matrixVersion).toBe("string");
     const planned = riskLayout().categories.filter((category) => category.parentId !== null);
-    expect(body.categories.map((category: any) => [category.name, category.retired]).sort()).toEqual(planned.map((category) => [category.name, !category.active]).sort());
-    expect(body.roles.some((role: any) => role.retired)).toBe(true);
+    expect(body.categories.map((category) => [category?.name, category?.retired]).sort()).toEqual(planned.map((category) => [category.name, !category.active]).sort());
+    expect(body.roles.some((role) => role.retired)).toBe(true);
     expect(body.levels).toEqual(["elt", "board"]);
   });
 
