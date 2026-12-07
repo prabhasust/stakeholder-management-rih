@@ -74,7 +74,9 @@ describe("TS-31 the sync writes one internal person per hub user account (FR-023
     expect(after.map((person) => person.id).sort()).toEqual(before.map((person) => person.id).sort());
     const historyAfter = await Promise.all(before.map((person) => auditedHistoryOf(system, "person", person.id)));
     expect(historyAfter.map((history) => history.length)).toEqual(historyBefore);
-  });
+    // The limit only stops a hung run, and is no speed target: the case reads every person's history twice, which
+    // passes Vitest's 5 s default when the whole suite is running.
+  }, 60_000);
 
   it("fr_023 after the key's title change and a second run the new title shows", async () => {
     const changed = keyInternalPeople().find((entry) => entry.internalPerson.afterDirectoryChange !== undefined)!;
