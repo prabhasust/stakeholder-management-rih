@@ -121,22 +121,30 @@ describe("a registered card", () => {
     expect(chip.classList).toContain("kind-chip");
   });
 
-  it("drops a risk grid whose reply has no trust facts, as a row item is dropped", async () => {
-    const levels = ["low", "medium", "high"] as const;
-    const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "medium" as const, count: 1 })));
-    const load = vi.fn(async () => ({ cells }) as unknown as { cells: typeof cells; trust: TrustFacts });
-    removers.push(registerHomeCard({ row: "open-risks", id: "risks", load }));
+  const scale = [1, 2, 3, 4, 5];
+  const riskCells = (count: number) => scale.flatMap((likelihood) => scale.map((consequence) => ({ likelihood, consequence, count, bandWord: "Medium", tone: "cooling" as const })));
+  const registerRisks = (count: number) => removers.push(registerHomeCard({ row: "open-risks", id: "risks", load: async () => ({ cells: riskCells(count), href: "/risks", notes: [] }) }));
+
+  it("draws the 5 by 5 risk grid with count, band and colour in each cell, and a link to the register", async () => {
+    registerRisks(1);
+    await renderHome();
+    const risks = card("Open risks");
+    await within(risks).findByText("Likelihood 1, consequence 5: 1 risk, Medium");
+    const cells = within(risks).getAllByRole("listitem");
+    expect(cells).toHaveLength(25);
+    // Likelihood runs across and consequence up, so the first cell is likelihood 1, consequence 5.
+    expect(cells[0].textContent).toContain("Likelihood 1, consequence 5");
+    expect(cells[0].classList).toContain("home-tone-cooling");
+    expect(within(cells[0]).getByText("Medium").getAttribute("aria-hidden")).toBe("true");
+    expect(within(risks).getByRole("link", { name: "Open the risk register" }).getAttribute("href")).toBe("/risks");
+  });
+
+  it("shows the empty state, no number and no link when the user may open no open risk", async () => {
+    registerRisks(0);
     await renderHome();
     await within(card("Open risks")).findByText("Risks you may open will be counted here by how likely and how serious they are.");
     expect(card("Open risks").textContent).not.toMatch(/\d/);
-  });
-
-  it("draws a complete risk grid in words, and the empty state for one with a cell missing", async () => {
-    const levels = ["low", "medium", "high"] as const;
-    const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "medium" as const, count: 1 })));
-    removers.push(registerHomeCard({ row: "open-risks", id: "risks", load: async () => ({ cells, trust }) }));
-    await renderHome();
-    await within(card("Open risks")).findByText("low likelihood, high consequence: 1 risk");
+    expect(within(card("Open risks")).queryByRole("link")).toBeNull();
   });
 });
 

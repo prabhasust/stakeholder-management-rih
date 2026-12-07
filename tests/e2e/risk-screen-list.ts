@@ -12,6 +12,7 @@ export interface RiskScreen {
 }
 
 export const RISK_SCREENS: readonly RiskScreen[] = [
+  { id: "home-open-risks", path: () => "/", testId: "home-open-risks" },
   { id: "register-table", path: () => "/risks", testId: "risk-table" },
   { id: "register-matrix", path: () => "/risks?view=matrix", testId: "risk-matrix-view" },
   { id: "escalated-risks", path: () => "/risks?escalated=true&status=all", testId: "escalated-risks" },

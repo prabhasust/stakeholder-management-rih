@@ -40,6 +40,7 @@ const MINIMUM: Array<[string[], Part[]]> = [
   [numbered(5, 3), ["outcomes", "events"]],
   [numbered(6, 5), ["register", "page", "outcomes"]],
   [[...numbered(7, 4), ...numbered(8, 7)], ["outcomes"]],
+  [["RSK-HOME"], ["matrix"]],
 ];
 
 function isEmpty(entry: Entry, part: Part): boolean {
@@ -79,6 +80,12 @@ describe("T014 the risk answer key (FR-027)", () => {
     const { gaps, checked } = gapsOf(key().entries);
     expect(checked).toBeGreaterThan(200);
     expect(gaps).toEqual([]);
+  });
+
+  it("sc_011 the Home card has an entry for every seeded user", () => {
+    const seeded = readJsonIfThere<{ seededHubUsers: Array<{ hubUserId: string }> }>("data/synthetic/generated/seeded-hub-users.json")!.seededHubUsers;
+    const asked = key().entries.filter((entry) => entry.caseId === "RSK-HOME").map((entry) => entry.seededUser);
+    expect(asked.sort()).toEqual(seeded.map((user) => user.hubUserId).sort());
   });
 
   it("fr_027 the completeness check fails on a key with one needed part emptied", () => {

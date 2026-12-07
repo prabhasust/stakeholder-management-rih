@@ -65,6 +65,14 @@ test("fr_020 the search looks at titles, and nothing found says so", async ({ pa
   expect(page.url()).not.toContain("zzqq");
 });
 
+test("fr_024 the owner filter's button says Apply, because nothing is saved", async ({ page }) => {
+  await openRegister(page);
+  await register(page).getByRole("button", { name: "Filter by owner" }).click();
+  const picker = page.getByTestId("owner-picker");
+  await expect(picker.getByRole("button", { name: "Apply", exact: true })).toBeVisible();
+  await expect(picker.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+});
+
 test("fr_022 choosing a row opens its panel, and Escape returns to the row", async ({ page }) => {
   await openRegister(page);
   const row = rows(page).first();

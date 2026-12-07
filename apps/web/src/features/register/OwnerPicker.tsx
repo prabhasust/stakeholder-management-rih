@@ -28,6 +28,8 @@ export interface OwnerPickerProps {
   /** Told the chosen person's name just before `onChoose`, for a caller that shows the choice. */
   onName?: (displayName: string) => void;
   onClose: () => void;
+  /** The words on the button, where choosing saves nothing (a filter). */
+  confirmLabel?: string;
   /** Hub users who may not be chosen here (the current owners). */
   exclude?: readonly string[];
 }
@@ -48,7 +50,7 @@ async function internalPeople(list: ReturnType<typeof useRegisterClient>["listSt
   return people;
 }
 
-export function OwnerPicker({ title, onChoose, onName, onClose, exclude = [] }: OwnerPickerProps) {
+export function OwnerPicker({ title, onChoose, onName, onClose, confirmLabel = "Save", exclude = [] }: OwnerPickerProps) {
   const client = useRegisterClient();
   const headingId = useId();
   const [people, setPeople] = useState<InternalPerson[] | undefined>(undefined);
@@ -106,7 +108,7 @@ export function OwnerPicker({ title, onChoose, onName, onClose, exclude = [] }: 
         </div>
       )}
       <div className="register-buttons">
-        <button type="button" className="button-primary" onClick={save} disabled={chosen === undefined || saving}>{saving ? "Saving" : "Save"}</button>
+        <button type="button" className="button-primary" onClick={save} disabled={chosen === undefined || saving}>{saving ? "Saving" : confirmLabel}</button>
         <SecondaryButton label="Cancel" onClick={onClose} disabled={saving} />
       </div>
     </ModalCard>

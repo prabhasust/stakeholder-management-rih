@@ -20,6 +20,8 @@ const pictureOf = (id: string, set: string, width: number) => `${folder}/${id}-$
 async function shoot(page: Page, path: string): Promise<void> {
   await waitUntilLoaded(page);
   await page.waitForTimeout(800);
+  // The closing review must show synthetic people's names, not the placeholder (pr feedback 1).
+  await expect(page.locator("body")).not.toContainText("Hub user");
   await page.mouse.move(0, 0);
   // A phone shows little above the fold, so its pictures of screens take the whole page; a dialog is shot as seen.
   const wholePage = page.viewportSize()!.width < 768 && (await page.getByRole("dialog").count()) === 0;

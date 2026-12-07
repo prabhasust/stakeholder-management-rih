@@ -2,6 +2,7 @@
 // with the level, who escalated and when.
 import { useState } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
+import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { formatDate } from "../../shared/format/date-time";
 import { ListPager, showingWords } from "../../shared/records/ListPager";
 import { EmptyState } from "../../shared/shell/EmptyState";
@@ -25,7 +26,10 @@ function Row({ risk }: { risk: RiskRow }) {
         <span className="risk-name">
           <IconTile icon="risks" />
           <span className="kind-chip">Risk</span>
-          <InAppLink path={riskPathOf(risk.id)}>{risk.title}</InAppLink>
+          <span className="risk-title">
+            <InAppLink path={riskPathOf(risk.id)}>{risk.title}</InAppLink>
+            {risk.sensitivity !== "general" && <SensitivityBadge level={risk.sensitivity} />}
+          </span>
         </span>
       </th>
       <td><EscalationPill level={risk.escalation?.level} /></td>

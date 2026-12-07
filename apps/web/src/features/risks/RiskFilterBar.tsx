@@ -63,6 +63,7 @@ export function RiskFilterBar({ state, settings }: { state: RegisterViewState; s
       {picking && (
         <OwnerPicker
           title="Show the risks of one owner"
+          confirmLabel="Apply"
           onClose={() => setPicking(false)}
           onName={setOwnerName}
           onChoose={async (hubUser) => {

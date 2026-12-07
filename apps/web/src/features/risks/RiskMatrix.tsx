@@ -7,16 +7,12 @@ import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { Card } from "../../shared/theme-components/Card";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
-import { bandToneOf, bandWordsOf } from "./band-colours";
-import type { MatrixCell, RiskFilters } from "./risk-client";
+import { gridCellOf } from "./band-colours";
+import type { RiskFilters } from "./risk-client";
 import { RISK_WORDS } from "./risk-messages";
 import { useRiskClient } from "./risk-session";
-import { RiskMatrixGrid, type GridCell } from "./RiskMatrixGrid";
+import { RiskMatrixGrid } from "./RiskMatrixGrid";
 import { RiskMatrixTable } from "./RiskMatrixTable";
-
-const gridCellOf = (cell: MatrixCell): GridCell => ({
-  likelihood: cell.likelihood, consequence: cell.consequence, count: cell.count, bandWord: bandWordsOf(cell.band), tone: bandToneOf(cell.band),
-});
 
 export function RiskMatrix({ filters, onChoose }: { filters: RiskFilters; onChoose: (likelihood: number, consequence: number) => void }) {
   const client = useRiskClient();

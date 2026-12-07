@@ -62,8 +62,8 @@ async function wearValueSet(page: Page, set: "light" | "dark" | "contrast"): Pro
 test.describe("the value sets", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  // The matrix, the table and an escalated risk's page: one sign-in each.
-  const COLOURED = RISK_SCREENS.filter((screen) => ["register-matrix", "register-table", "risk-page"].includes(screen.id));
+  // Home's card, the matrix, the table and an escalated risk's page: one sign-in each.
+  const COLOURED = RISK_SCREENS.filter((screen) => ["home-open-risks", "register-matrix", "register-table", "risk-page"].includes(screen.id));
 
   for (const set of ["light", "dark", "contrast"] as const) {
     for (const screen of COLOURED) {

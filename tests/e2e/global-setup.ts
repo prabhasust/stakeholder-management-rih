@@ -40,6 +40,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     ports: process.env.SRIH_E2E_PORTS === "settings" ? "settings" : "free", profilePath: writeE2eBackendProfile(), provingWriteDoor: true,
     assistantHarness: { connectorVariables: { CON11_ATTEMPT_TIMEOUT_MS: "8000" } },
   });
+  // F-023: the local start runs F-014's internal-people sync only after a later directory pick-up, so until then most
+  // hub users have no name. The risk review pictures must name them, so that run alone syncs first.
+  if (process.env.RISK_SHOTS === "take") await system.runInternalPeopleSync();
   process.env.SRIH_E2E_WEB_ORIGIN = system.addresses["web-app"];
   process.env.SRIH_E2E_IDENTITY_ORIGIN = system.addresses["identity-mock"];
   process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];

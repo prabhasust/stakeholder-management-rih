@@ -79,7 +79,8 @@ test("fr_015 each refusal of a new person link is said in words", async ({ page 
   await openRisk(page, "RSK-OWN-ENGAGER");
   for (const [field, words] of [
     ["person", "We can't find that record. Choose another."],
-    ["role", "That role doesn't fit this person. Choose a client role."],
+    // The dialog offers only roles of the person's side, so the refusal a user can meet is a role retired since it opened.
+    ["role", "That role is no longer in use. Choose another."],
     ["link", "That is already linked to this risk. Choose another."],
   ]) {
     await refuse(page, "**/api/v1/risks/*/people", field);

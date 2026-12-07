@@ -306,6 +306,9 @@ export function createRiskAnswerKey(inputs: RiskAnswerKeyInputs): RiskAnswerKey 
     [outcome("create", { ...newRisk, description: "", actions: "" })],
   ].map((outcomes, index) => entry(`RSK-8-${index + 1}`, userIds.lead, { outcomes }));
 
+  // Home's "Open risks" card (FR-031, SC-011): the 25 counts of the open risks each seeded user may open.
+  const homeCases = inputs.users.map((user) => entry("RSK-HOME", user.hubUserId, { matrix: [counts(user.hubUserId, { status: "open" }, "synthetic")] }));
+
   return {
     packVersion: inputs.packVersion,
     matrixConfigurations: CONFIGURATIONS.map((configurationId) => ({
@@ -316,6 +319,6 @@ export function createRiskAnswerKey(inputs: RiskAnswerKeyInputs): RiskAnswerKey 
         colourLevel: matrices[configurationId].bands.find((candidate) => candidate.id === band)?.colourLevel ?? null,
       })),
     })),
-    entries: [...matrixCases, ...cellCases, ...namedCases, ...contactCases, ...linkCases, ...ownerCases, ...validationCases],
+    entries: [...matrixCases, ...cellCases, ...namedCases, ...contactCases, ...linkCases, ...ownerCases, ...validationCases, ...homeCases],
   };
 }

@@ -23,4 +23,5 @@ result, the date and your name against each row. Access rules are not proved her
 | UAT-13 | Engager who owns a risk | Add a person with a role, link an issue and an interaction, then remove each | The lists and their numbers follow; only roles that fit the person are offered | FR-015, FR-016 |  |
 | UAT-14 | Engager | Open that person's page and their organisation's page; tick "Open risks only" | The risk with title, status and date; no rating anywhere | FR-018, FR-022 |  |
 | UAT-15 | Any user | Use only the keyboard on the register, a risk page and the dialogs; try about 390 px wide and 200% zoom | Every control reachable with a visible ring; focus returns after a dialog; say whether the sideways-scrolling table on a phone is acceptable | NFR-002 |  |
-| UAT-16 | Product owner | Compare `evidence/screens/` with the hub theme | The same theme. Decide the open points in the G6 pack, section 4 | FR-030 |  |
+| UAT-16 | Product owner | Compare `evidence/screens/` with the hub theme, after the pictures are retaken (T098) | The same theme. Decide the open points in the G6 pack, section 4 | FR-030 |  |
+| UAT-17 | S&E lead | Paste a title of more than 200 characters into the risk form and save | A message beside the title says the limit and to shorten it; all you pasted is still there | FR-001, FR-024 |  |

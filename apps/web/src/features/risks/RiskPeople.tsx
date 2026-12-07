@@ -30,9 +30,9 @@ function AddPersonDialog({ risk, onSaved, onReload, onClose }: RiskListProps & {
   const [person, setPerson] = useState<FoundRecord>();
   const [role, setRole] = useState("");
   const roleId = useId();
-  const roles = settings.state.status === "ready" && person !== undefined
-    ? settings.state.value.roles.filter((each) => !each.retired && each.side === sideOf(person))
-    : [];
+  const allRoles = settings.state.status === "ready" ? settings.state.value.roles : [];
+  const roles = person === undefined ? [] : allRoles.filter((each) => !each.retired && each.side === sideOf(person));
+  const chosenRole = allRoles.find((each) => each.id === role);
 
   async function findPeople(keyword: string): Promise<FoundRecord[]> {
     const page = await register.searchStakeholders({ keyword, kind: "person" });
@@ -42,7 +42,8 @@ function AddPersonDialog({ risk, onSaved, onReload, onClose }: RiskListProps & {
   return (
     <RiskDialog
       testId="risk-add-person-dialog" title="Add a person to this risk" confirm="Add person" door="addRiskPersonLink"
-      situation={person && { wrongSide: sideOf(person) }}
+      // A refused role is "wrong side" only if it really is; otherwise it has been retired since the list was read.
+      situation={{ wrongSide: person && chosenRole && chosenRole.side !== sideOf(person) ? sideOf(person) : undefined }}
       ready={person !== undefined && role !== ""}
       write={() => ({ method: "POST", path: `/${risk.id}/people`, body: { person: person!.id, role } })}
       onDone={(reply) => { onClose(); onSaved(reply as RiskRecordView); }}

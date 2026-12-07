@@ -83,6 +83,32 @@ test("fr_012 the escalated list is newest first and shows level, who and when", 
   }
 });
 
+test("fr_022 the escalated list marks a risk that is not General, as the register does", async ({ page }) => {
+  await openAs(page, "lead", "/risks?escalated=true&status=all");
+  const rows = page.getByTestId("escalated-risks").locator("tbody tr");
+  const escalated = riskPack().risks.filter((risk) => risk.escalation !== null);
+  expect(escalated.some((risk) => risk.sensitivity !== "general")).toBe(true);
+  for (const risk of escalated) {
+    await expect(rows.filter({ hasText: risk.title }).locator("th .chip")).toHaveCount(risk.sensitivity === "general" ? 0 : 1);
+  }
+});
+
+test("fr_024 a clearing note over its limit is kept as pasted, and the dialog says to shorten it", async ({ page }) => {
+  await openRisk(page, "lead", "RSK-ESC-ELT");
+  await button(page, "Clear escalation").click();
+  const note = clearDialog(page).getByLabel(/^Note/);
+  const pasted = "a".repeat(2001);
+  await note.fill(pasted);
+  await expect(note).toHaveValue(pasted);
+  await clearDialog(page).getByRole("button", { name: "Clear escalation" }).click();
+  await expect(clearDialog(page).getByRole("alert")).toHaveText("The note can be up to 2,000 characters. Shorten it.");
+  await expect(note).toBeFocused();
+  await expect(note).toHaveValue(pasted);
+  await note.fill("a".repeat(2000));
+  await clearDialog(page).getByRole("button", { name: "Clear escalation" }).click();
+  await expect(clearDialog(page)).toHaveCount(0);
+});
+
 test("ts_25 the dialogs keep focus inside and give it back", async ({ page }) => {
   await openRisk(page, "lead", "RSK-READY");
   const opener = button(page, "Escalate");

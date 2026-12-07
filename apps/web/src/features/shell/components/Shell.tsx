@@ -4,7 +4,7 @@
 //
 // Until the person has accepted the privacy notice on this browser, none of the hub is shown: only the status strip, the
 // notice, and after Escape a panel that reopens it (FR-022, decision I4).
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
@@ -12,6 +12,7 @@ import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
+import { RiskSignInContext } from "../../risks/risk-session-provider";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -101,9 +102,10 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
   useState(registerRegisterPages);
   useEffect(() => registerRegisterPages(), []);
-  // F-023 (CR-F023-04): the risk pages, registered the same way.
-  useState(registerRiskPages);
-  useEffect(() => registerRiskPages(), []);
+  // F-023 (CR-F023-04): the risk pages and Home's risk card, registered the same way.
+  const riskSignIn = useContext(RiskSignInContext);
+  useState(() => registerRiskPages(riskSignIn));
+  useEffect(() => registerRiskPages(riskSignIn), [riskSignIn]);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

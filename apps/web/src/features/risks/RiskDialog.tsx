@@ -1,6 +1,6 @@
 // The one shape of a risk page's confirm dialogs (F-023 FR-024, FR-030; UI-02): a heading, the dialog's own fields,
 // what went wrong in plain words, then the action and Cancel. What the user typed is kept while a refusal is shown.
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { ModalCard } from "../../shared/theme-components/ModalCard";
 import type { RiskWrite } from "./risk-client";
@@ -18,6 +18,8 @@ export interface RiskDialogProps {
   door: RiskWriteDoor;
   situation?: SaveSituation;
   write: () => RiskWrite;
+  /** What the user must put right before the change is sent, in words, or undefined when there is nothing. */
+  check?: () => string | undefined;
   /** False while a choice the change needs is still to be made. */
   ready?: boolean;
   /** The change was made: the reply of the door. */
@@ -28,13 +30,18 @@ export interface RiskDialogProps {
   children?: ReactNode;
 }
 
-export function RiskDialog({ testId, title, confirm, door, situation, write, ready = true, onDone, onClose, onReload, children }: RiskDialogProps) {
+export function RiskDialog({ testId, title, confirm, door, situation, write, check, ready = true, onDone, onClose, onReload, children }: RiskDialogProps) {
   const headingId = useId();
   const { saving, failure, send } = useRiskWrite();
-  const problem = failure === undefined ? undefined : riskSaveMessage(failure, door, situation);
+  const [unsent, setUnsent] = useState<string>();
+  const refusal = failure === undefined ? undefined : riskSaveMessage(failure, door, situation);
+  const problem = unsent === undefined ? refusal : { lines: [unsent], action: undefined };
 
   async function submit() {
     if (saving) return;
+    const toPutRight = check?.();
+    setUnsent(toPutRight);
+    if (toPutRight !== undefined) return;
     const reply = await send(write());
     if (reply !== undefined) onDone(reply);
   }
