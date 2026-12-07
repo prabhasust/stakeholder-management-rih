@@ -49,7 +49,7 @@
 
 - Pack version (ruling, `review/midbuild-decisions.md` item 1): keep building at label 2.8.0 with `sys-001.json` and `sys-001-changes.json` held at GEN-013 and GEN-009-R3 (`data/synthetic/held-seeds.ts`). At the rebase before G5, F-016 takes the next free version and the coordinator drafts the GEN reviews (G4 notes name pack 2.11.0).
 
-- NEEDS A PERSON (T017): `tests/system/door-inventory.test.ts` cannot pass while any operation of a served contract answers 501 or a bare 404. With the interaction contract served, 10 of its 12 operations are not built yet, so the test fails until the last of those tasks is built. Making it pass sooner would mean weakening it or faking handlers. Decide whether to accept it as red until then.
+- Closed (was T017): `tests/system/door-inventory.test.ts` was red until the last interaction operation was built. It passes now (Observed, last round).
 
 - FOR THE CODE GATE: ASSUMPTION (builder default): `EntryPerson.roles` in `interaction-bff.openapi.yaml` was relaxed from `minItems: 1` to 0 (T017). The G4 notes of 7 Dec then ruled: 0 only so a draft may hold a person with no role (built in T047 and T053).
 - ASSUMPTION (builder default), since replaced: the answer key listed one interaction twice and the tests took each id once. Fixed at the generator on 7 Dec (see "Last round").
@@ -450,7 +450,7 @@ Ports 3000 and 5173 were free in this part of the session, so the browser runs t
 6. **The Interactions page asks both restore lists** to decide its links, so each visit by a user without the right writes refusals to the access log. A hint from a door would avoid it (a contract change).
 7. **`tests/integration/access-offline.test.ts`** fails: its nested run exits 1. The same config run directly passes (72 files), also with 2 workers. Cause not found.
 8. **`tests/integration/records-offline.test.ts`** fails in the full run. Run alone, its nested run had one 5-second timeout (`record-store-fault-slow`, which passes alone), so it reads as load on this machine; not proven. `tests/unit/register-pack-items.test.ts` failed once in the full run and passes alone (18 of 18).
-9. **GEN-014 and GEN-009-R4 reviews**, then remove the seed hold (see above).
+9. Pack version: settled by ruling (see "Needs a person" near the top).
 10. **DEC-F016-09** (calendar event), then CR-F016-06; **DEC-F016-12** is still Open.
 11. **Sandbox runs**, OI-F016-01, OI-F016-02, OI-F016-08, OI-F017-03.
 12. **RC-F016-RL** reading level; **gitleaks**; **install the CI job**.
@@ -490,7 +490,7 @@ All Observed, simulated mode, Local pack 2.8.0, with another feature's build run
 1. **`getInteraction` budget** (8 against 7): approve a CON-08 change request, or change the plan's figure.
 2. **A type the administrator adds cannot be picked on the form** (FR-026, Story 9 scenario 1). The backend accepts it, but no door gives a creator the list of types; a door or field for that is a public API change (G3). Until then the form offers the six default types.
 3. **F-009's date-bound test** (above), for the F-009 owner; it also fails `records-offline`.
-4. **GEN-014 and GEN-009-R4 reviews**, then remove the seed hold.
+4. Pack version: settled by ruling (see "Needs a person" near the top).
 5. **DEC-F016-09** (calendar event), then CR-F016-06; **DEC-F016-12** is still Open.
 6. **Sandbox runs**, OI-F016-01, OI-F016-02, OI-F016-08, OI-F017-03.
 7. **RC-F016-RL** reading level; **gitleaks**; **install the CI job**.
