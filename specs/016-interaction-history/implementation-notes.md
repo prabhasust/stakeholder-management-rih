@@ -793,3 +793,69 @@ All results **Observed**, simulated mode.
 - Last `npm test`: 746 of 748 files, 6791 tests passed, 2 failed. **Verification is not yet green.**
   - `access-offline`: hit its 420 s limit. Alone it passed in 216 s, and in the full run before it took 238 s. Cause of the slow run not found; limit not changed.
   - `records-offline`: one test inside it failed, `register-list-search` "fr_001 every card is valid against the contract" (`TypeError ... 'entitySet'`: the list returned a card whose id the test did not find in the seed). The same file passed in that full run outside the offline wrapper, and passed alone afterwards, with and without the offline settings. **Not explained.** The run crossed midnight, which may matter (**Inferred**, not tested).
+
+## PR feedback 1, 8 Dec (`review/pr-feedback-1.md`)
+
+This section replaces the "Left open" lists and the T045 text above. Simulated mode. Approvals G3 (plan documents) and
+G4 (`tasks.md`) are stale for the expected reasons; a person re-approves them at the code gate.
+
+### Decisions recorded
+
+- **CR-F016-08 accepted** (item 5) and built. The same reply also carries `hiddenFields`.
+- **T045** (item 4): no service identity. A confirm, or a change of date, on an interaction with a link the editor cannot
+  read is refused: "This interaction includes people you cannot see. Ask the record owner to make this change." The
+  store answers yes or no (ADR-F016-09, CR-F016-09, Proposed).
+- **FR-011** (item 6) unchanged: one read request writes one access-log entry.
+- A change set over 60 writes is refused with its own sentence.
+- ASSUMPTION: the ids of a new interaction and its links come from the caller and the `Idempotency-Key`, so a resend
+  after a restart finds the first one.
+- **OI-F016-20** recorded for the owner; behaviour unchanged.
+
+### Store calls (**Observed**, mock request log, access-log writes not counted)
+
+| Door | Calls |
+|---|---|
+| Filter choices, the seeded person with the longest timeline (31 entries) | 10 |
+| Filter choices, the seeded organisation with the longest timeline (46 entries) | 12 |
+| Create (budget 6; one read of the derived id was added) | 6 |
+
+The filter choices no longer read topics once for each interaction. Long speed runs and the figure for 300 visible
+people go to the one end-to-end pass (WVR-PERF-01, owner decision 7 Dec 2026, record pending). T069 stays unticked.
+
+### Fail-first
+
+- `interaction-hidden-writes` and `interaction-safe-retries`: 8 cases failed first. `interaction-review-rules`: 6 of 8.
+  `interaction-creation-choices`: failed first. `interaction-review-reads`: failed first except as listed next.
+- **Never seen failing:** the 60-write refusal and the store-outage cases (written after the fix); four screen cases
+  (no `occurredAt` on an unrelated edit, unknown `detail` hidden, new key after a refused Confirm, no "not every choice"
+  note on complete lists); the wait added to "shows the fields".
+- Screens: 33 cases failed first in the first round and 7 in the CR-F016-08 round.
+- The hidden-link confirm case stubs the store's answer: the scope-change door refuses everyone until F-049.
+
+### Tests changed and why
+
+- Role words follow the screens contract; type-list and removed-list stand-ins gained the new required fields.
+
+### Code and tests of other features
+
+- F-005 (CON-08 and the records mock): CR-F016-09; the mock keeps old and new values for every column history needs.
+- F-006: access-log entries gathered per request; a record query matches the record id only.
+- F-014: shared form parts gained an opt-in error announcement and a retry of choices.
+
+### Plan documents updated (re-approve at the code gate)
+
+`contracts/interaction-bff.openapi.yaml`, `contracts/record-store-hidden-links.openapi.yaml` (new),
+`contracts/timeline-building-block.md`, ADR and CR F016-08, ADR and CR F016-09 (new), `checklists/open-items.md`.
+
+### How to read this change
+
+1. `services/bff/src/api/interaction-write-doors.ts`: the two refusals (hidden text, hidden people), then
+   `interaction-retries.ts` for the retry ids.
+2. `services/bff/src/access/access-logging-steps.ts` (`loggedAsOneRead`).
+3. `connectors/record-store/record-store-connector.ts` (`hasHiddenLinks`, topic expand), `mocks/record-store/hidden-links.ts`.
+4. `apps/web/src/features/interactions/reapply-typed-values.tsx`: what Reload keeps.
+
+### Not done
+
+- `gitleaks` not run: there is no npm script for it. `test:perf:interactions` not run (deferred, above).
+- No rebase and no pack 2.12.0 (after F-051 merges).

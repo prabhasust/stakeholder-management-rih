@@ -221,7 +221,7 @@ export interface paths {
         };
         /**
          * Open the email, calendar event or document an interaction was made from, as the signed-in user (FR-023)
-         * @description The interaction is read as the user first (404 if not openable). Then the source is read through its gateway as the signed-in user: CON-02 from the user's own mailbox, CON-03 from the user's own calendar (readEventOpenedByUser, CR-F016-06; until DEC-F016-09 approves it, every event source answers source_unavailable), CON-05 for a document in a folder the user may open. The reply is a header only: no body, attachment or file content, and nothing is kept (FR-023, D12). Outcomes are 200 replies (data-model §6): opened; source_not_yours (any user who is not the interaction's owner, when the mail or calendar connector answers not_found, whether or not the item exists; a document the user may not open; ownerName names who to ask); source_gone (the owner, when the item no longer exists); source_unavailable (the connector is down, slow, throttled or answers bad data; nothing else on the page changes); no_source. sourceLink is never returned.
+         * @description The interaction is read as the user first (404 if not openable). Then the source is read through its gateway as the signed-in user: CON-02 from the user's own mailbox, CON-03 from the user's own calendar (readEventOpenedByUser, CR-F016-06; until DEC-F016-09 approves it, every event source answers source_unavailable), CON-05 for a document in a folder the user may open. The reply is a header only: no body, attachment or file content, and nothing is kept (FR-023, D12). Outcomes are 200 replies (data-model §6): opened; source_not_yours (any user who is not the interaction's owner, when the mail or calendar connector answers not_found, whether or not the item exists; a document a user who is not the owner cannot read; ownerName names who to ask); source_gone (the owner, when the email or document can no longer be read); source_unavailable (the connector is down, slow, throttled or answers bad data; nothing else on the page changes); no_source. sourceLink is never returned.
          */
         get: operations["getInteractionSource"];
         put?: never;
@@ -280,6 +280,14 @@ export interface components {
                 code: components["schemas"]["TypeCode"];
                 name: string;
             }[];
+            /** @description The signed-in user's own teams and the levels they may create an interaction at (CR-F016-08). Empty when they may not create. */
+            creationChoices: {
+                /** @enum {string} */
+                team: "network" | "retail-facing";
+                sensitivities: ("general" | "sensitive" | "restricted")[];
+            }[];
+            /** @description The text fields hidden from the signed-in user; the form does not offer them and a write naming one is refused. */
+            hiddenFields: ("summary" | "notes" | "decisions" | "outcomes" | "stakeholderViews")[];
             /** @description Only for a user who may change configuration. */
             setting?: {
                 version: string;
@@ -1008,8 +1016,8 @@ export interface operations {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
                 /** @description BE-13, API-08. A repeat with the same key within 24 hours returns the first reply and is not logged twice. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                /** @description The record's version as last read (RecordView.version, F-013). First definition here, for every later feature's write door. A version other than the stored one is 412 conflict and nothing changes (RS-11). */
-                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Optional here only: a removed interaction has no page to read a version from, so the door uses the version it reads when none is sent. */
+                "If-Match"?: string;
             };
             path: {
                 id: components["parameters"]["Id"];

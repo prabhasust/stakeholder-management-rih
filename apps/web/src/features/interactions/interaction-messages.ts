@@ -32,6 +32,12 @@ export const FORM_WORDS = {
   /** A confirm refused for the people with no rule named, for example by a value on the list. */
   confirmRefused: "This can't be confirmed yet. Check that every person has a role, with at least one person from the client and one from the stakeholder side.",
   typesFailed: "The types could not be listed right now.",
+  typesLoading: "Loading the types…",
+  /** A new interaction also needs the user's teams, which come with the types. */
+  newChoicesLoading: "Loading your teams and types…",
+  newChoicesFailed: "The types and your teams could not be listed right now.",
+  cannotLog: "You can't log an interaction. Ask your team lead if you need to.",
+  teamFirst: "Choose a team first",
   rolesLoading: "Loading the roles…",
   rolesFailed: "The roles could not be listed right now.",
   topicsLoading: "Loading the topics…",

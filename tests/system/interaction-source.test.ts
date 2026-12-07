@@ -224,10 +224,15 @@ describe("TS-21 openUrl is https only (G3 item 2)", () => {
   });
 
   it("every openUrl the door returns is null or https", async () => {
+    let addresses = 0;
     for (const entry of sourceCases()) {
       const reply = await sourceOf(entry.seededUser, entry.interaction);
-      if (reply.status === 200 && "openUrl" in reply.body && reply.body.openUrl !== null) expect(String(reply.body.openUrl).startsWith("https://")).toBe(true);
+      const openUrl = reply.status === 200 ? reply.body.openUrl : undefined;
+      if (openUrl === undefined || openUrl === null) continue;
+      expect(String(openUrl).startsWith("https://"), `${entry.caseId} ${entry.seededUser}`).toBe(true);
+      addresses += 1;
     }
+    expect(addresses, "the door returned at least one address to check").toBeGreaterThan(0);
   }, 60_000);
 });
 
@@ -250,9 +255,11 @@ describe("TS-21 nothing of the source is written to a log", () => {
     }
     const everything = written.join("");
     expect(everything.length, "the backend wrote its usual lines").toBeGreaterThan(0);
-    for (const secret of [message.subject, message.body?.content, message.from?.emailAddress?.name]) {
-      if (typeof secret === "string" && secret.length >= 6) expect(everything).not.toContain(secret.slice(0, 40));
-    }
+    // The subject is always long enough to search for; the body and the sender's name are searched when the message has them.
+    expect(message.subject.length).toBeGreaterThanOrEqual(6);
+    const secrets = [message.subject, message.body?.content, message.from?.emailAddress?.name]
+      .filter((secret): secret is string => typeof secret === "string" && secret.length >= 6);
+    for (const secret of secrets) expect(everything).not.toContain(secret.slice(0, 40));
     // The mock's own log holds names and counts, never a value.
     expect(JSON.stringify(mailLog())).not.toContain(message.subject);
   });

@@ -559,7 +559,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   // ----- F-014 CR-F014-01: change sets, the hierarchy and the directory sync -----
 
   /**
-   * Applies 2 to 10 writes as one change set, all or none, as the signed-in user (ADR-F014-02). Two change sets made
+   * Applies 2 to 60 writes as one change set, all or none, as the signed-in user (ADR-F014-02). Two change sets made
    * on one version cannot both be applied: the second is refused `conflict` and none of its writes is kept. Repeated
    * only when the store did not apply it (503, 429); a timeout comes back as `timeout`.
    */

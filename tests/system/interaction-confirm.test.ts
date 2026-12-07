@@ -8,8 +8,7 @@
 // - The kept reply (P7): a repeat of a confirm with the same key from another user is refused and returns nothing kept.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { decideAction } from "../../packages/access-model";
-import { factsOf } from "../../services/bff/src/access/record-facts";
+import { userSeesRecord } from "../../data/synthetic/access-answer-key";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { interactionPlan } from "../support/interaction-pack";
 import {
@@ -17,7 +16,7 @@ import {
   seededInteractionOfKey, storedInteraction, storedVersionOf, versionSeenBy,
 } from "../support/interaction-writes";
 import { sweepProfilePath } from "../support/register-doors";
-import { accessOfSeeded, storeWrites } from "../support/register-writes";
+import { storeWrites } from "../support/register-writes";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 
 let system: StartedSystem;
@@ -46,10 +45,15 @@ async function confirmAs(user: string, id: string, options: { key?: string } = {
   return interactionWrites.confirm(system, await system.tokenFor(user), id, { ...options, version: await versionSeenBy(system, user, id) });
 }
 
-/** Whether F-006 lets the user open a confirmed interaction the owner made in the owner's scope. */
-const mayOpenConfirmed = (user: string, ownerId: string) => decideAction(accessOfSeeded(user), "view", factsOf("interaction", {
-  ...interactionScopeOf(ownerId), status: "confirmed", responsiblePerson: ownerId,
-})).allowed;
+/**
+ * Whether the user may open a confirmed interaction the owner made in the owner's scope, by the access answer key's own
+ * rule (not the product's access model, so a wrong product rule cannot agree with itself).
+ */
+function mayOpenConfirmed(userId: string, ownerId: string): boolean {
+  const user = seededUsers().find((candidate) => candidate.hubUserId === userId)!;
+  const { scope, sensitivity } = interactionScopeOf(ownerId);
+  return userSeesRecord(user, "srih_interactions", scope, sensitivity);
+}
 
 describe("TS-16 confirming a valid draft", () => {
   it("fr_021 makes it confirmed, in one action, and every user who may open it sees it as confirmed", async () => {
@@ -149,11 +153,11 @@ describe("TS-17 who may confirm, and what a confirmed interaction allows", () =>
     expect(draftReply.status).toBe(404);
     expect(statusOf(id)).toBe("draft");
     expect((await confirmAs(first, id)).status).toBe(200);
-    if (mayOpenConfirmed(second, first)) {
-      const confirmedReply = await confirmAs(second, id);
-      expect(confirmedReply.status).toBe(403);
-      expect(confirmedReply.body.field).toBeUndefined();
-    }
+    expect(mayOpenConfirmed(second, first), "the second creator may open the first one's confirmed interaction").toBe(true);
+    const confirmedReply = await confirmAs(second, id);
+    expect(confirmedReply.status).toBe(403);
+    expect(confirmedReply.body.field).toBeUndefined();
+    expect(statusOf(id)).toBe("confirmed");
   }, 120_000);
 
   it("fr_021 the owner confirming a confirmed interaction is 400, and it stays confirmed", async () => {

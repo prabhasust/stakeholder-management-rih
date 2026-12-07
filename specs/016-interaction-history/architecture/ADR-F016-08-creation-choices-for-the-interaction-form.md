@@ -1,6 +1,7 @@
 # ADR-F016-08 — The form learns the user's own teams and cleared levels from one added reply field
 
-**Status**: Proposed. Not approved, not built. **Source**: FR-013; task T057; CR-F016-08.
+**Status**: Accepted at the PR gate (8 Dec 2026) and built; see CR-F016-08 "As built". **Source**: FR-013; task T057;
+CR-F016-08.
 
 ## Context
 The new-interaction form offers every team and every sensitivity level (**Observed**: `TEAM_CHOICES` and

@@ -67,7 +67,7 @@ export interface RegisterReader {
    */
   hierarchyAvailable(): Promise<boolean>;
   /**
-   * F-014's change set (ADR-F014-02), as the signed-in user: 2 to 10 writes, all or none. The caller decides and logs
+   * F-014's change set (ADR-F014-02), as the signed-in user: 2 to 60 writes, all or none. The caller decides and logs
    * first (register-write-doors.ts); this only sends it. Unavailable when the store has no change sets.
    */
   applyChangeSet(writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;

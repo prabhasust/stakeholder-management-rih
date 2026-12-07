@@ -1,6 +1,11 @@
 # CR-F016-08 — The user's own teams and cleared levels for the new-interaction form
 
-**Status**: Proposed. Needs approval before T057 is built. Decision record: ADR-F016-08.
+**Status**: Accepted at the PR gate, pass 1 (`review/pr-feedback-1.md` item 5, coordinator agent under DLG-001,
+8 Dec 2026), and built. Decision record: ADR-F016-08.
+
+**As built**: `creationChoices` is required (empty when the user may not create), and the same reply carries
+`hiddenFields`, the caller's hidden text fields, so the form never offers a field the create door now refuses (item 1).
+`hiddenFields` was not in the proposal; confirm it at G5.
 
 **Context**: task T057 (FR-013) needs facts no reply carries.
 

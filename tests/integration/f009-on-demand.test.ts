@@ -25,10 +25,10 @@ import { createInMemorySecurityEventOutbox } from "../support/in-memory-elevatio
 const PROFILE_PATH = "tests/fixtures/environment-profiles/simulated.json";
 const JOINER = changeRecord("CHG-SIM-003");
 const JOINED_GROUP = JOINER.steps[0].groupId!;
-// The hub clock only moves forward, so the scenario's week must be ahead of the real clock: a fixed date stops working
-// once it has passed.
-const NEXT_WEEK = new Date(Date.now() + 7 * 24 * 60 * 60_000);
-// Mon 09:00, 09:15 and 10:00 of NEXT_WEEK's week, in the time zone the engine resolves weekday names in.
+// The hub clock only moves forward, so it must start before the scenario's week. It is given a fixed test clock, a week
+// before the engine's fixed day (simulation-harness.ts), so the test gives the same result on any date it is run.
+const TEST_NOW = Date.parse("2026-12-01T00:00:00Z");
+// Mon 09:00, 09:15 and 10:00 of the engine's day's week, in the time zone it resolves weekday names in.
 const HOUR_SCENARIO = `scenario: F-009 test fixture - the hour on demand
 mode: step
 steps:
@@ -72,7 +72,7 @@ describe("TS-F009-SIM/01 and HLT-05 (trigger) the pick-up and its health check o
   it("each tick runs one read or one check at the step's time; the hour plays in under 60 s", async () => {
     const realStart = performance.now();
     simulation = await startSimulation();
-    const clock = createLocalHubClock();
+    const clock = createLocalHubClock(() => TEST_NOW);
     const directory = new ScriptedDirectory([JOINER]);
     started = await startBackend({
       profilePath: PROFILE_PATH, port: 0, certificatePath: ".local/tls/cert.pem", keyPath: ".local/tls/key.pem",
@@ -87,15 +87,15 @@ describe("TS-F009-SIM/01 and HLT-05 (trigger) the pick-up and its health check o
     expect(simulation.env.localJobs.has("directory-pickup-health")).toBe(true);
 
     const groupsPerRead = directory.groupReads.length;
-    const { run } = await play(simulation.env, "hour-on-demand", { scenarioRoot: scenarioRoot(), timingMode: "step", targetProfile: "local", today: NEXT_WEEK });
+    const { run } = await play(simulation.env, "hour-on-demand", { scenarioRoot: scenarioRoot(), timingMode: "step", targetProfile: "local" });
 
     // Step 1: exactly one read, at Mon 09:00 simulated.
     await run.trigger();
     await jobs.settled();
     expect(directory.groupReads.length).toBe(2 * groupsPerRead);
-    // The read ran at the step's time: the hub clock moved to it, then ran on in real time (milliseconds here).
+    // The read ran at the step's time: the hub clock moved forward from the test clock to it.
     const firstReadAt = started.directoryPickup.record().readAt!;
-    expect(firstReadAt.getTime()).toBeGreaterThan(Date.now());
+    expect(firstReadAt.getTime()).toBeGreaterThan(TEST_NOW);
     expect(clock.now().getTime() - firstReadAt.getTime()).toBeLessThan(1000);
 
     // The joiner is added in the directory now; the next read is a quarter of an hour later.

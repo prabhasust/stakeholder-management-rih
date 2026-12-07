@@ -3,7 +3,9 @@
 //   added to it (`usePreLinkedPerson`). Save makes a Draft owned by the signed-in user (the door decides, never this form).
 // - Edit (`editId`): what is held is shown; only what changed is sent, on the version the page read (If-Match). After a
 //   conflict, "Reload" reads it again and keeps what the user typed (`reapply-typed-values.ts`).
-// - Type, Date and time, Subject and Team are required; each says so in words and focus goes to the first one at fault.
+// - A new interaction offers only the teams the user may create in and the chosen team's levels, and no box for a text
+//   field hidden from them (CR-F016-08). A user who may create nowhere is told so instead of being shown the form.
+// - Type, Date and time, Subject, Team and (once taken off by a change of team) Sensitivity are required; each says so in words and focus goes to the first one at fault.
 //   A refusal from the hub that names a field is announced beside it and focus goes there too.
 // - Date and time is Canberra time, shown and read, whatever the browser's own time zone (FR-028).
 // - Summary, Notes, Decisions, Outcomes and Stakeholder views are five boxes. A box the user may not read is shown as
@@ -21,12 +23,13 @@ import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { useSave } from "../../shared/records/useSave";
 import { goBackOr, navigate } from "../../shared/shell/routing";
 import {
-  FieldFrame, FieldGrid, FormProblem, SaveButton, SelectField, SENSITIVITY_CHOICES, TEAM_CHOICES, TextField, type Choice,
+  FieldFrame, FieldGrid, FormProblem, SaveButton, SelectField, TextField, type Choice,
 } from "../register/register-form-parts";
 import { useReferenceChoices } from "../register/useRegisterChoices";
 import type { ReferenceList } from "../register/register-client";
 import {
-  changeOf, createOf, EMPTY_VALUES, heldTopicsOf, TEXT_FIELDS, TEXT_LABELS, type TextFieldName, type Values,
+  changeOf, createOf, EMPTY_VALUES, heldTopicsOf, levelChoicesOf, teamChoicesOf, TEXT_FIELDS, TEXT_LABELS, withTeam,
+  type TextFieldName, type Values,
 } from "./interaction-form-values";
 import { MAX_SUBJECT_LENGTH } from "./interaction-client";
 import { FORM_WORDS, SOURCE_FORM_WORDS, fieldProblemWords, interactionSaveMessage, knownRefusalOf, neededWords } from "./interaction-messages";
@@ -44,11 +47,13 @@ const INTERACTIONS_PATH = "/interactions";
 /** The two boxes that hold opinion, and so carry the reminder. */
 const OPINION_FIELDS: readonly TextFieldName[] = ["notes", "stakeholderViews"];
 
-type RequiredName = "type" | "occurredAt" | "subject" | "team";
-const REQUIRED_LABELS: Record<RequiredName, string> = { type: "Type", occurredAt: "Date and time", subject: "Subject", team: "Team" };
+type RequiredName = "type" | "occurredAt" | "subject" | "team" | "sensitivity";
+const REQUIRED_LABELS: Record<RequiredName, string> = {
+  type: "Type", occurredAt: "Date and time", subject: "Subject", team: "Team", sensitivity: "Sensitivity",
+};
 /** The order the fields are shown in, so focus goes to the first one at fault. */
-const REQUIRED_ORDER: readonly RequiredName[] = ["type", "occurredAt", "subject", "team"];
-type FormFieldName = RequiredName | "people" | "sensitivity" | "source";
+const REQUIRED_ORDER: readonly RequiredName[] = ["type", "occurredAt", "subject", "team", "sensitivity"];
+type FormFieldName = RequiredName | "people" | "source";
 /** The names the door gives a field in a refusal, as the form names them. */
 const FORM_FIELD_OF: Record<string, FormFieldName> = {
   type: "type", occurredAt: "occurredAt", subject: "subject", scope: "team", people: "people", sensitivity: "sensitivity", source: "source",
@@ -57,7 +62,8 @@ const FORM_FIELD_OF: Record<string, FormFieldName> = {
 /** What the form itself finds wrong before anything is sent, in the order of the fields. */
 function formProblemsOf(values: Values, editing: boolean): [RequiredName, string][] {
   return REQUIRED_ORDER.flatMap((name): [RequiredName, string][] => {
-    if (editing && name === "team") return [];
+    // Team and sensitivity are set once, when the interaction is made.
+    if (editing && (name === "team" || name === "sensitivity")) return [];
     if (values[name].trim() === "") return [[name, neededWords(REQUIRED_LABELS[name])]];
     if (name === "subject" && values.subject.trim().length > MAX_SUBJECT_LENGTH) return [[name, FORM_WORDS.subjectTooLong(MAX_SUBJECT_LENGTH)]];
     return [];
@@ -89,6 +95,16 @@ function TextAreaField({ label, value, onChange, hint, hidden }: { label: string
         />
       )}
     />
+  );
+}
+
+/** Shown in place of the new form to a user who may not create an interaction anywhere. */
+function CannotLog() {
+  return (
+    <div>
+      <p role="alert">{FORM_WORDS.cannotLog}</p>
+      <SecondaryButton label="Go back" onClick={() => goBackOr(INTERACTIONS_PATH)} />
+    </div>
   );
 }
 
@@ -137,9 +153,14 @@ export function InteractionForm({ editId }: { editId?: string }) {
   if (editing && edited.held === undefined) {
     return edited.failure === undefined ? <LoadingState /> : <CouldNotOpen kind={edited.failure} tryAgain={edited.openAgain} />;
   }
+  if (!editing && types.creationChoices?.length === 0) return <CannotLog />;
   const held = edited.held;
+  const creationChoices = types.creationChoices ?? [];
 
   const masked: readonly string[] = held?.view.maskedFields ?? [];
+  // An edit shows a hidden box as "Hidden". A new interaction has no box for it, and none at all until that is known.
+  const hidden: readonly string[] = types.hiddenFields ?? [];
+  const offeredTexts = editing ? TEXT_FIELDS : TEXT_FIELDS.filter((name) => types.hiddenFields !== undefined && !hidden.includes(name));
   const typeChoices: readonly Choice[] = held !== undefined && !types.choices.some((choice) => choice.value === held.view.type.code)
     ? [...types.choices, { value: held.view.type.code, label: `${held.view.type.name}${held.view.type.retired ? " (retired)" : ""}` }]
     : types.choices;
@@ -174,7 +195,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
         send: async (key) => { savedId = (await client.sendWrite({ idempotencyKey: key }, { method: "PATCH", id: editId, ifMatch: held.view.version, body: change })).id; },
       }]);
     } else {
-      const body = createOf(values);
+      const body = createOf(values, hidden);
       await save([{
         id: "create", label: "Interaction", value: JSON.stringify(body),
         send: async (key) => { savedId = (await client.sendWrite({ idempotencyKey: key }, { method: "POST", body })).id; },
@@ -202,7 +223,8 @@ export function InteractionForm({ editId }: { editId?: string }) {
     return knownRefusalOf(failure.detail) ?? fieldProblemWords(failure.field);
   };
 
-  const set = (name: "type" | "occurredAt" | "subject" | "team" | "sensitivity") => (value: string) => setValues((current) => ({ ...current, [name]: value }));
+  const set = (name: "type" | "occurredAt" | "subject" | "sensitivity") => (value: string) => setValues((current) => ({ ...current, [name]: value }));
+  const setTeam = (team: string) => setValues((current) => withTeam(current, team, creationChoices));
   const control = (name: FormFieldName) => (element: HTMLInputElement | HTMLSelectElement | null) => { controls.current[name] = element; };
   const setText = (name: TextFieldName) => (value: string) => setValues((current) => ({ ...current, texts: { ...current.texts, [name]: value } }));
   const fault = (field: FormFieldName) => ({ error: errorBeside(field), announceError: isRefused(field), controlRef: control(field) });
@@ -223,10 +245,18 @@ export function InteractionForm({ editId }: { editId?: string }) {
           <SelectField label="Type" required value={values.type} onChange={set("type")} choices={typeChoices} placeholder="Choose a type" {...fault("type")} />
           <TextField label="Date and time" required type="datetime-local" value={values.occurredAt} onChange={set("occurredAt")} {...fault("occurredAt")} />
           <TextField label="Subject" required value={values.subject} onChange={set("subject")} {...fault("subject")} />
-          {!editing && <SelectField label="Team" required value={values.team} onChange={set("team")} choices={TEAM_CHOICES} placeholder="Choose a team" {...fault("team")} />}
-          {!editing && <SelectField label="Sensitivity" value={values.sensitivity} onChange={set("sensitivity")} choices={SENSITIVITY_CHOICES} {...fault("sensitivity")} />}
+          {!editing && <SelectField label="Team" required value={values.team} onChange={setTeam} choices={teamChoicesOf(creationChoices)} placeholder="Choose a team" {...fault("team")} />}
+          {!editing && (
+            <SelectField
+              label="Sensitivity" value={values.sensitivity} onChange={set("sensitivity")} choices={levelChoicesOf(creationChoices, values.team)}
+              placeholder={values.team === "" ? FORM_WORDS.teamFirst : "Choose a sensitivity"} {...fault("sensitivity")}
+            />
+          )}
         </FieldGrid>
-        <LoadStatus isLoading={false} isFailed={types.failed} failedWords={FORM_WORDS.typesFailed} retryLabel="Try again" onTryAgain={types.tryAgain} />
+        <LoadStatus
+          isLoading={types.isLoading} isFailed={types.failed} loadingWords={editing ? FORM_WORDS.typesLoading : FORM_WORDS.newChoicesLoading}
+          failedWords={editing ? FORM_WORDS.typesFailed : FORM_WORDS.newChoicesFailed} retryLabel="Try again" onTryAgain={types.tryAgain}
+        />
         <LoadStatus
           isLoading={preLinked.status === "loading"} isFailed={preLinked.status === "failed"} loadingWords={FORM_WORDS.preLinkLoading}
           failedWords={FORM_WORDS.preLinkFailed} retryLabel="Try adding them again" onTryAgain={preLinked.tryAgain}
@@ -241,7 +271,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
           error={rolesChecked && needingRole.length > 0 ? FORM_WORDS.roleNeeded(needingRole) : errorBeside("people")}
         />
         <FieldGrid narrow={narrow}>
-          {TEXT_FIELDS.map((name) => (
+          {offeredTexts.map((name) => (
             <TextAreaField
               key={name} label={TEXT_LABELS[name]} value={values.texts[name]} onChange={setText(name)} hidden={masked.includes(name)}
               hint={OPINION_FIELDS.includes(name) ? FORM_WORDS.reminder : undefined}

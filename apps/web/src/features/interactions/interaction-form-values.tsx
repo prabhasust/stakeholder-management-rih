@@ -1,13 +1,17 @@
 // What the interaction form holds, and how it maps to and from the doors (F-016 UI-02; FR-013 to FR-017, FR-019).
 // Plain data and plain functions: no React here.
 import { canberraBoxValueOf, instantOfCanberraBoxValue } from "../../shared/format/date-time";
-import type { InteractionChange, InteractionCreate, InteractionView } from "./interaction-client";
+import { SENSITIVITY_CHOICES, TEAM_CHOICES, type Choice } from "../register/register-form-parts";
+import type { InteractionChange, InteractionCreate, InteractionTypeList, InteractionView } from "./interaction-client";
 // A `.tsx` file although it draws nothing: the row, source and topic types it uses are declared beside their screens.
 import type { PersonRow } from "./PeopleGrid";
 import type { SourceChoice } from "./SourceChooser";
 import type { HeldTopic } from "./TopicChooser";
 
-export const TEXT_FIELDS = ["summary", "notes", "decisions", "outcomes", "stakeholderViews"] as const;
+/** The teams and levels the signed-in user may create at (CR-F016-08). */
+export type CreationChoices = InteractionTypeList["creationChoices"];
+
+export const TEXT_FIELDS =["summary", "notes", "decisions", "outcomes", "stakeholderViews"] as const;
 export type TextFieldName = typeof TEXT_FIELDS[number];
 export const TEXT_LABELS: Record<TextFieldName, string> = {
   summary: "Summary", notes: "Notes", decisions: "Decisions", outcomes: "Outcomes", stakeholderViews: "Stakeholder views",
@@ -103,9 +107,30 @@ export function changeOf(before: Values, after: Values, masked: readonly string[
   };
 }
 
-/** A new interaction as the create door takes it: empty text boxes are left out. */
-export function createOf(values: Values): InteractionCreate {
-  const fields = Object.fromEntries(TEXT_FIELDS.filter((name) => values.texts[name].trim() !== "").map((name) => [name, values.texts[name]]));
+/** The teams the user may create in, in the hub's words and order. */
+export function teamChoicesOf(creationChoices: CreationChoices): Choice[] {
+  return TEAM_CHOICES.filter((team) => creationChoices.some((allowed) => allowed.team === team.value));
+}
+
+/** The levels the user may create at in one team, lowest first; none until a team is chosen. */
+export function levelChoicesOf(creationChoices: CreationChoices, team: string): Choice[] {
+  const levels: readonly string[] = creationChoices.find((allowed) => allowed.team === team)?.sensitivities ?? [];
+  return SENSITIVITY_CHOICES.filter((level) => levels.includes(level.value));
+}
+
+/**
+ * The values with the team chosen. A level that team does not allow is taken off, not swapped for another one: the user
+ * chooses again, so an interaction is never saved as less sensitive than they meant without their knowing.
+ */
+export function withTeam(values: Values, team: string, creationChoices: CreationChoices): Values {
+  const isAllowed = team === "" || levelChoicesOf(creationChoices, team).some((level) => level.value === values.sensitivity);
+  return { ...values, team, sensitivity: isAllowed ? values.sensitivity : "" };
+}
+
+/** A new interaction as the create door takes it: empty text boxes, and any hidden from the user, are left out. */
+export function createOf(values: Values, hidden: readonly string[]): InteractionCreate {
+  const sent = TEXT_FIELDS.filter((name) => !hidden.includes(name) && values.texts[name].trim() !== "");
+  const fields = Object.fromEntries(sent.map((name) => [name, values.texts[name]]));
   return {
     type: values.type, occurredAt: instantOfCanberraBoxValue(values.occurredAt), subject: values.subject.trim(),
     people: peopleOf(values.rows),

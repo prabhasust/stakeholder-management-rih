@@ -8,7 +8,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InteractionForm } from "../../apps/web/src/features/interactions/InteractionForm";
-import type { InteractionClient, InteractionView } from "../../apps/web/src/features/interactions/interaction-client";
+import type { InteractionClient, InteractionTypeList, InteractionView } from "../../apps/web/src/features/interactions/interaction-client";
 import { InteractionSessionProvider } from "../../apps/web/src/features/interactions/interaction-session";
 import type { RegisterClient } from "../../apps/web/src/features/register/register-client";
 import { RegisterSessionProvider } from "../../apps/web/src/features/register/register-session";
@@ -45,6 +45,15 @@ const referenceValues = async (list: string) => ({
   pageSize: 100,
 });
 
+const TYPE_LIST: InteractionTypeList = {
+  types: [{ code: "meeting", name: "Meeting" }, { code: "call", name: "Call" }],
+  creationChoices: [
+    { team: "network", sensitivities: ["general", "sensitive", "restricted"] },
+    { team: "retail-facing", sensitivities: ["general"] },
+  ],
+  hiddenFields: [],
+};
+
 function clients() {
   const register = {
     searchStakeholders: vi.fn(async () => ({ cards: [{ ...card, id: OTHER_ID, displayName: "Bo Other" }], count: 1, pageSize: 25 })),
@@ -55,7 +64,7 @@ function clients() {
     getInteraction: vi.fn(async () => VIEW),
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: vi.fn(async () => ({ id: VIEW.id, version: "W/\"9\"" })),
-    listInteractionTypes: vi.fn(async () => ({ types: [{ code: "meeting", name: "Meeting" }, { code: "call", name: "Call" }] })),
+    listInteractionTypes: vi.fn(async (): Promise<InteractionTypeList> => TYPE_LIST),
   };
   return { register, interaction };
 }
@@ -144,6 +153,79 @@ describe("Reload after a save conflict (finding 3, FR-017)", () => {
     expect(await screen.findByText("The hub could not open this interaction right now. Try again.")).toBeTruthy();
     expect(box(/^Subject/).value).toBe("My subject");
     expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+  });
+});
+
+describe("a new interaction offers only what the user may create (finding 5, CR-F016-08, FR-013, FR-016)", () => {
+  const optionsOf = (label: RegExp) => within(box(label)).getAllByRole("option").map((option) => option.textContent);
+  const offering = (setup: Setup, change: Partial<InteractionTypeList>) => setup.interaction.listInteractionTypes.mockResolvedValue({ ...TYPE_LIST, ...change });
+
+  async function openNew(setup: Setup) {
+    renderForm(setup);
+    await screen.findByRole("option", { name: "Meeting" });
+  }
+
+  it("fr_013 offers only the user's teams, and the levels of the chosen team", async () => {
+    const setup = clients();
+    offering(setup, { creationChoices: [{ team: "retail-facing", sensitivities: ["general", "sensitive"] }] });
+    await openNew(setup);
+    expect(optionsOf(/^Team/)).toEqual(["Choose a team", "Retail-facing"]);
+    expect(optionsOf(/^Sensitivity/)).toEqual(["Choose a team first"]);
+    type(/^Team/, "retail-facing");
+    expect(optionsOf(/^Sensitivity/)).toEqual(["Choose a sensitivity", "General", "Sensitive"]);
+    expect(box(/^Sensitivity/).value).toBe("general");
+  });
+
+  it("fr_013 a level the newly chosen team does not allow is taken off, and must be chosen again", async () => {
+    const setup = clients();
+    await openNew(setup);
+    await fillNewForm();
+    type(/^Sensitivity/, "restricted");
+    type(/^Team/, "retail-facing");
+    expect(box(/^Sensitivity/).value).toBe("");
+    press("Save");
+    expect(await screen.findByText("Sensitivity is needed.")).toBeTruthy();
+    expect(setup.interaction.sendWrite).not.toHaveBeenCalled();
+  });
+
+  it("fr_013 a user who may create nowhere is told they can't log an interaction", async () => {
+    const setup = clients();
+    offering(setup, { creationChoices: [] });
+    renderForm(setup);
+    expect(await screen.findByText("You can't log an interaction. Ask your team lead if you need to.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("fr_016 neither shows nor sends a field hidden from the user", async () => {
+    const setup = clients();
+    offering(setup, { hiddenFields: ["notes", "stakeholderViews"] });
+    await openNew(setup);
+    await fillNewForm();
+    expect(screen.queryByLabelText(/^Notes/)).toBeNull();
+    expect(screen.queryByLabelText(/^Stakeholder views/)).toBeNull();
+    type(/^Summary/, "Short summary");
+    press("Save");
+    await waitFor(() => expect(setup.interaction.sendWrite).toHaveBeenCalledTimes(1));
+    expect(sentBody(setup).body.fields).toEqual({ summary: "Short summary" });
+  });
+
+  it("fr_028 shows no text box until it knows which are hidden, and says it is loading", async () => {
+    const setup = clients();
+    setup.interaction.listInteractionTypes.mockImplementation(() => new Promise(() => {}));
+    renderForm(setup);
+    expect(screen.getByText("Loading your teams and types…")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Notes/)).toBeNull();
+    expect(screen.queryByLabelText(/^Summary/)).toBeNull();
+  });
+
+  it("fr_028 says when the teams and types cannot be listed, and can try again", async () => {
+    const setup = clients();
+    setup.interaction.listInteractionTypes.mockRejectedValueOnce(new RecordsProblem("unavailable"));
+    renderForm(setup);
+    expect(await screen.findByText("The types and your teams could not be listed right now.")).toBeTruthy();
+    press("Try again");
+    expect(await screen.findByRole("option", { name: "Retail-facing" })).toBeTruthy();
+    expect(screen.getByLabelText(/^Notes/)).toBeTruthy();
   });
 });
 

@@ -384,7 +384,9 @@ describe("TS-34 the same result shape from the mock and the connector (SIM-CON-0
 
 // ----- the five fault modes for each new operation (FR-028, SIM-MCK-05) -----
 type Outcome = ConnectorResult<unknown>;
-interface NewOperation { name: string; kind: "read" | "write"; call(started: RegisterStoreHarness): Promise<Outcome> }
+/** What a write does to the store: a number read from it, and how much one successful write changes that number. */
+interface Effect { measure(started: RegisterStoreHarness): number | Promise<number>; change: number }
+type NewOperation = { name: string; call(started: RegisterStoreHarness): Promise<Outcome> } & ({ kind: "read" } | { kind: "write"; effect: Effect });
 const SEEDED_PERSON = () => idOf(seededLinks()[0], "_srih_person_value");
 const SEEDED_INTERACTION = () => idOf(seededInteractions()[0], "srih_interactionid");
 const asStore = (started: RegisterStoreHarness) => started.connector as unknown as InteractionStore;
@@ -396,6 +398,33 @@ function seededWithTopic(): { id: string; topic: string } {
     && candidate.mockSeedForm.srih_scope === 100000000 && candidate.mockSeedForm.srih_sensitivity === 100000000);
   if (!row) throw new Error("The seed holds no general network interaction with a topic.");
   return { id: idOf(row, "srih_interactionid"), topic: (row.mockSeedForm["@srih.topics"] as string[])[0] };
+}
+
+/** A seeded interaction of the network scope and general level that is removed, so a restore of it is accepted. */
+function seededRemoved(): string {
+  const row = seededInteractions().find((candidate) => candidate.mockSeedForm.statecode === 1 && candidate.mockSeedForm.srih_removal !== undefined
+    && candidate.mockSeedForm.srih_scope === 100000000 && candidate.mockSeedForm.srih_sensitivity === 100000000);
+  if (!row) throw new Error("The seed holds no removed general network interaction.");
+  return idOf(row, "srih_interactionid");
+}
+
+/** An active seeded topic that `seededWithTopic` does not hold. */
+function otherTopic(): string {
+  const held = seededInteractions().find((candidate) => idOf(candidate, "srih_interactionid") === seededWithTopic().id)!.mockSeedForm["@srih.topics"] as string[];
+  const topic = seedRowsOf("srih_topics").map((row) => idOf(row, "srih_topicid")).find((id) => !held.includes(id));
+  if (!topic) throw new Error("The seed holds no second topic.");
+  return topic;
+}
+
+const storedRows = (s: RegisterStoreHarness) => s.running.mock.readRows(s.running.run.runId, "srih_interactions");
+const interactionCount = (s: RegisterStoreHarness) => storedRows(s).length;
+const removedCount = (s: RegisterStoreHarness) => storedRows(s).filter((row) => row.statecode === 1).length;
+const versionIn = (s: RegisterStoreHarness, id: string) => s.running.mock.readVersion(s.running.run.runId, "srih_interactions", id) ?? "no-version";
+/** 1 when `seededWithTopic` holds the topic, else 0. Read with no fault, so the measure itself cannot be faulted. */
+async function holdsTopic(s: RegisterStoreHarness, topic: string): Promise<number> {
+  s.running.setFault("none");
+  const related = ok(await asStore(s).listRelated(s.as(LEAD), "interaction", seededWithTopic().id, "topics"));
+  return related.records.filter((record) => record.id === topic).length;
 }
 
 // A page of 50: the mock caps a reply at 100 rows, so on a full page its repeated row would take another's place.
@@ -414,17 +443,38 @@ const NEW_OPERATIONS: NewOperation[] = [
   { name: "listRecords draftOwner", kind: "read", call: (s) => listed({ draftOwner: resolveSeededUserId(LEAD) })(s) },
   { name: "listRecords removal", kind: "read", call: listed({ removal: "soft-deleted", includeArchived: true }) },
   { name: "listRelated", kind: "read", call: (s) => asStore(s).listRelated(s.as(LEAD), "interaction", seededWithTopic().id, "topics") },
-  { name: "createRecord with a type code", kind: "write", call: (s) => s.connector.createRecord(s.as(LEAD), "interaction", sample.interaction()) },
-  { name: "updateRecord removal", kind: "write", call: (s) => s.connector.updateRecord(s.as(LEAD), "interaction", SEEDED_INTERACTION(), 'W/"1"', { state: "archived", removal: "soft-deleted" }) },
-  { name: "disassociate", kind: "write", call: (s) => asStore(s).disassociate(s.as(LEAD), "interaction", SEEDED_INTERACTION(), "topics", newId()) },
-  { name: "restoreRecord", kind: "write", call: (s) => asStore(s).restoreRecord(s.as(LEAD), "interaction", SEEDED_INTERACTION(), 'W/"1"') },
-  { name: "applyChangeSet 60 writes", kind: "write", call: (s) => asStore(s).applyChangeSet(s.as(LEAD), Array.from({ length: 60 }, () => ({ action: "create", table: "interaction", id: newId(), fields: sample.interaction() }))) },
+  {
+    name: "createRecord with a type code", kind: "write",
+    call: (s) => s.connector.createRecord(s.as(LEAD), "interaction", sample.interaction()),
+    effect: { measure: interactionCount, change: 1 },
+  },
+  {
+    name: "updateRecord removal", kind: "write",
+    call: (s) => s.connector.updateRecord(s.as(LEAD), "interaction", seededWithTopic().id, versionIn(s, seededWithTopic().id), { state: "archived", removal: "soft-deleted" }),
+    effect: { measure: removedCount, change: 1 },
+  },
+  {
+    name: "disassociate", kind: "write",
+    call: (s) => asStore(s).disassociate(s.as(LEAD), "interaction", seededWithTopic().id, "topics", seededWithTopic().topic),
+    effect: { measure: (s) => holdsTopic(s, seededWithTopic().topic), change: -1 },
+  },
+  {
+    name: "restoreRecord", kind: "write",
+    call: (s) => asStore(s).restoreRecord(s.as(LEAD), "interaction", seededRemoved(), versionIn(s, seededRemoved())),
+    effect: { measure: removedCount, change: -1 },
+  },
+  {
+    name: "applyChangeSet 60 writes", kind: "write",
+    call: (s) => asStore(s).applyChangeSet(s.as(LEAD), Array.from({ length: 60 }, () => ({ action: "create", table: "interaction", id: newId(), fields: sample.interaction() }))),
+    effect: { measure: interactionCount, change: 60 },
+  },
   {
     name: "applyChangeSet associate and disassociate", kind: "write",
     call: (s) => asStore(s).applyChangeSet(s.as(LEAD), [
       { action: "disassociate", table: "interaction", id: seededWithTopic().id, relationship: "topics", targetId: seededWithTopic().topic },
-      { action: "associate", table: "interaction", id: seededWithTopic().id, relationship: "topics", targetId: seededWithTopic().topic },
+      { action: "associate", table: "interaction", id: seededWithTopic().id, relationship: "topics", targetId: otherTopic() },
     ]),
+    effect: { measure: (s) => holdsTopic(s, otherTopic()), change: 1 },
   },
 ];
 
@@ -454,19 +504,38 @@ describe.each(NEW_OPERATIONS)("FR-028 five fault modes: $name", (operation) => {
   it("sim_mck_05 throttled gives throttled", async () => {
     expect(categoryOf(await operation.call(await startWith("throttled")))).toBe("throttled");
   });
-  it("sim_mck_05 bad data gives bad_data on a read, and a change set is not applied", async () => {
-    const result = await operation.call(await startWith("bad_data"));
-    if (operation.kind === "read") expect(categoryOf(result)).toBe("bad_data");
+  it("sim_mck_05 bad data: a read and a change set give bad_data with nothing applied, a single write is applied", async () => {
+    const faulty = await startWith("bad_data");
+    if (operation.kind === "read") {
+      expect(categoryOf(await operation.call(faulty))).toBe("bad_data");
+      return;
+    }
     // A single write's reply has no body to be malformed: the mock applies it, as for every F-005 write.
-    else if (operation.name.startsWith("applyChangeSet")) expect(categoryOf(result)).toBe("bad_data");
+    const isChangeSet = operation.name.startsWith("applyChangeSet");
+    await expectWrite(faulty, "bad_data", operation, isChangeSet ? "bad_data" : "success", isChangeSet ? 0 : operation.effect.change);
   });
-  it("sim_mck_05 duplicate gives each row once on a read", async () => {
-    const result = await operation.call(await startWith("duplicate"));
-    if (operation.kind !== "read" || result.status !== "success") return;
-    const ids = (result.value as { records: StoredRecord[] }).records.map((record) => record.id);
+  it("sim_mck_05 duplicate: a read gives each row once, a write succeeds and is applied once", async () => {
+    const faulty = await startWith("duplicate");
+    if (operation.kind === "write") {
+      await expectWrite(faulty, "duplicate", operation, "success", operation.effect.change);
+      return;
+    }
+    const ids = (ok(await operation.call(faulty)) as { records: StoredRecord[] }).records.map((record) => record.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+/** Makes one write under a fault and checks both the result the caller gets and what the store then holds. */
+async function expectWrite(
+  faulty: RegisterStoreHarness, mode: FaultMode, operation: Extract<NewOperation, { kind: "write" }>, category: string, change: number,
+): Promise<void> {
+  const before = await operation.effect.measure(faulty);
+  faulty.running.setFault(mode);
+  const result = await operation.call(faulty);
+  expect(categoryOf(result)).toBe(category);
+  faulty.running.setFault("none");
+  expect(await operation.effect.measure(faulty) - before).toBe(change);
+}
 
 // T052: the duplicate case above passes when a read fails or finds nothing, so each read is also compared with the same
 // read under no fault.

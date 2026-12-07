@@ -28,3 +28,23 @@ Feedback: `review/tasks-feedback-1.md`. Changed: `tasks.md`, `analysis.md`, `tes
 | `governance/packs/016-interaction-history/analysis-report.md` | Exists | Findings I1, C1, I2, I3, U1, C2, C3 and I4 are now resolved in `analysis.md`; mirror that |
 | `test-strategy.md` | Edited | TS-13 names the kept-reply case; its hash changes (a plan document, re-approved at the code gate) |
 | F-017 | Not edited | T007 no longer changes the calendar mock or connector (CR-F016-06 Open) |
+
+# Impact of PR feedback 1 on other artefacts
+
+Feedback: `review/pr-feedback-1.md`. Code, tests and the F-016 documents were changed; details in `implementation-notes.md`.
+
+| Artefact | State | Effect |
+|---|---|---|
+| `contracts/interaction-bff.openapi.yaml` | Edited | `creationChoices`, `hiddenFields` (types) and `complete` (removed list) are required; restore takes an optional `If-Match`; source wording. A public interface: re-approve at G5 |
+| `contracts/record-store-hidden-links.openapi.yaml`, ADR-F016-09, CR-F016-09 | New, Proposed | Architect and security lead decide at G5 |
+| `contracts/timeline-building-block.md` | Edited | `choices` is optional |
+| `governance/packs/016-interaction-history/G5-pack.md` | Updated | New figures and open items |
+| `docs/release-notes/F-016.md` | Updated | Two known issues replaced |
+| `connectors/record-store/SPEC.md`, `mocks/record-store/SPEC.md` | Updated | Hidden-links question, topic expand, caller-chosen id |
+| F-005 (CON-08) | Code changed | Three additions of CR-F016-09 |
+| F-006 (access log) | Code changed | One entry for one read request (table `several_tables` when mixed); a query by record matches on the record id only. F-006's owner reviews |
+| F-009 (access log date test) | Test changed | T072 |
+| F-014 (shared form parts) | Code changed | Opt-in error announcement and retry of choices; no change to its own screens' behaviour |
+| `plan.md`, `tasks.md` approvals (G3, G4) | Stale | Re-approved at the code gate |
+| F-049 | Not edited | Until it opens the scope-change door, the hidden-link confirm case is proved against a stubbed store answer |
+| F-036 | Not edited | Store-call budgets and speed runs go to the one end-to-end pass (WVR-PERF-01, record pending) |

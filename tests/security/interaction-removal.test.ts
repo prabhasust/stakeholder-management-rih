@@ -132,8 +132,8 @@ describe("TS-25 a removed interaction is gone from every place for every user (S
     expect(refused.status, refused.text).toBe(403);
     expect(storedVersionOf(system, target.id)).toBe(versionBefore);
     const otherLead = seededUsers().find((user) => user.roles.includes("se_lead") && user.scopes.includes("network") && user.hubUserId !== target.lead);
-    if (otherLead === undefined) return; // the pack holds one lead in scope: nobody else to try
-    const restored = await interactionWrites.restore(system, await system.tokenFor(otherLead.hubUserId), target.id, { version: versionBefore });
+    expect(otherLead, "TS-25 needs a second S&E Lead in the network scope").toBeDefined();
+    const restored = await interactionWrites.restore(system, await system.tokenFor(otherLead!.hubUserId), target.id, { version: versionBefore });
     expect(restored.status, restored.text).toBe(200);
   }, 120_000);
 });

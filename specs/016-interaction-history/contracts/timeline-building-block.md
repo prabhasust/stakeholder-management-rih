@@ -14,8 +14,8 @@ export interface TimelineEntryKind {
   supportedFilters: readonly TimelineFilterName[]; // filters it can apply; any other chosen filter → no entries
   /** Up to `limit` entries strictly after `after` in sort-key order, read only through F-006 as the user. */
   page(call: TimelineKindCall, after: SortKey | null, limit: number): Promise<KindPage>;
-  /** Distinct filter values over its entries the user may open (≤ scanLimit entries). */
-  choices(call: TimelineKindCall, scanLimit: number): Promise<KindChoices>;
+  /** Distinct filter values over its entries the user may open (≤ scanLimit entries). A kind with none leaves it out. */
+  choices?(call: TimelineKindCall, scanLimit: number): Promise<KindChoices>;
 }
 export function registerTimelineEntryKind(kind: TimelineEntryKind): () => void;
 ```

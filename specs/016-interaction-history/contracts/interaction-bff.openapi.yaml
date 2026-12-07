@@ -400,7 +400,13 @@ paths:
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
-        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - name: If-Match
+          in: header
+          required: false
+          description: >
+            Optional here only: a removed interaction has no page to read a version from, so the door uses the version it
+            reads when none is sent.
+          schema: {type: string, maxLength: 100}
         - $ref: '#/components/parameters/Id'
       responses:
         '200':
@@ -428,8 +434,8 @@ paths:
         in a folder the user may open. The reply is a header only: no body, attachment or file content, and nothing is
         kept (FR-023, D12). Outcomes are 200 replies (data-model §6): opened; source_not_yours (any user who is not the
         interaction's owner, when the mail or calendar connector answers not_found, whether or not the item exists; a
-        document the user may not open; ownerName names who to ask); source_gone (the owner, when the item no longer
-        exists); source_unavailable (the connector is down, slow, throttled or answers bad data; nothing else on the
+        document a user who is not the owner cannot read; ownerName names who to ask); source_gone (the owner, when the
+        email or document can no longer be read); source_unavailable (the connector is down, slow, throttled or answers bad data; nothing else on the
         page changes); no_source. sourceLink is never returned.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
@@ -496,7 +502,7 @@ components:
     InteractionTypeList:
       type: object
       additionalProperties: false
-      required: [types]
+      required: [types, creationChoices, hiddenFields]
       properties:
         types:
           type: array
@@ -508,6 +514,26 @@ components:
             properties:
               code: {$ref: '#/components/schemas/TypeCode'}
               name: {type: string, maxLength: 60, x-data-class: general}
+        creationChoices:
+          description: The signed-in user's own teams and the levels they may create an interaction at (CR-F016-08). Empty when they may not create.
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [team, sensitivities]
+            properties:
+              team: {type: string, enum: [network, retail-facing], x-data-class: general}
+              sensitivities:
+                type: array
+                minItems: 1
+                maxItems: 3
+                items: {type: string, enum: [general, sensitive, restricted], x-data-class: general}
+        hiddenFields:
+          description: The text fields hidden from the signed-in user; the form does not offer them and a write naming one is refused.
+          type: array
+          maxItems: 5
+          items: {type: string, enum: [summary, notes, decisions, outcomes, stakeholderViews], x-data-class: general}
         setting:
           description: Only for a user who may change configuration.
           type: object

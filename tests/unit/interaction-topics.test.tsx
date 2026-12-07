@@ -46,7 +46,9 @@ function clients(view?: InteractionView) {
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: send,
     getTimeline: vi.fn(),
-    listInteractionTypes: vi.fn(async () => ({ types: [{ code: "meeting", name: "Meeting" }] })),
+    listInteractionTypes: vi.fn(async () => ({
+      types: [{ code: "meeting", name: "Meeting" }], creationChoices: [{ team: "network", sensitivities: ["general"] }], hiddenFields: [],
+    })),
   } as unknown as InteractionClient;
   return { register, interaction, send };
 }

@@ -41,7 +41,10 @@ function clients(overrides: { send?: ReturnType<typeof vi.fn>; view?: Interactio
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: send,
     getTimeline: vi.fn(),
-    listInteractionTypes: vi.fn(async () => ({ types: [{ code: "meeting", name: "Meeting" }, { code: "site-visit", name: "Site visit" }] })),
+    listInteractionTypes: vi.fn(async () => ({
+      types: [{ code: "meeting", name: "Meeting" }, { code: "site-visit", name: "Site visit" }],
+      creationChoices: [{ team: "network", sensitivities: ["general"] }], hiddenFields: [],
+    })),
   } as unknown as InteractionClient;
   return { register, interaction, send };
 }
@@ -72,6 +75,8 @@ async function fillValidForm() {
 describe("the interaction form (UI-02)", () => {
   it("fr_013 shows the fields, never the word scope, and the reminder beside Notes and Stakeholder views", async () => {
     renderForm(clients());
+    // The text boxes appear once the form knows which of them are hidden from the user.
+    await screen.findByLabelText(/^Notes/);
     for (const label of ["Type", "Date and time", "Subject", "Summary", "Notes", "Decisions", "Outcomes", "Stakeholder views", "Team", "Sensitivity"]) {
       expect(screen.getByLabelText(new RegExp(`^${label}`))).toBeTruthy();
     }
@@ -191,7 +196,7 @@ describe("the types the form offers (FR-026, T043)", () => {
     const list = vi.mocked(setup.interaction.listInteractionTypes);
     list.mockRejectedValueOnce(new RecordsProblem("unavailable"));
     renderForm(setup);
-    expect(await screen.findByText("The types could not be listed right now.")).toBeTruthy();
+    expect(await screen.findByText("The types and your teams could not be listed right now.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("option", { name: "Site visit" })).toBeTruthy();
   });

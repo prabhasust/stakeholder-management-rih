@@ -1,0 +1,43 @@
+openapi: 3.1.0
+info:
+  title: Record store additions for the interaction doors (CR-F016-09)
+  version: 0.1.0
+  description: >
+    An overlay on specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml, as the signed-in user.
+    Proposed with CR-F016-09. Built against the records mock only; the real store's form is OI-F016-21.
+paths:
+  /api/data/v9.2/srih_interactions({id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks():
+    get:
+      operationId: hasHiddenLinks
+      summary: Whether the interaction has a link in use that the caller may not read. No name and no count.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The yes or no.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [HasHiddenLinks]
+                properties:
+                  HasHiddenLinks: {type: boolean}
+        '401': {description: No valid token.}
+        '404': {description: The caller may not open the interaction, or there is none.}
+        '429': {description: Too many requests.}
+        '503': {description: The store is not available.}
+  /api/data/v9.2/srih_interactions:
+    get:
+      operationId: listInteractionsWithTopics
+      summary: The existing interaction list, which may also ask for each row's topics in the same call.
+      parameters:
+        - name: $expand
+          in: query
+          required: false
+          description: Only the topics, with the columns named.
+          schema: {type: string, pattern: '^srih_interaction_topic\(\$select=[a-z_,]+\)$'}
+      responses:
+        '200':
+          description: The page of the base contract; each row also holds srih_interaction_topic, a list of topic rows.
+        '400': {description: Any other $expand.}

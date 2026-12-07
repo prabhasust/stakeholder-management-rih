@@ -48,15 +48,19 @@ const CANBERRA_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Can
 /** The Canberra calendar day (YYYY-MM-DD) of an instant: the day a user filters by. */
 const canberraDay = (milliseconds: number) => CANBERRA_DAY.format(new Date(milliseconds));
 
-export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): InteractionAnswerKey {
-  const { inputs } = source;
-  const { plan } = inputs;
-  const nowText = instantOf({ daysBeforeT: -plan.now.dayOffset, time: plan.now.time });
-  const nowMilliseconds = Date.parse(nowText);
+/** Where each organisation sits: as the seed has it, or as it is after a planned move. */
+type ParentOf = (organisation: Held) => unknown;
+const seededParentOf: ParentOf = (organisation) => organisation.row._parentaccountid_value;
 
+/**
+ * The key's own reading of the records seed: who sees which row, and the timeline of a person or an organisation as one
+ * seeded user sees it. Exported so a test can ask for every seeded user, not only the users each case names (SC-001);
+ * the key file holds the cases' users only. No product code is used here.
+ */
+export function seedViewOf(rows: readonly SeedRowInput[], nowMilliseconds: number) {
   // The records seed's rows by table. A planted fault fixture (FAULT-...) is left out: it is a deliberate copy of a real
   // record that only a fault run serves, and counting it would put one interaction on a timeline twice.
-  const records = source.rows.filter((row) => !row.itemId.startsWith("FAULT-"));
+  const records = rows.filter((row) => !row.itemId.startsWith("FAULT-"));
   const held: Held[] = records.filter((row) => row.mockSeedForm["@srih.entitySet"] !== undefined && rowIdOf(row.mockSeedForm) !== undefined).map((row) => ({
     id: String(rowIdOf(row.mockSeedForm)), itemId: row.itemId, row: row.mockSeedForm, scope: row.scope, sensitivity: row.sensitivity, entitySet: String(row.mockSeedForm["@srih.entitySet"]),
   }));
@@ -80,42 +84,15 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
   };
   const isRemoved = (entry: Held) => entry.row.statecode === REMOVED;
 
-  const userOf = new Map(source.users.map((user) => [user.hubUserId, user]));
-  const resolve = (profile: string) => {
-    const resolved = resolveTestUser(profile, source.users as readonly RecordPerson[], plan);
-    return userOf.get(resolved.hubUserId)!;
-  };
-
   // Organisations: the units a user sees under one, a hidden level skipped (F-014's reading of FR-020).
-  // `parentOf` says where each organisation sits: as the seed has it, or as it is after a planned move.
-  type ParentOf = (organisation: Held) => unknown;
-  const seededParentOf: ParentOf = (organisation) => organisation.row._parentaccountid_value;
   const visibleDescendantIds = (user: SeededHubUserEntry, id: string, parentOf: ParentOf): string[] =>
     organisations.filter((child) => parentOf(child) === id && sees(user, child)).flatMap((child) => [child.id, ...visibleDescendantIds(user, child.id, parentOf)]);
-  const organisationNamed = (name: string) => organisations.find((entry) => entry.row.name === name || entry.row.srih_earliername === name);
-  const personOfCast = (castId: string) => {
-    const cast = inputs.register.cast.find((person) => person.personId === castId);
-    return of("contacts").find((entry) => entry.row.fullname === cast?.inventedName);
-  };
   /** The name an organisation had on a date: its earlier name before a rename. */
   const nameOn = (unit: Held, occurredAt: number) => {
     const changed = typeof unit.row.srih_namechangedon === "string" ? Date.parse(unit.row.srih_namechangedon) : undefined;
     return changed !== undefined && occurredAt < changed ? String(unit.row.srih_earliername) : String(unit.row.name);
   };
 
-  const planned = plannedInteractions(inputs, source.users as readonly RecordPerson[]);
-  const plannedByKey = new Map(planned.map((entry) => [entry.plan.key, entry]));
-  const plannedOf = (key: string): PlannedInteraction => {
-    const found = plannedByKey.get(key);
-    if (!found) throw new Error(`interaction-key-unknown-interaction ${key}`);
-    return found;
-  };
-  const heldOf = (key: string) => byId.get(plannedOf(key).rowId);
-  const sourceRecord = (id: string): SourceRecord | undefined => inputs.sources.find((record) => record.id === id);
-
-  // --- timelines -----------------------------------------------------------------------------
-
-  const topicsOf = (interaction: Held) => (Array.isArray(interaction.row["@srih.topics"]) ? (interaction.row["@srih.topics"] as string[]) : []);
   const entryOf = (user: SeededHubUserEntry, interaction: Held) => {
     const occurredAt = Date.parse(String(interaction.row.srih_occurredat));
     const byPerson = new Map<string, string[]>();
@@ -145,13 +122,10 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     return [...upcoming, ...history];
   };
 
-  const timelineOf = (user: SeededHubUserEntry, target: { person?: string; organisation?: string }, parentOf: ParentOf = seededParentOf) => {
-    const focus = target.person ? personOfCast(target.person) : organisationNamed(String(target.organisation));
-    if (!focus) throw new Error(`interaction-key-timeline-target-missing ${JSON.stringify(target)}`);
-    const recordType = target.person ? "person" : "organisation";
+  const timelineOfRecord = (user: SeededHubUserEntry, recordType: "person" | "organisation", focus: Held, parentOf: ParentOf = seededParentOf) => {
     if (!sees(user, focus)) return { recordType, recordId: focus.id, entries: [], expect: "not_found" as const, all: [] as TimelineEntry[] };
-    const unitIds = target.person ? [] : [focus.id, ...visibleDescendantIds(user, focus.id, parentOf)];
-    const personIds = new Set(target.person ? [focus.id] : of("contacts").filter((person) => unitIds.includes(String(person.row._parentcustomerid_value)) && sees(user, person)).map((person) => person.id));
+    const unitIds = recordType === "person" ? [] : [focus.id, ...visibleDescendantIds(user, focus.id, parentOf)];
+    const personIds = new Set(recordType === "person" ? [focus.id] : of("contacts").filter((person) => unitIds.includes(String(person.row._parentcustomerid_value)) && sees(user, person)).map((person) => person.id));
     const entries = inOrder(interactions.filter((interaction) => !isRemoved(interaction) && sees(user, interaction)
       && (linksOf.get(interaction.id) ?? []).some((link) => personIds.has(String(link.row._srih_person_value)) && sees(user, link)))
       .map((interaction) => entryOf(user, interaction)));
@@ -159,6 +133,49 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     const stripped = entries.map(({ occurredAt: _occurredAt, ...entry }) => entry);
     return { recordType, recordId: focus.id, entries: stripped, ...(pageBreaksAt25.length > 0 ? { pageBreaksAt25 } : {}), ...(recordType === "organisation" ? { rollUpComplete: true } : {}), expect: "ok" as const, all: entries };
   };
+
+  return { byId, of, linksOf, organisations, sees, isRemoved, timelineOfRecord };
+}
+
+export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): InteractionAnswerKey {
+  const { inputs } = source;
+  const { plan } = inputs;
+  const nowText = instantOf({ daysBeforeT: -plan.now.dayOffset, time: plan.now.time });
+  const nowMilliseconds = Date.parse(nowText);
+
+  const { byId, of, linksOf, organisations, sees, isRemoved, timelineOfRecord } = seedViewOf(source.rows, nowMilliseconds);
+
+  const userOf = new Map(source.users.map((user) => [user.hubUserId, user]));
+  const resolve = (profile: string) => {
+    const resolved = resolveTestUser(profile, source.users as readonly RecordPerson[], plan);
+    return userOf.get(resolved.hubUserId)!;
+  };
+
+  const organisationNamed = (name: string) => organisations.find((entry) => entry.row.name === name || entry.row.srih_earliername === name);
+  const personOfCast = (castId: string) => {
+    const cast = inputs.register.cast.find((person) => person.personId === castId);
+    return of("contacts").find((entry) => entry.row.fullname === cast?.inventedName);
+  };
+
+  const planned = plannedInteractions(inputs, source.users as readonly RecordPerson[]);
+  const plannedByKey = new Map(planned.map((entry) => [entry.plan.key, entry]));
+  const plannedOf = (key: string): PlannedInteraction => {
+    const found = plannedByKey.get(key);
+    if (!found) throw new Error(`interaction-key-unknown-interaction ${key}`);
+    return found;
+  };
+  const heldOf = (key: string) => byId.get(plannedOf(key).rowId);
+  const sourceRecord = (id: string): SourceRecord | undefined => inputs.sources.find((record) => record.id === id);
+
+  // --- timelines -----------------------------------------------------------------------------
+
+  const topicsOf = (interaction: Held) => (Array.isArray(interaction.row["@srih.topics"]) ? (interaction.row["@srih.topics"] as string[]) : []);
+  const timelineOf = (user: SeededHubUserEntry, target: { person?: string; organisation?: string }, parentOf: ParentOf = seededParentOf) => {
+    const focus = target.person ? personOfCast(target.person) : organisationNamed(String(target.organisation));
+    if (!focus) throw new Error(`interaction-key-timeline-target-missing ${JSON.stringify(target)}`);
+    return timelineOfRecord(user, target.person ? "person" : "organisation", focus, parentOf);
+  };
+  type TimelineEntry = ReturnType<typeof timelineOfRecord>["all"][number];
 
   const typeOf = (id: string) => String(byId.get(id)?.row.srih_interactiontype);
   const ownerOf = (id: string) => String(byId.get(id)?.row._srih_responsibleperson_value);

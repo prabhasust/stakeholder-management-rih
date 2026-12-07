@@ -5,6 +5,7 @@
 // Written first: it fails until T029 builds the list door, the source check on save and the gateway wiring.
 import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { userMayAct } from "../../data/synthetic/access-answer-key";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -70,11 +71,13 @@ describe("TS-22 listSourceDocuments lists only documents in folders the user may
     expect((await callBackend(system, undefined, "GET", "/api/v1/interactions/source-documents")).status).toBe(401);
   });
 
-  it("fr_024 a user whose groups give no role is refused 403", async () => {
-    const withoutRole = seededUsers().find((user) => user.roles.length === 0);
-    // Every seeded user holds a role in this pack; the case is then covered by the access tests of F-006.
-    if (withoutRole === undefined) return;
-    expect((await listFor(withoutRole.hubUserId)).status).toBe(403);
+  it("fr_024 a user whose roles let them view no document is refused 403", async () => {
+    // Every seeded user holds some role, so the case is a role with no view of business records (the access answer key).
+    const noView = seededUsers().find((user) => !userMayAct(user, "view", "srih_documents", true));
+    expect(noView, "the pack holds a user who may view no document").toBeDefined();
+    const reply = await listFor(noView!.hubUserId);
+    expect(reply.status, reply.text).toBe(403);
+    expect(reply.body).not.toHaveProperty("documents");
   });
 });
 

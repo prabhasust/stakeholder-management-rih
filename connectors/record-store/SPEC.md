@@ -36,7 +36,7 @@ The approved delta is `specs/006-access-model/connector-impact.md` §1. F-005's 
 
 The approved change is `specs/014-stakeholder-register-and-organisation/architecture/CR-F014-01-record-store-change-sets-history-hierarchy-directory-sync.md`. The port text is in F-005's `contracts/record-store-port.md` ("F-014 additions"); the contract is `record-store-webapi.openapi.yaml` 1.3.0.
 
-- **Change sets** (`applyChangeSet`): 2 to 10 writes in one `$batch` change set, as the signed-in user; a create, a change on a version, or the end of an assignment, each with the body and version header of a single write. All or none: the store keeps none of a change set with a failing write, and two change sets on one version give one `conflict`. Repeated only on 503 and 429.
+- **Change sets** (`applyChangeSet`): 2 to 10 writes (F-016 raised this to 60, below) in one `$batch` change set, as the signed-in user; a create, a change on a version, or the end of an assignment, each with the body and version header of a single write. All or none: the store keeps none of a change set with a failing write, and two change sets on one version give one `conflict`. Repeated only on 503 and 429.
 - **History values**: `readChangeHistory` with an `AuditCallContext` selects `changedata` and returns each audited column's earlier and new value. The values are asked for only after the private-mark check (`isAuditCallContext`, mark in `audit-call-mark.ts`); a cast is not an audit call context and goes the user way. The context is made only by `testing/audit-call-context.ts`, never exported from `index.ts`, never reachable from `services/` or `apps/` (a transitive import test). Outside simulated mode: `unavailable`, no call. F-006's `access-reads.readChangeHistory` and `ChangeHistoryEntry` are unchanged.
 - **Hierarchy** (`listAbove`, `listUnder`): `Microsoft.Dynamics.CRM.Above` and `Under` on organisations, as the user; a hidden level is left out with no count. Outside simulated mode: `unavailable`, no call, until OI-F014-01 confirms the real operators.
 - **`whereIn`** on `listRecords`: 1 to 100 values as `Microsoft.Dynamics.CRM.In`; otherwise `bad_data` before any call.
@@ -60,3 +60,11 @@ The approved change is `specs/016-interaction-history/architecture/CR-F016-01-re
 - **Mapping** (`mapping.ts`): `interaction.removal` is the column `srih_removal` (`archived`, `soft-deleted` or null); `interaction.interactionType` is a code, not a list of six (the store checks it against the setting `interaction.types`, RS-06 and RS-07).
 - **Not built here**: the sandbox forms of these filters, and whether Dataverse can enforce RS-20 by row security (OI-F016-01, OI-F016-02).
 - Tests: `tests/contract/record-store-interactions.test.ts`, `tests/contract/record-store-change-history.test.ts`.
+
+## F-016 PR gate changes (CR-F016-09, proposed; approval at G5)
+
+Contract overlay: `specs/016-interaction-history/contracts/record-store-hidden-links.openapi.yaml`.
+
+- `hasHiddenLinks(context, id)` (`InteractionStorePort`): `GET srih_interactions({id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`, as the signed-in user. Gives `{hidden}`: no name and no count. Retries as every read. The real store's form is OI-F016-21.
+- `listRecords` option `expandTopics`, interactions only: `$expand=srih_interaction_topic($select=...)`; each row then holds `topics`, so no call is made for each interaction.
+- `createRecord(context, table, fields, callerId?)`: the caller may choose the new row's id, so that a repeated send cannot create a second record.
