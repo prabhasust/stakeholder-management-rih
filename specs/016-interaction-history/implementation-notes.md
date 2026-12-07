@@ -729,3 +729,40 @@ New `architecture/ADR-F016-08` and `CR-F016-08` (Proposed). `docs/runbook-f016.m
 - T057 waits for a decision on CR-F016-08.
 - Seen on the screens, outside these tasks: the form's person "Search" button is drawn primary beside Save; a new interaction's owner shows as "Hub user" for the signed-in user.
 - `docs/runbook-f016.md` still says 12 interaction operations (section 7) and six change requests (section 8); there are 13 and seven.
+
+## Last round, 7 Dec 21:00 on (T058 to T061)
+
+### Progress
+
+- T058, built by the previous run, which left no progress line and no fail-first record. Observed now: its tests pass in the full suite.
+- T059, 21:08, `npm test --` on `ring-fencing-surfaces`, `interaction-doors-reached`, `interaction-source-choice`, `door-inventory`: 23 of 23 passed. `npm run probe` alone says `result=incomplete`, as the run book now states.
+- T061, 21:10, `npm test --` on `interaction-filters`, `interaction-timeline`, the interaction contract, unit and timeline files: 254 of 254 passed. Lint and type check passed. Failed first: month 13 answered 200 (JavaScript rolled it into the next year), not a server error as the task supposed. `to=9999-12-31` was a second defect found by reading the code (not run first).
+- T060, see "Closing checks" below.
+
+### Decisions taken by default
+
+- ASSUMPTION (T061): a bad value of a known filter is named as `filters.<name>` (it was `filters`), as `filters.person` already was. An unknown filter name is still `filters`, so nothing the caller invented is repeated back.
+
+### Mid-build rulings found not applied, and applied now (`review/midbuild-decisions.md`)
+
+- Item 0: four notes labelled "coordinator decision" or "coordinator instruction" are now "builder default". The later ones that quote G4 or CR-F016-07 are real coordinator decisions and stay.
+- Item 1: the "record GEN-014 and GEN-009-R4" notes are replaced by the ruling.
+- Item 3: the repeated interaction in the answer key came from the planted fault fixture `FAULT-SYS-006-DUPLICATE`, not from two links. The key generator now leaves fault fixtures out. Failed first: the new case in `interaction-answer-key.test.ts`. Both test workarounds are removed. 38 files, 444 tests passed; `validate` and `reconcile` passed; only the key and its log were regenerated.
+- Item 4: the record-store contract is 1.4.0. Failed first: 3 cases in the two pinning tests.
+
+### Plan documents and other features' files updated (for the code owners)
+
+- `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` (version 1.4.0).
+- `tests/contract/record-store-contract-file.test.ts` and `tests/unit/records-mock-description.test.ts` (version literal).
+- `connectors/record-store/SPEC.md` and `mocks/record-store/SPEC.md` (the version sentence).
+
+### How to read this change
+
+1. `services/bff/src/api/interaction-doors.ts` (`isCalendarDate`, `checkedQueryOf`) and `interactions/canberra-day.ts`.
+2. `data/synthetic/interaction-answer-key.ts`: the one line that leaves fault fixtures out.
+3. `tests/security/ring-fencing-surfaces.ts`, `docs/release-notes/F-016.md`, `docs/runbook-f016.md`: wording brought up to date.
+
+### Left open
+
+- **T045** (partly met): a link the editor cannot read at all is not counted and its date is not moved. Closing it needs a service identity or a record-store rule; both change security. It fails closed for the confirm rule.
+- **T057** (not built): needs `CR-F016-08` approved (one added reply field). The save door already refuses a team or level the user does not hold.
