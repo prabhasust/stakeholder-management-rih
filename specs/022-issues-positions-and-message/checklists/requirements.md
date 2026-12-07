@@ -32,5 +32,7 @@
 ## Notes
 
 - Validation pass 1 (2026-12-08): all 16 items pass. File paths appear only in A-01 and A-07 (Observed facts about the existing pack and tables) and in Sources used, as the governance template requires; no requirement names a technology.
-- 0 `[NEEDS CLARIFICATION]` markers. Five questions (Q1 to Q5) carry an assumed default, marked `(assumed - pending review)` in `spec.md` and listed in `clarifications-pending.md` (`assumed=5 open=0`). They are not a person's decisions and are confirmed or changed at G2.
-- Requirement count: 6 user stories, 32 functional requirements, 4 non-functional requirements, 12 success criteria.
+- Revision 2 (2026-12-08, after spec gate feedback #1): the 16 items were re-read and still pass.
+- Revision 3 (2026-12-08, after spec gate feedback #2): the 16 items were re-read and still pass.
+- 0 `[NEEDS CLARIFICATION]` markers. Q1 to Q4, the retire rule and Q6 were decided in feedback. The rest of Q5, Q7 and Q8 carry an assumed default (`assumed=3 open=0`).
+- Requirement count: 6 user stories, 38 functional requirements, 4 non-functional requirements, 12 success criteria.

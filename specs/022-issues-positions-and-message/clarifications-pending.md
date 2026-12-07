@@ -2,72 +2,64 @@
 
 Needs input
 
-Written at the specify stage on 2026-12-08 with no person available (`prompts/clarify-headless.md`). Q1 to Q5 carry a default, applied in `spec.md` and marked **(assumed - pending review)**. These are not a person's decisions; the product owner confirms or changes each at the spec gate.
+Updated on 2026-12-08 after spec gate feedback #2 (`review/spec-feedback-2.md`, **F2**). F2 and feedback #1 (`review/spec-feedback-1.md`, **F1**) were given by the coordinator agent citing DLG-001. Their decisions are not the product owner's own; the product owner reviews them.
 
-Each default follows step 3: the most restrictive, cheapest to reverse and closest to the approved baseline. No question met the conditions for leaving a `[NEEDS CLARIFICATION]` marker: no two approved sources conflict, and no default changes a human-owned file, needs a waiver, weakens a control or adds scope.
+Q5 (in part), Q7 and Q8 carry a default, applied in `spec.md` and marked **(assumed - pending review)**. Each default adds no right beyond what has been decided. No `[NEEDS CLARIFICATION]` marker is left.
 
-## Q1 — Who is the "one named approver" of a position?
+## Answered by spec gate feedback
 
-**Why it matters**: FS-POS-04 says "One named approver approves" and "Only the approver can approve". FS 5.2 gives each position an approver field. FS open item O4 ("Who approves positions") is still open with the client. Who the approver is decides who can make wording official.
+| Question | Answer | Applied in |
+|---|---|---|
+| Q1 Who is the "one named approver"? (F1) | Option A, narrowed: an eligible SRIH Approver (role, scope, clearance). Only the position owner names or changes them, never while a version is In review | FR-013, FR-016 |
+| Q2 Who may see a draft version? (F1) | Option A, with the status each viewer sees, the rights to act on drafts, and discard | FR-014, FR-019, FR-033 to FR-035 |
+| Q3 What does the approver's "update positions in review" right allow? (F1) | Option A: approve or return the submitted version, and nothing else | FR-016, FR-020 |
+| Q4 Which issue statuses, and which are "open"? (F1) | Option A: Open and Closed; only Open | FR-003 |
+| Q5 When may a position be retired? (F1) | Replaced: only with a current approved version and no open version; a never-approved draft is discarded instead | FR-021 |
+| Q6 A version In review that nobody can decide (F2) | The position owner returns it to Draft with an audited reason, names an eligible approver and submits again. No discard of a version In review | FR-038, FR-014, FR-034 |
+
+## Q5 (rest) — Who retires a position, and is it final?
+
+**Why it matters**: F1 settles when a position may be retired, not who does it or whether it can come back.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | Each position names one approver, chosen by a user who may update the position from the hub users who hold SRIH Approver and may open the position. Only that person may approve or return | Matches the approver field and "one named approver"; narrowest set of people who can approve |
-| B | One approver per scope (or per position type), held as a setting by the hub administrator | Fewer choices for authors; a settings change moves approval power; close to Release 2 routing (FS-R2-01) |
-| C | Any user holding SRIH Approver who may open the position | Simplest; not "one named approver" |
+| A | A user who may update the position (not through the approver right); final | Retired wording never returns by mistake |
+| B | Retirement needs the named approver | More steps; the approver right is narrowed to approve and return (F1), so this widens it |
+| C | As A, and a retired position may come back through a new approved version | Retired wording can return to use |
 
-**Recommended default: A.** It is what FS 5.2 and FS-POS-04 describe, and it is the most restrictive.
-**If another option is picked**: B needs a setting and an admin screen (F-034); C widens who can approve and changes FR-013, FR-016 and SC-003.
+**Recommended default: A** (applied, assumed - pending review).
+**If another option is picked**: FR-021 and the answer key's retired case change.
 
-## Q2 — Who may see a position version that is still a draft?
+## Q7 — A stuck Draft of a never-approved position
 
-**Why it matters**: BRU-03 says "Drafts are private to their owner". F-006 left BRU-03 to "the features that hold drafts (F-016, F-018, F-022)". The approver must see a version to review it, and S&E leads "read all in scope" (FS 2.2).
-
-| Option | Answer | Implications |
-|---|---|---|
-| A | A Draft version is seen only by the position's owner and the version's authors; In review also by the named approver. A position never approved is seen only by those people. Everyone else sees approved versions only | Closest to BRU-03; draft wording cannot leak to colleagues |
-| B | As A, and S&E leads in scope also see drafts | Lets the team that governs messaging see work in progress; widens who sees unapproved wording |
-| C | Drafts visible to everyone who may open the position, labelled "Draft" | Easiest collaboration; does not apply BRU-03 |
-
-**Recommended default: A.** Most restrictive and closest to BRU-03.
-**If another option is picked**: B or C change FR-019, Story 4 and SC-006, and the answer key's draft cases.
-
-## Q3 — What does the approver's "update positions in review" right allow?
-
-**Why it matters**: FS 2.2 gives SRIH Approver "Update: positions in review" and "Cannot approve own draft". If the approver can change the wording, the text approved may not be the text submitted, and the approver becomes an author.
+**Why it matters**: a never-approved position is hidden from everyone but those who may see its draft (F1). An S&E Lead who is not one of them cannot find it, so cannot discard it if its owner and authors leave. (A first version In review whose approver is ineligible is Q6: its owner returns it.)
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | The approver records a decision (approve, or return with a comment) and does not change the wording | Text approved is exactly the text submitted; separation of duties is simple to prove |
-| B | The approver may change the wording; they then become an author and may not approve that version, so another approver must be named | Uses the full FS 2.2 right; more steps, and a second approver is needed |
+| A | No route is offered. The Draft stays hidden; it blocks only its own position, and another position can be created | Nothing about hidden drafts is revealed; the record stays for good |
+| B | S&E Leads get a list of hidden positions showing owner and date only, each with Discard | Tidier; tells S&E Leads that unseen drafts exist |
 
-**Recommended default: A.** Most restrictive; B can be added later without changing data already saved.
-**If another option is picked**: B changes FR-016 and Story 3, and needs a test that an approver who edits cannot approve.
+**Recommended default: A** (applied, assumed - pending review).
+**If another option is picked**: B adds a screen and changes FR-019, FR-034 and SC-006.
 
-## Q4 — Which statuses does an issue have, and which count as "open"?
+## Q8 — Neither the approver nor the owner can act on a version In review
 
-**Why it matters**: FS 5.2 gives an issue a status but no values. F-014 (Q2, decided) left "which values count as open" to F-022. Briefs list "current issues" (FS-BRF-02) and the record page may later filter to open issues.
-
-| Option | Answer | Implications |
-|---|---|---|
-| A | Open and Closed; only Open counts as open | Smallest list; easy to extend later as a setting |
-| B | Open, Monitoring, Closed; Open and Monitoring count as open | Matches common practice; adds a value no source names |
-| C | A list the hub administrator sets | Flexible; needs F-034 screens and a default anyway |
-
-**Recommended default: A.** Invents the least and is cheapest to extend.
-**If another option is picked**: B adds a value to FR-003 and the pack; C adds a setting and moves the list to F-034.
-
-## Q5 — Who may retire a position, and is retirement final?
-
-**Why it matters**: FS-POS-04 ends at Retired but does not say who retires or whether a retired position can come back. A retired position must never be quoted (FS-POS-06).
+**Why it matters**: only the owner may return a version whose approver is no longer eligible (F2), and the owner cannot be changed while a version is open. If the owner has left, or lost the update right, scope or clearance, the version stays In review. The position then gets no new version and cannot be retired, so any current approved wording stays in use.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | A user who may update the position retires it in one action, recorded with who and when; retirement is final; wording is reused only through a new position | Simple and safe; nothing retired comes back by mistake |
-| B | Retirement needs the named approver's approval | More control; retiring only removes wording from use, so the extra step guards little |
-| C | As A, and a retired position may be reactivated by submitting a new version for approval | More flexible; a retired position can come back into use |
+| A | No one else may act; it waits until the owner or the approver can act again | No new right; an out-of-date approved position could stay in use |
+| B | An S&E Lead in scope may return it to Draft with a reason, only in this case, without seeing its text; they may then discard it | A way out; widens what an S&E Lead may do |
 
-**Recommended default: A.** Most restrictive about bringing retired wording back, and cheapest to reverse.
-**If another option is picked**: B adds an approval step to FR-021; C changes FR-021 and the answer key's retired case.
+**Recommended default: A** (applied, assumed - pending review), because B adds a right nobody has decided.
+**If another option is picked**: FR-038, FR-034, Story 3 sc. 20 and the answer key change.
 
-assumed=5 open=0
+## Open item recorded for the product owner
+
+**OI-F022-01**: should a Relationship Owner create and edit their own position drafts? Interim (F1): they may not create positions in this feature.
+
+## For the reviewer
+
+One point of F1 is not applied as written: seeding v4 as a Draft conflicts with SYN 12.1 step 7 ("Pricing position v4 in review"). See the Reviewer note in `spec.md`. F2 is applied in full.
+
+assumed=3 open=0
