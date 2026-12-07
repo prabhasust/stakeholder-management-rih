@@ -6,13 +6,13 @@
 
 - Node.js 24.18.0, npm 11.16.0 (`.nvmrc`); `npm ci` done.
 - No tenant, no internet needed. Mode `simulated` (the default).
-- OI-04 and OI-05 answered before the seed is built on the interim Network rule (G2 condition, DEC-F040-02).
+- The spec change (FR-004, FR-009, FR-023, FR-025) approved at G2 (`checklists/spec-changes.md`).
 
 ## Steps and expected outcomes
 
 | Step | Command | Expected |
 |---|---|---|
-| 1. Regenerate the pack and seeds | `npm run generate` then `npm run reconcile` | `config/pack.json` and all 25 seeds at `2.11.0`; `sys-020.json` holds 95 to 105 messages plus 2 fixtures; reconcile clean (T-SEED-01, T-SEED-05) |
+| 1. Regenerate the pack and seeds | `npm run generate` then `npm run reconcile` | all 25 seeds at the version in `config/pack.json`; `sys-020.json` holds exactly 18 messages plus 2 fixtures; reconcile clean (T-SEED-01, T-SEED-05) |
 | 2. Validate the pack | `npm run validate` | passes |
 | 3. Start everything | `npm run start:local` | part `messaging-mock` ready on `https://127.0.0.1:3448` within 5 minutes; no `mock-SYS-020` part (T-MCK-01) |
 | 4. Read the mock description | `GET https://127.0.0.1:3448/_srih/description` | versions, rules MSG-01 to MSG-12, left-out list (T-MCK-03) |
@@ -23,4 +23,4 @@
 
 ## Sandbox (a person only)
 
-Not run by the agent. Preconditions: T-SBX-00 in `test-strategy.md`. Then set `CON22_MODE=sandbox` and the sandbox settings (`data-model.md` §8) and rerun step 5's contract suite (T-SBX-01). With OI-04 open, publish and workflow calls are still refused in sandbox.
+Not run by the agent. Preconditions: T-SBX-00 in `test-strategy.md`. Then set `CON22_MODE=sandbox` and the sandbox settings (`data-model.md` §8) and rerun step 5's contract suite (T-SBX-01). Until a person records `general` for SYS-020 in the catalogue, publish and workflow calls are still refused in sandbox.

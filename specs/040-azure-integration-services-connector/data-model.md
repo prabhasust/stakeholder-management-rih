@@ -4,7 +4,7 @@
 
 ## 1. Outcomes and error categories
 
-**Source**: SIM-CON-04, CF-08, FR-006. The connector uses F-002's `SharedErrorCategory` (`connectors/shared/types.ts:4`, **Observed**) and adds none: `unauthorised`, `forbidden`, `not_found`, `conflict`, `throttled`, `unavailable`, `timeout`, `bad_data`, `duplicate`. The spec's plain words map as: "not signed in" = `unauthorised`, "not allowed" = `forbidden`, "not found" = `not_found`, "conflict" = `conflict`, "throttled" = `throttled`, "unavailable" = `unavailable`, "timed out" = `timeout`, "bad data" = `bad_data`, "duplicate" = `duplicate`.
+**Source**: SIM-CON-04, CF-08, FR-006. The connector uses F-002's `SharedErrorCategory` (`connectors/shared/types.ts:4`, **Observed**) and adds none; F-006's `not_allowed` and `log_unavailable` in the same type are not used. It uses these nine: `unauthorised`, `forbidden`, `not_found`, `conflict`, `throttled`, `unavailable`, `timeout`, `bad_data`, `duplicate`. The spec's plain words map as: "not signed in" = `unauthorised`, "not allowed" = `forbidden`, "not found" = `not_found`, "conflict" = `conflict`, "throttled" = `throttled`, "unavailable" = `unavailable`, "timed out" = `timeout`, "bad data" = `bad_data`, "duplicate" = `duplicate`.
 
 Reasons carried on a failure, in F-002's existing `ConnectorError.ruleId` field (**Observed** `connectors/shared/result.ts`; no new field), a fixed list: `no_approved_data_class: SYS-020`, `required_field_not_approved: <field>`, `record_scope_not_allowed`, `workflow_not_enabled: <name>`, `entity_not_in_settings`, `message_too_large`, `event_kind_not_allowed`, `circuit_open`, `lock_lost`, `outcome_unknown` (on every `timeout` of a publish, settle or workflow call). This document and the others call that value the "reason". Each port result is `ConnectorResult<T>` plus `requestId` (FR-012).
 
@@ -88,7 +88,9 @@ The data-class map for the filter is built from the contract's `x-data-class` va
 
 ### 6.1 Two new pack item kinds
 
-Added by `data/synthetic/messaging-events.ts`, appended after every existing item, routed to `SYS-020` only by a new rule R12 in `seed-routing.json` (which also gains `CON-22: SYS-020`). No existing item, count or other seed's content changes, so the SYN §9 volumes are unchanged.
+Added by `data/synthetic/messaging-events.ts`, appended **last** (after F-028's suggested-questions row), so no earlier answer-key position or writing-run number moves; the existing test `syn_seed_01` in `tests/unit/framework-pack-items.test.ts`, which names the last three items, is updated for this. **Both** kinds are routed to `SYS-020` only, by a new rule R12 in `seed-routing.json` (which also gains `CON-22: SYS-020`), because the pack integrity rule `item-routing` refuses an item with no seed target (**Observed** `data/synthetic/local-interactions.ts`). Only `hub-event-message` items become seed records (§6.3). No existing item, count or other seed's content changes, so the SYN §9 volumes are unchanged.
+
+Every item has the ordinary `PackItem` fields. `dateOffsetDays` is the event's day offset on a message and 0 on a record; a message's seed `dateOffset` and `eventTimeOffsetMinutes` are `dateOffsetDays` × 1,440. Neither kind sets `hubRecord`. The writing-run log records both as structured fields with no written text, as it does a flow run.
 
 | Kind | Fields |
 |---|---|
@@ -129,7 +131,7 @@ Counts the seed test checks (T-SEED-01, FR-025): exactly 18 messages: 6 `commitm
 
 ### 6.3 The SYS-020 derivation path
 
-F-003's generic `deriveSeedItem` and `createFaultFixtures` are not used for this seed (they would set a mock persona as responsible person, add `dataClass` and omit `kind`). `data/synthetic/messaging-seed.ts` gives `deriveMessagingSeedRecords(items)` and `createMessagingFaultFixtures(records)`; `deriveMockSeed` and `reconcileSeedWithPack` take a `SYS-020` branch that calls them, as they already do for the mail and calendar seeds. `createAnswerKey` leaves the two new kinds to §7's entries (`keptApart`).
+F-003's generic `deriveSeedItem` and `createFaultFixtures` are not used for this seed (they would set a mock persona as responsible person, add `dataClass` and omit `kind`). `data/synthetic/messaging-seed.ts` gives `deriveMessagingSeedRecords(items)` and `createMessagingFaultFixtures(records)`; `deriveMockSeed` and `reconcileSeedWithPack` take a `SYS-020` branch that calls them, as they already do for the mail and calendar seeds: the seed holds one record for each routed `hub-event-message` and none for a `hub-event-record`, and reconcile compares the seed with that derivation, not with the routed item count. `createAnswerKey` lists both new kinds in `keptApart`: a message's entry is §7's, and a record item has none of its own (it is in no seed).
 
 ## 7. Answer-key entries (SYN-KEY-06; FR-028)
 

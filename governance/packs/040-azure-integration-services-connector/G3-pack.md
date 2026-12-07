@@ -1,89 +1,95 @@
-Ready for review
+Needs input
 
-# G3 pack — F-040 Azure integration services connector — prepared by agent for human review
+# G3 pack — F-040 Azure integration services connector — prepared by agent for human review (revision 2, after plan feedback 1 and 2)
 
-Addressed to the architect (ADR-F040-01 to 03; P15 `trial` item), the security lead (threat model, DEC-F040-05 / OI-02, workflow rows in ADR-F040-03), the **compliance owner (OI-04, OI-05: answers asked for at this gate, per the G2 condition)**, the tech lead (OI-06, DEC-F040-04, DEC-F040-10) and the cost owner (LIC-013). Under waiver WVR-001 one person holds these roles. Prepared 2026-12-08 by the plan agent (role B04).
+**Order of approval**: first G2 again (the spec changed; see `G2-pack.md`), then this gate.
+
+Addressed to the architect (ADR-F040-01 to 04; P15 `trial` item), the security lead (threat model, ADR-F040-04, workflow rows in ADR-F040-03), the compliance owner (findings F-1 to F-5 in D14), the product owner (DEC-F040-07, -13) and the cost owner (LIC-013). Under waiver WVR-001 one person holds these roles.
 
 ## 1. What you are approving
 
-Hashes from `check_gate.py --hash`, taken after the last edit to each file.
+Hashes from `check_gate.py --hash` (**Observed**, after the last edit to each file).
 
 | File | SHA-256 |
 |---|---|
-| `specs/040-azure-integration-services-connector/spec.md` (unchanged since G2) | `a152ad18238547b40558255acaa04f6e4f7e2e9d9e5e435b6e11097dc7d2d201` |
-| `specs/040-azure-integration-services-connector/plan.md` | `7285acde5dea716d19eaa4d21b967546b29b56c914affd9450206b54f92e6ee9` |
-| `specs/040-azure-integration-services-connector/research.md` | `8e2dee2bab511f38948d936b7760cb214dcd1c84414fde63dd3092cdd08fe7f6` |
-| `specs/040-azure-integration-services-connector/data-model.md` | `4b3f477863ea86b71d2ef23d71314fb8074da970bfb0cc96afb2770191bd39ea` |
-| `specs/040-azure-integration-services-connector/quickstart.md` | `d1e20594986efe3a25a4bb3ba93d1ea5dbf9c39841acfe0d7138a999bbdc65f2` |
-| `specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml` (1.0.0) | `042ab539ef965e38e60b3b8c46da790f3b78070ddf0f2b95c103f1319a23b327` |
-| `specs/040-azure-integration-services-connector/contracts/messaging-port.md` (1.0.0) | `4bcf23b5ba2820e081dcb50399cf0452295013d3cc05820d300c6dc17789879b` |
-| `specs/040-azure-integration-services-connector/contracts/messaging-seed.schema.json` | `2fe144577107a88fa359ceffb7c63e176b55de53b10157b4e149fde7d4035f9c` |
-| `specs/040-azure-integration-services-connector/contracts/messaging-answer-key.schema.json` | `40e7ceee59050ad09ea99ab0615656084e84d9932d07a0eeaec838f853434033` |
-| `specs/040-azure-integration-services-connector/architecture/ADR-F040-01-rest-interfaces-no-sdk.md` | `aaf77c752d6c9169e736500e67f05c2a0be2b80bf3dcc52b418d07290171f2fa` |
-| `specs/040-azure-integration-services-connector/architecture/ADR-F040-02-held-aside-queue-for-malformed-messages.md` | `57458e786adcabff87ce81c87098836935eb0209c6f5a88b06a7b3417d50ec1c` |
-| `specs/040-azure-integration-services-connector/architecture/ADR-F040-03-enabled-workflow-list.md` | `39f104d6a9da78333d4057119865c820938e9bc34cf8cbd6800e78a2bd6d2e00` |
-| `specs/040-azure-integration-services-connector/connector-specification.md` (D11) | `0f20695ca889cfc048527568760561338a74d42abc985624e4d0c0f9cc266e0e` |
-| `specs/040-azure-integration-services-connector/mock-specification.md` (D15) | `daf607322696262e9d55b4b147cc695fb6dbbe0e38320d7358fbb5d3b5431389` |
-| `specs/040-azure-integration-services-connector/threat-model.md` (D04) | `96e80a40dd4817eba088884a02628a34b71c6185a2e8a9875d19d2a564f78958` |
-| `specs/040-azure-integration-services-connector/ring-fencing-residency.md` (D14) | `0dfb5977b9986a09c94cb642a861d425db9ad4f70dfcec152c406b38b5252c9a` |
-| `specs/040-azure-integration-services-connector/nfr-verification-plan.md` (D05) | `5ab7b5f2bdbaed9d15bef068f5938017834013578f31214dd277bb0541e92345` |
-| `specs/040-azure-integration-services-connector/test-strategy.md` (D07) | `4a5a3abc131e96ff591602e684854a9ec01b465a0efb08d4842d79f8838ea58e` |
+| `specs/040-azure-integration-services-connector/spec.md` (changed; awaiting G2) | `9975a6e7c9988522183a06297c17758488373c6eb2381f622be7c159bf13d143` |
+| `specs/040-azure-integration-services-connector/plan.md` | `fb6fbbad3d492575c1ef7cfc19623b4eeb1366e6f43da8b0355bac093a4a38d1` |
+| `specs/040-azure-integration-services-connector/research.md` | `a50117655467a8b8335fed3681f187b242e0c92f5667fadb788e6c4e5a1c9f13` |
+| `specs/040-azure-integration-services-connector/data-model.md` | `7d476d44458b00a566919e8ce9bbf437e7399aca9b330c1b5c3a8fc963d4717f` |
+| `specs/040-azure-integration-services-connector/quickstart.md` | `b7feed46180c3b91957e49914661568e2f047162921c63e78edf3fe7cfcab5bc` |
+| `specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml` (1.0.0) | `b3d28873ea3495871a5afd6c3438e7a6637d506d6a92750bcfec663a62cdc419` |
+| `specs/040-azure-integration-services-connector/contracts/messaging-port.md` (1.0.0) | `5bfeb41691a9a94c909a83ac1c162b3cde2e9102f6b5b18de5fb205029ae805d` |
+| `specs/040-azure-integration-services-connector/contracts/messaging-seed.schema.json` | `b46adc42928a7a2eb11dea5c82a4944b70f565bf31e9427d1723c1cd70a04299` |
+| `specs/040-azure-integration-services-connector/contracts/messaging-answer-key.schema.json` | `af078434d94c0eeaa669faf332d72fea0f7c55bab416de83595c191d6863681d` |
+| `specs/040-azure-integration-services-connector/architecture/ADR-F040-01-rest-interfaces-no-sdk.md` | `14c6633987bf20535672c2bec44c80445a3306260c43cd6942c1b4842c9d7a43` |
+| `specs/040-azure-integration-services-connector/architecture/ADR-F040-02-held-aside-queue-for-malformed-messages.md` | `83fd8effb782000a41cd4836301d8153cadd855b97150cf86352094dbe7b6b04` |
+| `specs/040-azure-integration-services-connector/architecture/ADR-F040-03-enabled-workflow-list.md` | `cdc356f92038288284c2b6f464d432349c2496632beb688617d9da8a849a96e3` |
+| `specs/040-azure-integration-services-connector/architecture/ADR-F040-04-messaging-service-identity.md` | `e54b35dc029637d96f42816db66af6dd33383d07acf5137b743c6c01224e2e19` |
+| `specs/040-azure-integration-services-connector/connector-specification.md` (D11) | `4902ac44de61e0bfd40aa46b1c856b63a1d9e107aa3663139d3a95d3632681d8` |
+| `specs/040-azure-integration-services-connector/mock-specification.md` (D15) | `4e18bd2dabb2a3948dd93859d44360d40e871e27e0ba8334e8f708674e37a787` |
+| `specs/040-azure-integration-services-connector/threat-model.md` (D04) | `ed59e2da26f684695d1846ad7489b8c80daaecb34f5b41eafa4f15146599654b` |
+| `specs/040-azure-integration-services-connector/ring-fencing-residency.md` (D14) | `050b5a8f2424409d329639e09c90523c90ed84a180bfd613dc40aed40b5107d5` |
+| `specs/040-azure-integration-services-connector/nfr-verification-plan.md` (D05) | `69a69c2081ec18972c70dc4aea77c72750b8fff9b2bce554386f51bf0ac44e52` |
+| `specs/040-azure-integration-services-connector/test-strategy.md` (D07) | `5eb0005bd3d5a6b4b577a890fbb572a9c05bca0db7f6c6b361957ff988a68510` |
 | `specs/040-azure-integration-services-connector/cost-model.md` (D13) | `9fd40ef34afca9a4a4a39f47434bcba782ec1398de31f29a7121a251afb5baed` |
-| `docs/architecture/architecture.md` (§3 three rows; new section 15) | `083a4243fc211a8422a31cf71527d77f221b1c1d57ad834c4f40acdbdd7b2c69` |
+| `specs/040-azure-integration-services-connector/checklists/spec-changes.md` | `9af39761a1fedf5ae3fc2c22199e2f0e394421f47bb0613198a65f4bd7f8ccf8` |
+| `docs/architecture/architecture.md` (§3 rows; section 15) | `ea76b73e31e24c9597282d6f5a7d6d067334eaa8011fd2b69e76eeba22ae2abe` |
 
 D12 (privacy assessment) is not produced: the spec's flag "scores, ranks, profiles or records opinion about a person" is No; the record-exposure question is in D14.
 
 ## 2. Summary in five lines
 
-- CON-22 (`connectors/azure-integration/`): six operations plus `health` and `capabilities`, as the hub's service identity, over the Service Bus runtime REST interface and the Logic Apps request trigger with no SDK (ADR-F040-01). Keeps nothing between calls; exactly-once via the service's duplicate detection and a caller-held `alreadyReceived` list (DEC-F040-03).
-- **Fails closed**: SYS-020 has `data_classes: []`, so every publish and workflow call is refused `forbidden` before any call. Tests use a test-only class override that works only in simulated mode (DEC-F040-06).
-- Malformed messages go to one held-aside queue; messages delivered too many times go to the service's own dead-letter sub-queue. This is because the REST interface has no dead-letter call (ADR-F040-02, **[Confirm]**). Only listed workflows can be started; the sandbox list is empty (ADR-F040-03).
-- Messaging mock on port 3448 with rules MSG-01 to MSG-12 and the five fault modes; it accepts the service identity only. Seed: 100 messages about Network General/Sensitive commitments, positions and risks (MSB rules); pack `2.10.0` → `2.11.0`, with all 25 seeds re-derived.
-- Limits are test-only **Proposals** until OI-06 is answered. Sandbox is refused until the region (OI-03), the permission (OI-02) and the limits are recorded. Live is refused. Run cost in this build is zero.
+- CON-22: six operations plus `health` and `capabilities`, as **its own** service identity (ADR-F040-04), over Service Bus REST and the Logic Apps trigger with no SDK. Nothing is kept between calls.
+- **Fails closed**: SYS-020 has `data_classes: []`, so nothing is published, no workflow is started and no malformed message is moved. Only hub-wide General or Sensitive records may ever be named.
+- Mock on loopback port 3448 with rules MSG-01 to MSG-12 and five fault modes. Seed: exactly 18 messages about six added hub-wide records, plus 2 fixtures; pack raised at merge.
+- Two shared changes: a second client in the F-004 identity mock, and a rate limiter that needs no data classes.
+- Limits are test-only. Sandbox is refused until region, permission, limits and a token source exist. Live is refused. Run cost in this build is zero.
 
-## 3. Trace coverage
+## 3. Your feedback, point by point
 
-**Inferred** (read while writing; the traceability script was not run): every FR-001 to FR-029, NFR-001 to NFR-004 and SC-001 to SC-012 maps to a plan component and a named test (`plan.md` "Requirement-to-design map"; `test-strategy.md` "Success criteria to tests"). FR-013 is verified by review E12 (not yet run), not by a test. Out-of-scope IDs are as in the spec's coverage table. **Missing**: none known.
+| Point | Where it is answered |
+|---|---|
+| OI-04, OI-05 and the spec change | FR-009, FR-023, FR-025; data model §2, §6; G2 pack |
+| B1 own identity | ADR-F040-04; MSG-01; T-ID-02, T-MCK-02 |
+| B2 limiter without classes | `createRequestRateLimiter`; T-LIM-02 |
+| B3 malformed while no class | ADR-F040-02; port "Malformed messages"; T-MAL-02 |
+| B4 duplicates | Port "Duplicates and redeliveries"; T-DUP-02 to T-DUP-05 |
+| B5 duplicate fixture, publish tests | Data model §9 "Seed load"; T-PUB-01, -02 |
+| B6 part failure | Port "A failure part way through", "Retry rule"; T-REC-04, T-RET-01 |
+| B7 held-aside listing | Port "Listing held-aside messages"; data model §4.1; T-HELD-02 |
+| B8 seed | Data model §6 (MSB-01 to MSB-09); T-SEED-01 |
+| B10 simulated address | Data model §8; threat S-05; T-MODE-03 |
+| "Worth fixing" and defaults | Port, contract, data model §4.2, §9, test strategy, plan "Decisions and waivers". E09 and E12 are for the next review pass |
 
-## 4. Review results
+No point is disputed.
+
+**Added while checking the revision** (not asked for): the duplicate lists apply to one source at a time; a valid body under a non-hub identifier counts as malformed; a part-failed receive counts towards the circuit breaker; the new pack items are routed and ordered so the generator's existing integrity rules still hold; architecture sequences S4 and S6 corrected.
+
+## 4. Review and check results
 
 - **Observed** (2026-12-08):
-  - `check_gate.py --gate G2 --feature 040` passed.
-  - `check_gate.py --baseline` passed.
-- **Not run**:
-  - Contract parse and lint. A parser command needed a permission that was not granted, and Spectral is not installed, so the four contract files were checked by eye. Under DEC-F040-10, GTE-ARCH-03 is not marked passed.
-  - The independent plan review (E02/E03).
-  - E06, E09 (build-time AI flag, WVR-002) and E12 (connector specification). A builder does not arrange its own review, so these go to the coordinator before G3.
-  - build, lint, type-check and tests: these are not applicable at plan, because no code changed.
-- Critical/High findings: none known to the author.
+  - The four contracts: the OpenAPI file parses with 12 operations, resolving references and a data class on every field; both JSON schemas compile; the seed schema accepts the planned shapes. Run as a temporary test under `npm test` (5 passed), then removed. The port contract is a prose document and was not machine-parsed.
+  - `check_gate.py --baseline`, `check_residency.py` (0 region problems; 12 other systems have no recorded location) and `check_graph_scopes.py` passed.
+  - `check_gate.py --gate G2 --feature 040`: STALE for `spec.md` (expected; G2 pack).
+  - `check_traceability.py` fails only because `tasks.md` does not exist yet.
+- **Inferred**: every FR, NFR and SC maps to a component and a test or review (`plan.md` "Requirement-to-design map").
+- **Not run**: contract lint (Spectral not installed); a second independent review; E06, E09, E12; build, lint, type check and the full test suite (no code changed).
 
-## 5. Assumptions and open questions, with owners
+## 5. Open items, with owners
 
-| Item | Owner | Gate | Status |
-|---|---|---|---|
-| **OI-04** data classes for SYS-020 (recommended `general` only) | Compliance owner | **G3** (G2 condition) | **Open: answer requested now** |
-| **OI-05** may a message about a ring-fenced record be sent? (recommended option (c), most restrictive; see D14 §2 for its consequence) | Compliance owner | **G3** (G2 condition) | **Open: answer requested now** |
-| DEC-F040-02: until OI-04 and OI-05 are answered, the seed and pack bump wait and run last in implement; the connector and mock go first | Compliance owner; tech lead | G3 / G4 | Open (answers) |
-| ADR-F040-01, 02, 03 (03 answers OI-01) | Architect; security lead per workflow row | G3 | Proposed |
-| P15: Azure integration services is radar `trial` | Architect | G3 | Condition |
-| DEC-F040-04 test-only limits; OI-06 real values; `CON22_LIMITS_APPROVED` gate | Tech lead | G3; before sandbox | Proposed; OI-06 open |
-| DEC-F040-05 entity-scoped Azure roles (OI-02) | Security lead | Record G3; approve before sandbox | Open |
-| OI-03 sandbox region | Person running the sandbox | Before sandbox | Open |
-| DEC-F040-01 pack 2.11.0; DEC-F040-03, 06, 07, 08, 11 | Product owner; architect; tech lead | G3 | Proposed |
-| DEC-F040-12 unknown dead-letter reasons are not listed (assumption, most restrictive) | Architect | G3 | Proposed |
-| DEC-F040-09 [Confirm] vendor facts | Architect (a person) | Before first sandbox run | Open |
-| DEC-F040-10 contract parse (first implement task) and lint (G5) | Tech lead | Implement; G5 | Open |
-| OI-F040-07 no semantics mapping spec for SYS-020 | Semantics owner | Before sandbox | Open |
-| LIC-013 sandbox resources priced | Cost owner | Before a person creates them | Open |
-| E09, E12 independent reviews | Coordinator | Before G3 approval | Not run |
-
-## 6. Changes since last approval
-
-- `spec.md` is unchanged since G2 (same hash).
-- New: every plan-stage file listed in §1.
-- `docs/architecture/architecture.md` changes:
-  - three rows in §3 (connector, mock, SYS-020);
-  - a new section 15 (context, containers, boundaries, flows, sequences S1 to S6 with their failure paths, rollback).
-- Observed drift recorded, not changed: the spec's worked example names pack 2.5.0, but this branch is at 2.10.0. The spec's own rule ("minor increase of the base at plan start") gives 2.11.0 (DEC-F040-01).
+| Item | Owner | Due |
+|---|---|---|
+| Re-approve the changed spec | Product owner | G2, before this gate |
+| ADR-F040-01 to 04; DEC-F040-03, 06, 08, 11 | Architect; security lead | G3 |
+| DEC-F040-07 seed rules; DEC-F040-13 (new records not loaded into the record store) | Product owner | G3 |
+| E09, E12 independent reviews | Coordinator | Before G3 approval |
+| P15: Azure integration services is radar `trial` | Architect | G3 |
+| Catalogue entry `general` for SYS-020 (OI-04) | Compliance owner | Before anything is sent |
+| OI-02 permission, OI-03 region, OI-06 limits; DEC-F040-09 vendor facts; DEC-F040-14 token source; OI-F040-07 mapping specification | As plan | Before sandbox |
+| DEC-F040-10 contract lint | Tech lead | G5 |
+| DEC-F040-01 pack version and seed review records | Product owner | At merge |
+| F-004 contract change shows F-004's G3 as stale | A person | F-040's code gate |
+| LIC-013 sandbox resources priced | Cost owner | Before they are created |
+| REG-001, -002, -009, -010 applicability | Compliance owner | Open |
 
 Waiting for human decision on G3.

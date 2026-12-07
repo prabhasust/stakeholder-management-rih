@@ -56,13 +56,14 @@ A **second copy** is another stored message with the same `messageId` and a diff
 
 - `alreadyReceived` holds **only the ids the caller has finished processing**. A caller never lists a message it gave back or has not finished.
 - `inHand` holds the copies the caller has received and not yet settled.
+- Both lists are about **the source named in `from`** only. The queue and the subscription number their messages separately, and the same `messageId` may rightly be on both, so a caller keeps one pair of lists for each source.
 - A delivered message is a duplicate when its id is in `alreadyReceived`; or its id is in `inHand`, or already in this call's `messages`, **with a different `SequenceNumber`**. The connector deletes that copy and lists it in `duplicates` (`removed: false` if the delete failed; it will come again).
 - A redelivery with the same `SequenceNumber` as one in `inHand` or in this call is not a duplicate: it is returned in `messages` with its new lock, replacing the earlier entry. It is never deleted.
 - Deleting a second copy never loses the message: the first copy is still stored until the caller settles it `done`. Giving the first copy back delivers it again.
 
 ## Malformed messages (FR-004, FR-007; ADR-F040-02)
 
-A body that fails `HubEventMessageBody` is listed in `malformed`, and the call goes on with the next message.
+A message is malformed when its body fails `HubEventMessageBody`, or its `MessageId` is absent or is not a hub identifier (`^MSG-[A-Z0-9-]{1,60}$`). It is listed in `malformed` (identifier rule, `data-model.md` §4.2), and the call goes on with the next message. A malformed message is never treated as a duplicate, so it is never deleted as one.
 
 - **No approved data class** (the catalogue as it stands): nothing is sent. The connector keeps the lock until its Peek-Lock loop has ended, then Unlocks; so the same call cannot receive it again. `heldAside: false`. After the maximum delivery count the service holds it aside itself.
 - **A class is approved** (today: tests only): the connector sends the bytes to the held-aside queue (identifier rule, `data-model.md` §4.2), then deletes the original: `heldAside: true`. If the send fails, it gives the original back at the end of the loop, `heldAside: false`.
@@ -72,7 +73,7 @@ A body that fails `HubEventMessageBody` is listed in `malformed`, and the call g
 - If the operation holds nothing and has nothing to report, a failed call gives an ordinary failure result.
 - Otherwise the operation stops taking messages and returns **success with what it has** (messages with their lock tokens, duplicate and malformed reports, or items) plus `interruptedBy`. Pending give-backs are still attempted once; a lock that cannot be given back expires by itself.
 - A reply that does not fit the contract is counted in `invalidReplies` and the loop goes on; it is not an interruption.
-- No new Peek-Lock is made once `CON22_CALL_BUDGET_MS` has passed since the operation started.
+- No new Peek-Lock is made once `CON22_CALL_BUDGET_MS` has passed since the operation started. This is not a failure: `receive` returns what it has, and `listHeldAside` returns it with `truncated: true`.
 
 ## Listing held-aside messages (FR-004)
 
@@ -114,7 +115,7 @@ The limiter is `createRequestRateLimiter(rateLimit)`, a new export of `connector
 
 ## Breaker rule (IA-10)
 
-One breaker for the connector (`CircuitBreaker`, F-002). It counts only operations that end in `timeout`, `unavailable` or `throttled`; `bad_data`, `forbidden`, `unauthorised`, `not_found`, `conflict`, `duplicate` and successes do not count, and a success sets the count to zero. While open, every operation returns `unavailable` with reason `circuit_open` and makes no call.
+One breaker for the connector (`CircuitBreaker`, F-002). It counts only operations that end in `timeout`, `unavailable` or `throttled`; `bad_data`, `forbidden`, `unauthorised`, `not_found`, `conflict`, `duplicate` and successes do not count, and a success sets the count to zero. A `receive` or `listHeldAside` that returns success with `interruptedBy` of one of those three categories counts as a failure, not a success. While open, every operation returns `unavailable` with reason `circuit_open` and makes no call.
 
 ## Case table (what the caller observes)
 

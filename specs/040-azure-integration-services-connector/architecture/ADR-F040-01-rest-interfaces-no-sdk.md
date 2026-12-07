@@ -16,7 +16,7 @@ SYS-020 (Azure integration services) has a connector and a mock in the pilot bui
 
 ## Decision
 
-Option A. The one contract file `contracts/azure-integration-services.openapi.yaml` holds the twelve vendor operations used (send; Peek-Lock, Delete and Unlock on the queue and the subscription; Peek-Lock and Unlock on the two dead-letter sub-queues; the workflow trigger); the connector and the mock both read it (FR-014). The workflow trigger is called with the service identity's bearer token, never with the trigger's shared-access-signature address (a secret in a URL). Vendor facts marked **[Confirm]** are checked by a person before the first sandbox run (DEC-F040-09).
+Option A. The one contract file `contracts/azure-integration-services.openapi.yaml` holds the twelve vendor operations used (send; Peek-Lock, Delete and Unlock on the queue and the subscription; Peek-Lock and Unlock on a dead-letter sub-queue, in a queue form (also used for the held-aside queue) and a subscription form; the workflow trigger); the connector and the mock both read it (FR-014). The workflow trigger is called with the service identity's bearer token, never with the trigger's shared-access-signature address (a secret in a URL). Vendor facts marked **[Confirm]** are checked by a person before the first sandbox run (DEC-F040-09).
 
 ## Consequences
 

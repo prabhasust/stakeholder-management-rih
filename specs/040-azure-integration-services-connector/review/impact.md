@@ -1,3 +1,17 @@
+# Impact of review feedback — F-040
+
+## Plan feedback 1 and 2 (2026-12-08; the same text)
+
+| What changed | What it invalidates or needs |
+|---|---|
+| `spec.md`: FR-004, FR-009, FR-023 to FR-025 and the places that follow them (`checklists/spec-changes.md`) | **The G2 approval is stale.** The product owner re-approves the spec before G3 |
+| Plan, research, data model, contracts, ADR-F040-01, -02, new ADR-F040-04, connector, mock, threat, ring-fencing, NFR, test strategy, quickstart, architecture §15 | All reviewed again at G3; the first G3 pack is replaced |
+| ADR-F040-04 changes F-004's `identity-mock.openapi.yaml` (in implement) | F-004's G3 approval will show that file as changed; re-approved at F-040's code gate |
+| OI-04 answered `general` | A person records it in the integration catalogue before anything is sent (human-owned; not done here) |
+| DEC-F040-01 pack version at merge | The product owner writes the new seed review records at merge |
+
+No `tasks.md`, analysis report or code exists yet (**Observed**), so none is invalidated.
+
 # Impact of spec feedback 1 — F-040
 
 No plan, checklist beyond `checklists/requirements.md`, task list or code exists yet for F-040 (**Observed**: the feature folder holds `spec.md`, `clarifications-pending.md`, `checklists/requirements.md`, `reviews/` and `review/` only). Nothing downstream is invalidated today.

@@ -1,6 +1,6 @@
 # Implementation Plan: Azure Integration Services Connector
 
-**Branch**: `sdd/F-040` | **Date**: 2026-12-08 | **Spec**: [spec.md](./spec.md) (approved at G2 at `a152ad182385`; not changed at this stage)
+**Branch**: `sdd/F-040` | **Date**: 2026-12-08 | **Spec**: [spec.md](./spec.md) (approved at G2 at `a152ad182385`; **changed at this gate** and back to G2 for the product owner: `checklists/spec-changes.md`. Revised after plan feedback 1 and 2, which have the same text)
 
 **Input**: Feature specification from `specs/040-azure-integration-services-connector/spec.md`. Depends on: none in `features.yml` (F-040 `depends_on: []`); builds on merged F-002, F-003, F-004, F-011, F-012, F-013, F-043 and F-048 (spec A-01).
 
@@ -10,9 +10,10 @@
 
 **Source**: FR-001 to FR-029, NFR-001 to NFR-004; CON-22 @ SIM v1.5 §3.2; SIM §5.17 Messaging row; IT-118; SYN §8.3 CON-22 row. F-040 adds, in simulated mode only:
 
-1. the **CON-22 connector** `connectors/azure-integration/` on the F-002 framework: six business operations (`publishToQueue`, `publishToTopic`, `receive`, `settle`, `listHeldAside`, `startWorkflow`) plus `health` and `capabilities`, made as the hub's service identity over the Service Bus runtime REST interface and the Logic Apps request trigger with no vendor SDK (ADR-F040-01); no state between calls; a malformed message is forwarded to a held-aside queue, too many deliveries are left to the service's dead-letter sub-queue (ADR-F040-02); only listed workflows (ADR-F040-03); **fails closed**: with SYS-020's `data_classes: []` every publish and workflow call is refused `forbidden` before any call (FR-007); test-only limits labelled **Proposal** until OI-06; sandbox refused until region, permission and limits are recorded; live refused;
+1. the **CON-22 connector** `connectors/azure-integration/` on the F-002 framework: six business operations (`publishToQueue`, `publishToTopic`, `receive`, `settle`, `listHeldAside`, `startWorkflow`) plus `health` and `capabilities`, made as CON-22's **own** service identity (ADR-F040-04) over the Service Bus runtime REST interface and the Logic Apps request trigger with no vendor SDK (ADR-F040-01); no state between calls; a malformed message is reported and, only while a data class is approved, moved to a held-aside queue, otherwise given back; too many deliveries are left to the service's dead-letter sub-queues (ADR-F040-02); only listed workflows (ADR-F040-03); a message only about a hub-wide record at General or Sensitive (FR-009, OI-05 (c)); **fails closed**: with SYS-020's `data_classes: []` every publish and workflow call is refused `forbidden` before any call (FR-007); test-only limits until OI-06; sandbox refused until region, permission, limits and a token source exist; live refused;
 2. the **messaging mock** `mocks/azure-integration/` (SIM §5.17): queue, topic with subscription, held-aside queue, dead-letter sub-queues, workflow trigger, rules MSG-01 to MSG-12, five fault modes, service identity only, port 3448, started by `npm run start:local` as the part `messaging-mock` replacing the generic `mock-SYS-020` part;
-3. the **messaging seed and answer key** by extending F-003's generator: new pack item kind `hub-event-message`, 100 messages about Network commitments, positions and risks at General or Sensitive (rules MSB-01 to MSB-09), the two fault fixtures with real-interface forms, SYN-KEY-06 entries; pack **`2.10.0` → `2.11.0`** (**Observed** base `2.10.0`), all 25 seeds re-derived.
+3. the **messaging seed and answer key** by extending F-003's generator: six hub-wide synthetic records (kind `hub-event-record`) and exactly **18** messages about them (kind `hub-event-message`; rules MSB-01 to MSB-09), the two fault fixtures with real-interface forms, SYN-KEY-06 entries; the **next free pack version at merge time** (2.11.0 belongs to F-051), all 25 seeds re-derived. Existing records and SYN §9 volumes are unchanged;
+4. two small changes to shared code that the connector needs: a second client in the identity mock (ADR-F040-04) and `createRequestRateLimiter` in `connectors/shared/types.ts`, a limiter that needs no data classes.
 
 Nothing reaches a hub screen or route; no hub function uses CON-22 yet (A-05, FS O20).
 
@@ -22,7 +23,7 @@ The G2 approval (2026-12-05, `governance/approvals/040-azure-integration-service
 
 | Note | How the plan carries it |
 |---|---|
-| OI-04 and OI-05 go to the compliance owner and must be answered before any seed is built on the interim Network rule | DEC-F040-02: the G3 pack asks the compliance owner to answer both at G3; the generator change and seed build are the last implement tasks and do not start until both answers are recorded; until then nothing is sent (FR-007) and the existing two-fixture `sys-020.json` stays |
+| OI-04 and OI-05 go to the compliance owner and must be answered before any seed is built on the interim Network rule | **Met** (8 December 2026): OI-04 `general` only; OI-05 option (c). The interim Network rule is not used |
 | Until then the connector sends nothing and fails closed | FR-007 design: `SYS020_APPROVED_DATA_CLASSES = []`, S1 in architecture §15.4; T-DCF-03 |
 | OI-06 (time-out, retry cap, breaker period) to the tech lead; any value used is labelled Proposal | DEC-F040-04; `data-model.md` §8 marks each value **Proposal**; sandbox refused until `CON22_LIMITS_APPROVED=true` |
 | A-03, P-01, P-02 and A-06 confirmed as written | Applied: SIM §5.18 rules on the mock (A-03); pack-version rule (P-01, DEC-F040-01); P-02 edge cases in `messaging-port.md`; event kinds exclude FS-NOT-06 (A-06) |
@@ -43,9 +44,9 @@ The G2 approval (2026-12-05, `governance/approvals/040-azure-integration-service
 
 **Performance Goals**: all mocks ready within 5 minutes (SIM-MCK-14). No other budget applies; NFR-PERF-10 headroom is measured at F-036 (Q7).
 
-**Constraints**: synthetic data only; service identity only; nothing sent while `data_classes: []`; Network General/Sensitive seed only (FR-009); no live mode; TLS 1.2 or higher; message body ≤ 1,024 bytes; only settings-named entities and listed workflows.
+**Constraints**: synthetic data only; CON-22's own service identity only; nothing sent while `data_classes: []`; hub-wide General or Sensitive records only (FR-009); loopback addresses only in simulated mode; no live mode; TLS 1.2 or higher; message body ≤ 1,024 bytes; only settings-named entities and listed workflows.
 
-**Scale/Scope**: 100 seeded messages (95 to 105) plus 2 fixtures; 25 seeds re-derived; 8 port operations; 12 vendor operations.
+**Scale/Scope**: exactly 18 seeded messages plus 2 fixtures; 6 source records; 25 seeds re-derived; 8 port operations; 12 vendor operations.
 
 **Commands** (all existing, **Observed** in `package.json`; F-040 adds none):
 
@@ -72,11 +73,11 @@ The G2 approval (2026-12-05, `governance/approvals/040-azure-integration-service
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Every FR, NFR and SC maps to a component and a named test | "Requirement-to-design map"; `test-strategy.md` | PASS at G3; GTE-SPEC-02 checked at G4 |
 | P2 Readable by the pair | GTE-READ-01 | One module per concern; rule ids MSG, MSB in code and tests; one outcome list (data-model §1) | Project Structure; `data-model.md` | PASS at plan; confirmed at G5 |
-| P3 Simplest approved solution (with the reuse rule) | No catalogue control | **Reused**: F-002 result, retry, `parseRetryAfter`, `withTimeout`, `CircuitBreaker`, `createTargetRateLimiter`, `filterDataClasses`, `selectConnectorMode`, `loadOpenApiContract`, `createRequestContext`, run manager, fault modes, request log, status, `verifyMockToken`, seed loader; F-003 generator, seed routing, fault fixtures, answer-key list; F-004 identity mock `client_credentials`; F-013 start path; F-043 fault switching. **Defined for the first time**: `HubEventMessage`, `EventKind`, rules MSG and MSB. No new package | "Simplicity check" | PASS (E06 not run: a builder does not arrange its own review) |
+| P3 Simplest approved solution (with the reuse rule) | No catalogue control | **Reused**: F-002 result, retry, `parseRetryAfter`, `withTimeout`, `CircuitBreaker`, the fixed-window limiter behind `createTargetRateLimiter`, `filterDataClasses`, `selectConnectorMode`, `loadOpenApiContract`, `createRequestContext`, run manager, fault modes, request log, status, `verifyMockToken`, seed loader; F-003 generator, seed routing, fault fixtures, answer-key list; F-004 identity mock `client_credentials`; F-013 start path; F-043 fault switching. **Defined for the first time**: `HubEventMessage`, `EventKind`, rules MSG and MSB, the mock's own request log (F-002's keeps 100 entries and no identity), `createRequestRateLimiter`. No new package | "Simplicity check" | PASS (E06 not run: a builder does not arrange its own review) |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Hub caller → CON-22 → SYS-020 only; no web-app call; vendor names only in `connectors/azure-integration/` | "Integration decisions"; architecture §15 | PASS |
-| P5 Contracts before implementation | GTE-ARCH-03 | Vendor slice, port, seed and answer-key schemas written before code; every property has `x-data-class` | `contracts/` | **NOT RUN (contract lint and parse)**: no parser or linter could be run in this session (the commands needed a permission not granted); the files were checked by eye. Not marked passed. DEC-F040-10: the first implement task parses and validates all four files and checks `x-data-class` on every property (T-DCF-01); a person runs the lint by G5 |
-| P6 Identity and security by default | GTE-SEC-03 (G3), GTE-SEC-01, GTE-SEC-04 (G5) | GTE-SEC-03: `threat-model.md` covers boundaries B1 to B4, the connector and the workflow onward path. **Service identity use listed**: CON-22 acts only as the hub's service identity (FR-002, catalogue `acts_as: service`), entity-scoped Azure roles proposed with their reason (DEC-F040-05, OI-02); no user token; no secret, key or trigger signature held | `threat-model.md`; `connector-specification.md` §4; T-ID-01, T-MCK-02, T-MODE-03 | GTE-SEC-03: evidence ready for the security lead at G3. **Condition**: OI-02 permission approved before sandbox (simulated mode needs none) |
-| P7 One access rule on every surface | GTE-RF-01 | SYS-020 applies no hub rule, so the control is what may be put on it: nothing while `data_classes: []`; Network General/Sensitive seed only (FR-009); listed workflows only | `ring-fencing-residency.md` | **Condition**: OI-04 and OI-05 (compliance owner, G3); simulated early warning only (CF-21); `GTE-RF-01` `not_built` |
+| P5 Contracts before implementation | GTE-ARCH-03 | Vendor slice, port, seed and answer-key schemas written before code; every property has `x-data-class` | `contracts/` | **Parse: passed** (**Observed** 2026-12-08, a temporary test run with `npm test` and then removed): the OpenAPI file parses, its 12 operations have resolving references, matching path parameters, `x-data-class` on every property, parameter and header, and 400, 401, 403, 404, 429, 500, 502, 503, 504; both JSON schemas compile and the seed schema accepts the planned record shapes; the port document is prose and types, not machine-parsed. **Lint: not run** (Spectral not installed), so GTE-ARCH-03 is not marked passed; a person runs it by G5 (DEC-F040-10) |
+| P6 Identity and security by default | GTE-SEC-03 (G3), GTE-SEC-01, GTE-SEC-04 (G5) | GTE-SEC-03: `threat-model.md` covers boundaries B1 to B4, the connector and the workflow onward path. **Service identity use listed**: CON-22 acts only as its own service identity (FR-002, catalogue `acts_as: service`, ADR-F040-04), never another connector's; entity-scoped Azure roles with their reason (DEC-F040-05, OI-02); no user token; no shared-access key or trigger signature held; the simulated client credential is read by name from the secret store | `threat-model.md`; `connector-specification.md` §4; T-ID-01, T-ID-02, T-MCK-02, T-MODE-03 | GTE-SEC-03: evidence ready for the security lead at G3. **Condition**: OI-02 permission approved before sandbox (simulated mode needs none) |
+| P7 One access rule on every surface | GTE-RF-01 | SYS-020 applies no hub rule, so the control is what may be put on it: nothing while `data_classes: []`; hub-wide General or Sensitive records only, refused otherwise by the connector, the seed builder and the mock (FR-009); listed workflows only | `ring-fencing-residency.md`; T-SCOPE-01, T-SEED-01, T-MCK-08 | **Condition**: a person records `general` for SYS-020 before anything is sent (OI-04); simulated early warning only (CF-21); `GTE-RF-01` `not_built` |
 | P8 Privacy and accountable AI | GTE-PRV-01 | No name, text or opinion in a message (FR-008); no AI in the hub or mock; D12 not triggered (spec flag "scores, ranks, profiles or records opinion" is No), the D14 assessment covers the record-exposure question | `ring-fencing-residency.md`; `threat-model.md` LINDDUN | PASS for G3 evidence; compliance owner decides |
 | P9 Data stays in Australia | GTE-RES-01 | Every component's location recorded; sandbox refused unless one of the four Australian regions is recorded; placeholder refused (Q8); mock on loopback | "Processing location" | **Condition**: SYS-020 region is a placeholder (OI-03) |
 | P10 Test first, synthetic data, served when started | GTE-SPEC-02, GTE-DATA-01, GTE-TEST-01 | Every test fails before its code; seed by script; mock reached through `startSystem()` (T-MCK-01) | `test-strategy.md` | PASS at plan; GTE-TEST-01 parity job `not_built` |
@@ -87,19 +88,19 @@ The G2 approval (2026-12-05, `governance/approvals/040-azure-integration-service
 | P15 Approved technology only | GTE-ARCH-04 | Azure integration services is radar `trial`, `proposed`; used here only in simulated mode with an ADR as the catalogue note asks; `node:https`; no new package | ADR-F040-01 | **Condition**: the architect accepts ADR-F040-01 for a `trial` item |
 | P16 Client-neutral core | GTE-ARCH-02 | Entity names, workflow list, region, limits are settings; no client name in code | `data-model.md` §8 | PASS |
 | P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` gains section 15 (context, containers, boundaries, flows, six sequences with failure paths) and three §3 rows | `docs/architecture/architecture.md` | PASS |
-| P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | CON-22 and its mock, mock built first (CF-17); live refused; certification left for a person; no simulated run cited as evidence | `connector-specification.md`; `mock-specification.md` | PASS for simulated scope; E12 review **not run** (for the coordinator before G3) |
+| P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | CON-22 and its mock, mock built first (CF-17); live refused; certification left for a person; no simulated run cited as evidence | `connector-specification.md`; `mock-specification.md` | PASS for simulated scope; E12 review **not run** (due at the next review pass, before G3) |
 | P19 Nothing leaves on its own | GTE-INT-04 | Nothing is sent while `data_classes: []`; only listed workflows; no onward send in the mock | ADR-F040-03; T-DCF-03, T-WFL-01 | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | A message carries ids and labels only; no record copy | `data-model.md` §2 | PASS |
 
-**Post-design re-check**: no breach found; no waiver needed (no F13). Conditions, not passes: P6 (OI-02), P7 (OI-04, OI-05), P9 (OI-03), P12 (F-036), P14 (LIC-013), P15 (ADR-F040-01 for a `trial` item). **Not run**: P5 contract lint and parse (DEC-F040-10); E06, E09 and E12 reviews.
+**Post-design re-check**: no breach found; no waiver needed (no F13). Conditions, not passes: P6 (OI-02), P7 (OI-04 catalogue entry), P9 (OI-03), P12 (F-036), P14 (LIC-013), P15 (ADR-F040-01 for a `trial` item). **Not run**: P5 contract lint (DEC-F040-10); E06, E09 and E12 reviews.
 
 ## Cross-feature dependencies
 
-**F-002 Connector framework and mock framework.** Consumed: `connectors/shared/` (`ConnectorResult`, `createSuccessResult`, `createFailureResult`, `SharedErrorCategory`, `retryConnectorCall` with `attemptTimeoutMilliseconds`, `jitterRatio`, `throttledWhenRetryAfterExceedsBudget`, handed a call that throws only retryable failures (DEC-F040-11), `parseRetryAfter`, `withTimeout`, `CircuitBreaker`, `createTargetRateLimiter` and `TargetLimits` (`connectors/shared/types.ts:44`, **Observed**), `filterDataClasses`, `selectConnectorMode`, `loadOpenApiContract`, `createRequestContext`, `createPayloadFreeDiagnostic`) and `mocks/shared/` (`MockRunManager`, `verifyMockToken`, `FaultMode`, `MockRequestLog`, `createMockRunStatus`, `loadMockSeed`, `assertSeedPackVersion`, `rebaseSeedDate`, contract loader). **Needed and missing**: none.
+**F-002 Connector framework and mock framework.** Consumed: `connectors/shared/` (`ConnectorResult`, `createSuccessResult`, `createFailureResult`, `SharedErrorCategory`, `retryConnectorCall` with `attemptTimeoutMilliseconds`, `jitterRatio`, `throttledWhenRetryAfterExceedsBudget`, handed a call that throws only retryable failures (DEC-F040-11), `parseRetryAfter`, `withTimeout`, `CircuitBreaker`, the rate-limit part of `TargetLimits` (`connectors/shared/types.ts`, **Observed**), `filterDataClasses`, `selectConnectorMode`, `loadOpenApiContract`, `createRequestContext`, `createPayloadFreeDiagnostic`) and `mocks/shared/` (`MockRunManager`, `verifyMockToken`, `FaultMode`, `MockRequestLog`, `createMockRunStatus`, `loadMockSeed`, `assertSeedPackVersion`, `rebaseSeedDates` (minute offsets), contract loader). **Needed and missing**: a limiter without data classes, because `createTargetRateLimiter` throws when none is approved (**Observed**). **Change**: add `createRequestRateLimiter(rateLimit)` beside it; the existing function is unchanged; no placeholder class is ever passed (T-LIM-02).
 
-**F-003 Synthetic data pack, F-048 reconcile.** Consumed: `generate-pack.ts`, `derive-seeds.ts` (`deriveMockSeed`, `createFaultFixtures`, `reconcileSeedWithPack`), `config/seed-routing.json`, the `answerKeyEntries` list (`generate-pack.ts:841`), `answer-key/faults.json`. **Extended**: new module `messaging-events.ts` (kind `hub-event-message`, MSB rules), `messaging-answer-key.ts`, SYS-020 fixture forms, pack `2.11.0`. Nothing of F-003's contracts is forked.
+**F-003 Synthetic data pack, F-048 reconcile.** Consumed: `generate-pack.ts`, `derive-seeds.ts` (`deriveMockSeed`, `createFaultFixtures`, `reconcileSeedWithPack`), `config/seed-routing.json`, the `answerKeyEntries` list (`generate-pack.ts:841`), `answer-key/faults.json`. **Extended**: new modules `messaging-events.ts` (two pack item kinds, MSB rules), `messaging-seed.ts` (the SYS-020 derivation and fixtures; the generic derivation would break FR-024), `messaging-answer-key.ts`; the next free pack version at merge. Also consumed: F-005's `hubRowId` and `recordOwnerOfBothScopes` (`hub-records.ts`). Nothing of F-003's contracts is forked.
 
-**F-004 Sign-in**: identity mock `client_credentials` grant issuing an app token (`idtyp: app`, **Observed** `mocks/identity/oidc-routes.ts:56`, `token-claims.ts:82`). Nothing missing.
+**F-004 Sign-in**: the identity mock's `client_credentials` grant. **Needed and missing**: it knows only CON-01's directory client, whose token carries `Directory.Read.All` (**Observed**). **Change** (ADR-F040-04): an optional second client `srih-sim-messaging` with the messaging and workflow audiences and no role; contract `identity-mock.openapi.yaml` 1.0.0 → 1.1.0, written before the code. CON-01 is unchanged. F-004's G3 approval lists that contract, so a person re-approves it at F-040's code gate.
 
 **F-011 Hosting**: deployment inventory (the mock must not appear, T-MCK-09); managed identity for the service in hosted environments (CF-05). Nothing built here.
 
@@ -111,7 +112,7 @@ The G2 approval (2026-12-05, `governance/approvals/040-azure-integration-service
 
 **Later features**: F-047 (integration console) shows CON-22 through `health` and `capabilities`; F-036 measures NFR-PERF-10 headroom once OI-06 gives a limit, and runs the sandbox evidence.
 
-**New shared modules named for later features**: `connectors/azure-integration/` (the only way to reach SYS-020; `MessagingPort`), `mocks/azure-integration/`, `data/synthetic/messaging-events.ts`.
+**New shared modules named for later features**: `connectors/azure-integration/` (the only way to reach SYS-020; `MessagingPort`), `mocks/azure-integration/`, `data/synthetic/messaging-events.ts`, `createRequestRateLimiter`.
 
 ## Project Structure
 
@@ -131,7 +132,9 @@ specs/040-azure-integration-services-connector/
 ├── architecture/
 │   ├── ADR-F040-01-rest-interfaces-no-sdk.md
 │   ├── ADR-F040-02-held-aside-queue-for-malformed-messages.md
-│   └── ADR-F040-03-enabled-workflow-list.md
+│   ├── ADR-F040-03-enabled-workflow-list.md
+│   └── ADR-F040-04-messaging-service-identity.md
+├── checklists/                  # requirements.md, spec-changes.md
 ├── connector-specification.md   # D11 for CON-22
 ├── mock-specification.md        # D15 for the messaging mock
 ├── threat-model.md              # D04
@@ -147,7 +150,8 @@ specs/040-azure-integration-services-connector/
 connectors/azure-integration/          # NEW, CON-22 (production code)
   ├── SPEC.md                          # pointer to connector-specification.md
   ├── port.ts                          # contracts/messaging-port.md
-  ├── settings.ts                      # CON22_* settings (data-model §8); SYS020_APPROVED_DATA_CLASSES = []
+  ├── settings.ts                      # CON22_* settings (data-model §8); SYS020_APPROVED_DATA_CLASSES = []; loopback rule
+  ├── service-token.ts                 # CON-22's token per audience: identity mock (simulated) or the given tokenSource
   ├── service-bus-client.ts            # node:https, TLS >= 1.2, the Service Bus REST calls, x-ms-client-request-id
   ├── workflow-client.ts               # node:https, the Logic Apps trigger call
   ├── mapping.ts                       # the only place hub fields become service fields; data-class map from x-data-class
@@ -161,29 +165,37 @@ mocks/azure-integration/               # NEW, test-only, never deployed
   ├── rules.ts                         # MSG-01 to MSG-12
   ├── workflows.ts                     # known names, run references, tracking ids
   ├── faults.ts                        # the five fault modes for these routes
+  ├── request-log.ts                   # the mock's own per-run log (MSG-09)
+  ├── test-controls.ts                 # emptyRun, forceReply: functions only, no route
   └── description.ts                   # version, copied versions, rules, what it leaves out
-data/synthetic/messaging-events.ts, messaging-answer-key.ts   # NEW generator modules (MSB-01 to MSB-09)
-data/synthetic/generate-pack.ts, derive-seeds.ts, config/seed-routing.json, config/pack.json   # kind routing, fixture forms, 2.11.0
+connectors/shared/types.ts             # adds createRequestRateLimiter
+mocks/identity/identity-settings.ts, oidc-routes.ts, token-claims.ts   # optional messaging client (ADR-F040-04)
+specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml      # 1.1.0 (ADR-F040-04)
+data/synthetic/messaging-events.ts, messaging-seed.ts, messaging-answer-key.ts   # NEW generator modules
+data/synthetic/generate-pack.ts, derive-seeds.ts, types.ts, config/seed-routing.json, config/pack.json   # two kinds, routing R12, version at merge
+tests/unit/framework-pack-items.test.ts   # the "added last" test now allows for the new items
 data/synthetic/seeds/*.json (25), data/synthetic/answer-key/faults.json   # re-derived by script
 scripts/local-system/system-definition.ts, scripts/simulated-messaging-services.ts   # messaging-mock part, port 3448
 tests/{unit,contract,integration,security}/con-22-*.test.ts, tests/unit/messaging-seed*.test.ts
 ```
 
-**Structure decision**: extend F-002, F-003, F-013. Connector and mock in separate folders (FR-022, SIM-CON-10); product code never imports `mocks/` (dependency-cruiser `product-code-never-imports-mocks`, existing); `connectors/azure-integration/` imports only itself and `connectors/shared/` (`connectors-are-independent`, existing).
+**Task order** (for G4): (1) the shared limiter and the identity mock client; (2) generator, seed and answer key at the branch's pack version; (3) the mock, which accepts only the new seed (CF-17: before the connector); (4) the connector and start path; (5) last, raise the pack to the next free minor, re-derive all 25 seeds, and stop until the product owner has written the new seed review records (DEC-F040-01). No task starts before the changed spec is approved at G2.
+
+**Structure decision**: extend F-002, F-003, F-004, F-013. Connector and mock in separate folders (FR-022, SIM-CON-10); product code never imports `mocks/` (dependency-cruiser `product-code-never-imports-mocks`, existing); `connectors/azure-integration/` imports only itself and `connectors/shared/` (`connectors-are-independent`, existing).
 
 ## Requirement-to-design map
 
 | Requirement | Plan section / component | Verification (D07) |
 |---|---|---|
 | FR-001 | port operations; `capabilities()` | T-OPS-01 |
-| FR-002 | service identity token provider; port takes no token; DEC-F040-05 | T-ID-01, T-MCK-02 |
-| FR-003 | duplicate detection (MSG-02), `alreadyReceived`, Delete on `done` (DEC-F040-03) | T-DUP-01, T-REC-02 |
-| FR-004 | held-aside forward (ADR-F040-02); dead-letter at `MaxDeliveryCount` (MSG-04) | T-MAL-01, T-HELD-01, T-HELD-02 |
-| FR-005 | retry rule, breaker rule, limits (DEC-F040-04, DEC-F040-11); `outcome_unknown`; no state | T-FLT-01 to T-FLT-06 |
+| FR-002 | CON-22's own token (ADR-F040-04); port takes no token; DEC-F040-05 | T-ID-01, T-ID-02, T-MCK-02 |
+| FR-003 | duplicate detection (MSG-02), `alreadyReceived`, `inHand`, `SequenceNumber`, Delete on `done` (DEC-F040-03) | T-DUP-01 to T-DUP-05, T-REC-02 |
+| FR-004 | held-aside rule (ADR-F040-02); dead-letter at the maximum delivery count (MSG-04); lock all then unlock | T-MAL-01, T-MAL-02, T-HELD-01, T-HELD-02 |
+| FR-005 | retry rule, breaker rule, limits (DEC-F040-04, DEC-F040-11); partial result; 410 rule; `outcome_unknown`; no state | T-FLT-01 to T-FLT-06, T-REC-04, T-RET-01 |
 | FR-006 | F-002 categories; `health`, `capabilities` | T-OPS-01, T-FLT-04 |
 | FR-007 | `SYS020_APPROVED_DATA_CLASSES = []`; filter from `x-data-class`; test-only override (DEC-F040-06) | T-DCF-01 to T-DCF-04 |
 | FR-008 | `HubEventMessage`, `EventKind` (data-model §2, §3) | T-KIND-01, T-SEED-02 |
-| FR-009 | MSB-01, `SEED_ONLY_SCOPE_RULE`, MSG-10 | T-SEED-01, T-SEED-06, T-MCK-08 |
+| FR-009 | the connector's record rule (data-model §2), MSB-01, MSG-10 | T-SCOPE-01, T-SEED-01, T-SEED-06, T-MCK-08 |
 | FR-010 | `index.ts` factory; `selectConnectorMode` | T-MODE-01, T-MODE-02 |
 | FR-011 | location rule (data-model §8) | T-MODE-03 |
 | FR-012 | `x-ms-client-request-id`; mock request log | T-RID-01 |
@@ -197,7 +209,7 @@ tests/{unit,contract,integration,security}/con-22-*.test.ts, tests/unit/messagin
 | FR-020 | contract copy; `description.ts` | T-CTR-01, T-MCK-03 |
 | FR-021 | MSG-01 | T-MCK-02 |
 | FR-022 | start part; separate folders; inventory | T-MCK-01, T-MCK-09 |
-| FR-023 | `messaging-events.ts`; seed routing | T-SEED-03 |
+| FR-023 | `messaging-events.ts` (hub-wide records with submit, decide and escalation events); seed routing | T-SEED-03, T-SEED-07 |
 | FR-024 | access fields; offsets; version; all seeds re-derived | T-SEED-02, T-SEED-04, T-SEED-05, T-MCK-08 |
 | FR-025 | MSB-05, MSB-08 | T-SEED-01 |
 | FR-026 | MSB-07 | T-SEED-02 |
@@ -205,7 +217,7 @@ tests/{unit,contract,integration,security}/con-22-*.test.ts, tests/unit/messagin
 | FR-028 | `messaging-answer-key.ts` | T-KEY-01, T-KEY-02 |
 | FR-029 | synthetic only; connector spec §10 | T-SEED-02; review |
 | NFR-001 | TLS setting, https only | T-TLS-01 |
-| NFR-002 | `createTargetRateLimiter`; headroom at F-036 | T-LIM-01 |
+| NFR-002 | `createRequestRateLimiter`; headroom at F-036 | T-LIM-01, T-LIM-02 |
 | NFR-003 | whole suite offline | T-OFF-01 |
 | NFR-004 | location rule | T-MODE-03; `check_residency.py` |
 | SC-001 to SC-012 | as `test-strategy.md` "Success criteria to tests" | same |
@@ -223,7 +235,7 @@ Context and container views, trust boundaries, data flows and six sequences (pub
 | Publish to queue or topic | SYS-020 | CON-22 | connector, called by a hub service (no web-app route) | "needs a client secret, certificate, API key or application-only permission" (service identity); "target throttles" | Built in F-040 (`mocks/azure-integration`), before the connector (CF-17) | UST Azure subscription, by a person, after OI-02, OI-03, OI-06 | `azure-integration-services.openapi.yaml` | §15.4 S1, S2 |
 | Receive, settle, list held aside | SYS-020 | CON-22 | as above | as above | as above | as above | as above | S3, S4 |
 | Start a workflow | SYS-020 | CON-22 | as above | as above; workflow list (ADR-F040-03) | as above | as above, after a row is approved | as above | S5 |
-| Service token | SYS-001 (identity mock) | through F-002's mock framework; managed identity in hosted environments | — | — | F-004 identity mock | Managed identity (F-011) | F-004 | S2, S6 |
+| Service token | SYS-001 (identity mock) | CON-22 (`service-token.ts`); managed identity through `tokenSource` in hosted environments | `client_credentials`, own client | as above (service identity) | F-004 identity mock, extended (ADR-F040-04) | Managed identity (F-011; source not built here, DEC-F040-14) | F-004 `identity-mock.openapi.yaml` 1.1.0 | S2, S6 |
 
 ### Direct calls (NFR-INT-06)
 
@@ -249,11 +261,11 @@ None. The web app calls nothing in this feature.
 
 ## Access design
 
-**Source**: FR-002, FR-007, FR-009, FR-017, FR-021; Q4.
+**Source**: FR-002, FR-007, FR-009, FR-017, FR-021; Q4; OI-04, OI-05.
 
-- **Who calls**: hub services and tests only, in-process; no web-app route, so no user role applies. Every call is the hub's service identity.
-- **What may be put on SYS-020**: nothing while `data_classes: []` (FR-007); after OI-04, only approved classes, field by field, from the contract's `x-data-class`.
-- **Which records**: the seed holds only Network records at General or Sensitive (FR-009) until OI-05 is answered; the builder and the mock refuse any other.
+- **Who calls**: hub services and tests only, in-process; no web-app route, so no user role applies. Every call is CON-22's own service identity.
+- **What may be put on SYS-020**: nothing while `data_classes: []` (FR-007), a malformed message's bytes included; once a person records `general`, only that class, field by field, from the contract's `x-data-class`.
+- **Which records**: only records outside every ring-fenced scope (hub-wide), at General or Sensitive (FR-009); the connector, the seed builder and the mock refuse any other. The connector can judge only the labels it is given, so a future hub caller passes the record's own.
 - **Where**: only the four entity names and listed workflows (FR-017, ADR-F040-03).
 - **Mock**: service token only; every user and probe token refused (Q4); status view shows no scope, sensitivity or person.
 - **No kept reply**: the connector keeps no message, list or copy.
@@ -268,11 +280,15 @@ Full model: `threat-model.md`.
 |---|---|---|
 | Data sent to SYS-020 with no approved class | `SYS020_APPROVED_DATA_CLASSES = []` equal to the catalogue; refuse before any call | T-DCF-02, T-DCF-03 |
 | Test-only class override used outside tests | Simulated mode only; never from the environment | T-DCF-03 |
-| User or real token accepted by the mock | MSG-01 | T-MCK-02 |
+| User, real, wrong-audience or another connector's token accepted | Own client (ADR-F040-04); MSG-01 checks client and audience | T-ID-02, T-MCK-02 |
+| Simulated address points at a real or overseas host | Loopback only; redirects not followed | T-MODE-03 |
+| A message about a ring-fenced or restricted record | Record rule in connector, builder and mock | T-SCOPE-01, T-SEED-06, T-MCK-08 |
+| Unread bytes sent on while nothing is approved | No forward without an approved class | T-MAL-02 |
 | Over-broad service permission | Entity-scoped roles; approval gate | T-MODE-03; T-SBX-00 (by a person) |
 | A workflow sends hub data onward | Listed, approved workflows only | T-WFL-01, T-WFL-02 |
-| Malformed message lost or processed | Validate; forward then delete; give back on failure | T-MAL-01 |
-| Duplicate processed twice | `alreadyReceived`; duplicate detection | T-DUP-01 |
+| Malformed message lost or processed | Validate; forward then delete, or give back | T-MAL-01, T-MAL-02 |
+| Duplicate processed twice, or the only copy deleted | `alreadyReceived`, `inHand`, `SequenceNumber`; duplicate detection | T-DUP-01 to T-DUP-05 |
+| Lock tokens or reports lost on a part failure | Partial result; 410 rule | T-REC-04, T-RET-01 |
 | "Timed out" misread | `outcome_unknown`; safe re-publish | T-FLT-01 |
 | Retry storm / outage | Retry rule, breaker, limiter | T-FLT-02 to T-FLT-04, T-LIM-01 |
 | Message content in logs | Names and counts only | T-DCF-04, T-RID-01 |
@@ -281,9 +297,9 @@ Full model: `threat-model.md`.
 
 | Budget or target | How it is met | How it is tested |
 |---|---|---|
-| SIM-MCK-14: 5-minute ready | Mock loads one seed of ~102 items | T-MCK-01 |
+| SIM-MCK-14: 5-minute ready | Mock loads one seed of 20 items | T-MCK-01 |
 | FR-005: attempt limit < 10 s slow mode | 3,000 ms test-only (**Proposal**, OI-06) | T-FLT-01 |
-| NFR-PERF-10: request limit enforced in the connector | `createTargetRateLimiter` at a test-only 20/s; headroom at F-036 | T-LIM-01 |
+| NFR-PERF-10: request limit enforced in the connector | `createRequestRateLimiter` at a test-only 20 per fixed one-second window; headroom at F-036 | T-LIM-01 |
 
 | Dependency down | What still works | What the caller is told |
 |---|---|---|
@@ -292,7 +308,9 @@ Full model: `threat-model.md`.
 | SYS-020 slow | as above | `timeout` with `outcome_unknown`; re-publish with the same id is safe |
 | SYS-020 throttled | as above | `throttled` with the wait, at once when the wait exceeds the budget |
 | Failing repeatedly | as above; breaker open 30 s, no call | `unavailable` (`circuit_open`) |
-| Held-aside forward fails | the original message is given back | `malformed` with `heldAside: false` |
+| Held-aside forward fails, or no class is approved | the original message is given back | `malformed` with `heldAside: false` |
+| A later call of `receive` or `listHeldAside` fails | what was already received stays usable | success with `interruptedBy` |
+| Token refused / token endpoint down | no messaging call | `unauthorised` / `unavailable` |
 | Messaging mock not ready at start | — | `npm run start:local` exits unsuccessfully |
 
 ## Cost, run and support impact
@@ -301,7 +319,7 @@ Full model: `threat-model.md`.
 - **Proposed class** (finance confirms): build only.
 - **Cost owner**: `cost-owner` in `licence-consumption-register.yaml`.
 - **Support and monitoring**: payload-free diagnostic per call (F-002); the mock's status view. Production monitoring is F-011's.
-- **Rollback**: revert the feature's merge commit. This removes the connector, the mock and its start part (the generic `mock-SYS-020` part returns), the generator modules and answer-key entries, and restores pack `2.10.0` and its 25 seeds (then `npm run generate` to confirm). No tenant, store, cloud resource or data migration exists in simulated mode. A partial rollback (keeping the pack, removing the connector) is not supported: seeds and code move together. No later feature consumes CON-22 yet.
+- **Rollback**: revert the feature's merge commit. This removes the connector, the mock and its start part (the generic `mock-SYS-020` part returns), the identity mock's second client, the shared limiter export, the generator modules and answer-key entries, and restores the previous pack version and its 25 seeds (then `npm run generate` to confirm; if a later feature has raised the pack since, regenerate at a new version instead). No tenant, store, cloud resource or data migration exists in simulated mode. A partial rollback (keeping the pack, removing the connector) is not supported: seeds and code move together. No later feature consumes CON-22 yet.
 
 ## Decisions and waivers
 
@@ -312,26 +330,32 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | Q2, Q4 to Q8 | Spec decisions (spec feedback 1 and 2) | Product owner | G2, 2026-12-05 | **Decided**, applied |
 | G2 notes | OI-04/OI-05 before any seed on the interim rule; fail closed; OI-06 values labelled Proposal; A-03, P-01, P-02, A-06 confirmed | Product owner | G2, 2026-12-05 | **Decided**, applied ("G2 carry-ins") |
 | ADR-F040-01 | Service Bus REST and Logic Apps trigger over HTTPS, no SDK | Architect | G3 | Proposed |
-| ADR-F040-02 | Malformed → held-aside queue; too many deliveries → service dead-letter | Architect | G3 | Proposed |
+| ADR-F040-02 | Malformed → held-aside queue only while a class is approved, otherwise given back; too many deliveries → service dead-letter | Architect | G3 | Proposed |
 | ADR-F040-03 | Enabled workflow list with onward recipients; empty for sandbox (answers OI-01) | Architect; security lead per row | G3 | Proposed |
-| DEC-F040-01 | Pack `2.10.0` → `2.11.0` (**Observed** base; the spec's worked example said 2.5.0 on 2026-12-04). The first implement task re-reads the base and raises the minor from what it finds | Product owner (P-01 confirmed at G2) | Before implement | Proposed |
-| DEC-F040-02 | G2 condition: the compliance owner answers OI-04 and OI-05 at G3. Implement order: mock, connector and the tests that need no seeded message first (they use the two existing fixtures and messages a test builds; T-OPS, T-ID, T-FLT, T-DCF, T-MODE, T-WFL, T-MCK-02/03/06/09 and the like); the generator extension, seed build, pack bump and the tests that read seeded messages or the answer key (T-PUB-01, T-PUB-02, T-REC-01, T-HELD-01, T-DUP-01 (a), T-MAL-01, T-SEED-*, T-KEY-*) last, started only when both answers are recorded. If either is still open when those tasks are reached, the implementer stops at them (G01) and the earlier tasks stand | Compliance owner (answers); tech lead (order) | G3 (answers); G4 (order in tasks) | **Open** (answers) |
-| DEC-F040-03 | Exactly once: service duplicate detection on `MessageId`; caller-held `alreadyReceived`; duplicate copies settled `done` and reported; workflow tracking id | Architect | G3 | Proposed |
-| DEC-F040-04 | Test-only limits (attempt 3,000 ms, cap 3, budget 12,000 ms, back-off 200 ms ±20%, breaker 5 / 30,000 ms, request limit 20/s, body 1,024 bytes), each a setting labelled **Proposal**; sandbox refused while `CON22_LIMITS_APPROVED` ≠ `true` | Tech lead (OI-06) | G3 (Proposal); before sandbox (values) | Proposed; OI-06 **Open** |
-| DEC-F040-05 | Service identity permission: entity-scoped Azure Service Bus Data Sender and Data Receiver; Logic Apps run on listed workflows **[Confirm names]**; `CON22_PERMISSION_APPROVED` gate | Security lead (OI-02) | Record at G3; approve before sandbox | **Open** |
+| ADR-F040-04 | CON-22's own service identity; identity mock change and contract 1.1.0 | Architect; security lead | G3 | Proposed (the separate identity itself is decided, plan feedback 1 B1) |
+| DEC-F040-01 | Pack version: the next free minor **at merge time** (2.11.0 belongs to F-051); the product owner writes the new seed review records then | Product owner | At merge | **Decided** (8 Dec 2026) |
+| DEC-F040-02 | G2 condition: OI-04 and OI-05 answered before any seed is built | Compliance owner | G3 | **Decided**, met |
+| DEC-F040-03 | Exactly once: service duplicate detection on `MessageId`; a duplicate is a second stored message; caller-held `alreadyReceived` (finished ids) and `inHand`, per source; `SequenceNumber` tells a redelivery from a copy; workflow tracking id | Architect | G3 | Proposed |
+| DEC-F040-04 | Test-only limits (attempt 3,000 ms, cap 3, budget 12,000 ms per vendor call, waits 400 and 800 ms ±20%, breaker 5 / 30,000 ms, 20 per fixed second, body 1,024 bytes); sandbox refused while `CON22_LIMITS_APPROVED` ≠ `true` | Tech lead (OI-06) | Before sandbox (values for SYS-020) | Test-only values **accepted** (8 Dec 2026); OI-06 **Open** |
+| DEC-F040-05 | Service identity permission: entity-scoped Azure Service Bus Data Sender and Data Receiver; Logic Apps run on listed workflows **[Confirm names]**; `CON22_PERMISSION_APPROVED` gate | Security lead (OI-02) | Approve before sandbox | Proposal **accepted** (8 Dec 2026); approval **Open** |
 | DEC-F040-06 | Approved classes held as `SYS020_APPROVED_DATA_CLASSES = []`, tested equal to the catalogue; `testOnlyApprovedClasses` factory option, simulated mode only | Architect | G3 | Proposed |
-| DEC-F040-07 | Seed build rules MSB-01 to MSB-09; if fewer than 95 events, Network commitments are added to the Local generation plan in the same pack version | Product owner | G3 | Proposed |
+| DEC-F040-07 | Seed build rules MSB-01 to MSB-09 over six added hub-wide records, giving exactly 18 messages | Product owner | G2 (spec change), G3 | Records and kinds **decided** (OI-05 consequence); rules proposed |
 | DEC-F040-08 | Messaging mock on loopback port 3448 (3443 to 3447 taken, **Observed**) | Tech lead | G3 | Proposed |
 | DEC-F040-09 | **[Confirm]** vendor facts (research R-01, R-03, R-04, R-06, R-07; contract descriptions) checked against Microsoft's documentation | Architect (a person confirms) | Before the first sandbox run | **Open** |
-| DEC-F040-10 | Contract lint and parse not run in this session (no permission for a parser; Spectral not installed). Most restrictive handling: GTE-ARCH-03 not marked passed; the first implement task parses and validates the four contract files and checks `x-data-class` on every property (T-DCF-01) before any code uses them; a person runs the lint | Tech lead | First implement task (parse); G5 (lint) | **Open** |
+| DEC-F040-10 | Contracts parsed 2026-12-08 (P5 row). Lint not run (Spectral not installed): GTE-ARCH-03 not marked passed; a person runs the lint | Tech lead | G5 (lint) | **Open** (lint) |
 | DEC-F040-11 | Retry only time-outs, 429, 502, 503, 504 (the call handed to `retryConnectorCall` throws only those); breaker counts only `timeout`, `unavailable`, `throttled` (as F-019 plan feedback 2) | Architect | G3 | Proposed |
-| DEC-F040-12 | **Assumption (most restrictive)**: a dead-letter item with a reason other than `MaxDeliveryCountExceeded` is not listed and is counted `unlisted_held_aside` (data-model §4.1) | Architect | G3 | Proposed (assumption) |
+| DEC-F040-12 | A dead-letter item with a reason other than `MaxDeliveryCountExceeded` is not listed and is counted in `unlisted` (data-model §4.1) | Architect | G3 | **Decided** (accepted 8 Dec 2026) |
+| DEC-F040-13 | The six hub-wide source records are not loaded into the record store (SYS-006), so no screen, report or assistant answer changes; the alternative is to load them if a message should open a record | Product owner | G3 | Proposed |
+| DEC-F040-14 | Sandbox token: the factory takes `tokenSource(audience)` and refuses sandbox without one; no managed-identity source is built here | Architect | Before sandbox (the hosting feature supplies it) | Proposed |
 | OI-01 | Answered by ADR-F040-03 (workflow list) with ADR-F040-01 and 02 | Architect; security lead | G3 | Proposed with the ADRs |
 | OI-02, OI-03, OI-06 | Permission; sandbox region; limits | Security lead; person running the sandbox; tech lead | As spec | **Open** |
-| OI-04, OI-05 | Data classes for SYS-020; records a message may be about | Compliance owner | G3 (G2 condition) | **Open** |
+| OI-04 | Data classes for SYS-020: `general` only. A person records it in the integration catalogue, with the matching constant change (T-DCF-02) | Compliance owner | Before anything is sent | **Decided** (8 Dec 2026); catalogue entry **Open** |
+| OI-05 | Records a message may be about: option (c) | Compliance owner | — | **Decided** (8 Dec 2026) |
+| Spec change | FR-004, FR-009, FR-023 to FR-025 and the places that follow them (`checklists/spec-changes.md`) | Product owner | G2, before this G3 is approved | **Open** |
+| REG-001, -002, -009, -010 | Applicability of the candidate obligations | Compliance owner | Before release (G7) | **Open** |
 | OI-F040-07 | No semantics mapping specification for SYS-020 exists; `data-model.md` §5 is the only written mapping (CF-03) | Semantics owner | Before sandbox | **Open** |
-| E09 | Build-time AI writing review (spec governance flag AI = Yes, WVR-002) | Coordinator (an independent reviewer) | Before G3 approval | **Not run** (a builder does not arrange its own review) |
-| E12 | Connector specification review (FR-013, Story 6 scenario 7) | Coordinator (an independent reviewer) | Before G3 approval | **Not run** |
+| E09 | Build-time AI writing review (spec governance flag AI = Yes, WVR-002) | Coordinator (an independent reviewer) | Next review pass, before G3 approval | **Not run** (a builder does not arrange its own review) |
+| E12 | Connector specification review (FR-013, Story 6 scenario 7) | Coordinator (an independent reviewer) | Next review pass, before G3 approval | **Not run** |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 | WVR-002 | Build-time writing of synthetic content by the coding agent | — | — | In force |
 
@@ -345,7 +369,10 @@ No new waiver is requested.
 | Two HTTP clients (Service Bus, workflow) | FR-001 (two interfaces) | One client with both (mixes two audiences and error formats) |
 | `mapping.ts` with the class map from the contract | FR-007, FR-015 | Classes written twice (two places to change) |
 | Held-aside forward to one queue (ADR-F040-02) | FR-004 | A dead-letter call the real REST interface lacks (mock-only, CF-13) |
-| `alreadyReceived` input | FR-003, CF-04 | A de-duplication store in the connector (state between calls) |
+| `alreadyReceived` and `inHand` inputs | FR-003, CF-04 | A de-duplication store in the connector (state between calls) |
+| Second identity-mock client (ADR-F040-04) | FR-002 | Borrowing CON-01's client (a directory role sent to SYS-020) |
+| `createRequestRateLimiter` | NFR-002 | A made-up data class to satisfy the existing function (forbidden) |
+| Mock's own request log and two test controls | FR-012, FR-016, Story 2 scenario 6 | F-002's log (100 entries, no identity); fault modes alone cannot answer 400 or 403 |
 | Workflow allow-list | FR-017, OI-01 | Any name (would let a workflow send onward unreviewed) |
 | `mocks/azure-integration/` | FR-018 to FR-022 | F-002's generic readiness part (cannot copy the real interface or the fault behaviour) |
 | `messaging-events.ts`, `messaging-answer-key.ts` | FR-023 to FR-028 | Hand-written seed (forbidden, SYN-SEED-01) |
@@ -360,10 +387,13 @@ No constitution violation; nothing to justify.
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/040-azure-integration-services-connector/spec.md` | G2-approved | `a152ad182385` |
-| `specs/040-azure-integration-services-connector/clarifications-pending.md` | 2026-12-05 | `9024076a3208` |
-| `specs/040-azure-integration-services-connector/review/spec-feedback-2.md` | Feedback 2 | `aa011615131b` |
-| `specs/040-azure-integration-services-connector/review/impact.md` | After feedback 2 | `79fefa97074e` |
+| `specs/040-azure-integration-services-connector/spec.md` | Changed at this gate; awaiting G2 (approved version `a152ad182385`) | `9975a6e7c998` |
+| `specs/040-azure-integration-services-connector/clarifications-pending.md` | 2026-12-08 | `a616e4542604` |
+| `specs/040-azure-integration-services-connector/review/spec-feedback-2.md` | Spec feedback 2 | `aa011615131b` |
+| `specs/040-azure-integration-services-connector/review/plan-feedback-1.md` | Plan feedback 1 | `0b2c193d2a7d` |
+| `specs/040-azure-integration-services-connector/review/plan-feedback-2.md` | Plan feedback 2 (same text) | `ac8fc5623775` |
+| `specs/040-azure-integration-services-connector/reviews/plan-review.md` | Pass 1 | `8282814dd71a` |
+| `specs/040-azure-integration-services-connector/review/impact.md` | After plan feedback | `a667e643b7f9` |
 | `governance/approvals/040-azure-integration-services-connector/G2.yaml` | 2026-12-05 | `415d6822bba9` |
 | `.specify/memory/constitution.md` | Current | `973481983343` |
 | `docs/architecture/architecture.md` | before this change | `771d4b5c764b` |

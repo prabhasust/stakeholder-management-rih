@@ -310,7 +310,7 @@ Names follow the baseline; the glossary holds placeholders only (see Terms used)
 | IT-101, IT-102 | SIM v1.5 §9.9 | Covered | FR-021, FR-022; Story 4 scenarios 1, 12 | For the messaging mock |
 | IT-118 | SIM v1.5 §9.9 | Covered | FR-003, FR-004; Story 1 scenarios 1 to 4; Story 2 scenarios 1, 2; SC-001, SC-002 | Proved with a test-only class setting until the catalogue records the class |
 | IT-127 | SIM v1.5 §9.10 | Out of scope | — | The full "nothing leaves on its own" run is F-036; CON-22 sends nothing until the catalogue records a class (FR-007) |
-| SYN §8.3 CON-22 row | SYN v1.3 §8.3 | Covered | FR-008, FR-023, FR-025; Story 4 scenario 7 | |
+| SYN §8.3 CON-22 row | SYN v1.3 §8.3 | Covered | FR-008, FR-023, FR-025; Story 4 scenario 7 | The [Proposed] pilot volume of 100 is not met: 18 (FR-025, **Decided**, plan feedback 1) |
 | SYN-EXT-01, SYN-EXT-02, SYN-EXT-03, SYN-EXT-04 | SYN v1.3 §8.3 | Covered | FR-023, FR-026; Story 4 scenarios 5, 8 | |
 | SYN-EXT-05 | SYN v1.3 §8.3 | Out of scope | — | Not applicable: Azure integration services is already a named product, not a generic stand-in |
 | SYN-SEED-01 | SYN v1.3 §8.4 | Covered | FR-023; Story 4 scenario 3 | |
@@ -324,7 +324,7 @@ Names follow the baseline; the glossary holds placeholders only (see Terms used)
 | SYN-KEY-04 | SYN v1.3 §10.1 | Covered | FR-028; Story 5 scenario 4 | |
 | SYN-KEY-06 | SYN v1.3 §10.1 | Covered | FR-028; Story 5 scenarios 1 to 3; SC-007 | |
 | SYN-CHK-15, SYN-CHK-16, SYN-CHK-17, SYN-CHK-19 | SYN v1.3 §11.4 | Covered | FR-024, FR-027, FR-026, FR-025; Story 4 scenarios 17, 9, 8, 7 | For the messaging seed |
-| SYN-CHK-08 | SYN v1.3 §11.4 | Out of scope | — | Not applicable: it covers section 9 volumes; the messaging seed's volume is SYN §8.3 [Proposed], with the 5% tolerance from the Q6 decision (FR-025) |
+| SYN-CHK-08 | SYN v1.3 §11.4 | Out of scope | — | Not applicable: it covers section 9 volumes; the messaging seed's volume is the exact count of FR-025 |
 | SYN-CHK-18 | SYN v1.3 §11.4 | Covered | FR-025 (SYS-020 gets data beyond its fault fixtures) | |
 | NFR-INT-02 | NFR v1.5 | Out of scope | FR-010 records the rule | Live use is out of scope (brief); approval is needed before any live use |
 | NFR-INT-03 | NFR v1.5 | Covered | FR-003 to FR-005; Story 2 | |

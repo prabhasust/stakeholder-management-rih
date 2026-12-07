@@ -37,6 +37,7 @@ CON-01's client, token and behaviour do not change; it cannot obtain either new 
 
 - Tests T-ID-02 (the identity mock), T-MCK-02 (the messaging mock refuses CON-01's token and a wrong audience).
 - The environment-profile schema is not changed; CON-22's values are `CON22_*` settings.
+- The F-004 contract file is listed in F-004's G3 approval, so that approval will show it as changed. The implement task notes it in its status block and a person re-approves it at F-040's code gate.
 - Rollback: removing the optional setting restores today's mock.
 
 ## Sources

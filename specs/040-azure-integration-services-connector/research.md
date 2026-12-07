@@ -76,10 +76,10 @@
 ## R-10 Seed and pack version (FR-023 to FR-027)
 
 - **Observed**: the pack on this branch is `2.10.0` (`data/synthetic/config/pack.json`), not the `2.5.0` the spec observed on 2026-12-04; 25 seed files; `sys-020.json` holds only the two fault fixtures.
-- **Decision (Proposal P-01 of the spec, as F-007 D4; DEC-F040-01)**: base version at plan start `2.10.0` → **`2.11.0`**; the first implement task re-reads the base and raises the minor from what it finds. All 25 seeds re-derived by `npm run generate`.
-- **Observed** (kind counts in `data/synthetic/generated/pack.json`, pack 2.10.0): 20 `commitment`, 12 `hub-commitment`, 18 `risk`, 6 `position`, 7 `position-version`. How many are Network at General or Sensitive was not counted in this session (the parse command was not permitted); fewer than 100 records qualify in any case, so one record gives several events.
-- **Decision (Proposal, DEC-F040-07)**: the generator adds a new pack item kind, `hub-event-message`, one per event, built from those records by the fixed rules MSB-01 to MSB-09 (`data-model.md` §6): a commitment gives due-soon notices at 7, 3 and 1 days before its due date and overdue notices at 1, 7 and 14 days after it while not completed; a position gives one event per state change of its versions; a risk gives one event per escalation. Events are ordered by time then record identifier and the first 100 are kept. If fewer than 95 result, the build fails naming the shortfall, and the first implement task adds Network commitments to `data/synthetic/config/local-generation-plan.json` (a pack change in the same new version) until 100 result. The items reach `sys-020.json` through `seed-routing.json` like every other seed (SYN-SEED-05). The two fault fixtures are kept and given real-interface forms.
-- **G2 condition**: the G2 approval says OI-04 and OI-05 must be answered before any seed is built on the interim Network rule. DEC-F040-02 records how the plan keeps to it.
+- **Decision (plan feedback 1, DEC-F040-01)**: take the next free pack version **at merge time** (2.11.0 belongs to F-051). The seed is built and tested at the version the branch holds; the last task raises the minor, re-derives all 25 seeds, and stops until the product owner has written the new seed review records.
+- **Finding (plan feedback 1)**: under OI-05 (c) pack 2.10.0 gives one hub-wide Sensitive risk and no commitment, so the spec's 95 to 105 cannot be met from existing records.
+- **Decision (plan feedback 1, OI-05 (c); DEC-F040-07)**: the generator adds six hub-wide synthetic records (two commitments, two positions, two risks, kind `hub-event-record`) and the 18 events they give (kind `hub-event-message`) by the rules MSB-01 to MSB-09 (`data-model.md` §6): per commitment due-soon at 7, 3 and 1 days before and overdue at 1, 7 and 14 days after; per position a submit and a decision; per risk an escalation. Existing records and SYN §9 volumes are unchanged.
+- **Decision (Proposal, DEC-F040-13)**: the six records are not loaded into the record store (SYS-006), so no screen, answer key or assistant question changes; they exist to give the messages real identifiers and access fields. Loading them is the alternative if the product owner wants a message to open a record.
 
 ## R-11 Workflow list (FR-001, FR-017; OI-01)
 
@@ -93,7 +93,8 @@
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/040-azure-integration-services-connector/spec.md` | G2-approved | `a152ad182385` |
+| `specs/040-azure-integration-services-connector/spec.md` | Changed at the plan gate; awaiting G2 | `9975a6e7c998` |
+| `specs/040-azure-integration-services-connector/review/plan-feedback-1.md` | Plan feedback 1 | `0b2c193d2a7d` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/baseline/synthetic-data-spec.md` | v1.3 | `dcb73641ab2f` |
 | `governance/baseline/functional-spec.md` | v1.5 | `40af607252ed` |

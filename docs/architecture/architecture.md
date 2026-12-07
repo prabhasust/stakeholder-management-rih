@@ -3555,7 +3555,7 @@ migration.
 
 ## 15. F-040 Azure integration services connector (proposal, plan stage)
 
-**Source:** `specs/040-azure-integration-services-connector/` (spec approved at G2; plan, data model, contracts, ADR-F040-01 to ADR-F040-03). **Status:** Proposal for G3. Identifiers (operations, reasons, states, rules MSG and MSB, settings `CON22_*`) are those of the F-040 data model.
+**Source:** `specs/040-azure-integration-services-connector/` (spec, changed at the plan gate and awaiting G2 again; plan, data model, contracts, ADR-F040-01 to ADR-F040-04). **Status:** Proposal for G3. Identifiers (operations, reasons, states, rules MSG and MSB, settings `CON22_*`) are those of the F-040 data model.
 
 ### 15.1 Context (delta)
 
@@ -3563,8 +3563,9 @@ migration.
  Hub service or test (no web-app route; no hub function uses CON-22 yet, FS O20)
         | MessagingPort: publishToQueue, publishToTopic, receive, settle, listHeldAside, startWorkflow, health, capabilities
         v
- CON-22 connector (connectors/azure-integration)  -- as the hub's service identity --
-        |  data-class filter (SYS-020 data_classes: [] -> refuse every publish and workflow call)
+ CON-22 connector (connectors/azure-integration)  -- as its own service identity (ADR-F040-04) --
+        |  record rule (hub-wide, General or Sensitive only)
+        |  data-class filter (SYS-020 data_classes: [] -> refuse every publish and workflow call; move no message)
         v
  simulated: messaging mock (loopback 3448)     sandbox (person; region, permission, limits recorded): SYS-020     live: refused
                                                      |
@@ -3581,24 +3582,24 @@ migration.
                                    +---------------+---------------+                                    | workflows; seed sys-020      |
                                                    | token request                                      +--------------+---------------+
                                                    v                                                                   ^
-                                   identity mock (client_credentials, idtyp app) / managed identity (sandbox)          |
- Pack generator (data/synthetic, messaging-events.ts) --seed sys-020 (2.11.0)-----------------------------------------+
+                                   identity mock (client srih-sim-messaging, idtyp app, no role) / managed identity    |
+ Pack generator (data/synthetic, messaging-seed.ts) --seed sys-020 (pack version of config/pack.json)------------------+
  answer key (tests only)        contract azure-integration-services.openapi.yaml read by connector AND mock
 ```
 
 **Trust boundaries**
 
 1. Hub caller → connector: in-process; no token or user crosses it; the connector takes the service identity itself.
-2. Connector → SYS-020 or mock: network, HTTPS TLS ≥ 1.2, the service identity's token (never logged). The data-class filter runs before any send; with `data_classes: []` nothing crosses. Only the four entity names and listed workflows are addressed.
+2. Connector → SYS-020 or mock: network, HTTPS TLS ≥ 1.2, CON-22's own token for that audience (never logged). The record rule and data-class filter run before any send; with `data_classes: []` no hub data and no message crosses outwards. Only the four entity names and listed workflows are addressed; simulated addresses must be loopback.
 3. SYS-020 → workflow → onward systems (sandbox only): crossed only by workflows approved in ADR-F040-03; none today.
 4. Mock-control loopback (F-002), unchanged. Answer key: tests only.
 
 **Data flows**
 
-1. Publish: caller → connector (validate, filter, limiter) → `sendMessage` → 201 → `published`.
-2. Receive: connector → Peek-Lock (repeated up to `maxMessages`) → valid body → `messages`; repeated id → Delete + `duplicates`; invalid body → forward to held-aside queue + Delete (or Unlock if the forward fails) → `malformed`.
-3. Settle: Delete (`done`) or Unlock (`give_back`); past `MaxDeliveryCount` the service moves the message to its dead-letter sub-queue.
-4. List held aside: Peek-Lock + Unlock on the two dead-letter sub-queues and the held-aside queue; reasons mapped; nothing deleted or resent.
+1. Publish: caller → connector (validate, record rule, filter, limiter) → `sendMessage` → 201 → `published`.
+2. Receive: connector → Peek-Lock (repeated up to `maxMessages`) → valid body → `messages`; a second copy → Delete + `duplicates`; invalid body → `malformed`, then forward to the held-aside queue + Delete while a class is approved, otherwise Unlock after the loop.
+3. Settle: Delete (`done`) or Unlock (`give_back`); at the maximum delivery count the service moves the message to its dead-letter sub-queue.
+4. List held aside: Peek-Lock everything in the three dead-letter sub-queues and the held-aside queue, then Unlock all; reasons mapped; nothing deleted or resent.
 5. Workflow: listed name only → trigger with tracking id → 202 run reference.
 
 ### 15.3 Processing locations
@@ -3612,6 +3613,7 @@ See section 3 (rows for `connectors/azure-integration`, `mocks/azure-integration
 ```text
 Caller -> CON-22: publishToQueue(message M, request id R)
 CON-22 -> CON-22: validate M (kinds, patterns, <= 1,024 bytes)        [fail: bad_data, 0 calls]
+CON-22 -> CON-22: record rule: hub-wide, General or Sensitive          [fail: forbidden record_scope_not_allowed, 0 calls]
 CON-22 -> CON-22: filter with SYS020_APPROVED_DATA_CLASSES = []        => nothing approved
 CON-22 -> Caller: forbidden (no_approved_data_class: SYS-020); mock request log unchanged
 ```
@@ -3621,45 +3623,54 @@ CON-22 -> Caller: forbidden (no_approved_data_class: SYS-020); mock request log 
 ```text
 Caller -> CON-22: publishToQueue(M, R)   [factory built with testOnlyApprovedClasses ["general"], simulated mode only]
 CON-22 -> limiter: acquire                                              [over limit: wait within budget; else throttled]
-CON-22 -> identity mock: client_credentials                            => service token
+CON-22 -> identity mock: client_credentials (srih-sim-messaging, scope <audience>/.default) => CON-22 app token
+Failure (token refused or identity mock down): forbidden / unavailable; 0 vendor calls
 CON-22 -> Mock: POST /srih-hub-events/messages (BrokerProperties.MessageId M.id, x-ms-client-request-id R) => 201
 CON-22 -> Caller: published
-Failure (slow 10 s): attempt ends at 3,000 ms -> retry after 200 ms ±20% -> ... 3 attempts -> timeout (outcome_unknown)
+Failure (slow 10 s): attempt ends at 3,000 ms -> wait 400 ms ±20% -> attempt -> wait 800 ms ±20% -> attempt -> timeout (outcome_unknown)
   Caller -> CON-22: publishToQueue(M, R2) again -> Mock: 201, duplicate detection keeps one copy (MSG-02)
 Failure (429 Retry-After 30 > budget): throttled at once, 1 call
 Failure (400 / 403): bad_data / forbidden at once, 1 call (IA-09)
 Failure (503 x3): unavailable; after 5 such operations breaker open 30 s -> unavailable (circuit_open), 0 calls
 ```
 
-**S3 — receive with a duplicate and a malformed message**
+**S3 — receive with a malformed message and a second copy (test-only class approved)**
 
 ```text
-Caller -> CON-22: receive(from queue, max 10, alreadyReceived [..])
-CON-22 -> Mock: POST /srih-hub-events/messages/head?timeout=1        => 201 MSG-0001, lock L1
-CON-22 -> Mock: POST .../messages/head                               => 201 MSG-0001 again, lock L2 (duplicate)
-CON-22 -> Mock: DELETE .../messages/MSG-0001/L2                      => 200   (duplicates += MSG-0001)
-CON-22 -> Mock: POST .../messages/head                               => 201 MSG-FAULT-MALFORMED, body not valid
-CON-22 -> Mock: POST /srih-held-aside/messages (srih-held-reason: malformed, same bytes) => 201
-CON-22 -> Mock: DELETE .../messages/MSG-FAULT-MALFORMED/L3           => 200   (malformed += {heldAside: true})
+Caller -> CON-22: receive(from queue, max 20, alreadyReceived [finished ids], inHand [id + sequence number])
+CON-22 -> Mock: POST /srih-hub-events/messages/head?timeout=1        => 201 MSG-0001, seq 1, lock L1
+CON-22 -> Mock: POST .../messages/head                               => 201 MSG-FAULT-MALFORMED, seq 2, lock L2, body not valid
+CON-22 -> Mock: POST /srih-held-aside/messages (id HELD-Q-2, srih-original-message-id, srih-held-reason: malformed, same bytes) => 201
+CON-22 -> Mock: DELETE .../messages/MSG-FAULT-MALFORMED/L2           => 200   (malformed += {heldAside: true})
+CON-22 -> Mock: ... the other queue messages ...
+CON-22 -> Mock: POST .../messages/head                               => 201 MSG-0001, ANOTHER sequence number, lock L9 (second copy)
+CON-22 -> Mock: DELETE .../messages/MSG-0001/L9                      => 200   (duplicates += MSG-0001; seq 1 stays locked)
 CON-22 -> Mock: POST .../messages/head                               => 204   (stop)
-CON-22 -> Caller: {messages [MSG-0001], duplicates [MSG-0001], malformed [MSG-FAULT-MALFORMED]}
-Failure (forward to held-aside queue fails): CON-22 -> Mock: PUT .../messages/MSG-FAULT-MALFORMED/L3 (give back) => malformed {heldAside: false}; never deleted
-Failure (bad_data mode): reply not valid -> reported bad_data, the receive goes on
-Failure (410 on DELETE): conflict (lock_lost); the message may come again; caller's alreadyReceived catches it
+CON-22 -> Caller: {messages [...], duplicates [MSG-0001], malformed [MSG-FAULT-MALFORMED], invalidReplies 0}
+
+No class approved (catalogue as it stands): no send and no delete for the malformed message; its lock is held until the loop ends,
+  then PUT (unlock) => malformed {heldAside: false}; at the maximum delivery count the service dead-letters it
+Failure (forward fails): unlock after the loop => malformed {heldAside: false}; never deleted
+Failure (a later call fails after retries): success with what was already received, plus interruptedBy; nothing received -> the failure
+Failure (bad_data mode): reply not valid -> invalidReplies += 1, the receive goes on
+Redelivery (same sequence number as one in hand): returned in messages again, not deleted
 ```
 
 **S4 — settle, too many deliveries, list held aside**
 
 ```text
 Caller -> CON-22: settle(queue, MSG-0003, L, give_back)  -> Mock: PUT .../MSG-0003/L => 200 (DeliveryCount n)
-... repeated: when DeliveryCount passes MaxDeliveryCount (10) the mock moves MSG-0003 to srih-hub-events/$DeadLetterQueue (MaxDeliveryCountExceeded)
+... repeated: given back with DeliveryCount at the maximum (10), the mock moves MSG-0003 to srih-hub-events/$DeadLetterQueue (MaxDeliveryCountExceeded)
 Caller -> CON-22: listHeldAside(50)
-CON-22 -> Mock: POST /srih-hub-events/$DeadLetterQueue/messages/head => 201 MSG-0003 ; PUT .../$DeadLetterQueue/messages/MSG-0003/L => 200
+CON-22 -> Mock: POST /srih-hub-events/$DeadLetterQueue/messages/head => 201 MSG-0003, lock L1 ; again => 204
 CON-22 -> Mock: POST /srih-hub-events-topic/subscriptions/srih-hub-events-sub/$DeadLetterQueue/messages/head => 204
-CON-22 -> Mock: POST /srih-held-aside/messages/head => 201 MSG-FAULT-MALFORMED ; PUT .../MSG-FAULT-MALFORMED/L => 200
-CON-22 -> Caller: [{MSG-0003, too_many_deliveries, queue}, {MSG-FAULT-MALFORMED, malformed, held_aside_queue}]
-Failure (unknown DeadLetterReason): item not listed, counted unlisted_held_aside; never deleted
-Failure (down): unavailable after capped retries; nothing deleted
+CON-22 -> Mock: POST /srih-held-aside/messages/head => 201 HELD-Q-2 (original MSG-FAULT-MALFORMED), lock L2 ; again => 204
+CON-22 -> Mock: POST /srih-held-aside/$DeadLetterQueue/messages/head => 204
+CON-22 -> Mock: only now, unlock all: PUT .../$DeadLetterQueue/messages/MSG-0003/L1 => 200 ; PUT /srih-held-aside/messages/HELD-Q-2/L2 => 200
+CON-22 -> Caller: {items [{MSG-0003, too_many_deliveries, queue}, {MSG-FAULT-MALFORMED, malformed, held_aside_queue}], truncated false, unlisted 0}
+Failure (unknown DeadLetterReason): item not listed, counted in unlisted; never deleted
+Failure (a later read fails): the items already read plus interruptedBy; their locks are given back; nothing deleted
+Failure (down on the first read): unavailable after capped retries; nothing deleted
 ```
 
 **S5 — start a workflow**
@@ -3679,10 +3690,10 @@ Failure (listed name unknown to the target): 404 -> not_found
 ```text
 start:local -> system definition: part messaging-mock (replaces mock-SYS-020)
 messaging-mock -> seed loader: sys-020.json; packVersion == pack.json?   [no: refuse to start; start:local exits unsuccessfully]
-messaging-mock -> MSG-10: every item Network, General or Sensitive?      [no: refuse to start]
+messaging-mock -> MSG-10: seed fits the schema; every item hub-wide, General or Sensitive?   [no: refuse to start]
 createMessagingConnector(settings): CON22_MODE
-  simulated -> address https://127.0.0.1:3448, location "Australia"
-  sandbox   -> require location in {australiaeast, australiasoutheast, australiacentral, australiacentral2}, PERMISSION_APPROVED, LIMITS_APPROVED
+  simulated -> address and token URL must be loopback [else refused]; location "Australia"
+  sandbox   -> require a tokenSource, service host suffixes, location in {australiaeast, australiasoutheast, australiacentral, australiacentral2}, PERMISSION_APPROVED, LIMITS_APPROVED
                [any missing: refused, naming each]
   live      -> refused (selectConnectorMode)
   testOnlyApprovedClasses with mode != simulated -> refused
@@ -3690,7 +3701,7 @@ createMessagingConnector(settings): CON22_MODE
 
 ### 15.5 Rollback (F-040)
 
-Revert the F-040 merge: removes the connector, the mock and its start part (the generic `mock-SYS-020` part returns), the generator module and answer-key entries, and restores pack `2.10.0` and its 25 seeds (`npm run generate` to confirm). No hub table, cloud resource or data migration exists.
+Revert the F-040 merge: removes the connector, the mock and its start part (the generic `mock-SYS-020` part returns), the generator modules and answer-key entries and CON-22's client in the identity mock, and restores the previous pack version and its 25 seeds (`npm run generate` to confirm). No hub table, cloud resource or data migration exists.
 
 ### 15.6 Sources
 
