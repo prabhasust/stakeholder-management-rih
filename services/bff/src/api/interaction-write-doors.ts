@@ -73,7 +73,7 @@ export async function hiddenLinkProblem(reader: RegisterReader, id: string): Pro
   const { store } = reader.request;
   if (store.hasHiddenLinks === undefined) return unavailable;
   const asked = await withQuestionLogged(reader.request, {
-    operation: "hasHiddenLinks", check: "hidden_links", storeTable: storeTableOf("interaction"), id,
+    operation: "hasHiddenLinks", name: "hidden_links", storeTable: storeTableOf("interaction"), id,
     ask: () => store.hasHiddenLinks!(id),
   });
   if (asked.status === "failure") return problemOfWrite(reader, asked);

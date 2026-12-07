@@ -200,8 +200,8 @@ export async function withChangeLogged<T>(request: AccessRequest, change: Change
 /** A yes-or-no question the store answers about one record, which is logged each time it is asked. */
 export interface QuestionToLog<T> {
   operation: string;
-  /** The question's name in the entry's detail, such as `hidden_links`. */
-  check: string;
+  /** The question's name, such as `hidden_links`. It goes in the entry's detail under `action`, a key F-006 allows. */
+  name: string;
   storeTable: string;
   id: string;
   ask: () => Promise<ConnectorResult<T>>;
@@ -213,14 +213,14 @@ export interface QuestionToLog<T> {
  * not used and the reply is log_unavailable.
  */
 export async function withQuestionLogged<T>(request: AccessRequest, question: QuestionToLog<T>): Promise<ConnectorResult<T>> {
-  const { operation, check, storeTable, id, ask } = question;
+  const { operation, name, storeTable, id, ask } = question;
   const { caller, dependencies } = request;
   const answered = await ask();
   const written = await dependencies.accessLog.write({
     caller: { objectId: caller.objectId }, requestId: caller.requestId, action: "read",
     outcome: answered.status === "success" ? "allowed" : "failed",
     receipt: "action", recordTable: storeTable, recordIds: [id], recordCount: 1,
-    detail: `${entryDetailOf(caller.requestId, adminRoleOf(request.user))};check=${check}`,
+    detail: `${entryDetailOf(caller.requestId, adminRoleOf(request.user))};action=${name}`,
   });
   if (!written.written) {
     dependencies.diagnostics.record("log_unavailable", caller.requestId);
