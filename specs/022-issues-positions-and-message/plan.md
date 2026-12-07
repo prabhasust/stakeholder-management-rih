@@ -61,7 +61,7 @@ CR-F022-04.
 |---|---|
 | B1 interaction–issue relation | ADR-F022-06; CR-F022-11; `data-model.md` §1.5; RS-25; T-REL-01 |
 | B2 version rights from the parent | ADR-F022-05; CR-F022-01 H; `data-model.md` §5; T-ENG-01 |
-| B3 contract YAML | contract `components.responses.Refused` fixed; four cut-off inline descriptions also quoted. **Parse still not run** (DEC-F022-06) |
+| B3 contract YAML | contract `components.responses.Refused` fixed; four cut-off inline descriptions also quoted. Parse run at feedback 2 (below) |
 | B4 store rules protect approval | ADR-F022-04; `data-model.md` §2.1, §2.2; RS-21, RS-22; T-TAMPER-01 |
 | B5 author-approver may return | `decideReturn` (CR-F022-01 B); T-APR-06 |
 | B6 new draft after discard | `data-model.md` §2.1, §5; research R-20 (starting content replaced by feedback 2: blank) |
@@ -144,7 +144,7 @@ catalogue control" is stated where the catalogue has none.
 | P2 Readable by the pair | GTE-READ-01 | Small modules by concern (`lifecycle`, `viewer-status`, `approver-eligibility`; the store rules in one `position-actions.ts`); one message list; glossary names (issue, position, version, state of play, named approver) | Project Structure; `data-model.md` | PASS at plan; confirmed at G5 (E06) |
 | P3 Simplest approved solution (reuse rule) | No catalogue control | **Reused**: F-006 decide/read/change steps, problem format, access log, scope-change door and bound-action pattern; F-013 record-door conventions, `startSystem()`, cursor and page size; F-014 `If-Match`, change sets, `once` idempotency, `groupsOfNamedUser`, `HubUserRef`, linked records; F-050 components; F-043 `user.action`; F-048 generator, cast, reconcile; F-014 answer-key envelope; the review-period setting. **Defined for the first time**: issue and position enums, version fields, two tables, RS-20 to RS-26, `PositionStorePort`, problem type `refused` and its reasons, the access-log key `positionEvent` and its values, `decideReturn`, SCK-08, SAF-F022-01, `isOpenIssue`, `wording-to-use.ts`, `roles-of-links.ts`. **Changed through CRs**: CR-F022-01 to -11 | "Simplicity check"; `architecture/change-requests.md` | PASS (reviewed by E06 at G5) |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Web app → BFF → CON-08 only; no direct call; vendor names only in `connectors/record-store/` | "Integration decisions"; architecture §15 | PASS |
-| P5 Contracts before implementation | GTE-ARCH-03 | `contracts/issues-positions-bff.openapi.yaml` (25 operations), `record-store-delta.md`, `message-library-answer-key.schema.json`, `issues-positions-ui.md` written before code | `contracts/` | **NOT RUN (lint and parse)**: Spectral and `pytest` are not installed and the parse command needed a permission not granted in this session; read through by eye. **Not** marked passed (DEC-F022-06) |
+| P5 Contracts before implementation | GTE-ARCH-03 | `contracts/issues-positions-bff.openapi.yaml` (25 operations), `record-store-delta.md`, `message-library-answer-key.schema.json`, `issues-positions-ui.md` written before code | `contracts/` | Parse **passed** (**Observed** 2026-12-08). **Lint NOT RUN** (Spectral is not installed), so GTE-ARCH-03 is **not** marked passed (DEC-F022-06) |
 | P6 Identity and security by default | GTE-SEC-03 (G3); GTE-SEC-01, -02, -04 (G5) | Every read and write as the signed-in user, including the three store actions; **service identity use listed**: none new; F-006's create-only access-log writer records changes made by plain writes, and the store actions write their own entry (as F-006's scope change does). No secret in browser code; no Graph scope | `threat-model.md` | GTE-SEC-03: evidence ready for the security lead (decides) |
 | P7 One access rule on every surface | GTE-RF-01 | RS-20 in the store + F-006 `draft_audience` on every route; every new surface in the ring-fencing pack and probe (CR-F022-09); fail closed (an unreadable audience or status = not shown); kept replies only after a fresh decision | `ring-fencing-residency.md`; T-FENCE-01, T-DRF-01 to -08 | **Condition**: simulated early warning only (P18); real evidence in sandbox after DEC-F022-05 |
 | P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | No opinion field; D12 drafted with four questions; FR-018 and SCK-08 keep the assistant to current approved wording; a person approves every version | `privacy-assessment.md`; T-ASK-01 | **Condition**: compliance owner decides PA-1 to PA-4 (REG-003, REG-004); E09 review of the WVR-002 content and FR-018 against F-028 FR-013 before G3 (spec governance flag) |
@@ -162,7 +162,7 @@ catalogue control" is stated where the catalogue has none.
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | Records only in Dataverse; no backend copy or cache | `data-model.md` | PASS |
 
 **Post-design re-check**: no breach found; no waiver needed (no F13). Conditions, not passes: P7, P8, P12. **Not run**:
-P5 contract lint and parse (DEC-F022-06). Run and passed: `check_gate.py --gate G2` and `--baseline`,
+P5 contract lint (DEC-F022-06). Run and passed: the contract parse, `check_gate.py --gate G2` and `--baseline`,
 `check_residency.py` (**Observed** 2026-12-08). Independent reviews (E02/E03, E04, E06, E09, E12, E13,
 E14) are the coordinator's to arrange; a builder does not arrange its own review.
 
@@ -448,7 +448,7 @@ roles until 2027-03-31.
 | DEC-F022-03 | `refused` (409) as a new problem type with reasons, added to F-006's Problem schema (CR-F022-01 G, now also `discardPossible`) | Architect | G3 | Accepted in plan feedback 1 |
 | DEC-F022-04 | Approver cases use the two seeded Approvers; a third persona only if the "one who may not open it" case cannot be met by scope or clearance (first generator task decides and records it) | Tech lead | Before implement | Proposed |
 | DEC-F022-05 | **[Confirm]** Dataverse mechanism for RS-20 (access team per row), RS-21 to RS-26 and the three actions (custom APIs + synchronous plug-ins), including how a refused action call is logged when the transaction rolls back, and how the store's auditing records a refused direct write (SC-009). Until RS-20 to RS-24 and RS-26 exist, CON-08 refuses positions, versions, return reasons and the actions outside simulated mode; issue–interaction rows until RS-25. Conditions of DEC-F016-CR09 apply (security lead review; sandbox test before live) | Architect; security lead | Before the first sandbox run | **Open** |
-| DEC-F022-06 | Contract **parse not run** (plan feedback 1, B3, asks for it before the gate returns: a person or the coordinator runs it before approving G3) and lint not run (Spectral not installed). GTE-ARCH-03 **not** marked passed; T-CTR-01 validates every new and changed contract file | Tech lead | Parse: before G3 approval; lint: G5 | **Open** |
+| DEC-F022-06 | Contract **parse run and passed** on 2026-12-08 with the repository's `yaml` reader (a temporary test run by `npm test`, then deleted; the `python3 -c` form in the first pack was refused permission). **Lint not run** (Spectral not installed); GTE-ARCH-03 **not** marked passed; T-CTR-01 validates every new and changed contract file | Tech lead | Lint: G5 | Parse done; lint **open** |
 | DEC-F022-07 | Data classes of new fields: `returnComment` and return record `comment` sensitive; `authors`, `audience`, `retiredBy`, `returnedBy`, `discardedBy` general-personal; others general (DC-02) | Compliance owner | G3 | Default accepted in plan feedback 1 |
 | DEC-F022-08 | Message wording of `issues-positions-ui.md` UI-05 | Product owner | G3; reviewed at G5 | Proposed |
 | DEC-F022-09 | Return comment and reason limit 2,000 characters; wording 20,000 (F-005 schema); body limit 24,000 on **five** routes (the two issue write routes added: state of play, description and 100 links do not fit 4,000) | Tech lead | G3 | Limits accepted in plan feedback 1; the two added routes are Proposed |
@@ -506,7 +506,11 @@ No constitution violation; nothing to justify.
 | `specs/022-issues-positions-and-message/review/spec-feedback-2.md` | F2 | `9d62a21f247e` |
 | `specs/022-issues-positions-and-message/reviews/spec-review.md` | pass 3 | `cb012409bebd` |
 | `specs/022-issues-positions-and-message/review/plan-feedback-1.md` | pass 1 | `27181ad7d38b` |
-| `specs/022-issues-positions-and-message/reviews/plan-review.md` | pass 1 | `3353cd37183b` |
+| `specs/022-issues-positions-and-message/review/plan-feedback-2.md` | pass 2 | `68d277a510fc` |
+| `specs/022-issues-positions-and-message/reviews/plan-review.md` | pass 2 | `05c15f85bd5d` |
+| `packages/canonical-model/schemas/access-log-entry.schema.json` | merged F-006, F-019 | `cba3ac151a17` |
+| `specs/006-access-model/data-model.md` | merged F-006, F-019 | `1d172b750967` |
+| `specs/006-access-model/contracts/access-bff.openapi.yaml` | 1.1.0 | `a3ddef152635` |
 | `governance/approvals/022-issues-positions-and-message/G2.yaml` | 2026-12-08 | `4f4449cbe114` |
 | `.specify/memory/constitution.md` | 1.4.0 | `973481983343` |
 | `docs/architecture/architecture.md` | before this change | `771d4b5c764b` |

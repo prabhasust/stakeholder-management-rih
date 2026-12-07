@@ -9,7 +9,8 @@ info:
     copied. Every request is decided by F-006's access decision against the current settings, with the F-022 steps of
     CR-F022-01 (every author barred from approving, the named approver only, draft audience, open-version block, no
     position create for a relationship owner). Reads run F-006's read sequence as the signed-in user; writes run F-006's
-    change sequence (decide, log, store call as the user), failing closed with log_unavailable. A record the user may
+    change sequence (decide, log, store call as the user), failing closed with log_unavailable; for the three position
+    store actions the store writes the entry itself (data-model §1.7 gives the entry of every call). A record the user may
     not open, a never-approved position outside its audience, and a version outside its audience are all 404, the same
     as a missing one (FS-ACC-04, FR-019). Scope is never returned (FS 9.6). Draft and in-review wording appears only in
     OpenVersionView, only for its audience. Problem replies, the request identifier, the idempotency key, If-Match and

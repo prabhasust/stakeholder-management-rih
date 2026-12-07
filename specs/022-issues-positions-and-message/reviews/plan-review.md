@@ -1,43 +1,32 @@
 # Independent review: plan gate
 
-Pass: 2
+Pass: 3
 
-Blocking findings: 1
+Blocking findings: 0
 
-Verdict: **not ready**, for one new finding. The ten earlier blocking findings are fixed in the design text. `spec.md` is unchanged since G2 (`a09a91dedfbf`), so there are no spec changes to list. Followed `E02-architecture-plan-review.prompt.md`, `E03-security-threat-review.prompt.md` and the plan list of `prompts/author-self-check.md`.
+Verdict: **no blocking finding**. B11 is fixed, and so are the pass 2 "worth fixing" item and the DEC-F022-13 decision. One small gap left by the blank restart is listed below. E09 is still due before G3. `spec.md` is unchanged since G2 (`a09a91dedfbf`), so there are no spec changes to list. This was a later pass of the E02 and E03 review.
 
-Paths below are relative to `specs/022-issues-positions-and-message/` unless they start with another folder.
+Paths below are relative to `specs/022-issues-positions-and-message/`.
 
 ## Blocking
 
-- **B11. The audit and `return` design does not fit F-006's published schemas, and no change request covers them** (`data-model.md` §1.7; `architecture/change-requests.md` CR-F022-01 B and I; `contracts/record-store-delta.md` §2 to §4; FR-024, FR-037):
-  - `positionEvent` is a new key in the access log's `detail`. The key list is closed: `packages/canonical-model/schemas/access-log-entry.schema.json` (`detail.pattern`), `specs/006-access-model/contracts/access-bff.openapi.yaml` line 524, and `specs/006-access-model/data-model.md` line 155 ("no other key"). F-019 needed its own change request to add `aiOutcome`. The store's create schema has no pattern, so the mock would accept the entry, and the compliance reviewer's access-log reply would then break its contract.
-  - The log's `action` list has no submit, return, discard, retire or name-approver value, and the plan never says which value each store action writes.
-  - The new access-model action `return` is not in F-006's `Action` schema (`access-bff.openapi.yaml`, `enum: [view, create, edit, approve, export, delete]`, used by the my-access reply with `maxItems: 6`). `packages/access-model/areas.ts` and the `LOG_ACTION` map in `access-logging-steps.ts` list the same six. CR-F022-01 names that contract for `Problem` only.
-  - "All three actions log every call" includes `srih_PositionOpenVersionState`, which runs before position writes. No `positionEvent` value fits it, and T-AUDIT-01 expects one entry per action.
-
-  Fix: add to CR-F022-01 the `detail` key in the three places above; give a table of store call → `action`, `outcome` and `positionEvent`, including refusals and which side writes each; say whether `return` joins the published `Action` list (and `areas.ts`) or stays internal, and what it logs as; say what the state check writes. Add `access-log-entry.schema.json` and `areas.ts` to the project structure.
+None.
 
 ## Worth fixing
 
-- `contracts/record-store-delta.md` §4 and CR-F022-03: the refusal outside simulated mode lifts "until RS-20 and RS-21 exist in the real store". Approval and the author bar are RS-22, the change block is RS-23 and one-open-version is RS-24. Name RS-20 to RS-24 and RS-26 as the condition (RS-25 is already named for its table).
+- `data-model.md` §2.1 ("A restarted draft is blank"), §2.2 and §3; `contracts/record-store-delta.md` RS-21: discarding a never-approved version copies its title, type and issue to the position row. The blank restart creates only a version, so the row keeps the discarded values until approval. The hub's F-022 cards, filters and search use the open version's values, but a plain read of the position row still returns the old ones, including to the named approver once the new draft is submitted. The list order also follows the old title. Wording is not exposed, and FR-011 does let a discarded position be found by its title. Fix: have the store set the row's `title`, `positionType` and `issue` from the new draft when it is created (add this to §2.2 and RS-21), and have T-DRF-08 plant a phrase in the discarded title as well as the wording. Or state that the row keeps them until approval.
 
 ## Earlier findings
 
 | Finding | Result |
 |---|---|
-| B1 interaction to issue relation | Fixed (ADR-F022-06, CR-F022-11, RS-25, T-REL-01) |
-| B2 Engager rights on versions | Fixed (CR-F022-01 H, T-ENG-01) |
-| B3 contract YAML | Fixed by reading. **Parse still not run**: refused permission in this review too |
-| B4 store rules protect approval | Fixed (`data-model.md` §2.1, §2.2; RS-21, RS-22; threats T4 to T7) |
-| B5 author-approver may return | Fixed (action `return`); its schema effect is in B11 |
-| B6 new draft after discard | Fixed; see DEC-F022-13 below |
-| B7 linking a position | Fixed (`data-model.md` §5.1, T-ISS-09) |
-| B8 blind discard | Fixed (`discardPossible`, T-DRF-07) |
-| B9 large meeting | Fixed (several change sets, `notLinked`, T-ISS-06, T-ISS-08) |
-| B10 DEC-F022-01 item 2 | Fixed |
-| Worth fixing: SCK-08, masking text, `returnComment`, links of never-approved positions, cascade exception, card values, `proposedTitle` search, return reply, `returnedBy/On`, reason codes, order of checks, paging, refusal outside simulated mode, T-CON-03 | Fixed. Card values differ from the feedback for approved positions, with a sound reason given (`data-model.md` §3) |
-| Worth fixing: `access-logging-steps.ts` in a change request | Added; incomplete, see B11 |
+| B11 `return` stays internal | Fixed (`data-model.md` §1.7; CR-F022-01 B). No new `action`, `outcome` or access-model value |
+| B11 `positionEvent` in the three closed key lists | Fixed (CR-F022-01 J; plan Project Structure). The three places match what is in the checkout |
+| B11 one table of store calls and log entries | Fixed (`data-model.md` §1.7, with refusals, failures and writer; T-AUDIT-01; threats R2, R3) |
+| B11 state check | Fixed: action `read`, no `positionEvent`. `read` is right, as the log has no `view` value |
+| Worth fixing: condition for lifting the refusal outside simulated mode | Fixed (RS-20 to RS-24 and RS-26; RS-25 for its table) |
+| DEC-F022-13 blank restart | Applied (`data-model.md` §2.1, §4; research R-20; contract; T-DRF-08). See "Worth fixing" |
+| B3 contract parse (open at pass 2) | The G3 pack §7 records a pass, after an alias fix. **Not re-run by this review**: permission was refused |
 
 ## Assumed and open defaults for the approver
 
@@ -46,26 +35,26 @@ Paths below are relative to `specs/022-issues-positions-and-message/` unless the
 | Q7 | No route to a hidden never-approved Draft | No concern |
 | Q8, R-22-02 | Nobody else may act; classification stays frozen | Stated honestly |
 | A-09 | A user who may update retires; final | No concern |
-| DEC-F022-01 | Three pass-3 readings | No concern |
-| DEC-F022-03, -07, -09 | `refused` type; field classes; limits | No concern |
+| DEC-F022-01, -03, -07 | Pass 3 readings; `refused` type; field classes | No concern |
+| DEC-F022-09 | Body limit on five routes, not three | No concern |
 | DEC-F022-11 | A Relationship Owner cannot retry a partial link | No right is added |
-| DEC-F022-13 | A restarted draft copies discarded content, numbered 1 | **Decide this explicitly.** The owner and earlier authors see discarded wording again, and FR-019 says a Discarded version is seen by no one (the old row stays hidden). The narrower option is a blank draft |
 | DEC-F022-12, PA-4 | Nobody reads return reason records | Restrictive interim |
 | PA-1 | State of play is `sensitive`, not masked | Compliance owner decides |
+| Pack §5 readings | State check logs `read`; "blank" is an empty form; no `restart-draft` store change | All three are consistent with feedback 2 |
+| SC-009, threat R3 | A refused write sent straight to the store has no hub log entry | Residual until the real store's auditing is proven in sandbox (DEC-F022-05). Accept it knowingly |
 
 ## Before approving
 
-- **Parse the contract.** Plan feedback 1 (B3) asks for it, and the G3 pack is marked "Needs input" for it. The command is in the pack §7.
-- **E09 has not run**, and the spec requires it before G3. E04, E12, E13 and E14 have not run either. This review covers E02 and E03 only.
-- **Who may approve:** `governance/decisions/agent-delegation.yaml` does not name F-022, and it does not delegate changes to security controls or data handling. This plan makes both, so G3 needs the product owner.
-- WVR-PERF-01 still has no record in `governance/decisions/`.
+- **E09 has not run** (no E09 review in `reviews/`). The spec and plan feedback 2 require it before G3. E04, E12, E13 and E14 have not run either; plan feedback 1 asked for them.
+- **Who may approve:** `governance/decisions/agent-delegation.yaml` does not name F-022 and does not delegate changes to security controls or data handling. This plan makes both, so G3 needs the product owner.
+- WVR-PERF-01 has no entry in `governance/decisions/`.
+- `tests/contract/served-contracts.test.ts` fails on this branch until CR-F022-10 is applied (reported in the G3 pack; not re-run here).
 
 ## Checked and found sound
 
 - `check_gate.py --gate G2` and `--baseline` pass, and `check_residency.py` passes with 0 region problems (run in this review).
-- Ten G3 pack hashes were compared and match: plan, data model, research, the BFF contract, the store delta, threat model, test strategy, change requests, ADR-F022-06 and the architecture document.
-- Putting every state change in a store action, called as the user, closes the direct-write routes found in pass 1.
-- The two new tables have rules, access limits, ADR options, change request, tests and rollback. No new package, service, licence, Graph scope or direct call.
-- Draft privacy, the blind discard and the order of checks have matching threats and refusal tests.
-- `docs/architecture/architecture.md` §15 reflects the new design, with sequences S7 and S8 and their failure paths.
-- The only branch commit touching a human-owned file checked here (`f0d00dc`, delegation record) is attributed to the product owner.
+- Ten hashes match the G3 pack: spec, plan, data model, research, the BFF contract, the store delta, change requests, threat model, test strategy and the architecture document.
+- The `positionEvent` values fit the published value pattern. The key is not on F-008's event detail list, so it cannot reach a security event.
+- Reusing number 1 for a restarted draft meets no unique key on version numbers in the current schema, and agrees with FR-017.
+- The contract's `createPositionVersion` text and body schema support the blank restart.
+- The uncommitted edits (security event wording, store-written entries in the contract description, CR-F022-10 note) are consistent with the design.

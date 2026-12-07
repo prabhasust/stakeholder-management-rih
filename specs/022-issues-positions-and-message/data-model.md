@@ -121,7 +121,7 @@ record id. Never wording, title or comment (FR-037).
   action `approve`, with `positionEvent` `returned` when it happens.
 - **`positionEvent` is set by the store only**, on `allowed` entries only. The backend passes `door`, `requestId` and
   `adminRole`; a `LogDetail` that holds `positionEvent` or does not match the published key pattern is refused. F-032
-  reads entries that have the key. It is never sent in a security event (F-006 data-model §9, like `mode`).
+  reads entries that have the key. It is never sent in a security event: it is not on F-008's detail key list.
 
 **Every store call and what is logged.** "Store" = written by the action itself, in its own transaction (as F-006's
 scope change). "Backend" = written by F-006's create-only access-log identity.
@@ -151,8 +151,8 @@ scope change). "Backend" = written by F-006's create-only access-log identity.
 | A plain write sent straight to the store and refused (RS-21, RS-23 to RS-26) | — **no hub entry**; the real store's auditing records it (**[Confirm]**, DEC-F022-05; not provable in simulated mode) | — | — | — | — |
 
 Receipt: `action` on `allowed` entries; on `refused` ones `scope` when the record is not visible, else `action`. A 400
-for bad input writes no entry. The store's own entries send no security event; a refused or failed approval that never
-left the backend sends `access.denied` as every F-006 refusal does.
+for bad input writes no entry. The store's own entries send no security event; each refusal the backend makes sends
+`access.denied`, as every F-006 refusal does.
 
 **Reviewer note**: plan feedback 2 gives "action `view`" as an example for the state check. The log's `action` list has
 no `view`; F-006 logs a view as `read` (`LOG_ACTION`, **Observed**), so the state check writes `read`.
@@ -429,3 +429,6 @@ people with roles, for raising an issue from a large meeting.
 | `specs/022-issues-positions-and-message/research.md` | this stage | see G3 pack |
 | `governance/standards/data-classification-privacy-standard.md` | 2.4.0 | `d4356d34f448` |
 | `packages/canonical-model/schemas/*.schema.json` (observed) | F-005 | not hashed |
+| `specs/022-issues-positions-and-message/review/plan-feedback-2.md` | pass 2 | see plan |
+| `packages/canonical-model/schemas/access-log-entry.schema.json` (observed) | merged F-006, F-019 | see plan |
+| `specs/006-access-model/data-model.md` (§8, §9) | merged F-006 | see plan |
