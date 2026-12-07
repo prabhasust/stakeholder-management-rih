@@ -342,3 +342,16 @@ before the login expires.
   Restoring them needs an approval this session cannot give: run `git restore test-results/` before committing.
 - After the 19:00 snapshot commit, `tests/performance/themed-pages.perf.ts`, `tasks.md` and this file have changes that
   are not committed (this run does not commit).
+
+## Verification failure of 7 December (full run started 19:15)
+
+**Cause: ports in use on this computer. No code or test was changed.** (Observed)
+
+- Full run: 791 of 793 test files passed; 6,874 tests passed, 2 failed, 23 skipped, 4 todo.
+- `tests/system/start-command.test.ts` (FR-001, FR-002): `EADDRINUSE 127.0.0.1:3000`.
+- `tests/integration/tls-web-dev-server.test.ts`: `Port 5173 is already in use`, so its 4 tests did not run.
+- Both files re-run alone at 19:28: 9 of 9 passed. At 19:20 the first file still failed on port 3000.
+- What held the ports is not known: this session could not list processes.
+- The whole suite was not run again, so there is no single all-green run. `.sdd-verify/verify.log` still shows the
+  failure.
+- ASSUMPTION: a local system or dev server was running at the same time. Stop it before verifying again.
