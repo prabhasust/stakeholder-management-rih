@@ -1,7 +1,7 @@
 // A card shown over the page as a native modal dialog (F-051 FR-056): for a step that asks the user to confirm or
 // choose. It is on screen while it is rendered. The browser keeps focus inside it; Escape and the caller's own Cancel
 // remove it, and focus goes back to the button that opened it.
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { useModalDialog } from "../components/useModalDialog";
 import "./theme-components.css";
 
@@ -16,9 +16,14 @@ interface ModalCardProps {
 export function ModalCard({ labelledBy, testId, onClose, children }: ModalCardProps) {
   const { dialogRef } = useModalDialog(true, onClose);
 
-  // The dialog itself takes focus, not its first control: a first control that is a link would open its preview card,
-  // and one that acts could be pressed by an Enter meant for the button behind. This runs after the dialog opens.
-  useEffect(() => dialogRef.current?.focus(), [dialogRef]);
+  // The dialog's heading takes focus, not its first control: a first control that is a link would open its preview
+  // card. A layout effect, so the heading is marked before the hook opens the dialog; the browser reads `autofocus`
+  // then, and React has no prop that writes the attribute.
+  useLayoutEffect(() => {
+    const heading = document.getElementById(labelledBy);
+    heading?.setAttribute("tabindex", "-1");
+    heading?.setAttribute("autofocus", "");
+  }, [labelledBy]);
 
   // Escape closes wherever focus is, also when the focused control inside has just been switched off.
   useEffect(() => {
@@ -28,7 +33,7 @@ export function ModalCard({ labelledBy, testId, onClose, children }: ModalCardPr
   }, [onClose]);
 
   return (
-    <dialog ref={dialogRef} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby={labelledBy} className="modal-card" data-testid={testId}
+    <dialog ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={labelledBy} className="modal-card" data-testid={testId}
       // The browser's own closing is held back: the dialog leaves the page when its owner stops rendering it.
       onCancel={(event) => event.preventDefault()}>
       {children}

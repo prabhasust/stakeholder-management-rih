@@ -403,8 +403,10 @@ aside.detail-panel .detail-panel-close-words {
 
 /* A step over the page: a card in a native modal dialog. */
 .modal-card {
+  /* Near the top, not the middle: a name's preview card then has room under it. */
+  margin: var(--space-4) auto auto;
   box-sizing: border-box;
-  width: min(var(--size-panel), calc(100% - var(--space-3)));
+  width: min(calc(var(--space-unit) * 72), calc(100% - var(--space-3)));
   max-height: calc(100% - var(--space-3));
   padding: var(--density-pad);
   color: var(--color-text);
@@ -423,4 +425,9 @@ aside.detail-panel .detail-panel-close-words {
 
 .modal-card ul {
   flex-shrink: 0;
+}
+
+/* The heading is focused so the dialog is read out from its name; it is not a control, so it gets no ring. */
+.modal-card [autofocus]:focus {
+  outline: none;
 }
