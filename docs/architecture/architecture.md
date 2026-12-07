@@ -3549,3 +3549,213 @@ migration.
 |---|---|---|
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 15. F-023 risk and escalation register (proposal, plan stage)
+
+**Source**: `specs/023-risk-and-escalation-register/plan.md`, ADR-F023-01 to ADR-F023-05, CR-F023-01 to CR-F023-05,
+contracts `risk-bff.openapi.yaml` (19 operations) and `escalation-event.md`. **Status**: Proposal for G3; nothing here
+is built yet.
+
+### 15.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                                                           |
+                                         F-032 (later; reads escalation-event rows) <------+
+```
+
+New for F-023: the risk doors (6 read, 13 write), three new Dataverse tables, one F-006 grant. No new external system,
+no new service identity, no direct call from the browser. Teams and mail (SYS-003, SYS-002) are **not** reached by
+F-023; F-032 delivers escalation notices from the event rows.
+
+### 15.2 Containers (delta)
+
+```text
+Web app
+  features/risks/* (register table + matrix + matrix table twin, escalated list, risk page with highlights header,
+                    form, escalate and clear dialogs, Home "Open risks" card); band-colours.ts (the one band-colour
+                    mapping); screens composed from the shared parts of design/design-system.md
+  features/register/LinkedRecordsSection.tsx: + "Open risks only" (CR-F023-03)
+  navigation item "risks": built (CR-F023-04)
+Backend-for-frontend
+  api/risk-doors.ts, risk-write-doors.ts, risk-escalation-doors.ts, risk-settings-doors.ts, risk-problems.ts
+    --> risks/* (rating-bands, risk-lists, risk-page, risk-owner, escalation, escalation-recipients,
+                 escalation-ids, risk-relations) --> F-006 access-reads / access-changes --> CON-08
+  register/reference-values.ts: category list leaves out risk categories (CR-F023-05)
+Connectors
+  CON-08: risk escalatedTo becomes a level (elt | board), + escalatedBy; tables srih_riskescalation,
+          srih_escalationevent, srih_riskrelation (CR-F023-01)
+Mocks
+  records mock: + RS-20 (rating = likelihood x consequence, read-only), + RS-21 (history and event rows: create and
+                read only), the three tables
+packages/access-model: + approve grant "risk-escalation" for SRIH S&E Lead; table classes for the three tables
+                       (CR-F023-02)
+Settings rows: risks.matrix, risks.escalationContacts.elt, risks.escalationContacts.board
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08
+as the signed-in user (store row and column security; mock applies its copy), for every read and write including the
+escalation event. No new boundary. The event table is a hand-off inside SYS-006: F-032 crosses its own boundary later
+and re-decides recipients at delivery (`escalation-event.md`).
+
+### 15.3 Data flows
+
+1. Register and matrix: user → B1 → `listRisks` / `getRiskMatrix` → at most 1,000 risks read as the user (B2) → order,
+   filters, the title match and the 25 cell counts worked out over returned rows only; the role filter reads links as
+   the user for those risk ids, 100 a call; bands from `risks.matrix` (`rating-bands.ts`).
+2. Risk page: risk + links + relations + history as the user; each list filtered to records the user may open;
+   `counts` are list lengths; the clearing note is masked whenever the description is hidden.
+3. Writes: F-006 decide → change log → CON-08 as the user; rating worked out by the store (RS-20). Links and
+   relations are decided by `edit` on the risk alone.
+4. Escalate: one `applyChangeSet` (risk flag + history `set` row + event row) on the risk's version; recipients only
+   contacts who may open the risk (F-014 `accessOfNamedUser` + `mayOpen`). Clear: risk flag + history `clear` row.
+5. Settings: matrix and contacts written by the hub administrator only (F-006 `edit` on configuration).
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — Open the register (table view)**
+
+```text
+Web app -> Backend: GET /api/v1/risks?status=open (token, X-Request-Id)
+Backend -> F-006: decide view
+Backend -> CON-08: read setting risks.matrix (as the user)
+Backend -> CON-08: list risks (as the user; up to 10 pages, 1,000 rows)
+Backend: with q, keep the risks whose title holds every word (no search call)
+Backend -> CON-08: with role, list links (role, artefact in visible risk ids, 100 a call) as the user
+Backend -> CON-08: hub user names whereIn owners and flaggers of the page shown
+Backend: escalated first, then rating high to low, then title; total over returned rows
+Backend --> Web app: 200 RiskPage
+
+Failure paths:
+Matrix setting missing -> every row band=null -> "The risk matrix is not set up yet..." (M-20)
+More than 1,000 risks, or a role's link read cut off -> complete=false -> M-14
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Filter names a hidden or unknown id -> 200 with no rows (never a different status)
+```
+
+**S2 — Open the matrix**
+
+```text
+Web app -> Backend: GET /api/v1/risks/matrix?status=open
+Backend -> F-006: decide view; read risks.matrix and risks as the user (as S1)
+Backend: 25 cells, each count over returned rows only; band and colour level per cell
+Backend --> Web app: 200 RiskMatrixView (cells[25], complete)
+
+Failure paths:
+Matrix setting missing -> every cell band=null with its count -> M-20; one cell unset -> "No band set" (M-19)
+Store failure -> as S1 (503 / 429), matrix not drawn, table twin not drawn
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+```
+
+**S3 — Escalate a risk (two saves at once, or a retry)**
+
+```text
+Web app A -> Backend: PUT /api/v1/risks/{id}/escalation {level: board}, If-Match v4, Idempotency-Key kA
+Web app B -> Backend: PUT /api/v1/risks/{id}/escalation {level: board}, If-Match v4, Idempotency-Key kB
+Backend -> F-006: decide edit (as each caller); escalation.ts: owner, or approve "risk-escalation"
+Backend -> CON-08: read risk as the user (v4; open; not escalated)
+Backend -> CON-08: read risks.escalationContacts.board
+Backend: recipients = contacts for whom mayOpen(accessOfNamedUser(contact), risk); others counted
+Backend: event id = UUID v5 (risk id, v4)
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: applyChangeSet A [update risk escalated=true, escalatedTo=board, escalatedBy, escalatedOn If-Match v4;
+                                      create risk-escalation set row; create escalation-event row If-None-Match *]
+CON-08 --> Backend: applied (v5)
+Backend -> CON-08: applyChangeSet B [... If-Match v4 ...]
+CON-08 --> Backend: conflict (412); nothing of B written
+Backend --> Web app A: 200 EscalationResult (changed=true, notified n, notNotifiedCount m) -> M-07 / M-08 / M-09
+Backend --> Web app B: 412 conflict -> "Someone changed this first. Nothing was changed." + Reload
+Retry of A with kA -> F-006 decides again -> kept reply; no second event
+
+Failure paths:
+Caller neither owner nor S&E Lead -> 403 not_allowed (escalation_not_allowed) -> M-05
+Stale version -> 412 (checked before closed, archived or same level) -> M-16
+Risk closed or archived -> 400 field=level (closed_cannot_escalate) -> M-06
+Same level again, current version -> 200 changed=false, notified 0, notNotifiedCount 0, noContactsSet false -> M-10
+No contact set for the level -> 200 noContactsSet=true, recipients [] -> M-09
+Store times out after the change set was sent -> 503 outcome_unknown -> "The hub could not confirm the change." + "Open the record again..."
+Store down before sending -> 503 unavailable -> nothing written; input kept
+Any write in the set refused -> none applied (no flag without event, no event without flag)
+```
+
+**S4 — Clear an escalation, or close an escalated risk**
+
+```text
+Web app -> Backend: POST /api/v1/risks/{id}/escalation/clear {note}, If-Match v5, Idempotency-Key k
+Backend -> F-006: decide edit; escalation.ts: owner or approve "risk-escalation"
+Backend -> CON-08: read risk as the user (escalated)
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [update risk escalated=false, escalatedTo/By/On cleared If-Match v5;
+                                    create risk-escalation clear row with note]   (no event)
+Backend --> Web app: 200 RiskRecordView (history shows the clear)
+
+Failure paths:
+Empty note -> 400 field=note (note_required) -> M-11
+Not escalated -> 400 field=escalated (not_escalated)
+Close or archive while escalated -> 400 (escalated_cannot_close / escalated_cannot_archive) -> M-12
+Stale version -> 412 -> M-16
+Store failure -> 503 unavailable / outcome_unknown -> M-17, input kept
+```
+
+**S5 — Change the risk matrix (hub administrator)**
+
+```text
+Web app -> Backend: PUT /api/v1/risks/settings/matrix {bands, cells[25]}, If-Match (setting version or "new")
+Backend -> F-006: decide edit on the configuration row (hub administrator only)
+Backend: rating-bands.ts checks: every band has one of three colour levels; exactly 25 distinct cells; known bands
+Backend -> F-006: change log entry
+Backend -> CON-08: create or update setting risks.matrix (as the user)
+Backend --> Web app: 200 RiskSettingsView; every later read uses the new bands
+
+Failure paths:
+Not a hub administrator -> 403 not_allowed
+Band without a colour level, unknown band, not 25 cells -> 400 matrix_invalid, field named; earlier matrix kept
+Stale setting version -> 412 conflict
+Store failure -> 503; earlier matrix kept
+```
+
+**S6 — Add or end a person link or a relation**
+
+```text
+Web app -> Backend: POST /api/v1/risks/{id}/people {person, role}   (or /related {table, record}), Idempotency-Key k
+Backend -> CON-08: read risk as the user; F-006: decide edit on the risk (nothing else is asked)
+Backend -> CON-08: read the person, issue or interaction as the user
+Backend -> F-006: change log entry
+Backend -> CON-08: create the link or relation row (as the user)
+Backend --> Web app: 201 RiskRecordView
+
+Web app -> Backend: POST /api/v1/risks/{id}/people/{linkId}/end   (or /related/{relationId}/end), If-Match
+Backend -> CON-08: read risk as the user; F-006: decide edit on the risk
+Backend -> CON-08: read the link or relation as the user; its artefact (or risk) must be {id}
+Backend -> F-006: change log entry
+Backend -> CON-08: archive the row
+Backend --> Web app: 200 RiskRecordView
+
+Failure paths:
+No edit on the risk -> 403 not_allowed; risk hidden or missing -> 404
+Risk archived -> 400 risk_archived -> M-22
+Person or record hidden or unknown -> 400 record_not_found (one body) -> M-13
+Link or relation missing, hidden, already ended or on another record -> 404 (one body), nothing changed -> M-26
+Stale row version -> 412 -> M-16
+Store failure -> 503 unavailable / outcome_unknown -> M-17, input kept
+```
+
+### 15.5 Processing locations added by F-023
+
+None new. Risk screens are part of the web app and risk doors run in the backend-for-frontend (both hosted by F-011).
+The three tables are in SYS-006 (Dataverse, Australia per the catalogue). Locally everything runs on loopback.
+
+### 15.6 Rollback (F-023)
+
+Revert the F-023 merge commits (CR-F023-01 to CR-F023-05 with them); run `npm run generate` to rebuild the pack
+version that preceded F-023's. No data migration: the new tables hold only F-023 rows and no stored risk is escalated before F-023. If F-032 has merged,
+revert its event reader first.
+
+### 15.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/023-risk-and-escalation-register/plan.md` | plan stage | see G3 pack |
+| `specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml` | plan stage | see G3 pack |
+| `specs/023-risk-and-escalation-register/contracts/escalation-event.md` | plan stage | see G3 pack |

@@ -16,8 +16,9 @@ store security role without write, append-to-other or delete privileges, confirm
 `business` in F-006's `kind-classes.ts` (CR-F023-02 part B). CR-F023-01 part C.
 
 ## Consequences
-The page reads one list per risk (≤ 200 rows shown). The note is masked like `description` for users F-006 masks
-sensitive fields for. The change history still records each write (FR-021) without being shown.
+The page reads one list per risk (≤ 200 rows shown). F-006 hides fields by their own name, so the backend adds one
+rule: the note is masked whenever `risk.description` is hidden from the user. The real store's column security must
+mirror it (sandbox, OI-F023-10). The change history still records each write (FR-021) without being shown.
 
 ## Alternatives
 Fields on the risk only (loses earlier escalations); the change history (wrong class).

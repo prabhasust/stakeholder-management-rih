@@ -26,3 +26,20 @@ invalidated. What the plan and later stages must now carry:
 - **Existing tests**: F-050's `DS-RISK-1` to `DS-RISK-10` cases are unchanged and may be reused.
 - **F-034**: builds the matrix (with colour levels) and contacts settings screens under the theme rule of
   FR-030.
+
+# Impact of plan feedback 1 and 2
+
+`tasks.md` and `analysis.md` do not exist yet, so no task is invalidated. `spec.md` is not changed by this feedback
+(SC-007 and Story 2 scenario 7 keep their budget under WVR-PERF-01). The list above says 77 seeded risks; SCH-01 makes
+it 59.
+
+What the tasks stage must carry:
+
+- Merge of the base, with F-051, comes first; screen tasks then name the shared parts of `design/design-system.md`.
+- One task per CR (CR-F023-01 to -05), each with its tests; F-005, F-006, F-014 and F-010 documents named in them.
+- New tests: TS-39 and `access-probe-risks.test.ts`; added cases in TS-05, TS-06, TS-10, TS-11, TS-14, TS-18, TS-19,
+  TS-20, TS-22, TS-25 and TS-36.
+- Speed tasks are quick checks only (TS-29).
+- Pack version is the next free one at the rebase.
+- **Other features**: F-032 must check each escalation event against its risk (OI-F023-05). F-016 and F-023 both move
+  the pack version.

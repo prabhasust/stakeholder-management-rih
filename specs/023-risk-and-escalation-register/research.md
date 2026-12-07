@@ -20,8 +20,9 @@ marked **Observed** with the file; reasoning is marked **Inferred**.
 - **Decision**: the rating stays the read-only column `rating` of `risk.schema.json` (**Observed**: `"readOnly": true`,
   title "rating is calculated by F-023"). In Dataverse it is a calculated column `likelihood × consequence`; the records
   mock computes it on every create and update that carries either value (new mock rule **RS-20**, CR-F023-01 part B).
+  A write that names `srih_rating` is already refused by the existing read-only rule RS-08.
   No contract input has a `rating` property (`additionalProperties: false`), so nobody can type one. The backend never
-  writes it. The 36 placeholder risks already hold `rating: 9` for likelihood 3 and consequence 3 (**Observed**,
+  writes it. The 18 placeholder risks (36 seed rows) already hold `rating: 9` for likelihood 3 and consequence 3 (**Observed**,
   `data/synthetic/hub-records.ts:335`), which RS-20 would also give.
 - **Rationale**: one definition of the rating, in the system of record (P3, P20); it cannot drift between a screen, a
   report (F-027) and search (F-028).
@@ -70,8 +71,10 @@ marked **Observed** with the file; reasoning is marked **Inferred**.
   `child-of` the risk (RS-02: it takes the risk's scope and sensitivity). Fields in `data-model.md` §1.3. Rows are
   written only inside the escalate or clear change set and are never changed or archived by anyone (new mock rule
   **RS-21**; the real store's security role gives create and read only, confirmed by a person, OI-F023-02). Every user who
-  may open the risk sees its history; the note is class `sensitive` and masked exactly as the risk's `description`
-  (RS-10). ADR-F023-03, CR-F023-01 part C.
+  may open the risk sees its history; the note is class `sensitive`. F-006 hides fields by their own name, so hiding
+  `risk.description` would not hide `riskEscalation.note`: the backend therefore masks the note whenever
+  `risk.description` is hidden from the user (`risk-page.ts`). In sandbox the real store's column security on the note
+  column must mirror the one on the description (OI-F023-10). ADR-F023-03, CR-F023-01 part C.
 - **Rationale**: the store's change history is class `security` and no business door returns it (F-014
   DEC-F014-13), so it cannot be the place users read who flagged and who cleared.
 - **Alternatives**: fields on the risk only (keeps the current state, loses the history FR-011 needs); the change
@@ -99,7 +102,12 @@ marked **Observed** with the file; reasoning is marked **Inferred**.
   user's own (`responsiblePerson === user.hubUserId`, the same "own" test as `decide-action.ts:76`, **Observed**) or the
   user holds a new F-006 grant: `approve` with condition `risk-escalation`, given to `se_lead` only (CR-F023-02 on F-006,
   the same pattern as F-014's CR-F014-06 part A). No F-023 code tests a role name.
-- **Rationale**: one rights definition (P3); the mock's `role-rights-copy.ts` takes the same row.
+- **Rationale**: one rights definition (P3). The mock's `role-rights-copy.ts` judges `view` only, so the grant has no
+  row there; it gains the three new tables' class (CR-F023-01).
+- **Links and relations**: adding and ending are decided by F-006 `edit` on the risk alone, read as the user, then
+  written inside the logged change step as F-014's change sets are. F-006's `create` on a link would refuse an Engager
+  owner (a link has no responsible person), and its `delete` would leave ending to S&E Lead and Data Steward only. No
+  new grant. The real store's roles must allow the same (OI-F023-11).
 - **Alternatives**: a role-name check in F-023 (a second rights definition); any user with `edit` (FR-010 refuses
   Data Steward unless owner).
 
@@ -128,9 +136,12 @@ marked **Observed** with the file; reasoning is marked **Inferred**.
 
 ## R-10 — Categories, status, soft delete and archive
 
-- **Categories**: rows of `srih_category` under a parent row "Risk category", reference list `risk-category`, the
-  pattern of ADR-F014-05 (**Observed** `category.schema.json`: `name`, `parent`, `active`). Retired = `active: false`:
-  shown, not offered, refused on a new choice (RS-07, existing).
+- **Categories**: rows of `srih_category` under a top-level row "Risk category", the pattern of ADR-F014-05
+  (**Observed** `category.schema.json`: `name`, `parent`, `active`), read by `getRiskSettings`. Retired =
+  `active: false`: shown, not offered, refused on a new choice (RS-07, existing). F-014's `rowsOfList("category")`
+  takes every category outside its two organisation parents (**Observed** `reference-values.ts`), so it must also leave
+  out "Risk category" and its rows (CR-F023-05). F-023 adds no reference list; F-034 builds the way to add and retire
+  them.
 - **Status**: stored `open` | `closed` in the existing `status` text column (**Observed**: placeholder rows hold
   `"open"`), shown as "Open" and "Closed". No reopen door: the spec names no reopen (FR-006).
 - **Soft delete and archive (DEC-F023-04, Proposal)**: F-005 has one end state, `state = archived`, and no delete or
@@ -142,14 +153,19 @@ marked **Observed** with the file; reasoning is marked **Inferred**.
 
 - **Decision**: the register and the matrix read the matching risks **as the user** with `listRecords` (fields only
   those the views need), at most 10 pages of 100 (1,000 risks), and work out order, cell counts and pages in the
-  backend. Beyond 1,000 visible matching risks the reply says `complete: false` and the screen says so in words; the
+  backend. Beyond 1,000 risks matching the store filters the reply says `complete: false` and the screen says so; the
   load data set (250 risks, SIM 6.4) is inside the cap; larger is F-036. Order: escalated first, newest escalation
   first; then rating high to low; then title (FR-020 "escalated first", accepted). Pages use F-013's signed `Cursor`
   holding the offset into that order (re-read per page).
-- **Role filter (FR-017)**: links are read as the user (`listRecords("link", {where: {role}})`), so a link the user may
-  not open never makes a risk match; the store's `hasRole` is not used because the plan cannot show it applies link
-  visibility.
-- **Keyword**: `searchRecords` on table `risk`, field `title` (NFR-DAT-10; F-013's one-table search with chosen fields).
+- **Role filter (FR-017)**: links are read as the user with `where: {role}` and `whereIn: artefact` over the visible
+  risk ids, 100 ids a call, at most 2 pages (200 links) for each batch. A link the user may not open never makes a risk
+  match. If any batch is cut off, `complete: false`. `risk-lists.ts` reads batch by batch with `listAll`, which reports
+  the cut (F-014's `listIn` drops that flag, **Observed** `register-reads.ts`). Listing every link of a role instead
+  would lose risks once other records hold 1,000 such links (SIM 6.4). The store's `hasRole` is not used because the
+  plan cannot show it applies link visibility.
+- **Keyword**: matched in `risk-lists.ts` against the titles of the risks already read (NFR-DAT-10, FR-020). Not
+  `searchRecords`: for a risk it also searches description and actions (**Observed** `mocks/record-store/search.ts`),
+  and F-006's search reads each hit and drops the cursor when one is hidden, so totals and cell counts would be wrong.
 - **Alternatives**: store aggregates for counts (no aggregate operation on the port; the service count-only identity
   is forbidden for user-facing counts, P6).
 
@@ -163,17 +179,21 @@ marked **Observed** with the file; reasoning is marked **Inferred**.
 ## R-13 — The Home "Open risks" card and the F-051 theme (FR-030, FR-031; G2 note 1)
 
 - **Finding (Observed)**: `git merge-base --is-ancestor sdd/F-051 HEAD` fails: F-051 is not on the base at plan stage.
-- **Decision**: screens are built now from F-050 primitives and tokens; at the rebase before G5 they compose F-051's
-  page, card and section-title components and the Home card is registered through F-051's framework. The card reads
-  `getRiskMatrix?status=open`. G5 waits until F-051 is on the base (G2 approval note 1). If F-051 is still not on the
-  base then, the card is carried and the G5 pack says so (FR-031).
+- **Decision (plan feedback 1; the owner accepted F-051's design foundation on 7 Dec 2026)**: the coordinator merges
+  the base, with F-051, into this branch **before F-023's tasks are approved**. Every F-023 screen composes the shared
+  parts of `design/design-system.md` (§8 components, §13 rules, §9 list pattern for the register, §12.1 record-page
+  pattern for a risk's page) and restyles none of them. F-023 registers Home's "Open risks" card (§10), which reads
+  `getRiskMatrix?status=open`. A browser review at 1440 × 900 and 390 × 844 comes before G5. Until the merge the plan
+  names these parts and invents no local styling. The design document was not read at plan stage: it is not in this
+  checkout.
 
 ## R-14 — Synthetic pack (FR-026 to FR-029)
 
 - **Decision**: a new generator module `data/synthetic/risk-items.ts` and `data/synthetic/risk-answer-key.ts`, with
   `data/synthetic/config/risk-plan.json` (titles, descriptions, actions, clearing notes and band names written under
-  WVR-002, screened and logged in the writing audit), following F-014's `register-items.ts` pattern. Pack version
-  2.10.0 → **2.11.0** (additive minor). The 36 placeholder risks are not changed (FR-026).
+  WVR-002, screened and logged in the writing audit), following F-014's `register-items.ts` pattern. Pack version: **the
+  next free minor version at this feature's rebase** (F-051 takes 2.11.0 and F-016 takes 2.12.0; DEC-F023-07). Every
+  seed is re-derived. The 18 placeholder risks (36 seed rows) are not changed (FR-026, SCH-01).
 
 ## Technology choices
 

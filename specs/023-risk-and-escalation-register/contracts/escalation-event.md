@@ -43,6 +43,9 @@ the store refuses any other column (RS-08).
 - Read rows under its own listed identity and design, never as a user's kept reply.
 - **Re-decide each recipient against the risk at delivery time** (the risk's current scope and sensitivity): a recipient
   who may no longer open the risk gets nothing (spec edge case "sensitivity raised while escalated").
+- **Check the event against the risk before sending**: the risk is escalated now at the event's `level`, and its
+  `escalatedBy` and `escalatedOn` equal `flaggedBy` and `flaggedOn`. A row that does not match is not sent and is
+  reported. A user whose store role may create rows could write one outside the doors (threat T-22).
 - Not allow risk escalation to be muted (FS 6.17) and meet the 5-minute target (FS-NOT-04).
 - Add its own delivery-state storage by its own change request; this table has no delivery column.
 

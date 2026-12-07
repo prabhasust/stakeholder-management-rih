@@ -47,7 +47,7 @@
   "$defs": {
     "Refusal": {
       "type": "string",
-      "enum": ["owner_cannot_own", "escalation_not_allowed", "closed_cannot_escalate", "escalated_cannot_close", "escalated_cannot_archive", "note_required", "not_escalated", "retired_value", "wrong_side_role", "record_not_found", "already_related", "matrix_invalid", "contact_not_hub_user", "not_allowed", "not_found", "bad_request", "conflict"]
+      "enum": ["owner_cannot_own", "escalation_not_allowed", "closed_cannot_escalate", "escalated_cannot_close", "escalated_cannot_archive", "note_required", "not_escalated", "retired_value", "wrong_side_role", "record_not_found", "not_on_this_risk", "risk_archived","already_related", "matrix_invalid", "contact_not_hub_user", "not_allowed", "not_found", "bad_request", "conflict"]
     },
     "Outcome": {
       "type": "object",

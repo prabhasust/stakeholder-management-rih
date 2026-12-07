@@ -16,7 +16,9 @@ info:
     token (BE-08, BE-09). The rating is worked out by the record store (likelihood x consequence, RS-20) and is never
     a request property. Problem replies, the request identifier, the idempotency key, the security scheme, If-Match,
     HubUserRef and ReferenceValueRef are F-006's, F-013's and F-014's definitions, referenced (constitution P3); F-023
-    adds no problem type. Every object schema sets additionalProperties false.
+    adds no problem type. Every object schema sets additionalProperties false. An archived risk takes no further
+    change: updateRisk, changeRiskOwner, closeRisk, archiveRisk and the four link and relation doors answer 400 naming
+    state (risk_archived); escalateRisk answers closed_cannot_escalate.
   x-srih-feature: F-023
 servers:
   - url: https://localhost
@@ -34,9 +36,12 @@ paths:
       description: >
         Order: escalated risks first, newest escalation first; then rating high to low; then title; record id as
         tie-breaker (research R-11). Closed risks are left out unless status is closed or all; archived risks are left
-        out unless includeArchived is true. At most 1,000 matching risks are read; beyond that complete is false and
-        the screen says so in words (R-11). A filter value naming a hidden or unknown record gives an empty page.
+        out unless includeArchived is true. At most 1,000 risks are read; q, band and role are applied to those.
+        complete is false when more than 1,000 risks match the other filters, or when a link read for the role filter
+        is cut off, and the screen says so in words (R-11). A filter value naming a hidden or unknown record gives an
+        empty page.
       x-srih-door-kind: read
+      x-srih-access-probe: records-interface
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/OwnerFilter'
@@ -107,6 +112,7 @@ paths:
         Home "Open risks" card calls this with status=open (FR-031). A user who may open no risk gets 25 zero counts and
         the card shows its empty state (FR-019).
       x-srih-door-kind: read
+      x-srih-access-probe: records-interface
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/OwnerFilter'
@@ -138,6 +144,7 @@ paths:
       summary: The escalated risks the user may open, newest escalation first (FR-012)
       description: The data the executive dashboard (F-027) shows. A cleared risk is not listed.
       x-srih-door-kind: read
+      x-srih-access-probe: records-interface
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/LevelFilter'
@@ -160,9 +167,12 @@ paths:
   /api/v1/risks/settings:
     get:
       operationId: getRiskSettings
-      summary: The matrix, the risk categories (active and retired) and the escalation levels the screens need (FR-004, FR-023)
-      description: Readable by every role with view on configuration. Escalation contacts are not in this reply.
+      summary: The matrix, the risk categories and roles (active and retired) and the escalation levels the screens need (FR-004, FR-015, FR-023)
+      description: >
+        Readable by every role with view on configuration. matrix and matrixVersion are both null when no matrix row
+        exists; no band is made up. Escalation contacts are not in this reply. A query parameter is 400.
       x-srih-door-kind: read
+      x-srih-access-probe: records-interface
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
       responses:
@@ -174,6 +184,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/RiskSettingsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '429': {$ref: '#/components/responses/Throttled'}
@@ -183,6 +194,7 @@ paths:
       operationId: getEscalationContacts
       summary: The escalation contacts of one level - hub administrator only (FR-023)
       x-srih-door-kind: read
+      x-srih-access-probe: records-interface
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/Level'
@@ -275,6 +287,7 @@ paths:
         (FR-021; F-006). Linked people, related records and history rows the user may not open are not returned,
         named or counted (FR-019).
       x-srih-door-kind: read
+      x-srih-access-probe: records-interface
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/Id'
@@ -422,10 +435,13 @@ paths:
       description: >
         Allowed to the owner, or to a user holding F-006 approve with condition risk-escalation (SRIH S&E Lead), each
         also needing F-006 edit (escalation_not_allowed otherwise). Refused on a closed or archived risk
-        (closed_cannot_escalate). One change set, serialised on If-Match (ADR-F023-04): the risk's escalated,
-        escalatedTo, escalatedBy and escalatedOn; one risk-escalation row of type set; one escalation-event row naming
-        the contacts of the level who may open the risk. The same level again: 200 with changed false, nothing
-        written. Two saves at once: one 200, one 412, exactly one event. A repeat of the same Idempotency-Key gets the
+        (closed_cannot_escalate). Order of checks: the access decision; then the version (a stale If-Match is 412, even
+        when the level asked for is the one now stored); then closed or archived; then the same level. One change set,
+        serialised on If-Match (ADR-F023-04): the risk's escalated, escalatedTo, escalatedBy and escalatedOn; one
+        risk-escalation row of type set; one escalation-event row naming the contacts of the level who may open the
+        risk. The same level again, with the current version: 200 with changed false, nothing written, notified 0 (no
+        one is named), notNotifiedCount 0 and noContactsSet false. Two saves at once: one 200, one 412, exactly one
+        event. A repeat of the same Idempotency-Key gets the
         kept reply after a fresh access decision; the event id is made from the risk id and version, so no second
         event is written in any case.
       x-srih-door-kind: write
@@ -460,8 +476,10 @@ paths:
       operationId: clearRiskEscalation
       summary: Clear the escalation flag with a note (FR-011)
       description: >
-        The same users as escalateRisk. note is required (note_required). One change set: the risk's escalated false
-        and one risk-escalation row of type clear with the note. No escalation event. A risk not escalated: not_escalated.
+        The same users as escalateRisk. note is required (note_required). A stale If-Match is 412 before any other risk
+        rule. One change set: the risk's escalated false with escalatedTo, escalatedBy and escalatedOn emptied, and one
+        risk-escalation row of type clear with the note (the history keeps the level, who and when). No escalation
+        event. A risk not escalated: not_escalated.
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -494,9 +512,11 @@ paths:
       operationId: addRiskPersonLink
       summary: Link a person the user may open to the risk, with one role (FR-015)
       description: >
-        Decided by F-006 edit on the risk and create on the link. The person is read as the user first; hidden and
+        Decided by F-006 edit on the risk alone, with the risk read as the user; the link is then written inside the
+        logged change step. No right on the link itself is asked. The person is read as the user first; hidden and
         missing give one body (record_not_found). The role's side must match the person's type (wrong_side_role);
-        a retired role is refused (retired_value).
+        a retired role is refused (retired_value); a second active link for the same person and role is
+        already_related.
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -526,6 +546,11 @@ paths:
     post:
       operationId: endRiskPersonLink
       summary: End a person link (archives the link; FR-015)
+      description: >
+        Decided by F-006 edit on the risk alone, with the risk read as the user; the link is then archived inside the
+        logged change step. F-006 delete is not asked. The link is read as the user and its artefact must be the risk
+        {id}; a link that is missing, hidden, already ended, or on any other record is the one 404 and nothing changes. If-Match is
+        the link's version (LinkedPerson.version).
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -554,7 +579,8 @@ paths:
       operationId: addRiskRelation
       summary: Relate the risk to an issue or an interaction the user may open (FR-016)
       description: >
-        Decided by F-006 edit on the risk. The record is read as the user first; hidden and missing give one body
+        Decided by F-006 edit on the risk alone, with the risk read as the user; the relation is then written inside
+        the logged change step. The record is read as the user first; hidden and missing give one body
         (record_not_found). A second active relation to the same record is already_related.
       x-srih-door-kind: write
       parameters:
@@ -585,6 +611,11 @@ paths:
     post:
       operationId: endRiskRelation
       summary: End a relation to an issue or interaction (archives the relation; FR-016)
+      description: >
+        Decided by F-006 edit on the risk alone, with the risk read as the user; the relation is then archived inside
+        the logged change step. F-006 delete is not asked. The relation is read as the user and its risk must be {id};
+        a relation that is missing, hidden, already ended, or on another risk is the one 404 and nothing changes.
+        If-Match is the relation's version (RelatedRecord.version).
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -673,6 +704,7 @@ components:
       name: level
       in: query
       required: false
+      description: Matches only risks that are escalated now (escalated true) at this level.
       schema: {$ref: '#/components/schemas/EscalationLevel'}
     CategoryFilter:
       name: category
@@ -695,7 +727,9 @@ components:
       name: q
       in: query
       required: false
-      description: Words in the title. Plain text; never logged (BE-20).
+      description: >
+        Every word given appears in the title, ignoring case. Matched by the backend over the titles of the risks
+        already read (R-11). Plain text; never logged (BE-20).
       schema: {type: string, minLength: 2, maxLength: 100, x-data-class: general-personal}
     LikelihoodFilter:
       name: likelihood
@@ -834,7 +868,7 @@ components:
         rows: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/RiskRow'}}
         pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
         total: {type: integer, minimum: 0, maximum: 1000, description: Matching risks the user may open (FR-020 heading number)., x-data-class: general}
-        complete: {type: boolean, description: False when more than 1,000 matching risks exist (R-11)., x-data-class: general}
+        complete: {type: boolean, description: False when the 1,000-risk cap or a link read cut the result short (R-11)., x-data-class: general}
         nextCursor: {$ref: '#/components/schemas/Cursor'}
     MatrixCell:
       type: object
@@ -852,7 +886,7 @@ components:
       properties:
         cells: {type: array, minItems: 25, maxItems: 25, items: {$ref: '#/components/schemas/MatrixCell'}}
         total: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
-        complete: {type: boolean, x-data-class: general}
+        complete: {type: boolean, description: As RiskPage.complete., x-data-class: general}
     EscalationEntry:
       type: object
       additionalProperties: false
@@ -862,7 +896,7 @@ components:
         level: {$ref: '#/components/schemas/EscalationLevel'}
         by: {$ref: '#/components/schemas/HubUserRef'}
         on: {type: string, format: date-time, x-data-class: general}
-        note: {type: [string, 'null'], maxLength: 2000, description: The clearing note; null for set, or when F-006 masks sensitive fields., x-data-class: sensitive}
+        note: {type: [string, 'null'], maxLength: 2000, description: The clearing note; null for set, and null whenever risk.description is hidden from the user (maskedFields then names note)., x-data-class: sensitive}
     RoleRef:
       type: object
       additionalProperties: false
@@ -904,26 +938,27 @@ components:
       required: [mayEdit, mayChangeOwner, mayClose, mayEscalate, mayClear, mayArchive, mayLink]
       description: For showing buttons only; every door decides again.
       properties:
-        mayEdit: {type: boolean}
-        mayChangeOwner: {type: boolean}
-        mayClose: {type: boolean}
-        mayEscalate: {type: boolean}
-        mayClear: {type: boolean}
-        mayArchive: {type: boolean}
-        mayLink: {type: boolean}
+        mayEdit: {type: boolean, x-data-class: general}
+        mayChangeOwner: {type: boolean, x-data-class: general}
+        mayClose: {type: boolean, x-data-class: general}
+        mayEscalate: {type: boolean, x-data-class: general}
+        mayClear: {type: boolean, x-data-class: general}
+        mayArchive: {type: boolean, x-data-class: general}
+        mayLink: {type: boolean, description: F-006 edit on the risk - adding and ending links and relations., x-data-class: general}
     RelatedCounts:
       type: object
       additionalProperties: false
-      required: [people, related, history]
-      description: Each is the number of entries in that list as returned - records the user may open only (FR-008).
+      required: [people, issues, interactions, history]
+      description: Each is the number of entries in that list as returned - records the user may open only (FR-008). issues and interactions count the related entries of that table.
       properties:
         people: {type: integer, minimum: 0, maximum: 200, x-data-class: general}
-        related: {type: integer, minimum: 0, maximum: 200, x-data-class: general}
+        issues: {type: integer, minimum: 0, maximum: 200, x-data-class: general}
+        interactions: {type: integer, minimum: 0, maximum: 200, x-data-class: general}
         history: {type: integer, minimum: 0, maximum: 200, x-data-class: general}
     RiskRecordView:
       type: object
       additionalProperties: false
-      required: [id, version, title, category, description, actions, likelihood, consequence, rating, band, status, owner, escalation, sensitivity, archived, maskedFields, people, related, history, counts, riskActions]
+      required: [id, version, title, category, description, actions, likelihood, consequence, rating, band, status, owner, escalation, sensitivity, archived, maskedFields, people, related, history, counts, complete, riskActions]
       properties:
         id: {type: string, format: uuid, x-data-class: general}
         version: {type: string, maxLength: 100, x-data-class: general}
@@ -940,11 +975,12 @@ components:
         escalation: {$ref: '#/components/schemas/EscalationState'}
         sensitivity: {$ref: '#/components/schemas/Sensitivity'}
         archived: {type: boolean, x-data-class: general}
-        maskedFields: {type: array, maxItems: 10, items: {type: string, enum: [description, actions, note]}}
+        maskedFields: {type: array, maxItems: 10, items: {type: string, enum: [description, actions, note], x-data-class: general}}
         people: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/LinkedPerson'}}
         related: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/RelatedRecord'}}
         history: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/EscalationEntry'}}
         counts: {$ref: '#/components/schemas/RelatedCounts'}
+        complete: {type: boolean, description: False when the link, relation or history read was cut off at 200 rows; the page says so., x-data-class: general}
         riskActions: {$ref: '#/components/schemas/RiskActions'}
     RiskCreate:
       type: object
@@ -1016,11 +1052,16 @@ components:
     RiskSettingsView:
       type: object
       additionalProperties: false
-      required: [matrix, matrixVersion, categories, levels]
+      required: [matrix, matrixVersion, categories, roles, levels]
       properties:
-        matrix: {$ref: '#/components/schemas/RiskMatrix'}
-        matrixVersion: {type: [string, 'null'], maxLength: 100, description: The setting row's version for If-Match; null when no matrix row exists (every cell No band set)., x-data-class: general}
+        matrix:
+          description: null when no matrix row exists; the screens then say the matrix is not set up.
+          oneOf:
+            - {$ref: '#/components/schemas/RiskMatrix'}
+            - {type: 'null'}
+        matrixVersion: {type: [string, 'null'], maxLength: 100, description: The setting row's version for If-Match; null exactly when matrix is null., x-data-class: general}
         categories: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/ReferenceValueRef'}}
+        roles: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/RoleRef'}}
         levels: {type: array, minItems: 2, maxItems: 2, items: {$ref: '#/components/schemas/EscalationLevel'}}
     EscalationContactsView:
       type: object
