@@ -48,7 +48,7 @@ The shared helper `applyMockFaultToResponse` is **not** used: its `Retry-After: 
 | `slow` | the normal reply after 10,000 ms (a test may shorten it with the `slowDelayMilliseconds` option) |
 | `throttled` | 429 Problem, `Retry-After: 2` (a test may set another value with `retryAfterSeconds`) |
 | `bad_data` | 200; the body is valid JSON; the `payload` string of `FAULT-SYS-013-MALFORMED` is one element of `items`, at index 1, or last when there is at most one item. The payload itself is unfinished JSON text, carried as a string, so the reply still parses and that element fails the item schema |
-| `duplicate` | 200; the item the fixture names is sent twice: `FAULT-SYS-013-DUPLICATE.duplicateOf` (`SRC-DIR-0001`) on the people read, `duplicateOfPolicy` (`SRC-CNS-0001`) on the other two. A reply that does not hold the named item is unchanged |
+| `duplicate` | 200; the item the fixture names is sent twice: `FAULT-SYS-013-DUPLICATE.duplicateOf` (`PACK-ITEM-710001`) on the people read, `duplicateOfPolicy` (`PACK-ITEM-730001`) on the other two. A reply that does not hold the named item is unchanged |
 
 ## Scenario engine intake (F-043 Q2)
 
@@ -65,11 +65,11 @@ No other person is accepted. A new row needs a change to this table.
 ### Rules
 
 - `directory.change` (`role-change`, `move`, `departure`): the step's `person` must be in the mapping. When the step names an item, the item must be a `directory-change` item whose `workEmail` equals the mapped entry's, and whose `changeKind` matches the action. **When the step's person and the item's person differ, the step is refused**; no rule picks one. The change is added at the step's simulated time with the item's content and `itemId`.
-- A `departure` with no item copies the person's latest entry, empties the position title and takes the next `itemId` from `SRC-DIR-9001` (a range only this uses).
+- A `departure` with no item copies the person's latest entry, empties the position title and takes the next `itemId` from `PACK-ITEM-790001` (a range only this uses). The engine's run log shows no item for such a step, because the step names none.
 - `policy.publish`: adds the step's `policy-item` or `consultation` at the step's time, with `closes_at` as `closesAt` when given. A re-published consultation keeps its `itemId` and takes the new `closesAt`.
 - A refused event (unknown person, wrong kind, mismatch) is 422 `event_refused` with a short reason; nothing is half-applied.
 
-Samples name `SRC-DIR-8001` (role change), `SRC-DIR-8002` (move) and `SRC-CNS-0003` (consultation), all `servedFrom: engine`.
+Samples name `PACK-ITEM-718001` (role change), `PACK-ITEM-718002` (move) and `PACK-ITEM-730003` (consultation), all `servedFrom: engine`. These are F-037 pack items in the `PACK-ITEM-7nnnnn` range (data-model §2), so the engine's merged scenario schema, event contract, receipt and run log accept them with no change (plan feedback 2, B5). The kind of an item is read from the run's seed by its `itemId`, never from the identifier a caller sends: an identifier the seed does not hold as the expected kind (the cast's placeholder `PACK-ITEM-020` included) is refused with 422 `event_refused`.
 
 ## What it leaves out
 

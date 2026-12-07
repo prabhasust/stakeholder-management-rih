@@ -26,9 +26,10 @@
 | T-LDG-02 | integration | FR-020, US3-5 | A seeded hub user, with a credential issued on the run, lodges by hand → 201 with a new receipt, status `received`; CON-16 then reads it. The same `Idempotency-Key` again → the same receipt |
 | T-LDG-03 | integration (start path) | FR-006, US3-7, SC-003 | One started system: play the three samples, lodge by hand, try a lodging as the CON-16 identity, read with CON-16. Across every portal run's log: accepted lodgings equal the submissions added (nothing dropped), each with origin `seeded_user` or `scenario_engine`; every lodging of origin `service_identity` is 403 |
 | T-ENG-01 | integration | FR-021, US1-6 | Play `directory-change` in the local profile; CON-15, with the engine run's grant, returns the change when the run's time is at or after the step and not before. A `person` and item that differ, and a person outside the mapping → step `target-refused`, nothing added. The start command's run does not show the change |
-| T-ENG-02 | integration | FR-021, US2-4 | Play `policy-publish`; CON-15 with the grant returns `SRC-CNS-0003` from its step time with that `closesAt`; with the run's clock set after `closesAt` it leaves the open list |
+| T-ENG-02 | integration | FR-021, US2-4 | Play `policy-publish`; CON-15 with the grant returns `PACK-ITEM-730003` from its step time with that `closesAt`; with the run's clock set after `closesAt` it leaves the open list |
 | T-ENG-03 | integration | FR-021, US3-6 | Play `user-action`; the step is `played` for `sim.engager01`; CON-16 with the grant reads the new receipt. A cast person outside the mapping, and `MOCK-TEST-PERSONA` as actor → refused. The grant's credential appears in no run log or report, and another run's credential gets 401 or does not see the receipt |
-| T-ENG-04 | integration (start path) | FR-021, US4-16, SC-008 | `npm run scenario:samples`: the three samples pass in the local profile, 0 steps "target not present" |
+| T-ENG-04 | integration (start path) | FR-021, US4-16, SC-008 | The three samples, played in the local profile as `npm run scenario:samples` plays them: each result is `pass`, 0 steps "target not present" |
+| T-ENG-05 | integration | FR-021, US4-16, plan feedback 2 B5 | A step naming each new engine item (`PACK-ITEM-718001`, `730003`, `740003`) passes `validateScenario`; played in the local profile its outcome is `played` (not `target-error` or `target-refused`); the run log entry and the report event hold exactly that identifier in `itemIds`, and so does the run's engine-event receipt. A step naming the cast's placeholder `PACK-ITEM-020` against the feeds mock is `target-refused`. Fail: `schema-violation`, `unknown-item`, status 400, or an empty `itemIds` |
 | T-STR-01 | integration (start path) | FR-022, US4-1, SC-005 | `npm run start:local` with no network: `public-feeds-mock` and `consultation-portal-mock` ready within 300,000 ms with seeds loaded |
 | T-SEED-01 | unit | FR-025, US4-3, SC-006 | Each seed validates against `public-sources-seed.schema.json`; pack version recorded; every item has scope, sensitivity, responsible person, one viewer; a copy with one extra personal field (for example `homePhone`) in either form is refused |
 | T-SEED-02 | integration | FR-025, US4-4 | A seed with another pack version is refused at run creation |
@@ -38,6 +39,7 @@
 | T-SEED-06 | unit | FR-027, NFR-004, US4-14 | Pack version is the base minor + 1; every seed in `data/synthetic/seeds/` records it; two runs of `npm run generate` give identical hashes; every existing mock starts on its re-derived seed |
 | T-SEED-07 | unit | FR-024, US4-12, SC-006 | Counts of `servedFrom: seed` items meet every minimum in data-model §4; a seed one short fails the test |
 | T-SEED-08 | unit | FR-027, US4-13 | Every new item passes F-003's safety checks: screened cast people only, `gov-sim.example` / `evo-sim.example`, no identifier patterns, "SIMULATED DATA", paper and submission footer text; every text is from the template file |
+| T-SEED-09 | unit | data-model §2, plan feedback 2 B5 | Every F-037 pack item's `itemId` is in `PACK-ITEM-71nnnn` to `74nnnn` for its kind; no simulation-cast item and no other pack item is in `PACK-ITEM-700000` to `799999` |
 | T-KEY-01 | unit | FR-026, US5-1 to US5-4 | Every seed item has an answer-key entry with `seededBackends` and the tests that use it; directory entries name the reads that must and must not return them; consultations name `closesAt` and the open-read result; fixtures name the fault |
 | T-KEY-02 | unit | SYN-KEY-01 | The generator writes each new item's answer-key entry before the item (order check on the generation log) |
 | T-KEY-03 | security | FR-026, US5-5 | Dependency rule: nothing in `mocks/`, `connectors/`, `services/`, `apps/` imports the answer key; a planted import fails the rule |
@@ -75,12 +77,14 @@
 
 | File | Change | CR |
 |---|---|---|
-| `tests/integration/government-side.test.ts` | the asserted item identifiers of `policy-publish` and `user-action` become `SRC-CNS-0003` and `SRC-SUB-0003`; the local-profile lodge case now expects `played` and result `pass` | CR-F037-03 |
+| `tests/integration/government-side.test.ts` | the asserted item identifiers of `policy-publish` and `user-action` (lines 61 and 67) become `PACK-ITEM-730003` and `PACK-ITEM-740003`; the local-profile lodge case now expects `played` and result `pass` | CR-F037-03 |
 | `tests/integration/outlook-mocks-started.test.ts`, `tests/integration/assistant-start.test.ts`, `tests/system/*` | read only: part names come from `systemPartNames()`; they are re-run, and changed only if they list ports | CR-F037-04 |
 | `tests/integration/local-start-simulation-failure.test.ts`, `tests/helpers/started-system.ts` | the port plan gains two ports | CR-F037-04 |
 | the guard test of `scripts/local-system/served-contracts.ts` | not edited; it passes once the two mock contracts are listed in `EXCLUDED_CONTRACTS` | CR-F037-04 |
 
 Not affected (**Observed**): `tests/unit/government-side.test.ts`, `tests/unit/scenario-validator.test.ts`, `tests/integration/reference-week-play.test.ts` and `tests/scenarios/performance/reference-week.yaml` keep their `PACK-ITEM-` references, which stay in the simulation cast and are played against the test-only target or only validated.
+
+**Run unchanged and must pass**: `tests/integration/samples.test.ts` and `tests/integration/scenario-engine-repeat.test.ts`, with no edit to either and no edit to any F-043 contract, schema or validator. Why they should (**Inferred** from reading the merged code; no test is run in this round): both play the samples against the test-only target; the validator finds the new items in the generated `pack.json`; the identifiers match `^PACK-ITEM-[0-9]{3,6}$`; the test-only target accepts any contract-valid event; and the 14 sample files stay 14. The samples name the new items only after the generator has put them in `pack.json`, so the generator task comes before the sample task.
 
 ## Success criteria to tests
 
@@ -93,7 +97,7 @@ Not affected (**Observed**): `tests/unit/government-side.test.ts`, `tests/unit/s
 | SC-005 | T-STR-01 |
 | SC-006 | T-SEED-01, T-SEED-03, T-SEED-07, T-KEY-01 |
 | SC-007 | T-FLT-01 to T-FLT-06, T-DCF-01, T-RID-01, T-MODE-01 |
-| SC-008 | T-ENG-04 |
+| SC-008 | T-ENG-04, T-ENG-05 |
 
 ## Sources used
 

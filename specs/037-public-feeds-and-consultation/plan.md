@@ -12,7 +12,7 @@
 
 1. **CON-15** (`PublicFeedsPort`) and **CON-16** (`ConsultationPortalPort`) in one new shared module `connectors/public-sources/`, on F-002's framework. They are read only, act as their own service identity, take a caller-held read position (ADR-F037-03), read only approved sources, send only `public` values, offer `simulated` and `live` modes (live refused here; no sandbox exists), and lose or double no item.
 2. **Two mocks**, each with its own loopback listener, request log, status view and fault behaviour (ADR-F037-01): the feeds mock `mocks/sys-013-public-feeds/` (`/directory`, `/policy`, SIM 5.4, port 3448) and the portal mock `mocks/sys-023-consultation-portal/` (`/gov`, SIM 5.5, port 3449). Both have engine intake (F-043), which accepts simulation-cast people only through an explicit mapping. Two fixed service personas (ADR-F037-02). The engine gives the connector's identity a credential on its own run, so what it plays can be read (ADR-F037-05).
-3. **Pack additions** by F-003's generator: four new item kinds (`directory-change`, `policy-item`, `consultation`, `submission`), their answer-key entries (written first), fixed templates, pack `2.10.0` → **`2.11.0`**, and all seeds re-derived.
+3. **Pack additions** by F-003's generator: four new item kinds (`directory-change`, `policy-item`, `consultation`, `submission`), their answer-key entries (written first), identifiers `PACK-ITEM-7nnnnn` (data-model §2), fixed templates, pack `2.10.0` → **`2.11.0`**, and all seeds re-derived.
 4. **One settings file** `infra/profiles/proposed/public-sources.simulation.json` (mode, approved source list, address, location).
 5. **Additive changes to merged features** by change request: two fixed personas (F-002, CR-F037-01), four probe sub-doors (F-043, CR-F037-02), three sample scenarios and the test that names their items (F-043, CR-F037-03), two start parts and ports (F-013, CR-F037-04), new kinds in F-003's pack (CR-F037-05) and the engine's credential grant (F-043, CR-F037-06).
 
@@ -65,7 +65,7 @@ Nothing is written to the hub, and no BFF route, screen, Graph scope, package, s
 | P2 Readable by the pair | GTE-READ-01 | One module per concern; glossary-style names from SIM 5.4/5.5; rule ids PF-01 to PF-10 and PP-01 to PP-09 in code and tests; one limits file | Project Structure; mock specifications | PASS at plan; confirmed at G5 |
 | P3 Simplest approved solution; reuse | No catalogue control | **Reused**: F-002 run manager and issued credentials (`findRunByCredential`, the records mock pattern), fault mode setting, seed loader, rebasing, `ConnectorResult`, retry, breaker, limiter, class filter, `selectConnectorMode`; F-003 generator and safety checks; F-008 `ConnectorAnswerKeyEntry`; F-043 intake registry, event catalogue, door registry pattern (F-017 sub-doors); F-017's caller-held state pattern. **Not reused, with reason (research R-01)**: the shared backend router, request log and fault reply helper. **Defined for the first time**: `DirectoryChangeKind`, `SubmissionStatus`, feed modes, `ReadPosition`, rule ids PF/PP, four pack kinds, the public-sources settings schema | "Simplicity check"; research R-01 to R-14 | PASS (reviewed by E06) |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Background connector (Catalogue `pattern: connector`); no browser or BFF route; no direct call | "Integration decisions"; architecture §15 | PASS |
-| P5 Contracts before implementation | GTE-ARCH-03 | Two OpenAPI files, the ports contract, two JSON schemas written before code | `contracts/` | **Parse PASS, lint NOT RUN**. **Observed** (2026-12-08, temporary Vitest check, since removed): both OpenAPI files parse with `yaml` and their references resolve and schemas load with `ajv`; both JSON schemas compile; the seed schema accepts a good record of every kind and refuses an added field; the repository's data-class, error-body, security and idempotency rules were checked by that script. Spectral itself did not run (`npx` needs an approval this session cannot give). Command for the tech lead, before approving G3: `npx --yes @stoplight/spectral-cli@6.17.1 lint "specs/037-public-feeds-and-consultation/contracts/*.openapi.yaml" --ruleset .spectral.yaml`; CI runs the same version |
+| P5 Contracts before implementation | GTE-ARCH-03 | Two OpenAPI files, the ports contract, two JSON schemas written before code | `contracts/` | **Parse PASS, lint NOT RUN**. **Observed** (2026-12-08, after plan feedback 2; temporary Vitest check, since removed): both OpenAPI files parse with `yaml`, their references resolve and schemas load with `ajv`; both JSON schemas compile; the seed schema accepts a good record of every kind and refuses an added field; the repository's data-class, error-body, security and idempotency rules were checked by that script. Spectral itself did not run (`npx` needs an approval this session cannot give). Command for a person, before approving G3: `npx --yes @stoplight/spectral-cli@6.17.1 lint "specs/037-public-feeds-and-consultation/contracts/*.openapi.yaml" --ruleset .spectral.yaml`; CI runs the same version |
 | P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-03, GTE-SEC-04, GTE-INT-05 | **Service identity uses listed**: CON-15 as `MOCK-FEEDS-SERVICE-PERSONA` (live: managed identity, not built) reads the three feeds only; CON-16 as `MOCK-PORTAL-SERVICE-PERSONA` reads receipts only. Both because public data is read on a schedule with no user (SIM 3.2, SIM-CON-06, NFR-SEC-A11). Neither identity reads or writes a hub record. User tokens are refused by the mocks' reads (PF-01, PP-01); the CON-16 identity is refused when it lodges (PP-02). No secret in code; no Graph scope | ADR-F037-02; `threat-model.md` S-01 to S-03; T-ACC-01, T-LDG-01 | PASS for simulated scope. **Condition**: live identity designed, not built (RR-01) |
 | P7 One access rule on every surface | GTE-RF-01 | Each item has one scope and sensitivity and one viewer; mocks fail closed (missing values fail the seed schema; any other caller refused); four probe sub-doors | `ring-fencing-residency.md`; T-ACC-01, T-RFP-01 | **Condition**: simulated early warning only (CF-21); catalogue control `not_built` |
 | P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | Work details of invented officials only; no score, opinion or match; no AI at run or build time | `privacy-assessment.md` | PASS for G3 evidence; compliance owner decides |
@@ -84,7 +84,7 @@ Nothing is written to the hub, and no BFF route, screen, Graph scope, package, s
 
 **Catalogue controls not in the table**: GTE-AGT-01 and GTE-AGT-02 are agent controls that no product principle cites; no agent, model or server is added, and no human-owned file is written.
 
-**Post-design re-check**: no breach found; no waiver needed (no F13). Four rows are conditions, not passes: P6 (live identity), P7 (simulated early warning), P9 (real source location) and P12 (headroom at F-036).
+**Post-design re-check**: no breach found; no waiver needed (no F13). Five rows are conditions, not passes: P5 (Spectral lint not run), P6 (live identity), P7 (simulated early warning), P9 (real source location) and P12 (headroom at F-036). The two G2 conditions on this gate (OI-02, OI-04) are open ("Decisions and waivers").
 
 ## Cross-feature dependencies
 
@@ -96,7 +96,9 @@ Nothing is written to the hub, and no BFF route, screen, Graph scope, package, s
 
 **F-008 Audit, labels and monitoring** (merged). Consumed: `ConnectorAnswerKeyEntry` shape.
 
-**F-043 Scenario engine** (merged). Consumed: event catalogue routing (`directory.change`, `policy.publish` → SYS-013; `lodge-submission` → SYS-023, **Observed**), `EngineEvent`, intake registry, door registry, the simulation cast. **Extended**: four probe sub-doors (CR-F037-02), the three samples and `government-side.test.ts` (CR-F037-03), and the engine's credential grant on its own runs (CR-F037-06, ADR-F037-05). Run isolation (F-043 FR-015) is unchanged.
+**F-043 Scenario engine** (merged). Consumed: event catalogue routing (`directory.change`, `policy.publish` → SYS-013; `lodge-submission` → SYS-023, **Observed**), `EngineEvent`, intake registry, door registry, the simulation cast. **Extended**: four probe sub-doors (CR-F037-02), the item references in the three samples and in `government-side.test.ts` (CR-F037-03), and the engine's credential grant on its own runs (CR-F037-06, ADR-F037-05). Run isolation (F-043 FR-015) is unchanged. **Not changed** (plan feedback 2, B5): F-043's four contracts and schemas, its validator and its run log; the new items use the `PACK-ITEM-` form they already accept.
+
+**Reviewer note** (for the approver): plan feedback 2 says "leave F-043 unchanged" and also asks for CR-F037-03 to be rewritten to the new identifiers. The plan reads this as: no F-043 contract, schema or engine rule changes for B5. CR-F037-03 still edits four F-043-owned files (three sample YAML files and `government-side.test.ts`), item references and the one local-profile case only, because FR-021 and US4-16 need the samples to name items the mocks can serve and `samples.test.ts` fixes the sample count at 14. `samples.test.ts` and `scenario-engine-repeat.test.ts` are not edited. CR-F037-02 and CR-F037-06 are as they were.
 
 **F-005 Record store** (merged). Consumed read-only: the records seed's verified government people (45 with a `gov-sim.example` address, **Observed**), to choose the contradiction and not-in-hub people (DEC-F037-05). No runtime call.
 
@@ -189,11 +191,11 @@ tests/{unit,contract,integration,security}/   # F-037 suites (test-strategy.md)
 | FR-018 | location check; request id | T-LOC-01, T-RID-01 |
 | FR-019 | CON-15.md, CON-16.md; contracts; tests | T-CTR-00, T-CTR-01, T-MAP-01, review E12 |
 | FR-020 | feeds mock PF-01..10; portal mock PP-01..09 | T-DIR-*, T-CNS-*, T-LDG-*, T-FLT-* |
-| FR-021 | intake (`feeds-engine-intake.ts`, `portal-engine-intake.ts`) with cast mappings; engine credential grant; samples | T-ENG-01 to T-ENG-04 |
+| FR-021 | intake (`feeds-engine-intake.ts`, `portal-engine-intake.ts`) with cast mappings; engine credential grant; samples; item identifiers F-043 accepts | T-ENG-01 to T-ENG-05 |
 | FR-022 | SIM-MCK rules in each mock's own listener, log and status view; descriptions; start parts | T-STR-01, T-CTR-01, T-MCK-01, T-MCK-02, T-SEC-01, T-OFF-01 |
 | FR-023 | issued credentials only; `permittedViewers`; PF-01, PP-01 | T-ACC-01, T-RFP-01 |
 | FR-024 | generator `public-sources-items.ts`; data-model §4 | T-SEED-07, T-CNS-02 |
-| FR-025 | access fields; rebasing; pack version; forms | T-SEED-01 to T-SEED-05 |
+| FR-025 | access fields; rebasing; pack version; forms; identifier range | T-SEED-01 to T-SEED-05, T-SEED-09 |
 | FR-026 | `public-sources-answer-key.ts` | T-KEY-01 to T-KEY-03 |
 | FR-027 | templates; screened cast; pack 2.11.0; re-derivation | T-SEED-06, T-SEED-08 |
 | NFR-001 | mode refusals; inventory | T-MODE-01, T-SEC-01 |
@@ -305,7 +307,7 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | ID | Summary | Owner | Gate | Status |
 |---|---|---|---|---|
 | Q1 to Q5, B4 dates, A-07 | Spec feedback 1 and 2 decisions; A-07 confirmed at G2 | Product owner | G2 (2026-12-05) | **Decided**, applied |
-| G2 note | As written: "OI-02 (…) and OI-04 (…) answered before the plan relies on them; until then the most restrictive reading applies." | Product owner | G2 | **Applied**: neither is answered. OI-02 → the plan follows Decision Q1 (CON-15 reads consultations; CON-16 reads receipts only) and changes no human-owned text; OI-04 → DEC-F037-16 |
+| G2 conditions | The whole sentence of `G2.yaml` `notes`: "Conditions carried to G3 (plan): OI-02 (SYS-023 purpose text and F-045 description change requests, product owner and catalogue owner) and OI-04 (receipt identifier class, catalogue owner and compliance owner) answered before the plan relies on them; until then the most restrictive reading applies." | Product owner; catalogue owner; compliance owner | **G3** | **Open**: both are conditions on this gate and neither is answered. The plan keeps the most restrictive reading of each and relies on neither answer (rows OI-02 and DEC-F037-16). The G3 pack puts both to the approver |
 | ADR-F037-01 / DEC-F037-01 | Each mock has its own loopback listener (3448, 3449), accepts credentials issued on its run, keeps its own log and status view and implements the faults; shared router unchanged | Architect | G3 | Proposed (plan feedback 1, B1, B4) |
 | ADR-F037-02 / DEC-F037-02 | Two fixed service personas; lodging only by seeded users or the engine | Architect; security lead | G3 | Proposed (CR-F037-01) |
 | ADR-F037-03 / DEC-F037-03 | Caller-held `ReadPosition` with boundary identifiers; inclusive reads; paging 200; `no_progress` failure | Architect | G3 | Proposed |
@@ -317,16 +319,16 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | DEC-F037-09 | Settings file and schema; `not_allowed` for unapproved sources and disabled connectors; `sandbox` refused; address parsed, `http` only for host 127.0.0.1 in simulated mode, no user information; location exactly `Australia` | Architect | G3 | Proposed |
 | DEC-F037-10 | Pack 2.11.0; T002 re-reads the base version and takes its minor + 1 | Product owner (rule D4) | Before implement | Proposed |
 | DEC-F037-11 | Version-only review records GEN-017 (identity seed) and GEN-009-R7 (change records) written by a person after re-derivation (human-owned `governance/approvals/`) | Product owner | Before G5 | **Open** (human action) |
-| DEC-F037-12 | Engine intake on both mocks with explicit cast mappings (one official, one lodger); person and item mismatch refused; the three F-043 samples name F-037 pack items | Tech lead; security lead | G3 | Proposed (CR-F037-03; plan feedback 1, B3) |
+| DEC-F037-12 | Engine intake on both mocks with explicit cast mappings (one official, one lodger); person and item mismatch refused; the three F-043 samples name F-037 pack items, whose identifiers are `PACK-ITEM-71nnnn` to `74nnnn` (`79nnnn` mock-made), a range the simulation cast (`001` to `031`) does not use, so F-043's contracts stay as merged | Tech lead; security lead | G3 | Proposed (CR-F037-03; plan feedback 1, B3). Identifier route decided in plan feedback 2, B5 |
 | DEC-F037-13 | Four probe sub-doors under `connector-endpoints` | Security lead; tech lead | G3 | Proposed (CR-F037-02) |
 | DEC-F037-14 | Answer-key entries in F-008's `ConnectorAnswerKeyEntry` shape, written before items | Test lead | G3 | Proposed |
 | DEC-F037-15 | Content from `data/synthetic/content/public-sources-templates.json`; no AI | Product owner (Q5 decided); test lead (file) | G3 | Proposed |
-| DEC-F037-16 | OI-04 most restrictive handling: receipt id sent only to the issuing portal, never logged (mock logs included) or put in an error | Compliance owner; catalogue owner (OI-04) | The G2 note sets no gate. **PROPOSAL**: OI-04 answered before G4 | Handling accepted (plan feedback 1); OI-04 **Open** |
+| DEC-F037-16 | OI-04, most restrictive reading: the receipt id is handled as not published. It is sent only in the one read back to the portal that issued it (Decision Q3), never logged (mock logs included) or put in an error. While OI-04 is open it goes to the loopback mock only, and CON-16 is not set to live | Compliance owner; catalogue owner (OI-04) | G3 (G2 condition) | Handling accepted (plan feedback 1); OI-04 **Open** |
 | DEC-F037-17 | Responsible person of public items: the first seeded hub user with persona `data-steward` in the Network scope; T002 records the id | Product owner (Q2 decided the role) | G3 | Accepted as proposed (plan feedback 1) |
 | ADR-F037-04 / DEC-F037-18 | Four pack item kinds with closed forms | Architect | G3 | Proposed (CR-F037-05) |
 | ADR-F037-05 / DEC-F037-19 | The engine issues the connector's service identity a credential on its own run | Architect; security lead | G3 | Proposed (CR-F037-06; plan feedback 1, B2) |
 | DEC-F037-20 | How a job in F-045 reads an engine run for the showcase (the grant is in process) | F-045 planner; architect | F-045's G3 | **Open** |
-| OI-02 | SYS-023 `purpose` and SIM §3.2 CON-16 row say CON-16 reads consultations; F-045 description names CON-16 | Catalogue owner; product owner | **PROPOSAL**: before F-045's plan | **Open** (human-owned texts; not edited) |
+| OI-02 | SYS-023 `purpose` and SIM §3.2 CON-16 row say CON-16 reads consultations; F-045 description names CON-16. Most restrictive reading: CON-16 reads only a submission's receipt, status and the consultation it answers; the portal mock has no consultations interface; no human-owned text is edited or treated as already changed | Catalogue owner; product owner | G3 (G2 condition); the spec asks for the changes before F-045's plan | **Open** (human-owned texts) |
 | OI-01, OI-05 | Submissions tracker and content-type-13 drafts have no carrying feature | Product owner | Replanning | **Open** |
 | OI-03 | Real approved public sources (SIM Q7) | Client | Before live | **Open** |
 | RF-F037-01 | Whether a public source outside Australia may be read when only `public` values are sent | Compliance owner | Before live | **Open** (refused until then) |
@@ -342,7 +344,7 @@ AGENTS.md requires an ADR and a G3 change request for a schema change and a publ
 |---|---|---|---|---|
 | CR-F037-01 | `mocks/shared/persona.ts`: `MOCK-FEEDS-SERVICE-PERSONA`, `MOCK-PORTAL-SERVICE-PERSONA` added to `FIXED_PERSONAS` | F-002 | FR-009, FR-023 | ADR-F037-02 |
 | CR-F037-02 | `mocks/ring-fence-probe/door-registry.ts` and `probe.ts`: `PUBLIC_SOURCE_DOORS` sub-doors, `probePublicSourceDoors`, and a run file `public-source-door-run.ts` that starts the two mocks for the probe | F-043 | P10 probe rule, FR-023 | — (pattern of CR-F017-02) |
-| CR-F037-03 | `tests/scenarios/samples/directory-change.yaml`, `policy-publish.yaml`, `user-action.yaml`: item references and comment. `tests/integration/government-side.test.ts`: the item identifiers at lines 61 and 67 and the local-profile lodge case at lines 70 to 74 (now `played`) | F-043 | FR-021, US4-16 | — |
+| CR-F037-03 | Item references only, no contract or schema. `tests/scenarios/samples/directory-change.yaml`: `PACK-ITEM-020` → `718001`, `021` → `718002`. `policy-publish.yaml`: `023` → `730003`. `user-action.yaml`: `024` → `740003`, and its comment. `tests/integration/government-side.test.ts`: line 61 → `730003`, line 67 → `740003`, and the local-profile lodge case at lines 70 to 74 (now `played`). The cast items stay as they are for F-043's other tests | F-043 | FR-021, US4-16 | ADR-F037-04 |
 | CR-F037-04 | New public interfaces: `PublicFeedsPort` and `ConsultationPortalPort` 1.0.0; settings schema 1.0.0; `scripts/local-system/system-definition.ts` replaces `mock-SYS-013`/`mock-SYS-023` with two start parts and adds two ports to `PortPlan` (with `tests/helpers/started-system.ts` where it lists ports); `scripts/local-system/served-contracts.ts` lists the two new mock contracts in `EXCLUDED_CONTRACTS` ("Mock contract"), without which its guard test fails | F-037 (new); F-013 (start file) | FR-011, FR-014, FR-022 | ADR-F037-01, ADR-F037-03 |
 | CR-F037-05 | `data/synthetic/types.ts` `PackItem.kind` gains `directory-change`, `policy-item`, `consultation`, `submission`; fault fixtures of SYS-013 and SYS-023 in `derive-seeds.ts`; pack version 2.11.0 | F-003 | FR-024 | ADR-F037-04 |
 | CR-F037-06 | `mocks/scenario-engine/run-controller.ts`: service credential on SYS-013 and SYS-023 runs, `connectorAccess()`; `local-environment.ts`: makes the two mocks and registers their intakes | F-043 | FR-021 | ADR-F037-05 |
@@ -380,7 +382,18 @@ No constitution violation; nothing to justify.
 | `specs/037-public-feeds-and-consultation/review/spec-feedback-2.md` | Feedback 2 | `d9a620f83772` |
 | `specs/037-public-feeds-and-consultation/review/impact.md` | After feedback 2 (as read) | `9d39b31c14fa` |
 | `specs/037-public-feeds-and-consultation/review/plan-feedback-1.md` | Plan feedback 1 | `3d145e8c9e27` |
-| `specs/037-public-feeds-and-consultation/reviews/plan-review.md` | Plan review | `4669aba00ded` |
+| `specs/037-public-feeds-and-consultation/reviews/plan-review.md` | Plan review pass 1 (as read then) | `4669aba00ded` |
+| `specs/037-public-feeds-and-consultation/reviews/plan-review.md` | Plan review pass 2 | `9dcc0bdad578` |
+| `specs/037-public-feeds-and-consultation/review/plan-feedback-2.md` | Plan feedback 2 | `9ede33ee6568` |
+| `data/synthetic/simulation-cast.ts` | F-043 | `a700dd3b00bb` |
+| `mocks/scenario-engine/event-player.ts` | F-043 | `00d7aa532b7b` |
+| `mocks/scenario-engine/test-only-target.ts` | F-043 | `3cc7281a3440` |
+| `mocks/scenario-engine/cli.ts` | F-043 | `0e3081c7812a` |
+| `specs/043-scenario-engine-and-simulation/contracts/scenario.schema.json` | F-043 | `d9ab7ce17ae9` |
+| `specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml` | F-043 | `fb8cc871aeb9` |
+| `specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml` | F-043 | `f513c3b50b16` |
+| `tests/integration/samples.test.ts` | F-043 | `586f787d0c12` |
+| `tests/integration/scenario-engine-repeat.test.ts` | F-043 | `e2f01fa1cf11` |
 | `.spectral.yaml` | Repository ruleset | `0a173359c792` |
 | `mocks/shared/run-manager.ts` | F-002 | `c757cafda44f` |
 | `mocks/shared/mock-control-server.ts` | F-002 | `d29b29a8e1da` |

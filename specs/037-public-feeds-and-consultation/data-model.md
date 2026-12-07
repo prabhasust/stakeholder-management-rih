@@ -10,7 +10,7 @@ The hub stores nothing in this feature (P20). Everything below is either (a) a v
 
 | Field | Type | Rule | Class (DC v2.4.0) | Source |
 |---|---|---|---|---|
-| `itemId` | string `^SRC-DIR-[0-9]{4}$` | Stable across reads | `public` | FR-001, FR-015 |
+| `itemId` | string `^PACK-ITEM-7[19][0-9]{4}$` | Stable across reads; ranges in §2 | `public` | FR-001, FR-015 |
 | `personName` | string 1..120 | As the source gives it | `general-personal` | FR-010, Q3 |
 | `workEmail` | string, email in `gov-sim.example` (simulation) | As the source gives it | `general-personal` | FR-010 |
 | `organisationName` | string 1..200 | | `public` | FR-001 |
@@ -24,7 +24,7 @@ The hub stores nothing in this feature (P20). Everything below is either (a) a v
 
 | Field | Type | Rule | Class |
 |---|---|---|---|
-| `itemId` | string `^SRC-POL-[0-9]{4}$` or `^SRC-CNS-[0-9]{4}$` | A consultation keeps its consultation `itemId` (A-07) | `public` |
+| `itemId` | string `^PACK-ITEM-7[23][0-9]{4}$` | A consultation keeps its consultation `itemId` (A-07) | `public` |
 | `itemKind` | `policy_item` \| `consultation` | | `public` |
 | `title` | string 1..300 | | `public` |
 | `organisationName` | string 1..200 | | `public` |
@@ -35,7 +35,7 @@ The hub stores nothing in this feature (P20). Everything below is either (a) a v
 
 | Field | Type | Rule | Class |
 |---|---|---|---|
-| `itemId` | string `^SRC-CNS-[0-9]{4}$` | Same id as in the policy-items read (A-07) | `public` |
+| `itemId` | string `^PACK-ITEM-73[0-9]{4}$` | Same id as in the policy-items read (A-07) | `public` |
 | `title` | string 1..300 | | `public` |
 | `organisationName` | string 1..200 | | `public` |
 | `opensAt` | date-time | | `public` |
@@ -54,7 +54,7 @@ The hub stores nothing in this feature (P20). Everything below is either (a) a v
 | `receiptId` | string `^RCPT-[A-Z0-9]{8}$` | Issued by the portal | `public` for sending only (Q3, OI-04); `general` in logs (DEC-F037-16) |
 | `lodgedAt` | date-time | | `general` |
 | `status` | `SubmissionStatus` | §6.2 | `general` |
-| `consultationItemId` | string `^SRC-CNS-[0-9]{4}$` | The consultation answered (P-02) | `public` |
+| `consultationItemId` | string `^PACK-ITEM-73[0-9]{4}$` | The consultation answered (P-02) | `public` |
 | `consultationTitle` | string 1..300 | | `public` |
 
 ### 1.6 `ReadPosition` (returned with every feed read; FR-013, ADR-F037-03)
@@ -78,30 +78,40 @@ Every item carries F-003's fields (**Observed** on pack items): `itemId`, `kind`
 
 | Kind (new, ADR-F037-04) | `itemId` | `seedTargets` | SYN content type | `realInterfaceForm` (closed) | `mockSeedForm` (closed) |
 |---|---|---|---|---|---|
-| `directory-change` | `SRC-DIR-nnnn` | `["SYS-013"]` | 21 | §1.1 fields except `changedAt`, plus `simulatedMarking` | the same, plus `personId`, `feedMode`, `servedFrom` |
-| `policy-item` | `SRC-POL-nnnn` | `["SYS-013"]` | none (SIM 5.4; spec feedback 1 item 7) | `itemId`, `title`, `organisationName`, `link`, `simulatedMarking` | the same |
-| `consultation` | `SRC-CNS-nnnn` | `["SYS-013"]` | 12 | `itemId`, `title`, `organisationName`, `closesOffsetDays`, `questions`, `paper {link, title, fileType}`, `paperFooter`, `simulatedMarking` | the same, plus `servedFrom` |
-| `submission` | `SRC-SUB-nnnn` | `["SYS-023"]` | 13 (final form) | the lodging body: `consultationItemId`, `text` | `consultationItemId`, `consultationTitle`, `text`, `lodgedByPersonaId`, `servedFrom`, and for a seeded one `receiptId`, `status` |
+| `directory-change` | `PACK-ITEM-71nnnn` | `["SYS-013"]` | 21 | §1.1 fields except `changedAt`, plus `simulatedMarking` | the same, plus `personId`, `feedMode`, `servedFrom` |
+| `policy-item` | `PACK-ITEM-72nnnn` | `["SYS-013"]` | none (SIM 5.4; spec feedback 1 item 7) | `itemId`, `title`, `organisationName`, `link`, `simulatedMarking` | the same |
+| `consultation` | `PACK-ITEM-73nnnn` | `["SYS-013"]` | 12 | `itemId`, `title`, `organisationName`, `closesOffsetDays`, `questions`, `paper {link, title, fileType}`, `paperFooter`, `simulatedMarking` | the same, plus `servedFrom` |
+| `submission` | `PACK-ITEM-74nnnn` | `["SYS-023"]` | 13 (final form) | the lodging body: `consultationItemId`, `text` | `consultationItemId`, `consultationTitle`, `text`, `lodgedByPersonaId`, `servedFrom`, and for a seeded one `receiptId`, `status` |
 
 The exact schemas are `contracts/public-sources-seed.schema.json`; an extra field in either form is refused (T-SEED-01). Forms hold no absolute date: `changedAt`, `publishedAt`, `opensAt` and `lodgedAt` come from the item's `dateOffsetDays` at re-basing, and `closesAt` from `closesOffsetDays`. `realInterfaceForm` and `mockSeedForm` carry the same content and expected result (SYN-PRN-09, FR-025, T-SEED-05). The mock serves only `mockSeedForm`.
 
 **`servedFrom`**: `seed` is served from the start; `engine` is held back until a scenario step plays it.
 
+**Identifier range** (plan feedback 2, B5): all four kinds use F-043's `PACK-ITEM-` form, in `PACK-ITEM-700000` to `PACK-ITEM-799999`, so the scenario engine's merged contracts (`^PACK-ITEM-[0-9]{3,6}$`) accept them unchanged. The second digit names the kind: `71` directory change, `72` policy item, `73` consultation, `74` submission, `79` made by the feeds mock at run time.
+
+**How the range was checked as unused** (**Observed**, 2026-12-08):
+
+- The simulation cast builds `PACK-ITEM-001` to `PACK-ITEM-031` only: 18 working items, then 6 sample items from number 19, then 7 probe targets (`data/synthetic/simulation-cast.ts`).
+- A search for `PACK-ITEM-7` over `data`, `mocks`, `tests`, `connectors`, `scripts`, `apps`, `services`, `specs`, `infra`, `docs`, `governance` and `pipeline`, before this change, found nothing. The generated `pack.json` holds no `PACK-ITEM-` identifier at all.
+- Existing tests use `PACK-ITEM-555`, `998` and `999` as identifiers that must not exist; all are outside the range.
+
+T-SEED-09 keeps this true: it fails if a simulation-cast item enters the range or an F-037 item leaves it.
+
 **Fixed identifiers** that tests, fixtures and samples name:
 
 | Identifier | Item |
 |---|---|
-| `SRC-DIR-0001` | the first seeded directory change; the item the feeds duplicate fixture repeats on the people read |
-| `SRC-DIR-8001`, `SRC-DIR-8002` | engine items: role change and move of `official.004@gov-sim.example` |
-| `SRC-DIR-9001` upward | made by the mock for a departure step with no item (never in the pack) |
-| `SRC-POL-0001`, `SRC-POL-0002` | policy items at −60 and −20 days |
-| `SRC-CNS-0001` | B4 consultation (open); also the item the duplicate fixture repeats on the policy reads |
-| `SRC-CNS-0002` | closed consultation |
-| `SRC-CNS-0003` | engine item: the consultation the `policy-publish` sample opens |
-| `SRC-SUB-0001`, `SRC-SUB-0002` | seeded submissions (`under_review`, `received`) |
-| `SRC-SUB-0003` | engine item: the `user-action` sample's lodging, against `SRC-CNS-0001` |
+| `PACK-ITEM-710001` | the first seeded directory change; the item the feeds duplicate fixture repeats on the people read |
+| `PACK-ITEM-718001`, `PACK-ITEM-718002` | engine items: role change and move of `official.004@gov-sim.example` |
+| `PACK-ITEM-790001` upward | made by the mock for a departure step with no item (never in the pack) |
+| `PACK-ITEM-720001`, `PACK-ITEM-720002` | policy items at −60 and −20 days |
+| `PACK-ITEM-730001` | B4 consultation (open); also the item the duplicate fixture repeats on the policy reads |
+| `PACK-ITEM-730002` | closed consultation |
+| `PACK-ITEM-730003` | engine item: the consultation the `policy-publish` sample opens |
+| `PACK-ITEM-740001`, `PACK-ITEM-740002` | seeded submissions (`under_review`, `received`) |
+| `PACK-ITEM-740003` | engine item: the `user-action` sample's lodging, against `PACK-ITEM-730001` |
 
-**Fault fixtures** (2 per seed, never served as items). `FAULT-SYS-013-DUPLICATE` and `FAULT-SYS-023-DUPLICATE` are F-003's copy of the first routed record with `duplicateOf` naming it (**Observed**, `derive-seeds.ts` `createFaultFixtures`), so they name `SRC-DIR-0001` and `SRC-SUB-0001`; the feeds one also gets `duplicateOfPolicy: SRC-CNS-0001`. `FAULT-SYS-013-MALFORMED` and `FAULT-SYS-023-MALFORMED` keep their `payload` string of unfinished JSON. All four take the access values of §3 (A-06).
+**Fault fixtures** (2 per seed, never served as items). `FAULT-SYS-013-DUPLICATE` and `FAULT-SYS-023-DUPLICATE` are F-003's copy of the first routed record with `duplicateOf` naming it (**Observed**, `derive-seeds.ts` `createFaultFixtures`), so they name `PACK-ITEM-710001` and `PACK-ITEM-740001`; the feeds one also gets `duplicateOfPolicy: PACK-ITEM-730001`. `FAULT-SYS-013-MALFORMED` and `FAULT-SYS-023-MALFORMED` keep their `payload` string of unfinished JSON. All four take the access values of §3 (A-06).
 
 ## 3. Access fields on every seed item (FR-025, Decision Q2, A-06)
 
@@ -144,7 +154,7 @@ Shape: F-008's `ConnectorAnswerKeyEntry` (`itemId`, `seededBackends`, `expectedC
 | `directory-change` | `["SYS-013"]`, plus `"SYS-006"` where the person is in the records seed | `T-DIR-01` "returned for organisation O from a position before {offset}; not returned from a position after it"; `T-DIR-02` "change kind role_change" |
 | `policy-item` | `["SYS-013"]` | `T-POL-01` "returned from a position before −42; not after" |
 | `consultation` | `["SYS-013"]` | `T-CNS-01` "closesAt +21; returned by an open read at T: yes"; `T-CNS-02` "returned in the policy-items read from opensAt, same itemId" |
-| `submission` | `["SYS-023"]` | `T-RCP-01` "receipt RCPT-…, status under_review, consultation SRC-CNS-0001" |
+| `submission` | `["SYS-023"]` | `T-RCP-01` "receipt RCPT-…, status under_review, consultation PACK-ITEM-730001" |
 | fault fixture / feed-mode item | as above | `T-FLT-03` "rejected as bad_data at position n; other items returned"; `T-DIR-05` "returned unchanged in mode person_not_in_hub only" |
 
 Never loaded by the hub or a mock (SYN-KEY-04; T-KEY-03).

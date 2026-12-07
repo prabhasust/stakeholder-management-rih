@@ -244,7 +244,7 @@ components:
       additionalProperties: false
       required: [consultationItemId, text]
       properties:
-        consultationItemId: { type: string, pattern: '^SRC-CNS-[0-9]{4}$', x-data-class: public }
+        consultationItemId: { type: string, pattern: '^PACK-ITEM-73[0-9]{4}$', x-data-class: public }
         text:
           type: string
           minLength: 1
@@ -259,7 +259,7 @@ components:
         receiptId: { type: string, pattern: '^RCPT-[A-Z0-9]{8}$', description: "public for sending only (OI-04); never logged.", x-data-class: public }
         lodgedAt: { type: string, format: date-time, x-data-class: general }
         status: { $ref: '#/components/schemas/SubmissionStatus' }
-        consultationItemId: { type: string, pattern: '^SRC-CNS-[0-9]{4}$', x-data-class: public }
+        consultationItemId: { type: string, pattern: '^PACK-ITEM-73[0-9]{4}$', x-data-class: public }
         consultationTitle: { type: string, minLength: 1, maxLength: 300, x-data-class: public }
     RequestLogEntry:
       type: object

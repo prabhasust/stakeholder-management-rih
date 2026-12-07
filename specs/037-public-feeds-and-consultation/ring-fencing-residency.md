@@ -34,7 +34,7 @@ Every seed item has exactly one scope and a sensitivity (FS-ACC-03, FR-025): pub
 ## 4. Findings
 
 - RF-F037-01 (open, compliance owner, before live): the location rule for real public sources (above).
-- RF-F037-02 (open, catalogue owner and compliance owner): OI-04 receipt-identifier class. The G2 note says OI-02 and OI-04 are "answered before the plan relies on them; until then the most restrictive reading applies". It sets no gate. The identifier is never logged until decided (DEC-F037-16). **PROPOSAL** (new, for the owner): answer it before G4.
+- RF-F037-02 (open, catalogue owner and compliance owner, **a condition on G3**): OI-04 receipt-identifier class. `G2.yaml` `notes`: "Conditions carried to G3 (plan): OI-02 (SYS-023 purpose text and F-045 description change requests, product owner and catalogue owner) and OI-04 (receipt identifier class, catalogue owner and compliance owner) answered before the plan relies on them; until then the most restrictive reading applies." Until answered, the identifier is handled as not published: sent only in the read back to the issuing portal, never logged, only to the loopback mock, and CON-16 is not set to live (DEC-F037-16). The plan relies on no answer.
 - Mock evidence is early warning only (NFR-INT-11, CF-21). Real evidence: the client's Test environment (SIM-SBX-03).
 
 ## Sources used

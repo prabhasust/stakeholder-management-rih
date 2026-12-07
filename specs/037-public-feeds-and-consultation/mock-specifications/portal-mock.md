@@ -28,7 +28,7 @@ Built from seed `sys-023`: the seeded submissions with receipts, statuses and re
 
 ## Fault modes (implemented by this mock)
 
-Not the shared helper. On `lodgeSubmission` and `getSubmissionReceipt`: `down` 503; `slow` 10,000 ms; `throttled` 429 `Retry-After: 2`; `bad_data` a success status whose JSON body is the `payload` string of `FAULT-SYS-023-MALFORMED` (a lodging is still recorded once); `duplicate` the lodging is delivered twice (PP-06) and a read answers once. `FAULT-SYS-023-DUPLICATE.duplicateOf` names the seeded submission it copies (`SRC-SUB-0001`). Never on `setSubmissionStatus` or `/status`.
+Not the shared helper. On `lodgeSubmission` and `getSubmissionReceipt`: `down` 503; `slow` 10,000 ms; `throttled` 429 `Retry-After: 2`; `bad_data` a success status whose JSON body is the `payload` string of `FAULT-SYS-023-MALFORMED` (a lodging is still recorded once); `duplicate` the lodging is delivered twice (PP-06) and a read answers once. `FAULT-SYS-023-DUPLICATE.duplicateOf` names the seeded submission it copies (`PACK-ITEM-740001`). Never on `setSubmissionStatus` or `/status`.
 
 ## Scenario engine intake
 
@@ -42,7 +42,7 @@ The event is accepted only when the address is in this table and the run's perso
 
 The receipt is held in the engine's run, so CON-16 reads it with the credential the engine gives its service identity (ADR-F037-05, US3-6). A test gets the receipt identifier from the mock in process; it is not written to the engine's run log.
 
-The sample names `SRC-SUB-0003` (`servedFrom: engine`).
+The sample names `PACK-ITEM-740003` (`servedFrom: engine`), an F-037 pack item in the `PACK-ITEM-7nnnnn` range (data-model §2), so the engine's merged contracts and run log accept it with no change (plan feedback 2, B5). A `submission` is recognised by its `itemId` in the run's seed; any other identifier, the cast's placeholder `PACK-ITEM-024` included, is refused with 422 `event_refused`.
 
 ## What it leaves out
 

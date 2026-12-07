@@ -24,7 +24,7 @@
       "additionalProperties": false,
       "required": ["itemId", "dateOffset", "rebasingRuleId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "simulatedMarking", "sentiment", "realInterfaceForm", "mockSeedForm"],
       "properties": {
-        "itemId": { "type": "string", "pattern": "^(SRC-(DIR|POL|CNS|SUB)-[0-9]{4}|FAULT-SYS-0(13|23)-(DUPLICATE|MALFORMED))$" },
+        "itemId": { "type": "string", "pattern": "^(PACK-ITEM-7[1-4][0-9]{4}|FAULT-SYS-0(13|23)-(DUPLICATE|MALFORMED))$", "description": "71 directory change, 72 policy item, 73 consultation, 74 submission (data-model section 2)." },
         "dateOffset": { "type": "integer", "minimum": -800, "maximum": 400, "description": "Days from T (SYN-SEED-03, SYN-TIM-01)." },
         "rebasingRuleId": { "type": "string", "minLength": 1, "maxLength": 64 },
         "scope": { "enum": ["network", "retail-facing"], "description": "Exactly one scope (FS-ACC-03). Public items: network (Decision Q2)." },
@@ -41,10 +41,10 @@
         "mockSeedForm": { "type": "object" }
       },
       "allOf": [
-        { "if": { "properties": { "itemId": { "pattern": "^SRC-DIR-" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/directoryReal" }, "mockSeedForm": { "$ref": "#/$defs/directoryMock" } } } },
-        { "if": { "properties": { "itemId": { "pattern": "^SRC-POL-" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/policyForm" }, "mockSeedForm": { "$ref": "#/$defs/policyForm" } } } },
-        { "if": { "properties": { "itemId": { "pattern": "^SRC-CNS-" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/consultationReal" }, "mockSeedForm": { "$ref": "#/$defs/consultationMock" } } } },
-        { "if": { "properties": { "itemId": { "pattern": "^SRC-SUB-" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/submissionReal" }, "mockSeedForm": { "$ref": "#/$defs/submissionMock" } } } },
+        { "if": { "properties": { "itemId": { "pattern": "^PACK-ITEM-71" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/directoryReal" }, "mockSeedForm": { "$ref": "#/$defs/directoryMock" } } } },
+        { "if": { "properties": { "itemId": { "pattern": "^PACK-ITEM-72" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/policyForm" }, "mockSeedForm": { "$ref": "#/$defs/policyForm" } } } },
+        { "if": { "properties": { "itemId": { "pattern": "^PACK-ITEM-73" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/consultationReal" }, "mockSeedForm": { "$ref": "#/$defs/consultationMock" } } } },
+        { "if": { "properties": { "itemId": { "pattern": "^PACK-ITEM-74" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/submissionReal" }, "mockSeedForm": { "$ref": "#/$defs/submissionMock" } } } },
         { "if": { "properties": { "itemId": { "const": "FAULT-SYS-013-DUPLICATE" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/directoryReal" }, "mockSeedForm": { "$ref": "#/$defs/feedsDuplicate" } } } },
         { "if": { "properties": { "itemId": { "const": "FAULT-SYS-023-DUPLICATE" } } }, "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/submissionReal" }, "mockSeedForm": { "$ref": "#/$defs/portalDuplicate" } } } },
         { "if": { "properties": { "itemId": { "pattern": "-MALFORMED$" } } }, "then": { "properties": { "realInterfaceForm": { "type": "object", "maxProperties": 0 }, "mockSeedForm": { "$ref": "#/$defs/malformed" } } } }
@@ -59,7 +59,7 @@
     "directoryFields": {
       "type": "object",
       "properties": {
-        "itemId": { "type": "string", "pattern": "^SRC-DIR-[0-9]{4}$" },
+        "itemId": { "type": "string", "pattern": "^PACK-ITEM-71[0-9]{4}$" },
         "personName": { "$ref": "#/$defs/text120" },
         "workEmail": { "type": "string", "maxLength": 254, "pattern": "@gov-sim\\.example$" },
         "organisationName": { "$ref": "#/$defs/text200" },
@@ -92,8 +92,8 @@
       "properties": {
         "faultFixtureId": { "const": "FAULT-SYS-013-DUPLICATE" },
         "fault": { "const": "duplicate" },
-        "duplicateOf": { "type": "string", "pattern": "^SRC-DIR-[0-9]{4}$" },
-        "duplicateOfPolicy": { "type": "string", "pattern": "^SRC-CNS-[0-9]{4}$" }
+        "duplicateOf": { "type": "string", "pattern": "^PACK-ITEM-71[0-9]{4}$" },
+        "duplicateOfPolicy": { "type": "string", "pattern": "^PACK-ITEM-73[0-9]{4}$" }
       },
       "required": ["faultFixtureId", "fault", "duplicateOf", "duplicateOfPolicy"],
       "unevaluatedProperties": false
@@ -103,7 +103,7 @@
       "additionalProperties": false,
       "required": ["itemId", "title", "organisationName", "link", "simulatedMarking"],
       "properties": {
-        "itemId": { "type": "string", "pattern": "^SRC-POL-[0-9]{4}$" },
+        "itemId": { "type": "string", "pattern": "^PACK-ITEM-72[0-9]{4}$" },
         "title": { "$ref": "#/$defs/text300" },
         "organisationName": { "$ref": "#/$defs/text200" },
         "link": { "$ref": "#/$defs/link" },
@@ -113,7 +113,7 @@
     "consultationFields": {
       "type": "object",
       "properties": {
-        "itemId": { "type": "string", "pattern": "^SRC-CNS-[0-9]{4}$" },
+        "itemId": { "type": "string", "pattern": "^PACK-ITEM-73[0-9]{4}$" },
         "title": { "$ref": "#/$defs/text300" },
         "organisationName": { "$ref": "#/$defs/text200" },
         "closesOffsetDays": { "type": "integer", "minimum": -800, "maximum": 400 },
@@ -142,7 +142,7 @@
       "additionalProperties": false,
       "required": ["consultationItemId", "text"],
       "properties": {
-        "consultationItemId": { "type": "string", "pattern": "^SRC-CNS-[0-9]{4}$" },
+        "consultationItemId": { "type": "string", "pattern": "^PACK-ITEM-73[0-9]{4}$" },
         "text": { "type": "string", "minLength": 1, "maxLength": 20000 }
       }
     },
@@ -151,7 +151,7 @@
       "properties": {
         "receiptId": { "type": "string", "pattern": "^RCPT-[A-Z0-9]{8}$" },
         "status": { "enum": ["received", "under_review", "closed"] },
-        "consultationItemId": { "type": "string", "pattern": "^SRC-CNS-[0-9]{4}$" },
+        "consultationItemId": { "type": "string", "pattern": "^PACK-ITEM-73[0-9]{4}$" },
         "consultationTitle": { "$ref": "#/$defs/text300" },
         "text": { "type": "string", "minLength": 1, "maxLength": 20000 },
         "lodgedByPersonaId": { "type": "string", "minLength": 1, "maxLength": 64 },
@@ -171,7 +171,7 @@
       "properties": {
         "faultFixtureId": { "const": "FAULT-SYS-023-DUPLICATE" },
         "fault": { "const": "duplicate" },
-        "duplicateOf": { "type": "string", "pattern": "^SRC-SUB-[0-9]{4}$" }
+        "duplicateOf": { "type": "string", "pattern": "^PACK-ITEM-74[0-9]{4}$" }
       },
       "required": ["faultFixtureId", "fault", "duplicateOf"],
       "unevaluatedProperties": false

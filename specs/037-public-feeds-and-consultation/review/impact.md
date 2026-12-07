@@ -50,3 +50,24 @@ Spec feedback 1 (`review/spec-feedback-1.md`) changed `spec.md` and `clarificati
 ### Approvals
 
 G3 has not been given, so none becomes stale. G2 stays valid (`spec.md` hash unchanged). The G3 pack is rewritten with new hashes.
+
+## Plan feedback 2 (2026-12-08)
+
+`review/plan-feedback-2.md`. `spec.md` and `docs/architecture/architecture.md` are unchanged. There is no `tasks.md`, code or test yet, so nothing built needs rework. This supersedes the `SRC-` identifiers of the first G3 submissions.
+
+### B5: item identifiers (F-043 not widened)
+
+- The four new kinds use `PACK-ITEM-71nnnn` (directory change), `72nnnn` (policy item), `73nnnn` (consultation), `74nnnn` (submission); the feeds mock makes `79nnnn` for a departure with no item. The simulation cast uses `001` to `031`; how the range was checked is in data-model §2.
+- Changed to match: both mock contracts, the seed schema, data-model §1 and §2, both mock specifications, ADR-F037-04, DEC-F037-12, CR-F037-03, the test strategy.
+- **F-043**: its four contracts and schemas, validator, run log, `samples.test.ts` and `scenario-engine-repeat.test.ts` are **not** changed. CR-F037-03 still changes item references in three sample files and `government-side.test.ts` (reviewer note in `plan.md`, "Cross-feature dependencies").
+- **Whether the two tests still pass**: **Inferred**, not run (this round runs no test suites). The reasons are in `test-strategy.md`, "Existing tests this feature changes". The build stage must run both unchanged and record the result.
+
+### What the tasks stage must now carry
+
+- T-ENG-05 (a step naming a new item validates, plays and is logged) and T-SEED-09 (range guard).
+- The generator task before the sample-scenario task: the validator finds the new items in the generated `pack.json`.
+- Running `samples.test.ts` and `scenario-engine-repeat.test.ts` unchanged.
+
+### G2 conditions
+
+OI-02 and OI-04 are conditions on G3. Neither is answered. The plan keeps the most restrictive reading of both; the G3 pack asks the approver.

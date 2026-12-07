@@ -115,6 +115,8 @@ The spec has no `[NEEDS CLARIFICATION]` marker (**Observed**: `grep -c "NEEDS CL
 
 **Decision (Proposal, DEC-F037-12; plan feedback 1, B3)**: each mock registers its intake on the environment's registry (F-043 Clarification Q2) and accepts cast people only through an explicit mapping in its specification. A directory step whose `person` and item person differ is refused. The three samples are changed to name F-037 pack items, `user-action.yaml` loses its "target not present" comment, and `tests/integration/government-side.test.ts` is updated with them (CR-F037-03). The `policy.publish` sample opens a consultation with `closes_at` during the run (US4-16, showcase step 14).
 
+**Item identifiers (decided, plan feedback 2, B5)**. **Observed**: a step's `item`, the engine event item, the engine receipt and the run log accept only `^PACK-ITEM-[0-9]{3,6}$` (`specs/043-scenario-engine-and-simulation/contracts/`). So the four new kinds take `PACK-ITEM-7nnnnn`, a range the simulation cast (`001` to `031`) does not use (data-model §2). Rejected: widening those contracts to a second prefix, a public interface change to merged F-043.
+
 **Reaching the connector (DEC-F037-19, ADR-F037-05; B2)**: the engine makes its own runs and state is per run (**Observed**, `run-controller.ts`), so the engine issues the connector's service identity a credential on its run.
 
 ## R-12 Ring-fence probe

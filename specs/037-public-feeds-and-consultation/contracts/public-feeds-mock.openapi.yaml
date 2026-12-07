@@ -260,7 +260,7 @@ components:
       additionalProperties: false
       required: [itemId, personName, workEmail, organisationName, branch, positionTitle, acting, changeKind, changedAt]
       properties:
-        itemId: { type: string, pattern: '^SRC-DIR-[0-9]{4}$', x-data-class: public }
+        itemId: { type: string, pattern: '^PACK-ITEM-7[19][0-9]{4}$', description: "71: a pack item. 79: made by the mock for a departure step with no item.", x-data-class: public }
         personName: { type: string, minLength: 1, maxLength: 120, x-data-class: general-personal }
         workEmail: { type: string, format: email, maxLength: 254, x-data-class: general-personal }
         organisationName: { type: string, minLength: 1, maxLength: 200, x-data-class: public }
@@ -285,7 +285,7 @@ components:
       additionalProperties: false
       required: [itemId, itemKind, title, organisationName, publishedAt, link]
       properties:
-        itemId: { type: string, pattern: '^(SRC-POL|SRC-CNS)-[0-9]{4}$', x-data-class: public }
+        itemId: { type: string, pattern: '^PACK-ITEM-7[23][0-9]{4}$', x-data-class: public }
         itemKind: { type: string, enum: [policy_item, consultation], x-data-class: public }
         title: { type: string, minLength: 1, maxLength: 300, x-data-class: public }
         organisationName: { type: string, minLength: 1, maxLength: 200, x-data-class: public }
@@ -315,7 +315,7 @@ components:
       additionalProperties: false
       required: [itemId, title, organisationName, opensAt, closesAt, questions, paper]
       properties:
-        itemId: { type: string, pattern: '^SRC-CNS-[0-9]{4}$', x-data-class: public }
+        itemId: { type: string, pattern: '^PACK-ITEM-73[0-9]{4}$', x-data-class: public }
         title: { type: string, minLength: 1, maxLength: 300, x-data-class: public }
         organisationName: { type: string, minLength: 1, maxLength: 200, x-data-class: public }
         opensAt: { type: string, format: date-time, x-data-class: public }

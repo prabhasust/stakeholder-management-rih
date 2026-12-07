@@ -23,7 +23,7 @@ Expected: the parts `public-feeds-mock` (http://127.0.0.1:3448) and `consultatio
 ## 3. Read through the connectors
 
 ```sh
-npx vitest run tests/integration/public-feeds tests/integration/consultation-portal
+npm test -- tests/integration/public-feeds tests/integration/consultation-portal
 ```
 
 Expected: T-DIR-01 to T-DIR-06, T-POL-01, T-CNS-01, T-CNS-02, T-RCP-01, T-RCP-02 pass; results match the answer key (`data/synthetic/answer-key/`), 0 missing and 0 extra (SC-001).
@@ -31,7 +31,7 @@ Expected: T-DIR-01 to T-DIR-06, T-POL-01, T-CNS-01, T-CNS-02, T-RCP-01, T-RCP-02
 ## 4. Faults, access and refusals
 
 ```sh
-npx vitest run tests/integration/public-sources-faults tests/security/public-sources
+npm test -- tests/integration/public-sources-faults tests/security/public-sources
 ```
 
 Expected: the five fault modes per mock (T-FLT-01 to T-FLT-07); service persona allowed, everyone else refused (T-ACC-01); the CON-16 identity's lodging refused and logged (T-LDG-01); unlisted source, `live` and `sandbox` refused (T-SRC-01, T-MODE-01, T-MODE-02); no non-`public` field in the mock log (T-DCF-01).
@@ -40,10 +40,11 @@ Expected: the five fault modes per mock (T-FLT-01 to T-FLT-07); service persona 
 
 ```sh
 npm run scenario:samples
+npm test -- tests/integration/samples.test.ts tests/integration/scenario-engine-repeat.test.ts
 npm run probe
 ```
 
-Expected: `directory-change`, `policy-publish` and `user-action` samples pass with 0 "target not present" (SC-008); the probe's four public-source sub-doors pass (T-RFP-01).
+Expected: the lines for `samples/directory-change`, `samples/policy-publish` and `samples/user-action` show `result=pass`, so no step is "target not present" (SC-008). The command plays all 14 samples, so its exit code also covers other features' targets; judge the three lines. The two F-043 test files pass with no edit to them. The probe's four public-source sub-doors pass (T-RFP-01).
 
 ## 6. Whole suite and checks
 
