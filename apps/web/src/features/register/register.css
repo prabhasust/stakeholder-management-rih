@@ -24,6 +24,8 @@
 /* In the table, chips share one line and short values do not wrap; a narrow screen scrolls the table inside its card
    (.list-table-wrap), never the page (pr feedback #1 point 5). Name, title and organisation may still wrap. */
 .register-table .register-marks { flex-wrap: nowrap; white-space: nowrap; }
+/* The marks' own gap spaces them; a chip's usual margin would double it and widen the column. */
+.register-table .register-marks .chip { margin-right: 0; }
 .register-table td, .register-table th { padding: var(--space-1); }
 .register-table td[data-column="organisation"] { min-width: calc(var(--space-unit) * 16); }
 .register-table td[data-testid="stakeholder-last-contact"],
@@ -83,10 +85,15 @@
 .panel-chip { padding: var(--space-xs) var(--space-sm); color: var(--component-toggle-selected-text); background: var(--component-toggle-selected-background); border-radius: var(--component-chip-radius); font-size: var(--component-type-chip-size); }
 .panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
-/* Below a very wide window the headings wrap, so every column fits a laptop without scrolling sideways. */
+/* Below a very wide window the headings wrap and the cells sit closer, so every column fits a laptop without scrolling
+   sideways and a pair of chips still shares one line. */
 @media (max-width: 1439px) {
+  .register-table td, .register-table th { padding-inline: var(--space-xs); }
+  .register-table td[data-column="organisation"] { min-width: calc(var(--space-unit) * 12); }
   .register-table thead th { white-space: normal; }
   .register-table thead th:first-child { min-width: calc(var(--space-unit) * 22); }
+  /* Three marks are wider than the column can be here, so they wrap; a pair does not. */
+  .register-table .register-marks:has(> :nth-child(3)) { flex-wrap: wrap; }
 }
 
 /* Chips, a date and an owner's name stay on one line on a laptop; only below that do they wrap, so a tablet shows every
