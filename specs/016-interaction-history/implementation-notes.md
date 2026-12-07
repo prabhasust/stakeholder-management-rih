@@ -1047,3 +1047,27 @@ and the "Record stewardship" card. No F-016 requirement or task asks for them.
 
 Plan documents updated in this round (re-approve at the code gate): `contracts/record-store-hidden-links.openapi.yaml`,
 `checklists/open-items.md`, and CR-F016-09 with ADR-F016-09.
+
+## PR feedback 4 and 5 (8 Dec 2026)
+
+The two files hold the same text. This section **replaces** the second row of "Faults the merge exposed" above: the
+six-week question is no longer narrowed.
+
+- **B1.** The hidden-links entry is written with `action=hidden_links`. F-006 gains no key.
+  `interaction-hidden-links-log.test.ts` now checks the whole entry against `access-log-entry.schema.json`. With
+  `check=` put back for one run, 3 of its 4 tests failed on the `detail` pattern (Observed).
+- **B2.** The six-week answer holds every meeting again: 32 meetings, 157 sources. Ask's source limit is 167
+  (CR-F016-10).
+- The source-limit contract test failed 2 of 4 before the contracts were raised (Observed).
+- The owner's review records GEN-018 and GEN-009-R8 are in place (commit b30bb4a).
+
+### How to read this change
+
+1. `architecture/CR-F016-10-ask-source-limit.md`: what changed in Ask and what it costs.
+2. `connectors/assistant/port.ts` (`CITATION_MAX_COUNT`), then `reply-reader.ts` where it is enforced (unchanged).
+3. `data/synthetic/assistant-question-set.ts` (`sixWeekDraft`): the two filters are gone.
+4. `services/bff/src/access/access-logging-steps.ts` (`withQuestionLogged`).
+5. `tests/e2e/timeline-screenshots.spec.ts`: the pictures in `evidence/`.
+
+Documents of **F-019** updated (its owner re-approves): its three contracts, `contracts/assistant-port.md`,
+`connector-specification.md`, `data-model.md`, `plan.md`, ADR-F019-04.
