@@ -17,7 +17,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function RiskHighlights({ risk }: { risk: RiskRecordView }) {
+export function RiskHighlights({ risk, actions }: { risk: RiskRecordView; actions: ReactNode }) {
   return (
     <section className="record-page-header" data-testid="risk-highlights" aria-label={`About ${risk.title}`}>
       <IconTile icon="risks" />
@@ -34,6 +34,7 @@ export function RiskHighlights({ risk }: { risk: RiskRecordView }) {
           <Fact label="Escalation"><EscalationPill level={risk.escalation?.level} /></Fact>
         </dl>
       </div>
+      <div className="record-page-actions">{actions}</div>
     </section>
   );
 }

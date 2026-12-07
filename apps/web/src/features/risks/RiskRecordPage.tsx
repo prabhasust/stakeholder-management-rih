@@ -1,10 +1,9 @@
-// A risk's page (F-023 UI-02; FR-008, FR-022, FR-030): the title row with one main action, the header card of
-// highlights, then the details and actions in the main column (design-system.md 12.1, two columns). It draws only what
-// the backend sent: a masked field says "Hidden", and no trust strip is shown because a risk has no source system.
+// A risk's page (F-023 UI-02; FR-008, FR-022, FR-030): the back link, the header card of highlights with one main
+// action, then two columns of cards (design-system.md 12.1). It draws only what the backend sent: a masked field says "Hidden", and no trust strip is shown because a risk has no source system.
 import { useCallback, useState } from "react";
 import { MaskedValue } from "../../shared/components/MaskedValue";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
-import { TitleRow } from "../../shared/records/RecordHeader";
+import { RecordActions, TitleRow } from "../../shared/records/RecordHeader";
 import { navigate } from "../../shared/shell/routing";
 import { Card } from "../../shared/theme-components/Card";
 import { ReadStateView } from "../register/ReadStateView";
@@ -78,12 +77,12 @@ function RiskContent({ risk, outcome, onSaved, onReload }: RiskContentProps) {
   const shared = { risk, onClose: close, onReload: reload };
   return (
     <article data-testid="risk-page" className="register-record">
-      <TitleRow listName="Risks" listPath={RISKS_PATH} name={risk.title} typeLabel="Risk" primaryAction={primary} moreActions={more} />
+      <TitleRow listName="Risks" listPath={RISKS_PATH} name={risk.title} typeLabel="Risk" />
       {outcome !== undefined && <p role="status" data-testid="risk-outcome">{outcome}</p>}
       {dialog === "escalate" && <EscalateDialog {...shared} onDone={done} />}
       {dialog === "clear" && <ClearEscalationDialog {...shared} onDone={done} />}
       {(dialog === "owner" || dialog === "close" || dialog === "archive") && <RiskActionDialog {...shared} action={dialog} onDone={done} />}
-      <RiskHighlights risk={risk} />
+      <RiskHighlights risk={risk} actions={<RecordActions primaryAction={primary} moreActions={more} />} />
       {!risk.complete && <p role="status">{RISK_WORDS.listsCutOff}</p>}
       <div className="register-columns">
         <div className="register-column-main">
