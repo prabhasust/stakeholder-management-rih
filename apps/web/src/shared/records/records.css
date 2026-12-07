@@ -149,6 +149,8 @@
 .header-band-who .avatar { width: var(--size-avatar-large); height: var(--size-avatar-large); font-size: var(--font-size-title-2); color: var(--component-avatar-brand-text); background: var(--component-avatar-brand-background); }
 .header-band-name { margin: 0; font-size: var(--font-size-title-2); font-weight: var(--font-weight-strong); }
 .header-band-line { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: 0; color: var(--component-text-muted); }
+/* A link on a line of its own is a target of its own, so it gets a control's height. */
+.header-band-line > a { display: inline-flex; align-items: center; min-height: var(--density-control); }
 .chips-row, .quick-link-row { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: var(--space-1) 0; }
 .chip-add { color: var(--component-link-text); background: var(--color-surface); }
 
