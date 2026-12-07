@@ -46,3 +46,15 @@ None. **Observed**: the feature folder holds only `spec.md`, `clarifications-pen
 | `spec.md` | Not changed. It still lists OI-03 as open and reads "Default Q8"; SC-011's wording is wider than the design for a run with no backend (`checklists/open-items.md` OPEN-07) |
 | F-012 (merged): `job-events.schema.json`, `job.ts`, `job-runner.ts`, `held-aside.ts`, FR-005's alert rule | Additive changes planned as CR-F041-04; not made at this stage |
 | F-043 and F-013 (merged): probe options, started-system options and plan file | Additive changes planned as CR-F041-02; not made at this stage |
+
+# Impact of tasks feedback 1 (2026-12-08)
+
+| Artifact | Effect |
+|---|---|
+| `test-strategy.md` | Changed with the tasks: T-SEND-03, T-AUTH-01, T-DCF-04, T-WH-03, T-WH-04, T-MCK-03, T-KEY-02, T-SEED-01; new T-WH-12. Not hashed by G3 |
+| `data-model.md` §3 | Does not yet say that an unreadable ring-fenced setting or unknown sensitivity is `restricted`; T003 writes it at implement |
+| `mock-specifications/saas-mock.md` SM-04 | Names ring-fenced scopes the seed does not hold; T010 corrects it |
+| `threat-model.md` EP-01 | Its test column names only T-WEB-01; T046 maps the secret clause to T-WH-12. Not edited (hashed by G3) |
+| `analysis.md`, G4 pack, analysis summary | Re-checked and refreshed |
+| `traceability.md` | Unchanged; check passes |
+| `reviews/tasks-review.md` (pass 1) | Describes the list before these changes; a new pass is needed |
