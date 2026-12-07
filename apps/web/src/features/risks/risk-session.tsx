@@ -1,17 +1,12 @@
-// The risk client of the signed-in session (F-023 NFR-INT-06): made once by the app over the same sign-in client as the
-// register's, so no risk screen builds its own.
-import { createContext, useContext, type ReactNode } from "react";
-import type { RiskClient } from "./risk-client";
-
-const RiskClientContext = createContext<RiskClient | undefined>(undefined);
-
-export function RiskSessionProvider({ client, children }: { client: RiskClient; children: ReactNode }) {
-  return <RiskClientContext.Provider value={client}>{children}</RiskClientContext.Provider>;
-}
+// The risk client of a risk screen (F-023 NFR-INT-06), built from what the app gave at sign-in
+// (`risk-session-provider.tsx`). Only the on-demand risk screens import this, so the client loads with them.
+import { useContext, useMemo } from "react";
+import { createRiskClient, type RiskClient } from "./risk-client";
+import { RiskSignInContext } from "./risk-session-provider";
 
 /** A risk screen shown outside a signed-in session is a programming error. */
 export function useRiskClient(): RiskClient {
-  const client = useContext(RiskClientContext);
-  if (client === undefined) throw new Error("A risk screen needs a signed-in session.");
-  return client;
+  const signIn = useContext(RiskSignInContext);
+  if (signIn === undefined) throw new Error("A risk screen needs a signed-in session.");
+  return useMemo(() => createRiskClient(signIn), [signIn]);
 }

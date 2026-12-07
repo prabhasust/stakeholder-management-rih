@@ -77,7 +77,10 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 - ASSUMPTION: (T043) the spec gives no words for the 1 to 5 scales, so the choices read "1 (lowest)" to "5 (highest)". Client scale names are a setting for a later change.
 - ASSUMPTION: (T044) the sensitivity badge shows on a Sensitive risk as well as a restricted one, as every record header in the hub does (FS 9.5).
 - ASSUMPTION: (T045) "Risk" is added to the header's quick create, the hub's way to start a new record; it is listed only for users who may create business records. F-023's screens contract names no other way to reach `/risks/new`. `framework-record-page.spec.ts` now expects the extra menu item.
-- (T043) F-014's `OwnerPicker` now also hands back the chosen person's name; its other callers are unchanged.
+- (T043) F-014's `OwnerPicker` has a new optional `onName`, told the chosen person's name; `onChoose` and its other
+  callers are unchanged.
+- (T091) The risk client is built when a risk screen opens, not at sign-in, so the first load stays inside F-010's
+  budget (the full run found it 134 bytes over).
 - (T045) F-051's screen table has no rows for risk screens; they are listed under its row 27, "any other screen" (`tests/e2e/design-screens.ts`, `scripts/list-routes.ts`).
 - In the local system the owner picker holds only the pack's two paired internal people until the internal-people sync has run.
 

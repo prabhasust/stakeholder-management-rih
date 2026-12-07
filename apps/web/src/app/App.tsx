@@ -9,8 +9,7 @@ import { useShellSession } from "../features/shell/hooks/useShellSession";
 import { SignInPage } from "../features/sign-in/components/SignInPage";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
-import { createRiskClient } from "../features/risks/risk-client";
-import { RiskSessionProvider } from "../features/risks/risk-session";
+import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
@@ -44,11 +43,8 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
-  // F-023: the risk screens' client, over the same sign-in client.
-  const risks = useMemo(
-    () => createRiskClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
-    [deps.client],
-  );
+  // F-023: the risk screens sign in the same way; their client is built when one of them is opened.
+  const riskSignIn = useMemo(() => ({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }), [deps.client]);
   // F-028: the Ask pane asks through the same backend client, so the pane calls only the BFF too.
   const askBff = useMemo(() => (deps.bff.send ? { ...deps.bff, send: deps.bff.send } : undefined), [deps.bff]);
   // Kept list views belong to this session only: sign-out drops them (F-013 FR-015, R-15).
@@ -69,7 +65,7 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   return (
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
-        <RiskSessionProvider client={risks}>
+        <RiskSessionProvider signIn={riskSignIn}>
           <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
         </RiskSessionProvider>
       </RegisterSessionProvider>
