@@ -22,7 +22,7 @@ F-050's spec was approved at G2 (`governance/approvals/050-design-system-and-mod
 | FR-001 to FR-015, FR-017 to FR-020, FR-022, FR-023, FR-028 | **Moved out** (`review/moved-out.md`) | — |
 | SC-006 to SC-008, SC-010, SC-013 to SC-015 | Kept, restated for the theme (below) | — |
 | SC-012 | Replaced (FR-044) | — |
-| SC-016 to SC-020 | New | — |
+| SC-016 to SC-022 | New (SC-021 and SC-022 renumbered from duplicate SC-019 and SC-020 by the coordinator, 7 Dec 2026) | — |
 
 ## Clarifications
 
@@ -81,7 +81,7 @@ Where they differ from the order or the stop in FR-045, they win.
   - **Who reviews:** the coordinator first, then the product owner in the browser.
   - **Nothing else is themed until then:** sign-in, Home and every other screen wait until the owner records acceptance in
     `review/owner-acceptance.md`.
-- **SC-019:** The owner's acceptance is recorded before any phase 1b or phase 2 task starts, and the defects list for the
+- **SC-021:** The owner's acceptance is recorded before any phase 1b or phase 2 task starts, and the defects list for the
   first screen has 0 open items.
 
 ## Amendment B: theme version 2 (product owner, 7 Dec 2026, about 08:30)
@@ -106,7 +106,7 @@ version 2 changes, version 2 wins. The structure, the screen list, access rules,
     charts, as `design-system.md` §10.
 - **FR-065:** The pill filters, KPI strip, list row, icon tile, select, status bar, breadcrumb, sidebar user block and
   simulated-data pill of `design-system.md` §8 are shared components, used by every screen that needs them.
-- **SC-020:** Every phase-1a screenshot matches `design/target.html` version 2 in these elements: the sidebar, top bar,
+- **SC-022:** Every phase-1a screenshot matches `design/target.html` version 2 in these elements: the sidebar, top bar,
   serif title, amber primary button, cards, icon tiles, chips and pills. The coordinator records each match in
   `evidence/phase1/side-by-side.md`.
 

@@ -58,7 +58,7 @@ The product owner asked for a design foundation first, applied first to the stak
   - **Then STOP** with `STATUS: partial` and `NEXT HUMAN ACTION: coordinator reviews evidence/phase1/, then the product owner reviews the working screen in the browser and records acceptance in review/owner-acceptance.md.` Do not start phase 1b until `review/owner-acceptance.md` records the owner's acceptance.
 
 **New tasks:**
-- [X] T039 [US0] Write the failing tests for the stakeholder list's toolbar, selection, detail panel and states (`design/design-system.md` §9). The tests compare with the register answer key as each seeded user:
+- [X] T039 [US0] (FR-059, FR-060, FR-061, FR-062) Write the failing tests for the stakeholder list's toolbar, selection, detail panel and states (`design/design-system.md` §9). The tests compare with the register answer key as each seeded user:
   - **Toolbar:** search by name. Filters for organisation, owner, status and kind, using only parameters the existing list door accepts. Active filters show as removable chips, and "Clear filters" clears them.
   - **Count line:** the result count is counted only over records the user may open.
   - **Selection:**
@@ -78,7 +78,7 @@ The product owner asked for a design foundation first, applied first to the stak
   - **Existing behaviour kept:** the F-014 list tests keep their assertions.
 
   — `tests/e2e/design-register-list.spec.ts`, `apps/web/src/features/register/*.test.tsx` — FR-043, FR-056, design-system §9 — test: TS-12 (part)
-- [X] T040 [US0] Build the toolbar, row selection, `DetailPanel` and the list states by composing the shared components of `design/design-system.md` §8.
+- [X] T040 [US0] (FR-059, FR-060, FR-061, FR-062) Build the toolbar, row selection, `DetailPanel` and the list states by composing the shared components of `design/design-system.md` §8.
   - The panel reads only the fields it shows, through the existing person and organisation read doors.
   - No new door, and no change to what the list does today.
 
@@ -370,6 +370,13 @@ Each FR, NFR and SC id with its test task(s) first, then its build task(s).
 | SC-018 | T012, T014, T036 | T013, T015 |
 | SC-019 | T014, T036 | T015 |
 | SC-020 | T026 | T027 |
+| FR-059 | T039 | T040 |
+| FR-060 | T039 | T040 |
+| FR-061 | T039 | T040 |
+| FR-062 | T039 | T040 |
+| FR-063, SC-021 | T019 | T019 |
+| FR-064 | T014, T041, T042, T043 | T015, T041, T042, T043 |
+| FR-065, SC-022 | T017, T045 | T018, T045 |
 
 ## Sources used
 
@@ -384,3 +391,11 @@ Each FR, NFR and SC id with its test task(s) first, then its build task(s).
 | `specs/050-design-system-and-modern/tasks.md` | F-050 format | not hashed |
 | `.specify/presets/governed-sdd/templates/tasks-template-governance.md` | as in repo | not hashed |
 | `prompts/author-self-check.md` | unversioned | `1bc0523273b1` |
+
+## Phase 3: Convergence
+
+- [ ] T041 Show the kind's word in a chip beside the icon tile on every Home row item that has a `kind`, test first, in `apps/web/src/features/shell/components/pages/HomeRowCards.tsx`, so the icon is never the only signal per FR-064, FR-051 and US0/AC6 (partial)
+- [ ] T042 Draw Home's KPI strip as one white bordered card with hairline dividers, test first, without nesting a card inside the stakeholder detail panel, and retake the Home pictures in light, dark and contrast per FR-064 and `design/design-system.md` §8 and §10 (partial)
+- [ ] T043 Add the "Recent interactions" card to Home's left column with a designed empty state (no number, record or link) until F-016 supplies the table, test first, and retake the Home pictures per FR-064 and `design/design-system.md` §10 (missing)
+- [ ] T044 Make the Home and header behaviour tests read their expected results from the answer key (greeting clocks, tiles for every seeded profile including the all-pages case, rows with and without a test card, header controls) in place of typed-in values per FR-030, FR-029 and SC-014 (partial)
+- [ ] T045 (FR-065, SC-022) Add the information control that explains "Roles across linked records" (roles come from linked records the user may open) to the person page, test first, per `design/design-system.md` §12.1 and Amendment B for T018 (partial)
