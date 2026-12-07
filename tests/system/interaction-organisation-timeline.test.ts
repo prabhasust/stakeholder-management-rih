@@ -67,6 +67,28 @@ describe("TS-06 an organisation's timeline equals the key (FR-008, FR-010)", () 
     }
   }, 300_000);
 
+  // T050: an organisation with many people has more interactions than one store page, so the store sends a next-page
+  // address that holds every person id asked for; the store's contract caps that address at 2,000 characters.
+  it("fr_008 every organisation's timeline and filter choices answer, however many people it holds", async () => {
+    // A date range and a one-letter keyword that most summaries hold: filters that lengthen the address and still find
+    // more than a page.
+    const allFilters = { from: "2000-01-01", to: "2100-01-01", q: "e" };
+    const organisations = [...new Set(seedTable("accounts").map((row) => row.id))];
+    for (const user of [...new Set(found().map((timeline) => timeline.seededUser))]) {
+      const token = await system.tokenFor(user);
+      for (const recordId of organisations) {
+        const subject = { recordType: "organisation", recordId };
+        const replies = [
+          await interactionDoors.getTimeline(system, token, subject),
+          await interactionDoors.getTimeline(system, token, { ...subject, pageSize: 100 }),
+          await interactionDoors.getTimeline(system, token, { ...subject, filters: allFilters }),
+          await interactionDoors.getFilterChoices(system, token, subject),
+        ];
+        for (const reply of replies) expect([200, 404], `${user} ${recordId}: ${reply.text}`).toContain(reply.status);
+      }
+    }
+  }, 300_000);
+
   it("fr_008 an interaction with two people of the organisation is on its timeline once", async () => {
     const timeline = found().find((candidate) => candidate.entries.some((entry) => new Set(entry.people.map((person) => person.person)).size >= 2));
     expect(timeline, "the key holds an interaction with two people of one organisation").toBeDefined();

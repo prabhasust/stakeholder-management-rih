@@ -10,9 +10,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
-import { allListPages } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { problemWithoutRequestId, timelinePages } from "../support/interaction-doors";
+import { problemWithoutRequestId } from "../support/interaction-doors";
+import { listedInteractionIds, timelineIdsOf } from "../support/interaction-surfaces";
 import {
   creators, externalPersonOf, interactionWrites, keyRemovalCases, newInteractionBody, storedInteraction, storedVersionOf, type KeyRemovalStep,
 } from "../support/interaction-writes";
@@ -102,10 +102,8 @@ describe("TS-25 a removed interaction is gone from every place for every user (S
       expect(page.status, `${hubUserId} page`).toBe(missing.status);
       expect([403, 404], `${hubUserId} page`).toContain(page.status);
       if (page.status === 404) expect(problemWithoutRequestId(page), `${hubUserId} page body`).toEqual(problemWithoutRequestId(missing));
-      const timeline = await timelinePages(system, token, { recordType: "person", recordId: target.person }, 100).then((pages) => pages.flat()).catch(() => []);
-      expect(timeline.map((entry) => entry.id), `${hubUserId} timeline`).not.toContain(target.id);
-      const list = (await allListPages(system, token, "interaction", { fields: ["subject"], pageSize: 100 }).catch(() => [])).flat();
-      expect(list.map((row) => row.id), `${hubUserId} list`).not.toContain(target.id);
+      expect(await timelineIdsOf(system, token, target.person), `${hubUserId} timeline`).not.toContain(target.id);
+      expect(await listedInteractionIds(system, token), `${hubUserId} list`).not.toContain(target.id);
     }
   }, 600_000);
 

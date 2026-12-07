@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { timelinePages } from "../support/interaction-doors";
+import { timelineIdsOf } from "../support/interaction-surfaces";
 import { creators, externalPersonOf, interactionWrites, newInteractionBody, versionSeenBy } from "../support/interaction-writes";
 import { sweepProfilePath } from "../support/register-doors";
 
@@ -57,9 +58,8 @@ describe("TS-20 upcoming and history follow the clock", () => {
     const personId = externalPersonOf(user).id;
     expect(await groupOf(user, personId, id)).toBe("upcoming");
     for (const { hubUserId } of seededUsers().filter((candidate) => candidate.hubUserId !== user)) {
-      let group: string | undefined;
-      try { group = await groupOf(hubUserId, personId, id); } catch { group = undefined; } // a user who may not open the person has no timeline
-      expect(group, hubUserId).toBeUndefined();
+      // In neither group: the ids of the whole timeline, both groups, do not hold it.
+      expect(await timelineIdsOf(system, await system.tokenFor(hubUserId), personId), hubUserId).not.toContain(id);
     }
   }, 300_000);
 });

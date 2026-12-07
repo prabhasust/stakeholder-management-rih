@@ -3,13 +3,13 @@
 // interaction and link lists, and its own page (404, a body the same as for an id that does not exist). Its owner sees
 // it, with the status word "Draft". Once confirmed, it appears to the users who may open it.
 // F-006's draft rule (CR-F016-02) already decides this on every door; this test holds it there for the new write door too.
-// The generic record door serves no `link` table, so there is no link list to read; a draft's links are reached only
-// through the timeline and the interaction page, both checked here.
+// The other surfaces TS-07 names (organisation timeline, filter choices, search, record door, register pages) are in
+// interaction-every-surface.test.ts, with the check that the record doors serve no `link` table.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
-import { allListPages } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { problemWithoutRequestId, timelinePages } from "../support/interaction-doors";
+import { listedInteractionIds, timelineIdsOf } from "../support/interaction-surfaces";
 import { creators, externalPersonOf, interactionWrites, newInteractionBody, versionSeenBy } from "../support/interaction-writes";
 import { sweepProfilePath } from "../support/register-doors";
 
@@ -45,11 +45,8 @@ describe("TS-07 a draft is absent for everyone but its owner", () => {
 
     for (const { hubUserId } of seededUsers().filter((user) => user.hubUserId !== owner)) {
       const token = await system.tokenFor(hubUserId);
-      const timeline = await timelinePagesOrNone(token, person.id);
-      expect(timeline.map((entry) => entry.id), hubUserId).not.toContain(id);
-      // A user the hub gives no access at all gets 403 for the list: nothing is listed for them.
-      const list = (await allListPages(system, token, "interaction", { fields: ["subject"], pageSize: 100 }).catch(() => [])).flat();
-      expect(list.map((row) => row.id), hubUserId).not.toContain(id);
+      expect(await timelineIdsOf(system, token, person.id), hubUserId).not.toContain(id);
+      expect(await listedInteractionIds(system, token), hubUserId).not.toContain(id);
     }
   }, 600_000);
 
@@ -64,12 +61,3 @@ describe("TS-07 a draft is absent for everyone but its owner", () => {
     expect(sees.filter((status) => status === 200).length).toBeGreaterThan(1);
   }, 300_000);
 });
-
-/** A user who may not open the person gets a 404 for the timeline, which is an empty list for this check. */
-async function timelinePagesOrNone(token: string, personId: string) {
-  try {
-    return (await timelinePages(system, token, { recordType: "person", recordId: personId }, 100)).flat();
-  } catch {
-    return [];
-  }
-}

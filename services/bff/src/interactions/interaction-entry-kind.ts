@@ -15,7 +15,7 @@ import {
 import { compareSortKeys, earliestKey, sortKeyOf } from "../timeline/timeline-merge";
 import { startOfCanberraDay, startOfNextCanberraDay } from "./canberra-day";
 import { entryPeopleOf } from "./entry-people";
-import { interactionChoicesOf } from "./filter-choices";
+import { interactionChoicesOf, PEOPLE_PER_QUERY } from "./filter-choices";
 import { interactionTypesOf, typeRefOf, type InteractionTypeRef } from "./interaction-types";
 
 const INTERACTION_FIELDS = ["subject", "interactionType", "occurredAt", "status", "summary", "sourceType", "responsiblePerson"];
@@ -24,8 +24,6 @@ const STORE_PAGE_SIZE = 100;
 const MAX_STORE_PAGES = 5;
 /** Pages read for one group when a filter on the links is applied after the read (T026: at most 3). */
 const MAX_POST_FILTERED_PAGES = 3;
-/** The most people the store's `linkedPersonIn` takes. */
-const PEOPLE_PER_QUERY = 100;
 const MILLISECOND = 1;
 /** The ends of the date range a group is read over, as UTC date-times. */
 const EARLIEST = "1970-01-01T00:00:00.000Z";
@@ -183,8 +181,8 @@ async function readChunk(
 }
 
 /**
- * The store takes at most 100 people in one `linkedPersonIn`, so an organisation's up to 300 people are read in chunks of
- * 100 (at most 3, CR-F016-03 part D). Each chunk gives its own first `need` in order; the first `need` of all of them
+ * An organisation's up to 300 people are read in chunks of `PEOPLE_PER_QUERY` (filter-choices.ts says why that size),
+ * all at once (CR-F016-03 part D). Each chunk gives its own first `need` in order; the first `need` of all of them
  * are in those, so the chunks are put together, each interaction once, and cut again. An interaction that links people
  * of two chunks is found by both and is kept once. When a chunk stopped part way, nothing from that place on is given:
  * another chunk's later entry would carry the cursor past the first chunk's unread ones.

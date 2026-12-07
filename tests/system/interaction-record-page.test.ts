@@ -6,7 +6,9 @@
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seededUsers } from "../../data/synthetic/seeded-users";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { hiddenInteractionTargets } from "../support/hidden-interaction-targets";
 import { interactionContractErrors, keyPersonTimelines, problemWithoutRequestId } from "../support/interaction-doors";
 import { PATHS } from "../support/interaction-pack";
 import { sweepProfilePath } from "../support/register-doors";
@@ -44,6 +46,23 @@ describe("TS-18 the interaction page's data", () => {
         expect(interactionContractErrors("InteractionView", reply.body), entry.id).toEqual([]);
       }
     }
+  }, 300_000);
+
+  it("fs_acc_04 an interaction hidden by team or level, and another user's draft, are the same 404 as a missing one", async () => {
+    const tried: string[] = [];
+    for (const { hubUserId } of seededUsers()) {
+      const token = await system.tokenFor(hubUserId);
+      const missing = await interactionWrites.get(system, token, randomUUID());
+      // A user the hub gives no access at all is refused (403) before any interaction is looked for.
+      expect([403, 404], hubUserId).toContain(missing.status);
+      for (const target of hiddenInteractionTargets(hubUserId)) {
+        const hidden = await interactionWrites.get(system, token, target.id);
+        expect(hidden.status, `${hubUserId} ${target.id}`).toBe(missing.status);
+        expect(problemWithoutRequestId(hidden), `${hubUserId} ${target.id}`).toEqual(problemWithoutRequestId(missing));
+        tried.push(target.id);
+      }
+    }
+    expect(tried.length).toBeGreaterThan(0);
   }, 300_000);
 
   it("fs_acc_04 a missing id and a malformed id are answered as the contract says", async () => {

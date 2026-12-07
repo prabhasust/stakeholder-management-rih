@@ -13,8 +13,12 @@ import { entryPeopleOf } from "./entry-people";
 import { interactionTypesOf, typeRefOf } from "./interaction-types";
 
 const STORE_PAGE_SIZE = 100;
-/** The most people the store's `linkedPersonIn` takes. */
-const PEOPLE_PER_QUERY = 100;
+/**
+ * People in one `linkedPersonIn`. The store takes 100, but a reply with more rows than a page holds the whole query in
+ * its next-page address, which the store contract caps at 2,000 characters: 25 ids already take 1,900 with no filter,
+ * and 20 leave room for the filters. The register reader batches shared values for the same reason (register-reads.ts).
+ */
+export const PEOPLE_PER_QUERY = 20;
 /** The most values each list holds (contract TimelineFilterChoices). */
 const MOST = { types: 40, roles: 200, topics: 200, people: 500, owners: 200 } as const;
 const CHOICE_FIELDS = ["interactionType", "responsiblePerson", "status", "occurredAt"];
