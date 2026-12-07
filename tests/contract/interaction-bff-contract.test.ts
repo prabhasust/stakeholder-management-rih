@@ -14,8 +14,8 @@ const INTERACTION_CONTRACT = "specs/016-interaction-history/contracts/interactio
 const ANSWER_KEY_SCHEMA = "specs/016-interaction-history/contracts/interaction-answer-key.schema.json";
 const F006_FILE = /006-access-model\/contracts\/access-bff\.openapi\.yaml$/;
 
-/** The 12 operations plan.md names. */
-const READ_OPERATIONS = ["getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource"];
+/** The 12 operations plan.md names, and the one read CR-F016-07 added. */
+const READ_OPERATIONS = ["getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource", "listInteractionTypes"];
 const WRITE_OPERATIONS = ["createInteraction", "updateInteraction", "refuseHardDelete", "confirmInteraction", "removeInteraction", "restoreInteraction"];
 /** Writes that change an interaction already read, so they carry the version read in If-Match. */
 const CHANGE_OPERATIONS = ["updateInteraction", "confirmInteraction", "removeInteraction", "restoreInteraction"];
@@ -113,11 +113,11 @@ describe("TS-01 the interaction contract parses with F-006's, F-013's and F-014'
     ]);
   });
 
-  it("fr_029 declares exactly the 12 operations of plan.md, 6 read and 6 write", () => {
+  it("fr_029 declares exactly the 12 operations of plan.md and CR-F016-07's one, 7 read and 6 write", () => {
     const operations = interactionOperations();
     const reads = operations.filter(({ operation }) => operation["x-srih-door-kind"] === "read").map(({ operation }) => idOf(operation));
     const writes = operations.filter(({ operation }) => operation["x-srih-door-kind"] === "write").map(({ operation }) => idOf(operation));
-    expect(operations).toHaveLength(12);
+    expect(operations).toHaveLength(13);
     expect([...reads].sort()).toEqual([...READ_OPERATIONS].sort());
     expect([...writes].sort()).toEqual([...WRITE_OPERATIONS].sort());
   });

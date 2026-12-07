@@ -9,8 +9,8 @@
 // - One save is one user action with one Idempotency-Key, reused by its retries (F-013 FR-024).
 // - Source (T029): No source, an Email pasted as a link or id, or a Document chosen from the documents the user may open.
 // - Topics (T033): the active topics of the `topic` list as check boxes; a retired one the interaction holds stays ticked.
-// ASSUMPTION (T023, still true): there is no door that gives a creator the list of types, so the form offers the six
-// default types and, when editing, the type the interaction holds (marked retired when it is).
+// - Type (T043): the active types the door lists and, when editing, the type the interaction holds (marked retired when
+//   it is).
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -28,13 +28,9 @@ import { useInteractionClient } from "./interaction-session";
 import { PeopleGrid, type PersonRow } from "./PeopleGrid";
 import { SourceChooser, type SourceChoice } from "./SourceChooser";
 import { TopicChooser, type HeldTopic } from "./TopicChooser";
+import { useTypeChoices } from "./useTypeChoices";
 
 const INTERACTIONS_PATH = "/interactions";
-/** The six types in use while the setting `interaction.types` is not read by the screen (see the assumption above). */
-const DEFAULT_TYPES: readonly Choice[] = [
-  { value: "meeting", label: "Meeting" }, { value: "email", label: "Email" }, { value: "call", label: "Call" },
-  { value: "briefing", label: "Briefing" }, { value: "workshop", label: "Workshop" }, { value: "informal", label: "Informal talk" },
-];
 
 const TEXT_FIELDS = ["summary", "notes", "decisions", "outcomes", "stakeholderViews"] as const;
 type TextFieldName = typeof TEXT_FIELDS[number];
@@ -179,6 +175,7 @@ function usePreLinkedPerson(enabled: boolean): PersonRow | undefined {
 export function InteractionForm({ editId }: { editId?: string }) {
   const client = useInteractionClient();
   const narrow = useNarrowScreen();
+  const types = useTypeChoices();
   const roles = useReferenceChoices("role");
   const topicChoices = useReferenceChoices("topic");
   const { state, save } = useSave();
@@ -214,9 +211,9 @@ export function InteractionForm({ editId }: { editId?: string }) {
   if (editing && loaded === undefined) return <LoadingState />;
 
   const masked: readonly string[] = loaded?.view.maskedFields ?? [];
-  const typeChoices: readonly Choice[] = loaded !== undefined && !DEFAULT_TYPES.some((choice) => choice.value === loaded.view.type.code)
-    ? [...DEFAULT_TYPES, { value: loaded.view.type.code, label: `${loaded.view.type.name}${loaded.view.type.retired ? " (retired)" : ""}` }]
-    : DEFAULT_TYPES;
+  const typeChoices: readonly Choice[] = loaded !== undefined && !types.choices.some((choice) => choice.value === loaded.view.type.code)
+    ? [...types.choices, { value: loaded.view.type.code, label: `${loaded.view.type.name}${loaded.view.type.retired ? " (retired)" : ""}` }]
+    : types.choices;
 
   async function onSave() {
     const required = REQUIRED_ORDER.filter((name) => (editing ? name !== "team" : true) && values[name].trim() === "");
@@ -275,6 +272,12 @@ export function InteractionForm({ editId }: { editId?: string }) {
           {!editing && <SelectField label="Team" required value={values.team} onChange={set("team")} choices={TEAM_CHOICES} placeholder="Choose a team" error={errorBeside("team")} controlRef={control("team")} />}
           {!editing && <SelectField label="Sensitivity" value={values.sensitivity} onChange={set("sensitivity")} choices={SENSITIVITY_CHOICES} error={errorBeside("sensitivity")} />}
         </FieldGrid>
+        {types.failed && (
+          <div role="alert">
+            <p>{FORM_WORDS.typesFailed}</p>
+            <SecondaryButton label="Try again" onClick={types.tryAgain} />
+          </div>
+        )}
         <PeopleGrid
           rows={values.rows} onChange={(rows) => setValues((current) => ({ ...current, rows }))}
           roles={roles.status === "ready" ? roles.choices : []} error={errorBeside("people")}

@@ -33,6 +33,7 @@ import {
 } from "./api/record-doors";
 import { getInteractionDoor, getTimelineDoor, getTimelineFilterChoicesDoor } from "./api/interaction-doors";
 import { getInteractionSourceDoor, listSourceDocumentsDoor } from "./api/interaction-source-doors";
+import { listInteractionTypesDoor } from "./api/interaction-type-doors";
 import { listRemovedInteractionsDoor } from "./api/interaction-removed-door";
 import {
   confirmInteractionDoor, createInteractionDoor, refuseHardDeleteDoor, removeInteractionDoor, restoreInteractionDoor, updateInteractionDoor,
@@ -179,14 +180,16 @@ const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
 // F-016's two interaction form writes (createInteraction, updateInteraction). They carry the four text fields, so
 // they alone take a body of up to 32,000 characters (CR-F016-05, FR-013); every other route keeps 4,000.
 const INTERACTIONS_PATH = "/api/v1/interactions";
-// `removed` and `source-documents` are their own operations (built by later tasks), not the id of an interaction.
-const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/(?!removed$|source-documents$)([^/]+)$/;
+// `removed`, `source-documents` and `types` are their own operations, not the id of an interaction.
+const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/(?!removed$|source-documents$|types$)([^/]+)$/;
 const MAX_INTERACTION_BODY_CHARACTERS = 32_000;
 // confirmInteraction takes no body (a body is refused), so it is a route of its own, outside BODY_ROUTES.
 const INTERACTION_CONFIRM_PATH = /^\/api\/v1\/interactions\/([^/]+)\/confirm$/;
 // The two source reads (T029): "View source" for one interaction, and the documents a source may be chosen from.
 const INTERACTION_SOURCE_PATH = /^\/api\/v1\/interactions\/([^/]+)\/source$/;
 const SOURCE_DOCUMENTS_PATH = "/api/v1/interactions/source-documents";
+// The interaction types a user may pick (T043): like the two source reads, no body and no query.
+const INTERACTION_TYPES_PATH = "/api/v1/interactions/types";
 // The removal doors (T035): remove takes a small body (the kind), restore takes none, and the restore list takes a query.
 const INTERACTION_REMOVAL_PATH = /^\/api\/v1\/interactions\/([^/]+)\/removal$/;
 const INTERACTION_RESTORE_PATH = /^\/api\/v1\/interactions\/([^/]+)\/restore$/;
@@ -197,7 +200,7 @@ const TIMELINE_QUERY_PATH = "/api/v1/timeline/query";
 // getTimelineFilterChoices takes a body of the same size and is served by the same branch (F-016 T027).
 const TIMELINE_CHOICES_PATH = "/api/v1/timeline/filter-choices";
 
-type ApiRoute = "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore" | "interaction-removed" | "interaction-source" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+type ApiRoute = "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore" | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
@@ -211,6 +214,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   if (method === "POST" && INTERACTION_RESTORE_PATH.test(path)) return "interaction-restore";
   if (method === "GET" && path === REMOVED_LIST_PATH) return "interaction-removed";
   if (method === "GET" && (path === SOURCE_DOCUMENTS_PATH || INTERACTION_SOURCE_PATH.test(path))) return "interaction-source";
+  if (method === "GET" && path === INTERACTION_TYPES_PATH) return "interaction-types";
   // getInteraction, and the always-refused hard delete: neither takes a body or a query.
   if ((method === "GET" || method === "DELETE") && INTERACTION_ONE_PATH.test(path)) return "interaction-read";
   if (method === "POST" && (path === TIMELINE_QUERY_PATH || path === TIMELINE_CHOICES_PATH)) return "timeline-query";
@@ -403,13 +407,14 @@ export function createBackendServer(options: BackendOptions): Server {
       return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }
 
-    // F-016's two source reads. Neither takes a body or a query.
-    if (apiRoute === "interaction-source") {
+    // F-016's two source reads and its type list. None takes a body or a query.
+    if (apiRoute === "interaction-source" || apiRoute === "interaction-types") {
       const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
       const door = { claims: outcome.claims, requestId, body: undefined };
-      const served = url.pathname === SOURCE_DOCUMENTS_PATH
-        ? await listSourceDocumentsDoor(services, door)
-        : await getInteractionSourceDoor(services, { ...door, id: INTERACTION_SOURCE_PATH.exec(url.pathname)?.[1] ?? "" });
+      let served: RegisterDoorOutcome;
+      if (apiRoute === "interaction-types") served = await listInteractionTypesDoor(services, door);
+      else if (url.pathname === SOURCE_DOCUMENTS_PATH) served = await listSourceDocumentsDoor(services, door);
+      else served = await getInteractionSourceDoor(services, { ...door, id: INTERACTION_SOURCE_PATH.exec(url.pathname)?.[1] ?? "" });
       if (served.kind === "ok") return sendJson(response, served.body, requestId);
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;

@@ -93,6 +93,8 @@ export const INTERACTION_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The interaction is read as the user first; the source is opened as the user from their own mailbox or a folder they may open; another user's source gives the one not-yours answer" },
   { id: "interaction-restore-list", builtBy: "F-016", checkedBy: "tests/security/interaction-restore-list.test.ts (T034, not yet built)",
     roleRule: "Only the holder of the removal kind's right sees removed interactions of that kind, in scope and level; drafts only for their owner; every other role gets nothing" },
+  { id: "interaction-type-list", builtBy: "F-016", checkedBy: "tests/system/interaction-type-list.test.ts",
+    roleRule: "Every role holder gets the active types; only a user who may change configuration gets the stored list and its version; a user with no role is refused; no hub record is read" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

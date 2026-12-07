@@ -48,12 +48,15 @@ function occurredBetweenTerm(range: { from: string; to: string }): string {
   return `${column} ge ${from} and ${column} lt ${to}`;
 }
 
-/** Text in the subject, summary or notes. A column hidden from the caller reads as nothing in the store, so it never matches. */
+/**
+ * Text in the subject or the summary (F-016 FR-012). `notes` is never searched: it is opinion, kept out of every filter
+ * (FR-016). A column hidden from the caller reads as nothing in the store, so it never matches.
+ */
 function textContainsTerm(text: unknown): string {
   if (typeof text !== "string" || text.length < 1 || text.length > MAX_TEXT_LENGTH) {
     throw new FieldError("textContains", `textContains takes 1 to ${MAX_TEXT_LENGTH} characters`);
   }
-  const searched = ["subject", "summary", "notes"].map((field) => `contains(${columnOf("interaction", field, "textContains")},${quoted(text)})`);
+  const searched = ["subject", "summary"].map((field) => `contains(${columnOf("interaction", field, "textContains")},${quoted(text)})`);
   return `(${searched.join(" or ")})`;
 }
 

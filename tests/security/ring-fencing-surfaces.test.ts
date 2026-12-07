@@ -15,6 +15,8 @@ const INTERACTION_SURFACES = (surfaces as unknown as { INTERACTION_SURFACES?: re
 const EXPECTED_SURFACE_IDS = [
   "interaction-timeline", "interaction-filter-choices", "interaction-page", "interaction-people-search",
   "interaction-view-source", "interaction-restore-list",
+  // CR-F016-07 (T043).
+  "interaction-type-list",
 ];
 
 /** The six read doors F-016 adds to the probe, by operation id (tasks.md T008). */
@@ -53,6 +55,10 @@ describe("FR-011 F-016's surfaces are in the ring-fencing surface list", () => {
 describe("FR-011 the access probe knows F-016's six read doors", () => {
   it("nfr_rf_01 RECORD_DOORS accepts getTimeline, getTimelineFilterChoices, getInteraction, listRemovedInteractions, listSourceDocuments and getInteractionSource", () => {
     expect(RECORD_DOORS).toEqual(expect.arrayContaining(SIX_READ_DOORS));
+  });
+
+  it("nfr_rf_01 RECORD_DOORS accepts listInteractionTypes (CR-F016-07)", () => {
+    expect(RECORD_DOORS).toContain("listInteractionTypes");
   });
 
   it("nfr_rf_01 the earlier doors are all still there", () => {

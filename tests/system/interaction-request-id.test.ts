@@ -1,5 +1,5 @@
 // F-016 T038 (NFR-INT-10, NFR-SEC-D07): the request id a caller sends reaches the records mock's call log and the access
-// log on each of the twelve interaction doors, and the reply names it. One interaction is taken through its whole life
+// log on each of the thirteen interaction doors, and the reply names it. One interaction is taken through its whole life
 // by one S&E Lead, so every door runs for real.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
@@ -23,6 +23,7 @@ beforeAll(async () => {
 
   replies.set("getTimeline", await interactionDoors.getTimeline(system, token, subject));
   replies.set("getTimelineFilterChoices", await interactionDoors.getFilterChoices(system, token, subject));
+  replies.set("listInteractionTypes", await callBackend(system, token, "GET", "/api/v1/interactions/types", {}));
   const documents = await callBackend(system, token, "GET", "/api/v1/interactions/source-documents", {});
   replies.set("listSourceDocuments", documents);
   const [document] = documents.body.documents as Array<{ sourceLink: string }>;
@@ -45,7 +46,11 @@ const DOORS: ReadonlyArray<[door: string, status: number]> = [
   ["getTimeline", 200], ["getTimelineFilterChoices", 200], ["listSourceDocuments", 200], ["createInteraction", 201],
   ["getInteraction", 200], ["updateInteraction", 200], ["refuseHardDelete", 403], ["confirmInteraction", 200],
   ["getInteractionSource", 200], ["removeInteraction", 200], ["listRemovedInteractions", 200], ["restoreInteraction", 200],
+  ["listInteractionTypes", 200],
 ];
+
+/** The document list and the type list read no hub record, so an allowed call logs nothing; their refusals are checked below. */
+const LOGS_ONLY_REFUSALS = ["listSourceDocuments", "listInteractionTypes"];
 
 const accessLogOf = (reply: DoorReply) => system.records.readRows("srih_accesslogentries").filter((row) => row.srih_requestid === reply.requestId);
 
@@ -65,8 +70,14 @@ describe("the request id on every interaction door (NFR-INT-10)", () => {
     expect(reply.headers["x-request-id"]).toBe(reply.requestId);
     const storeCalls = system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId);
     expect(storeCalls.length, "store calls with this id").toBeGreaterThan(0);
-    // The document list reads no hub record, so it has nothing to log; its refusal is checked below.
-    if (door !== "listSourceDocuments") expect(accessLogOf(reply), "access log entries with this id").not.toEqual([]);
+    if (!LOGS_ONLY_REFUSALS.includes(door)) expect(accessLogOf(reply), "access log entries with this id").not.toEqual([]);
+  });
+
+  it("nfr_int_10 listInteractionTypes: a refusal is logged with the caller's id", async () => {
+    const withoutRole = seededUsers().find((user) => user.roles.length === 0)!;
+    const refused = await callBackend(system, await system.tokenFor(withoutRole.hubUserId), "GET", "/api/v1/interactions/types", {});
+    expect(refused.status, refused.text).toBe(403);
+    expect(accessLogOf(refused), "access log entries with this id").not.toEqual([]);
   });
 
   it("nfr_int_10 listSourceDocuments: the documents service gets the caller's id, and a refusal is logged with it", async () => {

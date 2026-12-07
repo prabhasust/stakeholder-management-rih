@@ -104,6 +104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/interactions/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The interaction types a user may pick, and for the hub administrator the stored list (FR-026; CR-F016-07)
+         * @description types holds every active type of the setting interaction.types, so a type the administrator adds is listed on the next call and a retired one is not. F-006 view on a setting is needed (else 403, logged). A user who may change configuration (F-006 edit on a setting: the hub administrator) also gets setting, the whole stored list and its version, to send back through F-006's setting-change door; setting is absent for everyone else, and when no usable list is stored. Reads no hub record. Changes nothing.
+         */
+        get: operations["listInteractionTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interactions/{id}": {
         parameters: {
             query?: never;
@@ -255,6 +275,27 @@ export interface components {
             name: string;
             retired: boolean;
         };
+        InteractionTypeList: {
+            types: {
+                code: components["schemas"]["TypeCode"];
+                name: string;
+            }[];
+            /** @description Only for a user who may change configuration. */
+            setting?: {
+                version: string;
+                types: {
+                    code: components["schemas"]["TypeCode"];
+                    name: string;
+                    internalOnly: boolean;
+                    active: boolean;
+                }[];
+            };
+        };
+        /**
+         * @description Whether the person is one of our staff; it decides which side's roles are offered (FR-015).
+         * @enum {string}
+         */
+        PersonType: "external" | "internal";
         /** @enum {string} */
         Status: "draft" | "confirmed";
         /** @enum {string} */
@@ -296,6 +337,7 @@ export interface components {
             displayName: string;
             /** @description The nearest organisation the user may open */
             organisationName: string | null;
+            /** @description Empty only for a person a draft holds with no role yet. Saving a confirmed interaction needs a role for every person (FR-021). */
             roles: components["schemas"]["ReferenceValueRef"][];
         };
         EntryStatus: {
@@ -421,6 +463,14 @@ export interface components {
                     linkId: components["schemas"]["Uuid"];
                     roleId: components["schemas"]["Uuid"];
                 }[];
+                personType?: components["schemas"]["PersonType"];
+            }[];
+            /** @description The people the user may open who are on a link with no role yet. Only a draft holds such a link: saving a confirmed interaction needs a role for every person (FR-021; CR-F016-07). */
+            peopleWithoutRole?: {
+                id: components["schemas"]["Uuid"];
+                displayName: string;
+                organisationName: string | null;
+                personType: components["schemas"]["PersonType"];
             }[];
             source: {
                 sourceType: components["schemas"]["SourceType"];
@@ -744,6 +794,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceDocumentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotAllowed"];
+            429: components["responses"]["Throttled"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listInteractionTypes: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The types. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteractionTypeList"];
                 };
             };
             400: components["responses"]["BadRequest"];

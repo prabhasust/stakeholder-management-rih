@@ -1,6 +1,6 @@
 // T016 (TS-02 first part, TS-03; FR-002, FR-011, NFR-RF-01, SIM-MCK-05): `getTimeline` is reached on the started system,
 // `npm run probe` runs it for each seeded user of the interaction key with 0 out-of-scope rows, the served interaction
-// contract has exactly 12 operations and the system serves it, and a path under /api/v1/interactions or /api/v1/timeline
+// contract has exactly 13 operations and the system serves it, and a path under /api/v1/interactions or /api/v1/timeline
 // that the contract does not declare answers 404 (TS-02 "no extra route"). Early warning, never evidence (NFR-INT-11).
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,8 +21,8 @@ beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePa
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 describe("TS-02 the interaction contract is served (FR-002)", () => {
-  it("fr_002 the contract has exactly 12 operations, and the started system serves it from the backend", () => {
-    expect(operationsOf(loadContractFile(INTERACTION_CONTRACT))).toHaveLength(12);
+  it("fr_002 the contract has exactly 13 operations (12 of plan.md, 1 of CR-F016-07), and the started system serves it from the backend", () => {
+    expect(operationsOf(loadContractFile(INTERACTION_CONTRACT))).toHaveLength(13);
     expect(SERVED_CONTRACTS.filter((contract) => contract.path === INTERACTION_CONTRACT)).toEqual([
       { path: INTERACTION_CONTRACT, servedBy: "backend", feature: "F-016" },
     ]);

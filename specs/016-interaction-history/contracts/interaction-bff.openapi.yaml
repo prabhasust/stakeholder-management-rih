@@ -205,6 +205,34 @@ paths:
         '403': {$ref: '#/components/responses/NotAllowed'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/interactions/types:
+    get:
+      operationId: listInteractionTypes
+      summary: The interaction types a user may pick, and for the hub administrator the stored list (FR-026; CR-F016-07)
+      description: >
+        types holds every active type of the setting interaction.types, so a type the administrator adds is listed on
+        the next call and a retired one is not. F-006 view on a setting is needed (else 403, logged). A user who may
+        change configuration (F-006 edit on a setting: the hub administrator) also gets setting, the whole stored list
+        and its version, to send back through F-006's setting-change door; setting is absent for everyone else, and when
+        no usable list is stored. Reads no hub record. Changes nothing.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The types.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InteractionTypeList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/interactions/{id}:
     get:
       operationId: getInteraction
@@ -465,6 +493,45 @@ components:
         code: {$ref: '#/components/schemas/TypeCode'}
         name: {type: string, maxLength: 60, x-data-class: general}
         retired: {type: boolean, x-data-class: general}
+    InteractionTypeList:
+      type: object
+      additionalProperties: false
+      required: [types]
+      properties:
+        types:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, name]
+            properties:
+              code: {$ref: '#/components/schemas/TypeCode'}
+              name: {type: string, maxLength: 60, x-data-class: general}
+        setting:
+          description: Only for a user who may change configuration.
+          type: object
+          additionalProperties: false
+          required: [version, types]
+          properties:
+            version: {type: string, maxLength: 100, x-data-class: general}
+            types:
+              type: array
+              maxItems: 40
+              items:
+                type: object
+                additionalProperties: false
+                required: [code, name, internalOnly, active]
+                properties:
+                  code: {$ref: '#/components/schemas/TypeCode'}
+                  name: {type: string, maxLength: 60, x-data-class: general}
+                  internalOnly: {type: boolean, x-data-class: general}
+                  active: {type: boolean, x-data-class: general}
+    PersonType:
+      description: Whether the person is one of our staff; it decides which side's roles are offered (FR-015).
+      type: string
+      enum: [external, internal]
+      x-data-class: general
     Status:
       type: string
       enum: [draft, confirmed]
@@ -520,7 +587,14 @@ components:
         id: {$ref: '#/components/schemas/Uuid'}
         displayName: {type: string, maxLength: 200, x-data-class: general-personal}
         organisationName: {type: [string, 'null'], maxLength: 200, description: The nearest organisation the user may open, by its name on the entry's date (R-05)., x-data-class: public}
-        roles: {type: array, minItems: 0, maxItems: 40, items: {$ref: '#/components/schemas/ReferenceValueRef'}}
+        roles:
+          type: array
+          minItems: 0
+          maxItems: 40
+          items: {$ref: '#/components/schemas/ReferenceValueRef'}
+          description: >
+            Empty only for a person a draft holds with no role yet. Saving a confirmed interaction needs a role for
+            every person (FR-021).
     EntryStatus:
       type: object
       additionalProperties: false
@@ -689,6 +763,22 @@ components:
                   properties:
                     linkId: {$ref: '#/components/schemas/Uuid'}
                     roleId: {$ref: '#/components/schemas/Uuid'}
+              personType: {$ref: '#/components/schemas/PersonType'}
+        peopleWithoutRole:
+          description: >
+            The people the user may open who are on a link with no role yet. Only a draft holds such a link: saving a
+            confirmed interaction needs a role for every person (FR-021; CR-F016-07).
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, displayName, organisationName, personType]
+            properties:
+              id: {$ref: '#/components/schemas/Uuid'}
+              displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+              organisationName: {type: [string, 'null'], maxLength: 200, x-data-class: public}
+              personType: {$ref: '#/components/schemas/PersonType'}
         source:
           type: [object, 'null']
           additionalProperties: false

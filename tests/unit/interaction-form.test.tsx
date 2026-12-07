@@ -40,6 +40,7 @@ function clients(overrides: { send?: ReturnType<typeof vi.fn>; view?: Interactio
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: send,
     getTimeline: vi.fn(),
+    listInteractionTypes: vi.fn(async () => ({ types: [{ code: "meeting", name: "Meeting" }, { code: "site-visit", name: "Site visit" }] })),
   } as unknown as InteractionClient;
   return { register, interaction, send };
 }
@@ -55,6 +56,8 @@ function renderForm(setup: ReturnType<typeof clients>, props: { editId?: string 
 }
 
 async function fillValidForm() {
+  // The types arrive from the door, so the form is filled once they are there.
+  await screen.findByRole("option", { name: "Meeting" });
   fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: "Planning update" } });
   fireEvent.change(screen.getByLabelText(/^Date and time/), { target: { value: "2026-12-06T10:30" } });
   fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: "meeting" } });
@@ -140,6 +143,72 @@ describe("the interaction form (UI-02)", () => {
     const alert = await screen.findByTestId("save-problem");
     expect(alert.textContent).toContain(words);
     expect(alert.textContent).not.toMatch(/\b(403|412|503|urn:|not_allowed)\b/);
+  });
+});
+
+const optionsOf = (label: RegExp) => within(screen.getByLabelText(label)).getAllByRole("option").map((option) => option.textContent);
+
+describe("the types the form offers (FR-026, T043)", () => {
+  it("fr_026 sc_009 offers exactly the types the door lists, one the administrator added included", async () => {
+    renderForm(clients());
+    await screen.findByRole("option", { name: "Site visit" });
+    expect(optionsOf(/^Type/)).toEqual(["Choose a type", "Meeting", "Site visit"]);
+  });
+
+  it("fr_026 a retired type the interaction holds stays chosen, marked retired", async () => {
+    renderForm(clients({ view: { ...VIEW, type: { code: "fax", name: "Fax", retired: true } } }), { editId: VIEW.id });
+    await screen.findByRole("option", { name: "Site visit" });
+    expect(optionsOf(/^Type/)).toContain("Fax (retired)");
+    expect((screen.getByLabelText(/^Type/) as HTMLSelectElement).value).toBe("fax");
+  });
+
+  it("fr_026 when the types cannot be listed the form says so and offers to try again", async () => {
+    const setup = clients();
+    const list = vi.mocked(setup.interaction.listInteractionTypes);
+    list.mockRejectedValueOnce(new RecordsProblem("unavailable"));
+    renderForm(setup);
+    expect(await screen.findByText("The types could not be listed right now.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("option", { name: "Site visit" })).toBeTruthy();
+  });
+});
+
+const SIDED_ROLES = [
+  { id: ROLE_ID, list: "role", name: "Policy setter", active: true, version: "1", side: "stakeholder" },
+  { id: "5eed0004-0000-4000-8000-000000000009", list: "role", name: "Meeting lead", active: true, version: "1", side: "client" },
+];
+const STAFF_ID = "5eed0002-0000-4000-8000-000000000002";
+
+describe("the roles offered for each person (FR-015, Story 3 sc. 3, T044)", () => {
+  async function addFound(found: object) {
+    const setup = clients();
+    vi.mocked(setup.register.listReferenceValues).mockResolvedValue({ values: SIDED_ROLES, pageSize: 100 } as never);
+    vi.mocked(setup.register.searchStakeholders).mockResolvedValue({ cards: [found], count: 1, pageSize: 25 } as never);
+    renderForm(setup);
+    fireEvent.change(screen.getByLabelText(/^Find a person/), { target: { value: "Alex" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Add / }));
+  }
+
+  it("fr_015 an external person is offered stakeholder-side roles only", async () => {
+    await addFound(card);
+    await screen.findByRole("option", { name: "Policy setter" });
+    expect(optionsOf(/^Role for Alex Example/)).toEqual(["Choose a role", "Policy setter"]);
+  });
+
+  it("fr_015 an internal person is offered client-side roles only", async () => {
+    await addFound({ ...card, id: STAFF_ID, displayName: "Sam Staff", personType: "internal" });
+    await screen.findByRole("option", { name: "Meeting lead" });
+    expect(optionsOf(/^Role for Sam Staff/)).toEqual(["Choose a role", "Meeting lead"]);
+  });
+
+  it("fr_015 a person already on the interaction is offered their own side's roles", async () => {
+    const view = { ...VIEW, people: [{ ...VIEW.people[0], personType: "internal" as const, links: [{ linkId: "5eed0005-0000-4000-8000-000000000001", roleId: SIDED_ROLES[1].id }] }] };
+    const setup = clients({ view });
+    vi.mocked(setup.register.listReferenceValues).mockResolvedValue({ values: SIDED_ROLES, pageSize: 100 } as never);
+    renderForm(setup, { editId: VIEW.id });
+    await screen.findByRole("option", { name: "Meeting lead" });
+    expect(optionsOf(/^Role for Alex Example/)).toEqual(["Choose a role", "Meeting lead"]);
   });
 });
 

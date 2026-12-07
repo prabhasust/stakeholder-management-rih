@@ -187,14 +187,18 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
     for (const text of ["", "x".repeat(101)]) expect(refusalOf(await list({ textContains: text })).category, `length ${text.length}`).toBe("bad_data");
   });
 
-  it("fr_009 textContains never matches a field hidden from the caller", async () => {
-    // A seeded user without the column profile cannot see `notes`; a word only in notes finds nothing for them.
+  it("fr_012 textContains never matches the notes, with or without the column profile", async () => {
+    // T042 correction: the keyword is matched over the subject and the summary only (FR-012); `notes` is opinion and is
+    // in no filter (FR-016). The summary word shows the planted row is one the keyword can find.
     const noProfile = seededUsers().find((user) => !user.holdsColumnProfile && user.scopes.includes("network") && user.clearance.network === "restricted");
     if (!noProfile) throw new Error("The seeded users hold no user without the opinion column profile.");
-    const planted = ok(await harness.connector.createRecord(lead(), "interaction", sample.interaction({ notes: "Zebrafishmarker only in the notes" })));
+    const planted = ok(await harness.connector.createRecord(lead(), "interaction", sample.interaction({
+      summary: "Quokkamarker in the summary", notes: "Zebrafishmarker only in the notes",
+    })));
     const asUser = await store.listRecords(harness.as(noProfile.hubUserId), "interaction", { fields: ["subject"], textContains: "Zebrafishmarker" });
     expect(ok(asUser).records.map((record) => record.id)).not.toContain(planted.id);
-    expect(idsOf(await list({ textContains: "Zebrafishmarker" }))).toContain(planted.id);
+    expect(idsOf(await list({ textContains: "Zebrafishmarker" }))).not.toContain(planted.id);
+    expect(idsOf(await list({ textContains: "Quokkamarker" }))).toContain(planted.id);
   });
 
   it("fr_010 relatedTo gives the interactions of one topic", async () => {

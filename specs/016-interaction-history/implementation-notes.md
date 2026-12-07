@@ -531,3 +531,50 @@ One paragraph per part of the pull request, in reading order.
 - **View source and follow-up places** (T028 to T031): `interaction-source-doors.ts`, `source-view.ts`, `follow-up-places.ts`. Proof: `interaction-source`, `interaction-follow-up`.
 - **Types, topics, remove and restore** (T032 to T035): `access-settings-routes.ts` (`storedTypeCodes`), `interactions/removal.ts`, `interaction-removed-door.ts`, `RemovedInteractionsPage.tsx`. Proof: `interaction-types-topics`, `interaction-removal`, `interaction-restore-list`.
 - **Closing** (T036 to T040): the performance script, `docs/runbook-f016.md`, `docs/release-notes/F-016.md`, `pipeline/proposed/`. The browser runs found that the organisation page showed no timeline (only the person slot was filled); `interaction-registrations.tsx` now fills both, held by `tests/unit/interaction-timeline-slots.test.tsx`.
+
+## Convergence round (Phase 15)
+
+All Observed unless marked, simulated mode, 7 Dec.
+
+### Progress
+
+- T041, 15:45, `npm test --` on `interaction-removal-record-doors`, `interaction-removal`, `interaction-restore-list`, the `record-door*` and records contract files, `interaction-record-page`, `interaction-drafts`, `interaction-canary-sweep`, `records-mock-security`, `access-probe-records`: 15 files, 117 of 117 passed. Lint and type check passed.
+- T042, 15:50, `npm test -- tests/security/interaction tests/system/interaction tests/contract/record-store tests/contract/interaction tests/unit/records-mock`: 47 files, 459 of 462 passed; the 3 failures are under "Still failing". Build, lint, type check, `foundation-scan` (6 of 6), residency and Graph scopes passed. `gitleaks`: not run, not installed.
+
+### Fail-first
+
+- T041, `tests/security/interaction-removal-record-doors.test.ts`: 5 of 5 failed. The record door answered a removed interaction, the list with `includeArchived=true` held it, and `fields=sourceLink` gave 200, 404 and 503 instead of 400.
+- T042: the corrected T003 case failed (the notes word was found). "View source" failed (its access-log entry named an opinion field). The first version of the timeline keyword test passed its filter in the wrong argument, so its first failure proved nothing; after the correction, with `notes` put back for one run, it failed (the notes-only word found the interaction).
+
+### Test corrected
+
+- `tests/contract/record-store-interactions.test.ts`, the T003 case "textContains never matches a field hidden from the caller" (T042 requires it): the lead no longer finds a word that is only in `notes`. It gained a summary word that must be found, so the case cannot pass by finding nothing.
+
+### Decisions taken by default
+
+- ASSUMPTION: the generic list ignores `includeArchived` for interactions, because every archived interaction is a removed one (`isRemoved`). The parameter is still accepted.
+- ASSUMPTION: `sourceLink` is refused as a field (400 naming `fields`), the way `removal` already is.
+- ASSUMPTION: the generic search has no step of its own. The record store's search finds no archived record (mock rule, `mocks/record-store/search.ts`); the real search is not proven in simulated mode.
+- The earlier ASSUMPTION under T006 (`textContains` also searches notes; accepted as interim in `review/midbuild-decisions.md` item 8) is replaced by T042. The plan's "subject and summary" is now what is built.
+
+### Doors checked for T041
+
+- Changed: `GET /records/interaction/{id}`, `GET /records/interaction`; `sourceLink` refused on those and on search.
+- Already correct: generic search (above); register linked lists, last contact and Roles seen (they read without archived rows, and linked lists hold no interactions); register search and duplicate check (people and organisations only); scope change (refuses every caller before any read). The `link` table is not offered by the record doors. Quick create is a web menu with no read door of its own.
+
+### For a person
+
+- F-013's records contract text for `includeArchived` does not mention the interaction exception. Not edited.
+- A removed restricted interaction asked for by id is still logged as a read by F-006 before the 404, as `getInteraction` does.
+
+### Still failing (not from T041 or T042)
+
+- `interaction-store-calls` (2): 8 store calls, budget 7. G4 answer Q1 raises the plan figure to 8; neither task covers that edit.
+- `interaction-timeline` "the order is the key's order exactly" (1): it compares with the raw key list, which names interaction `...101` twice for person `...3038` (`expectedOrder` removes the repeat; this case does not). It only asserts at times of day when the clock splits upcoming and history as the key does. Inferred: a test defect that earlier runs skipped. Not changed.
+
+### How to read this change
+
+1. `services/bff/src/api/record-doors.ts`: the rules for removed interactions and `sourceLink`.
+2. `services/bff/src/api/interaction-source-doors.ts`: "View source" now reads five columns and no text.
+3. `connectors/record-store/interaction-terms.ts`: the keyword searches two columns (`port.ts` and the two `SPEC.md` files say so).
+4. Tests: `tests/security/interaction-removal-record-doors.test.ts`, `tests/security/interaction-opinion-not-used.test.ts`.

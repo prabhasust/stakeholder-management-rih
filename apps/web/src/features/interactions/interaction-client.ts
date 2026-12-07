@@ -23,6 +23,7 @@ export type SourceDocumentPage = Schemas["SourceDocumentPage"];
 export type Removal = Schemas["Removal"];
 export type RemovedInteraction = Schemas["RemovedInteraction"];
 export type RemovedInteractionPage = Schemas["RemovedInteractionPage"];
+export type InteractionTypeList = Schemas["InteractionTypeList"];
 
 /** One write: a create (POST) or a change (PATCH) of the interaction `id`, on the version the page read. */
 export type InteractionWrite =
@@ -38,6 +39,8 @@ export interface InteractionClient extends TimelineClient {
   confirmInteraction: (action: WriteAction, id: string, ifMatch: string) => Promise<{ id: string; version: string }>;
   /** "View source": the header of the email or document the interaction was made from, as the signed-in user may open it. */
   getInteractionSource: (id: string) => Promise<SourceView>;
+  /** The interaction types the user may pick (FR-026). */
+  listInteractionTypes: () => Promise<InteractionTypeList>;
   /** The documents the user may open, to choose a source from. */
   listSourceDocuments: () => Promise<SourceDocumentPage>;
   /** Archive or soft delete, on the version the page read (FR-035). */
@@ -91,6 +94,7 @@ export function createInteractionClient(options: InteractionClientOptions): Inte
     },
     getInteractionSource: async (id) => (await send(`/${encodeURIComponent(id)}/source`, { method: "GET" })) as SourceView,
     listSourceDocuments: async () => (await send("/source-documents", { method: "GET" })) as SourceDocumentPage,
+    listInteractionTypes: async () => (await send("/types", { method: "GET" })) as InteractionTypeList,
     removeInteraction: async (action, id, ifMatch, removal) =>
       (await send(`/${encodeURIComponent(id)}/removal`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey, "If-Match": ifMatch }, body: { removal } })) as { id: string; version: string },
     restoreInteraction: async (action, id) =>

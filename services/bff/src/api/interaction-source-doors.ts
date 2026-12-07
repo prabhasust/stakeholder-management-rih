@@ -8,7 +8,7 @@
 // Both answer 503 when the gateways are not built (fail closed). Nothing is kept: no body, no cache, no copy.
 import { refusal } from "../../../../packages/access-model";
 import type { DocumentPointer, FolderRef } from "../../../../connectors/document-store/port";
-import { INTERACTION_VIEW_FIELDS, isRemoved } from "../interactions/interaction-view";
+import { isRemoved } from "../interactions/interaction-view";
 import { viewSource } from "../interactions/source-view";
 import { createRegisterReader } from "../register/register-reads";
 import { hubUserNamesOf } from "../register/register-facts";
@@ -23,7 +23,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MOST_DOCUMENTS = 100;
 /** The most folders asked about for one list, so one request cannot fan out without end. */
 const MOST_FOLDERS = 40;
-const SOURCE_FIELDS = [...INTERACTION_VIEW_FIELDS, "sourceLink"];
+/**
+ * Only what "View source" uses, and no text field: reading notes or stakeholder views here would write an access-log
+ * entry for opinion the user was never shown (FR-011, FR-016).
+ */
+const SOURCE_FIELDS = ["sourceType", "sourceLink", "responsiblePerson", "removal", "state"];
 
 /** GET /interactions/{id}/source. */
 export async function getInteractionSourceDoor(services: RegisterDoorServices, call: InteractionDoorCall & { id: string }): Promise<RegisterDoorOutcome> {

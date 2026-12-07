@@ -692,6 +692,11 @@ export interface components {
             name: string;
             active: boolean;
             version: string;
+            /**
+             * @description The role list only (F-005 role.side; F-016 CR-F016-07).
+             * @enum {string}
+             */
+            side?: "stakeholder" | "client";
         };
         ReferenceValuePage: {
             values: components["schemas"]["ReferenceValue"][];

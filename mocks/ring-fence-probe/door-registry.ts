@@ -79,6 +79,8 @@ export const RECORD_DOORS = [
   // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
   // when its handler is built (T017 `getTimeline`, T022 `getInteraction`, and the later tasks the rest).
   "getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource",
+  // F-016 T043 (CR-F016-07): the list of interaction types.
+  "listInteractionTypes",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -144,6 +146,7 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "listRemovedInteractions") return send("GET", "/api/v1/interactions/removed?removal=soft-deleted&pageSize=100", token);
   if (door === "listSourceDocuments") return send("GET", "/api/v1/interactions/source-documents", token);
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
+  if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 

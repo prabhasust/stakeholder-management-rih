@@ -36,7 +36,7 @@ const DEFAULT_TYPES: readonly InteractionTypeSetting[] = [
 ];
 
 /** Reads the setting's JSON text into types, or undefined when the text is not a list the checks accept. */
-function typesOfSettingText(text: unknown): InteractionTypeSetting[] | undefined {
+export function typesOfSettingText(text: unknown): InteractionTypeSetting[] | undefined {
   if (typeof text !== "string") return undefined;
   let value: unknown;
   try {

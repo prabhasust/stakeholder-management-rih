@@ -180,7 +180,7 @@ export interface ListQuery {
   linkedPersonIn?: string[];
   /** F-016 (interaction only): `occurredAt` from this time (included) to this time (not included), as UTC date-times. */
   occurredBetween?: { from: string; to: string };
-  /** F-016 (interaction only): 1 to 100 characters, found without regard to case in the subject, summary and notes. A field hidden from the caller is never matched. */
+  /** F-016 (interaction only): 1 to 100 characters, found without regard to case in the subject and summary, never in the notes. A field hidden from the caller is never matched. */
   textContains?: string;
   /** F-016 (interaction only): the interactions of one topic. */
   relatedTo?: { topics: string };

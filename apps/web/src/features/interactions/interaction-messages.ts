@@ -30,6 +30,7 @@ export const FORM_WORDS = {
   confirmRule: "To confirm, every person needs a role, and there must be at least one person from the client and one from the stakeholder side, unless the type is internal only.",
   /** A confirm the door refused for the rule: the door names the field `people` and never the reason. */
   confirmRefused: "This can't be confirmed yet. Check that every person has a role, with at least one person from the client and one from the stakeholder side.",
+  typesFailed: "The types could not be listed right now.",
   hidden: "Hidden",
   noText: "Nothing recorded.",
 } as const;
