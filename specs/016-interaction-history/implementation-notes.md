@@ -907,3 +907,19 @@ product owner decides. Not checked: whether the record search door (F-006) has t
 - Tests changed in this last step: the opinion sweep checks each reply's status; the two restore pack checks differ; the
   key-order case now ties the expected order to the key at any time of day (no server call); the two "document you may
   not open" cases pick the user from the corrected key.
+
+## Continuation run, 8 Dec (self-check after PR feedback 1)
+
+All results **Observed**, simulated mode.
+
+- Changed: one test that could skip its second half silently (`interaction-organisation-timeline`, sandbox-mode case);
+  the file header of `interaction-write-doors.ts`; `register-list-search` (F-014) now prints a card that is not in the
+  seed. No product behaviour changed.
+- Store calls at 300 people recorded in the PR feedback section above.
+- `build`, `lint`, `type-check`, `validate`, `reconcile`, traceability, residency and Graph scopes passed.
+- `npm test`: 756 of 757 files, 6874 passed, 1 failed (`records-offline`, through `register-list-search`, the same
+  unexplained failure as on 7 Dec; it did not cross midnight this time, so that guess is dropped). The offline suite run
+  by itself: 146 of 146 files.
+- `npm run test:e2e`: 367 passed, 3 skipped. It rewrote one and deleted two tracked files under `test-results/`;
+  restoring them needed a permission this run did not have.
+- Gate check: G3 and G4 stale for the expected files only.

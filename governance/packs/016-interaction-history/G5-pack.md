@@ -1,7 +1,8 @@
 # G5 pack — F-016 interaction history and the timeline building block — prepared by agent for human review
 
 **Ready for review** after PR feedback 1. One task is open (T069: the store-call figure for very large organisations),
-and CR-F016-09 needs the architect's and security lead's decision (section 4).
+and CR-F016-09 needs the architect's and security lead's decision (section 4). The full test run is not green: one
+intermittent failure is unexplained (section 7).
 
 ## 1. What you are approving
 
@@ -55,7 +56,7 @@ No independent E-review has been run on this change; the builder does not arrang
 |---|---|---|---|
 | 1 | CR-F016-09 (ADR-F016-09): the record store gains a yes or no question, "are there links you may not read?" | Built against the mock only. In a real store, a confirm or date change is refused as unavailable until it exists (OI-F016-21) | Approve or reject |
 | 2 | CR-F016-08 was accepted at the PR gate; its reply also carries `hiddenFields`, which the proposal did not name | The form hides boxes the user may not write | Confirm |
-| 3 | An organisation with 300 visible people took 41 store calls for its first page, budget 14 (NFR-PERF-10; T069) | Slow for very large organisations | Left to the end-to-end speed pass (WVR-PERF-01, record pending) |
+| 3 | An organisation with 300 visible people takes 41 store calls for its first page, budget 14 (NFR-PERF-10; T069, Observed 8 Dec). Its filter choices fell from 75 calls to 29 | Slow for very large organisations | Left to the end-to-end speed pass (WVR-PERF-01, record pending) |
 | 4 | Calendar-event sources cannot be opened (DEC-F016-09 and CR-F016-06 open) | The screen says the original can't be opened | Product owner (left to release) |
 | 5 | `gitleaks` not run: the project has no npm script for it | Secret scan is the foundation test only | Run it before merge |
 | 6 | Speed was last measured at T036, before the later changes | Page times are not proven | The same end-to-end speed pass |
@@ -85,8 +86,9 @@ OI-F016-01, -02, -08; OI-F017-03; sandbox runs; reading level check RC-F016-RL (
 
 ## 6. Changes since last approval
 
-The documents in section 1. `check_gate.py --gate G4` reports G3 stale for the plan, data model, research, threat model
-and the two contracts, which the approved tasks and the G4 notes told the implementer to update.
+The documents in section 1. `check_gate.py --gate G4` (Observed, 8 Dec) reports G3 stale for the plan, data model,
+research, threat model and three contracts (interaction answer key, interaction BFF, timeline building block), which the
+approved tasks and the G4 notes told the implementer to update, and G4 stale for `tasks.md`.
 
 ## 7. Agent self-check
 
@@ -95,26 +97,33 @@ Observed on 8 Dec after PR feedback 1, simulated mode. Mock results are early wa
 | Check | Result |
 |---|---|
 | build, lint, type check, `validate`, `reconcile` | passed |
-| `npm test` | one full run: 753 of 756 files, 6871 tests passed, 3 failed, 19 skipped, 4 todo. The 3 files passed when run again together after the fixes (120 of 120); the full suite was not run a second time |
-| browser tests (`tests/e2e/interaction`, `tests/e2e/timeline`) | 27 of 27. The other features' browser tests were not run in this round |
+| `npm test` | **not green**: 756 of 757 files, 6874 tests passed, 1 failed, 19 skipped, 4 todo (see below) |
+| offline suite, run by itself | 146 of 146 files, 1336 tests passed, 2 todo |
+| browser tests, all features | 367 passed, 3 skipped |
 | performance | not run (gap 6) |
 | residency, Graph scopes, traceability | passed |
 | secret scan | foundation scan passed in `npm test`; `gitleaks` not run |
 
-The 3 failures: a new contract file was not on the list of served or excluded contracts (now listed); one source test
-still expected the old answer-key outcome (corrected); one fault-mode test took 5.2 s of its 5 s limit in the full run
-and passed alone (unchanged).
+The 1 failure is intermittent and **not explained**. Inside `records-offline`, F-014's `register-list-search` case
+"fr_001 every card is valid" was listed a card whose id is not in the seed. It has now failed this way in two full runs.
+The same file passed in the same full run outside the offline wrapper, alone, and in the offline suite run by itself.
+The case now prints the card when it happens, so the next occurrence can be explained. It lists stakeholders, so a person
+should not dismiss it as noise until the card has been seen.
 
 No human-owned file was edited. No injection suspect.
 
 **Before committing:** make sure the deletion of `test-results/debug-t016.txt` is committed. It reached the base with
 F-014's merge, it has twice come back after being deleted, and the snapshot commits still hold it (Inferred: the snapshot
-job restores that folder). Any other change under `test-results/` is run output and should not be merged.
+job restores that folder). Any other change under `test-results/` is run output and should not be merged. The last browser
+run left three such changes, which the agent was not permitted to restore:
+`git restore test-results/contrast-report-e2e-profile.json test-results/register-duplicate-timing.json test-results/register-performance.json`
+(check the snapshot commits too).
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Approve with conditions: decide gaps 1 and 2, run `gitleaks`, and run the whole suite once more, with all browser
-tests, after the rebase on F-051.
+Approve with conditions: decide gaps 1 and 2, restore the three `test-results/` files, run `gitleaks`, and run the whole
+suite and the browser tests again after the rebase on F-051. T069 stays open until the end-to-end speed pass or an
+approved change to the figure.
 
 ## Sources used
 
