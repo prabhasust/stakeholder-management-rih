@@ -241,6 +241,19 @@ records exist.
 - **Inferred**: all 108 failures follow from the missing record. This is only proved by a run after the record exists.
 - Neither review record is in `governance/approvals/`, so T018, T089 and T091 stay unticked.
 
+### Verification repair attempt, 8 Dec (`prompts/fix-failures.md`): no code or test changed
+
+- **Observed**: `.sdd-verify/verify.exit` is 254, `verify.log` is empty and `node_modules` had no `.bin` folder.
+- **Inferred**: the driver's first step, `npm ci --silent`, failed, so its run says nothing about the tests. Why it
+  failed is not known. `npm ci` run again here succeeded (317 packages).
+- **Observed**: lint and type check pass. `npm test -- --maxWorkers=3` gives 742 files passed, 108 failed, 2 skipped,
+  the same file counts as the run above. Log: `.sdd-verify/fix-test.log`.
+- **Observed**: the errors read name the missing GEN-018 review record, or a start or child run that did not succeed.
+- **Inferred**: this includes the two `local-start-simulation-failure` assertions, because the start stops before the
+  part they look for. Only a run after the record exists can show that nothing else fails.
+- **Why no fix**: the record is a person's data review in `governance/approvals/`. It is not the agent's to write, and
+  getting round it would weaken the control. The driver's `npm test` will keep failing until it exists.
+
 ## Progress
 
 | Task | Time (AEDT, 8 Dec) | Test command and result |
