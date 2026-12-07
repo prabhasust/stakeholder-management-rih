@@ -59,6 +59,9 @@ paths:
     get:
       operationId: readLoadStatus
       summary: Read a load's status, row count and checksum
+      description: >
+        Rate limit: the connector's own limiter (FR-021); throttled mode answers 429 with Retry-After. Input limit: the
+        loadId pattern.
       parameters:
         - $ref: '#/components/parameters/ClientRequestId'
         - name: loadId
@@ -130,7 +133,6 @@ components:
         sourceType: { type: string, maxLength: 100, x-data-class: general }
         status: { type: string, maxLength: 100, x-data-class: general }
         title: { type: string, maxLength: 4000, x-data-class: general }
-        madeBy: { type: string, maxLength: 200, x-data-class: general }
         dueDate: { type: string, format: date, x-data-class: general }
         sourceInteraction: { type: string, maxLength: 64, x-data-class: general }
         category: { type: string, maxLength: 100, x-data-class: general }

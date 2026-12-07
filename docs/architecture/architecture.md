@@ -3549,3 +3549,173 @@ migration.
 |---|---|---|
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 15. F-042 data warehouse, database and reporting tool connectors (Proposal, plan stage)
+
+**Source:** F-042 spec (G2 approved 2026-12-05 at `497fee7cf753`; changed at plan stage under the G2 note, `specs/042-data-warehouse-database-and/checklists/spec-changes.md`) and plan (`specs/042-data-warehouse-database-and/plan.md`), ADR-F042-01 to ADR-F042-04, CR-F042-01 and CR-F042-02. **Status:** Proposal for G3. Labels: **Source**, **Proposal**, **Observed** as in the plan.
+
+### 15.1 Context (delta)
+
+```text
+ Hub user (browser) --HTTPS /api/v1/reference-data/*--> Backend-for-frontend (services/bff)
+                                                          - reference-data gateway (route; canSee per row; 1,000 ms call limit)
+ Test / F-047 sample call / later feature --in process--> - warehouse-load gateway (no route)
+                                                          - report-push gateway (no route; audience setting report-audiences.json)
+                                                                 |  as the signed-in person (identity-mock token; no service identity)
+                     +--------------------------+----------------+-------------------+---------------------------+
+                     v                          v                                    v                           v
+            CON-08 record store (F-005)   CON-24 data-warehouse              CON-25 reference-database     CON-26 reporting-tool
+            listChangesSince as the user  (load, readLoadStatus)             (readReferencePage,           (pushRows,
+            (interaction, commitment,     class filter; loadChecksum         runNamedQuery; no write)      readReportStatus)
+             risk)                                 |                                 |                           |
+                                         simulated: 127.0.0.1:3448          simulated: 127.0.0.1:3449    simulated: 127.0.0.1:3450
+                                         sandbox: none (refused)            sandbox: none (refused)      sandbox: refused until OI-02
+                                         live: refused                      live: refused                live: refused
+ All three connectors: readiness() = blocked / OI-01 while the catalogue approves no class (today) -> nothing is sent.
+```
+
+No direct call from the web app is added (NFR-INT-06; IA-01 "warehouse, database or reporting tool"). The catalogue's `acts_as: "service"` for SYS-016, SYS-025 and SYS-026 is not used: every flow here has a user present (Q7, A-05). The identity for work with no user present is OI-03.
+
+### 15.2 Containers of the started system (delta to §9.2 and §11.2)
+
+`scripts/local-system/system-definition.ts`: `... outlook-mail -> outlook-calendar -> data-warehouse -> reference-database -> reporting-tool -> {together: [...], mock-SYS-* without SYS-002, SYS-016, SYS-021, SYS-025, SYS-026} -> backend -> ...`. The three new parts use the shared run manager, the `.local/tls` certificate, F-002's seed loader (pack-version check, `rebaseSeedDates`) and F-019's `verifyMockToken` (ADR-F042-01). The backend gains the two reference routes and the three gateways. The ring-fence probe gains doors `warehouse-load`, `report-push` (under `connector-endpoints`) and `reference-read` (under `backend-for-frontend`).
+
+### 15.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 browser → backend | `table`, `after` cursor, named-query parameters, hub token | Shared request steps; contract schemas with `additionalProperties: false`; 401 with no token |
+| B2 gateway → CON-08 (in process) | The user's token; change tokens | As F-005; read as the user; `canSee` again on every record (P7) |
+| B3 connector → target or mock | Rows of approved classes only (`general` in tests); the person's token; `x-ms-client-request-id` | TLS ≥ 1.2; F-002 class filter; `restricted`, `opinion` and `prohibited` never sent; payload-free diagnostics; dropped-field log without values |
+| B4 tests / scenario engine → mocks | Fault modes; run settings `approvedDataClasses`, `failAfterRows`, `accessFilterOff` | Loopback; mocks never deployed (SIM-MCK-18) |
+| B6 gateway → F-008 outbox | `flow.failed` with `flowId`, `step`, `refusal`, `requestId` | No row content |
+
+Flows: (S1) warehouse load and reconciliation; (S2) reference read through the backend; (S3) report push; (S4) blocked by the catalogue; (S5) mock start. One request id travels gateway → connector → mock request log (FR-019).
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — warehouse load (FR-001 to FR-004; ADR-F042-02)**
+
+```text
+Caller -> Load gateway: forUser(user, requestId).runLoad({loadId, changePoint})
+Load gateway -> CON-24: readiness()                      [blocked -> not_allowed OI-01; stop: see S4]
+Load gateway -> CON-08: listChangesSince(ctx as user, interaction|commitment|risk, changePoint.<table>)
+CON-08 --> Load gateway: changed records + nextChangeTokens
+Load gateway -> Load gateway: keep record if canSee(userAccess, scope, sensitivity)     (A-07, P7)
+Load gateway -> CON-24: load(ctx as user, {loadId, loadTime, records})
+CON-24 -> CON-24: refusals (identity, input, limiter, breaker); map; refuse missing scope/sensitivity and restricted records;
+                  drop fields of unapproved class and always opinion/restricted/prohibited (log name, class, id only);
+                  sentChecksum = loadChecksum(rows)
+CON-24 -> Warehouse mock / warehouse: POST /warehouse/loads (Bearer person, x-ms-client-request-id, Idempotency-Key = loadId)
+Warehouse mock -> Warehouse mock: WM-01 token; WM-02 record fields and classes; WM-03/WM-04 marks; replace rows for loadId
+Warehouse mock --> CON-24: 202 LoadStatus
+CON-24 --> Load gateway: LoadSent {sentRowCount, sentChecksum, refusedRows}
+Load gateway -> CON-24: readLoadStatus(loadId) --> LoadStatus {rowCount, checksum}
+Load gateway -> Load gateway: reconciled if counts and checksums are equal; diagnostic warehouse.load.reconciliation
+Load gateway --> Caller: LoadOutcome {..., reconciliation, nextChangePoint}
+
+Failure paths:
+Service identity or no token -> unauthorised; no request
+Record with no scope/sensitivity -> refusedRows (missing_scope / missing_sensitivity); others load
+hub-wide or network-and-retail-facing record -> refusedRows missing_scope
+Restricted record (requester cleared to restricted) -> refusedRows restricted_record; logged (record); never sent
+429 Retry-After -> wait >= Retry-After, retry (2) -> once, or throttled
+No reply in 8,000 ms -> timeout (never reported as loaded); re-run with the same loadId replaces
+failAfterRows / 503 -> unavailable; re-run replaces -> one row per source record
+5 failures -> breaker open 30,000 ms -> unavailable; flow.failed (flowId=warehouse-load)
+Status count or checksum differs (duplicate mode) -> reconciliation_failed; flow.failed (step=reconcile)
+Malformed reply -> bad_data; nothing passed on
+CON-08 failure -> its category returned; nothing sent to the warehouse
+```
+
+**S2 — reference read through the backend (FR-005 to FR-008, FR-007a, FR-007b; ADR-F042-03)**
+
+```text
+Browser -> Backend: GET /api/v1/reference-data/sites?after=c1 (Bearer hub token, X-Request-Id)
+Backend -> Backend: shared steps (request id, rate limit, input limits, token check)
+Backend -> Reference gateway: forUser(user, requestId).readPage("sites", "c1")
+Reference gateway -> CON-25: readiness()   [blocked -> 200 not_available blocked_no_approved_data_class "blocked: no approved data class (OI-01)"]
+Reference gateway -> CON-25: withTimeout(readReferencePage(ctx as user, {table, after}), 1000)   (no retry)
+CON-25 -> Database mock / database: GET /db/reference/sites?after=c1 (Bearer person, x-ms-client-request-id)
+Database mock -> Database mock: WM-01 token; DB-01 rows the person may see (unless accessFilterOff); 50 a page
+Database mock --> CON-25: 200 ReferencePage {rows, nextCursor}
+CON-25 -> CON-25: validate; drop repeated rowId
+Reference gateway -> Reference gateway: keep row if canSee(userAccess, row.scope, row.sensitivity); drop scope/sensitivity from output
+Backend --> Browser: 200 {status: available, rows, nextCursor}
+
+Failure paths:
+No hub token -> 401; nothing read
+Free text / unknown query / undeclared parameter -> 400 with field; no call (and the mock refuses it too)
+Database slow (> 1,000 ms) / down / throttled / breaker open -> 200 not_available database_unavailable (p95 <= 1,500 ms)
+Malformed reply -> 200 not_available database_bad_data
+Cursor unknown after reset -> 200 incomplete cursor_unknown; no rows; nothing shown as complete
+Mock filter off -> backend canSee still removes the rows the user may not see
+```
+
+**S3 — report push (FR-009 to FR-011)**
+
+```text
+Caller -> Push gateway: forUser(user, requestId).pushReport({reportId: RPT-EXEC-001, pushId})
+Push gateway -> Push gateway: audience from report-audiences.json (missing/invalid -> refused, nothing read)
+Push gateway -> CON-26: readiness()             [blocked -> not_allowed OI-01; see S4]
+Push gateway -> CON-08: listChangesSince(ctx as user, commitment|risk)
+Push gateway -> Push gateway: keep record if canSee(audienceAccess, ...) && canSee(userAccess, ...)
+Push gateway -> Push gateway: none left -> return sentRowCount 0, no call (US3-7)
+Push gateway -> CON-26: pushRows(ctx as user, {datasetId, pushId, records})
+CON-26 -> CON-26: map; class filter (as CON-24); no access rule
+CON-26 -> Reporting mock: POST /reporting/datasets/DS-EXEC-001/rows (Idempotency-Key = pushId)
+Reporting mock -> Reporting mock: WM-01..04; mark outside-audience rows; replace dataset rows
+Reporting mock --> CON-26: 200 PushReceipt
+Caller -> Push gateway: readReportStatus(RPT-EXEC-001) -> CON-26 -> GET /reporting/reports/RPT-EXEC-001 -> {status: ready, link}
+
+Failure paths:
+Malformed reply (bad-data mode) -> bad_data; nothing passed on; flow.failed (flowId=report-push); other requests still served
+Unknown reportId -> not_found; nothing read
+Throttled / slow / down -> throttled / timeout / unavailable (breaker; flow.failed); a repeated push replaces -> one row per report row
+```
+
+**S4 — blocked by the catalogue (today's state; Q1)**
+
+```text
+Connector factory -> integration-catalogue.yaml: SYS-0xx data_classes [] ; residency "<must be Australia>"
+Connector factory -> readinessOf(record): blocked, ruleId OI-01
+Any operation -> createFailureResult(not_allowed, ruleId OI-01); no network call; mock request log empty
+Backend reference route -> 200 not_available {code: blocked_no_approved_data_class, text: "blocked: no approved data class (OI-01)"}
+F-047 (later) -> readiness() -> shows the same text
+
+Failure paths:
+Classes approved but location not recorded -> blocked, ruleId NFR-ARC-02 (FR-018)
+catalogueRecordForTest passed outside simulated mode -> throws at construction (A-04)
+```
+
+**S5 — mock start (FR-023 to FR-025)**
+
+```text
+npm run start:local -> start-system: ... -> data-warehouse, reference-database, reporting-tool parts
+Each part -> loadMockSeed(sys-0xx, expectedPackVersion) -> seed-loader: packVersion == pack.json? -> rebaseSeedDates(T)
+Each part -> listen https 127.0.0.1:344x (TLSv1.2 minimum) -> ready()
+
+Failure paths:
+Seed from another pack version -> refused; start exits unsuccessfully
+Port taken -> part fails; start exits unsuccessfully (T001 checks ports first)
+Directory seeds without review records after the pack bump -> start refused (DEC-F042-01; a person writes the records)
+```
+
+### 15.5 Processing locations added by F-042
+
+| Component | Data classes | Where | In Australia? |
+|---|---|---|---|
+| Three gateways, CON-24, CON-25, CON-26 | in transit only (`general` in tests; nothing today) | loopback / CI; hosted by F-011 | Yes |
+| Warehouse, database and reporting mocks | synthetic | loopback 3448 to 3450 | Yes (no hub data) |
+| SYS-016, SYS-025, SYS-026 | none approved | not recorded (OI-01) | Must be Australia before enabling |
+
+### 15.6 Rollback (F-042)
+
+Revert the F-042 merge commit. The generic `mock-SYS-016`, `mock-SYS-025` and `mock-SYS-026` parts, routing rule R7 as it was, and the previous pack with its seed files come back in the same revert; `npm run generate` reproduces them. No data migration, cloud resource or tenant change; nothing is stored in the hub. The directory review records written for the bump stay in `governance/approvals/` as history.
+
+### 15.7 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/042-data-warehouse-database-and/plan.md` | G3 draft | see the G3 pack |
+| `docs/architecture/architecture.md` | before this change | `771d4b5c764b` |

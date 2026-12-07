@@ -61,6 +61,9 @@ paths:
     get:
       operationId: readReportStatus
       summary: Read a report's status and link
+      description: >
+        Rate limit: the connector's own limiter (FR-021); throttled mode answers 429 with Retry-After. Input limit: the
+        reportId pattern.
       parameters:
         - $ref: '#/components/parameters/ClientRequestId'
         - name: reportId
@@ -122,7 +125,6 @@ components:
         title: { type: string, maxLength: 4000, x-data-class: general }
         status: { type: string, maxLength: 100, x-data-class: general }
         dueDate: { type: string, format: date, x-data-class: general }
-        madeBy: { type: string, maxLength: 200, x-data-class: general }
         sourceInteraction: { type: string, maxLength: 64, x-data-class: general }
         category: { type: string, maxLength: 100, x-data-class: general }
         likelihood: { type: string, maxLength: 100, x-data-class: general }
