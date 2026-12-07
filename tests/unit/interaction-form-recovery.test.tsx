@@ -181,6 +181,21 @@ describe("Reload after a save conflict (finding 3, FR-017)", () => {
     expect(sentBody(setup, 1).ifMatch).toBe(THEIRS.version);
   });
 
+  it("fr_017 after an unknown outcome, Reload never says someone else made the change: it may be the user's own", async () => {
+    const setup = clients();
+    await openEdit(setup);
+    setup.interaction.getInteraction.mockResolvedValue(THEIRS);
+    setup.interaction.sendWrite.mockRejectedValueOnce(new RecordsProblem("outcome_unknown"));
+    type(/^Subject/, "My subject");
+    press("Save");
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    await screen.findByDisplayValue("Their summary");
+    const said = screen.getByTestId("changed-meanwhile").textContent;
+    expect(said).toContain("Different since you opened this form: Subject, Summary.");
+    expect(said).toContain("Subject is now “Their subject”. Saving puts yours in its place.");
+    expect(said).not.toMatch(/both|theirs|them|someone/i);
+  });
+
   it("fr_017 a new interaction the hub could not confirm offers no Reload", async () => {
     const setup = clients();
     refuseWith(setup, new RecordsProblem("outcome_unknown"));

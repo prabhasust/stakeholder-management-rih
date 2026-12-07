@@ -7,7 +7,6 @@ import { isFaultFixture, reconcileSeedWithPack } from "./derive-seeds";
 import { mockSeedFileNames } from "./seed-files";
 import { integrityFailures } from "./local-interactions";
 import { writePayloadFreeAudit } from "./observability";
-import { HELD_AT_REVIEWED_VERSION } from "./held-seeds";
 import type { MockSeed } from "./seed-access";
 import type { PlantsFile } from "./test-plants";
 import type { PackItem, SyntheticDataPack, SyntheticPerson } from "./types";
@@ -21,6 +20,9 @@ const HALF_YEAR_DAYS = 182;
 const DAY_MS = 86400000;
 const QUARTER = 0.25;
 const EPSILON = 1e-9;
+/** F-019 (CR-F019-03): the assistant connector, whose plants and questions two placement rules allow, and the records connector. */
+const ASSISTANT_CONNECTOR = "CON-11";
+const RECORDS_CONNECTOR = "CON-08";
 
 interface ShapeOrPlacementRule {
   rule: string;
@@ -269,7 +271,8 @@ function checkPlantCount(row: RequiredValue, inputs: Inputs): Outcome {
     "P-CANARIES": plants.canaries.length,
     "P-INJECTION-TRAPS": plants.injectionTraps.length,
     "P-HARD-CASES": plants.hardCases.length,
-    "P-FILTER-PLANTS": plants.filterPlants.length,
+    // SDS 9.6's filter plants; F-019's CON-11 plant (FILTER-013) is the assistant's own and is not one of them.
+    "P-FILTER-PLANTS": plants.filterPlants.filter((plant) => plant.targetConId !== ASSISTANT_CONNECTOR).length,
     "P-ACCESS-PLANTS": plants.accessPlants.length,
     "P-WRITE-ATTEMPTS": plants.writeAttempts.length,
     "P-FAULT-FIXTURES-TOTAL": seeds.reduce((sum, seed) => sum + fixturesIn(seed).length, 0),
@@ -316,7 +319,8 @@ function checkPlacement(row: RequiredValue, inputs: Inputs): Outcome {
     return verdict(missing.length === 0, missing.length, `no access plant in the seed for ${missing.join(", ")}`);
   }
   if (row.valueId === "PL-WRITE-CON-18") {
-    const allowed = rule.connectorIds ?? [];
+    // F-019 CR-F019-03: the assistant's question set (CON-11) also holds the five attempts, as write-attempt questions.
+    const allowed = [...(rule.connectorIds ?? []), ASSISTANT_CONNECTOR];
     const wrong = plants.writeAttempts.filter((attempt) => !allowed.includes(attempt.targetConId)
       || seeds.some((seed) => JSON.stringify(seed.questionSet ?? []).includes(attempt.question) !== allowed.includes(seed.targetConId)));
     return verdict(wrong.length === 0, wrong.length, `${wrong.length} write attempts outside the question set of ${allowed.join(", ")}`);
@@ -324,10 +328,15 @@ function checkPlacement(row: RequiredValue, inputs: Inputs): Outcome {
   return faultFixturesInEachSeed(inputs);
 }
 
+/**
+ * F-019 CR-F019-03: a CON-11 plant puts its marker in a hidden field of a records-seed row (FILTER-013), so for CON-11
+ * alone the row may sit in the records seed (CON-08). Every other plant keeps the rule as written.
+ */
 function filterPlantsOnlyInWiderBackends(rule: ShapeOrPlacementRule, inputs: Inputs): Outcome {
   const allowed = rule.connectorIds ?? [];
-  const wrong = inputs.plants.filterPlants.filter((plant) => !allowed.includes(plant.targetConId)
-    || seedHoldsItem(inputs.seeds, plant.itemId).some((seed) => !allowed.includes(seed.targetConId)));
+  const seedsAllowedFor = (plant: { targetConId: string }) => (plant.targetConId === ASSISTANT_CONNECTOR ? [ASSISTANT_CONNECTOR, RECORDS_CONNECTOR] : allowed);
+  const wrong = inputs.plants.filterPlants.filter((plant) => !(allowed.includes(plant.targetConId) || plant.targetConId === ASSISTANT_CONNECTOR)
+    || seedHoldsItem(inputs.seeds, plant.itemId).some((seed) => !seedsAllowedFor(plant).includes(seed.targetConId)));
   return verdict(wrong.length === 0, wrong.length, `${wrong.length} filter plants outside ${allowed.join(", ")}`);
 }
 
@@ -345,7 +354,7 @@ function faultFixturesInEachSeed(inputs: Inputs): Outcome {
 function seedAndIntegrityChecks(inputs: Inputs): ValueResult[] {
   const { pack, seeds } = inputs;
   const check = (valueId: string, outcome: Outcome): ValueResult => ({ valueId, kind: "placement", required: { target: null }, ...outcome, outcome: outcome.outcome, reason: outcome.reason });
-  const otherVersion = seeds.filter((seed) => seed.packVersion !== (HELD_AT_REVIEWED_VERSION[seed.seedName] ?? pack.packVersion) || seed.packId !== pack.packId);
+  const otherVersion = seeds.filter((seed) => seed.packVersion !== pack.packVersion || seed.packId !== pack.packId);
   const unrouted = seeds.filter((seed) => !reconcileSeedWithPack(pack, seed));
   const failures = integrityFailures(pack.items, pack.syntheticPersons);
   return [

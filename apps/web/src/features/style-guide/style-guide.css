@@ -1,0 +1,24 @@
+/*
+ * The style guide's own layout (F-050 FR-045). Every colour, space and size is a token's custom property, like every other
+ * stylesheet here. The preview wrapper holds the page's own chosen value set (set on it by script) and density, so only the
+ * content inside it changes when a control does.
+ */
+.style-guide-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }
+.style-guide-choice { display: flex; flex-wrap: wrap; min-width: 0; gap: var(--space-1);align-items: center; padding: var(--space-1) var(--space-2); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.style-guide-choice-name { font-weight: var(--font-weight-strong); }
+.style-guide-choice label { display: inline-flex; gap: var(--space-1); align-items: center; min-height: var(--density-control); }
+
+.style-guide-preview { padding: var(--space-2); color: var(--color-text); background: var(--component-page-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+/* Section and pattern headings take the theme's sizes, never the browser's defaults. */
+.style-guide-preview h2 { font-size: var(--component-type-heading-size); }
+.style-guide-preview h3 { font-size: var(--font-size-title-3); }
+.style-guide-pattern {margin-bottom: var(--space-3); padding: var(--space-2); background: var(--component-page-background); border-bottom: 1px solid var(--component-card-border); }
+.style-guide-pattern-body { margin: var(--space-1) 0; }
+.style-guide-empty { margin-top: var(--space-2); padding: var(--space-1) var(--space-2); border-left: var(--space-1) solid var(--component-card-border); }
+.style-guide-empty h4 { margin: 0 0 var(--space-1); color: var(--component-text-muted); }
+.style-guide-note { margin: var(--space-1) 0 0; color: var(--component-text-muted); }
+.style-guide-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; padding: 0; list-style: none; }
+
+.style-guide-tokens { width: 100%; }
+.style-guide-tokens th, .style-guide-tokens td { text-align: left; padding: var(--space-1); border-bottom: 1px solid var(--component-card-border); overflow-wrap: anywhere; }
+.style-guide-swatch { display: inline-block; width: calc(var(--space-unit) * 2); height: calc(var(--space-unit) * 2); margin-right: var(--space-1); vertical-align: middle; border: 1px solid var(--component-card-border); }

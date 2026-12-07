@@ -12,6 +12,7 @@ import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { loadFolderLayout, type FolderLayout } from "../../connectors/document-store/folder-layout";
 import { createLocalCertificate } from "../../scripts/create-local-certificate";
+import { seededUsers } from "../../data/synthetic/seeded-users";
 import { issueMockCredential } from "../shared/persona";
 import type { MockRunManager, MockRun } from "../shared/run-manager";
 import { loadMockSeed } from "../shared/seed-loader";
@@ -60,11 +61,11 @@ export interface DocumentsRunSettings {
   /** T for the seed's day offsets; now when not given. */
   simulationNow?: Date;
   /**
-   * F-016: further seeded hub users (by hub user id) that also get a token, so the hub can read documents as any user
-   * it signs in. A user is given the folders their own scopes and clearance allow, as the six aliases are; an id that is
-   * not a seeded user is left out.
+   * F-019 (CR-F019-05): also issue a user token for each seeded hub user, keyed by hub user id, so the started
+   * backend can read a document as the signed-in user (the assistant's document sources and F-016's "View source").
+   * Off by default: the six alias tokens and the two fixed personas are unchanged.
    */
-  extraUserIds?: string[];
+  tokensForHubUsers?: boolean;
 }
 
 export interface DocumentsRun {
@@ -417,7 +418,8 @@ export function createDocumentsMock(options: DocumentsMockOptions): DocumentsMoc
       const readOnly = (settings.readOnlyPersonas ?? {}) as ReadOnlyFolders;
       const issuedTokens: Record<string, string> = {};
       const groups: Record<string, string[]> = {};
-      for (const userId of [...userPersonaIds(), ...(settings.extraUserIds ?? [])]) {
+      const hubUserIds = settings.tokensForHubUsers === true ? seededUsers().map((user) => user.hubUserId) : [];
+      for (const userId of [...userPersonaIds(), ...hubUserIds]) {
         const persona = documentsPersona(userId);
         if (!persona) continue;
         const credential = issueMockCredential(userId, run.runId).credential;

@@ -11,7 +11,7 @@ import { createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS, type RecordStoreConnectorSettings } from "../connectors/record-store/settings";
 import { seededUsers } from "../data/synthetic/seeded-users";
-import type { DocumentsMock } from "../mocks/document-store/server";
+import type { StartedDocumentsMock } from "./simulated-assistant-services";
 import type { OutlookCalendarMock } from "../mocks/outlook-calendar/server";
 import type { OutlookMailMock } from "../mocks/outlook-mail/server";
 import type { RecordStoreRun } from "../mocks/record-store/server";
@@ -58,21 +58,10 @@ export interface StartedOutlookMocks {
   calendar: StartedOutlookMock<OutlookCalendarMock>;
 }
 
-/** What the start knows about the documents mock it started (F-016: "View source" and the source chooser read it as the user). */
-export interface StartedDocumentsMock {
-  mock: DocumentsMock;
-  runId: string;
-  /** One token per user the run was asked for, by hub user id. */
-  tokens: Record<string, string>;
-  /** The mock's address, as the connector's simulated address. */
-  baseUrl: string;
-  /** The mock's throw-away certificate: CON-05 trusts this one server and nothing else. */
-  certificatePem: string;
-}
-
 /** The mocks "View source" reads through; both are needed or the source doors answer 503. */
 export interface StartedSourceMocks {
   outlook: Pick<StartedOutlookMocks, "mail">;
+  /** The one documents mock the start made, whose run holds a token per seeded hub user. */
   documents: StartedDocumentsMock;
 }
 
@@ -124,7 +113,7 @@ function createSimulatedSourceGateways(mocks: StartedSourceMocks, access: Pick<B
   );
   const documents = createDocumentsGateway({
     documents: createDocumentStoreConnector({
-      environment: "developer", mode: "simulated", simulatedUrl: mocks.documents.baseUrl, processingLocation: "Australia",
+      environment: "developer", mode: "simulated", simulatedUrl: mocks.documents.url, processingLocation: "Australia",
       caCertificatePem: mocks.documents.certificatePem, labels: READ_ONLY_LABELS,
     }),
     records: access.gateway,
@@ -135,9 +124,11 @@ function createSimulatedSourceGateways(mocks: StartedSourceMocks, access: Pick<B
   return {
     mailFor: (claims, requestId) => mail.forUser({ reference: claims.oid, token: "" }, requestId),
     documentsFor: (claims, requestId) => {
-      if (!Object.hasOwn(mocks.documents.tokens, claims.oid)) return undefined;
+      const { tokens } = mocks.documents.run;
+      // Own entries only: an `oid` such as `constructor` must find no token.
+      if (!Object.hasOwn(tokens, claims.oid)) return undefined;
       return documents.forUser({
-        reference: claims.oid, token: mocks.documents.tokens[claims.oid], recordsToken: recordsTokens[claims.oid],
+        reference: claims.oid, token: tokens[claims.oid], recordsToken: recordsTokens[claims.oid],
         groups: claims.groups ?? [], confirmedGroups: claims.groups ?? [],
       }, requestId);
     },

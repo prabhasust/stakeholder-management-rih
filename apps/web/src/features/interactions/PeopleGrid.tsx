@@ -7,9 +7,10 @@ import { useState } from "react";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import type { StakeholderCard } from "../register/register-client";
-import { SelectField, TextField, type Choice } from "../register/register-form-parts";
+import { SelectField, TextInput, type Choice } from "../../shared/theme-components/form-fields";
 import { useRegisterClient } from "../register/register-session";
 import type { ReferenceChoice } from "../register/useRegisterChoices";
+import "./interactions.css";
 
 /** One person on one role, as the form holds it. `key` tells rows apart; it is never sent. */
 export interface PersonRow {
@@ -73,20 +74,20 @@ export function PeopleGrid({ rows, onChange, roles, error }: {
   };
 
   return (
-    <fieldset data-testid="people-grid" style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
-      <legend style={{ fontWeight: "bold" }}>People</legend>
+    <fieldset data-testid="people-grid" className="interaction-group">
+      <legend>People</legend>
       {/* Not a form of its own (a form may not hold a form), so Enter here searches and never saves the interaction. */}
       <div
-        role="search" aria-label="Search for people" style={{ display: "flex", gap: "var(--space-1)", alignItems: "end" }}
+        role="search" aria-label="Search for people" className="interaction-row interaction-row-end"
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void search(); } }}
       >
-        <TextField label="Find a person" value={keyword} onChange={setKeyword} />
-        <button type="button" onClick={() => void search()}>Search</button>
+        <TextInput label="Find a person" value={keyword} onChange={setKeyword} />
+        <SecondaryButton label="Search" onClick={() => void search()} />
       </div>
       {found.status === "failed" && <p role="status">The hub could not search right now. Try again.</p>}
       {found.status === "found" && found.cards.length === 0 && <p role="status">No one found. Check the spelling.</p>}
       {found.status === "found" && found.cards.length > 0 && (
-        <ul aria-label="People found" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <ul aria-label="People found" className="interaction-list">
           {found.cards.map((card) => (
             <li key={card.id}>
               <SecondaryButton label={`Add ${card.displayName}`} onClick={() => addPerson(card)} />
@@ -95,9 +96,9 @@ export function PeopleGrid({ rows, onChange, roles, error }: {
         </ul>
       )}
       {rows.length > 0 && (
-        <ul aria-label="People on this interaction" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
+        <ul aria-label="People on this interaction" className="interaction-list">
           {rows.map((row) => (
-            <li key={row.key} style={{ display: "flex", gap: "var(--space-1)", alignItems: "end", flexWrap: "wrap" }}>
+            <li key={row.key} className="interaction-row interaction-row-end">
               <SelectField
                 label={`Role for ${row.displayName}`} value={row.roleId} onChange={(roleId) => setRole(row.key, roleId)}
                 choices={choicesFor(row)} placeholder="Choose a role"
@@ -108,7 +109,7 @@ export function PeopleGrid({ rows, onChange, roles, error }: {
           ))}
         </ul>
       )}
-      {error && <p role="alert" data-testid="field-error" style={{ color: "var(--color-status-risk)", margin: 0 }}>{error}</p>}
+      {error && <p role="alert" data-testid="field-error" className="form-error">{error}</p>}
     </fieldset>
   );
 }

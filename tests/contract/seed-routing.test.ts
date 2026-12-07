@@ -2,7 +2,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkStructure } from "../../data/synthetic/check-structure";
-import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
@@ -46,8 +45,7 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
       const written = JSON.parse(JSON.stringify(seed)) as unknown;
       const errors = schemaCheckFor(seed.targetSysId)(written);
       expect(errors, seed.seedName).toEqual([]);
-      // The identity seed is held at its reviewed version (data/synthetic/held-seeds.ts).
-      expect(seed).toMatchObject({ packId: pack.packId, packVersion: HELD_AT_REVIEWED_VERSION[seed.seedName] ?? pack.packVersion });
+      expect(seed).toMatchObject({ packId: pack.packId, packVersion: pack.packVersion });
     }
   });
 });
@@ -78,9 +76,11 @@ describe("FR-007 each seed holds the items routed to it", () => {
     expect(new Set(found)).toEqual(listed);
   });
 
-  it("keeps the SYS-009 question set (60 questions) and gives SYS-018 the five write attempts", () => {
+  // F-019 CR-F019-03: the assistant's question set has 65 questions (data-model section 7), five of them write attempts.
+  // F-028 CR-F028-03 adds 14 (data-model section 9.1), so 79 in all.
+  it("keeps the SYS-009 question set (79 questions) and gives SYS-018 the five write attempts", () => {
     const assistant = seeds.find((seed) => seed.targetSysId === "SYS-009");
-    expect(assistant?.questionSet).toHaveLength(60);
+    expect(assistant?.questionSet).toHaveLength(79);
     expect((assistant?.questionSet?.[0] as { questionId: string }).questionId).toBe("Q-001");
     const writer = seeds.find((seed) => seed.targetSysId === "SYS-018");
     expect(writer?.questionSet).toHaveLength(5);

@@ -56,6 +56,8 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createInteractionClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
+  // F-028: the Ask pane asks through the same backend client, so the pane calls only the BFF too.
+  const askBff = useMemo(() => (deps.bff.send ? { ...deps.bff, send: deps.bff.send } : undefined), [deps.bff]);
   // Kept list views belong to this session only: sign-out drops them (F-013 FR-015, R-15).
   const signOut = useCallback(() => {
     clearListViewStates();
@@ -76,7 +78,7 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
         <TimelineSessionProvider client={timeline}>
           <InteractionSessionProvider client={interactions}>
-            <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} />
+            <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
           </InteractionSessionProvider>
         </TimelineSessionProvider>
       </RegisterSessionProvider>
@@ -93,6 +95,8 @@ export function App({ deps }: { deps: AppDeps }) {
     <>
       <StatusStrip webMode={deps.settings.environmentMode} backendMode={undefined} />
       <SignInPage
+        appName={deps.settings.shell?.appName.value}
+        logoAltText={deps.settings.shell?.logo.altText.value}
         onSignIn={signIn}
         busy={state.status === "signing_in"}
         slow={state.status === "signing_in" && state.slow === true}

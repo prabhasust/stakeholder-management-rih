@@ -30,11 +30,6 @@ export const SHELL_MESSAGES = {
     text: "This part of the hub is not ready yet. Go to Home.",
     actions: ["Go to Home"],
   },
-  // PROPOSAL: S1 sets the real Home content (OI-04). This wording stands in until then (DG-09).
-  homeEmpty: {
-    text: "There is nothing on your Home page yet. Go to a page in the menu.",
-    actions: ["Open the menu"],
-  },
   // The notice text itself is a profile setting (shell.privacyNotice). This is the sentence around it.
   // It is not yet in data-model.md section 4; see implementation-notes.md for the plan change it needs.
   privacyNotice: {

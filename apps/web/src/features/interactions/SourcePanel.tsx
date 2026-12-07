@@ -6,7 +6,8 @@
 // - A link is shown only when it is an https address, and opens in a new window without passing the page on.
 // - Every outcome but "opened" is said in words (UI-07 M-10 to M-13); no code or status number reaches the screen.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../../shared/components/SecondaryButton";
+import { SecondaryButton, SECONDARY_BUTTON_CLASS } from "../../shared/components/SecondaryButton";
+import "../../shared/theme-components/theme-components.css";
 import { formatDate, formatTime } from "../../shared/format/date-time";
 import type { SourceView } from "./interaction-client";
 import { SOURCE_WORDS } from "./interaction-messages";
@@ -77,11 +78,11 @@ export function SourcePanel({ interactionId, sourceType }: { interactionId: stri
 
   return (
     <div>
-      <button ref={button} type="button" style={SECONDARY_BUTTON_STYLE} aria-expanded={state.status !== "closed"} onClick={() => void open()}>View source</button>
+      <button ref={button} type="button" className={SECONDARY_BUTTON_CLASS} aria-expanded={state.status !== "closed"} onClick={() => void open()}>View source</button>
       {state.status !== "closed" && (
         <div
           ref={panel} role="region" aria-label="Source" aria-busy={state.status === "loading"} tabIndex={-1} data-testid="source-panel"
-          onKeyDown={onKeyDown} style={{ border: "1px solid currentColor", padding: "var(--space-1)", margin: "var(--space-1) 0" }}
+          onKeyDown={onKeyDown} className="theme-card"
         >
           {/* One live region for the whole wait, so what replaces "loading" is announced (WCAG 4.1.3). */}
           <div role="status">

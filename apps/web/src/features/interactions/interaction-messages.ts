@@ -82,17 +82,37 @@ export function knownRefusalOf(detail: string | undefined): string | undefined {
   return [...CONFIRM_RULE_WORDS, ...PEOPLE_REFUSAL_WORDS].find((words) => words === detail);
 }
 
-/** What the edit form says after "Reload": what someone else changed while the user was typing (FR-017). */
-export const RELOAD_WORDS = {
+/** A held value as the reload words quote it. */
+const quoted = (value: string) => (value === "" ? "empty" : `“${value}”`);
+
+/** The sentences the edit form can say after "Reload". */
+export interface ReloadWords {
+  changed: (labels: readonly string[]) => string;
+  nothingHere: string;
+  bothChanged: (label: string, theirs: string) => string;
+  sourceReplaced: string;
+  kept: string;
+}
+
+/** What the edit form says after "Reload" from a conflict: what someone else changed while the user was typing (FR-017). */
+export const RELOAD_WORDS: ReloadWords = {
   changed: (labels: readonly string[]) => `Changed while you were typing: ${labels.join(", ")}.`,
   nothingHere: "Nothing on this form was changed by them.",
-  bothChanged: (label: string, theirs: string) => {
-    const value = theirs === "" ? "empty" : `“${theirs}”`;
-    return `You both changed ${label}. Theirs is ${value}. Saving puts yours in its place.`;
-  },
+  bothChanged: (label: string, theirs: string) => `You both changed ${label}. Theirs is ${quoted(theirs)}. Saving puts yours in its place.`,
   sourceReplaced: "You changed Source. Saving replaces the source this interaction holds now.",
   kept: "What you typed is still here. Check it, then save.",
-} as const;
+};
+
+/**
+ * The same after a save whose outcome the hub could not confirm. What is different may be the user's own save, so
+ * these words never say who made the change.
+ */
+export const UNKNOWN_OUTCOME_RELOAD_WORDS: ReloadWords = {
+  ...RELOAD_WORDS,
+  changed: (labels: readonly string[]) => `Different since you opened this form: ${labels.join(", ")}.`,
+  nothingHere: "Nothing on this form is different.",
+  bothChanged: (label: string, held: string) => `${label} is now ${quoted(held)}. Saving puts yours in its place.`,
+};
 
 /** UI-07 M-10 to M-13: what "View source" says when the original is not shown. Proposal wording, about Year 8. */
 export const SOURCE_WORDS = {

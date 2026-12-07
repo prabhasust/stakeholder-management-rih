@@ -12,6 +12,8 @@
 // F-013: F-008's elevation routes are served at `/bff/v1/…` (DEC-F013-03) after steps 1 to 3, with F-004's token checks
 // as their authenticator. A test harness may add routes under `/api/test/` (the proving write door, DEC-F013-01); the
 // server refuses to start with them outside simulated mode or without the harness variable (LS-08).
+// F-019 (T022): `POST /api/v1/assistant/questions` joins step 6 (assistant/ask-route.ts). Its refusals before a
+// question exists (no or unverified token, the per-client limit) are written once to F-006's log (DEC-F019-13).
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createAccessSettingsReader } from "./access/access-settings-reader";
@@ -51,12 +53,19 @@ import { buildSignedInUser, sendSignedInUser } from "./api/me-route";
 import { sendProblem, type ProblemKind } from "./api/problem";
 import { ClientRateLimit } from "./api/rate-limit";
 import { resolveRequestId } from "./api/request-id";
-import type { EnvironmentProfile } from "./config/environment-profile";
+import { whoCanSeeResolverOf, type EnvironmentProfile } from "./config/environment-profile";
 import {
   matchRelayRoute, MAX_RELAY_BODY_CHARACTERS, relayJobControl, type JobControlServices, type RelayedReply, type RelayRoute,
 } from "./job-control/relay";
 import type { AuthLog, LogReason } from "./logging/auth-log";
 import { StdoutAuthLog } from "./logging/stdout-auth-log";
+import { askAssistant, logRefusalBeforeQuestion, type AssistantServices } from "./assistant/ask-route";
+import { readSuggestedQuestionsRoute } from "./assistant/suggested-questions-route";
+import {
+  changeAiFieldModeRoute, changeAiSwitchRoute, listAiFieldModesRoute, readAiFieldModeRoute, readAiSwitchRoute,
+  type AiControlCall, type AiControlServices,
+} from "./assistant/ai-controls-routes";
+import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
 
 const MAX_AUTHORIZATION_CHARACTERS = 8192;
 
@@ -96,6 +105,13 @@ export interface BackendOptions {
    * with the routes there but no services given, every relayed request gets the contract's 503 (fail closed).
    */
   jobControl?: JobControlServices;
+  /**
+   * F-019 (T022): CON-11 and the user's assistant token, built by the caller for the profile's mode. Without them, or
+   * without the outbox, the ask route answers 503 and nothing is sent (fail closed).
+   */
+  assistant?: AssistantServices;
+  /** F-008's security-event outbox, where the assistant's `ai.query` events go (closes the outbox gap). */
+  securityEvents?: SecurityEventOutbox;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -200,10 +216,28 @@ const TIMELINE_QUERY_PATH = "/api/v1/timeline/query";
 // getTimelineFilterChoices takes a body of the same size and is served by the same branch (F-016 T027).
 const TIMELINE_CHOICES_PATH = "/api/v1/timeline/filter-choices";
 
-type ApiRoute = "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore" | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" |"me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
-  | "record-list" | "record-one" | "record-search" | "register-read" | "register-write";
+// F-019's ask route (contracts/assistant-bff.openapi.yaml `askAssistant`).
+const ASSISTANT_ASK_PATH = "/api/v1/assistant/questions";
+// F-028's one route: the Ask pane's suggested questions (contracts/ask-pane-bff.openapi.yaml `readSuggestedQuestions`).
+const SUGGESTED_QUESTIONS_PATH = "/api/v1/assistant/suggested-questions";
+// F-019's AI controls (T029). A field is checked against the AI-enabled field list by the route itself (400 naming
+// `column` for any other), so the path takes any two segments here.
+const AI_SWITCH_PATH = "/api/v1/ai/switch";
+const AI_FIELD_MODES_PATH = "/api/v1/ai/field-modes";
+const AI_FIELD_MODE_PATH = /^\/api\/v1\/ai\/field-modes\/([^/]+)\/([^/]+)$/;
+
+type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
+  | "record-list" | "record-one" | "record-search" | "register-read" | "register-write" | "assistant-ask" | "suggested-questions"
+  | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
+  | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
+  | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
+  if (method === "GET" && path === SUGGESTED_QUESTIONS_PATH) return "suggested-questions";
+  if (path === AI_SWITCH_PATH) return method === "GET" ? "ai-switch-read" : method === "PUT" ? "ai-switch-change" : undefined;
+  if (method === "GET" && path === AI_FIELD_MODES_PATH) return "ai-field-modes";
+  if (AI_FIELD_MODE_PATH.test(path)) return method === "GET" ? "ai-field-mode-read" : method === "PUT" ? "ai-field-mode-change" : undefined;
   // F-014's register doors: every operation of the register contract, and no other method or path under it.
   // "register-read" is any register door that takes no body (every GET, and archive, confirm and end secondary owner).
   const registerRoute = registerRouteOf(method, path);
@@ -233,7 +267,12 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 }
 
 /** The routes that take a JSON body; every other route refuses one. */
-const BODY_ROUTES: readonly ApiRoute[] = ["setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query"];
+const BODY_ROUTES: readonly ApiRoute[] = [
+  "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
+  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query",
+];
+/** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query"];
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed"];
 
@@ -266,6 +305,16 @@ function headerOf(request: IncomingMessage, name: string): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+/** F-019's five AI control routes (assistant/ai-controls-routes.ts). */
+function serveAiControl(apiRoute: ApiRoute, services: AiControlServices, call: AiControlCall, path: string, body: unknown): Promise<RouteOutcome> {
+  const [, table = "", column = ""] = AI_FIELD_MODE_PATH.exec(path) ?? [];
+  if (apiRoute === "ai-switch-read") return readAiSwitchRoute(services, call);
+  if (apiRoute === "ai-switch-change") return changeAiSwitchRoute(services, call, body);
+  if (apiRoute === "ai-field-modes") return listAiFieldModesRoute(services, call);
+  if (apiRoute === "ai-field-mode-read") return readAiFieldModeRoute(services, call, table, column);
+  return changeAiFieldModeRoute(services, call, table, column, body);
+}
+
 export function createBackendServer(options: BackendOptions): Server {
   assertTestRoutesAllowed(options);
   const { profile } = options;
@@ -295,6 +344,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const elevationRoutes = options.elevation ? createElevationRoutes({ ...options.elevation, authenticator: elevationAuthenticator }) : undefined;
   // F-013's read doors: the cursor key is made here in simulated mode, so a restart makes old cursors invalid (R-09).
   // A hosted backend is given its shared key (OI-F013-04, F-011); without one every read door answers 503.
+  // F-050: the backend-only words for who can see a record; the profile's setting is never copied to the browser.
+  const whoCanSee = whoCanSeeResolverOf(profile);
   const cursorKey = options.cursorKey ?? (profile.mode === "simulated" ? createCursorKey() : undefined);
   const accessDiagnostics = createAccessDiagnostics();
 
@@ -309,8 +360,13 @@ export function createBackendServer(options: BackendOptions): Server {
     response.setHeader("x-content-type-options", "nosniff");
     if (invalid) return refuse(response, "bad_request", "bad_request", requestId);
 
+    // F-019 (DEC-F019-13): the ask route's refusals before a question exists are written once to F-006's log.
+    const isAssistantAsk = apiRouteOf(request.method, url.pathname) === "assistant-ask";
     const clientAddress = request.socket.remoteAddress ?? "unknown";
-    if (!rateLimit.allow(clientAddress)) return refuse(response, "throttled", "throttled", requestId, rateLimit.retryAfterSeconds());
+    if (!rateLimit.allow(clientAddress)) {
+      if (isAssistantAsk && access) await logRefusalBeforeQuestion(access, requestId);
+      return refuse(response, "throttled", "throttled", requestId, rateLimit.retryAfterSeconds());
+    }
 
     const authorization = request.headers.authorization;
     const apiRoute = apiRouteOf(request.method, url.pathname);
@@ -341,6 +397,8 @@ export function createBackendServer(options: BackendOptions): Server {
       // else (T031: "nothing else"). F-006's access log keeps every other refusal of a verified token, as before.
       if (access && verifiedObjectId !== undefined && !MEMBERSHIP_REASONS.includes(outcome.reason)) {
         await logRefusal(access, { objectId: verifiedObjectId, requestId, action: "read", receipt: "role" });
+      } else if (access && isAssistantAsk && verifiedObjectId === undefined) {
+        await logRefusalBeforeQuestion(access, requestId);
       }
       return refuse(response, problemOfRefusal(outcome), outcome.reason, requestId);
     }
@@ -358,10 +416,12 @@ export function createBackendServer(options: BackendOptions): Server {
     if (BODY_ROUTES.includes(apiRoute)) {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
-      // The search, register and interaction doors name their body when it is over the limit or not JSON (contract BadRequest, threat T-16).
-      const namesBody = apiRoute === "record-search" || apiRoute === "register-write" || apiRoute === "interaction-write" || apiRoute === "interaction-removal" || apiRoute === "timeline-query";
-      if (!read.ok) return refuse(response, "bad_request", "bad_request", requestId, undefined, namesBody ? "body" : undefined);
-      body = read.value;
+      // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
+      // naming `question`) and writes its one AI query entry (FR-007).
+      if (!read.ok && apiRoute !== "assistant-ask") {
+        return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
+      }
+      body = read.ok ? read.value : undefined;
     } else if (apiRoute !== "me" && hasBody(request)) {
       return refuse(response, "bad_request", "bad_request", requestId);
     }
@@ -431,9 +491,29 @@ export function createBackendServer(options: BackendOptions): Server {
       return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }
 
+    if (apiRoute === "assistant-ask") {
+      // Without CON-11 or the outbox no question can be asked and logged: 503, nothing sent (fail closed).
+      if (!options.assistant || !options.securityEvents) return sendProblem(response, "unavailable", requestId);
+      const asked = await askAssistant(
+        { assistant: options.assistant, access, settingsReader, diagnostics: accessDiagnostics, securityEvents: options.securityEvents },
+        { claims: outcome.claims, requestId, body },
+      );
+      if (asked.kind === "answer") return sendJson(response, asked.body, requestId);
+      return sendProblem(response, asked.problem, requestId, asked.retryAfterSeconds, asked.field);
+    }
+    if (apiRoute === "suggested-questions") {
+      const routed = await readSuggestedQuestionsRoute({ access }, { claims: outcome.claims, requestId });
+      if (routed.kind === "problem") return sendProblem(response, routed.problem, requestId, undefined, routed.field);
+      return sendJson(response, routed.body, requestId);
+    }
+    if (apiRoute.startsWith("ai-")) {
+      const routed = await serveAiControl(apiRoute, { access, settingsReader }, { claims: outcome.claims, requestId }, url.pathname, body);
+      if (routed.kind === "problem") return sendProblem(response, routed.problem, requestId, undefined, routed.field);
+      return sendJson(response, routed.body, requestId);
+    }
     if (apiRoute === "record-list" || apiRoute === "record-one" || apiRoute === "record-search") {
       const call: RecordDoorCall = { claims: outcome.claims, requestId, table: "", query: url.searchParams, body };
-      const services: RecordDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const services: RecordDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics, whoCanSee };
       let served: RecordDoorOutcome;
       if (apiRoute === "record-search") served = await searchRecordsDoor(services, { ...call, table: RECORD_SEARCH_PATH.exec(url.pathname)?.[1] ?? "" });
       else if (apiRoute === "record-list") served = await listRecordsDoor(services, { ...call, table: RECORD_LIST_PATH.exec(url.pathname)?.[1] ?? "" });
@@ -448,7 +528,7 @@ export function createBackendServer(options: BackendOptions): Server {
     if (apiRoute === "register-read" || apiRoute === "register-write") {
       const route = registerRouteOf(request.method, url.pathname)!;
       const services: RegisterDoorServices = {
-        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies,
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, whoCanSee,
         groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
       };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };

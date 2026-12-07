@@ -4,8 +4,8 @@ info:
   version: 0.1.0
   description: >
     An overlay on specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml, as the signed-in user.
-    Proposed with CR-F016-09. Built against the records mock only; hasHiddenLinks is not called outside simulated mode
-    until the architect and security lead decide (OI-F016-21).
+    CR-F016-09, accepted with conditions (DEC-F016-CR09). Built against the records mock only; hasHiddenLinks is not
+    called outside simulated mode until the security lead has reviewed the Dataverse rule and a person has tested it.
 paths:
   /api/data/v9.2/srih_interactions({id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks():
     get:

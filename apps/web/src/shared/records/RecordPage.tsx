@@ -5,7 +5,7 @@
 // The Summary tab holds up to three columns: key details, timeline, assistant. An unfilled column is not shown, and
 // under 768 CSS pixels they stack in that order. A missing record and a refused one show the same not-found page.
 // While the page is shown, the palette offers "Go to record" and the allowed actions, which run what the buttons run.
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { ErrorState } from "../components/ErrorState";
 import { LoadingState } from "../components/LoadingState";
 import { ActionBar, allowedRecordActions, type RecordAction, type RecordActionKind } from "./ActionBar";
@@ -13,14 +13,17 @@ import { DetailSections, type DetailField, type DetailSection } from "./DetailSe
 import { NotFoundRecord } from "./NotFoundRecord";
 import { useRegisterPaletteEntries } from "./palette-hook";
 import { problemMessage } from "./problem-messages";
-import { recordPageSlotsOf } from "./record-page-slots";
+import { orderRecordTabs, recordPageSlotsOf } from "./record-page-slots";
 import { RecordHeader, statusWord, type HeaderFact } from "./RecordHeader";
 import { RecordsProblem, type ProblemKind, type RecordView } from "./records-client";
 import { useRecordsSession } from "./records-context";
 import { StatusBar } from "./StatusBar";
+import "./records.css";
+import "../theme-components/theme-components.css";
 
-/** Narrower than this, the summary columns and the detail fields stack (FR-016). */
-const NARROW_QUERY = "(max-width: 767px)";
+/** Narrower than this many CSS pixels, the summary columns and the detail fields stack (FR-016). */
+const NARROW_BELOW = 768;
+const NARROW_QUERY = `(max-width: ${NARROW_BELOW - 1}px)`;
 
 const LEVEL_WORDS: Record<string, string> = { general: "General", sensitive: "Sensitive", restricted: "Ministerial – restricted" };
 
@@ -156,35 +159,41 @@ function ShownRecord({ record, reload, typeLabel, headerFacts, statusField, tabs
 
   const status = statusField === undefined ? undefined : record.fields[statusField];
   const keyDetails = (
-    <div data-testid="summary-column-key-details" style={{ minWidth: 0 }}>
+    <div data-testid="summary-column-key-details">
       <DetailSections record={record} sections={detailSections} narrow={narrow} fieldContent={fieldContent && ((field) => fieldContent(field, context))} />
       <p>Sensitivity: <span data-testid="record-sensitivity">{LEVEL_WORDS[record.sensitivity] ?? record.sensitivity}</span></p>
     </div>
   );
   const columns: ReactNode[] = [keyDetails];
-  if (slots.timeline) columns.push(<div key="timeline" data-testid="summary-column-timeline" style={{ minWidth: 0 }}>{slots.timeline(record)}</div>);
-  if (slots.assistant) columns.push(<div key="assistant" data-testid="summary-column-assistant" style={{ minWidth: 0 }}>{slots.assistant(record)}</div>);
+  // The key details draw their own cards (one for each section); the other two columns are one card each (F-051 FR-049).
+  if (slots.timeline) columns.push(<div key="timeline" className="theme-card" data-testid="summary-column-timeline">{slots.timeline(record)}</div>);
+  if (slots.assistant) columns.push(<div key="assistant" className="theme-card" data-testid="summary-column-assistant">{slots.assistant(record)}</div>);
+  // The column count is the only value the stylesheet cannot know, so it goes in as a custom property, not a style rule.
   const summary = (
-    <div style={{ display: "grid", gap: "var(--space-2)", gridTemplateColumns: narrow ? "1fr" : `repeat(${columns.length}, minmax(0, 1fr))` }}>
-      {columns.map((column, index) => <div key={index} style={{ minWidth: 0 }}>{column}</div>)}
+    <div className={narrow ? "summary-grid is-narrow" : "summary-grid"} style={{ "--size-summary-columns": columns.length } as CSSProperties}>
+      {columns.map((column, index) => <div key={index} className="summary-column">{column}</div>)}
     </div>
   );
 
   return (
-    <article data-testid="record-page" data-record-id={record.id}>
+    <article data-testid="record-page" className="record-page" data-record-id={record.id}>
       <div ref={nameHeading} tabIndex={-1}>
         <RecordHeader record={record} typeLabel={typeLabel} statusField={statusField} facts={headerFacts} />
       </div>
       <ActionBar actions={shownActions} whyCanISeeThis={slots.whyCanISeeThis?.(record)} />
       {editor?.(context)}
-      <RecordTabs tabs={[{ id: "summary", label: "Summary", content: summary }, ...tabs]} />
+      <RecordTabs tabs={orderRecordTabs([
+        { id: "summary", label: "Summary", content: summary },
+        ...tabs,
+        ...(slots.tabs ?? []).map((tab) => ({ id: tab.id, label: tab.label, content: tab.content(record) })),
+      ])} />
       <StatusBar statusWords={typeof status === "string" && status !== "" ? statusWord(status) : undefined} saveStatus={saveStatus} />
     </article>
   );
 }
 
 /** Tabs with **Summary** first: arrow keys move between them, and only the chosen tab's panel is shown. */
-function RecordTabs({ tabs }: { tabs: ReadonlyArray<{ id: string; label: string; content: ReactNode }> }) {
+export function RecordTabs({ tabs }: { tabs: ReadonlyArray<{ id: string; label: string; content: ReactNode }> }) {
   const [chosen, setChosen] = useState(tabs[0].id);
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -200,12 +209,13 @@ function RecordTabs({ tabs }: { tabs: ReadonlyArray<{ id: string; label: string;
 
   return (
     <div>
-      <div role="tablist" aria-label="Record sections" style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap", margin: "var(--space-2) 0 var(--space-1)" }}>
+      <div role="tablist" aria-label="Record sections" className="record-tabs">
         {tabs.map((tab, index) => (
           <button
             key={tab.id}
             ref={(element) => { tabRefs.current[index] = element; }}
             type="button"
+            className="record-tab"
             role="tab"
             id={`${baseId}-tab-${tab.id}`}
             aria-selected={tab.id === chosen}

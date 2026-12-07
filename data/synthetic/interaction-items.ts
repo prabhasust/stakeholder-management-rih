@@ -138,8 +138,8 @@ export function loadInteractionInputs(overrides: Partial<InteractionInputs> = {}
 // ---------------------------------------------------------------------------------------------
 // Numbers and fixed identifiers
 
-/** Every row of this feature is numbered from 5001, clear of the earlier features' rows (F-014's are 3001 and up). */
-const FIRST = 5001;
+/** Every row of this feature is numbered from 7001, clear of the earlier features' rows (F-014's are 3001 and up, F-050's 5001). */
+const FIRST = 7001;
 const REMOVED = 1;
 // The four stakeholder roles of hub-records.ts, rows 1 to 4, by the name the pack and the plan give them.
 const ROLE_NUMBER: Record<string, number> = {
@@ -225,7 +225,7 @@ function build(people: readonly RecordPerson[], inputs: InteractionInputs): Buil
   items.push(typesSetting);
   inventedTextItemIds.push(typesSetting.itemId);
 
-  // Links are numbered in the order they are made, from 5001.
+  // Links are numbered in the order they are made, from 7001.
   let linkNumber = FIRST;
   const addLink = (interactionId: string, personId: string, roleId: string | null, placement: Placement, daysBeforeT: number) => {
     items.push(makeHubRecordItem("link", linkNumber, {

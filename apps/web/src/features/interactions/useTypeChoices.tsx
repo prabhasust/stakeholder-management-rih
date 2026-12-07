@@ -2,7 +2,7 @@
 // CR-F016-08): the active types, the teams and levels this user may create at, and the text fields hidden from them.
 // It is read each time the form opens, so a type just added is offered and a change of access is followed.
 import { useEffect, useState } from "react";
-import type { Choice } from "../register/register-form-parts";
+import type { Choice } from "../../shared/theme-components/form-fields";
 import type { InteractionTypeList } from "./interaction-client";
 import { useInteractionClient } from "./interaction-session";
 

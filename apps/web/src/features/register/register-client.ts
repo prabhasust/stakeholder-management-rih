@@ -11,6 +11,7 @@ import type { components } from "./register-types";
 
 type Schemas = components["schemas"];
 export type StakeholderCard = Schemas["StakeholderCard"];
+export type StakeholderCardView = Schemas["StakeholderCardView"];
 export type CardPage = Schemas["CardPage"];
 export type SearchPage = Schemas["SearchPage"];
 export type PersonRecordView = Schemas["PersonRecordView"];
@@ -29,6 +30,7 @@ export type DuplicateCheckRequest = Schemas["DuplicateCheckRequest"];
 export type DuplicateCheckResult = Schemas["DuplicateCheckResult"];
 export type DuplicateMatch = Schemas["DuplicateMatch"];
 export type ReferenceValue = Schemas["ReferenceValue"];
+export type OrganisationTypeCounts = Schemas["OrganisationTypeCounts"];
 
 /** The register's reference lists, as the contract names them in the address. */
 export type ReferenceList = "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
@@ -82,9 +84,14 @@ export interface RegisterClient {
   searchStakeholders: (search: StakeholderSearch) => Promise<SearchPage>;
   getPersonRecord: (id: string) => Promise<PersonRecordView>;
   getOrganisationRecord: (id: string) => Promise<OrganisationRecordView>;
+  /** The hover preview card's facts only (F-050 FR-016): `view=card`, so the reply holds nothing the card does not show. */
+  getPersonCard: (id: string) => Promise<StakeholderCardView>;
+  getOrganisationCard: (id: string) => Promise<StakeholderCardView>;
   listOrganisationPeople: (id: string, query: PagingQuery) => Promise<CardPage>;
   listReferenceValues: (list: ReferenceList, query: ReferenceQuery) => Promise<ReferenceValuePage>;
   getOrganisationTree: (id: string) => Promise<TreeView>;
+  /** The counts behind Home's charts, over what the user may open (F-051 FR-041). */
+  countsByOrganisationType: () => Promise<OrganisationTypeCounts>;
   /** The likely duplicates the user may open, before a save (FR-008). Changes nothing, so it takes no key. */
   checkDuplicates: (request: DuplicateCheckRequest) => Promise<DuplicateCheckResult>;
   /** A new user action: every retry of it sends the same Idempotency-Key (F-013 FR-024). */
@@ -146,9 +153,12 @@ export function createRegisterClient(options: RegisterClientOptions): RegisterCl
     searchStakeholders: async (search) => (await send("/stakeholders/search", { method: "POST", body: withoutUndefined(search) })) as SearchPage,
     getPersonRecord: async (id) => (await get(`/people/${segment(id)}`)) as PersonRecordView,
     getOrganisationRecord: async (id) => (await get(`/organisations/${segment(id)}`)) as OrganisationRecordView,
+    getPersonCard: async (id) => (await get(`/people/${segment(id)}${queryText({ view: "card" })}`)) as StakeholderCardView,
+    getOrganisationCard: async (id) => (await get(`/organisations/${segment(id)}${queryText({ view: "card" })}`)) as StakeholderCardView,
     listOrganisationPeople: async (id, query) => (await get(`/organisations/${segment(id)}/people${queryText({ ...query })}`)) as CardPage,
     listReferenceValues: async (list, query) => (await get(`/reference-values/${segment(list)}${queryText({ ...query })}`)) as ReferenceValuePage,
     getOrganisationTree: async (id) => (await get(`/organisations/${segment(id)}/tree`)) as TreeView,
+    countsByOrganisationType: async () => (await get("/summary/by-organisation-type")) as OrganisationTypeCounts,
     checkDuplicates: async (request) => (await send("/duplicate-check", { method: "POST", body: withoutUndefined(request) })) as DuplicateCheckResult,
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: (action, write) => {

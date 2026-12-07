@@ -69,6 +69,7 @@ export interface components {
         /** @enum {string} */
         Sensitivity: "general" | "sensitive" | "restricted";
         RecordView: {
+            trust: components["schemas"]["TrustFacts"];
             /** Format: uuid */
             id: string;
             table: string;
@@ -110,7 +111,7 @@ export interface components {
         };
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached";
             title: string;
             status: number;
             detail?: string;
@@ -118,6 +119,33 @@ export interface components {
             requestId: string;
             /** @description The name (never the value) of the parameter, body property or record field at fault (400 and 422 only). */
             field?: string;
+        };
+        /**
+         * @description data-model.md §3.2. Worked out from structured fields only; the free-text source field is not used.
+         * @enum {string}
+         */
+        TrustSource: "hub" | "directory" | "email" | "calendar" | "imported";
+        /** @description A source record or document the user may open, read as the user by the owning feature before it is set. Null on every door of F-013 and F-014 in this build (no merged feature has a source record). */
+        SourceLink: {
+            table: string;
+            /** Format: uuid */
+            id: string;
+        } | null;
+        /**
+         * @description data-model.md §3.3. Never names who checked the record (FR-017).
+         * @enum {string}
+         */
+        CheckedState: "ai-suggested" | "confirmed" | "entered" | "not-checked";
+        /** @description The trust strip's facts (FR-017 (b) to (d)); part (a) is the view's own sensitivity. Worked out by the backend from values it already reads for the access decision. No scope code, no person's name. */
+        TrustFacts: {
+            /** @description The phrase the backend-only profile setting trustStrip.whoCanSee gives for the record's (ring fence, sensitivity) pair, else "Only people with access to these records can see this." Never holds the word "scope" or a scope code (the loader refuses such a setting). Shown as text. */
+            whoCanSee: string;
+            source: components["schemas"]["TrustSource"];
+            sourceLink: components["schemas"]["SourceLink"];
+            checked: components["schemas"]["CheckedState"];
+            unverified: boolean;
+            /** @description Fields whose value is AI-suggested and not yet confirmed (FR-018). Empty on every merged door. */
+            aiSuggestedFields: string[];
         };
     };
     responses: {

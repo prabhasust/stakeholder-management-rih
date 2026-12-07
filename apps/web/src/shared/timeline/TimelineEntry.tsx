@@ -11,11 +11,25 @@ import { TruncatedText } from "../components/TruncatedText";
 import { formatDate, formatTime } from "../format/date-time";
 import { displayOfKind } from "./entry-kind-display";
 import type { TimelineEntryView } from "./timeline-client";
+import "../components/primitives.css";
+import "../theme-components/theme-components.css";
+import "./timeline.css";
 
 /** About two lines of text on a narrow column; a longer summary is cut with "…" and shown whole on focus. */
 const SUMMARY_CHARACTERS = 200;
 
-const FLEX_ROW = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-1)" } as const;
+/** The day, month and year as a block beside the entry (design-system.md 12.1); a screen reader gets the date in one. */
+function DateBlock({ date }: { date: string }) {
+  const [day, month, year] = date.split(" ");
+  return (
+    <div className="timeline-date">
+      <span aria-hidden="true" className="timeline-date-day">{day}</span>
+      <span aria-hidden="true">{month}</span>
+      <span aria-hidden="true">{year}</span>
+      <span className="visually-hidden">{date}</span>
+    </div>
+  );
+}
 
 /** "calendar-event" as "calendar event". */
 function sourceWord(sourceType: string): string {
@@ -36,18 +50,19 @@ export function TimelineEntryRow({ entry }: { entry: TimelineEntryView }) {
       data-kind={entry.kind}
       data-group={entry.group}
       data-system-entry={entry.systemEntry}
-      style={{ padding: "var(--space-1) 0", borderBottom: "1px solid var(--color-border)" }}
+      className="timeline-entry"
     >
-      <div data-testid="entry-type" style={FLEX_ROW}>
-        <span aria-hidden="true">{typeIcon}</span>
+      <DateBlock date={formatDate(entry.date)} />
+      <div className="timeline-body">
+      <div data-testid="entry-type" className="timeline-row timeline-type">
+        <span aria-hidden="true" className="timeline-node">{typeIcon}</span>
         <span data-testid="entry-type-word">{typeWord}</span>
         {/* A system entry says so in words, so it never relies on its icon or colour alone (NFR-UX-04). */}
         {entry.systemEntry && <span data-testid="entry-system-word">System</span>}
-        <span>{formatDate(entry.date)}</span>
         {entry.hasTime && <span>{formatTime(entry.date)}</span>}
       </div>
 
-      <div style={FLEX_ROW}>
+      <div className="timeline-row">
         <InAppLink path={entry.path}>{entry.subject}</InAppLink>
         {entry.group === "overdue" && <StatusChip tone="overdue" word={display.overdueWord} />}
         <StatusChip tone={entry.status.tone} word={entry.status.word} />
@@ -60,9 +75,9 @@ export function TimelineEntryRow({ entry }: { entry: TimelineEntryView }) {
       </div>
 
       {entry.people.length > 0 && (
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <ul className="timeline-people">
           {entry.people.map((person) => (
-            <li key={person.id} style={FLEX_ROW}>
+            <li key={person.id} className="timeline-row">
               <span>{person.displayName}</span>
               {person.organisationName !== null && <span>{person.organisationName}</span>}
               {person.roles.map((role) => (
@@ -76,7 +91,7 @@ export function TimelineEntryRow({ entry }: { entry: TimelineEntryView }) {
       {/* A summary the user may not see arrives as null: then there is no button and no trace of it. */}
       {entry.summary !== null && (
         <div>
-          <button type="button" aria-expanded={summaryOpen} aria-controls={summaryId} onClick={() => setSummaryOpen(!summaryOpen)}>
+          <button type="button" className="button-ghost" aria-expanded={summaryOpen} aria-controls={summaryId} onClick={() => setSummaryOpen(!summaryOpen)}>
             {summaryOpen ? "Hide summary" : "Show summary"}
           </button>
           <p id={summaryId} hidden={!summaryOpen}>
@@ -84,6 +99,7 @@ export function TimelineEntryRow({ entry }: { entry: TimelineEntryView }) {
           </p>
         </div>
       )}
+      </div>
     </li>
   );
 }

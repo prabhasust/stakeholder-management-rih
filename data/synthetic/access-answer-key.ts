@@ -255,6 +255,14 @@ function scriptedEventsOf(users: readonly SeededHubUserEntry[], records: readonl
   const linkedPerson = firstRecord(records, "person linked to a document", (record) => entitySetOf(record) === "contacts" && rowIdOf(record.mockSeedForm) === documentLink.mockSeedForm._srih_person_value);
   const bulkIssues = records.filter((record) => entitySetOf(record) === "srih_issues" && BULK_ISSUE_TITLE.test(String(record.mockSeedForm.srih_title ?? "")));
   if (bulkIssues.length !== BULK_READ_IDS) throw new Error(`access-answer-key-bulk-issues ${bulkIssues.length}`);
+  // The large read is the issue change feed from just before the first bulk issue, so it also returns every issue the pack
+  // adds after the bulk ones that this reader may open. Only the F-050 trust-strip issues (pack 2.7.0) are new to that feed;
+  // the other seeded issues in the pack were already outside it when the count was 101.
+  const afterBulk = records.slice(records.lastIndexOf(bulkIssues[bulkIssues.length - 1]) + 1);
+  const laterIssuesRead = afterBulk.filter((record) => entitySetOf(record) === "srih_issues" && record.scope === "retail-facing"
+    && /^Design-system trust case /.test(String(record.mockSeedForm.srih_title ?? ""))
+    && sees(retailEngager, "srih_issues", String(record.scope), record.sensitivity as Sensitivity)).length;
+  const bulkReadIds = BULK_READ_IDS + laterIssuesRead;
 
   const events: ScriptedEvent[] = [];
   const entries: ExpectedLogEntry[] = [];
@@ -272,9 +280,9 @@ function scriptedEventsOf(users: readonly SeededHubUserEntry[], records: readonl
     { action: "read", outcome: "allowed", receipt: "sensitivity", recordCount: 1, securityEvent: "record.read" });
   cases.out_of_scope = add({ hubUserId: networkGeneral.hubUserId, operation: "read", target: targetOf(interactionIn("retail-facing", "general")) }, refusedRead("scope"));
   cases.below_clearance = add({ hubUserId: networkGeneral.hubUserId, operation: "read", target: targetOf(interactionIn("network", "restricted")) }, refusedRead("scope"));
-  // A read of 101 ids in one request: two linked entries (100 and 1), each carrying the total count (FR-018).
-  const bulkRead = { action: "read", outcome: "allowed" as const, receipt: "scope" as const, recordCount: BULK_READ_IDS, securityEvent: "record.read" as const };
-  add({ hubUserId: retailEngager.hubUserId, operation: "read", target: `srih_issues: ${BULK_READ_IDS} ids in one request` }, bulkRead, bulkRead);
+  // A read of more than 100 ids in one request: two linked entries (100 and the rest), each carrying the total count (FR-018).
+  const bulkRead = { action: "read", outcome: "allowed" as const, receipt: "scope" as const, recordCount: bulkReadIds, securityEvent: "record.read" as const };
+  add({ hubUserId: retailEngager.hubUserId, operation: "read", target: `srih_issues: ${bulkReadIds} ids in one request` }, bulkRead, bulkRead);
   cases.own_draft = add({ hubUserId: drafter.hubUserId, operation: "edit", target: `${targetOf(draft)} approve` },
     { action: "approve", outcome: "refused", receipt: "action", recordCount: 0, securityEvent: "access.denied" });
   add({ hubUserId: lead.hubUserId, operation: "scope-change", target: `${targetOf(linkedPerson)} to retail-facing` },

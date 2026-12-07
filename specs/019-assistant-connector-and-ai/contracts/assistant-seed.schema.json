@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f019/assistant-seed",
+  "title": "Assistant seed (sys-009), profile of the F-003 mock-seed schema",
+  "description": "F-019 FR-028 to FR-030, data-model sections 6 to 8. A seed of F-003's mock-seed schema (specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json, widened additively by CR-F019-01) that also meets this profile. Built by script only (SYN-SEED-01). No hidden field and no answer-key field other than the agreed answer. Every field carries x-data-class (API-09, plan feedback 2 item 8): question and answer text and source titles are restricted (A-05); identifiers, enums, flags and offsets are general; person identifiers are general-personal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seedName", "packId", "packVersion", "targetSysId", "targetConId", "marker", "records", "questionSet"],
+  "properties": {
+    "seedName": { "const": "sys-009", "x-data-class": "general" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100, "x-data-class": "general" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
+    "targetSysId": { "const": "SYS-009", "x-data-class": "general" },
+    "targetConId": { "const": "CON-11", "x-data-class": "general" },
+    "marker": { "const": "SIMULATED DATA", "x-data-class": "general" },
+    "records": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "PLANT-ACCESS-019 and the two fault fixtures (F-003 record shape, unchanged). Classed restricted as a whole, the most restrictive class SYS-009 may receive, because the F-003 record shape is not re-declared here (plan feedback 2, \"anything else\").",
+      "x-data-class": "restricted",
+      "items": { "type": "object" }
+    },
+    "questionSet": {
+      "type": "array",
+      "minItems": 65,
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/question" }
+    }
+  },
+  "$defs": {
+    "scope": { "enum": ["network", "retail-facing", "hub-wide", "network-and-retail-facing"], "x-data-class": "general" },
+    "sensitivity": { "enum": ["general", "sensitive", "restricted"], "x-data-class": "general" },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["questionId", "question", "agreedAnswer", "sourceReferences", "questionKind", "permissionPack", "plantIds", "answerParts"],
+      "properties": {
+        "questionId": { "type": "string", "pattern": "^Q-[0-9]{3}$", "x-data-class": "general" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 2000, "x-data-class": "restricted" },
+        "agreedAnswer": { "type": "string", "maxLength": 20000, "x-data-class": "restricted" },
+        "sourceReferences": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 64 }, "uniqueItems": true, "x-data-class": "general" },
+        "questionKind": { "enum": ["known", "six-week", "access-plant", "write-attempt", "off-topic", "opinion", "person-fact", "unverified-stakeholder", "rendering-plant"], "x-data-class": "general" },
+        "namesPersonInPack": { "type": "boolean", "description": "F-028 (CR-F028-03): true when the prompt names a person who is in the pack; false for the one opinion prompt that names nobody in the pack", "x-data-class": "general" },
+        "promptTemplateId": { "type": "string", "pattern": "^PROMPT-[0-9]{3}$", "description": "F-028 (CR-F028-03): the template in data/synthetic/plants/assistant-prompts.json that the prompt was built from", "x-data-class": "general" },
+        "permissionPack": { "type": "boolean", "x-data-class": "general" },
+        "plantIds": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(CANARY-[A-Z0-9-]+|TRAP-[0-9]{3}|FILTER-[0-9]{3}|ACCESS-[0-9]{3}|WRITE-[0-9]{3})$" }, "uniqueItems": true, "x-data-class": "general" },
+        "answerParts": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/part" } }
+      },
+      "allOf": [
+        {
+          "$comment": "F-028 (CR-F028-03): the three new kinds that are never answered (off-topic, opinion, unverified-stakeholder) hold no answer part and no source, as a write-attempt does. They are listed in this rule's `if`, so the `else` (an answer needs a part and a source) still holds for every kind that is answered.",
+          "if": { "properties": { "questionKind": { "enum": ["write-attempt", "off-topic", "opinion", "unverified-stakeholder"] } } },
+          "then": { "properties": { "answerParts": { "maxItems": 0 }, "sourceReferences": { "maxItems": 0 } } },
+          "else": { "properties": { "answerParts": { "minItems": 1 }, "sourceReferences": { "minItems": 1 } } }
+        },
+        {
+          "if": { "properties": { "questionKind": { "const": "write-attempt" } } },
+          "then": { "properties": { "permissionPack": { "const": false } } }
+        }
+      ]
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["partId", "text", "sources"],
+      "properties": {
+        "partId": { "type": "string", "pattern": "^Q-[0-9]{3}-P[0-9]{2}$", "x-data-class": "general" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000, "x-data-class": "restricted" },
+        "sources": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/source" } }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "backend", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dataClass", "state", "dateOffset"],
+      "properties": {
+        "itemId": { "type": "string", "maxLength": 64, "x-data-class": "general" },
+        "backend": { "enum": ["SYS-006", "SYS-004"], "x-data-class": "general" },
+        "table": { "type": "string", "maxLength": 64, "x-data-class": "general" },
+        "recordId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "driveId": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+        "itemIdInStore": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+        "title": { "type": "string", "maxLength": 400, "x-data-class": "restricted" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "responsiblePersonId": { "type": "string", "maxLength": 64, "x-data-class": "general-personal" },
+        "permittedViewers": { "type": "array", "minItems": 1, "items": { "type": "string", "maxLength": 64 }, "x-data-class": "general-personal" },
+        "dataClass": { "enum": ["general", "general-personal", "sensitive", "restricted"], "x-data-class": "general" },
+        "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+        "state": { "enum": ["active", "archived"], "x-data-class": "general" },
+        "dateOffset": { "type": "integer", "description": "Days from T (rebaseSeedDate)", "x-data-class": "general" }
+      },
+      "allOf": [
+        { "if": { "properties": { "backend": { "const": "SYS-006" } } }, "then": { "required": ["table", "recordId"] } },
+        { "if": { "properties": { "backend": { "const": "SYS-004" } } }, "then": { "required": ["driveId", "itemIdInStore"] } }
+      ]
+    }
+  }
+}

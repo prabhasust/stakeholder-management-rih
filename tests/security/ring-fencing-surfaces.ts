@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-019" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -49,6 +49,12 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The elevation access report is for compliance_reviewer only; anyone else is refused and logged" },
   { id: "f008-end-early", builtBy: "F-008", checkedBy: "tests/security/access-ring-fencing-pack.test.ts",
     roleRule: "Only the requester ends their own elevation; any other caller, whatever role, gets the not-found reply, logged" },
+  // F-019 (FR-004, FR-034): the AI context surface, added by the feature that builds it (LATER_SURFACES_RULE).
+  { id: "assistant", builtBy: "F-019", checkedBy: "tests/integration/assistant-source-check.test.ts",
+    roleRule: "Any hub role may ask; every cited source is read again as the user through the same read paths, and any source the user may not open withholds the whole answer, logged and alerted" },
+  // F-028 (FR-012 to FR-014; CR-F028-05): the pane shows what the route returned and decides nothing itself.
+  { id: "ask-pane", builtBy: "F-028", checkedBy: "tests/e2e/ask-pane-ring-fence.spec.ts",
+    roleRule: "The pane shows only what the ask route returned for the signed-in user; the route decides who sees what, so the pane has no filter of its own, and every source link opens a record page that applies the user's access again" },
 ];
 
 /**
@@ -73,6 +79,24 @@ export const REGISTER_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Only likely duplicates the user may open are returned; a hidden-only match gives the no-match reply; a hidden organisation is treated as an unknown id" },
   { id: "register-organisation-tree", builtBy: "F-014", checkedBy: "tests/system/register-tree.test.ts",
     roleRule: "An organisation the user may not open is the same 404 as a missing id; the ancestors and units shown are ones the user may open, a hidden level is skipped, and no level number or count of hidden nodes is given" },
+  { id: "register-counts", builtBy: "F-051", checkedBy: "tests/unit/register/count-by-organisation-type.test.ts",
+    roleRule: "Counts by organisation type cover only people and organisations the user may open, name no record, and fail closed without the access log; a user with no register role is refused 403" },
+];
+
+/**
+ * F-050's surfaces (FR-016, FR-017, FR-044; T013). Kept in their own list for the same reason as F-014's: F-006's pack
+ * names its own surfaces exactly. Each is checked with one grant case and one refusal case per seeded user. F-051 adds the
+ * quick-view drawer.
+ */
+export const DESIGN_SYSTEM_SURFACES: readonly RingFencingSurface[] = [
+  { id: "register-card-view", builtBy: "F-050", checkedBy: "tests/security/design-system-ring-fence.test.ts",
+    roleRule: "The card of a person or organisation the user may open, with a field the user may not see null and named; a record the user may not open, a missing one and an archived one are the same 404; a restricted read is logged once and fails closed" },
+  { id: "trust-strip", builtBy: "F-050", checkedBy: "tests/security/design-system-ring-fence.test.ts",
+    roleRule: "The trust object rides on a record view the user may open, shows who can see the record in words and never a ring-fence code, and is absent from any reply the user may not have" },
+  { id: "preview-card", builtBy: "F-050", checkedBy: "tests/e2e/design-preview-card.spec.ts (T025, not yet built)",
+    roleRule: "The hover card asks the card view as the signed-in user: a record the user may not open shows the not-found words, and a masked field shows Hidden with a lock" },
+  { id: "style-guide-route", builtBy: "F-050", checkedBy: "tests/e2e/style-guide.spec.ts (T031, not yet built)",
+    roleRule: "The style guide reads only the synthetic sample, and calls no record door in any mode" },
 ];
 
 /**

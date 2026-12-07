@@ -1,14 +1,15 @@
-// After a save conflict the interaction is read again, and what the user typed is put back on top of it (F-016 FR-017,
-// FR-028). Three versions are compared, one part of the form at a time:
+// After a save conflict, or a save whose outcome is not known, the interaction is read again and what the user typed is
+// put back on top of it (F-016 FR-017, FR-028). Three versions are compared, one part of the form at a time:
 // - `before`: what the form was opened with;
 // - `typed`:  what the form holds now;
-// - `latest`: what the hub holds after someone else's change.
+// - `latest`: what the hub holds now.
 // A part the user changed keeps their value; every other part takes the hub's. The user is told which parts changed
-// meanwhile, and which of those saving would now replace.
+// meanwhile, and which of those saving would now replace. The caller chooses the words, because after an unknown
+// outcome the change may be the user's own.
 import { formatDate, formatTime } from "../../shared/format/date-time";
 import type { InteractionView } from "./interaction-client";
 import { heldTopicsOf, idsText, peopleText, TEXT_FIELDS, TEXT_LABELS, type Values } from "./interaction-form-values";
-import { FORM_WORDS, RELOAD_WORDS } from "./interaction-messages";
+import { FORM_WORDS, type ReloadWords } from "./interaction-messages";
 
 interface FormPart {
   label: string;
@@ -67,7 +68,9 @@ export interface Reapplied {
 }
 
 /** @param view the interaction as just read; `latest` is that view as form values */
-export function reapplyTypedValues({ before, typed, latest, view }: { before: Values; typed: Values; latest: Values; view: InteractionView }): Reapplied {
+export function reapplyTypedValues({ before, typed, latest, view, words }: {
+  before: Values; typed: Values; latest: Values; view: InteractionView; words: ReloadWords;
+}): Reapplied {
   let values = latest;
   const changedByThem: string[] = [];
   const replacedBySaving: string[] = [];
@@ -81,13 +84,13 @@ export function reapplyTypedValues({ before, typed, latest, view }: { before: Va
     if (part.theirWords === undefined) {
       // Theirs may differ without it showing, so the user is always told that saving replaces what is held.
       sourceMayHaveChanged = true;
-      replacedBySaving.push(RELOAD_WORDS.sourceReplaced);
+      replacedBySaving.push(words.sourceReplaced);
     } else if (changedHere && part.textOf(latest) !== part.textOf(typed)) {
-      replacedBySaving.push(RELOAD_WORDS.bothChanged(part.label, part.theirWords(view)));
+      replacedBySaving.push(words.bothChanged(part.label, part.theirWords(view)));
     }
   }
-  // "Nothing was changed by them" is not said when a changed source could not be seen.
-  const nothingSeen = sourceMayHaveChanged ? [] : [RELOAD_WORDS.nothingHere];
-  const summary = changedByThem.length === 0 ? nothingSeen : [RELOAD_WORDS.changed(changedByThem)];
-  return { values, lines: [...summary, ...replacedBySaving, RELOAD_WORDS.kept] };
+  // "Nothing was changed" is not said when a changed source could not be seen.
+  const nothingSeen = sourceMayHaveChanged ? [] : [words.nothingHere];
+  const summary = changedByThem.length === 0 ? nothingSeen : [words.changed(changedByThem)];
+  return { values, lines: [...summary, ...replacedBySaving, words.kept] };
 }

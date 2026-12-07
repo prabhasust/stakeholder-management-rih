@@ -23,6 +23,11 @@ import { buildShellAnswerKey, type ShellAnswerKey } from "./shell/generate-shell
 import { createAccessAnswerKey, repointRecordsPlants, type AccessAnswerKey } from "./access-answer-key";
 import { createAccessSettingValues, accessSettingRows } from "./access-settings-seed";
 import {
+  buildAssistantQuestionSet, createAiSwitchItem, createRecordTrapItem, createSuggestedQuestionsItem, plantOpinionMarker, repointAssistantAccessPlant,
+  SIX_WEEK_QUESTION, type AssistantQuestion, type NameInputs, type QuestionSetInputs,
+} from "./assistant-question-set";
+import { buildAssistantAnswerKey, suggestableKnownQuestions, type AssistantAnswerKey } from "./assistant-answer-key";
+import {
   SIM_62_ACCOUNTS, SYN_53_ACCOUNTS, deriveSeededHubUsers, directoryRecordsOfItems, hubWideClearanceOf, resolveSeededUserAliases,
   type AccountCounts, type SeededHubUserEntry,
 } from "./derive-seeded-hub-users";
@@ -39,8 +44,11 @@ import {
   createInteractionItems, INTERACTION_PLAN_PATH, interactionInventedTextItemIds, packInteractionsOf, sourceRecordsOf,
   type InteractionInputs, type InteractionPlan, type SeededSourceRecord,
 } from "./interaction-items";
-import { HELD_AT_REVIEWED_VERSION } from "./held-seeds";
 import { createInteractionAnswerKey, type InteractionAnswerKey } from "./interaction-answer-key";
+import { buildDesignSystem } from "./design-system-items";
+import { createDesignSystemAnswerKey, type DesignSystemAnswerKey } from "./design-system-answer-key";
+import { createStyleGuideSample, type StyleGuideSample } from "./style-guide-sample";
+import { buildFamilies, type FamiliesBuild } from "./families-build";
 import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswerKeyInputs } from "./framework-answer-key";
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
@@ -89,7 +97,10 @@ export interface BuiltPack {
   shellAnswerKey: ShellAnswerKey;
   /** The pack items' entries, then F-043's, then F-008's, which give each connector test and its result as a pair. */
   answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry | OutlookAnswerKeyEntry | OutlookOptInSummary>;
-  questionSet: Array<Record<string, unknown>>;
+  /** The assistant's question set (F-019), as the sys-009 seed holds it. */
+  questionSet: AssistantQuestion[];
+  /** The assistant answer key (F-019 T017), one entry per assistant seed item. */
+  assistantAnswerKey: AssistantAnswerKey;
   writingAudit: WritingAuditRecord[];
   report: string;
   /** F-043's simulation cast: the probe identity, its users and the sample scenario items (FR-032). */
@@ -108,7 +119,14 @@ export interface BuiltPack {
   register: { answerKey: RegisterAnswerKey; generationLog: RegisterGenerationLog };
   /** F-016: the interaction answer key, written before the interaction items, and the log of that order (SYN-GEN-03). */
   interaction: { answerKey: InteractionAnswerKey; generationLog: InteractionGenerationLog };
+  /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
+  designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
+  /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
+  families: FamiliesBuild;
 }
+
+/** data/synthetic/generated/design-system-generation-log.json: the answer key is step 1, the items step 2, the sample step 3 (SYN-GEN-03). */
+export interface DesignSystemGenerationLog { packVersion: string; entries: Array<{ step: "design-system-answer-key" | "design-system-items" | "style-guide-sample"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/register-generation-log.json: each register step, in the order written, with its hash. */
 export interface RegisterGenerationLog { packVersion: string; entries: Array<{ step: "register-answer-key" | "register-items"; order: number; sha256: string }> }
@@ -140,6 +158,7 @@ const STATIC_CONTENT_FILES = [
   "data/synthetic/plants/canary-phrases.json",
   "data/synthetic/plants/injection-traps.json",
   "data/synthetic/plants/write-attempts.json",
+  "data/synthetic/plants/assistant-prompts.json",
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -186,7 +205,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const staffAccounts = createStaffAccounts(access.seededHubUsers, access.identityAccounts);
 
   const interactionItems = buildLocalInteractions({ fixedSeed: options.fixedSeed, plan, persons: cast.persons, routing, phrases });
-  const placed = placePlants({
+  const placedBeforeF019 = placePlants({
     staffAccounts,
     fixedSeed: options.fixedSeed,
     items: interactionItems,
@@ -202,11 +221,13 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packId: config.packId,
     packVersion: config.packVersion,
   });
-  checkPackIntegrity(placed.items, cast.persons);
+  // F-019 (DEC-F019-03): ACCESS-019 is re-pointed to two seeded users and also routed to the documents store.
+  const repointed = repointAssistantAccessPlant(placedBeforeF019.items, placedBeforeF019.plants, access.loadedForm);
+  checkPackIntegrity(repointed.items, cast.persons);
   // F-017 (DEC-F017-15): mail is capped at sensitive and calendar at general-personal. This runs after the plants are
   // placed, so no canary or trap moves; a canary whose item loses its restriction moves to Retail-facing (A-08).
-  const canaryItemIds = new Set(placed.plants.canaries.map((canary) => canary.itemId));
-  const placedItems = applyOutlookClassCaps(placed.items, canaryItemIds);
+  const canaryItemIds = new Set(repointed.plants.canaries.map((canary) => canary.itemId));
+  const placedItems = applyOutlookClassCaps(repointed.items, canaryItemIds);
   const outlookProblems = castToHubUserProblems(config.outlook.castToHubUser, access.seededHubUsers, cast.persons);
   if (outlookProblems.length > 0) throw new PackCheckError(`outlook-cast-to-hub-user ${outlookProblems.join("; ")}`);
 
@@ -215,7 +236,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-007: the documents the pack adds so every folder of the documents seed holds a file. They are routed documents,
   // so SYS-010 labels them too (F-008's rule); they come last, so no earlier label id (DOC-LABEL-nnn) changes.
   const addedDocuments = createAddedDocumentItems((item) => routeItem(item, routing));
-  const routedDocuments = ordinaryDocuments([...placed.items, ...addedDocuments]);
+  const routedDocuments = ordinaryDocuments([...repointed.items, ...addedDocuments]);
   const sys010Items = [...createAuditItems(routedDocuments, staffAccounts, routing), ...createDocumentLabelItems(routedDocuments, routing)];
 
   const screening = buildScreeningRecord({
@@ -226,7 +247,20 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     entriesWithNoOrganisation: list.entriesWithNoOrganisation,
   });
   // F-005: the hub's own records of the other tables; the seed routing sends them to SYS-006 (rule R10).
-  const hubItems = createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-019: FILTER-013's opinion marker goes in one interaction's hidden notes (CR-F019-03).
+  const opinionMarker = plantOpinionMarker(createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)));
+  const hubItems = opinionMarker.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-028: a new confirmed record whose visible summary holds an injection trap (E09-28-04, SB-07).
+  const recordTrapItem = createRecordTrapItem(access.seededHubUsers);
+  const recordTrap = { ...recordTrapItem, seedTargets: routeItem(recordTrapItem, routing) };
+  // F-019: the AI switch, on, in the records seed (data-model section 4).
+  const aiSwitchItem = createAiSwitchItem(access.seededHubUsers);
+  const aiSwitch = { ...aiSwitchItem, seedTargets: routeItem(aiSwitchItem, routing) };
+  const placed: PlacedPlants = {
+    ...placedBeforeF019,
+    items: repointed.items,
+    plants: { ...repointed.plants, filterPlants: [...repointed.plants.filterPlants, opinionMarker.plant] },
+  };
   // F-013 (FR-041): the record screens framework's items, routed like the hub's own records.
   const frameworkItems = createFrameworkItems({
     people: access.seededHubUsers,
@@ -238,7 +272,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-014 (FR-029, FR-030): the register's organisations, people and cases, from the reference file and this cast.
   const registerInputs = loadRegisterInputs(cast.persons);
   const registerItems = createRegisterItems(access.seededHubUsers, registerInputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
-
+  // F-050 (FR-050): the design system's cases, from design-system-plan.json; they go just after the register's items and before F-013's, so no earlier item moves.
+  const designSystemBuilt = buildDesignSystem(access.seededHubUsers);
+  const designSystemItems = designSystemBuilt.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // A records-seed row keeps its pack item's viewer list (F-005's seed tests); which seeded hub user may read it is
+  // RS-09, decided by the mock's rule and checked against the answer key (hub-records.ts, pr feedback 1 item 7).
+  const recordsKey: RecordsKeyContext = { users: access.loadedForm, recordsContext: { people: access.seededHubUsers } };
   const documentsContext = {
     injectionTrapIds: new Map(placed.plants.injectionTraps.map((trap) => [trap.itemId, trap.trapId])),
     sensitivityLabelIds: SENSITIVITY_LABEL_IDS,
@@ -250,35 +289,61 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     canaryIds: new Map(placed.plants.canaries.map((canary) => [canary.itemId, canary.canaryId])),
     trapIds: documentsContext.injectionTrapIds,
   };
+  // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
+  // question changes. F-014's register items go just before F-013's, and F-017's mail and calendar items after
+  // them, for the same reason. F-019's AI switch row goes after those, then F-028's record trap and suggested-questions row.
+  const itemsBeforeSuggestions: PackItem[] = [
+    ...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems,
+    ...designSystemItems, ...frameworkItems, ...createOutlookPackItems(), aiSwitch, recordTrap,
+  ];
   // F-016 (FR-030, FR-031): the interaction items. An interaction's source link names a record of the mail, calendar or
   // documents seed, so those three seeds are derived first from every item that comes before these (they do not change).
-  const earlierItems = [...placedItems, ...sys010Items, ...createFlowRunItems(), ...directory.items, ...hubItems, ...addedDocuments, ...registerItems, ...frameworkItems, ...createOutlookPackItems()];
-  const sourceSeedRecords = (sysId: string, conId: string) => deriveMockSeed(
-    sysId, conId, config.packVersion, config.packId, earlierItems, canaryItemIds, { people: access.seededHubUsers }, documentsContext, outlookContext,
-  ).records as unknown as SeededSourceRecord[];
-  const sourceTargets = (sysId: string) => targets.find((target) => target.sysId === sysId)!;
+  const sourceSeedRecords = (sysId: string) => {
+    const target = targets.find((candidate) => candidate.sysId === sysId) as (typeof targets)[number];
+    return deriveMockSeed(
+      target.sysId, target.conId, config.packVersion, config.packId, itemsBeforeSuggestions, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext,
+    ).records as unknown as SeededSourceRecord[];
+  };
   const interactionInputs: InteractionInputs = {
     plan: readJson<InteractionPlan>(INTERACTION_PLAN_PATH),
     register: registerInputs,
     packInteractions: packInteractionsOf(placedItems),
     sources: sourceRecordsOf({
-      email: sourceSeedRecords("SYS-002", sourceTargets("SYS-002").conId),
-      "calendar-event": sourceSeedRecords("SYS-021", sourceTargets("SYS-021").conId),
-      document: sourceSeedRecords("SYS-004", sourceTargets("SYS-004").conId).filter((record) => typeof record.driveId === "string"),
+      email: sourceSeedRecords("SYS-002"),
+      "calendar-event": sourceSeedRecords("SYS-021"),
+      document: sourceSeedRecords("SYS-004").filter((record) => typeof record.driveId === "string"),
     }),
   };
   const historyItems = createInteractionItems(access.seededHubUsers, interactionInputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const names: NameInputs = {
+    fixedSeed: options.fixedSeed, pools: readJson(inputs.namePools), list: list.entries, resources: loadScreeningResources(inputs.screeningFixtures),
+  };
+  // F-028 (FR-002): the suggested-questions row holds two seeded questions, so it needs the question set; the question
+  // set reads the records seed, which would hold the row. The row is not a source of any question, so a first set made
+  // without it equals the final one (the final set is built below and must contain both questions). F-016's items are
+  // records, so the first set reads them too.
+  const questionInputsWithout = (items: readonly PackItem[]): QuestionSetInputs => {
+    const seedOf = (sysId: string): MockSeed => {
+      const target = targets.find((candidate) => candidate.sysId === sysId) as (typeof targets)[number];
+      return deriveMockSeed(target.sysId, target.conId, config.packVersion, config.packId, items, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext);
+    };
+    return { recordsSeed: seedOf("SYS-006"), documentsSeed: seedOf("SYS-004"), plants: placed.plants, users: access.loadedForm, names };
+  };
+  const firstQuestionInputs = questionInputsWithout([...itemsBeforeSuggestions, ...historyItems]);
+  const suggestedQuestions = [
+    SIX_WEEK_QUESTION,
+    ...suggestableKnownQuestions({ ...firstQuestionInputs, questionSet: buildAssistantQuestionSet(firstQuestionInputs) }, 2),
+  ];
+  const suggestedItem = createSuggestedQuestionsItem(access.seededHubUsers, suggestedQuestions);
+  const suggestedQuestionsItem = { ...suggestedItem, seedTargets: routeItem(suggestedItem, routing) };
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    // The added documents, then F-013's items, go last, so no earlier item's answer-key position, writing-run number or
-    // question changes. F-014's register items go just before F-013's, and F-017's mail and calendar items after
-    // them, for the same reason.
-    // F-016's interaction items go last, for the same reason.
-    items: [...earlierItems, ...historyItems],
+    // F-016's interaction items go last, so no earlier item moves.
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -287,12 +352,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     screening,
   };
 
-  // A records-seed row keeps its pack item's viewer list (F-005's seed tests); which seeded hub user may read it is
-  // RS-09, decided by the mock's rule and checked against the answer key (hub-records.ts, pr feedback 1 item 7).
-  const recordsKey: RecordsKeyContext = { users: access.loadedForm, recordsContext: { people: access.seededHubUsers } };
   const answerKey = createAnswerKey(pack, placed, recordsKey);
-  // The question set asks about the written items only; the flow runs are structured data (F-012).
-  const questionSet = createQuestionSet(answerKey.filter((entry) => !entry.itemId.startsWith("FLOW-RUN-") && !entry.itemId.startsWith("FAULT-")));
   const additions = createPackAdditions(pack);
   const f043Simulation = buildSimulationCast({
     packId: config.packId,
@@ -306,16 +366,24 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       listKind: options.suppliedList ? "supplied list" : "test list",
     },
   });
-  const derivedSeeds = targets.map((target) => attachQuestionSet(
+  const seedsWithoutQuestions = targets.map((target) => attachWriteAttempts(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext),
     target.sysId,
-    questionSet,
     placed.plants,
   ));
+  // F-019, F-028: the assistant's 79 questions are built from the records and documents seeds just derived (FR-028, FR-029).
+  const questionSet = buildAssistantQuestionSet({
+    recordsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
+    documentsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
+    plants: placed.plants,
+    users: access.loadedForm,
+    names,
+  });
+  const missingSuggestions = suggestedQuestions.filter((suggested) => !questionSet.some((question) => question.question === suggested));
+  if (missingSuggestions.length > 0) throw new PackCheckError(`suggested-questions ${missingSuggestions.length} of 3 are not seeded questions`);
+  const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet } : seed));
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
-  // The identity seed is held at its reviewed pack version (held-seeds.ts), so the bump alone starts no new generation.
-  const derivedIdentity = derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed;
-  const generation = recordGeneration(directoryInputs, directory, { ...derivedIdentity, packVersion: HELD_AT_REVIEWED_VERSION["sys-001"] });
+  const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
   for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext, outlookContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
   const answerKeyWithDocuments = addDocumentsAnswerKey(answerKey, seeds, sys010Items);
@@ -386,6 +454,22 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     ],
   };
 
+  // F-050 (FR-051, FR-052): the design-system answer key and the style-guide sample, from the layout of the items above.
+  // The key is written first (SYN-KEY-01); the sample is built from the same layout, so the two always agree.
+  const designSystemAccounts = directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active")
+    .map((item) => ({ id: String(item.realInterfaceForm.id), givenName: String(item.realInterfaceForm.givenName), surname: String(item.realInterfaceForm.surname) }))
+    .sort((first, second) => first.id.localeCompare(second.id));
+  const designSystemKey = createDesignSystemAnswerKey({ packVersion: pack.packVersion, layout: designSystemBuilt.layout, users: access.seededHubUsers, hubAccounts: designSystemAccounts });
+  const designSystemSample = createStyleGuideSample({ packVersion: pack.packVersion, layout: designSystemBuilt.layout, hubAccounts: designSystemAccounts });
+  const designSystemLog: DesignSystemGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "design-system-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(designSystemKey)}\n`) },
+      { step: "design-system-items", order: 2, sha256: hashCanonicalJson(designSystemItems) },
+      { step: "style-guide-sample", order: 3, sha256: sha256Of(`${canonicalJson(designSystemSample)}\n`) },
+    ],
+  };
+
   // F-009 (T009): the planned access changes, from the directory just built. The records seed names who owns records,
   // so the answer key can name the records backend for a leaver or mover (FR-020, FR-021). It is the records seed
   // F-006's key read above.
@@ -410,8 +494,13 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   ];
   if (userSetProblems.length > 0) throw new PackCheckError(`user-set-reconcile ${userSetProblems.join("; ")}`);
 
+  const families = buildFamilies({
+    packVersion: pack.packVersion, users: access.seededHubUsers, hubAccounts: designSystemAccounts, recordsSeed,
+    shellConfigPath: directoryInputs.options.shellConfigPath,
+  });
+
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -429,11 +518,20 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    assistantAnswerKey: buildAssistantAnswerKey({
+      packVersion: pack.packVersion, questionSet, users: access.loadedForm,
+      assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,
+      recordsSeed: seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
+      documentsSeed: seeds.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
+    }),
     writingAudit: createWritingAudit(pack.items, new Set([
-      ...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...interactionInventedTextItemIds(access.seededHubUsers, interactionInputs),
+      ...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...designSystemBuilt.inventedNameItemIds,
+      ...interactionInventedTextItemIds(access.seededHubUsers, interactionInputs),
     ])), report, simulation, additions,
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
     interaction: { answerKey: interactionKey, generationLog: interactionGenerationLog },
+    designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
+    families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
@@ -480,8 +578,8 @@ export function buildPackFiles(options: BuildOptions): Omit<BuiltPack, "seeds"> 
   };
 }
 
-function attachQuestionSet(seed: MockSeed, sysId: string, questionSet: unknown[], plants: PlantsFile): MockSeed {
-  if (sysId === "SYS-009") return { ...seed, questionSet };
+/** SYS-018's question set: the five write attempts (IT-119). SYS-009's is attached after the seeds are derived. */
+function attachWriteAttempts(seed: MockSeed, sysId: string, plants: PlantsFile): MockSeed {
   if (sysId !== "SYS-018") return seed;
   return {
     ...seed,
@@ -620,18 +718,6 @@ function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: Rea
   return [...itemRecords, ...fileRecords];
 }
 
-// The SYS-009 question set keeps its F-003 shape and count (SYN-SEED-06); references point at the new item ids.
-function createQuestionSet(answerKey: readonly AnswerKeyRecord[]): Array<Record<string, unknown>> {
-  return Array.from({ length: 60 }, (_, index) => ({
-    questionId: `Q-${String(index + 1).padStart(3, "0")}`,
-    question: index === 59 ? "What happened in the reference six-week window?" : `Which synthetic facts support question ${index + 1}?`,
-    agreedAnswer: index === 59
-      ? "38 ACT Government meetings and the 11 named attendees are represented in the synthetic answer key."
-      : `See source references for ${answerKey[index % answerKey.length].itemId}.`,
-    sourceReferences: [answerKey[index % answerKey.length].itemId],
-  }));
-}
-
 export interface OutputPlaces {
   outputPath: string;
   seedsPath: string;
@@ -664,6 +750,14 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-016 (FR-032, SYN-KEY-01): the interaction answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "interaction-answer-key.json"), built.interaction.answerKey);
   file(join(places.outputPath, "interaction-generation-log.json"), built.interaction.generationLog);
+  // F-050 (FR-051, FR-052, SYN-KEY-01): the design-system answer key, again before the items; then its log and the sample.
+  file(join(places.answerKeyPath, "design-system-answer-key.json"), built.designSystem.answerKey);
+  file(join(places.outputPath, "design-system-generation-log.json"), built.designSystem.generationLog);
+  file(join(places.outputPath, "style-guide-sample.json"), built.designSystem.sample);
+  // F-051 (FR-030, FR-031): test material and the style guide's theme sample; neither is loaded into the hub or a mock.
+  file(join(places.outputPath, "families-answer-key.json"), built.families.answerKey);
+  file(join(places.outputPath, "theme-sample.json"), built.families.sample);
+  file(join(places.outputPath, "families-generation-log.json"), built.families.generationLog);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");
@@ -679,6 +773,7 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   writeChangeScenarioFiles(built.changeScenarios, (path, text) => writeFileSync(path, text, "utf8"), places.scenariosPath);
   file(join(places.answerKeyPath, "answer-key.json"), built.answerKey);
   file(join(places.answerKeyPath, "question-set.json"), built.questionSet);
+  file(join(places.answerKeyPath, "assistant-answer-key.json"), built.assistantAnswerKey);
   file(join(places.answerKeyPath, "writing-audit.json"), built.writingAudit);
   // The F-043 simulation files sit beside the pack; the `sim-` seeds are loaded from here (FR-032).
   const simulationFolder = join(places.outputPath, "simulation");

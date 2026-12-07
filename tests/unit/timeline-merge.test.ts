@@ -170,9 +170,12 @@ describe("a kind that stopped reading before it filled the page (T046)", () => {
 });
 
 describe("the pack's commitments as a second entry kind (Story 8 scenario 1)", () => {
-  it("fr_003 the pack holds 3 overdue commitments and the upcoming ones the pack added", () => {
+  const overdueCount = () => packCommitments().filter((entry) => entry.group === "overdue").length;
+
+  it("fr_003 the pack holds at least 3 overdue commitments and the upcoming ones the pack added", () => {
     const commitments = packCommitments();
-    expect(commitments.filter((entry) => entry.group === "overdue")).toHaveLength(3);
+    // Three of F-005's, and since the merge one of F-050's that is past its due date.
+    expect(overdueCount()).toBeGreaterThanOrEqual(3);
     expect(commitments.filter((entry) => entry.group === "upcoming").length).toBeGreaterThanOrEqual(2);
   });
 
@@ -188,10 +191,13 @@ describe("the pack's commitments as a second entry kind (Story 8 scenario 1)", (
     register(kindOver("note", NOTES));
     const [ids] = await walk(callWith(), 100);
     const commitmentIds = keyCommitmentOrder();
+    // The one upcoming note falls among the upcoming commitments by its date.
+    const dueBeforeNote = packCommitments().filter((entry) => entry.group === "upcoming" && entry.date < "2026-12-10").length;
+    const notePlace = overdueCount() + dueBeforeNote;
     const expected = [
-      ...commitmentIds.slice(0, 3), // overdue, oldest due first
-      "note-f", // the only note due before the first upcoming commitment (11 Dec 2026)
-      ...commitmentIds.slice(3),
+      ...commitmentIds.slice(0, notePlace), // overdue, oldest due first, then those due before the note
+      "note-f", // due 10 Dec 2026
+      ...commitmentIds.slice(notePlace),
       "note-a", // history, newest first
       "note-c", // three on the same date and time: subject (case folded), then id
       "note-d",

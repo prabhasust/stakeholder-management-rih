@@ -63,3 +63,28 @@ Feedback: `review/pr-feedback-2.md`. Code, tests and the F-016 documents were ch
 | F-014 `tests/system/register-list-search.test.ts` | Test changed | Stops the scheduled pick-up, as `register-role-filter` does |
 | F-005 `tests/integration/records-offline.test.ts` | Test changed | Per-test limit of 30 s inside the offline run |
 | `governance/packs/016-interaction-history/G5-pack.md` | Updated | New results and open items |
+
+# Impact of PR feedback 3 on other artefacts
+
+Feedback: `review/pr-feedback-3.md` (rebase onto F-051, pack 2.12.0, CR-F016-09 accepted with conditions). Details in
+`implementation-notes.md`.
+
+| Artefact | State | Effect |
+|---|---|---|
+| F-051 person and organisation pages | Changed | The history is a card in the main column, not a third summary column. This replaces the column layout of CR-F016-03 part A |
+| `spec.md` FR-005 (not edited) | Read differently | "Below key details" is met by the header card; the side "Key facts" card now falls below the history on a narrow screen. A person confirms at G5 |
+| `design/design-system.md` 12.1 (not edited) | Partly built | Not built: the "Selected interaction" panel, duration, entry footer chips and "Open source", the selected tint, the "Record stewardship" card |
+| Interaction form (12.4) | Changed | Its footer is now Cancel (secondary) then Save (primary) |
+| F-050 design-system rows | Clash fixed | F-016's pack ids now start at 7001 (they started at 5001, which F-050 also uses) |
+| Pack, seeds, answer keys | Regenerated | 2.12.0. Review records GEN-018 and GEN-009-R8 are for the owner; the held-seed arrangement is retired |
+| F-028 documents mock and F-016 source reads | Joined | One document-store mock serves both |
+| F-051 `settingText` and the F-016 types setting | Renamed | F-016's reader is `readSettingText` |
+| `connectors/record-store/SPEC.md`, `mocks/record-store/SPEC.md`, hidden-links contract, ADR-F016-09, CR-F016-09 | Edited | Accepted with conditions; 3 and 4 open |
+| `checklists/open-items.md` | Edited | OI-F016-21 closed as decided |
+| `docs/architecture/architecture.md` | Edited | F-016 is section 15 |
+| `docs/release-notes/F-016.md` | Edited | Pack 2.12.0 and the two open conditions |
+| F-019 and F-028 question set (`assistant-question-set.ts`) | Changed | The six-week question is asked without F-016's meetings and links, to stay inside 50 sources; their owner reviews |
+| F-051 screen list (`design-screens.ts`, `scripts/list-routes.ts`) | Edited | F-016's four addresses are on it. Not yet run in a browser |
+| F-013 proving list page | Edited | Loaded on demand, to keep the combined first load inside F-010's budget |
+| F-016 answer key | Edited | Overdue commitments go by due date |
+| Two emptied files | For the coordinator | Delete `apps/web/src/features/register/SummaryColumns.tsx` and `data/synthetic/held-seeds.ts` |

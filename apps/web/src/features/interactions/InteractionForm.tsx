@@ -22,9 +22,11 @@ import { problemMessage, type ProblemKind } from "../../shared/records/problem-m
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { useSave } from "../../shared/records/useSave";
 import { goBackOr, navigate } from "../../shared/shell/routing";
-import {
-  FieldFrame, FieldGrid, FormProblem, SaveButton, SelectField, TextField, type Choice,
-} from "../register/register-form-parts";
+import { ActionBar } from "../../shared/theme-components/ActionBar";
+import { FormField, SelectField, TextInput, type Choice } from "../../shared/theme-components/form-fields";
+import "../../shared/theme-components/theme-components.css";
+import { FieldGrid, FormProblem, SaveButton } from "../register/register-form-parts";
+import "./interactions.css";
 import { useReferenceChoices } from "../register/useRegisterChoices";
 import type { ReferenceList } from "../register/register-client";
 import {
@@ -32,7 +34,9 @@ import {
   type TextFieldName, type Values,
 } from "./interaction-form-values";
 import { MAX_SUBJECT_LENGTH } from "./interaction-client";
-import { FORM_WORDS, SOURCE_FORM_WORDS, fieldProblemWords, interactionSaveMessage, knownRefusalOf, neededWords } from "./interaction-messages";
+import {
+  FORM_WORDS, RELOAD_WORDS, SOURCE_FORM_WORDS, UNKNOWN_OUTCOME_RELOAD_WORDS, fieldProblemWords, interactionSaveMessage, knownRefusalOf, neededWords,
+} from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 import { LoadStatus } from "./LoadStatus";
 import { PeopleGrid, type PersonRow } from "./PeopleGrid";
@@ -86,11 +90,11 @@ function useRetryableChoices(list: ReferenceList) {
 /** A text box: its own label, error and hint, and "Hidden" when the user may not read it. */
 function TextAreaField({ label, value, onChange, hint, hidden }: { label: string; value: string; onChange: (value: string) => void; hint?: string; hidden: boolean }) {
   return (
-    <FieldFrame
+    <FormField
       label={label} hint={hidden ? FORM_WORDS.hidden : hint}
-      control={({ id, describedBy }) => (
+      control={(control) => (
         <textarea
-          id={id} rows={4} maxLength={4000} value={hidden ? "" : value} disabled={hidden} aria-describedby={describedBy}
+          {...control} className="form-control form-text-area" rows={4} maxLength={4000} value={hidden ? "" : value} disabled={hidden}
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value)}
         />
       )}
@@ -205,7 +209,8 @@ export function InteractionForm({ editId }: { editId?: string }) {
   }
 
   async function reload() {
-    const reapplied = await edited.readAgain(() => latestTyped.current);
+    const words = failure?.kind === "outcome_unknown" ? UNKNOWN_OUTCOME_RELOAD_WORDS : RELOAD_WORDS;
+    const reapplied = await edited.readAgain(() => latestTyped.current, words);
     if (reapplied === undefined) return;
     setValues(reapplied.values);
     setChangedMeanwhile(reapplied.lines);
@@ -234,17 +239,17 @@ export function InteractionForm({ editId }: { editId?: string }) {
       <form
         aria-label={editing ? "Change interaction" : "Log an interaction"} noValidate
         onSubmit={(event) => { event.preventDefault(); void onSave(); }}
-        style={{ margin: "var(--space-2) 0", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
+        className="theme-card interaction-form"
       >
         {editing && (
           <div ref={notice} role="status" tabIndex={-1} data-testid="changed-meanwhile">
-            {changedMeanwhile.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}
+            {changedMeanwhile.map((line) => <p key={line}>{line}</p>)}
           </div>
         )}
         <FieldGrid narrow={narrow}>
           <SelectField label="Type" required value={values.type} onChange={set("type")} choices={typeChoices} placeholder="Choose a type" {...fault("type")} />
-          <TextField label="Date and time" required type="datetime-local" value={values.occurredAt} onChange={set("occurredAt")} {...fault("occurredAt")} />
-          <TextField label="Subject" required value={values.subject} onChange={set("subject")} {...fault("subject")} />
+          <TextInput label="Date and time" required type="datetime-local" value={values.occurredAt} onChange={set("occurredAt")} {...fault("occurredAt")} />
+          <TextInput label="Subject" required value={values.subject} onChange={set("subject")} {...fault("subject")} />
           {!editing && <SelectField label="Team" required value={values.team} onChange={setTeam} choices={teamChoicesOf(creationChoices)} placeholder="Choose a team" {...fault("team")} />}
           {!editing && (
             <SelectField
@@ -294,14 +299,14 @@ export function InteractionForm({ editId }: { editId?: string }) {
         {!state.saving && failure && failedField === undefined && failureWords && (
           <div>
             <FormProblem message={failureWords} />
-            {edited.failure !== undefined && <p role="alert" style={{ margin: 0 }}>{FORM_WORDS.openFailed}</p>}
+            {edited.failure !== undefined && <p role="alert">{FORM_WORDS.openFailed}</p>}
             {editing && failureWords.action === "reload" && <SecondaryButton label="Reload" onClick={() => void reload()} disabled={edited.isReading} />}
           </div>
         )}
-        <div style={{ display: "flex", gap: "var(--space-1)" }}>
-          <SaveButton saving={state.saving} />
-          <SecondaryButton label="Cancel" onClick={() => (editing ? navigate(`${INTERACTIONS_PATH}/${editId}`) : goBackOr(INTERACTIONS_PATH))} disabled={state.saving} />
-        </div>
+        <ActionBar
+          secondary={<SecondaryButton label="Cancel" onClick={() => (editing ? navigate(`${INTERACTIONS_PATH}/${editId}`) : goBackOr(INTERACTIONS_PATH))} disabled={state.saving} />}
+          primary={<SaveButton saving={state.saving} />}
+        />
       </form>
     </div>
   );

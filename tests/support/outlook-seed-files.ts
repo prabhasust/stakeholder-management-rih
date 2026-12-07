@@ -1,7 +1,7 @@
 // F-017 test support: reads the mail and calendar seeds and the identity seed, so the seed tests take every expected
 // count from data at run time and never from a literal (tasks feedback 1 item 7) or from the implementation notes
-// (pr feedback 1 item d). The pack version is not read here: the two version tests assert the literal "2.7.0", the
-// F-014 pattern (code gate decision 2, pr feedback 2).
+// (pr feedback 1 item d). The pack version is not read here: the two version tests assert the version that
+// tests/helpers/pack-version.ts works out from the base (the F-014 pattern, code gate decision 2, pr feedback 2).
 import { readFileSync } from "node:fs";
 import { directoryRecordsOfSeed } from "../../data/synthetic/derive-seeded-hub-users";
 import type { MockSeed } from "../../data/synthetic/seed-access";

@@ -1,0 +1,14 @@
+gate: G5
+feature: 019-assistant-connector-and-ai
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/019-assistant-connector-and-ai/tasks.md
+    sha256: "a482c81e0a36bf035da748dc1b16e73a8c0931b87a91e4b499152efad7aab9ff"
+  - path: governance/packs/019-assistant-connector-and-ai/G5-pack.md
+    sha256: "e26210f0b7af81505efd5e0cfc3f9c08d655b80c171c4837e4abcaea057ee873"
+notes: "G5 approved for F-019 by the coordinator agent under DLG-001, 6 Dec 2026. PR review pass 7: 0 blocking findings.\n\nObserved by the coordinator on sdd/F-019 after commit 6ad28a2:\n- Full `npm test` (with two other builders running): 712 of 717 files passed, 6,190 tests passed, 5 failed. Four were 5-second timeouts (two bicep compiles, proxy-log, internal-people-sync dec_f014_15), and `records-offline` reached its 600 s limit. Each re-run alone passes: 4 files and 22 tests, then records-offline 3 tests in 540 s. These are load, not defects.\n- type-check, lint, check_residency, check_graph_scopes: exit 0.\n- Earlier today: tests/infra 71 of 71 alone; the access-offline and records-offline child suites pass (780 and 1,567 tests).\n- Scan: **not run** (gitleaks not installed; the product owner chose to run it later). The approver must know the scan evidence is missing.\n\nThe ring-fence finding is closed as a test-setup defect, not a leak. The register probe test never passed `--assistant-door`. The fix adds the plan and stricter assertions; the probe and the meaning of \"reached\" are unchanged. No security finding.\n\nFor the product owner, not blocking:\n- Re-approve the stale G3 and G4 files `check_gate.py` lists (data-model.md, plan.md, quickstart.md, research.md, the assistant contract, tasks.md). They changed for the port move to 3447 and the rebase.\n- DEC-F019-08: the port change. CR-F019-05. The uuid v5 decision record. T-OBO-01, UAT-19 and UAT-20 (sandbox, run by a person). The F-014 pack-items test now allows F-019's FILTER-013 marker.\n- Known risk: `records-offline` runs 537 to 550 s alone against 600 s. It is a base-branch fragility: F-019's suites are already moved out. Proposed follow-up: split it into two wrappers in a small test-infrastructure change. Do not raise the limit.\n\nBlocking checks accepted deliberately (--accept-blocking):\n- The 5 plan documents and 1 tasks document changed during implementation: the port move to 3447, the rebase to 2.8.0 and T042. This approval re-approves them as listed by the driver. The product owner reviews them before G7.\n- \"verification failed\": .sdd-verify/verify.exit and verify.log date from 12:41, before the rebase and before pr decisions 3 to 5. They show the CF1 2.5.0 case that T012 has since fixed. The current evidence is the coordinator's own runs above, at 21:53 and 22:03."

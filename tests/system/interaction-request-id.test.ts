@@ -82,7 +82,7 @@ describe("the request id on every interaction door (NFR-INT-10)", () => {
 
   it("nfr_int_10 listSourceDocuments: the documents service gets the caller's id, and a refusal is logged with it", async () => {
     const listed = replies.get("listSourceDocuments")!;
-    expect(system.documents.mock.requestLog(system.documents.runId).map((entry) => entry.requestId)).toContain(listed.requestId);
+    expect(system.documents.requestLog().map((entry) => entry.requestId)).toContain(listed.requestId);
     const withoutRole = seededUsers().find((user) => user.roles.length === 0)!;
     const refused = await callBackend(system, await system.tokenFor(withoutRole.hubUserId), "GET", "/api/v1/interactions/source-documents", {});
     expect(refused.status, refused.text).toBe(403);

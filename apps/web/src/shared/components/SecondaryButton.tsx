@@ -1,17 +1,9 @@
-// The secondary button of FS §9.5 (F-013 FR-035, Story 7 scenario 1): any action that is not the view's main one,
-// shown outlined and in sentence case. F-010's stylesheet gives every `button` the brand fill and capitals, so this
-// button sets its own outline and case.
-import type { CSSProperties } from "react";
+// The secondary button of FS §9.5 (F-013 FR-035, Story 7 scenario 1; F-050 FR-009): any action that is not the view's main
+// one, shown outlined and in sentence case. Its look is the `button-secondary` class in primitives.css, from component tokens.
+import "./primitives.css";
 
-/** Also for a control that must stay its own element (a link, or a button that keeps a ref) but is a secondary action. */
-export const SECONDARY_BUTTON_STYLE: CSSProperties = {
-  color: "var(--color-brand-primary)",
-  background: "var(--color-surface)",
-  borderStyle: "solid",
-  borderWidth: "1px",
-  borderColor: "var(--color-brand-primary)",
-  textTransform: "none",
-};
+/** For a control that must stay its own element (a link, or a button that keeps a ref) but is a secondary action. */
+export const SECONDARY_BUTTON_CLASS = "button-secondary";
 
 interface SecondaryButtonProps {
   /** The action in sentence case, for example "Clear filters". Shown as given. */
@@ -24,7 +16,9 @@ interface SecondaryButtonProps {
 /** An outlined action in sentence case. */
 export function SecondaryButton({ label, onClick, disabled = false }: SecondaryButtonProps) {
   return (
-    <button type="button" style={SECONDARY_BUTTON_STYLE} onClick={onClick} disabled={disabled}>
+    // The two keywords are also set here, not only in the stylesheet: F-013's component test reads them from the element
+    // itself, and a keyword is neither a colour nor a length, so the token-use check allows it.
+    <button type="button" className="button-secondary" data-button="secondary" style={{ borderStyle: "solid", textTransform: "none" }} onClick={onClick} disabled={disabled}>
       {label}
     </button>
   );

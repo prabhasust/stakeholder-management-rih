@@ -18,9 +18,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { mockSeedFileNames } from "../../data/synthetic/seed-files";
-import { seededUsers } from "../../data/synthetic/seeded-users";
 import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
+import { DEFAULT_ASSISTANT_MOCK_PORT } from "../../mocks/assistant/server";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
@@ -46,7 +46,10 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
-import { createSimulatedAccessServices, type StartedDocumentsMock, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
+import { createSimulatedAccessServices, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
+import {
+  createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
+} from "../simulated-assistant-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { startLocalInternalPeopleSync } from "../simulated-internal-people-sync";
 import { createPickupDirectory } from "../simulated-pickup-directory";
@@ -63,6 +66,8 @@ export interface PortPlan {
   identity: number;
   records: number;
   documents: number;
+  /** F-019: the assistant mock (DEC-F019-08: 3447, because F-017's Outlook mocks hold 3445 and 3446). */
+  assistant: number;
   /** F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
@@ -91,6 +96,8 @@ export interface SystemContext {
   webOrigin: string;
   /** Extra backend options a test harness adds (T013 `testRoutes`); never set by the command. */
   backendExtras?: Record<string, unknown>;
+  /** F-019 T030: the assistant part's fault-test seams a test harness adds; never set by the command. */
+  assistantHarness?: AssistantHarness;
   // Filled in by the parts, in order.
   flows?: FlowsMock;
   manager?: MockRunManager;
@@ -105,10 +112,12 @@ export interface SystemContext {
   recordsMock?: StartedRecordsMock;
   /** The records mock itself and its run id, for the test helper's fault, log and request-log controls (F-013 T016). */
   recordStore?: { mock: RecordStoreMock; runId: string };
+  /** F-019: the assistant mock, its run, and the identity that signs the users' tokens for it. */
+  assistantMock?: StartedAssistantMock;
+  /** F-019 (T022): the documents mock's address and run, for the backend's reads of a document source as the user. */
+  documentsMock?: StartedDocumentsMock;
   /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
   outlook?: Partial<StartedOutlookMocks>;
-  /** F-016: the documents mock, its run and its per-user tokens, for "View source" and the test helper. */
-  documents?: StartedDocumentsMock;
   engineUrl?: string;
   background?: SimulatedBackground;
   addresses: Record<string, string>;
@@ -155,8 +164,11 @@ const portOf = (server: { address: () => unknown }) => (server.address() as Addr
  * folder are the identity mock's input, not a run's seed, so they are left out.
  */
 function seedNames(): string[] {
-  return mockSeedFileNames(SEEDS_FOLDER).map((name) => name.replace(".json", ""));
+  return mockSeedFileNames(SEEDS_FOLDER).map((name) => name.replace(".json", "")).filter((name) => !SEEDS_WITH_THEIR_OWN_PART.has(name));
 }
+
+/** F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`. */
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-009"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -250,13 +262,35 @@ const documentStore: SystemPart = {
   name: "document-store",
   async start(context) {
     const mock = createDocumentsMock({ manager: needed(context.manager, "Mock control") });
-    // F-016: every seeded hub user gets a token, so "View source" can read documents as whoever signs in.
-    const run = mock.createRun("SEED-USER-004", { extraUserIds: seededUsers().map((user) => user.hubUserId) });
+    // F-019 (T022), F-016: the run also holds a token per seeded hub user, so the backend reads a document as the user.
+    const run = mock.createRun("SEED-USER-004", { tokensForHubUsers: true });
     const listening = await mock.listen(context.ports.documents);
-    context.documents = { mock, runId: run.runId, tokens: run.tokens, baseUrl: listening.url, certificatePem: listening.certificatePem };
+    context.documentsMock = { url: listening.url, certificatePem: listening.certificatePem, run, mock };
     return {
       name: "document-store", url: listening.url, stop: listening.close,
       ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The documents mock has no seed loaded."); },
+    };
+  },
+};
+
+/**
+ * F-019's assistant mock (SYS-009), on the same run manager. It trusts the identity mock's run keys, so it starts after
+ * the identity mock. Making its run loads and checks the seed, so a bad seed stops the start (AST-10).
+ */
+const assistantMock: SystemPart = {
+  name: "assistant-mock",
+  async start(context) {
+    const started = await startSimulatedAssistantMock({
+      manager: needed(context.manager, "Mock control"),
+      identity: needed(context.identity, "The identity mock"),
+      identityUrl: `https://127.0.0.1:${portOf(needed(context.identity, "The identity mock").server)}`,
+      port: context.ports.assistant,
+      harness: context.assistantHarness,
+    });
+    context.assistantMock = started;
+    return {
+      name: "assistant-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.seedSummary(started.runId)) throw new Error("The assistant mock has no seed loaded."); },
     };
   },
 };
@@ -382,13 +416,23 @@ const backend: SystemPart = {
     const securityEvents = createInMemorySecurityEventOutbox();
     const elevationStore = createInMemoryElevationRecordStore();
     const jobVerifier = createMockTokenCallerVerifier();
+    // CON-08's diagnostics go to standard output beside the backend's own log lines, so one request id can be
+    // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
+    // F-016: with the mail and documents mocks, the access services also hold the gateways "View source" reads through.
+    const sourceMocks = context.outlook?.mail && context.documentsMock
+      ? { outlook: { mail: context.outlook.mail }, documents: context.documentsMock }
+      : undefined;
+    const access = createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
+      process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
+    }, sourceMocks);
     const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
-      // CON-08's diagnostics go to standard output beside the backend's own log lines, so one request id can be
-      // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
-      access: createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
-        process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
-      }, context.outlook?.mail && context.documents ? { outlook: { mail: context.outlook.mail }, documents: context.documents } : undefined),
+      access,
+      // F-019 (T022): CON-11 to the assistant mock and the documents gateway, as the signed-in user.
+      assistant: createSimulatedAssistantServices(
+        context.profile.mode, needed(context.assistantMock, "The assistant mock"), needed(context.documentsMock, "The documents mock"), access,
+        context.assistantHarness,
+      ),
       elevation: createSimulatedElevationServices(context.profile.mode),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's.
@@ -494,6 +538,7 @@ export function systemDefinition(): SystemStep[] {
     identityMock,
     recordStore,
     documentStore,
+    assistantMock,
     outlookMail,
     outlookCalendar,
     {
@@ -537,6 +582,7 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     identity: Number(new URL(profile.identity.trustedIssuer).port),
     records: Number(env.RECORDS_MOCK_PORT ?? 3443),
     documents: Number(env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
+    assistant: Number(env.ASSISTANT_MOCK_PORT ?? DEFAULT_ASSISTANT_MOCK_PORT),
     outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
     outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
     proxy: settings.proxyPort,

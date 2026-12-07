@@ -5,7 +5,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 import { applyMockFaultToResponse, getFaultBehavior } from "../shared/fault-modes";
 import { findFixedPersona } from "../shared/persona";
 import { MockRunManager, type MockRunManagerOptions } from "../shared/run-manager";
@@ -54,10 +53,8 @@ export class FlowsRunManager extends MockRunManager {
 
   public override create(personaId: string, seedName: string) {
     const seed = loadMockSeed(seedName);
-    // A seed held at its reviewed generation (data/synthetic/held-seeds.ts) is expected at that version.
-    const expected = HELD_AT_REVIEWED_VERSION[seedName] ?? this.expectedPackVersion;
-    if (seed.packVersion !== expected) {
-      throw new Error(`Seed ${seedName} has pack version ${seed.packVersion}, but the generated pack version is ${expected}`);
+    if (seed.packVersion !== this.expectedPackVersion) {
+      throw new Error(`Seed ${seedName} has pack version ${seed.packVersion}, but the generated pack version is ${this.expectedPackVersion}`);
     }
     const run = super.create(personaId, seedName);
     this.runByCredential.set(run.credential.credential, run.runId);

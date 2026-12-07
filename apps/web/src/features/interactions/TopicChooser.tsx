@@ -2,7 +2,8 @@
 // a topic the interaction already holds that has since been retired stays in the list, ticked and marked "(retired)", so
 // saving the interaction never drops it by accident. The user may untick it.
 import { useId } from "react";
-import type { Choice } from "../register/register-form-parts";
+import type { Choice } from "../../shared/theme-components/form-fields";
+import "./interactions.css";
 
 export interface HeldTopic {
   id: string;
@@ -32,11 +33,11 @@ export function TopicChooser({ active, held, selected, onChange }: TopicChooserP
 
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((candidate) => candidate !== id) : [...selected, id]);
   return (
-    <fieldset data-testid="topic-chooser" style={{ border: "none", margin: 0, padding: 0 }}>
-      <legend style={{ fontWeight: "bold" }}>Topics</legend>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1) var(--space-2)" }}>
+    <fieldset data-testid="topic-chooser" className="interaction-group">
+      <legend>Topics</legend>
+      <div className="interaction-row">
         {options.map((option) => (
-          <label key={option.value} htmlFor={`${baseId}-${option.value}`} style={{ display: "flex", gap: "var(--space-1)", alignItems: "center" }}>
+          <label key={option.value} htmlFor={`${baseId}-${option.value}`} className="interaction-row">
             <input
               id={`${baseId}-${option.value}`} type="checkbox" checked={selected.includes(option.value)} onChange={() => toggle(option.value)}
             />

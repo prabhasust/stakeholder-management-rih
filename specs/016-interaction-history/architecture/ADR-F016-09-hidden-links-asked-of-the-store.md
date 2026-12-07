@@ -1,8 +1,11 @@
 # ADR-F016-09 — The store answers whether a link is hidden; the hub then refuses
 
-**Status**: Proposed. Built in simulated mode only. The PR gate (pass 2, 8 Dec 2026) left it Proposed: it is an
-elevated read inside the store, a security control that DLG-001 does not delegate, so the architect and security lead
-decide it (OI-F016-21). **Source**: FR-019, FR-021; PR gate decision 4, 8 Dec 2026; CR-F016-09.
+**Status**: Accepted, with conditions (DEC-F016-CR09, 8 Dec 2026: the product owner, who is also the security lead under
+WVR-001). Built in simulated mode only. **Source**: FR-019, FR-021; PR gate decision 4, 8 Dec 2026; CR-F016-09.
+
+Conditions: (1) yes or no only, never names, counts or ids; (2) every call is written to the access log; (3) the security
+lead reviews the Dataverse rule before it is built; (4) a person tests it in sandbox before any live use; (5) simulated
+mode stays as built. Conditions 3 and 4 are open.
 
 ## Context
 A link takes the stricter level of its person and its interaction, so an editor may not be able to read it. As the
@@ -21,5 +24,6 @@ not read? On yes the hub refuses with one fixed sentence.
 4. A link count kept on the interaction: a schema change, and wrong as soon as a count and the links drift apart.
 
 ## Consequences
-The real store would need a rule that can see every link while answering only yes or no (OI-F016-21). Until the decision
-the connector does not ask in sandbox or live mode, and a confirm or date change there is refused as unavailable.
+The real store needs a rule that can see every link while answering only yes or no. Until conditions 3 and 4 are met
+the connector does not ask in sandbox or live mode, and a confirm or date change there is refused as unavailable. Each
+question the hub asks adds one access-log entry (condition 2).

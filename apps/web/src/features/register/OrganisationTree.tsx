@@ -1,13 +1,14 @@
-// An organisation's place in its structure (F-014 FR-018, FR-020; UI-03): the organisations above it that the user may
-// open, top first, then the organisation itself and the units below it, as a nested list.
-//   - A unit with units of its own has a button that expands or collapses them; it works from the keyboard like any
-//     button. The organisation's own units show at first, and the ones below them are collapsed.
-//   - Each name is a link to that organisation's page; the organisation being shown is marked as the current one.
-//   - There is no level number and no count of what the user may not open (FR-020). When the reply says it was cut to
+// An organisation's place in its structure (F-014 FR-018, FR-020; F-050 FR-025, FR-028; UI-03, UI-43): the organisations above
+// it that the user may open, top first, then the organisation itself and the units below it, drawn as the organisation chart.
+//   - The chart is drawn from the one `getOrganisationTree` reply: the visible ancestors, top first, each the parent of the
+//     next, then the organisation with its units. No second read.
+//   - Each node with units has a button that expands or collapses it. "Show as list" gives the same nodes as a tree you move
+//     through with the arrow keys; under 768 CSS pixels the page opens in that list.
+//   - A node other than the one being shown has an "Open" link to its page, with the preview card.
+//   - There is no level number and no count of what the user may not open (F-014 FR-020). When the reply says it was cut to
 //     keep to its size, the page says so in words (UI-03).
 // If the tree cannot be read, this section shows the read message and the rest of the page still shows.
-import { useState } from "react";
-import { InAppLink } from "../../shared/components/InAppLink";
+import { OrganisationChart, type ChartNode } from "../../shared/families/people-directory/OrganisationChart";
 import { ReadStateView } from "./ReadStateView";
 import type { TreeView } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
@@ -15,57 +16,13 @@ import { recordPathOf } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { useRegisterRead } from "./useRegisterRead";
 
-type TreeNode = TreeView["descendants"];
+const organisationPathOf = (id: string) => recordPathOf("organisation", id);
 
-const nodeLink = (node: { id: string; name: string }) => <InAppLink path={recordPathOf("organisation", node.id)}>{node.name}</InAppLink>;
-
-/** One unit and, when open, the units under it. */
-function UnitItem({ node, open: startsOpen }: { node: TreeNode; open: boolean }) {
-  const [open, setOpen] = useState(startsOpen);
-  const hasUnits = node.children.length > 0;
-  return (
-    <li>
-      {hasUnits && <><Toggle name={node.name} open={open} onToggle={() => setOpen(!open)} />{" "}</>}
-      {nodeLink(node)}
-      {hasUnits && open && (
-        <ul>{node.children.map((child) => <UnitItem key={child.id} node={child} open={false} />)}</ul>
-      )}
-    </li>
-  );
-}
-
-/** The button that opens or closes what is nested under a name. */
-function Toggle({ name, open, onToggle }: { name: string; open: boolean; onToggle: () => void }) {
-  return (
-    <button type="button" aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${name}`} onClick={onToggle}>
-      {open ? "−" : "+"}
-    </button>
-  );
-}
-
-/** The tree as one nested list: each ancestor holds the next, the last holds the organisation and its units. */
-function TreeList({ tree, ancestorIndex }: { tree: TreeView; ancestorIndex: number }) {
-  const [open, setOpen] = useState(true);
+/** The reply as one tree: the top ancestor holds the next one down, and the last holds the organisation with its units. */
+function chartOf(tree: TreeView): ChartNode {
   // The contract's reference may be null (a hidden parent elsewhere); an ancestor in a tree never is.
   const ancestors = tree.ancestors.filter((entry): entry is { id: string; name: string } => entry !== null);
-  const ancestor = ancestors[ancestorIndex];
-  if (ancestor === undefined) {
-    const units = tree.descendants;
-    return (
-      <li>
-        {units.children.length > 0 && <><Toggle name={units.name} open={open} onToggle={() => setOpen(!open)} />{" "}</>}
-        <span aria-current="page"><strong>{units.name}</strong></span>
-        {units.children.length > 0 && open && <ul>{units.children.map((child) => <UnitItem key={child.id} node={child} open={false} />)}</ul>}
-      </li>
-    );
-  }
-  return (
-    <li>
-      <Toggle name={ancestor.name} open={open} onToggle={() => setOpen(!open)} />{" "}
-      {nodeLink(ancestor)}
-      {open && <ul><TreeList tree={tree} ancestorIndex={ancestorIndex + 1} /></ul>}
-    </li>
-  );
+  return ancestors.reduceRight<ChartNode>((below, ancestor) => ({ id: ancestor.id, name: ancestor.name, children: [below] }), tree.descendants);
 }
 
 export function OrganisationTree({ organisationId }: { organisationId: string }) {
@@ -77,7 +34,7 @@ export function OrganisationTree({ organisationId }: { organisationId: string })
       <ReadStateView state={state} tryAgain={tryAgain}>
         {(tree) => (
           <>
-            <ul style={{ listStyle: "none", paddingLeft: 0 }}><TreeList tree={tree} ancestorIndex={0} /></ul>
+            <OrganisationChart tree={chartOf(tree)} selectedId={tree.descendants.id} pathOf={organisationPathOf} />
             {tree.truncated && <p data-testid="tree-truncated">{REGISTER_WORDS.treeTruncated}</p>}
           </>
         )}

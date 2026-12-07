@@ -63,7 +63,7 @@ export function interactionTypesOf(reader: RegisterReader): Promise<ReadonlyMap<
   const known = typesAlreadyRead.get(reader);
   if (known) return known;
   const read = (async () => {
-    const stored = await reader.settingText(INTERACTION_TYPES_KEY);
+    const stored = await reader.readSettingText(INTERACTION_TYPES_KEY);
     if (!stored.ok) throw new TimelineReadFailure(stored.failure);
     const types = typesOfSettingText(stored.value) ?? DEFAULT_TYPES;
     return new Map(types.map((type) => [type.code, type] as const));

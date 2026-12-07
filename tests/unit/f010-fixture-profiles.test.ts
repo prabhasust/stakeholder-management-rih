@@ -78,8 +78,9 @@ describe("F-010 fixture profiles", () => {
     expect(second.logo.altText.value).not.toBe(first.logo.altText.value);
     for (const set of ["light", "dark", "contrast"]) {
       const overrides = second.theme?.[set] as Json | undefined;
-      expect(Object.keys(overrides ?? {}), set).toHaveLength(1);
-      expect(Object.keys(overrides ?? {})[0], set).toMatch(/^color\./);
+      // F-050 CR-F050-01 C: the second brand also overrides the new border, avatar and chart colours, all colours.
+      expect(Object.keys(overrides ?? {}), set).toContain("color.brand.primary");
+      for (const name of Object.keys(overrides ?? {})) expect(name, set).toMatch(/^color\./);
     }
   });
 

@@ -978,3 +978,72 @@ only when a run crossed one. Internal people are hub-wide and general, so no acc
 2. `apps/web/src/features/interactions/reapply-typed-values.tsx`: what Reload says.
 3. `apps/web/src/shared/timeline/Timeline.tsx` (`useFocusKeptAfterMore`).
 4. `apps/web/src/features/interactions/SourceChooser.tsx` (`faultsPasteBox`).
+
+## PR feedback 3, 8 Dec (`review/pr-feedback-3.md`): rebase onto F-051
+
+### Identity seeds for review (Observed, pack 2.12.0)
+
+| File | Review record to draft | SHA-256 |
+|---|---|---|
+| `data/synthetic/seeds/sys-001.json` | GEN-018 (replaces GEN-017) | `99e62ff10aeea6b36517c98230f19574390d350fe06f5b3a1e13a1c106295594` |
+| `data/synthetic/seeds/sys-001-changes.json` | GEN-009-R8 (replaces GEN-009-R7) | `2f7aef4590f34e191579ae8d089a8cc1c4af7c93d99c110a5647c523e7446131` |
+
+Compared with `sdd/F-051`: each differs only in `packVersion` (2.11.0 to 2.12.0) and in `generationId` (sys-001) or
+`reviewRecordId` (sys-001-changes). `npm run generate`, `npm run validate` and `npm run reconcile` passed (64 values).
+The hashes were checked again after the last generate of this round: unchanged.
+
+### What the merge needed
+
+- 34 conflicted files resolved. Screens keep F-051's markup, shared parts and tokens and F-028's Ask wiring.
+- The history is a card in the main column of F-051's person and organisation pages (`RecordHistory.tsx`), not a third
+  column. "Log interaction" is the header's one amber action; it is hidden on an archived person and while editing.
+- One document-store mock now serves F-028 and F-016. F-016's setting reader is `readSettingText`.
+- The "held seeds" arrangement is gone: every seed is at 2.12.0.
+- **For the coordinator to delete** (emptied; deleting was not permitted here):
+  `apps/web/src/features/register/SummaryColumns.tsx` and `data/synthetic/held-seeds.ts`.
+
+### Faults the merge exposed, fixed
+
+| Fault | Fix |
+|---|---|
+| F-016 and F-050 both numbered pack rows from 5001, so generation failed | F-016 starts at 7001 |
+| With F-016's meeting links, one assistant question cited more than 50 sources (the seed contract's limit) | The six-week question is asked without F-016's rows (`assistant-question-set.ts`). Its recorded answer therefore does not list the people F-016 added: for the F-019 and F-028 owner |
+| The answer key's overdue commitments went by the status word; F-050 has one past due and not marked | Overdue is now "due before now and not done" (`interaction-answer-key.ts`) |
+| F-051's screen list had no row for F-016's four addresses | Added to `design-screens.ts` and `scripts/list-routes.ts` |
+| Combined first load 175,222 bytes against 173,532 | The proving list page now loads on demand, like its two neighbours: 170,773 |
+
+### Tests changed and why
+
+- `timeline-person.spec.ts`, `timeline-organisation.spec.ts`: F-051's two-column layout.
+- `interaction-pack-items.test.ts`: F-016's rows are 7nnn; F-050's design rows and F-028's trap record are left out of
+  the FR-021 check; F-028's one planted marker is allowed against pack 2.7.0.
+- `timeline-merge.test.ts`: at least 3 overdue; the test note is placed by date.
+- Held-seed tests and version literals: 2.12.0.
+
+### Fail-first (Observed)
+
+- `interaction-hidden-links-log.test.ts` (4): failed before `withQuestionLogged` was added.
+- `PersonRecordPage.test.tsx`, "steps aside while the person is edited": failed before the button was hidden. The other
+  three "Log interaction" tests were written after the button (it came with the merge), so they never failed.
+
+### FR-005 on the new layout (ASSUMPTION, for G5)
+
+FR-005 says that under 768 CSS pixels the history sits below key details. F-051's header card (name, position,
+organisation, owner, roles) is above it at every width; the side "Key facts" card now comes after it. The spec is not
+edited.
+
+### Not built from design-system.md 12.1
+
+The "Selected interaction" panel, duration, the entry's footer chips and "Open source" button, the selected-entry tint
+and the "Record stewardship" card. No F-016 requirement or task asks for them.
+
+### How to read this change
+
+1. `apps/web/src/features/register/RecordHistory.tsx` and `LogInteractionButton.tsx`, then `PersonRecordPage.tsx`.
+2. `services/bff/src/access/access-logging-steps.ts` (`withQuestionLogged`) and
+   `services/bff/src/api/interaction-write-doors.ts` (`hiddenLinkProblem`): CR-F016-09 condition 2.
+3. `data/synthetic/assistant-question-set.ts`, `interaction-answer-key.ts`, `interaction-items.ts`.
+4. `apps/web/src/features/framework-proving/ProvingPage.tsx`.
+
+Plan documents updated in this round (re-approve at the code gate): `contracts/record-store-hidden-links.openapi.yaml`,
+`checklists/open-items.md`, and CR-F016-09 with ADR-F016-09.

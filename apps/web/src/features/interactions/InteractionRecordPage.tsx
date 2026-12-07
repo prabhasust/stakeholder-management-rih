@@ -10,11 +10,15 @@
 // - Edit is shown only when the door says the user may (`mayEdit`). There is no Delete: an interaction is archived or
 //   soft-deleted, never hard-deleted (FR-025); "Soft delete" and "Archive" are shown as the door's hints say (UI-04).
 // - A missing interaction and one the user may not open are the same page (FS-ACC-04).
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { MaskedValue } from "../../shared/components/MaskedValue";
 import { RoleChip } from "../../shared/components/RoleChip";
-import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../../shared/components/SecondaryButton";
+import { SensitivityBadge, type SensitivityLevel } from "../../shared/components/SensitivityBadge";
+import { PrimaryButton } from "../../shared/components/PrimaryButton";
+import { SecondaryButton, SECONDARY_BUTTON_CLASS } from "../../shared/components/SecondaryButton";
+import "../../shared/theme-components/theme-components.css";
+import "./interactions.css";
 import { formatDate, formatTime } from "../../shared/format/date-time";
 import { useFollowUpPlaces } from "../../shared/timeline/timeline-place";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
@@ -54,7 +58,7 @@ function TextBox({ view, name, label }: { view: InteractionView; name: FieldName
   else if (text === null || text === "") content = <span>{FORM_WORDS.noText}</span>;
   else content = <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{text}</p>;
   return (
-    <section data-testid={`field-${name}`}>
+    <section data-testid={`field-${name}`} className="theme-card interaction-card">
       <h3>{label}</h3>
       {content}
     </section>
@@ -70,12 +74,12 @@ function everyoneOn(view: InteractionView) {
 
 function People({ view }: { view: InteractionView }) {
   return (
-    <section>
+    <section className="theme-card interaction-card">
       <h3>People</h3>
       {everyoneOn(view).length === 0 && <p>{FORM_WORDS.noText}</p>}
-      <ul data-testid="interaction-people" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      <ul data-testid="interaction-people" className="interaction-list">
         {everyoneOn(view).map((person) => (
-          <li key={person.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-1)", marginBottom: "var(--space-1)" }}>
+          <li key={person.id} className="interaction-row">
             <strong>{person.displayName}</strong>
             {person.organisationName !== null && <span>{person.organisationName}</span>}
             {person.roles.map((role) => role !== null && <RoleChip key={role.id} roleName={withRetired(role)} />)}
@@ -118,7 +122,7 @@ function ConfirmDraft({ view, reload }: { view: InteractionView; reload: () => v
   return (
     // `contents` puts the button straight into the action bar; the words take a whole line under the buttons.
     <div data-testid="confirm-draft" style={{ display: "contents" }}>
-      <button type="button" disabled={state.status === "confirming"} onClick={() => void confirm()}>Confirm</button>
+      <PrimaryButton label="Confirm" disabled={state.status === "confirming"} onClick={() => void confirm()} />
       <div style={UNDER_THE_BUTTONS}>
         <p style={{ margin: 0 }}>{FORM_WORDS.confirmRule}</p>
         {state.status === "refused" && <div role="alert">{state.lines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}</div>}
@@ -164,8 +168,8 @@ function FollowUpPlaces({ view }: { view: InteractionView }) {
 /** The two facts under the header's name. The type is the header's type word, so it is not repeated here. */
 const HEADER_FACTS = [{ field: "when", label: "Date and time" }, { field: "owner", label: "Owner" }] as const;
 
-/** The interaction in the shape F-013's record header reads. */
-function headerRecordOf(view: InteractionView): RecordView {
+/** The interaction in the shape F-013's record header reads. Its read gives no trust facts, so the header shows no strip. */
+function headerRecordOf(view: InteractionView): Omit<RecordView, "trust"> {
   return {
     id: view.id, table: "interaction", version: view.version, displayName: view.subject, state: "active",
     sensitivity: view.sensitivity, maskedFields: [], allowedActions: view.allowedActions,
@@ -173,17 +177,13 @@ function headerRecordOf(view: InteractionView): RecordView {
   };
 }
 
-/** Edit stays a link (it opens a page), drawn as the secondary action it is. */
-const EDIT_LINK_STYLE: CSSProperties = {
-  ...SECONDARY_BUTTON_STYLE, padding: "var(--space-1) var(--space-2)", borderRadius: "var(--radius-card)", textDecoration: "none",
-};
-
 /** Every action of the page in one bar (UI-01). Confirm is the one primary button; there is no Delete. */
 function InteractionActions({ view, reload }: { view: InteractionView; reload: () => void }) {
   return (
-    <div data-testid="record-actions" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-1)", marginTop: "var(--space-2)" }}>
+    <div data-testid="record-actions" className="interaction-row">
       {view.interactionActions.mayConfirm && <ConfirmDraft view={view} reload={reload} />}
-      {view.interactionActions.mayEdit && <InAppLink path={`/interactions/${view.id}/edit`} style={EDIT_LINK_STYLE}>Edit</InAppLink>}
+      {/* Edit opens a page, so it stays a link, drawn as the secondary action it is. */}
+      {view.interactionActions.mayEdit && <InAppLink path={`/interactions/${view.id}/edit`} className={SECONDARY_BUTTON_CLASS}>Edit</InAppLink>}
       <FollowUpPlaces view={view} />
       <RemoveInteraction view={view} reload={reload} />
     </div>
@@ -192,19 +192,22 @@ function InteractionActions({ view, reload }: { view: InteractionView; reload: (
 
 function InteractionFacts({ view, reload }: { view: InteractionView; reload: () => void }) {
   return (
-    <article data-testid="record-page" data-record-id={view.id}>
-      <RecordHeader record={headerRecordOf(view)} icon={INTERACTION_ICON} typeLabel={withRetired(view.type)} statusField="status" facts={HEADER_FACTS} />
+    <article data-testid="record-page" data-record-id={view.id} className="interaction-page">
+      <RecordHeader
+        record={headerRecordOf(view)} icon={INTERACTION_ICON} typeLabel={withRetired(view.type)} statusField="status" facts={HEADER_FACTS}
+        marks={view.sensitivity !== "general" && <span data-testid="sensitivity-badge"><SensitivityBadge level={view.sensitivity as SensitivityLevel} /></span>}
+      />
       <InteractionActions view={view} reload={reload} />
       <People view={view} />
       {view.topics.length > 0 && (
-        <section>
+        <section className="theme-card interaction-card">
           <h3>Topics</h3>
           <ul>{view.topics.map((topic) => topic !== null && <li key={topic.id}>{withRetired(topic)}</li>)}</ul>
         </section>
       )}
       {FIELD_LABELS.map(({ name, label }) => <TextBox key={name} view={view} name={name} label={label} />)}
       {view.source !== null && (
-        <section>
+        <section className="theme-card interaction-card">
           <h3>Source</h3>
           <p>{SOURCE_KIND_WORDS[view.source.sourceType]}</p>
           <SourcePanel interactionId={view.id} sourceType={view.source.sourceType} />

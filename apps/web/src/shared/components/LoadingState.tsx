@@ -1,11 +1,8 @@
-// The loading state every building block shows while it waits for the backend (F-013 FR-014): "Loading…" in a status
-// region marked busy, so a screen reader is told the content is on its way.
+// The loading state every building block shows while it waits for the backend (F-013 FR-014). Since F-050 it is a skeleton:
+// the old name is kept so no merged screen changes. It is marked busy and says "Loading…" in a status region.
+import { Skeleton } from "./Skeleton";
 
-/** "Loading…", marked busy for assistive technology. */
+/** "Loading…", marked busy for assistive technology, drawn as a quiet list placeholder. */
 export function LoadingState() {
-  return (
-    <div role="status" aria-busy="true">
-      <p>Loading…</p>
-    </div>
-  );
+  return <Skeleton shape="list" rows={3} />;
 }

@@ -65,7 +65,7 @@ The approved change is `specs/016-interaction-history/architecture/CR-F016-01-re
 
 Contract overlay: `specs/016-interaction-history/contracts/record-store-hidden-links.openapi.yaml`.
 
-- `hasHiddenLinks(context, id)` (`InteractionStorePort`): `GET srih_interactions({id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`, as the signed-in user. Gives `{hidden}`: no name and no count. Retries as every read. Outside simulated mode: `unavailable`, no call, so a confirm and a date change are refused there until the architect and security lead decide CR-F016-09 (OI-F016-21).
+- `hasHiddenLinks(context, id)` (`InteractionStorePort`): `GET srih_interactions({id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`, as the signed-in user. Gives `{hidden}`: no name and no count. Retries as every read. Outside simulated mode: `unavailable`, no call, so a confirm and a date change are refused there. CR-F016-09 is accepted with conditions (DEC-F016-CR09); the security lead's review of the Dataverse rule and a person's sandbox test are open. The hub writes one access-log entry for each question.
 - `listRecords` option `expandTopics`, interactions only: `$expand=srih_interaction_topic($select=...)`; each row then holds `topics`, so no call is made for each interaction.
 - `listRecords` option `textSkips`: fields the keyword search leaves out because the hub's own setting hides them from the caller. F-006's read step sets it. The store cannot know this setting.
 - `createRecord(context, table, fields, callerId?)`: the caller may choose the new row's id, so that a repeated send cannot create a second record.

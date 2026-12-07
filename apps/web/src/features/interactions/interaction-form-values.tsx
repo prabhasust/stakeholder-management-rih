@@ -1,7 +1,8 @@
 // What the interaction form holds, and how it maps to and from the doors (F-016 UI-02; FR-013 to FR-017, FR-019).
 // Plain data and plain functions: no React here.
 import { canberraBoxValueOf, instantOfCanberraBoxValue } from "../../shared/format/date-time";
-import { SENSITIVITY_CHOICES, TEAM_CHOICES, type Choice } from "../register/register-form-parts";
+import type { Choice } from "../../shared/theme-components/form-fields";
+import { SENSITIVITY_CHOICES, TEAM_CHOICES } from "../register/register-form-parts";
 import type { InteractionChange, InteractionCreate, InteractionTypeList, InteractionView } from "./interaction-client";
 // A `.tsx` file although it draws nothing: the row, source and topic types it uses are declared beside their screens.
 import type { PersonRow } from "./PeopleGrid";

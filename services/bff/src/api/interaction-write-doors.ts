@@ -20,7 +20,7 @@ import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import { decideAction, refusal, type UserAccess } from "../../../../packages/access-model";
 import { decideInteractionEdit } from "../access/access-changes";
-import { withChangeLogged } from "../access/access-logging-steps";
+import { withChangeLogged, withQuestionLogged } from "../access/access-logging-steps";
 import { factsOf, hiddenFieldsOf, storeTableOf } from "../access/record-facts";
 import { idFromKey, noteSent, wasSent, type Send } from "./interaction-retries";
 import { createFailureResult } from "../../../../connectors/shared/result";
@@ -66,11 +66,16 @@ function writesHiddenText(user: UserAccess, texts: InteractionInput["texts"]): b
 
 /**
  * The refusal of a confirm or a date change when the interaction has a link the user may not read: the hub could not
- * count that person or move their link (FR-019, FR-021). It names and counts nobody.
+ * count that person or move their link (FR-019, FR-021). It names and counts nobody. Each question is written to the
+ * access log (CR-F016-09 condition 2).
  */
-async function hiddenLinkProblem(reader: RegisterReader, id: string): Promise<RegisterDoorOutcome | undefined> {
-  const asked = await reader.request.store.hasHiddenLinks?.(id);
-  if (asked === undefined) return unavailable;
+export async function hiddenLinkProblem(reader: RegisterReader, id: string): Promise<RegisterDoorOutcome | undefined> {
+  const { store } = reader.request;
+  if (store.hasHiddenLinks === undefined) return unavailable;
+  const asked = await withQuestionLogged(reader.request, {
+    operation: "hasHiddenLinks", check: "hidden_links", storeTable: storeTableOf("interaction"), id,
+    ask: () => store.hasHiddenLinks!(id),
+  });
   if (asked.status === "failure") return problemOfWrite(reader, asked);
   return asked.value.hidden ? refusedPeopleWith(HIDDEN_PEOPLE) : undefined;
 }

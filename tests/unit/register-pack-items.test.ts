@@ -5,8 +5,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { FILTER_013 } from "../../data/synthetic/assistant-question-set";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
-import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { omitUnapprovedPhone } from "../../data/synthetic/phone-safety";
@@ -14,6 +14,7 @@ import {
   castPlan, hubUsers, identitySeed, maySee, organisationReference, organisationTree, packVersion, PATHS, readJsonIfThere,
   recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf,
 } from "../support/register-pack";
+import { PACK_VERSION } from "../helpers/pack-version";
 
 /** The FR-030 cases, by item, as the spec lists them. The plan must name each one, and the seed must hold it. */
 const REQUIRED_CASES: Record<number, readonly string[]> = {
@@ -131,12 +132,11 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   },
 };
 
-describe("TS-37 the pack holds every FR-030 case (FR-030)", () => {
-  it("fr_032 the pack is version 2.8.0 (F-016, DEC-F016-06) and every seed records it", () => {
-    expect(packVersion()).toBe("2.8.0");
-    expect(recordsSeed().packVersion).toBe("2.8.0");
-    // The identity seed is held at its reviewed version (data/synthetic/held-seeds.ts).
-    expect(identitySeed().packVersion).toBe(HELD_AT_REVIEWED_VERSION["sys-001"]);
+describe("TS-37 the current pack holds every FR-030 case (FR-030)", () => {
+  it("fr_032 the pack is at the current version and every seed records it", () => {
+    expect(packVersion()).toBe(PACK_VERSION);
+    expect(recordsSeed().packVersion).toBe(PACK_VERSION);
+    expect(identitySeed().packVersion).toBe(PACK_VERSION);
   });
 
   it("fr_030 the register plan names every case of items 1 to 11", () => {
@@ -190,7 +190,9 @@ describe("TS-37 the register's people and organisations come from the reference 
     const cases = itemIdsOf(recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_source === "case" && record.mockSeedForm.srih_persontype === "external"));
     expect(itemIdsOf(external)).toEqual(new Set(f014Ids));
     const everyExternal = itemIdsOf(recordsOf("contacts").filter((record) => record.mockSeedForm.srih_persontype !== "internal"));
-    expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases]));
+    // F-050 (FR-050) adds a fourth named set: the name cases and the unverified person of the design-system pack.
+    const f050Ids = Array.from({ length: 5 }, (_, index) => `PACK-PER-${5001 + index}`);
+    expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases, ...f050Ids]));
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: Array<{ personId: string; personKind: string; inventedName: string }> };
     const clientStaffNames = new Set(pack.syntheticPersons.filter((person) => person.personKind === "evoenergy").map((person) => person.inventedName));
     for (const record of recordsOf("contacts")) expect(clientStaffNames.has(String(record.mockSeedForm.fullname)), record.itemId).toBe(false);
@@ -213,7 +215,17 @@ describe("TS-37 the register's people and organisations come from the reference 
     const earlier = JSON.parse(execFileSync("git", ["show", `${PACK_2_5_0_COMMIT}:${PATHS.recordsSeed}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as ReturnType<typeof recordsSeed>;
     expect(earlier.packVersion).toBe("2.5.0");
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record.mockSeedForm]));
-    const changed = earlier.records.filter((record) => JSON.stringify(now.get(record.itemId)) !== JSON.stringify(record.mockSeedForm)).map((record) => record.itemId);
+    // One earlier record is changed on purpose, and only in one field: F-019 plants FILTER-013's opinion marker in the
+    // hidden notes of one confirmed Network General interaction (CR-F019-03). Every other field of it, and every other
+    // record, is as it was in 2.5.0.
+    const withF019Marker = (form: Record<string, unknown>) => ({ ...form, [FILTER_013.field]: `${String(form[FILTER_013.field] ?? "")} ${FILTER_013.marker}`.trim() });
+    const changed = earlier.records
+      .filter((record) => {
+        const unchanged = JSON.stringify(now.get(record.itemId)) === JSON.stringify(record.mockSeedForm);
+        const markerOnly = JSON.stringify(now.get(record.itemId)) === JSON.stringify(withF019Marker(record.mockSeedForm));
+        return !unchanged && !markerOnly;
+      })
+      .map((record) => record.itemId);
     expect(changed).toEqual([]);
   });
 

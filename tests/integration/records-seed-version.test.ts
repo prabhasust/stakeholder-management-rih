@@ -8,7 +8,6 @@ import { describe, expect, it } from "vitest";
 import { createRecordStoreMock } from "../../mocks/record-store/server";
 import { MockRunManager } from "../../mocks/shared/run-manager";
 import { loadMockSeed, rebaseSeedDate } from "../../mocks/shared/seed-loader";
-import { expectedSeedVersion } from "../helpers/pack-config";
 import { configuredPackVersion, loadRecordsSeed } from "../support/records-fixtures";
 
 describe("T-SEED-03 the records mock refuses a seed of another pack version", () => {
@@ -33,7 +32,7 @@ describe("T-SEED-04 all 24 seeds name the new version and every mock starts from
   it("names the configured pack version in every seed", () => {
     expect(packVersion).toBe(configuredPackVersion());
     for (const name of seedNames) {
-      expect((JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")) as { packVersion: string }).packVersion, name).toBe(expectedSeedVersion(name));
+      expect((JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")) as { packVersion: string }).packVersion, name).toBe(packVersion);
     }
   });
 

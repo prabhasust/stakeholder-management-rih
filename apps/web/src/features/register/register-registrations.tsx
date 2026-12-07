@@ -10,11 +10,10 @@ import { registerQuickCreate } from "../../shared/records/quick-create-registry"
 import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
 import { navigate } from "../../shared/shell/routing";
 import { NEW_ORGANISATION_PATH, NEW_PERSON_PATH, registerPageOf } from "./register-paths";
-import { StakeholderListPage } from "./StakeholderListPage";
 
-// The two create forms and the two record pages are loaded when someone opens one, so the first load of the app stays
-// inside F-010's budget (`tests/performance/bundle-size.test.ts`). The person page joined them with F-016, whose
-// registrations used the rest of the budget. The list stays in the first load.
+// Every register page (the list with its detail panel, the record pages and the two create forms) is loaded when someone
+// opens one, so the first load of the app stays inside F-010's budget (`tests/performance/bundle-size.test.ts`).
+const StakeholderListPage = lazy(() => import("./StakeholderListPage").then((module) => ({ default: module.StakeholderListPage })));
 const PersonRecordPage = lazy(() => import("./PersonRecordPage").then((module) => ({ default: module.PersonRecordPage })));
 const OrganisationRecordPage = lazy(() => import("./OrganisationRecordPage").then((module) => ({ default: module.OrganisationRecordPage })));
 const PersonForm = lazy(() => import("./PersonForm").then((module) => ({ default: module.PersonForm })));
@@ -29,8 +28,8 @@ function registerPage(path: string): FeaturePageView {
   if (page.page === "new-person") return { title: "New person", content: <Suspense fallback={<LoadingState />}><PersonForm key="new-person" /></Suspense> };
   if (page.page === "new-organisation") return { title: "New organisation", content: <Suspense fallback={<LoadingState />}><OrganisationForm key="new-organisation" /></Suspense> };
   return page.kind === "organisation"
-    ? { title: "Organisations", content: <StakeholderListPage key="organisations" kind="organisation" /> }
-    : { title: "Stakeholders", content: <StakeholderListPage key="stakeholders" /> };
+    ? { title: "Organisations", content: <Suspense fallback={<LoadingState />}><StakeholderListPage key="organisations" kind="organisation" /></Suspense> }
+    : { title: "Stakeholders", content: <Suspense fallback={<LoadingState />}><StakeholderListPage key="stakeholders" /></Suspense> };
 }
 
 // The shell registers once before its first route decision and again from an effect (Shell.tsx). A page registration

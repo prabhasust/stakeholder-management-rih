@@ -1,0 +1,35 @@
+# PROPOSED, not installed (F-050 T038). A code owner copies this to .github/workflows/ after reading
+# pipeline/proposed/f050-design-system-checks.md. The build agent may not write under .github/.
+name: f050-design-system-checks
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/design-tokens/**"
+      - "packages/navigation-catalogue/**"
+      - "scripts/check-token-use.ts"
+      - "tests/e2e/**"
+      - "tests/performance/**"
+      - "data/synthetic/generated/style-guide-sample.json"
+      - "package.json"
+
+jobs:
+  design-system-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Contrast of every text and meaning colour pair, for the package sets and the second brand (SC-001).
+      - run: npm run tokens:contrast
+      # Includes the token-use check: no colour, size or time written outside a token (SC-002).
+      - run: npm run lint
+      # Page-load budget of every themed screen and the style guide, on the started system (NFR-PERF-02).
+      - run: npm run test:perf:themed
+      # The style guide is refused in live mode, with no request for its code (TS-15).
+      - run: npm run test:e2e:mode-live

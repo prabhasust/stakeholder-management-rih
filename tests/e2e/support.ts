@@ -16,6 +16,8 @@ export const secondHubUserName = secondEngager.displayName;
 export const noHubGroupUser = seededNoHubGroupUser().userPrincipalName;
 export const identityOrigin = "https://127.0.0.1:3101";
 export const webOrigin = "https://127.0.0.1:5173";
+/** F-051 FR-039: Home's page title is a greeting that depends on the time of day. */
+export const HOME_GREETING = /^Good (morning|afternoon|evening)/;
 
 /** Records the origin of every request the page makes (FR-002: only the web app and the trusted issuer). */
 export function recordRequestOrigins(page: Page): Set<string> {

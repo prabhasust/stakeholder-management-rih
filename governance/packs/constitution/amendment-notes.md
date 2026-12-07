@@ -1,4 +1,4 @@
-# Constitution Amendment Notes: F-017 Replanning (Outlook mail and calendar connectors)
+# Constitution Amendment Notes: F-028 Replanning (Ask in plain English and Copilot assistant)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.4.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
@@ -12,38 +12,48 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed
 
-- `tasks.md`: **no `## Phase N: Convergence` section** (Observed: grep of `^## `; phases 1 to 10
-  are Setup, Foundational, seven user stories and Polish).
-- `review/convergence-feedback-1.md`: a G10 decision to finish T016, T039 and T040 (pack version,
-  final checks, traceability carry-overs). No missed requirement was added as new work.
-- `review/midbuild-decisions.md` (decisions 1 to 4), `review/replanning-items.md` (asks 1 to 7 for
-  F-018, F-004, F-032, F-036, F-043), `implementation-notes.md`, and `reviews/pr-review.md`
-  (latest pass: 0 blocking).
+- `tasks.md`: **one Convergence phase**, Phase 12 (T037 to T042; Observed by reading the file).
+  T037: first-load bundle 184 bytes over F-010's budget. T038: `start-command` `fr_001`/`fr_002`
+  failing on a held port. T039: NFR-030 and NFR-034 without a task tag (traceability script).
+  T040: `npm run probe` record and assistant doors `not-tested`. T041: mutation checks for the
+  pane tests written after their code. T042: the pack-version step deferred to the rebase.
+- `implementation-notes.md` (first failing runs, deviations, regression-guard and mutation tables,
+  and its record of PR feedback 1 and 2), and `analysis.md` "Constitution alignment" and findings
+  (no MUST violated; M1 foresaw the P10 risk). The `review/` and `reviews/` files are hashed below
+  but were read only through the implementation notes' account of them (**Inferred**).
 
-## Lessons looked at and not amended
+## Why the convergence tasks were needed, and lessons looked at
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| Seed pack version collided with other open features (F-014, F-019 also at 2.5.0); two version tests failed on the branch until the coordinator assigned 2.7.0 at the code gate, and the bump forced new human seed reviews (GEN-013, GEN-009-R3) | Mid-build 2; convergence feedback 1; notes "T016 decided", "Code gate decision 1"; PR review "Conditions" | Merge order already decides the version (rule D4, cited by DEC-F017-14), and the builder correctly stopped (G01) instead of changing F-006 and F-009 pins outside a CR. This is the **second feature running** (F-014, F-017) where pack bumps cost re-reviews, so it is a process cost, not a rule gap. **PROPOSAL** for the roadmap and synthetic-data owner: assign the pack version at merge by one coordinator step, and let a version-only seed change reuse the earlier review |
-| Edits to other features' files | Notes line 249 to 250; CR-F017-05 | The rule worked: the builder stopped instead of raising another feature's schema pins, and the pins changed only under CR-F017-05, re-approved at G5. P3 1.4.0 and Article 8 held. The CI check proposed after F-013 and F-014 is still open for a person |
-| Test-first evidence for T014 (T-MODE-02) and T020 (scan) had to be re-shown by mutation runs | Mid-build 3h; notes item 3h | P10 1.1.1 already requires a failing-first run and reporting a gap; the coordinator held the builder to it. One rule, working as written |
-| Health in down mode (breaker open counts as `unavailable`) | Mid-build 1 | A feature-level contract decision on F-017's own port, recorded in `outlook-ports.md`. Not a project-wide rule |
-| Long files over RD-04's 300-line target | PR review "Worth fixing" | A readability-standard matter (`governance/standards/`), accepted with reasons at code gate decision 1. Not a principle |
-| G5 pack went stale against the branch; full-run counts thin | PR review "Worth fixing" | A6 rules 2 and 3 already require Observed evidence and `not run`. Review caught it as the process intends |
+| Tests written after their code: the pane (T014 to T019) was built before its component and browser tests, and T020, T022, T027, T029 are regression guards | Notes "Deviations", "Regression guards and mutations"; T041; analysis M1 | P10 1.1.1 already says a test written after its code is a reported P10 gap. It was reported, analysis M1 predicted it, and T041 showed by mutation that each test can fail; one real gap (`aria-expanded`) was found and closed test-first. This recurs across features (F-004 to F-019), and the W1, F-014 and F-019 replannings concluded the missing piece is a **control**, not wording. **PROPOSAL (repeated):** a person adds an E06 reject rule or a commit-order check, and the tasks template stops calling tests "optional" |
+| First-load bundle over F-010's 173,532-byte budget; F-050 was over the same budget at the same time | T037; notes "Pr feedback 1" | The budget was **not** raised; the pane moved to lazy chunks (36 bytes margin). The rule held. A shared performance budget is NFR and plan material (NFR-PERF-05, F-010's notes), not a principle. **PROPOSAL** for the tech lead and F-010's code owner: give each later feature that adds to the shell a stated share of the budget at plan time, since 36 bytes is left |
+| Unit tests passed while the browser failed ("Illegal invocation" on `fetch` with another `this`; 23 browser tests) and an import cycle the lint did not catch | Notes "Pr feedback 1" | Caught by the started-system browser run and the dependency-cruiser boundary tests, which is what P10 1.4.0 "served when started" asks for. A unit test now plants the fault. One instance; the rule worked |
+| `start-command` and e2e runs blocked by ports held by another worktree's run (F-050) | T038; notes "Verify failure", T036 | Environment of parallel runs, not a rule gap (same as F-050's notes). Passed 5 of 5 on a quiet machine |
+| Probe doors `not-tested` until run against a started system | T040 | Covered by P10 1.4.0 (record doors run by the access probe). Closed with `result=pass` |
+| Trace ids NFR-030, NFR-034 in `traceability.md` without a task | T039; analysis M5 | Traceability script caught it, as designed. One instance |
+| Pack-version collision: built on 2.8.0, planned 2.9.0, took 2.10.0 at rebase; new seed reviews GEN-016 and GEN-009-R6 needed before any started-system test could pass | T042; notes "Pr feedback 2" | **Fifth feature running** (F-014, F-017, F-019, F-050, F-028). Merge order decides the version (rule D4, DEC-F017-14); a process cost, not a product principle. **PROPOSAL (repeated):** one coordinator step assigns the pack version at merge, and a version-only seed change reuses its earlier review |
+| Edits outside F-028's folder (F-010 shell and `shell-frame.spec.ts`, F-019 contracts, port, reader and mock, F-006 and F-043 ring-fence lists, F-006/F-009/F-050 contract consts) | Notes "Plan documents updated", CR-F028-01 to 07 | Covered by P3 1.4.0 and Article 8 rule 2; each was under a CR and listed for its code owner at G5. **Sixth feature running.** **PROPOSAL (repeated from F-013 onward):** a CI or E06 check fails a change to a file outside the feature's paths unless a CR or G5 row names it |
 
 ## Decisions every later feature must follow
 
-F-017 adds shared pieces: the CON-02 and CON-03 ports (`contracts/outlook-ports.md`), the
-dedicated Outlook mocks (ADR-F017-02), the stateless calendar connector with caller-held state
-(ADR-F017-03), and owners drawn from seeded hub users (ADR-F017-04). P3 1.4.0 already requires
-later plans (F-018 first) to reuse them and name them in their Constitution Check. P10's "served
-when started" rule already applies to the new mocks. They are feature artifacts, not principles,
-so no constitution text is needed.
+F-028 adds the `declined` assistant outcome (one value end to end, body `outcome` and `requestId`
+only, counted as nothing given by the probe), the Ask pane that keeps nothing (NFR-ARC-01), the
+suggested-questions route, the assistant configuration file (`assistant/`, read by no code) and the
+`ask-pane` ring-fence surface. P3 1.4.0 already makes later plans reuse these and name them in their
+Constitution Check; P7 (fail closed), P8 and the existing AI and ring-fence rules already cover the
+behaviour. They are feature contracts, not constitution text. The proposed
+`no-read-of-assistant-configuration` dependency rule is a control for a person to add to the
+human-owned `.dependency-cruiser.cjs`.
 
 ## Outcome
 
 - No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
-  is left as it is, as in the no-change F-007, F-009, F-010, F-013 and F-014 replannings.
+  is left as it is, as in the no-change F-007, F-009, F-010, F-013, F-014, F-017, F-019 and F-050
+  replannings.
+- For the product owner (analysis M3, G3 condition 2): confirm F-036 as the carrier of the
+  seven-year rule for AI query entries (DEC-F028-07). FR-012's link-opens part is carried to F-024
+  (DEC-F028-06). OI-02 (security lead, DEC-F019-05) is still open.
 - Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
   checkout", but it is there (a patch-level fix, for a person). The tasks template still says tests
   are "optional".
@@ -55,11 +65,14 @@ so no constitution text is needed.
 | `.specify/memory/constitution.md` | 1.4.0 (current) | `973481983343` |
 | `governance/packs/constitution/constitution.draft.md` | 1.4.0 (unchanged) | `973481983343` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/017-outlook-mail-and-calendar/plan.md` | As merged (`061b532`) | `ef189b1e3dd4` |
-| `specs/017-outlook-mail-and-calendar/tasks.md` | As merged | `67715f0d6509` |
-| `specs/017-outlook-mail-and-calendar/analysis.md` | As merged | `a73773ea3bf1` |
-| `specs/017-outlook-mail-and-calendar/implementation-notes.md` | As merged | `ca8d6eefcc30` |
-| `specs/017-outlook-mail-and-calendar/review/convergence-feedback-1.md` | As merged | `808d62318865` |
-| `specs/017-outlook-mail-and-calendar/review/midbuild-decisions.md` | As merged | `a1a316dbddb5` |
-| `specs/017-outlook-mail-and-calendar/review/replanning-items.md` | As merged | `0f16805def59` |
-| `specs/017-outlook-mail-and-calendar/reviews/pr-review.md` | Latest pass, as merged | `2ea5efff24c5` |
+| `specs/028-ask-in-plain-english/spec.md` | As merged (`187b121`) | `bd225cda44ea` |
+| `specs/028-ask-in-plain-english/plan.md` | As merged | `4837be19cbd0` |
+| `specs/028-ask-in-plain-english/tasks.md` | As merged | `df9e98f5f9e8` |
+| `specs/028-ask-in-plain-english/analysis.md` | As merged | `15995aa6560b` |
+| `specs/028-ask-in-plain-english/implementation-notes.md` | As merged | `63547ad38559` |
+| `specs/028-ask-in-plain-english/review/pr-feedback-1.md` | As merged | `092f28469f64` |
+| `specs/028-ask-in-plain-english/review/pr-feedback-2.md` | As merged | `c84b25dacf1b` |
+| `specs/028-ask-in-plain-english/review/tasks-feedback-1.md` | As merged | `fbec72f207a7` |
+| `specs/028-ask-in-plain-english/review/tasks-feedback-2.md` | As merged | `1d65c7a88f3a` |
+| `specs/028-ask-in-plain-english/reviews/pr-review.md` | As merged | `20c41dd0b161` |
+| `governance/packs/constitution/amendment-notes.md` (F-050 replanning, `3b34a47`) | As committed | see git `3b34a47` |

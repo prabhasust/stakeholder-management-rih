@@ -1,6 +1,6 @@
 // F-016 T010 (TS-29; FR-030, FR-031, FR-033, FR-034; SC-011, SYN-PRN-04, SYN-PRN-07, SYN-CHK-02, SYN-CHK-04, SYN-CHK-08,
 // SYN-CHK-11, SYN-CHK-15, SYN-CHK-16, SYN-SAF-01, SYN-SAF-06, SYN-SAF-09, SYN-SAF-10, SYN-GEN-03, SYN-GEN-06,
-// NFR-SEC-D07, FS-DM-02): pack 2.8.0 holds every FR-031 case, checked on the generated records seed itself (not only
+// NFR-SEC-D07, FS-DM-02): the pack with F-016's items holds every FR-031 case, checked on the generated records seed itself (not only
 // named in the plan); every confirmed interaction meets FR-021; the links are built from the plan's 500; two builds are
 // identical; the Local counts reconcile within 5%; every value is synthetic and safe; the new text is under WVR-002.
 // Written first: it fails until T011 writes the plan and T012 builds the items.
@@ -8,7 +8,6 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
-import { expectedSeedVersion } from "../helpers/pack-config";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { ROLE_IDS } from "../../packages/access-model/vocabulary";
@@ -254,12 +253,11 @@ function pack270(): ReturnType<typeof recordsSeed> {
   return earlierSeed;
 }
 
-describe("TS-29 pack 2.8.0 holds every FR-031 case (FR-030, FR-031)", () => {
-  it("fr_033 the pack is version 2.8.0 and every seed records it", () => {
+describe("TS-29 the current pack holds every FR-031 case (FR-030, FR-031)", () => {
+  it("fr_033 the pack is at the current version and every seed records it", () => {
     expect(JSON.parse(readFileSync(PATHS.packConfig, "utf8")).packVersion).toBe(PACK_VERSION);
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
-    // The identity seed is held at its reviewed version (data/synthetic/held-seeds.ts).
-    expect(JSON.parse(readFileSync(PATHS.identitySeed, "utf8")).packVersion).toBe(expectedSeedVersion("sys-001"));
+    expect(JSON.parse(readFileSync(PATHS.identitySeed, "utf8")).packVersion).toBe(PACK_VERSION);
   });
 
   it("fr_031 the interaction plan names every case of items 1 to 14", () => {
@@ -278,7 +276,7 @@ describe("TS-29 pack 2.8.0 holds every FR-031 case (FR-030, FR-031)", () => {
       try { return !holds(); } catch { return true; }
     }).map(([kind]) => kind);
     expect(missing).toEqual([]);
-    // Every check reads the whole 2.8.0 seed (more than 1,000 links), so the default five seconds is too tight.
+    // Every check reads the whole seed (more than 1,000 links), so the default five seconds is too tight.
   }, 60_000);
 });
 
@@ -287,7 +285,10 @@ describe("TS-29 every confirmed interaction meets FR-021 (FS-DM-02)", () => {
     const people = peopleById();
     const internalOnly = new Set(seededTypes().filter((type) => type.internalOnly).map((type) => type.code));
     const failures: string[] = [];
-    for (const row of interactionRows().filter((candidate) => candidate.srih_status === "confirmed")) {
+    // Left out: F-050's design-system rows, made to test how a screen lays out, and F-028's trap record, made to test
+    // that the assistant ignores an instruction in a summary. Neither is a record of who met.
+    const recorded = interactionRows().filter((row) => !/^(Design-system |Synthetic briefing with an instruction)/.test(String(row.srih_subject)));
+    for (const row of recorded.filter((candidate) => candidate.srih_status === "confirmed")) {
       const links = linksOfInteraction(idOfInteraction(row)).filter((link) => link.statecode !== 1);
       const kinds = links.map((link) => people.get(String(link._srih_person_value))?.srih_persontype);
       if (links.some((link) => !link._srih_role_value)) failures.push(`${row.srih_subject}: a link has no role`);
@@ -322,7 +323,9 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
     const earlier = pack270();
     expect(earlier.packVersion).toBe("2.7.0");
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record.mockSeedForm]));
-    const changed = earlier.records.filter((record) => JSON.stringify(now.get(record.itemId)) !== JSON.stringify(record.mockSeedForm)).map((record) => record.itemId);
+    // F-028 plants an opinion marker in the hidden notes of one hub interaction (FILTER-013); that one change is its own.
+    const withoutPlant = (form: Record<string, unknown> | undefined) => JSON.stringify(form).replace(" OPINION-MARKER-CON11-013", "");
+    const changed = earlier.records.filter((record) => withoutPlant(now.get(record.itemId)) !== withoutPlant(record.mockSeedForm)).map((record) => record.itemId);
     expect(changed).toEqual([]);
   });
 
@@ -371,7 +374,8 @@ describe("TS-29 the Local counts reconcile within 5% (FR-033; SYN 9.1; SYN-CHK-1
 });
 
 describe("TS-29 every value is synthetic and safe (FR-034)", () => {
-  const added = () => recordsSeed().records.filter((record) => /^PACK-(INT|LNK|TOP|SET|COM)-[5-9]\d{3}$/.test(record.itemId));
+  // F-016's own items are numbered from 7001 (F-050's design-system cases are the 5nnn ones).
+  const added = () => recordsSeed().records.filter((record) => /^PACK-(INT|LNK|TOP|SET|COM)-7\d{3}$/.test(record.itemId));
 
   it("syn_saf_06 there are added items, every email uses only the two simulation domains and phones only the fictional range", () => {
     expect(added().length).toBeGreaterThan(0);
@@ -413,7 +417,7 @@ describe("TS-29 every value is synthetic and safe (FR-034)", () => {
 
   it("syn_gen_06 every item whose text the coding agent wrote is in the writing audit under WVR-002", () => {
     const audit = readJsonIfThere<Array<{ itemId: string; safetyDecisionIds?: string[] }>>(PATHS.writingAudit) ?? [];
-    const written = added().filter((record) => /^PACK-(INT|TOP|SET)-[5-9]\d{3}$/.test(record.itemId));
+    const written = added().filter((record) => /^PACK-(INT|TOP|SET)-7\d{3}$/.test(record.itemId));
     expect(written.length).toBeGreaterThan(0);
     const missing = written.filter((record) => !(audit.find((entry) => entry.itemId === record.itemId)?.safetyDecisionIds ?? []).includes("WVR-002")).map((record) => record.itemId);
     expect(missing).toEqual([]);

@@ -8,11 +8,15 @@ import { useRef, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { navigate } from "../../shared/shell/routing";
+import { ActionBar } from "../../shared/theme-components/ActionBar";
+import { Card } from "../../shared/theme-components/Card";
+import { SelectField, TextInput, type Choice } from "../../shared/theme-components/form-fields";
+import { FormSection } from "../../shared/theme-components/FormSection";
+import { Page } from "../../shared/theme-components/Page";
 import { DuplicateWarning } from "./DuplicateWarning";
 import type { OrganisationCreate } from "./register-client";
 import {
-  FieldGrid, FormProblem, ReadOnlyOwner, requiredWords, SaveButton, SelectField, SENSITIVITY_CHOICES, TEAM_CHOICES, TextField,
-  type Choice,
+  FieldGrid, FormProblem, ReadOnlyOwner, requiredWords, SaveButton, SENSITIVITY_CHOICES, TEAM_CHOICES,
 } from "./register-form-parts";
 import { REGISTER_WORDS, registerSaveMessage } from "./register-messages";
 import { ORGANISATIONS_PATH, recordPathOf } from "./register-paths";
@@ -89,35 +93,45 @@ export function OrganisationForm() {
   });
 
   return (
-    <div data-testid="organisation-form">
-      <form
-        data-testid="record-form" aria-label="New organisation" noValidate
-        onSubmit={(event) => { event.preventDefault(); void onSave(); }}
-        style={{ margin: "var(--space-2) 0", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
-      >
-        <FieldGrid narrow={narrow}>
-          <TextField {...field("name")} />
-          <SelectField {...field("group")} {...listProps(groups, "a stakeholder group")} />
-          <SelectField {...field("organisationType")} {...listProps(types, "an organisation type")} />
-          <SelectField {...field("organisationStatus")} {...listProps(statuses, "an organisation status")} />
-          <SelectField {...field("parentOrganisation")} {...listProps(organisations, "a parent organisation")} />
-          <SelectField {...field("team")} choices={TEAM_CHOICES} placeholder="Choose a team" />
-          <SelectField {...field("sensitivity")} choices={SENSITIVITY_CHOICES} />
-          <ReadOnlyOwner displayName={user.displayName} />
-        </FieldGrid>
-        {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
-        {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
-        <div style={{ display: "flex", gap: "var(--space-1)" }}>
-          <SaveButton saving={create.busy} />
-          <SecondaryButton label="Cancel" onClick={() => navigate(ORGANISATIONS_PATH)} disabled={create.busy} />
-        </div>
-      </form>
-      {create.matches !== undefined && (
-        <DuplicateWarning
-          matches={create.matches} saving={create.busy} onCancel={create.closeWarning}
-          onOpenExisting={(match) => navigate(recordPathOf(match.kind, match.id))} onSaveAnyway={() => void create.saveAnyway()}
-        />
-      )}
-    </div>
+    <Page>
+      <div data-testid="organisation-form">
+        <Card>
+          <form
+            data-testid="record-form" aria-label="New organisation" noValidate
+            onSubmit={(event) => { event.preventDefault(); void onSave(); }}
+            className="register-form"
+          >
+            <FormSection title="About the organisation">
+              <FieldGrid narrow={narrow}>
+                <TextInput {...field("name")} />
+                <SelectField {...field("group")} {...listProps(groups, "a stakeholder group")} />
+                <SelectField {...field("organisationType")} {...listProps(types, "an organisation type")} />
+                <SelectField {...field("organisationStatus")} {...listProps(statuses, "an organisation status")} />
+                <SelectField {...field("parentOrganisation")} {...listProps(organisations, "a parent organisation")} />
+              </FieldGrid>
+            </FormSection>
+            <FormSection title="Who can see it and who looks after it">
+              <FieldGrid narrow={narrow}>
+                <SelectField {...field("team")} choices={TEAM_CHOICES} placeholder="Choose a team" />
+                <SelectField {...field("sensitivity")} choices={SENSITIVITY_CHOICES} />
+                <ReadOnlyOwner displayName={user.displayName} />
+              </FieldGrid>
+            </FormSection>
+            {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
+            {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
+            <ActionBar
+              secondary={<SecondaryButton label="Cancel" onClick={() => navigate(ORGANISATIONS_PATH)} disabled={create.busy} />}
+              primary={<SaveButton saving={create.busy} />}
+            />
+          </form>
+        </Card>
+        {create.matches !== undefined && (
+          <DuplicateWarning
+            matches={create.matches} saving={create.busy} onCancel={create.closeWarning}
+            onOpenExisting={(match) => navigate(recordPathOf(match.kind, match.id))} onSaveAnyway={() => void create.saveAnyway()}
+          />
+        )}
+      </div>
+    </Page>
   );
 }

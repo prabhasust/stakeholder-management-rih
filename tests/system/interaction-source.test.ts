@@ -45,7 +45,7 @@ afterEach(() => {
 const sourceOf = async (hubUserId: string, interaction: string): Promise<DoorReply> =>
   callBackend(system, await system.tokenFor(hubUserId), "GET", `/api/v1/interactions/${interaction}/source`);
 const mailLog = () => system.outlook.mail.mock.requestLog(system.outlook.mail.runId);
-const documentsLog = () => system.documents.mock.requestLog(system.documents.runId);
+const documentsLog = () => system.documents.requestLog();
 const storedInteractionCount = () => system.records.readRows("srih_interactions").length;
 
 /** The user the key's first source case (the email's owner) is worked out for; they own what the cases below try to save. */
@@ -322,7 +322,7 @@ describe("TS-28 every source read in the fault modes not covered above", () => {
       const reply = await openSource(fresh, openedSourceCase("document"));
       expect(reply.status).toBe(200);
       expect(reply.body).toEqual({ outcome: "source_unavailable", sourceType: "document" });
-      expect(fresh.documents.mock.requestLog(fresh.documents.runId).length, "the store was asked").toBeGreaterThan(0);
+      expect(fresh.documents.requestLog().length, "the store was asked").toBeGreaterThan(0);
     });
   }, 120_000);
 

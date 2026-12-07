@@ -3,7 +3,7 @@
 // right is refused, and is told who can do it (M-18). An empty list says there is nothing to restore (M-19). When the
 // door says its list is not complete, the page says so and never "nothing to restore".
 // A restore is one user action: one Idempotency-Key for each row, which a retry of the same click reuses.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -14,17 +14,13 @@ import { RecordsProblem, type ProblemKind, type WriteAction } from "../../shared
 import type { Removal, RemovedInteraction } from "./interaction-client";
 import { interactionSaveMessage, REMOVAL_WORDS } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
+import "../../shared/theme-components/theme-components.css";
+import "./interactions.css";
 
 type ListState =
   | { status: "loading" }
   | { status: "ready"; items: RemovedInteraction[]; nextCursor?: string; isComplete: boolean }
   | { status: "failed"; kind: ProblemKind };
-
-/** One removed interaction: its subject on a line, then its facts with "Restore" at the end of the line. */
-const ROW_STYLE: CSSProperties = {
-  display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-1) var(--space-2)",
-  padding: "var(--space-2) 0", borderBottom: "1px solid var(--color-border, currentColor)",
-};
 
 /** @param removal which kind's list this is: soft-deleted (the S&E Lead's right) or archived (the Data Steward's) */
 export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
@@ -81,20 +77,20 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
     return <div>{title}<ErrorState message={problemMessage(state.kind, "read").lines.join(" ")} onTryAgain={() => setReads((count) => count + 1)} /></div>;
   }
   return (
-    <div>
+    <div className="theme-card">
       {title}
-      {restoreLines.length > 0 && <div role="alert">{restoreLines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}</div>}
+      {restoreLines.length > 0 && <div role="alert">{restoreLines.map((line) => <p key={line}>{line}</p>)}</div>}
       {!state.isComplete && <p>{REMOVAL_WORDS.notAllShown}</p>}
       {state.items.length === 0 ? (
         state.isComplete && <p data-testid="empty-state">{REMOVAL_WORDS.nothingToRestore}</p>
       ) : (
-        <ul data-testid="removed-interactions" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <ul data-testid="removed-interactions" className="interaction-list">
           {state.items.map((item) => (
-            <li key={item.id} style={ROW_STYLE}>
-              <strong style={{ flexBasis: "100%" }}>{item.subject}</strong>
+            <li key={item.id} className="interaction-removed-row">
+              <strong className="interaction-removed-title">{item.subject}</strong>
               <span>{formatDate(item.occurredAt)}</span>
               <span>{item.type.retired ? `${item.type.name} (retired)` : item.type.name}</span>
-              <span style={{ flexGrow: 1 }}>Removed on {formatDate(item.removedOn)}</span>
+              <span className="interaction-removed-when">Removed on {formatDate(item.removedOn)}</span>
               <SecondaryButton label={REMOVAL_WORDS.restore} onClick={() => void restore(item)} disabled={busyId === item.id} />
             </li>
           ))}

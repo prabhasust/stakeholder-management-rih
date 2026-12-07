@@ -10,17 +10,18 @@
 // The words are UI-07 (M-01 to M-04); the word "scope" is never shown (FR-028).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorState } from "../components/ErrorState";
-import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../components/SecondaryButton";
+import { SecondaryButton, SECONDARY_BUTTON_CLASS } from "../components/SecondaryButton";
 import { problemMessage, type ProblemKind } from "../records/problem-messages";
-import { allowedQuickCreates } from "../records/quick-create-registry";
 import type { MyAccessActions } from "../records/records-client";
 import { RecordsProblem } from "../records/records-client";
 import { EmptyState } from "../shell/EmptyState";
 import { TimelineEntryRow } from "./TimelineEntry";
 import { filterSummaryOf, TimelineFilters } from "./TimelineFilters";
 import type { FilterChoices, TimelineClient, TimelineEntryView, TimelineFilterValues, TimelineSubject } from "./timeline-client";
-import { LOG_ONE_ACTION_KEY, useTimelineQuickActions, type TimelineQuickAction } from "./timeline-place";
+import { LOG_ONE_ACTION_KEY } from "./timeline-place";
 import { useSessionTimelineClient } from "./timeline-session";
+import { useAllowedTimelineActions } from "./useAllowedTimelineActions";
+import "./timeline.css";
 
 const LOADING_MESSAGE = "Loading the history…"; // M-01
 const BUSY_MESSAGE = "The hub is busy right now and can't show this history. Try again in a minute."; // M-02
@@ -123,7 +124,8 @@ function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filt
 
 /**
  * "Show more" and "Try again" can go away when the page they asked for arrives, and the keyboard focus would then fall
- * to the top of the document. It goes to the last entry instead, or to the block when there is none (WCAG 2.4.3).
+ * to the top of the document. It goes to the last entry instead, or to the block when there is none. When the page
+ * fails again, it goes to the new "Try again" (WCAG 2.4.3).
  */
 function useFocusKeptAfterMore(state: PagesState) {
   const block = useRef<HTMLDivElement>(null);
@@ -131,10 +133,14 @@ function useFocusKeptAfterMore(state: PagesState) {
   useEffect(() => {
     // A new subject or filter starts again: what was asked for no longer arrives.
     if (state.firstPage !== "done") isWaiting.current = false;
-    if (!isWaiting.current || state.morePage !== "idle") return;
+    if (!isWaiting.current || state.morePage === "loading") return;
     isWaiting.current = false;
     // Focus is moved only when it was lost, never from something the user has gone to meanwhile.
     if (document.activeElement !== document.body) return;
+    if (state.morePage !== "idle") {
+      block.current?.querySelector<HTMLElement>("[data-testid='timeline-more-failed'] button")?.focus();
+      return;
+    }
     const entries = block.current?.querySelectorAll<HTMLElement>("[data-testid='timeline-entry']");
     const target = entries?.[entries.length - 1] ?? block.current;
     if (!target) return;
@@ -150,33 +156,12 @@ function useFocusKeptAfterMore(state: PagesState) {
  * keep their names.
  */
 function TimelineActions({ subject, getMyAccess, empty }: { subject: TimelineSubject; getMyAccess?: () => Promise<MyAccessActions>; empty: boolean }) {
-  const registered = useTimelineQuickActions();
-  const { recordType, recordId } = subject;
-  const [allowed, setAllowed] = useState<{ key: string; label: string; run: () => void }[]>([]);
-
-  useEffect(() => {
-    if (registered.length === 0 || getMyAccess === undefined) {
-      setAllowed([]);
-      return;
-    }
-    let current = true;
-    getMyAccess().then(
-      (access) => {
-        // Each action is given this timeline's subject when it runs, so "Log one" starts with this person on it.
-        const forThisSubject = (action: TimelineQuickAction) => ({ key: action.key, label: action.label, run: () => action.run({ recordType, recordId }) });
-        if (current) setAllowed(allowedQuickCreates(registered, access.actions).map(forThisSubject));
-      },
-      // The list only guides the user; with no answer nothing is offered.
-      () => { if (current) setAllowed([]); },
-    );
-    return () => { current = false; };
-  }, [registered, getMyAccess, recordType, recordId]);
-
+  const allowed = useAllowedTimelineActions(subject, getMyAccess);
   if (allowed.length === 0) return null;
   const logOne = empty ? allowed.find((action) => action.key === LOG_ONE_ACTION_KEY) : undefined;
   const named = allowed.filter((action) => action !== logOne);
   return (
-    <div data-testid="timeline-places" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
+    <div data-testid="timeline-places" className="timeline-row">
       {logOne && <SecondaryButton label="Log one" onClick={logOne.run} />}
       {named.map((action) => <SecondaryButton key={action.label} label={action.label} onClick={action.run} />)}
     </div>
@@ -191,7 +176,7 @@ function ShowMoreButton({ isLoading, onClick }: { isLoading: boolean; onClick: (
   return (
     <button
       type="button" aria-disabled={isLoading ? true : undefined} onClick={() => { if (!isLoading) onClick(); }}
-      style={isLoading ? { ...SECONDARY_BUTTON_STYLE, opacity: 0.6, cursor: "default" } : SECONDARY_BUTTON_STYLE}
+      className={SECONDARY_BUTTON_CLASS}
     >
       Show more
     </button>
@@ -203,7 +188,7 @@ function EntryGroup({ title, entries }: { title: string; entries: TimelineEntryV
   return (
     <section>
       <h3>{title}</h3>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      <ul className="timeline-list">
         {entries.map((entry) => (
           <TimelineEntryRow key={`${entry.kind}:${entry.id}`} entry={entry} />
         ))}
@@ -351,10 +336,12 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
         </div>
       )}
       {typeof morePage === "object" && state.nextCursor !== undefined && (
-        <ErrorState
-          message={failureShown(morePage.failed).message}
-          onTryAgain={failureShown(morePage.failed).canTryAgain ? () => showMore(state.nextCursor!) : undefined}
-        />
+        <div data-testid="timeline-more-failed">
+          <ErrorState
+            message={failureShown(morePage.failed).message}
+            onTryAgain={failureShown(morePage.failed).canTryAgain ? () => showMore(state.nextCursor!) : undefined}
+          />
+        </div>
       )}
       {state.nextCursor !== undefined && (
         <ShowMoreButton isLoading={morePage === "loading"} onClick={() => showMore(state.nextCursor!)} />

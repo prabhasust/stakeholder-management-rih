@@ -1,0 +1,12 @@
+gate: G4
+feature: 051-design-system-families-for
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/051-design-system-families-for/tasks.md
+    sha256: "1284b3c4cd4f5c92224574f82118de454dd1db138e5e8433cf67fbc6d830ef71"
+notes: "Re-approved: task ticks and the pr-round phase."

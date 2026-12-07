@@ -3,6 +3,9 @@
 // body, never in the address (FR-015).
 import { useId, useState, type FormEvent } from "react";
 import { SecondaryButton } from "../components/SecondaryButton";
+import { SearchField } from "../theme-components/SearchField";
+import "../components/primitives.css";
+import "./records.css";
 
 export const KEYWORD_LIMIT_MESSAGE = "Enter 1 to 100 characters.";
 const MOST_KEYWORD_CHARACTERS = 100;
@@ -25,7 +28,6 @@ export function usableKeyword(typed: string): string | undefined {
 export function ListSearch({ label, keyword, onSearch, onClear }: ListSearchProps) {
   const [typed, setTyped] = useState(keyword ?? "");
   const [showLimit, setShowLimit] = useState(false);
-  const inputId = useId();
   const messageId = useId();
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -42,18 +44,16 @@ export function ListSearch({ label, keyword, onSearch, onClear }: ListSearchProp
   }
 
   return (
-    <form role="search" onSubmit={submit} noValidate data-testid="list-search" style={{ display: "flex", gap: "var(--space-1)", alignItems: "flex-end", flexWrap: "wrap" }}>
+    <form role="search" onSubmit={submit} noValidate data-testid="list-search" className="list-search">
       <div>
-        <label htmlFor={inputId} style={{ display: "block" }}>{label}</label>
-        <input
-          id={inputId}
-          type="search"
+        <SearchField
+          label={label}
           value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          aria-invalid={showLimit}
-          aria-describedby={showLimit ? messageId : undefined}
+          onChange={setTyped}
+          invalid={showLimit}
+          describedBy={showLimit ? messageId : undefined}
         />
-        {showLimit && <p id={messageId} data-testid="keyword-limit" style={{ margin: 0 }}>{KEYWORD_LIMIT_MESSAGE}</p>}
+        {showLimit && <p id={messageId} data-testid="keyword-limit" className="list-words">{KEYWORD_LIMIT_MESSAGE}</p>}
       </div>
       <button type="submit">Search</button>
       {keyword !== undefined && <SecondaryButton label="Clear search" onClick={clear} />}

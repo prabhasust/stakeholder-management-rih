@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { RecordsProblem, type ProblemKind } from "../../shared/records/records-client";
 import type { InteractionView } from "./interaction-client";
 import { valuesOf, type Values } from "./interaction-form-values";
+import type { ReloadWords } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 import { reapplyTypedValues, type Reapplied } from "./reapply-typed-values";
 
@@ -47,7 +48,7 @@ export function useEditedInteraction(editId: string | undefined, show: (values: 
    * Reads the interaction again and puts what the user typed back on top. `typed` is asked once the reply is here, so
    * nothing typed while waiting is lost. Undefined when it could not be read: the form then stays as it was.
    */
-  async function readAgain(typed: () => Values): Promise<Reapplied | undefined> {
+  async function readAgain(typed: () => Values, words: ReloadWords): Promise<Reapplied | undefined> {
     if (editId === undefined || held === undefined) return undefined;
     setReading(true);
     setFailure(undefined);
@@ -55,7 +56,7 @@ export function useEditedInteraction(editId: string | undefined, show: (values: 
       const view = await client.getInteraction(editId);
       const latest = valuesOf(view);
       setHeld({ view, before: latest });
-      return reapplyTypedValues({ before: held.before, typed: typed(), latest, view });
+      return reapplyTypedValues({ before: held.before, typed: typed(), latest, view, words });
     } catch (problem) {
       setFailure(kindOf(problem));
       return undefined;

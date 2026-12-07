@@ -1,0 +1,69 @@
+/*
+ * The interaction screens on the F-051 theme (design-system.md 12.1 and 12.4): cards, the form's groups and the action
+ * bar of the interaction page. Tokens only, so a second brand reaches them with no change here.
+ */
+.interaction-form,
+.interaction-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A group of the form: a hairline above and a bold title (design-system.md 12.4). */
+.interaction-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border: 0;
+  border-top: 1px solid var(--component-card-border);
+}
+.interaction-group > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: var(--font-weight-strong);
+}
+
+.interaction-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.interaction-row-end { align-items: flex-end; }
+
+.interaction-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.interaction-card h3 {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--component-type-heading-size);
+}
+
+/* The date and title of one removed interaction, with its Restore button at the end. */
+.interaction-removed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--component-card-border);
+}
+.interaction-removed-title { flex-basis: 100%; }
+.interaction-removed-when { flex-grow: 1; }
+
+/* A link that is a secondary action (Edit opens a page, so it stays a link). */
+a.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}

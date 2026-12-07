@@ -25,7 +25,9 @@ import { factFieldsOf, factsOf, hiddenFieldsOf, opinionFieldsOf } from "../acces
 import type { VerifiedClaims } from "../auth/token-verifier";
 import { isRemoved } from "../interactions/interaction-view";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
+import { WHO_CAN_SEE_FALLBACK } from "../config/environment-profile";
 import { recordDoorFieldsOf, type RecordDoorFields, type SortOrder } from "../records/record-door-fields";
+import { buildTrustFacts, trustFieldsOf, type TrustFacts, type WhoCanSeeResolver } from "../records/trust-facts";
 import { showVisibleOrganisations } from "../records/record-door-organisations";
 import type { BackendAccessServices } from "./me-access-route";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor, type BoundQuery, type CursorKey } from "./record-cursor";
@@ -38,6 +40,8 @@ export interface RecordDoorServices {
   cursorKey: CursorKey | undefined;
   settingsReader: AccessSettingsReader;
   diagnostics: AccessDiagnostics;
+  /** The words for who can see a record (F-050 FR-017). Without it every record gets the fixed fallback phrase. */
+  whoCanSee?: WhoCanSeeResolver;
 }
 
 /** One door call, as the server parsed it after its own steps (request id, rate limit, token checks). */
@@ -64,6 +68,8 @@ export interface RecordView {
   fields: Record<string, string | number | boolean | null>;
   maskedFields: string[];
   allowedActions: Action[];
+  /** What the trust strip shows (F-050 CR-F050-02). */
+  trust: TrustFacts;
 }
 
 export type RecordDoorOutcome = { kind: "ok"; body: unknown } | { kind: "problem"; problem: DoorProblem };
@@ -241,7 +247,7 @@ async function pageSizeOf(request: AccessRequest, asked: number | undefined): Pr
 
 /** What the store is asked for: the fields asked, the name, state and sensitivity, and the facts a decision reads. */
 function storeFieldsOf(table: TableName, door: RecordDoorFields, asked: readonly string[]): string[] {
-  return [...new Set([...asked, door.nameField, "state", "sensitivity", ...factFieldsOf(table)])];
+  return [...new Set([...asked, door.nameField, "state", "sensitivity", ...factFieldsOf(table), ...trustFieldsOf(table)])];
 }
 
 /** A field value as the contract allows it: text, number, true or false, or null. */
@@ -252,7 +258,7 @@ function valueOf(value: unknown): string | number | boolean | null {
 }
 
 /** One row as the caller may see it: only the fields asked, hidden ones null and named, and the allowed actions. */
-function viewOf(request: AccessRequest, table: TableName, door: RecordDoorFields, row: RecordFields & { id: string }, asked: readonly string[]): RecordView {
+function viewOf(whoCanSee: WhoCanSeeResolver, request: AccessRequest, table: TableName, door: RecordDoorFields, row: RecordFields & { id: string }, asked: readonly string[]): RecordView {
   const user = request.user;
   const hidden = user ? hiddenFieldsOf(user, table) : [];
   const fields: RecordView["fields"] = {};
@@ -271,8 +277,12 @@ function viewOf(request: AccessRequest, table: TableName, door: RecordDoorFields
     fields,
     maskedFields,
     allowedActions: user ? RECORD_ACTIONS.filter((action) => decideAction(user, action, facts).allowed) : [],
+    trust: buildTrustFacts(row, whoCanSee),
   };
 }
+
+/** The resolver this server was given, or the one that always gives the fallback words. */
+const whoCanSeeOf = (services: RecordDoorServices): WhoCanSeeResolver => services.whoCanSee ?? (() => WHO_CAN_SEE_FALLBACK);
 
 /** Each record once, in the order the store gave them: a store that repeats a row is not believed twice (CF-14). */
 function onceEach<Row extends { id: string }>(rows: readonly Row[]): Row[] {
@@ -320,7 +330,7 @@ export async function listRecordsDoor(services: RecordDoorServices, call: Record
   };
   const listed = await readList(request, name, query);
   if (listed.status === "failure") return problemOf(doorRequest, listed, "many");
-  const records = onceEach(listed.value.records).map((row) => viewOf(request, name, door, row, asked.fields));
+  const records = onceEach(listed.value.records).map((row) => viewOf(whoCanSeeOf(services), request, name, door, row, asked.fields));
   const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, records);
   if (!shown.ok) return problemOf(doorRequest, shown.failure, "many");
   const nextCursor = listed.value.nextCursor === undefined ? undefined : issueCursor(services.cursorKey, listed.value.nextCursor, bound);
@@ -346,7 +356,7 @@ export async function getRecordDoor(services: RecordDoorServices, call: RecordDo
   const read = await readOne(request, name, call.id, storeFieldsOf(name, door, fields.value!));
   if (read.status === "failure") return problemOf(doorRequest, read, "one");
   if (name === "interaction" && isRemoved(read.value)) return failedWith({ kind: "not_found" });
-  const view = viewOf(request, name, door, read.value, fields.value!);
+  const view = viewOf(whoCanSeeOf(services), request, name, door, read.value, fields.value!);
   const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, [view]);
   if (!shown.ok) return problemOf(doorRequest, shown.failure, "one");
   return { kind: "ok", body: view };
@@ -390,7 +400,7 @@ export async function searchRecordsDoor(services: RecordDoorServices, call: Reco
   const found = await readSearch(request, keyword, { tables: [name], fields: storeFieldsOf(name, door, fields.value!), top: pageSize, cursor: skip });
   if (found.status === "failure") return problemOf(doorRequest, found, "many");
   const hits = onceEach(found.value.hits.filter((hit) => hit.table === name));
-  const records = hits.map((hit) => viewOf(request, name, door, { ...(hit.fields ?? {}), id: hit.id }, fields.value!));
+  const records = hits.map((hit) => viewOf(whoCanSeeOf(services), request, name, door, { ...(hit.fields ?? {}), id: hit.id }, fields.value!));
   const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, records);
   if (!shown.ok) return problemOf(doorRequest, shown.failure, "many");
   // F-006 leaves the store's cursor out when this page dropped a hidden hit, so "more follow" never hints at one.

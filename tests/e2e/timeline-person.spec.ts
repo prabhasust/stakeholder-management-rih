@@ -1,5 +1,5 @@
-// T016 (TS-05; FR-001, FR-005, FR-006, NFR-UX-09, NFR-UX-10): a person's page shows the timeline column next to the key
-// details; under 768 CSS pixels the column sits below the key details and above the assistant; a person with no
+// T016 (TS-05; FR-001, FR-005, FR-006, NFR-UX-09, NFR-UX-10): a person's page shows the interaction history in the main
+// column of F-051's page, under the header's key facts; under 768 CSS pixels it stays above the side cards; a person with no
 // interactions shows "No interactions yet." and "Log one" (for a user who may create). The entries are the interaction
 // answer key's, as the user sees them. Browsers: the run's browser (Chrome where installed, playwright.config.ts).
 import { expect, test, type Page } from "@playwright/test";
@@ -21,30 +21,31 @@ async function openPerson(page: Page, timeline: { seededUser: string; recordId: 
   await expect(page.getByTestId("person-page")).toBeVisible();
 }
 
-test.describe("TS-05 the person page's timeline column", () => {
-  test("shows the timeline beside the key details, with the groups the key lists", async ({ page }) => {
+test.describe("TS-05 the person page's interaction history", () => {
+  test("shows the history in the main column under the header facts, with the groups the key lists", async ({ page }) => {
     const timeline = withEntries();
     await page.setViewportSize({ width: 1280, height: 900 });
     await openPerson(page, timeline);
     const column = page.getByTestId("summary-column-timeline");
-    await expect(column).toBeVisible();
-    await expect(page.getByTestId("summary-column-key-details")).toBeVisible();
+    await expect(column.getByRole("heading", { name: "Interaction history" })).toBeVisible();
     await expect(column.getByTestId("timeline-entry").first()).toBeVisible();
     await expect(column.getByRole("heading", { name: /^(Upcoming and overdue|History)$/ }).first()).toBeVisible();
-    // Side by side on a wide screen: the timeline starts to the right of the key details.
-    const details = (await page.getByTestId("summary-column-key-details").boundingBox())!;
-    const timelineBox = (await column.boundingBox())!;
-    expect(timelineBox.x).toBeGreaterThan(details.x);
+    // F-051's two columns (design-system.md 12.1): the history on the left, the side cards to its right.
+    const header = (await page.getByTestId("header-band").boundingBox())!;
+    const history = (await column.boundingBox())!;
+    const side = (await page.locator(".register-column-side").boundingBox())!;
+    expect(history.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+    expect(side.x).toBeGreaterThan(history.x);
   });
 
-  test("under 768 CSS pixels the timeline sits below the key details and above the assistant", async ({ page }) => {
+  test("under 768 CSS pixels the history sits below the header facts and above the side cards", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 900 });
     await openPerson(page, withEntries());
-    const details = (await page.getByTestId("summary-column-key-details").boundingBox())!;
-    const timelineBox = (await page.getByTestId("summary-column-timeline").boundingBox())!;
-    expect(timelineBox.y).toBeGreaterThanOrEqual(details.y + details.height - 1);
-    const assistant = page.getByTestId("summary-column-assistant");
-    if (await assistant.count() > 0) expect((await assistant.boundingBox())!.y).toBeGreaterThanOrEqual(timelineBox.y + timelineBox.height - 1);
+    const header = (await page.getByTestId("header-band").boundingBox())!;
+    const history = (await page.getByTestId("summary-column-timeline").boundingBox())!;
+    const side = (await page.locator(".register-column-side").boundingBox())!;
+    expect(history.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+    expect(side.y).toBeGreaterThanOrEqual(history.y + history.height - 1);
     // Nothing makes the page scroll sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });

@@ -47,7 +47,7 @@ export interface ShellSettings {
 /** Shape of `contracts/environment-profile.schema.json`; field meanings are in data-model.md. */
 export interface EnvironmentProfile {
   // 1.1.0 adds F-010's shell settings; 1.2.0 adds F-006's repair group on top of them; 1.3.0 adds F-009's pick-up.
-  schemaVersion: "1.1.0" | "1.2.0" | "1.3.0";
+  schemaVersion: "1.1.0" | "1.2.0" | "1.3.0" | "1.4.0";
   profileId: string;
   mode: ConnectorMode;
   environment: ConnectorEnvironment;
@@ -89,6 +89,8 @@ export interface EnvironmentProfile {
   directoryPickup?: DirectoryPickupSettings;
   /** 1.3.0 (F-009): absent, the job-control relay routes are not registered. */
   jobControl?: JobControlSettings;
+  /** 1.4.0 (F-050): backend only, never copied to the browser. One phrase per (ring fence, sensitivity) pair. */
+  trustStrip?: { whoCanSee: Array<{ ringFence: string; sensitivity: string; phrase: ContentValue }> };
 }
 
 /** What the loader needs from outside the profile file (F-009: F-008's support group, from the security settings). */
@@ -133,6 +135,8 @@ const validateAgainstSchema = ajv.compile(readJsonFile(PROFILE_SCHEMA_PATH, "env
 
 /** Turns the first schema error into one plain sentence: the setting's path and the rule, no value. */
 function describeSchemaProblem(): string {
+  // The schema also refuses the word "scope" in a trustStrip phrase; say it in the fixed words of the loader's own rule.
+  if (validateAgainstSchema.errors?.some((error) => error.keyword === "not" && error.instancePath.startsWith("/trustStrip/"))) return NAMES_A_SCOPE;
   const problem = validateAgainstSchema.errors?.[0];
   if (!problem) return "The environment profile is not valid.";
   const path = problem.instancePath.split("/").filter(Boolean);
@@ -176,6 +180,39 @@ function checkNavigationRows(profile: EnvironmentProfile): void {
   }
 }
 
+/** The words shown when no phrase is set for a record's (ring fence, sensitivity) pair (FR-017). */
+export const WHO_CAN_SEE_FALLBACK = "Only people with access to these records can see this.";
+
+const NAMES_A_SCOPE = "The setting trustStrip.whoCanSee must not name a scope.";
+// The hyphenated codes are never ordinary words: refuse each as a whole token (a letter, digit or hyphen on either side
+// means it is part of a longer word, so "networking" and "non-hub-wide" are judged on their own tokens).
+const HYPHENATED_CODE = /(?<![A-Za-z0-9-])(network-and-retail-facing|retail-facing|hub-wide)(?![A-Za-z0-9-])/i;
+// The bare code "network" is also an ordinary word, so it is refused in code form only: alone, quoted, or joined to a
+// code character (ASSUMPTION in implementation-notes.md).
+const BARE_CODE_ALONE = /^\W*network\W*$/i;
+const BARE_CODE_JOINED = /["'`=:_/]network|network["'`=:_/]/i;
+const SCOPE_WORD = /scope/i;
+
+function phraseNamesAScope(phrase: string): boolean {
+  return SCOPE_WORD.test(phrase) || HYPHENATED_CODE.test(phrase) || BARE_CODE_ALONE.test(phrase) || BARE_CODE_JOINED.test(phrase);
+}
+
+/** The trustStrip rules the schema cannot state: one row per pair, and no phrase that names a scope or a ring-fence code. */
+function checkTrustStrip(profile: EnvironmentProfile): void {
+  const rows = profile.trustStrip?.whoCanSee ?? [];
+  const pairs = rows.map((row) => `${row.ringFence}/${row.sensitivity}`);
+  if (new Set(pairs).size !== pairs.length) {
+    throw new ProfileError("The setting trustStrip.whoCanSee must have at most one row for each ring fence and sensitivity.");
+  }
+  if (rows.some((row) => phraseNamesAScope(row.phrase.value))) throw new ProfileError(NAMES_A_SCOPE);
+}
+
+/** Looks up the phrase for a record's ring fence and sensitivity; any pair with no row gets the fixed fallback. */
+export function whoCanSeeResolverOf(profile: EnvironmentProfile): (ringFence: string, sensitivity: string) => string {
+  const rows = profile.trustStrip?.whoCanSee ?? [];
+  return (ringFence, sensitivity) => rows.find((row) => row.ringFence === ringFence && row.sensitivity === sensitivity)?.phrase.value ?? WHO_CAN_SEE_FALLBACK;
+}
+
 /** F-009's pick-up rules (data-model §7), reported as a ProfileError like every other start-up refusal. */
 function checkDirectoryPickupRules(profile: EnvironmentProfile, options: ProfileLoadOptions): void {
   try {
@@ -208,6 +245,7 @@ export function parseEnvironmentProfile(value: unknown, options: ProfileLoadOpti
     throw new ProfileError("The setting identity.repairAdministratorGroupId must be one of identity.hubGroupIds.");
   }
   checkDirectoryPickupRules(profile, options);
+  checkTrustStrip(profile);
   // Shared guard from F-002: `live` is refused in every simulation environment and has no approved source yet.
   selectConnectorMode(profile.environment, profile.mode);
   return profile;

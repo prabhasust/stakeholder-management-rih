@@ -57,7 +57,9 @@ describe("TS-03 the access probe runs every register read door (FR-002)", () => 
     certificatePath = (JSON.parse(readFileSync(await system.writeRecordDoorPlan(), "utf8")) as RecordDoorPlan).certificatePath;
     const plan = await writeRegisterPlan();
     const lines: string[] = [];
-    const code = await runProbeCli(["--profile", "test-only-target", "--record-doors", plan], { write: (line) => lines.push(line) }, {
+    // F-019 (FR-034): the assistant door is part of a passing run; without its plan the run is "incomplete" and exits 1.
+    const assistantPlan = await system.writeAssistantDoorPlan();
+    const code = await runProbeCli(["--profile", "test-only-target", "--record-doors", plan, "--assistant-door", assistantPlan], { write: (line) => lines.push(line) }, {
       environment: system.simulation.environment,
     });
     const line = lines.join("\n");
@@ -73,6 +75,14 @@ describe("TS-03 the access probe runs every register read door (FR-002)", () => 
     expect(report.attempts.filter((attempt) => attempt.result !== "refused")).toEqual([]);
     expect(report.result).toBe("pass");
     expect(line).toMatch(/ recordDoors=pass /);
+    // The assistant door runs as the dedicated probe runs it: every Network-only question, refused for every Retail-side user.
+    expect(line).toMatch(/ assistantDoor=pass /);
+    const assistantPath = /assistantReport=(\S+)/.exec(line)?.[1];
+    if (!assistantPath) throw new Error(`The probe printed no assistant-door report: ${line}`);
+    const assistantReport = JSON.parse(readFileSync(assistantPath, "utf8")) as { result: string; attempts: Array<{ result: string }> };
+    expect(assistantReport.attempts.length).toBeGreaterThan(0);
+    expect(assistantReport.attempts.filter((attempt) => attempt.result === "reached")).toEqual([]);
+    expect(assistantReport.result).toBe("pass");
     expect(code).toBe(0);
   }, 600_000);
 });

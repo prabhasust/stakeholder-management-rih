@@ -228,11 +228,12 @@ describe("the page is built on F-013's record page (FR-018, NFR-002, T054)", () 
     renderPage(async () => EVERY_ACTION);
     const bar = await screen.findByTestId("record-actions");
     expect(within(bar).getByRole("link", { name: "Edit" })).toBeTruthy();
-    expect(within(bar).getByRole("button", { name: "Confirm" }).style.textTransform).toBe("");
-    for (const name of ["Soft delete", "Archive"]) expect(within(bar).getByRole("button", { name }).style.textTransform).toBe("none");
-    expect(screen.getByRole("button", { name: "View source" }).style.textTransform).toBe("none");
+    // The theme's two button classes say which is the view's one main action.
+    expect(within(bar).getByRole("button", { name: "Confirm" }).className).toBe("button-primary");
+    for (const name of ["Soft delete", "Archive"]) expect(within(bar).getByRole("button", { name }).className).toBe("button-secondary");
+    expect(screen.getByRole("button", { name: "View source" }).className).toBe("button-secondary");
     fireEvent.click(within(bar).getByRole("button", { name: "Archive" }));
     const step = screen.getByTestId("remove-confirm");
-    expect(within(step).getByRole("button", { name: "Archive" }).style.textTransform).toBe("none");
+    expect(within(step).getByRole("button", { name: "Archive" }).className).toBe("button-secondary");
   });
 });

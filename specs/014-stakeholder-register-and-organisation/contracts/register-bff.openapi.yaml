@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: SRIH stakeholder register doors (backend-for-frontend)
-  version: 1.0.0
+  version: 1.1.0
   description: >
+    F-050 CR-F050-03: every PersonRecordView, OrganisationRecordView and StakeholderCard carries `trust`, and the
+    two record doors take `view=card`; the ring fence is turned into words on the server and never returned.
     F-014 FR-001 to FR-027. The doors the stakeholder register's screens use: list and search people and
     organisations, one person or organisation record page, an organisation's tree and people, the duplicate check,
     reference values, and the writes (create, update, move, archive, confirm, owners, reference values). No door
@@ -158,15 +160,19 @@ paths:
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/Id'
+        - $ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/parameters/View'
       responses:
         '200':
-          description: The page. Roles seen and the linked lists count only links on records the user may open that are not drafts.
+          description: The page (with view=card, only the preview card's facts, F-050 CR-F050-03). Roles seen and the linked lists count only links on records the user may open that are not drafts.
           headers:
             X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
             Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/PersonRecordView'}
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/PersonRecordView'}
+                  - {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/StakeholderCardView'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
@@ -259,15 +265,19 @@ paths:
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/Id'
+        - $ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/parameters/View'
       responses:
         '200':
-          description: The page. No Roles seen (FR-004).
+          description: The page, or with view=card only the preview card's facts (F-050 CR-F050-03). No Roles seen (FR-004).
           headers:
             X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
             Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/OrganisationRecordView'}
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/OrganisationRecordView'}
+                  - {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/StakeholderCardView'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
@@ -664,6 +674,33 @@ paths:
         '412': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/summary/by-organisation-type:
+    get:
+      operationId: countsByOrganisationType
+      summary: Counts of stakeholders and organisations by organisation type, for Home's charts (F-051 FR-041, CR-F051-04)
+      description: >
+        Counted as the signed-in user over the same read as listStakeholders, so only records the user may open are
+        counted; archived records are left out. A person with no organisation the user may open is counted under a
+        null type. The walk is capped (setting register.countRecordCap, 1 to 5,000 rows of a kind, default 5,000); over
+        it the reply is 503 count_limit_reached and holds no count. It takes no query parameter and names no record.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The two count blocks.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganisationTypeCounts'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
 components:
   securitySchemes:
     HubUserToken:
@@ -757,11 +794,43 @@ components:
       type: string
       enum: [active, moved, left]
       x-data-class: general
+    OrganisationTypeCounts:
+      type: object
+      additionalProperties: false
+      required: [stakeholders, organisations]
+      properties:
+        stakeholders: {$ref: '#/components/schemas/CountBlock'}
+        organisations: {$ref: '#/components/schemas/CountBlock'}
+    CountBlock:
+      type: object
+      additionalProperties: false
+      required: [total, groups]
+      properties:
+        total: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general}
+        groups:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/CountGroup'}
+    CountGroup:
+      type: object
+      additionalProperties: false
+      required: [organisationType, count]
+      properties:
+        organisationType:
+          description: null means no type set.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: {type: string, format: uuid, x-data-class: general}
+            name: {type: string, maxLength: 200, x-data-class: general}
+        count: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general}
     StakeholderCard:
       type: object
       additionalProperties: false
-      required: [id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified]
+      required: [id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified, trust]
       properties:
+        trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
         id: {type: string, format: uuid, x-data-class: general}
         kind: {type: string, enum: [person, organisation], x-data-class: general}
         displayName: {type: string, maxLength: 200, x-data-class: general-personal}
@@ -890,8 +959,9 @@ components:
     PersonRecordView:
       type: object
       additionalProperties: false
-      required: [id, version, displayName, organisation, sensitivity, archived, unverified, details, maskedFields, rolesSeen, linked, allowedActions, registerActions]
+      required: [id, version, displayName, organisation, sensitivity, archived, unverified, details, maskedFields, rolesSeen, linked, allowedActions, registerActions, trust]
       properties:
+        trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
         id: {type: string, format: uuid, x-data-class: general}
         version: {type: string, maxLength: 100, x-data-class: general}
         displayName: {type: [string, 'null'], maxLength: 200, x-data-class: general-personal}
@@ -928,8 +998,9 @@ components:
     OrganisationRecordView:
       type: object
       additionalProperties: false
-      required: [id, version, displayName, sensitivity, archived, unverified, details, maskedFields, owners, lastContact, linked, rollUpComplete, allowedActions, registerActions]
+      required: [id, version, displayName, sensitivity, archived, unverified, details, maskedFields, owners, lastContact, linked, rollUpComplete, allowedActions, registerActions, trust]
       properties:
+        trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
         rollUpComplete: {type: boolean, description: False when the organisation and its visible units have more than 300 visible people (3 pages of 100); linked and lastContact then cover the first 300 by record id and the screen says so in words (NFR-001 budget; scale carried to F-036)., x-data-class: general}
         id: {type: string, format: uuid, x-data-class: general}
         version: {type: string, maxLength: 100, x-data-class: general}

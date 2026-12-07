@@ -1,32 +1,17 @@
-// The FS §9.2 design tokens, in three value sets (F-010 FR-017, FR-018).
-// Every value is a PLACEHOLDER: neutral greys and one blue-grey accent, taken from no organisation's brand (FS §9.1
-// caution 1). The client's real values arrive later as profile settings (shell.theme), never as a code change.
-// The web app applies these as CSS custom properties; F-027 reuses the same package for the Power BI theme.
-// The shape matches specs/010-web-app-shell/contracts/design-tokens.schema.json.
+// The design tokens, three tiers (F-050 ADR-F050-01, FR-002; F-010 FR-017, FR-018).
+//   base.ts             raw values per set (never a CSS variable)
+//   tokens.ts (here)    semantic tokens: what a value is for. Screens use these. Colours point at a base token.
+//   component-tokens.ts one primitive's token, a reference to one semantic token
+// Every value is a PLACEHOLDER (FS 9.1 caution 1). The client's real values arrive as profile settings, never as code.
+// The shape matches specs/010-web-app-shell/contracts/design-tokens.schema.json (2.0.0).
+import { BASE_TOKENS, baseSetValues, baseValue, type BaseTokenName } from "./base";
+import { COMPONENT_TOKENS } from "./component-tokens";
 
-export const TOKEN_NAMES = [
-  "color.brand.primary",
-  "color.brand.dark",
-  "color.brand.onPrimary",
-  "color.surface",
-  "color.surface.alt",
-  "color.text",
-  "color.text.muted",
-  "color.link",
-  "color.status.good",
-  "color.status.steady",
-  "color.status.cooling",
-  "color.status.risk",
-  "color.alert.overdue",
-  "color.ai",
-  "font.family",
-  "font.size.body",
-  "radius.card",
-  "space.unit",
-  "button.primary.case",
-] as const;
-
-export type TokenName = (typeof TOKEN_NAMES)[number];
+// The names live in semantic-names.ts, so component-tokens.ts can read them without importing this file (no cycle).
+// They are re-exported here: every import of a name from "./tokens" keeps working.
+import { SEMANTIC_TOKEN_NAMES, TOKEN_NAMES, type SemanticTokenName, type TokenName } from "./semantic-names";
+export { SEMANTIC_TOKEN_NAMES, TOKEN_NAMES };
+export type { SemanticTokenName, TokenName };
 
 /** `light` is the default; `dark` and `contrast` are the Teams themes (FR-028). */
 export type TokenSetName = "light" | "dark" | "contrast";
@@ -38,100 +23,158 @@ export interface TokenEntry {
   placeholder: boolean;
 }
 
-export type TokenSetValues = Record<TokenName, TokenEntry>;
+export type TokenSetValues = Record<SemanticTokenName, TokenEntry>;
 
 /** Overrides for one value set: only token names, only the values `isSafeTokenValue` accepts. */
 export type TokenOverrides = Partial<Record<string, string>>;
 
-const placeholder = (value: string): TokenEntry => ({ value, placeholder: true });
-
-/** The five tokens that are not colours are the same in every set. */
-const SHARED = {
-  "font.family": placeholder('system-ui, "Segoe UI"'),
-  "font.size.body": placeholder("15px"),
-  "radius.card": placeholder("8px"),
-  "space.unit": placeholder("8px"),
-  "button.primary.case": placeholder("uppercase"),
-} as const;
-
-const light: TokenSetValues = {
-  "color.brand.primary": placeholder("#3F5B73"),
-  "color.brand.dark": placeholder("#2B3F50"),
-  "color.brand.onPrimary": placeholder("#FFFFFF"),
-  "color.surface": placeholder("#FFFFFF"),
-  "color.surface.alt": placeholder("#F2F4F6"),
-  "color.text": placeholder("#1F2933"),
-  "color.text.muted": placeholder("#52606D"),
-  "color.link": placeholder("#1F5FA8"),
-  "color.status.good": placeholder("#2E7D32"),
-  "color.status.steady": placeholder("#546E7A"),
-  "color.status.cooling": placeholder("#B26A00"),
-  "color.status.risk": placeholder("#B3261E"),
-  "color.alert.overdue": placeholder("#8E1B1B"),
-  "color.ai": placeholder("#5B4B9A"),
-  ...SHARED,
+/** The base token each semantic colour (and shadow) takes its value from. Same in every set; the base holds the set's value. */
+const BASE_OF: Partial<Record<SemanticTokenName, BaseTokenName>> = {
+  "color.brand.primary": "base.accent.60",
+  "color.brand.dark": "base.accent.80",
+  "color.brand.onPrimary": "base.accent.0",
+  "color.surface": "base.grey.0",
+  "color.surface.alt": "base.grey.5",
+  "color.text": "base.grey.90",
+  "color.text.muted": "base.grey.70",
+  "color.link": "base.link.50",
+  "color.status.good": "base.status.good",
+  "color.status.steady": "base.status.steady",
+  "color.status.cooling": "base.status.cooling",
+  "color.status.risk": "base.status.risk",
+  "color.alert.overdue": "base.status.overdue",
+  "color.ai": "base.ai.50",
+  "color.border": "base.grey.50",
+  "color.focus.ring": "base.focus.50",
+  "color.avatar.background": "base.grey.15",
+  "color.chart.category.1": "base.chart.c1", "color.chart.category.2": "base.chart.c2",
+  "color.chart.category.3": "base.chart.c3", "color.chart.category.4": "base.chart.c4",
+  "color.chart.category.5": "base.chart.c5", "color.chart.category.6": "base.chart.c6",
+  "color.chart.category.7": "base.chart.c7", "color.chart.category.8": "base.chart.c8",
+  "color.chart.sequence.1": "base.chart.s1", "color.chart.sequence.2": "base.chart.s2",
+  "color.chart.sequence.3": "base.chart.s3", "color.chart.sequence.4": "base.chart.s4", "color.chart.sequence.5": "base.chart.s5",
+  "elevation.1": "base.shadow.1", "elevation.2": "base.shadow.2", "elevation.3": "base.shadow.3",
+  // F-051: the theme.
+  "color.brand.light": "base.accent.10",
+  "color.brand.line": "base.accent.30",
+  "color.brand.accent": "base.amber.50",
+  "color.canvas": "base.grey.3",
+  "color.brand.onAccent": "base.amber.ink", "color.brand.accentHover": "base.amber.60",
+  "color.sidebar.background": "base.side.background", "color.sidebar.text": "base.side.text",
+  "color.sidebar.muted": "base.side.muted", "color.sidebar.hover": "base.side.hover", "color.sidebar.rule": "base.side.rule",
+  "color.sidebar.current.background": "base.side.current", "color.sidebar.current.text": "base.side.current-text",
+  "color.table.header": "base.table.header", "color.tile.background": "base.tile.background", "color.tile.icon": "base.tile.icon",
+  "color.border.hairline": "base.grey.10",
+  "color.kind.interaction": "base.kind.interaction", "color.kind.commitment": "base.kind.commitment",
+  "color.kind.issue": "base.kind.issue", "color.kind.risk": "base.kind.risk",
+  "color.tint.good.background": "base.tint.good", "color.tint.good.text": "base.tint.good-text",
+  "color.tint.warn.background": "base.tint.warn", "color.tint.warn.text": "base.tint.warn-text",
+  "color.tint.bad.background": "base.tint.bad", "color.tint.bad.text": "base.tint.bad-text",
+  "color.tint.neutral.background": "base.tint.neutral", "color.tint.neutral.text": "base.tint.neutral-text",
 };
 
-const dark: TokenSetValues = {
-  "color.brand.primary": placeholder("#8FB3D1"),
-  "color.brand.dark": placeholder("#6F97B8"),
-  "color.brand.onPrimary": placeholder("#0F1A24"),
-  "color.surface": placeholder("#1B1F23"),
-  "color.surface.alt": placeholder("#262C33"),
-  "color.text": placeholder("#F1F3F5"),
-  "color.text.muted": placeholder("#B8C1CA"),
-  "color.link": placeholder("#7DB3E8"),
-  "color.status.good": placeholder("#6FCF74"),
-  "color.status.steady": placeholder("#9DB4C0"),
-  "color.status.cooling": placeholder("#F2B35A"),
-  "color.status.risk": placeholder("#FF8A80"),
-  "color.alert.overdue": placeholder("#FF9E9E"),
-  "color.ai": placeholder("#B8A9F0"),
-  ...SHARED,
+/** Tokens that are not colours or shadows are the same in every set. Lengths are steps of the 8 px grid (FR-003). */
+const SHARED: Partial<Record<SemanticTokenName, string>> = {
+  "font.family": 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  "font.size.body": "15px",
+  // A system serif for page titles and large numbers only: no font file is loaded (design-system.md 5).
+  "font.family.display": 'ui-serif, "New York", Georgia, Cambria, "Times New Roman", serif',
+  "radius.card": "16px",
+  "radius.tile": "12px",
+  "space.unit": "8px",
+  "button.primary.case": "none", "button.secondary.case": "none", "tab.label.case": "none", "menu.item.case": "none",
+  "focus.ring.width": "2px",
+  "focus.ring.offset": "2px",
+  "font.size.chip": "13px", "font.size.small": "14px", "font.size.title.3": "16px", "font.size.title.2": "20px", "font.size.title.1": "40px",
+  "font.size.number": "32px",
+  "font.weight.regular": "400", "font.weight.medium": "500", "font.weight.strong": "600",
+  "font.numeric": "tabular-nums",
+  "line.height.body": "1.47", "line.height.title": "1.2",
+  "radius.small": "10px", "radius.pill": "999px",
+  "space.xs": "4px", "space.sm": "12px",
+  "space.1": "8px", "space.2": "16px", "space.3": "24px", "space.4": "32px", "space.5": "40px", "space.6": "48px",
+  "motion.duration.short": "120ms", "motion.duration.medium": "200ms", "motion.easing.standard": "cubic-bezier(0.2, 0, 0, 1)",
+  "density.row.comfortable": "44px", "density.row.compact": "36px",
+  "density.list.comfortable": "72px", "density.list.compact": "48px",
+  "density.control.comfortable": "44px", "density.control.compact": "36px",
+  "size.target.min": "32px",
 };
 
-const contrast: TokenSetValues = {
-  "color.brand.primary": placeholder("#FFFF66"),
-  "color.brand.dark": placeholder("#FFD400"),
-  "color.brand.onPrimary": placeholder("#000000"),
-  "color.surface": placeholder("#000000"),
-  "color.surface.alt": placeholder("#0A0A0A"),
-  "color.text": placeholder("#FFFFFF"),
-  "color.text.muted": placeholder("#E6E6E6"),
-  "color.link": placeholder("#8CD9FF"),
-  "color.status.good": placeholder("#66FF8C"),
-  "color.status.steady": placeholder("#CCE0F5"),
-  "color.status.cooling": placeholder("#FFC857"),
-  "color.status.risk": placeholder("#FF9494"),
-  "color.alert.overdue": placeholder("#FFB3B3"),
-  "color.ai": placeholder("#D9CCFF"),
-  ...SHARED,
-};
+function buildSet(set: TokenSetName): TokenSetValues {
+  const values = {} as TokenSetValues;
+  for (const name of SEMANTIC_TOKEN_NAMES) {
+    const base = BASE_OF[name];
+    const value = base !== undefined ? baseValue(base, set) : SHARED[name];
+    if (value === undefined) throw new Error(`The token ${name} has neither a base token nor a shared value.`);
+    values[name] = { value, placeholder: true };
+  }
+  return values;
+}
 
 export const DESIGN_TOKENS = {
-  tokenSetVersion: "1.0.0",
+  tokenSetVersion: "2.1.0",
   valueStatusNote: "Placeholder values, not a brand (FS §9.1 caution 1). Replaced by the client's values as settings.",
-  sets: { light, dark, contrast } as Record<TokenSetName, TokenSetValues>,
+  sets: { light: buildSet("light"), dark: buildSet("dark"), contrast: buildSet("contrast") } as Record<TokenSetName, TokenSetValues>,
 } as const;
 
 const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/;
 
-/** What a profile may set each token to. Mirrors the profile schema's `tokenOverrides`; the apply step checks it again (T-08). */
+/** What a profile may set each non-colour token to. Mirrors the profile schema's `tokenOverrides`; the apply step checks it again (T-08). */
 const SAFE_VALUE: Record<"font.family" | "font.size.body" | "radius.card" | "space.unit" | "button.primary.case", RegExp> = {
   "font.family": /^[A-Za-z0-9 ,'-]{1,120}$/,
   "font.size.body": /^1[4-6]px$/,
   "radius.card": /^[0-9]{1,2}px$/,
   "space.unit": /^8px$/,
-  "button.primary.case": /^uppercase$/,
+  // Sentence case everywhere (FR-032): capitals are no longer a value a profile can choose.
+  "button.primary.case": /^none$/,
 };
 
 export function isTokenName(name: string): name is TokenName {
   return (TOKEN_NAMES as readonly string[]).includes(name);
 }
 
-/** True when `value` is safe to set as the token `name`: a six-digit hex for a colour, a strict pattern for the rest. */
-export function isSafeTokenValue(name: string, value: unknown): boolean {
-  if (typeof value !== "string" || !isTokenName(name)) return false;
-  if (name.startsWith("color.")) return HEX_COLOUR.test(value);
-  return SAFE_VALUE[name as keyof typeof SAFE_VALUE].test(value);
+export function isSemanticTokenName(name: string): name is SemanticTokenName {
+  return (SEMANTIC_TOKEN_NAMES as readonly string[]).includes(name);
 }
+
+/**
+ * True when `name` may be overridden by a profile and `value` is safe: a semantic colour token with a six-digit hex,
+ * or one of the five non-colour FS 9.2 tokens with its strict pattern. Nothing else is overridable (T-01, T-08), so a
+ * base name, a shadow, a length and a duration are always refused.
+ */
+export function isSafeTokenValue(name: string, value: unknown): boolean {
+  if (typeof value !== "string" || !isSemanticTokenName(name)) return false;
+  if (name.startsWith("color.")) return HEX_COLOUR.test(value);
+  const pattern = SAFE_VALUE[name as keyof typeof SAFE_VALUE];
+  return pattern !== undefined && pattern.test(value);
+}
+
+/** One row of the token document's catalogue: its tier, group and whether a profile may override it. */
+function catalogueRow(name: string, tier: "semantic" | "component") {
+  const group = name.startsWith("color.chart") ? "chart" : name.startsWith("color.") ? "colour" : name.startsWith("font.") || name.startsWith("line.") ? "type"
+    : name.startsWith("space.") ? "space" : name.startsWith("radius.") ? "radius" : name.startsWith("elevation.") ? "elevation" : name.startsWith("motion.") ? "motion"
+    : name.startsWith("density.") || name.startsWith("size.") ? "density" : name.startsWith("focus.") ? "focus" : name.startsWith("button.") ? "button" : "colour";
+  const overridable = tier === "semantic" && (name.startsWith("color.") || ["font.family", "font.size.body", "radius.card"].includes(name));
+  return { tier, group, overridable };
+}
+
+/** The document `design-tokens.schema.json` 2.0.0 describes: catalogue, base values, the three sets and component tokens. */
+export function buildTokenDocument(componentTokens: Record<string, { ref: string }> = COMPONENT_TOKENS) {
+  const base = Object.fromEntries(
+    TOKEN_SET_NAMES.map((set) => [set, Object.fromEntries(Object.entries(baseSetValues(set)).map(([name, value]) => [name, { value, placeholder: true }]))]),
+  ) as Record<TokenSetName, Record<string, TokenEntry>>;
+  const catalogue = Object.fromEntries([
+    ...SEMANTIC_TOKEN_NAMES.map((name) => [name, catalogueRow(name, "semantic")]),
+    ...Object.keys(componentTokens).map((name) => [name, catalogueRow(name, "component")]),
+  ]);
+  return {
+    tokenSetVersion: DESIGN_TOKENS.tokenSetVersion,
+    valueStatusNote: DESIGN_TOKENS.valueStatusNote,
+    catalogue,
+    base,
+    sets: DESIGN_TOKENS.sets,
+    components: componentTokens,
+  };
+}
+
+export { BASE_TOKENS };

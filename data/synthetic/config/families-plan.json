@@ -1,0 +1,49 @@
+{
+  "description": "F-051 case list (FR-029). Every text here is invented by the build-time coding agent under WVR-002. No record is added to the records seed: the cases are drawn from records the pack already holds.",
+  "referenceDate": "2026-12-01",
+  "testUserProfiles": {
+    "se-lead": { "personaKey": "strategy-and-engagement-lead" },
+    "engager-network": { "personaKey": "engager", "scope": "network", "clearance": "general" },
+    "engager-retail": { "personaKey": "engager", "scope": "retail-facing", "clearance": "general" },
+    "executive": { "personaKey": "executive" },
+    "no-register": { "personaKey": "hub-administrator" },
+    "register-no-records": { "personaKey": "regulatory-manager" }
+  },
+  "accessLogProfile": "se-lead",
+  "greetingProfile": "se-lead",
+  "greetings": [
+    { "caseId": "FAM-HOME-CLOCK-09", "clock": "09:00", "words": "Good morning" },
+    { "caseId": "FAM-HOME-CLOCK-14", "clock": "14:00", "words": "Good afternoon" },
+    { "caseId": "FAM-HOME-CLOCK-19", "clock": "19:00", "words": "Good evening" }
+  ],
+  "testsByKind": {
+    "home-tiles": ["TS-08"],
+    "greeting": ["TS-08"],
+    "header-controls": ["TS-05"],
+    "org-type-counts": ["TS-09", "TS-20"],
+    "home-rows": ["TS-08"]
+  },
+  "themeSample": {
+    "cards": [
+      { "title": "Due soon", "icon": "commitments", "body": "Commitments due in the next 7 days." },
+      { "title": "Briefing meeting", "icon": "interactions", "kind": "interaction", "body": "Met to talk through the draft consultation timetable." },
+      { "title": "Send the briefing pack", "icon": "commitments", "kind": "commitment", "body": "Promised before the next round table." },
+      { "title": "Depot access hours", "icon": "issues", "kind": "issue", "body": "Access times for the depot are still being agreed." },
+      { "title": "Consultation timing", "icon": "risks", "kind": "risk", "body": "The consultation may overlap the holiday period." }
+    ],
+    "chips": [
+      { "word": "Active", "tone": "good" },
+      { "word": "Unverified", "tone": "steady" },
+      { "word": "At risk", "tone": "risk" },
+      { "word": "Overdue", "tone": "overdue" }
+    ],
+    "donut": {
+      "title": "Stakeholders by organisation type",
+      "groups": [
+        { "name": "Directorate", "count": 12 },
+        { "name": "Agency", "count": 8 },
+        { "name": "Office", "count": 5 }
+      ]
+    }
+  }
+}

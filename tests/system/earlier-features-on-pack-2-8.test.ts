@@ -1,4 +1,5 @@
-// F-016 T010 (TS-31; FR-030, FR-033; SYN-CHK-04; CR-F016-03 part C): pack 2.8.0 is the one pack every seed is at, F-014's
+// F-016 T010 (TS-31; FR-030, FR-033; SYN-CHK-04; CR-F016-03 part C): the pack with F-016's items (2.8.0 when written, hence
+// the file's name; 2.12.0 now) is the one pack every seed is at, F-014's
 // answer key (Roles seen, last contact) is the one F-014's own generator makes over the new links (no hand edit), and
 // the earlier features' suites that read the pack still pass on it. Written first: it fails until T012 builds the pack.
 import { spawnSync } from "node:child_process";
@@ -7,18 +8,16 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { buildPackFiles } from "../../data/synthetic/generate-pack";
-import { expectedSeedVersion } from "../helpers/pack-config";
 import { PACK_VERSION, PATHS, readJsonIfThere } from "../support/interaction-pack";
 
 const sha256Of = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
-describe("TS-31 every seed is at pack 2.8.0 (FR-033)", () => {
-  it("fr_033 the pack configuration and every seed under data/synthetic/seeds/ name 2.8.0", () => {
+describe("TS-31 every seed is at the current pack version (FR-033)", () => {
+  it("fr_033 the pack configuration and every seed under data/synthetic/seeds/ name it", () => {
     expect(JSON.parse(readFileSync(PATHS.packConfig, "utf8")).packVersion).toBe(PACK_VERSION);
     const names = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
     expect(names.length).toBeGreaterThan(0);
-    // The two identity seeds are carried at their reviewed version (data/synthetic/held-seeds.ts); every other seed is at 2.8.0.
-    for (const name of names) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(expectedSeedVersion(name));
+    for (const name of names) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(PACK_VERSION);
   });
 });
 
@@ -44,7 +43,7 @@ describe("TS-31 F-014's answer key is made again by F-014's generator over the n
   });
 });
 
-describe("TS-31 the earlier features' suites that read the pack pass on pack 2.8.0 (FR-030, SYN-CHK-04)", () => {
+describe("TS-31 the earlier features' suites that read the pack pass on it (FR-030, SYN-CHK-04)", () => {
   it("passes", () => {
     // The suites that read the pack, the records seed or F-014's key: F-005 and F-006 pack rules, F-013's framework, F-014's
     // register, F-009's and F-017's pack checks. The whole project run is the project's own test command; this one run
@@ -53,8 +52,7 @@ describe("TS-31 the earlier features' suites that read the pack pass on pack 2.8
       "tests/unit/register-", "tests/system/register-", "tests/unit/framework-", "tests/unit/generator-access-pack", "tests/unit/f009-pack",
       "tests/unit/all-seeds-pack-version", "tests/integration/record-link-rules", "tests/integration/record-validation-reference",
       "tests/contract/record-store-hierarchy", "tests/contract/record-store-organisation-fields",
-      // F-017's tests/integration/outlook-* files are not run here: they assert the literal 2.7.0 and are F-017's to change
-      // when it is rebased on this pack (the brief for F-016 leaves F-017's files alone).
+      // F-017's tests/integration/outlook-* files are left to the full run: they read the mocks, not only the pack.
     ];
     const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", ...filters, "--maxWorkers=2"], {
       encoding: "utf8", timeout: 900_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },

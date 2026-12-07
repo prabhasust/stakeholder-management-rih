@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contrast-report.schema.json",
-  "title": "SRIH token contrast report (F-010 FR-019, SC-005)",
+  "title": "SRIH token contrast report 1.1.0 (F-010 FR-019, SC-005; F-050 CR-F050-01 B adds density and usedBy)",
   "description": "Written by npm run tokens:contrast to test-results/contrast-report.json for the package values and any profile overrides. One row per token pair per value set. WCAG 2.1 relative-luminance contrast ratio, rounded down to two decimals so a rounded value never passes a pair that fails.",
   "type": "object",
   "additionalProperties": false,
@@ -13,19 +13,24 @@
       "required": ["tokenSetVersion", "profileId"],
       "properties": {
         "tokenSetVersion": {"type": "string"},
+        "schemaVersion": {"const": "1.1.0"},
         "profileId": {"type": ["string", "null"], "description": "null when only package values were checked"}
       }
     },
     "rows": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 200,
+      "maxItems": 2000,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["set", "foreground", "background", "kind", "ratio", "required", "passes"],
+        "required": ["set", "density", "foreground", "background", "kind", "ratio", "required", "passes", "usedBy"],
         "properties": {
           "set": {"type": "string", "enum": ["light", "dark", "contrast"]},
+          "density": {"type": "string", "enum": ["comfortable", "compact"]},
+          "usedBy": {"type": "array", "minItems": 1, "maxItems": 40, "uniqueItems": true,
+                     "items": {"type": "string", "pattern": "^UI-[0-9A-Z]{2,3}$"},
+                     "description": "The design-system-ui.md ids of the primitives and patterns that draw this pair (F-050 FR-006)"},
           "foreground": {"type": "string"},
           "background": {"type": "string"},
           "kind": {"type": "string", "enum": ["text", "large-text-or-interface"]},

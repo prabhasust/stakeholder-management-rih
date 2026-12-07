@@ -7,7 +7,7 @@ import { PATHS as REGISTER_PATHS, readJsonIfThere, recordsSeed, rowsOf, type Row
 
 export { maySee, organisationTree, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, hubUsers, readJsonIfThere, type Row, type SeedRecord } from "./register-pack";
 
-export const PACK_VERSION = "2.8.0";
+export { PACK_VERSION } from "../helpers/pack-version";
 
 export const PATHS = {
   ...REGISTER_PATHS,

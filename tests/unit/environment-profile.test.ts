@@ -131,7 +131,7 @@ describe("environment profile loader, version 1.1.0 (F-010)", () => {
 
   it("loads the simulated fixture with its group-to-role mapping and shell settings", () => {
     const profile = parseEnvironmentProfile(fixture("simulated"));
-    expect(profile.schemaVersion).toBe("1.1.0");
+    expect(profile.schemaVersion).toBe("1.4.0"); // 1.4.0 since F-050 (CR-F050-01 C)
     expect(profile.identity.hubGroupRoles).toHaveLength(profile.identity.hubGroupIds.length);
     expect(profile.shell.navigation).toHaveLength(15);
   });

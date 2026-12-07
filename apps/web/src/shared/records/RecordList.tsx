@@ -19,8 +19,8 @@ import { InAppLink } from "../components/InAppLink";
 import { LoadingState } from "../components/LoadingState";
 import { MASKED_FIELD_WORD, MaskedValue } from "../components/MaskedValue";
 import { SecondaryButton } from "../components/SecondaryButton";
-import { VISUALLY_HIDDEN } from "../components/visually-hidden";
 import { navigate } from "../shell/routing";
+import { Card } from "../theme-components/Card";
 import { FieldValue, type FieldKind } from "./FieldValue";
 import { ListFilterBar, type ListFilter } from "./ListFilterBar";
 import { ListPager, showingWords } from "./ListPager";
@@ -31,6 +31,7 @@ import { problemMessage } from "./problem-messages";
 import { RecordsProblem, type ProblemKind, type RecordView } from "./records-client";
 import { useRecordsSession } from "./records-context";
 import { ViewToggle } from "./ViewToggle";
+import "./records.css";
 
 export type { ListFilter };
 
@@ -198,7 +199,7 @@ export function RecordList(props: RecordListProps) {
 
   return (
     <section aria-labelledby={headingId} data-testid="record-list" data-list-id={listId}>
-      <h2 id={headingId} ref={listHeading} tabIndex={-1} data-testid="list-heading">{heading}</h2>
+      <h2 id={headingId} ref={listHeading} tabIndex={-1} data-testid="list-heading" className="record-list-heading">{heading}</h2>
       {filledSlots.length > 0 && (
         <div data-testid="list-slots">
           {slots.roleFilter !== undefined && <div data-testid="slot-role-filter">{slots.roleFilter}</div>}
@@ -207,31 +208,33 @@ export function RecordList(props: RecordListProps) {
           {slots.export !== undefined && <div data-testid="slot-export">{slots.export}</div>}
         </div>
       )}
-      <ListSearch
-        label={searchLabel}
-        keyword={view.keyword}
-        onSearch={(keyword) => changeView(fromPageOne({ ...view, keyword }))}
-        onClear={() => changeView(fromPageOne({ ...view, keyword: undefined }))}
-      />
-      {/* The search door takes no filter or sort, so they are offered on the full list only. */}
-      {!searching && filters.length > 0 && (
-        <ListFilterBar filters={filters} active={view.filter} onChange={setFilter} onClear={() => changeView(fromPageOne({ ...view, filter: {} }))} />
-      )}
-      {searching && <p data-testid="search-words">Showing records that match “{view.keyword}”.</p>}
-      <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center" }}>
-        {showArchivedOption && !searching && (
-          <label>
-            <input
-              type="checkbox"
-              checked={view.includeArchived}
-              onChange={(event) => changeView(fromPageOne({ ...view, includeArchived: event.target.checked }))}
-            />
-            {" "}Show archived
-          </label>
+      <Card testId="list-controls">
+        <ListSearch
+          label={searchLabel}
+          keyword={view.keyword}
+          onSearch={(keyword) => changeView(fromPageOne({ ...view, keyword }))}
+          onClear={() => changeView(fromPageOne({ ...view, keyword: undefined }))}
+        />
+        {/* The search door takes no filter or sort, so they are offered on the full list only. */}
+        {!searching && filters.length > 0 && (
+          <ListFilterBar filters={filters} active={view.filter} onChange={setFilter} onClear={() => changeView(fromPageOne({ ...view, filter: {} }))} />
         )}
-        {views === "both" && <ViewToggle view={view.view} onChange={(choice) => changeView({ ...view, view: choice })} />}
-      </div>
-      <p aria-live="polite" style={VISUALLY_HIDDEN} data-testid="list-announcement">{announcement}</p>
+        {searching && <p data-testid="search-words" className="list-words">Showing records that match “{view.keyword}”.</p>}
+        <div className="list-tools">
+          {showArchivedOption && !searching && (
+            <label>
+              <input
+                type="checkbox"
+                checked={view.includeArchived}
+                onChange={(event) => changeView(fromPageOne({ ...view, includeArchived: event.target.checked }))}
+              />
+              {" "}Show archived
+            </label>
+          )}
+          {views === "both" && <ViewToggle view={view.view} onChange={(choice) => changeView({ ...view, view: choice })} />}
+        </div>
+      </Card>
+      <p aria-live="polite" className="visually-hidden" data-testid="list-announcement">{announcement}</p>
       <ListBody
         loaded={loaded}
         view={view.view}
@@ -328,17 +331,17 @@ interface RecordTableProps {
 function RecordTable({ records, columns, sort, sortWords, onSort, recordPath }: RecordTableProps) {
   const [nameColumn, ...otherColumns] = columns;
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table data-testid="list-table" style={{ borderCollapse: "collapse", width: "100%" }}>
-        {sort !== undefined && <caption style={VISUALLY_HIDDEN} data-testid="sort-words">{sortWords}</caption>}
+    <div className="list-table-wrap">
+      <table data-testid="list-table" className="list-table">
+        {sort !== undefined && <caption className="visually-hidden" data-testid="sort-words">{sortWords}</caption>}
         <thead>
           <tr>
             {columns.map((column) => {
               const sorted = sort?.field === column.field ? sort.order : undefined;
               return (
-                <th key={column.field} scope="col" aria-sort={sorted === undefined ? undefined : sorted === "asc" ? "ascending" : "descending"} style={{ textAlign: "left" }}>
+                <th key={column.field} scope="col" aria-sort={sorted === undefined ? undefined : sorted === "asc" ? "ascending" : "descending"}>
                   {column.sortable && sort !== undefined ? (
-                    <button type="button" onClick={() => onSort(column.field)} data-testid={`sort-${column.field}`}>
+                    <button type="button" className="sort-button" onClick={() => onSort(column.field)} data-testid={`sort-${column.field}`}>
                       {column.label}
                       {sorted !== undefined && <span aria-hidden="true">{sorted === "asc" ? " ▲" : " ▼"}</span>}
                     </button>
@@ -351,7 +354,7 @@ function RecordTable({ records, columns, sort, sortWords, onSort, recordPath }: 
         <tbody>
           {records.map((record) => (
             <tr key={record.id} data-record-id={record.id}>
-              <th scope="row" style={{ textAlign: "left", fontWeight: "normal" }}>
+              <th scope="row">
                 <NameCell record={record} column={nameColumn} recordPath={recordPath} />
               </th>
               {otherColumns.map((column) => (
@@ -368,15 +371,15 @@ function RecordTable({ records, columns, sort, sortWords, onSort, recordPath }: 
 function RecordCards({ records, columns, recordPath }: { records: readonly RecordView[]; columns: readonly ListColumn[]; recordPath: (id: string) => string }) {
   const [nameColumn, ...otherColumns] = columns;
   return (
-    <ul data-testid="list-cards" style={{ listStyle: "none", padding: 0, display: "grid", gap: "var(--space-2)" }}>
+    <ul data-testid="list-cards" className="list-cards">
       {records.map((record) => (
-        <li key={record.id} data-record-id={record.id} style={{ padding: "var(--space-2)", background: "var(--color-surface-alt)", borderRadius: "var(--radius-card)" }}>
-          <p style={{ margin: 0 }}><NameCell record={record} column={nameColumn} recordPath={recordPath} /></p>
-          <dl style={{ margin: 0 }}>
+        <li key={record.id} data-record-id={record.id} className="list-card">
+          <p className="list-card-name"><NameCell record={record} column={nameColumn} recordPath={recordPath} /></p>
+          <dl className="list-card-facts">
             {otherColumns.map((column) => (
-              <div key={column.field} style={{ display: "flex", gap: "var(--space-1)" }}>
+              <div key={column.field} className="list-card-fact">
                 <dt>{column.label}:</dt>
-                <dd style={{ margin: 0 }}><FieldValue record={record} field={column.field} kind={column.kind} /></dd>
+                <dd><FieldValue record={record} field={column.field} kind={column.kind} /></dd>
               </div>
             ))}
           </dl>

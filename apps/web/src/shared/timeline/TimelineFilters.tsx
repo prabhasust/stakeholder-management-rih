@@ -8,6 +8,8 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { SecondaryButton } from "../components/SecondaryButton";
 import { formatDate } from "../format/date-time";
 import type { FilterChoices, TimelineFilterValues } from "./timeline-client";
+import "../theme-components/form.css";
+import "./timeline.css";
 
 interface Option {
   value: string;
@@ -41,8 +43,8 @@ export function filterSummaryOf(values: TimelineFilterValues, choices: FilterCho
 function Labelled({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
-    <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-      <label htmlFor={id}>{label}</label>
+    <div className="form-field">
+      <label htmlFor={id} className="form-label">{label}</label>
       {children(id)}
     </div>
   );
@@ -54,7 +56,7 @@ function Choose({ label, anyWord, options, value, onChange }: {
   return (
     <Labelled label={label}>
       {(id) => (
-        <select id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}>
+        <select id={id} className="form-control" value={value ?? ""} onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}>
           <option value="">{anyWord}</option>
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
@@ -91,7 +93,7 @@ export function TimelineFilters({ choices, values = {}, onChange, summary, onCle
   return (
     <div>
       {choices !== undefined && onChange !== undefined && (
-        <fieldset style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)", border: "none", padding: 0, margin: 0 }}>
+        <fieldset className="timeline-filters">
           <legend>Filter the history</legend>
           <Choose label="Type" anyWord="Any type" value={values.type} onChange={set("type")}
             options={choices.types.map((type) => ({ value: type.code, label: named(type) }))} />
@@ -103,12 +105,12 @@ export function TimelineFilters({ choices, values = {}, onChange, summary, onCle
             options={choices.people.map((person) => ({ value: person.id, label: person.displayName }))} />
           <Choose label="Owner" anyWord="Any owner" value={values.owner} onChange={set("owner")}
             options={choices.owners.map((owner) => ({ value: owner.id, label: owner.displayName }))} />
-          <Labelled label="From">{(id) => <input id={id} type="date" value={values.from ?? ""} onChange={(event) => set("from")(event.target.value)} />}</Labelled>
-          <Labelled label="To">{(id) => <input id={id} type="date" value={values.to ?? ""} onChange={(event) => set("to")(event.target.value)} />}</Labelled>
+          <Labelled label="From">{(id) => <input id={id} className="form-control" type="date" value={values.from ?? ""} onChange={(event) => set("from")(event.target.value)} />}</Labelled>
+          <Labelled label="To">{(id) => <input id={id} className="form-control" type="date" value={values.to ?? ""} onChange={(event) => set("to")(event.target.value)} />}</Labelled>
           <Labelled label="Keyword">
             {(id) => (
               <input
-                id={id} type="text" maxLength={100} value={keyword} onChange={(event) => setKeyword(event.target.value)} onBlur={applyKeyword}
+                id={id} className="form-control" type="text" maxLength={100} value={keyword} onChange={(event) => setKeyword(event.target.value)} onBlur={applyKeyword}
                 onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyKeyword(); } }}
               />
             )}

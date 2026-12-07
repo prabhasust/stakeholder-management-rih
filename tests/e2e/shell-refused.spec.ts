@@ -5,7 +5,7 @@
 // and T044.
 import { expect, test, type Page } from "@playwright/test";
 import { boardReader, disabledLeaver, noHubGroupUser, singleRoleUser } from "../helpers/shell-users";
-import { openSignedIn, signInAs, signInButtonName, signInToShell } from "./support";
+import { HOME_GREETING, openSignedIn, signInAs, signInButtonName, signInToShell } from "./support";
 
 const START = "You can't open this page with your current access.";
 const END = "Ask your hub administrator.";
@@ -35,7 +35,7 @@ test.describe("a seeded Engager", () => {
     await openSignedIn(page, "/admin");
     await expectOnlyTheRefusedMessage(page, REFUSED_TEXT.admin);
     await page.getByTestId("page-area").getByRole("link", { name: "Go to Home" }).click();
-    await expect(page.getByTestId("page-title")).toHaveText("Home");
+    await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
   });
 
   test("opening /data-quality sees the FR-030 text naming both roles", async ({ page }) => {

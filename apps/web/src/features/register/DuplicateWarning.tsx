@@ -5,9 +5,12 @@
 // returned, which is only what the user may open.
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { InAppLink } from "../../shared/components/InAppLink";
+import { ModalCard } from "../../shared/theme-components/ModalCard";
 import type { DuplicateMatch } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { recordPathOf } from "./register-paths";
+import "../../shared/components/primitives.css";
+import "./register.css";
 
 /** Why a record matched, in words. */
 const REASON_WORDS: Record<DuplicateMatch["reason"], string> = {
@@ -25,25 +28,23 @@ export interface DuplicateWarningProps {
 }
 
 export function DuplicateWarning({ matches, onCancel, onOpenExisting, onSaveAnyway, saving }: DuplicateWarningProps) {
-  // The warning is announced as it appears (role="alert" on its heading); focus is not moved by script, so the
-  // stylesheet's focus outline (:focus-visible) shows on whatever the keyboard reaches next.
+  // The warning is announced as it appears (role="alert" on its heading). Escape is Cancel (F-051 FR-056).
   return (
-    <section data-testid="duplicate-warning" aria-labelledby="duplicate-warning-heading" role="region"
-      style={{ border: "1px solid var(--color-border)", padding: "var(--space-2)", display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>
-      <h3 id="duplicate-warning-heading" role="alert" style={{ margin: 0 }}>{REGISTER_WORDS.duplicateWarning}</h3>
-      <ul style={{ margin: 0 }}>
+    <ModalCard labelledBy="duplicate-warning-heading" testId="duplicate-warning" onClose={onCancel}>
+      <h3 id="duplicate-warning-heading" role="alert" className="register-panel-title">{REGISTER_WORDS.duplicateWarning}</h3>
+      <ul className="register-panel-title">
         {matches.map((match) => (
           <li key={match.id}>
-            <InAppLink path={recordPathOf(match.kind, match.id)}>{match.displayName === "" ? "Unnamed record" : match.displayName}</InAppLink>
+            <InAppLink path={recordPathOf(match.kind, match.id)} previewOf={{ kind: match.kind, id: match.id }}>{match.displayName === "" ? "Unnamed record" : match.displayName}</InAppLink>
             <span> — {REASON_WORDS[match.reason]}</span>
           </li>
         ))}
       </ul>
-      <div style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
+      <div className="register-buttons">
         <SecondaryButton label="Cancel" onClick={onCancel} disabled={saving} />
         <SecondaryButton label="Open the existing record" onClick={() => onOpenExisting(matches[0])} disabled={saving} />
         <button type="button" onClick={onSaveAnyway} disabled={saving}>{saving ? "Saving" : "Save anyway"}</button>
       </div>
-    </section>
+    </ModalCard>
   );
 }

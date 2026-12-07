@@ -67,7 +67,11 @@ async function expectVisibleFocus(page: Page, label: string): Promise<void> {
  */
 async function expectKeyboardReachesEveryAction(page: Page, regionTestId: string, label: string): Promise<void> {
   const region = page.getByTestId(regionTestId);
-  const actions = region.locator("a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])");
+  // F-050 locator change: a tab that is not the chosen one is left out of the Tab order and reached with the arrow keys, as the
+  // WAI-ARIA tabs pattern says (shared/records/RecordPage.tsx RecordTabs), so it is not counted as an action Tab must reach.
+  // The organisation chart opens as a tree on a narrow screen; its one item in the Tab order (the others take the arrow keys) is an action too.
+  // F-051: the stakeholder list's rows or cards share one Tab stop (the arrow keys move between them); it is an action too.
+  const actions = region.locator("a[href], button:not([disabled]):not([role='tab'][tabindex='-1']), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='treeitem'][tabindex='0'], [data-stakeholder-id][tabindex='0'], [role='option'][tabindex='0']");
   const total = await actions.count();
   expect(total, `${label}: actions`).toBeGreaterThan(0);
   const reached = new Set<string>();
@@ -125,8 +129,14 @@ const BAND_WIDTHS = [1280, 1024, 375] as const;
 
 /** The responsive pass for a screen or dialog that is open now: each band's width, no sideways scroll, checked in full. */
 async function checkAtEveryWidth(page: Page, regionTestId: string, label: string): Promise<void> {
+  // The pointer rests on whatever the last click left under it, which can be a name link: its hover card would open mid-check
+  // and be measured while it is still placed for the old width. The card has its own checks (design-people-directory).
+  await page.mouse.move(0, 0);
+  await expect(page.getByTestId("preview-card"), `${label}: no hover card is open`).toHaveCount(0);
   for (const width of BAND_WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
+    // Two frames, so the page has answered the resize (a hover card that was open closes on it) before it is measured.
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     expect(await sidewaysOverflow(page), `${label} ${width}`).toBeLessThanOrEqual(0);
     await checkScreen(page, regionTestId, `${label} ${width}`);
   }
@@ -152,7 +162,8 @@ test.describe("TS-40 list and record pages (T017)", () => {
     await signInAsSeeded(page, personEntry().seededUser);
     await openList(page);
     for (const view of ["Cards", "Table"]) {
-      await page.getByTestId("view-toggle").getByRole("button", { name: view, exact: true }).click();
+      // By keyboard: after a mouse click the browser shows no outline on a button focused by script (`:focus-visible`).
+      await page.getByTestId("view-toggle").getByRole("button", { name: view, exact: true }).press("Enter");
       await checkScreen(page, "stakeholder-list", `list ${view}`);
     }
   });

@@ -197,6 +197,38 @@ export async function withChangeLogged<T>(request: AccessRequest, change: Change
   return result;
 }
 
+/** A yes-or-no question the store answers about one record, which is logged each time it is asked. */
+export interface QuestionToLog<T> {
+  operation: string;
+  /** The question's name in the entry's detail, such as `hidden_links`. */
+  check: string;
+  storeTable: string;
+  id: string;
+  ask: () => Promise<ConnectorResult<T>>;
+}
+
+/**
+ * Asks, then writes the question's one entry before the answer is used (F-016 CR-F016-09 condition 2): `allowed` when
+ * the store answered, `failed` when it did not. The entry never holds the answer. If it cannot be written the answer is
+ * not used and the reply is log_unavailable.
+ */
+export async function withQuestionLogged<T>(request: AccessRequest, question: QuestionToLog<T>): Promise<ConnectorResult<T>> {
+  const { operation, check, storeTable, id, ask } = question;
+  const { caller, dependencies } = request;
+  const answered = await ask();
+  const written = await dependencies.accessLog.write({
+    caller: { objectId: caller.objectId }, requestId: caller.requestId, action: "read",
+    outcome: answered.status === "success" ? "allowed" : "failed",
+    receipt: "action", recordTable: storeTable, recordIds: [id], recordCount: 1,
+    detail: `${entryDetailOf(caller.requestId, adminRoleOf(request.user))};check=${check}`,
+  });
+  if (!written.written) {
+    dependencies.diagnostics.record("log_unavailable", caller.requestId);
+    return failure(operation, "log_unavailable");
+  }
+  return answered;
+}
+
 /** Writes the refusal with the service identity, sends access.denied, and gives the reply for it. */
 export async function refuse(
   request: AccessRequest, operation: string, action: Action, table: string | undefined, decision: Decision, id?: string,

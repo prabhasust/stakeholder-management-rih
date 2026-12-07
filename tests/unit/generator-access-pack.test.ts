@@ -11,13 +11,14 @@ import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
-import { HELD_AT_REVIEWED_VERSION } from "../../data/synthetic/held-seeds";
 import { PACK_CONFIG } from "../helpers/directory-build";
+import { PACK_VERSION } from "../helpers/pack-version";
 import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } from "../helpers/real-identity-seed";
 
 // F-006 wrote this at 2.4.0; F-009 and F-013 both raise the pack to 2.5.0 (F-009 plan.md; F-013 GEN-010), and F-014 to
-// 2.6.0 (DEC-F014-06), and F-017 to 2.7.0 (DEC-F017-14). Every seed must follow.
-const NEW_PACK_VERSION = "2.8.0"; // F-016 (DEC-F016-06)
+// 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14), F-019 to 2.8.0 (CR-F019-06), F-050 to 2.9.0, F-028 to 2.10.0
+// (DEC-F028-01), F-051 to 2.11.0 and F-016 to the next minor. Every seed must follow.
+const NEW_PACK_VERSION = PACK_VERSION;
 const SEEDS = "data/synthetic/seeds";
 const ACCESS_KEYS = [
   "identity.hubGroupRoles", "identity.hubGroupScopes", "identity.hubGroupClearances", "access.ringFencedScopes",
@@ -28,9 +29,9 @@ const ACCESS_KEYS = [
 const seedNames = () => mockSeedFileNames(SEEDS);
 const seedOf = (name: string) => JSON.parse(readFileSync(join(SEEDS, name), "utf8")) as MockSeed;
 
-/** The seeds left at another version, named, so a failure says which file. A held identity seed is expected at its held version. */
+/** The seeds left at another version, named, so a failure says which file. */
 const seedsNotAt = (version: string, seeds: Array<{ name: string; packVersion: string }>) =>
-  seeds.filter((seed) => seed.packVersion !== (HELD_AT_REVIEWED_VERSION[seed.name.replace(/\.json$/, "")] ?? version)).map((seed) => seed.name);
+  seeds.filter((seed) => seed.packVersion !== version).map((seed) => seed.name);
 
 describe("T-GEN-04 pack version 2.5.0 (F-006 FR-023, raised by F-009)", () => {
   it("is the version of pack.json and of all 24 seeds", () => {

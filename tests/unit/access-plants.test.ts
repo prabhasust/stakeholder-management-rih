@@ -37,8 +37,11 @@ describe("FR-002 / FR-022 access plants", () => {
     }
   });
 
+  // F-019 re-points its own CON-11 plant, ACCESS-019 (DEC-F019-03); tests/unit/assistant-seed.test.ts checks it.
+  const isAssistantPlant = (plant: { targetConId: string }) => plant.targetConId === "CON-11";
+
   it("keeps the two mock personas for the plants of the other connectors (their features re-point them)", () => {
-    for (const plant of plants.accessPlants.filter((candidate) => !isRecordsPlant(candidate))) {
+    for (const plant of plants.accessPlants.filter((candidate) => !isRecordsPlant(candidate) && !isAssistantPlant(candidate))) {
       expect(plant.visibleTo, plant.plantId).toBe("MOCK-TEST-PERSONA");
       expect(plant.hiddenFrom, plant.plantId).toBe("MOCK-READONLY-PERSONA");
       expect(itemById.get(plant.itemId)?.permittedViewers, plant.plantId).toEqual(["MOCK-TEST-PERSONA"]);

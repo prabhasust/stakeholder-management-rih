@@ -437,8 +437,10 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
   const commitments = of("srih_commitments");
   const dueOf = (entry: Held) => String(entry.row.srih_duedate);
   const byDueThenId = (first: Held, second: Held) => dueOf(first).localeCompare(dueOf(second)) || first.id.localeCompare(second.id);
-  const overdue = commitments.filter((entry) => entry.row.srih_status === "overdue").sort(byDueThenId);
-  const upcoming = commitments.filter((entry) => entry.row.srih_status !== "done" && entry.row.srih_status !== "overdue" && Date.parse(dueOf(entry)) >= nowMilliseconds).sort(byDueThenId);
+  // Overdue means due before now and not done, whatever the status word says.
+  const notDone = commitments.filter((entry) => entry.row.srih_status !== "done");
+  const overdue = notDone.filter((entry) => Date.parse(dueOf(entry)) < nowMilliseconds).sort(byDueThenId);
+  const upcoming = notDone.filter((entry) => Date.parse(dueOf(entry)) >= nowMilliseconds).sort(byDueThenId);
 
   return {
     packVersion: source.packVersion, writtenBeforeItems: true, simulatedMarking: "SIMULATED DATA", now: nowText, entries,

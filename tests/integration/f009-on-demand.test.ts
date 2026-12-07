@@ -14,7 +14,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import type { Server } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerHubJobs } from "../../scripts/hub-job-triggers";
 import { createLocalHubClock } from "../../scripts/local-hub-clock";
 import { startBackend, type StartedBackend } from "../../services/bff/src/start-backend";
@@ -55,6 +55,7 @@ let simulation: Simulation | undefined;
 let started: StartedBackend | undefined;
 
 afterEach(async () => {
+  vi.useRealTimers();
   const server: Server | undefined = started?.server;
   if (server) await new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections(); });
   started = undefined;
@@ -71,6 +72,9 @@ function scenarioRoot(): string {
 describe("TS-F009-SIM/01 and HLT-05 (trigger) the pick-up and its health check on demand", () => {
   it("each tick runs one read or one check at the step's time; the hour plays in under 60 s", async () => {
     const realStart = performance.now();
+    // The hub clock only moves forward, so "now" must be before the scenario's Monday or the first tick changes
+    // nothing. Only Date is faked: timers and performance.now() stay real.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-06T09:00:00+11:00") });
     simulation = await startSimulation();
     const clock = createLocalHubClock(() => TEST_NOW);
     const directory = new ScriptedDirectory([JOINER]);

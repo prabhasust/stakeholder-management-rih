@@ -416,6 +416,21 @@ describe("paging, loading and errors (FR-004, FR-006, TB-W4)", () => {
     expect(document.activeElement).toBe(more);
   });
 
+  it("nfr_002 when loading more fails again, focus moves to the new 'Try again' button (WCAG 2.4.3)", async () => {
+    const getTimeline = vi
+      .fn<TimelineClient["getTimeline"]>()
+      .mockResolvedValueOnce(pageOf([entryOf({ id: "c-1", subject: "First page" })], "cursor-2"))
+      .mockRejectedValue(new RecordsProblem("unavailable"));
+    render(<Timeline client={{ getTimeline }} subject={SUBJECT} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+    const first = await screen.findByRole("button", { name: "Try again" });
+    first.focus();
+    // Pressing it takes the error away while the page loads, so the focus is lost until the new error arrives.
+    fireEvent.click(first);
+    await waitFor(() => expect(getTimeline).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" })));
+  });
+
   async function pressShowMore() {
     const more = screen.getByRole("button", { name: "Show more" });
     more.focus();

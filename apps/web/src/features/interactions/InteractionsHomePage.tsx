@@ -11,6 +11,8 @@ import { useRecordsSession } from "../../shared/records/records-context";
 import { NotReadyYetPage } from "../shell/components/pages/NotReadyYetPage";
 import type { Removal } from "./interaction-client";
 import { REMOVAL_WORDS } from "./interaction-messages";
+import "../../shared/theme-components/theme-components.css";
+import "./interactions.css";
 
 const KINDS: readonly Removal[] = ["soft-deleted", "archived"];
 /** The condition of the delete grant that gives each kind's right. */
@@ -43,7 +45,7 @@ export function InteractionsHomePage() {
   if (allowed === undefined) return <LoadingState />;
   if (allowed.length === 0) return <NotReadyYetPage />;
   return (
-    <ul data-testid="interactions-page" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+    <ul data-testid="interactions-page" className="theme-card interaction-list">
       {allowed.map((kind) => <li key={kind}><InAppLink path={removedListPath(kind)}>{REMOVAL_WORDS.listTitleOf[kind]}</InAppLink></li>)}
     </ul>
   );

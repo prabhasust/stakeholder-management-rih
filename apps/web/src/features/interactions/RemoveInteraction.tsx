@@ -7,7 +7,8 @@
 // - A refusal says who can do it (M-18) or the save words; the page stays. After a conflict (M-09) "Reload" reads the
 //   interaction again. Success goes to the Interactions page, because the interaction has no page of its own any more.
 import { useRef, useState } from "react";
-import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../../shared/components/SecondaryButton";
+import { SecondaryButton, SECONDARY_BUTTON_CLASS } from "../../shared/components/SecondaryButton";
+import "./interactions.css";
 import { RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { navigate } from "../../shared/shell/routing";
 import { UNDER_THE_BUTTONS } from "./action-bar-layout";
@@ -69,14 +70,14 @@ export function RemoveInteraction({ view, reload }: { view: InteractionView; rel
     // `contents` puts the buttons straight into the action bar; the confirm step takes a whole line under them.
     <div data-testid="remove-actions" style={{ display: "contents" }}>
       {kinds.map((kind) => (
-        <button key={kind} type="button" style={SECONDARY_BUTTON_STYLE} ref={(element) => { openers.current[kind] = element; }} onClick={() => choose(kind)}>
+        <button key={kind} type="button" className={SECONDARY_BUTTON_CLASS} ref={(element) => { openers.current[kind] = element; }} onClick={() => choose(kind)}>
           {REMOVAL_WORDS.buttonOf[kind]}
         </button>
       ))}
       {choosing !== undefined && (
         <div data-testid="remove-confirm" role="group" aria-label={`Confirm: ${REMOVAL_WORDS.buttonOf[choosing]}`} style={UNDER_THE_BUTTONS}>
           <p>{REMOVAL_WORDS.confirm(REMOVAL_WORDS.roleWordOf[choosing])}</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
+          <div className="interaction-row">
             <SecondaryButton label={REMOVAL_WORDS.buttonOf[choosing]} onClick={() => void remove(choosing)} disabled={busy} />
             <SecondaryButton label={REMOVAL_WORDS.cancel} onClick={cancel} disabled={busy} />
           </div>

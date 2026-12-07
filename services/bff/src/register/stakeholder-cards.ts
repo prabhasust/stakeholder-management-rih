@@ -2,6 +2,8 @@
 // for the whole page at once (R-08): the nearest visible organisation of each, last contact, primary owner and, for an
 // organisation, its status and the last contact over its people and its visible units' people.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
+import { WHO_CAN_SEE_FALLBACK } from "../config/environment-profile";
+import { buildTrustFacts, type WhoCanSeeResolver } from "../records/trust-facts";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { lastContactOf, rollUpPeople } from "./linked-records";
 import { assignmentsOf, contactOf, hubUserNamesOf, lastContactByPerson, primaryOwnerIdOf } from "./register-facts";
@@ -68,6 +70,7 @@ async function rollUpsOf(reader: RegisterReader, organisationIds: readonly strin
 /** The cards of one page, in the page's order. */
 export async function cardsOf(
   reader: RegisterReader, page: ReadonlyArray<{ table: TableName; row: StoredRecord }>, cache: OrganisationCache, now: Date,
+  whoCanSee: WhoCanSeeResolver = () => WHO_CAN_SEE_FALLBACK,
 ): Promise<ReadResult<StakeholderCard[]>> {
   const people = page.filter((entry) => entry.table === "person").map((entry) => entry.row);
   const organisations = page.filter((entry) => entry.table === "organisation").map((entry) => entry.row);
@@ -109,6 +112,7 @@ export async function cardsOf(
         organisation: typeof row.organisation === "string" ? references.value.get(row.organisation) ?? null : null,
         lastContact: lastContact.get(row.id) ?? null,
         primaryOwner: ownerOf(row.id),
+        trust: buildTrustFacts(row, whoCanSee),
       });
     }
     const covered = new Set(rolledUp.get(row.id) ?? []);
@@ -116,6 +120,7 @@ export async function cardsOf(
       organisation: typeof row.parentOrganisation === "string" ? references.value.get(row.parentOrganisation) ?? null : null,
       lastContact: lastContactOf(contact.value.links.filter((link) => covered.has(link.person)), contact.value.interactions),
       primaryOwner: ownerOf(row.id),
+      trust: buildTrustFacts(row, whoCanSee),
       organisationStatus: referenceRefOf(row.status, statusRows),
     });
   });

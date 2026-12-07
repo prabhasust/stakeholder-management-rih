@@ -20,10 +20,13 @@ import type { ConnectorFailureResult } from "../../../../connectors/shared/resul
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { searchRecords } from "../access/access-reads";
 import { lastContactOf, linkedListsOf } from "../register/linked-records";
+import { organisationTypeCountsOf } from "../register/organisation-type-counts";
 import { freshStates, mergedPage, statesOfText, statesText, type PageSource } from "../register/merged-pages";
-import { artefactsOf, assignmentsOf, contactOf, hubUserNamesOf } from "../register/register-facts";
+import { WHO_CAN_SEE_FALLBACK } from "../config/environment-profile";
+import { buildTrustFacts, type WhoCanSeeResolver } from "../records/trust-facts";
+import { artefactsOf, assignmentsOf, contactOf, hubUserNamesOf, primaryOwnerIdOf } from "../register/register-facts";
 import { createRegisterReader, onceEach, organisationReaderOf, organisationRowOf, type RegisterReader } from "../register/register-reads";
-import { ownersSectionOf, organisationRecordViewOf, personNameOf, personRecordViewOf } from "../register/register-views";
+import { buildCardView, ownersSectionOf, organisationRecordViewOf, personNameOf, personRecordViewOf } from "../register/register-views";
 import { isReferenceList, referenceRefOf, tableOfList, valuesOfList, type ReferenceRow } from "../register/reference-values";
 import { peopleSeenInRole, rolesSeenOf, type RoleRow } from "../register/roles-seen";
 import {
@@ -71,6 +74,7 @@ const ROUTES: ReadonlyArray<{ method: string; pattern: RegExp; operation: Regist
   { method: "GET", pattern: new RegExp(`^/reference-values/${SEGMENT}$`), operation: "listReferenceValues", names: ["list"] },
   { method: "POST", pattern: new RegExp(`^/reference-values/${SEGMENT}$`), operation: "addReferenceValue", names: ["list"] },
   { method: "PATCH", pattern: new RegExp(`^/reference-values/${SEGMENT}/${SEGMENT}$`), operation: "changeReferenceValue", names: ["list", "id"] },
+  { method: "GET", pattern: /^\/summary\/by-organisation-type$/, operation: "countsByOrganisationType", names: [] },
 ];
 
 /** The register operation a request names, or undefined for any method and path the contract does not declare. */
@@ -178,7 +182,7 @@ async function cardPage(
   if (sources.length === 0) return ok({ cards: [], pageSize });
   const page = await mergedPage(reader, sources, states, pageSize);
   if (!page.ok) return problemOf(reader, page.failure, "many");
-  const cards = await cardsOf(reader, page.value.rows, newOrganisationCache(), (services.now ?? (() => new Date()))());
+  const cards = await cardsOf(reader, page.value.rows, newOrganisationCache(), (services.now ?? (() => new Date()))(), whoCanSeeOf(services));
   if (!cards.ok) return problemOf(reader, cards.failure, "many");
   const next = page.value.next === undefined ? undefined : issueCursor(key, statesText(page.value.next), bound);
   return ok({ cards: cards.value, pageSize, ...(next === undefined ? {} : { nextCursor: next }) });
@@ -353,7 +357,7 @@ export async function searchStakeholdersDoor(services: RegisterDoorServices, cal
       }
     }
   }
-  const cards = await cardsOf(reader, page.slice(0, pageSize), newOrganisationCache(), (services.now ?? (() => new Date()))());
+  const cards = await cardsOf(reader, page.slice(0, pageSize), newOrganisationCache(), (services.now ?? (() => new Date()))(), whoCanSeeOf(services));
   if (!cards.ok) return problemOf(reader, cards.failure, "many");
   // F-006 leaves the store's cursor out when this page dropped a hidden hit, so "more follow" never hints at one.
   const nextCursor = nextSearchCursor(services.cursorKey, found.value.nextCursor, bound);
@@ -372,12 +376,76 @@ function checkedIdOnly(call: RegisterDoorCall): RegisterDoorOutcome | undefined 
 
 const notFound: RegisterDoorOutcome = { kind: "problem", problem: { kind: "not_found" } };
 
+/** The words for who can see a record: this server's, or the fixed fallback when it has none (F-050 FR-017). */
+const whoCanSeeOf = (services: RegisterDoorServices): WhoCanSeeResolver => services.whoCanSee ?? (() => WHO_CAN_SEE_FALLBACK);
+
+/**
+ * An id from the path and the one optional `view` parameter (F-050 CR-F050-03): `record` (the default) or `card`. Any
+ * other value, a second `view` and any other parameter are refused, naming the parameter and never its value.
+ */
+function checkedIdAndView(call: RegisterDoorCall): { refusal?: RegisterDoorOutcome; view?: "record" | "card" } {
+  if (call.route.id === undefined || !UUID.test(call.route.id)) return { refusal: refused("id") };
+  for (const parameter of call.query.keys()) if (parameter !== "view") return { refusal: refused(parameter.slice(0, 60)) };
+  const asked = call.query.getAll("view");
+  if (asked.length > 1 || (asked.length === 1 && asked[0] !== "record" && asked[0] !== "card")) return { refusal: refused("view") };
+  return { view: asked[0] === "card" ? "card" : "record" };
+}
+
+/**
+ * The card view of one person or organisation (F-050 FR-016): the record, its current owner assignments and the nearest
+ * organisation the user may open, each read as the user, and nothing else. A restricted record's read is logged by F-006's
+ * read, exactly once, and fails closed when the log cannot be written.
+ */
+async function cardViewDoor(services: RegisterDoorServices, reader: RegisterReader, table: "person" | "organisation", id: string): Promise<RegisterDoorOutcome> {
+  const cardFields = table === "person" ? PERSON_CARD_FIELDS : ORGANISATION_CARD_FIELDS;
+  const read = await reader.readOne(table, id, [...cardFields, ...(table === "organisation" ? ["organisationType"] : [])]);
+  if (!read.ok) return problemOf(reader, read.failure, "one");
+  // An archived record is the same 404 as a missing one: a hover card never opens on a record archived since the list loaded.
+  if (read.value === undefined || read.value.state === "archived") return notFound;
+  const row = read.value;
+  const user = await reader.user();
+
+  const cache = newOrganisationCache();
+  cache.known.set(row.id, organisationRowOf(row));
+  cache.checked.add(row.id);
+  const aboveId = table === "person" ? row.organisation : row.parentOrganisation;
+  let organisation: OrganisationRef | null = null;
+  if (typeof aboveId === "string") {
+    const references = await visibleReferencesOf(reader, [aboveId], cache);
+    if (!references.ok) return problemOf(reader, references.failure, "one");
+    organisation = references.value.get(aboveId) ?? null;
+  }
+
+  let primaryOwner = null;
+  if (row.personType !== "internal") {
+    const assignments = await assignmentsOf(reader, [row.id]);
+    if (!assignments.ok) return problemOf(reader, assignments.failure, "one");
+    const ownerId = primaryOwnerIdOf(assignments.value.get(row.id) ?? [], (services.now ?? (() => new Date()))());
+    if (ownerId !== undefined) {
+      const names = await hubUserNamesOf(reader, [ownerId]);
+      if (!names.ok) return problemOf(reader, names.failure, "one");
+      primaryOwner = names.value(ownerId);
+    }
+  }
+
+  let organisationType = null;
+  let organisationStatus = null;
+  if (table === "organisation") {
+    const references = await referenceRowsOf(reader, [], [row.organisationType, row.status]);
+    if (!references.ok) return problemOf(reader, references.failure, "one");
+    organisationType = referenceRefOf(row.organisationType, references.value.categories);
+    organisationStatus = referenceRefOf(row.status, references.value.categories);
+  }
+  return ok(buildCardView(table, row, { user, organisation, primaryOwner, organisationType, organisationStatus, trust: buildTrustFacts(row, whoCanSeeOf(services)) }));
+}
+
 /** GET /api/v1/register/people/{id}: one person's page; one the user may not open is the same 404 as a missing one. */
 export async function getPersonRecordDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
-  const refusal = checkedIdOnly(call);
-  if (refusal) return refusal;
+  const checked = checkedIdAndView(call);
+  if (checked.refusal) return checked.refusal;
   const reader = readerOf(services, call);
   if (!reader) return unavailable;
+  if (checked.view === "card") return cardViewDoor(services, reader, "person", call.route.id!);
   const read = await reader.readOne("person", call.route.id!, PERSON_PAGE_FIELDS);
   if (!read.ok) return problemOf(reader, read.failure, "one");
   if (read.value === undefined) return notFound;
@@ -419,15 +487,17 @@ export async function getPersonRecordDoor(services: RegisterDoorServices, call: 
     responsiblePerson: internal && typeof row.hubUser === "string" ? { id: row.hubUser, displayName: personNameOf(row) } : null,
     rolesSeen: rolesSeenOf(contact.value.links, contact.value.interactions, roles),
     linked: linkedListsOf(contact.value.links, artefacts.value),
+    trust: buildTrustFacts(row, whoCanSeeOf(services)),
   }));
 }
 
 /** GET /api/v1/register/organisations/{id}: one organisation's page, its roll-up over its people and visible units. */
 export async function getOrganisationRecordDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
-  const refusal = checkedIdOnly(call);
-  if (refusal) return refusal;
+  const checked = checkedIdAndView(call);
+  if (checked.refusal) return checked.refusal;
   const reader = readerOf(services, call);
   if (!reader) return unavailable;
+  if (checked.view === "card") return cardViewDoor(services, reader, "organisation", call.route.id!);
   const read = await reader.readOne("organisation", call.route.id!, ORGANISATION_PAGE_FIELDS);
   if (!read.ok) return problemOf(reader, read.failure, "one");
   if (read.value === undefined) return notFound;
@@ -471,6 +541,7 @@ export async function getOrganisationRecordDoor(services: RegisterDoorServices, 
     lastContact: lastContactOf(contact.value.links, contact.value.interactions),
     linked: linkedListsOf(contact.value.links, artefacts.value),
     rollUpComplete: rollUp.value.complete,
+    trust: buildTrustFacts(row, whoCanSeeOf(services)),
   }));
 }
 
@@ -586,6 +657,21 @@ export async function listReferenceValuesDoor(services: RegisterDoorServices, ca
   return ok({ values: page, pageSize, ...(nextCursor === undefined ? {} : { nextCursor }) });
 }
 
+/**
+ * GET /api/v1/register/summary/by-organisation-type (F-051 FR-041, CR-F051-04): counts by organisation type of what the
+ * user may open, for Home's charts. It takes no parameter.
+ */
+export async function countByOrganisationTypeDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
+  const { refusal } = checkedQuery(call.query, []);
+  if (refusal) return refusal;
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const counts = await organisationTypeCountsOf(reader);
+  if (!counts.ok) return problemOf(reader, counts.failure, "many");
+  if (counts.value === "over_limit") return { kind: "problem", problem: { kind: "count_limit_reached" } };
+  return ok(counts.value);
+}
+
 /** The doors built so far. Every other operation of the route table answers 501 until its task. */
 const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   listStakeholders: listStakeholdersDoor,
@@ -595,6 +681,7 @@ const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   getOrganisationTree: getOrganisationTreeDoor,
   listOrganisationPeople: listOrganisationPeopleDoor,
   listReferenceValues: listReferenceValuesDoor,
+  countsByOrganisationType: countByOrganisationTypeDoor,
   // The write doors answer with the record's page, read again after the change as the user (contract 200/201 body).
   checkDuplicates: checkDuplicatesDoor,
   createPerson: (services, call) => createPersonDoor(services, call, getPersonRecordDoor),

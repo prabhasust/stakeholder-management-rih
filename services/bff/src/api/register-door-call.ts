@@ -4,6 +4,7 @@
 import type { AccessSettingsReader } from "../access/access-settings-reader";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
+import type { WhoCanSeeResolver } from "../records/trust-facts";
 import type { IdempotentReplies } from "./idempotent-replies";
 import type { BackendAccessServices } from "./me-access-route";
 import type { CursorKey } from "./record-cursor";
@@ -13,7 +14,7 @@ export type RegisterOperation =
   | "listStakeholders" | "searchStakeholders" | "createPerson" | "getPersonRecord" | "updatePerson"
   | "createOrganisation" | "getOrganisationRecord" | "updateOrganisation" | "getOrganisationTree" | "listOrganisationPeople"
   | "archiveStakeholder" | "confirmStakeholder" | "changePrimaryOwner" | "addSecondaryOwner" | "endSecondaryOwner"
-  | "checkDuplicates" | "listReferenceValues" | "addReferenceValue" | "changeReferenceValue";
+  | "checkDuplicates" | "listReferenceValues" | "addReferenceValue" | "changeReferenceValue" | "countsByOrganisationType";
 
 export interface RegisterRoute {
   operation: RegisterOperation;
@@ -45,6 +46,8 @@ export interface RegisterDoorServices {
   cursorKey: CursorKey | undefined;
   settingsReader: AccessSettingsReader;
   diagnostics: AccessDiagnostics;
+  /** The words for who can see a record (F-050 FR-017). Without it every record gets the fixed fallback phrase. */
+  whoCanSee?: WhoCanSeeResolver;
   /** The hub clock, for which owners are current. */
   now?: () => Date;
   /** The write doors' kept replies; without them every write door answers 503 (fail closed). */

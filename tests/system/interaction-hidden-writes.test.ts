@@ -146,7 +146,7 @@ describe("FR-021 a confirm with a link the owner may not read", () => {
   }, 90_000);
 });
 
-describe("CR-F016-09 outside simulated mode, until the change request is accepted (OI-F016-21)", () => {
+describe("CR-F016-09 outside simulated mode, until conditions 3 and 4 are met (DEC-F016-CR09)", () => {
   /** The store asks its yes-or-no question as a sandbox connector would; everything else stays simulated. */
   function askAsSandbox() {
     const sandbox = new RecordStoreConnector({

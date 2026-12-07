@@ -3,11 +3,13 @@
 // simulation-domain only.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { AI_ENABLED_SETTING, SUGGESTED_QUESTIONS_SETTING_KEY } from "../../data/synthetic/assistant-question-set";
 import { FRAMEWORK_ITEM_IDS } from "../../data/synthetic/framework-items";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { PACK_VERSION } from "../helpers/pack-version";
 import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms";
 import { createInteractionItems } from "../../data/synthetic/interaction-items";
 
@@ -31,10 +33,10 @@ function activeIssuesSeenPerUser(): number[] {
 }
 
 describe("TS-32 the pack holds every FR-041 item", () => {
-  // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06), and F-017 to 2.7.0 (DEC-F017-14); F-013's
-  // items are still in it.
-  it("fr_041 is pack version 2.8.0 (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14 and DEC-F016-06)", () => {
-    expect(builtLocalPack().pack.packVersion).toBe("2.8.0");
+  // F-014 raised the pack one more minor version, to 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14), F-019 to
+  // 2.8.0 (CR-F019-06), F-050 to 2.9.0 and F-028 to the next minor version, 2.10.0 (DEC-F028-01); F-013's items are still in it.
+  it("fr_041 is the current pack version (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14, CR-F019-06, F-050 and DEC-F028-01)", () => {
+    expect(builtLocalPack().pack.packVersion).toBe(PACK_VERSION);
   });
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
@@ -81,12 +83,20 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   });
 
   it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
-    // F-017 appends its mail and calendar items after these, for the same reason, and F-016 appends its interaction items
-    // after F-017's (pack 2.8.0); the framework items come right before F-017's, after every earlier item.
+    // F-017 appends its mail and calendar items after these, and F-019 one item after those, its `ai.enabled` setting
+    // row (SYN-SEED-01: added last again); F-028 then adds a record with a trap in its summary and the
+    // `assistant.suggestedQuestions` setting row, and F-016 its interaction items, each time last. The framework items
+    // come right before the Outlook block.
     const everyItem = builtLocalPack().pack.items;
     const allItems = everyItem.slice(0, everyItem.length - createInteractionItems().length);
-    const items = allItems.slice(0, allItems.length - createOutlookPackItems().length);
-    expect(allItems.slice(items.length).map((item) => item.itemId)).toEqual(createOutlookPackItems().map((item) => item.itemId));
+    expect(everyItem.slice(allItems.length).map((item) => item.itemId)).toEqual(createInteractionItems().map((item) => item.itemId));
+    const [aiSwitch, recordTrap, suggestedQuestions] = allItems.slice(-3);
+    expect(aiSwitch.realInterfaceForm.srih_key).toBe(AI_ENABLED_SETTING.key);
+    expect(recordTrap.hubRecord?.table).toBe("interaction");
+    expect(suggestedQuestions.realInterfaceForm.srih_key).toBe(SUGGESTED_QUESTIONS_SETTING_KEY);
+    const beforeAiSwitch = allItems.slice(0, -3);
+    const items = beforeAiSwitch.slice(0, beforeAiSwitch.length - createOutlookPackItems().length);
+    expect(beforeAiSwitch.slice(items.length).map((item) => item.itemId)).toEqual(createOutlookPackItems().map((item) => item.itemId));
     expect(items.slice(-FRAMEWORK_ITEM_IDS.length).map((item) => item.itemId)).toEqual([...FRAMEWORK_ITEM_IDS]);
     expect(frameworkItems().map((item) => item.seedTargets)).toEqual(FRAMEWORK_ITEM_IDS.map(() => ["SYS-006"]));
   });

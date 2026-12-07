@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["schemaVersion", "profileId", "mode", "environment", "identity", "backend", "signIn", "session", "directoryConnector", "simulatedDataMarker", "shell"],
   "properties": {
-    "schemaVersion": {"type": "string", "enum": ["1.1.0", "1.2.0", "1.3.0"], "description": "1.2.0 (F-006 DEC-F006-10) is 1.1.0 plus the optional identity.repairAdministratorGroupId; 1.3.0 (F-009 CR-F009-02) is 1.2.0 plus the optional directoryPickup and jobControl; a 1.1.0 profile is still valid, a 1.0.0 profile is not"},
+    "schemaVersion": {"type": "string", "enum": ["1.1.0", "1.2.0", "1.3.0", "1.4.0"], "description": "1.2.0 (F-006 DEC-F006-10) is 1.1.0 plus the optional identity.repairAdministratorGroupId; 1.3.0 (F-009 CR-F009-02) is 1.2.0 plus the optional directoryPickup and jobControl; 1.4.0 (F-050 CR-F050-01 C) is 1.3.0 plus the optional top-level trustStrip and the new overridable chart, border, focus and avatar colours; a 1.1.0 profile is still valid, a 1.0.0 profile is not"},
     "profileId": {"type": "string", "pattern": "^[a-z0-9-]{3,64}$"},
     "mode": {"type": "string", "enum": ["simulated", "sandbox", "live"]},
     "environment": {"type": "string", "enum": ["developer", "simulation", "sandbox", "client"]},
@@ -114,6 +114,33 @@
       }
     },
     "simulatedDataMarker": {"type": "boolean", "description": "SIM §3.1 marker switch. Must be true whenever mode is not live (1.1.0 rule below). The web app decides from the mode, fail safe (data-model.md 1.4); this field cannot hide the marker outside live mode."},
+    "trustStrip": {
+      "description": "New in 1.4.0 (F-050 FR-017, Q1). Read by the backend only; never copied to the browser. One plain-words phrase per (ring fence, sensitivity) pair. A missing row gives the fixed fallback 'Only people with access to these records can see this.' The phrase may not hold the word scope in any case (the loader also refuses a ring-fence code used as a whole word).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["whoCanSee"],
+      "properties": {
+        "whoCanSee": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ringFence", "sensitivity", "phrase"],
+            "properties": {
+              "ringFence": {"enum": ["network", "retail-facing", "network-and-retail-facing", "hub-wide"]},
+              "sensitivity": {"enum": ["general", "sensitive", "restricted"]},
+              "phrase": {
+                "allOf": [
+                  {"$ref": "#/$defs/contentValueShort"},
+                  {"properties": {"value": {"not": {"pattern": "[Ss][Cc][Oo][Pp][Ee]"}}}}
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "shell": {
       "description": "New in 1.1.0. The web app shell's settings (F-010). Copied by the web build into the browser; holds no group id, no secret and nothing about a person.",
       "type": "object",
@@ -173,8 +200,13 @@
   "allOf": [
     {
       "if": {"properties": {"identity": {"required": ["repairAdministratorGroupId"]}}, "required": ["identity"]},
-      "then": {"properties": {"schemaVersion": {"enum": ["1.2.0", "1.3.0"]}}},
-      "description": "1.2.0 (F-006 DEC-F006-10): only a 1.2.0 profile, or a 1.3.0 profile (which is 1.2.0 plus F-009's settings), may name the repair group"
+      "then": {"properties": {"schemaVersion": {"enum": ["1.2.0", "1.3.0", "1.4.0"]}}},
+      "description": "1.2.0 (F-006 DEC-F006-10): only a 1.2.0 profile, or a 1.3.0 or 1.4.0 profile (which are 1.2.0 plus later settings), may name the repair group"
+    },
+    {
+      "if": {"required": ["trustStrip"]},
+      "then": {"properties": {"schemaVersion": {"const": "1.4.0"}}},
+      "description": "1.4.0 (F-050 CR-F050-01 C): trustStrip is allowed only in a 1.4.0 profile"
     },
     {"if":{"properties": {"mode": {"enum": ["simulated", "sandbox"]}}, "required": ["mode"]}, "then": {"properties": {"simulatedDataMarker": {"const": true}}}, "description": "1.1.0: the marker switch cannot be off outside live mode (decision D3, FR-010)"},
     {
@@ -246,7 +278,7 @@
       "description": "Exactly # and six hexadecimal digits. url(...), named colours, rgb(...), var(...) and every other value are refused (threat T-08, data-model 2.3)."
     },
     "tokenOverrides": {
-      "description": "Token overrides for one value set. Only the 19 FS 9.2 token names are allowed (additionalProperties false). Each of the 14 colour tokens must match ^#[0-9A-Fa-f]{6}$ (hexColour); each other token has its own strict pattern. No value can carry url(...), a function, ; { } < > or a second declaration (T-08, FR-017).",
+      "description": "Token overrides for one value set. Only the overridable tokens of the design-token catalogue are allowed: the 19 FS 9.2 names and, from 1.4.0, the border, focus ring, avatar background and chart colours (additionalProperties false; no base token is overridable). Each of the 14 colour tokens must match ^#[0-9A-Fa-f]{6}$ (hexColour); each other token has its own strict pattern. No value can carry url(...), a function, ; { } < > or a second declaration (T-08, FR-017).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -264,11 +296,56 @@
         "color.status.risk": {"$ref": "#/$defs/hexColour"},
         "color.alert.overdue": {"$ref": "#/$defs/hexColour"},
         "color.ai": {"$ref": "#/$defs/hexColour"},
+        "color.border": {"$ref": "#/$defs/hexColour"},
+        "color.focus.ring": {"$ref": "#/$defs/hexColour"},
+        "color.avatar.background": {"$ref": "#/$defs/hexColour"},
+        "color.chart.category.1": {"$ref": "#/$defs/hexColour"},
+        "color.chart.category.2": {"$ref": "#/$defs/hexColour"},
+        "color.chart.category.3": {"$ref": "#/$defs/hexColour"},
+        "color.chart.category.4": {"$ref": "#/$defs/hexColour"},
+        "color.chart.category.5": {"$ref": "#/$defs/hexColour"},
+        "color.chart.category.6": {"$ref": "#/$defs/hexColour"},
+        "color.chart.category.7": {"$ref": "#/$defs/hexColour"},
+        "color.chart.category.8": {"$ref": "#/$defs/hexColour"},
+        "color.chart.sequence.1": {"$ref": "#/$defs/hexColour"},
+        "color.chart.sequence.2": {"$ref": "#/$defs/hexColour"},
+        "color.chart.sequence.3": {"$ref": "#/$defs/hexColour"},
+        "color.chart.sequence.4": {"$ref": "#/$defs/hexColour"},
+        "color.chart.sequence.5": {"$ref": "#/$defs/hexColour"},
+        "color.brand.light": {"$ref": "#/$defs/hexColour"},
+        "color.brand.line": {"$ref": "#/$defs/hexColour"},
+        "color.brand.accent": {"$ref": "#/$defs/hexColour"},
+        "color.canvas": {"$ref": "#/$defs/hexColour"},
+        "color.brand.onAccent": {"$ref": "#/$defs/hexColour"},
+        "color.brand.accentHover": {"$ref": "#/$defs/hexColour"},
+        "color.sidebar.background": {"$ref": "#/$defs/hexColour"},
+        "color.sidebar.text": {"$ref": "#/$defs/hexColour"},
+        "color.sidebar.muted": {"$ref": "#/$defs/hexColour"},
+        "color.sidebar.hover": {"$ref": "#/$defs/hexColour"},
+        "color.sidebar.rule": {"$ref": "#/$defs/hexColour"},
+        "color.sidebar.current.background": {"$ref": "#/$defs/hexColour"},
+        "color.sidebar.current.text": {"$ref": "#/$defs/hexColour"},
+        "color.table.header": {"$ref": "#/$defs/hexColour"},
+        "color.tile.background": {"$ref": "#/$defs/hexColour"},
+        "color.tile.icon": {"$ref": "#/$defs/hexColour"},
+        "color.border.hairline": {"$ref": "#/$defs/hexColour"},
+        "color.kind.interaction": {"$ref": "#/$defs/hexColour"},
+        "color.kind.commitment": {"$ref": "#/$defs/hexColour"},
+        "color.kind.issue": {"$ref": "#/$defs/hexColour"},
+        "color.kind.risk": {"$ref": "#/$defs/hexColour"},
+        "color.tint.good.background": {"$ref": "#/$defs/hexColour"},
+        "color.tint.good.text": {"$ref": "#/$defs/hexColour"},
+        "color.tint.warn.background": {"$ref": "#/$defs/hexColour"},
+        "color.tint.warn.text": {"$ref": "#/$defs/hexColour"},
+        "color.tint.bad.background": {"$ref": "#/$defs/hexColour"},
+        "color.tint.bad.text": {"$ref": "#/$defs/hexColour"},
+        "color.tint.neutral.background": {"$ref": "#/$defs/hexColour"},
+        "color.tint.neutral.text": {"$ref": "#/$defs/hexColour"},
         "font.family": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9 ,'-]+$", "description": "Font names only; no parenthesis, so url(...) and any function is refused"},
         "font.size.body": {"type": "string", "pattern": "^1[4-6]px$", "description": "FS 9.2: 14 to 16 px"},
         "radius.card": {"type": "string", "pattern": "^[0-9]{1,2}px$"},
         "space.unit": {"type": "string", "const": "8px", "description": "FS 9.2: 8 px"},
-        "button.primary.case": {"type": "string", "const": "uppercase"}
+        "button.primary.case": {"type": "string", "const": "none"}
       }
     }
   }

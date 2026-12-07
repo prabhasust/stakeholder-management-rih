@@ -7,7 +7,8 @@
 // this field, when it cannot be opened (`error`). A calendar event cannot be chosen until DEC-F016-09 is approved, so it is
 // offered only when the interaction already has one, and then it is kept as it is.
 import { useEffect, useState } from "react";
-import { SelectField, TextField, type Choice, type FieldProps } from "../register/register-form-parts";
+import { SelectField, TextInput, type Choice, type FieldProps } from "../../shared/theme-components/form-fields";
+import "./interactions.css";
 import type { SourceDocumentPage } from "./interaction-client";
 import { SOURCE_FORM_WORDS } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
@@ -67,8 +68,8 @@ export function SourceChooser({ value, onChange, error, announceError, controlRe
   const faultsPasteBox = documents.status === "failed" || (hasPasteBox && !isListed && value.reference !== "");
 
   return (
-    <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-      <legend style={{ fontWeight: "bold" }}>{SOURCE_FORM_WORDS.legend}</legend>
+    <fieldset className="interaction-group">
+      <legend>{SOURCE_FORM_WORDS.legend}</legend>
       <SelectField
         label={SOURCE_FORM_WORDS.kindLabel} value={value.kind} choices={kinds}
         onChange={(kind) => onChange({ kind: kind as SourceKind, reference: "" })}
@@ -76,7 +77,7 @@ export function SourceChooser({ value, onChange, error, announceError, controlRe
         {...(value.kind === "none" || value.kind === "calendar-event" ? fault : {})}
       />
       {value.kind === "email" && (
-        <TextField
+        <TextInput
           label={SOURCE_FORM_WORDS.emailLabel} hint={SOURCE_FORM_WORDS.emailHint} value={value.reference} {...fault}
           onChange={(reference) => onChange({ kind: "email", reference })}
         />
@@ -92,9 +93,9 @@ export function SourceChooser({ value, onChange, error, announceError, controlRe
               onChange={(reference) => onChange({ kind: "document", reference })}
             />
           )}
-          {documents.status === "failed" && <p role="alert" style={{ margin: 0 }}>{SOURCE_FORM_WORDS.documentsFailed}</p>}
+          {documents.status === "failed" && <p role="alert">{SOURCE_FORM_WORDS.documentsFailed}</p>}
           {hasPasteBox && (
-            <TextField
+            <TextInput
               label={SOURCE_FORM_WORDS.documentLinkLabel} value={isListed ? "" : value.reference}
               {...(faultsPasteBox ? fault : {})} onChange={(reference) => onChange({ kind: "document", reference })}
             />
