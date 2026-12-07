@@ -37,6 +37,8 @@ for (const screen of DESIGN_SCREENS) {
     const stillDrawn = await page.evaluate((placeholders) => {
       const found: string[] = [];
       for (const element of document.querySelectorAll("body *")) {
+        // The style guide's preview is the catalogue of the package's own values (F-050: "placeholders, not a brand").
+        if (element.closest(".style-guide-preview") !== null) continue;
         const style = getComputedStyle(element);
         for (const property of ["color", "backgroundColor", "borderTopColor", "outlineColor"] as const) {
           if (placeholders.includes(style[property])) found.push(`${element.tagName.toLowerCase()}[${element.getAttribute("data-testid") ?? ""}] ${property}`);

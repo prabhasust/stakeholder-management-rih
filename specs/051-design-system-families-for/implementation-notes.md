@@ -166,6 +166,11 @@ screen (`review/owner-acceptance.md`), and phases 1b and 2 were built.
 - ASSUMPTION: **Speed is not measured on the 11 sign-in message states or "hub unavailable"**: each load would need a new
   sign-in (the identity mock limits them) or a second takeover of the page clock. The results file names them.
 
+- ASSUMPTION: **The second-brand check leaves out the style guide's preview**, which F-050 draws in the package's own
+  placeholder values whatever the profile says. The check passed before only because the screen entry did not wait for
+  the lazy page to load. The page around the preview is still checked. **Code owners to confirm**, or ask for the preview
+  to take the brand (the token table would then need a decision too).
+
 ## Design review against design reference §2 (T034)
 
 Reviewed on the pictures in `evidence/after/` and by `tests/unit/design-banned-patterns.test.ts`: no stage bar,
