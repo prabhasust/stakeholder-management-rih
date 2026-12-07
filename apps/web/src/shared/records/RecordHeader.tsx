@@ -41,16 +41,18 @@ interface RecordHeaderProps {
   typeLabel: string;
   statusField?: string;
   facts: readonly HeaderFact[];
+  /** A symbol for the kind of record, in place of the name's initials (F-016 UI-01). Not read out: the type word says it. */
+  icon?: string;
 }
 
-export function RecordHeader({ record, typeLabel, statusField, facts }: RecordHeaderProps) {
+export function RecordHeader({ record, typeLabel, statusField, facts, icon }: RecordHeaderProps) {
   const name = record.displayName ?? typeLabel;
   const status = statusField === undefined || record.maskedFields.includes(statusField) ? undefined : record.fields[statusField];
   const level = record.sensitivity as SensitivityLevel;
   return (
     <header data-testid="record-header" style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "flex-start" }}>
       <span data-testid="record-icon" aria-hidden="true" style={{ display: "inline-flex", minWidth: "2.5em", minHeight: "2.5em", alignItems: "center", justifyContent: "center", borderRadius: "50%", background: "var(--color-surface-alt)" }}>
-        {initialsOf(name) || "•"}
+        {icon ?? (initialsOf(name) || "•")}
       </span>
       <div style={{ minWidth: 0, flex: "1 1 16em" }}>
         <h2 data-testid="record-name" style={{ margin: 0, overflowWrap: "anywhere" }}><TruncatedText text={name} maxCharacters={NAME_PLACE} /></h2>

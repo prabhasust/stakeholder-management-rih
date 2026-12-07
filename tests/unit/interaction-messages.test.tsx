@@ -4,7 +4,8 @@
 // no rendered state. The block (shared) and the interaction feature's messages (UI-07) must say the same thing.
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { TIMELINE_MESSAGES, timelineProblemMessage } from "../../apps/web/src/features/interactions/interaction-messages";
+import { CONFIRM_RULE_WORDS, TIMELINE_MESSAGES, timelineProblemMessage } from "../../apps/web/src/features/interactions/interaction-messages";
+import { CONFIRM_RULE_SENTENCES } from "../../services/bff/src/interactions/confirm-rules";
 import { formatDate, formatTime } from "../../apps/web/src/shared/format/date-time";
 import { RecordsProblem } from "../../apps/web/src/shared/records/records-client";
 import { Timeline } from "../../apps/web/src/shared/timeline/Timeline";
@@ -62,6 +63,12 @@ describe("the block shows these words in each state (FR-006)", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(TIMELINE_MESSAGES.busy));
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(failed.container.textContent).not.toMatch(/scope/i);
+  });
+});
+
+describe("the confirm rule sentences (UI-07 M-05 to M-07, T053)", () => {
+  it("fr_021 the screen knows exactly the sentences the backend sends", () => {
+    expect(CONFIRM_RULE_WORDS).toEqual(Object.values(CONFIRM_RULE_SENTENCES));
   });
 });
 

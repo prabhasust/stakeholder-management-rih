@@ -6,6 +6,7 @@
 // - A link is shown only when it is an https address, and opens in a new window without passing the page on.
 // - Every outcome but "opened" is said in words (UI-07 M-10 to M-13); no code or status number reaches the screen.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../../shared/components/SecondaryButton";
 import { formatDate, formatTime } from "../../shared/format/date-time";
 import type { SourceView } from "./interaction-client";
 import { SOURCE_WORDS } from "./interaction-messages";
@@ -76,7 +77,7 @@ export function SourcePanel({ interactionId, sourceType }: { interactionId: stri
 
   return (
     <div>
-      <button ref={button} type="button" aria-expanded={state.status !== "closed"} onClick={() => void open()}>View source</button>
+      <button ref={button} type="button" style={SECONDARY_BUTTON_STYLE} aria-expanded={state.status !== "closed"} onClick={() => void open()}>View source</button>
       {state.status !== "closed" && (
         <div
           ref={panel} role="region" aria-label="Source" aria-busy={state.status === "loading"} tabIndex={-1} data-testid="source-panel"
@@ -86,7 +87,7 @@ export function SourcePanel({ interactionId, sourceType }: { interactionId: stri
           {state.status === "shown" && (state.view.outcome === "opened"
             ? <OpenedHeader view={state.view} />
             : <p style={{ margin: 0 }}>{wordsOf(state.view, sourceType)}</p>)}
-          <button type="button" onClick={close}>Close</button>
+          <SecondaryButton label="Close" onClick={close} />
         </div>
       )}
     </div>

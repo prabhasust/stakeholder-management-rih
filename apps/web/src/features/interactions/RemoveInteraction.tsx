@@ -3,12 +3,13 @@
 // - The confirm step says what removing does and who can restore it, with the kind's button and "Cancel". Cancel changes
 //   nothing and gives focus back to the button that opened the step.
 // - One click on the kind's button is one user action: one Idempotency-Key, which a retry of the same click reuses.
-// - A refusal says who can do it (M-18) or the save words; the page stays. Success goes to the Interactions page, because the
-//   interaction has no page of its own any more.
+// - A refusal says who can do it (M-18) or the save words; the page stays. After a conflict (M-09) "Reload" reads the
+//   interaction again. Success goes to the Interactions page, because the interaction has no page of its own any more.
 import { useRef, useState } from "react";
-import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../../shared/components/SecondaryButton";
 import { RecordsProblem, type WriteAction } from "../../shared/records/records-client";
 import { navigate } from "../../shared/shell/routing";
+import { UNDER_THE_BUTTONS } from "./action-bar-layout";
 import type { InteractionView, Removal } from "./interaction-client";
 import { interactionSaveMessage, REMOVAL_WORDS } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
@@ -20,11 +21,12 @@ function allowedKinds(hints: InteractionView["interactionActions"]): Removal[] {
   return [...(hints.maySoftDelete ? ["soft-deleted" as const] : []), ...(hints.mayArchive ? ["archived" as const] : [])];
 }
 
-export function RemoveInteraction({ view }: { view: InteractionView }) {
+export function RemoveInteraction({ view, reload }: { view: InteractionView; reload: () => void }) {
   const client = useInteractionClient();
   const [choosing, setChoosing] = useState<Removal | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<readonly string[]>([]);
+  const [conflicted, setConflicted] = useState(false);
   const action = useRef<WriteAction | undefined>(undefined);
   const openers = useRef<Partial<Record<Removal, HTMLButtonElement | null>>>({});
   const kinds = allowedKinds(view.interactionActions);
@@ -34,6 +36,7 @@ export function RemoveInteraction({ view }: { view: InteractionView }) {
     const kind = choosing;
     setChoosing(undefined);
     setLines([]);
+    setConflicted(false);
     action.current = undefined;
     if (kind !== undefined) openers.current[kind]?.focus();
   }
@@ -47,6 +50,7 @@ export function RemoveInteraction({ view }: { view: InteractionView }) {
     } catch (failure) {
       if (!(failure instanceof RecordsProblem)) throw failure;
       setLines(failure.kind === "not_allowed" ? [REMOVAL_WORDS.notAllowed(REMOVAL_WORDS.roleWordOf[kind])] : interactionSaveMessage(failure).lines);
+      setConflicted(failure.kind === "conflict");
       // A refusal is final for this click; a retry after an unknown outcome is the same click and keeps its key.
       if (failure.kind !== "unavailable" && failure.kind !== "outcome_unknown" && failure.kind !== "no_answer") action.current = undefined;
     } finally {
@@ -55,18 +59,22 @@ export function RemoveInteraction({ view }: { view: InteractionView }) {
   }
 
   return (
-    <div data-testid="remove-actions">
+    // `contents` puts the buttons straight into the action bar; the confirm step takes a whole line under them.
+    <div data-testid="remove-actions" style={{ display: "contents" }}>
       {kinds.map((kind) => (
-        <button key={kind} type="button" ref={(element) => { openers.current[kind] = element; }} onClick={() => setChoosing(kind)}>
+        <button key={kind} type="button" style={SECONDARY_BUTTON_STYLE} ref={(element) => { openers.current[kind] = element; }} onClick={() => setChoosing(kind)}>
           {REMOVAL_WORDS.buttonOf[kind]}
         </button>
       ))}
       {choosing !== undefined && (
-        <div data-testid="remove-confirm" role="group" aria-label={`Confirm: ${REMOVAL_WORDS.buttonOf[choosing]}`}>
-          <p style={{ margin: 0 }}>{REMOVAL_WORDS.confirm(REMOVAL_WORDS.roleWordOf[choosing])}</p>
-          <button type="button" disabled={busy} onClick={() => void remove(choosing)}>{REMOVAL_WORDS.buttonOf[choosing]}</button>
-          <SecondaryButton label={REMOVAL_WORDS.cancel} onClick={cancel} disabled={busy} />
+        <div data-testid="remove-confirm" role="group" aria-label={`Confirm: ${REMOVAL_WORDS.buttonOf[choosing]}`} style={UNDER_THE_BUTTONS}>
+          <p>{REMOVAL_WORDS.confirm(REMOVAL_WORDS.roleWordOf[choosing])}</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
+            <SecondaryButton label={REMOVAL_WORDS.buttonOf[choosing]} onClick={() => void remove(choosing)} disabled={busy} />
+            <SecondaryButton label={REMOVAL_WORDS.cancel} onClick={cancel} disabled={busy} />
+          </div>
           {lines.length > 0 && <div role="alert">{lines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}</div>}
+          {conflicted && <SecondaryButton label="Reload" onClick={reload} />}
         </div>
       )}
     </div>

@@ -2,10 +2,11 @@
 // right, each with "Restore". The backend limits the list to the scope and level the user holds; a user who does not hold the
 // right is refused, and is told who can do it (M-18). An empty list says there is nothing to restore (M-19).
 // A restore is one user action: one Idempotency-Key for each row, which a retry of the same click reuses.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { VISUALLY_HIDDEN } from "../../shared/components/visually-hidden";
 import { formatDate } from "../../shared/format/date-time";
 import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem, type ProblemKind, type WriteAction } from "../../shared/records/records-client";
@@ -17,6 +18,12 @@ type ListState =
   | { status: "loading" }
   | { status: "ready"; items: RemovedInteraction[]; nextCursor?: string }
   | { status: "failed"; kind: ProblemKind };
+
+/** One removed interaction: its subject on a line, then its facts with "Restore" at the end of the line. */
+const ROW_STYLE: CSSProperties = {
+  display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-1) var(--space-2)",
+  padding: "var(--space-2) 0", borderBottom: "1px solid var(--color-border, currentColor)",
+};
 
 /** @param removal which kind's list this is: soft-deleted (the S&E Lead's right) or archived (the Data Steward's) */
 export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
@@ -63,14 +70,15 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
     }
   }
 
-  const title = <h2>{REMOVAL_WORDS.listTitleOf[removal]}</h2>;
-  if (state.status === "loading") return <main>{title}<LoadingState /></main>;
+  // The shell's page title (`h1`) already shows these words, so this heading is for screen readers moving by heading.
+  const title = <h2 style={VISUALLY_HIDDEN}>{REMOVAL_WORDS.listTitleOf[removal]}</h2>;
+  if (state.status === "loading") return <div>{title}<LoadingState /></div>;
   if (state.status === "failed") {
-    if (state.kind === "not_allowed") return <main>{title}<div role="alert"><p>{REMOVAL_WORDS.notAllowed(REMOVAL_WORDS.roleWordOf[removal])}</p></div></main>;
-    return <main>{title}<ErrorState message={problemMessage(state.kind, "read").lines.join(" ")} onTryAgain={() => setReads((count) => count + 1)} /></main>;
+    if (state.kind === "not_allowed") return <div>{title}<div role="alert"><p>{REMOVAL_WORDS.notAllowed(REMOVAL_WORDS.roleWordOf[removal])}</p></div></div>;
+    return <div>{title}<ErrorState message={problemMessage(state.kind, "read").lines.join(" ")} onTryAgain={() => setReads((count) => count + 1)} /></div>;
   }
   return (
-    <main>
+    <div>
       {title}
       {restoreLines.length > 0 && <div role="alert">{restoreLines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}</div>}
       {state.items.length === 0 ? (
@@ -78,17 +86,17 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
       ) : (
         <ul data-testid="removed-interactions" style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {state.items.map((item) => (
-            <li key={item.id}>
-              <strong>{item.subject}</strong>
-              <span> {formatDate(item.occurredAt)} </span>
+            <li key={item.id} style={ROW_STYLE}>
+              <strong style={{ flexBasis: "100%" }}>{item.subject}</strong>
+              <span>{formatDate(item.occurredAt)}</span>
               <span>{item.type.retired ? `${item.type.name} (retired)` : item.type.name}</span>
-              <span> Removed on {formatDate(item.removedOn)} </span>
+              <span style={{ flexGrow: 1 }}>Removed on {formatDate(item.removedOn)}</span>
               <SecondaryButton label={REMOVAL_WORDS.restore} onClick={() => void restore(item)} disabled={busyId === item.id} />
             </li>
           ))}
         </ul>
       )}
       {state.nextCursor !== undefined && <SecondaryButton label="Show more" onClick={() => void showMore(state.nextCursor!)} />}
-    </main>
+    </div>
   );
 }

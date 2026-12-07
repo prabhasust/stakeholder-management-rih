@@ -3,7 +3,8 @@
 // button sets its own outline and case.
 import type { CSSProperties } from "react";
 
-const SECONDARY_BUTTON_STYLE: CSSProperties = {
+/** Also for a control that must stay its own element (a link, or a button that keeps a ref) but is a secondary action. */
+export const SECONDARY_BUTTON_STYLE: CSSProperties = {
   color: "var(--color-brand-primary)",
   background: "var(--color-surface)",
   borderStyle: "solid",

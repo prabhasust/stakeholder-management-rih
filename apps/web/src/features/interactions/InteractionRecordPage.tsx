@@ -1,26 +1,31 @@
 // An interaction's page (F-016 UI-01; FR-016, FR-018, FR-025): the type, date, subject, status word, owner and
 // sensitivity, the people with one chip for each role, the five text boxes, the topics and the source.
+// - It is laid out as F-013's record page is: F-013's record header, one bar of actions, then the content. The shell gives
+//   the page its one `main` and `h1`; the subject is the header's `h2` and each part below it an `h3`.
+// - It does not use F-013's `RecordPage` itself, which reads the generic record door: that door has no people, roles or
+//   topics.
 // - A text box the user may not read says "Hidden", never nothing (FR-016); a box with no text says so.
 // - "Add commitment", "Add issue" and "Add risk" are shown only when a later feature has filled the place and the door lists
 //   it for the user (FR-025).
 // - Edit is shown only when the door says the user may (`mayEdit`). There is no Delete: an interaction is archived or
 //   soft-deleted, never hard-deleted (FR-025); "Soft delete" and "Archive" are shown as the door's hints say (UI-04).
 // - A missing interaction and one the user may not open are the same page (FS-ACC-04).
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { MaskedValue } from "../../shared/components/MaskedValue";
 import { RoleChip } from "../../shared/components/RoleChip";
-import { SecondaryButton } from "../../shared/components/SecondaryButton";
-import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
-import { StatusChip } from "../../shared/components/StatusChip";
+import { SecondaryButton, SECONDARY_BUTTON_STYLE } from "../../shared/components/SecondaryButton";
 import { formatDate, formatTime } from "../../shared/format/date-time";
 import { useFollowUpPlaces } from "../../shared/timeline/timeline-place";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
-import { RecordsProblem, type WriteAction } from "../../shared/records/records-client";
+import { RecordHeader } from "../../shared/records/RecordHeader";
+import { RecordsProblem, type RecordView, type WriteAction } from "../../shared/records/records-client";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
+import { UNDER_THE_BUTTONS } from "./action-bar-layout";
 import type { InteractionView } from "./interaction-client";
-import { FORM_WORDS, interactionSaveMessage } from "./interaction-messages";
+import { INTERACTION_ICON } from "./interaction-icon";
+import { confirmRuleWordsOf, FORM_WORDS, interactionSaveMessage } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 import { RemoveInteraction } from "./RemoveInteraction";
 import { SourcePanel } from "./SourcePanel";
@@ -66,14 +71,15 @@ function everyoneOn(view: InteractionView) {
 function People({ view }: { view: InteractionView }) {
   return (
     <section>
-      <h2>People</h2>
+      <h3>People</h3>
+      {everyoneOn(view).length === 0 && <p>{FORM_WORDS.noText}</p>}
       <ul data-testid="interaction-people" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {everyoneOn(view).map((person) => (
-          <li key={person.id}>
+          <li key={person.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-1)", marginBottom: "var(--space-1)" }}>
             <strong>{person.displayName}</strong>
-            {person.organisationName !== null && <span> <span>{person.organisationName}</span></span>}
+            {person.organisationName !== null && <span>{person.organisationName}</span>}
             {person.roles.map((role) => role !== null && <RoleChip key={role.id} roleName={withRetired(role)} />)}
-            {person.roles.length === 0 && <span> <span>{FORM_WORDS.noRoleYet}</span></span>}
+            {person.roles.length === 0 && <span>{FORM_WORDS.noRoleYet}</span>}
           </li>
         ))}
       </ul>
@@ -87,7 +93,7 @@ function People({ view }: { view: InteractionView }) {
  */
 function ConfirmDraft({ view, reload }: { view: InteractionView; reload: () => void }) {
   const client = useInteractionClient();
-  const [state, setState] = useState<{ status: "idle" | "confirming" } | { status: "refused"; lines: readonly string[] }>({ status: "idle" });
+  const [state, setState] = useState<{ status: "idle" | "confirming" } | { status: "refused"; lines: readonly string[]; conflicted: boolean }>({ status: "idle" });
   const action = useRef<WriteAction | undefined>(undefined);
 
   async function confirm() {
@@ -100,18 +106,23 @@ function ConfirmDraft({ view, reload }: { view: InteractionView; reload: () => v
       reload();
     } catch (failure) {
       if (!(failure instanceof RecordsProblem)) throw failure;
-      // The door names `people` for the rule and never says which part; the words say all three.
-      const lines = failure.field === "people" ? [FORM_WORDS.confirmRefused] : interactionSaveMessage(failure).lines;
+      // The door names `people` and says which rule is not met; with no rule named the words say all three (FR-021).
+      const peopleWords = confirmRuleWordsOf(failure.detail) ?? FORM_WORDS.confirmRefused;
+      const lines = failure.field === "people" ? [peopleWords] : interactionSaveMessage(failure).lines;
       action.current = undefined;
-      setState({ status: "refused", lines });
+      setState({ status: "refused", lines, conflicted: failure.kind === "conflict" });
     }
   }
 
   return (
-    <div data-testid="confirm-draft">
+    // `contents` puts the button straight into the action bar; the words take a whole line under the buttons.
+    <div data-testid="confirm-draft" style={{ display: "contents" }}>
       <button type="button" disabled={state.status === "confirming"} onClick={() => void confirm()}>Confirm</button>
-      <p style={{ margin: 0 }}>{FORM_WORDS.confirmRule}</p>
-      {state.status === "refused" && <div role="alert">{state.lines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}</div>}
+      <div style={UNDER_THE_BUTTONS}>
+        <p style={{ margin: 0 }}>{FORM_WORDS.confirmRule}</p>
+        {state.status === "refused" && <div role="alert">{state.lines.map((line) => <p key={line} style={{ margin: 0 }}>{line}</p>)}</div>}
+        {state.status === "refused" && state.conflicted && <SecondaryButton label="Reload" onClick={reload} />}
+      </div>
     </div>
   );
 }
@@ -149,34 +160,56 @@ function FollowUpPlaces({ view }: { view: InteractionView }) {
   );
 }
 
+/** The two facts under the header's name. The type is the header's type word, so it is not repeated here. */
+const HEADER_FACTS = [{ field: "when", label: "Date and time" }, { field: "owner", label: "Owner" }] as const;
+
+/** The interaction in the shape F-013's record header reads. */
+function headerRecordOf(view: InteractionView): RecordView {
+  return {
+    id: view.id, table: "interaction", version: view.version, displayName: view.subject, state: "active",
+    sensitivity: view.sensitivity, maskedFields: [], allowedActions: view.allowedActions,
+    fields: { status: view.status, when: `${formatDate(view.occurredAt)}, ${formatTime(view.occurredAt)}`, owner: view.owner.displayName },
+  };
+}
+
+/** Edit stays a link (it opens a page), drawn as the secondary action it is. */
+const EDIT_LINK_STYLE: CSSProperties = {
+  ...SECONDARY_BUTTON_STYLE, padding: "var(--space-1) var(--space-2)", borderRadius: "var(--radius-card)", textDecoration: "none",
+};
+
+/** Every action of the page in one bar (UI-01). Confirm is the one primary button; there is no Delete. */
+function InteractionActions({ view, reload }: { view: InteractionView; reload: () => void }) {
+  return (
+    <div data-testid="record-actions" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-1)", marginTop: "var(--space-2)" }}>
+      {view.interactionActions.mayConfirm && <ConfirmDraft view={view} reload={reload} />}
+      {view.interactionActions.mayEdit && <InAppLink path={`/interactions/${view.id}/edit`} style={EDIT_LINK_STYLE}>Edit</InAppLink>}
+      <FollowUpPlaces view={view} />
+      <RemoveInteraction view={view} reload={reload} />
+    </div>
+  );
+}
+
 function InteractionFacts({ view, reload }: { view: InteractionView; reload: () => void }) {
   return (
-    <>
-      <header>
-        <h1>{view.subject}</h1>
-        <StatusChip tone={view.status === "confirmed" ? "good" : "steady"} word={view.status === "confirmed" ? "Confirmed" : "Draft"} />
-        {view.sensitivity !== "general" && <SensitivityBadge level={view.sensitivity} />}
-        {view.interactionActions.mayEdit && <InAppLink path={`/interactions/${view.id}/edit`}>Edit</InAppLink>}
-        {view.interactionActions.mayConfirm && <ConfirmDraft view={view} reload={reload} />}
-        <RemoveInteraction view={view} />
-      </header>
-      <dl>
-        <dt>Type</dt><dd>{withRetired(view.type)}</dd>
-        <dt>Date and time</dt><dd>{formatDate(view.occurredAt)}, {formatTime(view.occurredAt)}</dd>
-        <dt>Owner</dt><dd>{view.owner.displayName}</dd>
-        {view.source !== null && <><dt>Source</dt><dd>{SOURCE_KIND_WORDS[view.source.sourceType]}</dd></>}
-      </dl>
-      {view.source !== null && <SourcePanel interactionId={view.id} sourceType={view.source.sourceType} />}
-      <FollowUpPlaces view={view} />
+    <article data-testid="record-page" data-record-id={view.id}>
+      <RecordHeader record={headerRecordOf(view)} icon={INTERACTION_ICON} typeLabel={withRetired(view.type)} statusField="status" facts={HEADER_FACTS} />
+      <InteractionActions view={view} reload={reload} />
       <People view={view} />
       {view.topics.length > 0 && (
         <section>
-          <h2>Topics</h2>
+          <h3>Topics</h3>
           <ul>{view.topics.map((topic) => topic !== null && <li key={topic.id}>{withRetired(topic)}</li>)}</ul>
         </section>
       )}
       {FIELD_LABELS.map(({ name, label }) => <TextBox key={name} view={view} name={name} label={label} />)}
-    </>
+      {view.source !== null && (
+        <section>
+          <h3>Source</h3>
+          <p>{SOURCE_KIND_WORDS[view.source.sourceType]}</p>
+          <SourcePanel interactionId={view.id} sourceType={view.source.sourceType} />
+        </section>
+      )}
+    </article>
   );
 }
 
@@ -185,9 +218,5 @@ export function InteractionRecordPage({ id }: { id: string }) {
   const client = useInteractionClient();
   const { state, tryAgain } = useRegisterRead(`interaction:${id}`, () => client.getInteraction(id));
   if (state.status === "failed" && state.kind === "not_found") return <NotFoundRecord />;
-  return (
-    <main>
-      <ReadStateView state={state} tryAgain={tryAgain}>{(view) => <InteractionFacts view={view} reload={tryAgain} />}</ReadStateView>
-    </main>
-  );
+  return <ReadStateView state={state} tryAgain={tryAgain}>{(view) => <InteractionFacts view={view} reload={tryAgain} />}</ReadStateView>;
 }

@@ -17,6 +17,7 @@ import { navigate } from "../../shared/shell/routing";
 import { registerEntryKindDisplay } from "../../shared/timeline/entry-kind-display";
 import type { TimelineSubject } from "../../shared/timeline/timeline-client";
 import { registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
+import { INTERACTION_ICON } from "./interaction-icon";
 import { REMOVAL_LIST_TITLES } from "./removal-titles";
 
 // The four pages load when first opened, not with the shell, so the first-load JavaScript stays inside F-010's budget
@@ -36,9 +37,6 @@ const NEW_INTERACTION_PATH = "/interactions/new";
 const INTERACTION_ADDRESS = /^\/interactions(\/(new|removed|[^/]+(\/edit)?))?$/;
 const EDIT_ADDRESS = /^\/interactions\/([^/]+)\/edit$/;
 const RECORD_ADDRESS = /^\/interactions\/([^/]+)$/;
-/** A plain symbol, hidden from screen readers by the block: the type word says the same. */
-const INTERACTION_ICON = "◉";
-
 const REMOVED_ADDRESS = "/interactions/removed";
 
 /**

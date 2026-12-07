@@ -27,12 +27,16 @@ const knownKinds: ReadonlySet<string> = new Set<ProblemKind>([
   "outcome_unknown",
 ]);
 
-/** A record door's failure as the screen needs it: the kind, the field at fault (400 only) and the wait time. */
+/**
+ * A record door's failure as the screen needs it: the kind, the field at fault (400 only) and the wait time. `detail` is
+ * the reply's own sentence; a screen shows it only when it is one of the sentences that screen knows.
+ */
 export class RecordsProblem extends Error {
   public constructor(
     public readonly kind: ProblemKind,
     public readonly field?: string,
     public readonly retryAfterSeconds?: number,
+    public readonly detail?: string,
   ) {
     super(kind);
   }
@@ -144,11 +148,11 @@ export async function problemFromReply(reply: Response): Promise<RecordsProblem>
   if (typeof body !== "object" || body === null || typeof (body as { type?: unknown }).type !== "string") {
     return new RecordsProblem(kindForStatus(reply.status), undefined, retryAfterSeconds);
   }
-  const { type, field } = body as { type: string; field?: unknown };
+  const { type, field, detail } = body as { type: string; field?: unknown; detail?: unknown };
   const name = type.startsWith(problemTypePrefix) ? type.slice(problemTypePrefix.length) : "";
   // A type the web app does not know is treated as `unavailable`: nothing is shown as loaded or saved.
   const kind: ProblemKind = knownKinds.has(name) ? (name as ProblemKind) : "unavailable";
-  return new RecordsProblem(kind, typeof field === "string" ? field : undefined, retryAfterSeconds);
+  return new RecordsProblem(kind, typeof field === "string" ? field : undefined, retryAfterSeconds, typeof detail === "string" ? detail : undefined);
 }
 
 function listAddress(table: string, query: ListQuery): string {

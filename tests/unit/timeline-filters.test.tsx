@@ -82,6 +82,26 @@ describe("the timeline's filter controls", () => {
     expect(window.location.pathname).toBe("/stakeholders/people/x");
   });
 
+  it("fr_012 a filter with no match says so, not that there are no interactions (T056)", async () => {
+    const { client } = clientOf(CHOICES);
+    render(<Timeline client={client} subject={SUBJECT} />);
+    await screen.findByText("No interactions yet.");
+    fireEvent.change(await screen.findByLabelText("Type"), { target: { value: "meeting" } });
+    expect(await screen.findByText("No interactions match these filters.")).toBeTruthy();
+    expect(screen.queryByText("No interactions yet.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Log one" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Clear all filters" })).toBeTruthy();
+  });
+
+  it("fr_006 filter choices that could not be got are said so, and can be asked for again (T056)", async () => {
+    const getFilterChoices = vi.fn<() => Promise<FilterChoices>>().mockRejectedValueOnce(new Error("down")).mockResolvedValue(CHOICES);
+    render(<Timeline client={{ getTimeline: vi.fn(async () => PAGE), getFilterChoices }} subject={SUBJECT} />);
+    expect(await screen.findByText("The filters could not be loaded right now.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("Type")).toBeTruthy();
+    expect(screen.queryByText("The filters could not be loaded right now.")).toBeNull();
+  });
+
   it("fr_012 shows no controls when the client gives no choices, and the timeline still shows", async () => {
     const { client } = clientOf(undefined);
     render(<Timeline client={client} subject={SUBJECT} />);

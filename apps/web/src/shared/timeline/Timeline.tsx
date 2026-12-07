@@ -1,7 +1,8 @@
 // The timeline building block (F-016 contracts/timeline-building-block.md TB-02; FR-001, FR-002, FR-004, FR-006,
 // FR-028, NFR-002, NFR-UX-09, NFR-UX-10). It asks the door for one page at a time and shows what comes back:
 // "Upcoming and overdue" first, then "History"; a group with no entries is not shown. It has the loading, empty and
-// error states, and "Show more" for the next page.
+// error states, and "Show more" for the next page. "None yet" and "none match the filters" are said differently, and
+// filter choices that could not be got are said so.
 //
 // A failure never leaves a partial list looking complete: when the first page fails nothing is listed, and when a
 // later page fails the entries already shown stay and an error with "Try again" says more could not be loaded.
@@ -25,7 +26,9 @@ const BUSY_MESSAGE = "The hub is busy right now and can't show this history. Try
 const EMPTY_MESSAGE = "No interactions yet."; // M-03
 // A filtered page can come back with nothing and a way to carry on: that is not "none" (FR-006).
 const KEEP_LOOKING_MESSAGE = "Nothing found so far. Choose Show more to keep looking.";
-const ROLL_UP_MESSAGE = "This history covers the first 300 people in this organisation and its units."; // M-04
+const NO_MATCH_MESSAGE = "No interactions match these filters.";
+const FILTERS_FAILED_MESSAGE = "The filters could not be loaded right now.";
+const ROLL_UP_MESSAGE ="This history covers the first 300 people in this organisation and its units."; // M-04
 
 /** The problems M-02 answers: the history could not be got, and trying again in a minute may help. */
 const BUSY_KINDS: ReadonlySet<ProblemKind> = new Set<ProblemKind>(["throttled", "unavailable", "no_answer"]);
@@ -169,23 +172,46 @@ function EntryGroup({ title, entries }: { title: string; entries: TimelineEntryV
 }
 
 /**
- * The values the filters may offer, got once for each subject. A client with no such call, and a call that fails, give
- * no controls: the timeline still shows, only without filters, because the choices are a convenience and never a gate.
+ * The values the filters may offer, got once for each subject and again on `tryAgain`. A client with no such call gives
+ * none. A call that fails sets `failed`: the timeline still shows, only without filters, because the choices are a
+ * convenience and never a gate.
  */
-function useFilterChoices(client: TimelineClient, subject: TimelineSubject): FilterChoices | undefined {
+function useFilterChoices(client: TimelineClient, subject: TimelineSubject) {
   const [choices, setChoices] = useState<FilterChoices | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const { recordType, recordId } = subject;
   useEffect(() => {
     setChoices(undefined);
+    setFailed(false);
     if (client.getFilterChoices === undefined) return;
     let current = true;
     client.getFilterChoices({ recordType, recordId }).then(
       (offered) => { if (current) setChoices(offered); },
-      () => undefined,
+      () => { if (current) setFailed(true); },
     );
     return () => { current = false; };
-  }, [client, recordType, recordId]);
-  return choices;
+  }, [client, recordType, recordId, attempt]);
+  return { choices, failed, tryAgain: () => setAttempt((count) => count + 1) };
+}
+
+interface NoEntriesProps {
+  subject: TimelineSubject;
+  getMyAccess?: () => Promise<MyAccessActions>;
+  hasMore: boolean;
+  isFiltered: boolean;
+}
+
+/** What a page with no entry says: more to look through, nothing that matches, or nothing yet. */
+function NoEntries({ subject, getMyAccess, hasMore, isFiltered }: NoEntriesProps) {
+  if (hasMore) return <p>{KEEP_LOOKING_MESSAGE}</p>;
+  if (!isFiltered) return <EmptyState text={EMPTY_MESSAGE} action={<TimelineActions subject={subject} getMyAccess={getMyAccess} empty />} />;
+  return (
+    <>
+      <p>{NO_MATCH_MESSAGE}</p>
+      <TimelineActions subject={subject} getMyAccess={getMyAccess} empty={false} />
+    </>
+  );
 }
 
 interface TimelineProps {
@@ -207,7 +233,8 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
   // The filters the user has chosen are held here and nowhere else: not in the address, not in storage (TB-W6, T-12).
   // `filters` only gives the starting values.
   const [chosen, setChosen] = useState<TimelineFilterValues>(filters ?? {});
-  const choices = useFilterChoices(timelineClient, subject);
+  const filterChoices = useFilterChoices(timelineClient, subject);
+  const { choices } = filterChoices;
   const { state, loadFirstPage, loadNextPage } = useTimelinePages(timelineClient, subject, JSON.stringify(chosen));
   const clearAll = () => {
     setChosen({});
@@ -233,10 +260,15 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
   }
   if (state.firstPage !== "done") {
     const failure = failureShown(state.firstPage.failed);
+    // One "Try again" for the whole block: filter choices that failed with the history are asked for again with it.
+    const tryBoth = () => {
+      if (filterChoices.failed) filterChoices.tryAgain();
+      void loadFirstPage();
+    };
     return (
       <div data-testid="timeline">
         {controls}
-        <ErrorState message={failure.message} onTryAgain={failure.canTryAgain ? () => void loadFirstPage() : undefined} />
+        <ErrorState message={failure.message} onTryAgain={failure.canTryAgain ? tryBoth : undefined} />
       </div>
     );
   }
@@ -248,11 +280,18 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
   return (
     <div data-testid="timeline">
       {controls}
+      {filterChoices.failed && (
+        <div role="alert">
+          <p>{FILTERS_FAILED_MESSAGE}</p>
+          <SecondaryButton label="Try again" onClick={filterChoices.tryAgain} />
+        </div>
+      )}
       {!state.rollUpComplete && <p>{ROLL_UP_MESSAGE}</p>}
-      {state.entries.length === 0 && state.nextCursor !== undefined ? (
-        <p>{KEEP_LOOKING_MESSAGE}</p>
-      ) : state.entries.length === 0 ? (
-        <EmptyState text={EMPTY_MESSAGE} action={<TimelineActions subject={subject} getMyAccess={getMyAccess} empty />} />
+      {state.entries.length === 0 ? (
+        <NoEntries
+          subject={subject} getMyAccess={getMyAccess} hasMore={state.nextCursor !== undefined}
+          isFiltered={filterSummaryOf(chosen, choices) !== undefined}
+        />
       ) : (
         <>
           <TimelineActions subject={subject} getMyAccess={getMyAccess} empty={false} />

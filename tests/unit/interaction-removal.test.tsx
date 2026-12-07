@@ -113,6 +113,14 @@ describe("the restore list (UI-05)", () => {
     expect(screen.queryByText("Removed meeting")).toBeNull();
   });
 
+  // T054: the shell gives the page its one `main` and its one `h1`, which already shows the list's title.
+  it("nfr_002 adds no second main and does not show the title a second time", async () => {
+    const { container } = withClient(clientOf({ listRemovedInteractions: vi.fn(async () => ({ items: [ITEM], pageSize: 100 })) }), <RemovedInteractionsPage removal="soft-deleted" />);
+    await screen.findByText("Removed meeting");
+    expect(container.querySelectorAll("main, h1")).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "Soft-deleted interactions" }).style.position).toBe("absolute");
+  });
+
   it("fr_035 an empty list says there is nothing to restore (M-19)", async () => {
     withClient(clientOf({ listRemovedInteractions: vi.fn(async () => ({ items: [], pageSize: 100 })) }), <RemovedInteractionsPage removal="soft-deleted" />);
     expect(await screen.findByText("Nothing to restore.")).toBeTruthy();

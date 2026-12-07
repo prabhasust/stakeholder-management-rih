@@ -392,9 +392,9 @@ export function createBackendServer(options: BackendOptions): Server {
       else served = await refuseHardDeleteDoor(services, { ...door, operation: "refuseHardDelete", id, headers });
       if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
-      const { kind, retryAfterSeconds, field } = served.problem;
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
       // The interaction contract answers a stale If-Match with 412, as the register's does.
-      return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412, detail });
     }
 
     // F-016's restore list (T035): the interactions of one removal kind, for the holders of that kind's right.
@@ -458,7 +458,7 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       // The register contract answers a stale If-Match with 412 (F-006's own routes keep 409).
-      return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

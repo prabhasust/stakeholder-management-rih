@@ -149,7 +149,7 @@ async function openSubject(
   let rollUpComplete = true;
   if (query.recordType === "organisation") {
     if (services.access.registerStore === undefined) return unavailable;
-    const rollUp = await rollUpOf(reader, query.recordId, ROLL_UP_UNIT_PAGES);
+    const rollUp = await rollUpOf(reader, query.recordId, ROLL_UP_UNIT_PAGES, { withArchivedPeople: true });
     if (!rollUp.ok) return rollUp.failure.error.category === "unavailable" ? unavailable : problemOf(rollUp.failure, "one");
     subjectPeople = rollUp.value.people;
     rollUpComplete = rollUp.value.complete;

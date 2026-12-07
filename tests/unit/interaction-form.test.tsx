@@ -16,6 +16,7 @@ import { InteractionSessionProvider } from "../../apps/web/src/features/interact
 import type { RegisterClient } from "../../apps/web/src/features/register/register-client";
 import { RegisterSessionProvider } from "../../apps/web/src/features/register/register-session";
 import { RecordsProblem } from "../../apps/web/src/shared/records/records-client";
+import { navigate } from "../../apps/web/src/shared/shell/routing";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -121,6 +122,21 @@ describe("the interaction form (UI-02)", () => {
     const setup = clients();
     renderForm(setup);
     expect(await screen.findByLabelText(/^Role for Alex Example/)).toBeTruthy();
+  });
+
+  it("fr_028 Cancel on a new interaction goes back to the page the user came from (T056)", async () => {
+    window.history.replaceState({}, "", `/stakeholders/people/${PERSON_ID}`);
+    navigate(`/interactions/new?person=${PERSON_ID}`);
+    renderForm(clients());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(window.location.pathname).toBe(`/stakeholders/people/${PERSON_ID}`));
+  });
+
+  it("fr_028 Cancel on a form that was the first page opened goes to Interactions (T056)", async () => {
+    window.history.replaceState(null, "", "/interactions/new");
+    renderForm(clients());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/interactions"));
   });
 
   it("fr_028 a refusal that names a field is shown beside it, in words", async () => {

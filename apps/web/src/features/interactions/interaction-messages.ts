@@ -28,7 +28,7 @@ export const FORM_WORDS = {
   logUnavailable: "The hub could not record this change. Nothing was changed. Try again later.", // M-17
   /** UI-03: beside the Confirm button of a draft. */
   confirmRule: "To confirm, every person needs a role, and there must be at least one person from the client and one from the stakeholder side, unless the type is internal only.",
-  /** A confirm the door refused for the rule: the door names the field `people` and never the reason. */
+  /** A confirm refused for the people with no rule named, for example by a value on the list. */
   confirmRefused: "This can't be confirmed yet. Check that every person has a role, with at least one person from the client and one from the stakeholder side.",
   typesFailed: "The types could not be listed right now.",
   /** A save refused by the form itself: no person is left out without the user saying so. */
@@ -37,6 +37,21 @@ export const FORM_WORDS = {
   hidden: "Hidden",
   noText: "Nothing recorded.",
 } as const;
+
+/**
+ * UI-07 M-05 to M-07: which confirm rule is not met. The backend sends one of these as the problem's `detail`
+ * (CR-F016-07); tests/unit/interaction-messages.test.tsx fails if the two lists drift apart.
+ */
+export const CONFIRM_RULE_WORDS: readonly string[] = [
+  "Each person needs a role before you can confirm. Add the missing roles.",
+  "Add at least one person from your organisation before you confirm.",
+  "Add at least one stakeholder before you confirm, or choose a type for internal meetings.",
+];
+
+/** The rule a refusal names, or undefined: any other `detail` is never put on screen. */
+export function confirmRuleWordsOf(detail: string | undefined): string | undefined {
+  return CONFIRM_RULE_WORDS.find((words) => words === detail);
+}
 
 /** UI-07 M-10 to M-13: what "View source" says when the original is not shown. Proposal wording, about Year 8. */
 export const SOURCE_WORDS = {

@@ -1,0 +1,74 @@
+
+> test:e2e
+> playwright test --config tests/e2e/playwright.config.ts
+
+local-start: part=mock-control url=http://127.0.0.1:3000 result=ready
+local-start: part=identity-mock url=https://127.0.0.1:3101 result=ready
+local-start: part=record-store url=https://127.0.0.1:3443 result=ready
+local-start: part=document-store url=https://127.0.0.1:3444 result=ready
+local-start: part=outlook-mail url=https://127.0.0.1:3445 result=ready
+local-start: part=outlook-calendar url=https://127.0.0.1:3446 result=ready
+local-start: part=direct-call-proxy url=http://127.0.0.1:3002 result=ready
+local-start: part=scenario-engine url=http://127.0.0.1:3001 result=ready
+local-start: part=ring-fence-probe result=ready
+local-start: part=mock-SYS-001 result=ready
+local-start: part=mock-SYS-003 result=ready
+local-start: part=mock-SYS-004 result=ready
+local-start: part=mock-SYS-005 result=ready
+local-start: part=mock-SYS-006 result=ready
+local-start: part=mock-SYS-007 result=ready
+local-start: part=mock-SYS-008 result=ready
+local-start: part=mock-SYS-009 result=ready
+local-start: part=mock-SYS-010 result=ready
+local-start: part=mock-SYS-013 result=ready
+local-start: part=mock-SYS-014 result=ready
+local-start: part=mock-SYS-015 result=ready
+local-start: part=mock-SYS-016 result=ready
+local-start: part=mock-SYS-017 result=ready
+local-start: part=mock-SYS-018 result=ready
+local-start: part=mock-SYS-019 result=ready
+local-start: part=mock-SYS-020 result=ready
+local-start: part=mock-SYS-022 result=ready
+local-start: part=mock-SYS-023 result=ready
+local-start: part=mock-SYS-024 result=ready
+local-start: part=mock-SYS-025 result=ready
+local-start: part=mock-SYS-026 result=ready
+local-start: part=mock-SYS-011 result=ready
+local-start: part=mock-SYS-012 result=ready
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":15,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":1,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":1,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":1,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":1,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":1,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":1,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":1,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+con-01: {"target":"CON-01","operation":"listGroupMemberAccounts","outcome":"success","durationMilliseconds":0,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"c8137974-8c73-47fe-b162-f49ef48ca7f4","identity":{"kind":"service","reference":"00000000-0000-4000-8000-0000000000d1"},"skippedMemberCount":0,"duplicateCount":0,"pageCount":1}
+{"event":"directory_pickup.succeeded","groupsRead":19,"usersSeen":44,"changes":0,"disabledKept":0}
+local-start: part=backend url=https://127.0.0.1:4443 result=ready
+local-start: part=flows-mock url=http://127.0.0.1:3007 result=ready
+local-start: part=background-service url=http://127.0.0.1:3410 result=ready
+local-start: part=web-app url=https://127.0.0.1:5173 result=ready
+local-start: ready-in-seconds=1.68 os=darwin 25.6.0 cpus=8 memory-gb=16
+local-start: elapsed-seconds=1.7
+
+Running 373 tests using 1 worker
+
+  ✓    1 tests/e2e/accessibility.spec.ts:11:1 › signed out (714ms)
+  ✓    2 tests/e2e/accessibility.spec.ts:17:1 › signing in (the request to the identity service is still waiting) (570ms)
+  ✓    3 tests/e2e/accessibility.spec.ts:27:1 › the identity mock's sign-in page (604ms)
+  ✓    4 tests/e2e/accessibility.spec.ts:34:1 › the cancelled message (818ms)
+{"source":"record-store-connector","target":"CON-08","operation":"appendAccessLogEntry","outcome":"success","durationMilliseconds":51,"retryCount":0,"omittedFieldNames":[],"requestIdentifier":"abc89066-af6b-4593-8ca9-4a5c6288ca01"}
+{"eventType":"request.refused","outcome":"refused","reason":"no_hub_group","requestId":"abc89066-af6b-4593-8ca9-4a5c6288ca01","mode":"simulated"}
+  ✓    5 tests/e2e/accessibility.spec.ts:42:1 › the not-allowed message (an account with no hub group) (971ms)
+{"eventType":"sign_in.succeeded","outcome":"succeeded","requestId":"9b72b470-0d4c-4e8b-8b11-b36b08e5f3af","objectId":"0e5a1000-0000-5000-8000-fd3bac3f4ab9","mode":"simulated"}

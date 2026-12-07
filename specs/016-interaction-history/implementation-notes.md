@@ -677,3 +677,10 @@ All Observed unless marked, simulated mode, 7 Dec.
 
 - `npm test`: 744 of 747 files passed (6736 tests passed, 3 failed, 23 skipped, 4 todo). The 3 failures: `start-command` (2) and `tls-web-dev-server` need ports another process holds; `records-offline` timed out and passed alone (3 of 3).
 - `npm run build`, `lint`, `type-check`, `validate`, `reconcile`, residency and Graph scopes passed. `gitleaks`: not run, not installed. Browser tests: not run in this round.
+
+### T053 to T057: progress
+
+- Gate check before the first edit: G3 STALE for `plan.md`, `data-model.md`, `research.md`, `threat-model.md` and two contracts, all changed by earlier tasks and listed for re-approval; G4 valid. Carried on (AGENTS.md "Stale approvals").
+- T053, `npm test --` on `tests/unit/interaction*`, `confirm-rules`, `records*`, `outcome-unknown-problem`, `interaction-confirm`, `-create`, `-links`: 35 files, 473 of 473 passed. Lint and type check passed. Failed first: 3 page cases and 1 form case (the combined sentence was shown), and the 3 door cases (observed with the one new line taken out again: 12 passed, 3 failed).
+- T054, `npm test --` on `tests/unit/interaction*`, `timeline*`, `record*`, `framework*`: 43 files, 679 of 679 passed. `npm run test:e2e -- tests/e2e/interaction`: 15 of 15. Lint and type check passed. Failed first: 3 new page cases, 1 restore-list case, then the "View source" case (found on the screenshots: it was drawn as a second primary button).
+- T055, `npm test --` on the new `interaction-organisation-archived`, the organisation timeline, filters, store calls, `tests/security/interaction*` and `register-organisation-page`: 93 of 93 passed. Lint and type check passed. Failed first: the new case (the interaction left the organisation's timeline when its person was archived).

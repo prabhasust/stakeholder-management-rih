@@ -9,7 +9,7 @@
 // - the confirm rule over an interaction's links, for a confirm and for a change of a confirmed interaction
 //   (confirm_rule_*).
 import type { StoredRecord } from "../../../../connectors/record-store/port";
-import { confirmRuleBroken } from "../interactions/confirm-rules";
+import { CONFIRM_RULE_SENTENCES, confirmRuleBroken } from "../interactions/confirm-rules";
 import type { PersonOnInteraction } from "../interactions/interaction-write-input";
 import { interactionTypesOf } from "../interactions/interaction-types";
 import type { RegisterReader } from "../register/register-reads";
@@ -70,8 +70,9 @@ export async function confirmRuleProblem(
   const facts = links.map((link) => ({ role: link.role, internalPerson: link.role !== null && roles.get(link.role.toLowerCase())?.side === "client" }));
   try {
     const typeIsInternalOnly = (await interactionTypesOf(reader)).get(typeCode)?.internalOnly === true;
-    // The reply names the field alone, whichever rule is broken (data-model section 6).
-    return confirmRuleBroken(facts, typeIsInternalOnly) === undefined ? undefined : refused("people");
+    const broken = confirmRuleBroken(facts, typeIsInternalOnly);
+    if (broken === undefined) return undefined;
+    return { kind: "problem", problem: { kind: "bad_request", field: "people", detail: CONFIRM_RULE_SENTENCES[broken] } };
   } catch (error) {
     if (error instanceof TimelineReadFailure) return problemOfWrite(reader, error.failure);
     throw error;

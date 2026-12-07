@@ -18,14 +18,14 @@ import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { canberraBoxValueOf, instantOfCanberraBoxValue } from "../../shared/format/date-time";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { useSave } from "../../shared/records/useSave";
-import { navigate } from "../../shared/shell/routing";
+import { goBackOr, navigate } from "../../shared/shell/routing";
 import {
   FieldFrame, FieldGrid, FormProblem, SaveButton, SelectField, SENSITIVITY_CHOICES, TEAM_CHOICES, TextField, type Choice,
 } from "../register/register-form-parts";
 import { useRegisterClient } from "../register/register-session";
 import { useReferenceChoices } from "../register/useRegisterChoices";
 import type { InteractionChange, InteractionCreate, InteractionView } from "./interaction-client";
-import { FORM_WORDS, SOURCE_FORM_WORDS, fieldProblemWords, interactionSaveMessage, neededWords, timelineProblemMessage } from "./interaction-messages";
+import { FORM_WORDS, SOURCE_FORM_WORDS, confirmRuleWordsOf, fieldProblemWords,interactionSaveMessage, neededWords, timelineProblemMessage } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
 import { PeopleGrid, type PersonRow } from "./PeopleGrid";
 import { SourceChooser, type SourceChoice } from "./SourceChooser";
@@ -255,11 +255,15 @@ export function InteractionForm({ editId }: { editId?: string }) {
   }
 
   const failed = state.results.find((entry) => entry.result.state === "failed")?.result;
-  const failure = failed?.state === "failed" ? { kind: failed.kind, field: failed.field } : undefined;
+  const failure = failed?.state === "failed" ? { kind: failed.kind, field: failed.field, detail: failed.detail } : undefined;
   const failedField = failure?.kind === "bad_request" && failure.field !== undefined ? FORM_FIELD_OF[failure.field] : undefined;
   const failureWords = failure === undefined ? undefined : interactionSaveMessage(failure);
-  const errorBeside = (field: RequiredName | "people" | "sensitivity" | "source") =>
-    needed[field as RequiredName] ?? (failedField === field && failure?.field !== undefined ? fieldProblemWords(failure.field) : undefined);
+  const errorBeside = (field: RequiredName | "people" | "sensitivity" | "source") => {
+    if (needed[field as RequiredName] !== undefined) return needed[field as RequiredName];
+    if (failedField !== field || failure?.field === undefined) return undefined;
+    // A change that would break the confirm rule of a confirmed interaction names the rule (FR-019, FR-021).
+    return confirmRuleWordsOf(failure.detail) ?? fieldProblemWords(failure.field);
+  };
 
   const set = (name: "type" | "occurredAt" | "subject" | "team" | "sensitivity") => (value: string) => setValues((current) => ({ ...current, [name]: value }));
   const control = (name: RequiredName) => (element: HTMLInputElement | HTMLSelectElement | null) => { controls.current[name] = element; };
@@ -315,7 +319,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
         )}
         <div style={{ display: "flex", gap: "var(--space-1)" }}>
           <SaveButton saving={state.saving} />
-          <SecondaryButton label="Cancel" onClick={() => navigate(editing ? `${INTERACTIONS_PATH}/${editId}` : INTERACTIONS_PATH)} disabled={state.saving} />
+          <SecondaryButton label="Cancel" onClick={() => (editing ? navigate(`${INTERACTIONS_PATH}/${editId}`) : goBackOr(INTERACTIONS_PATH))} disabled={state.saving} />
         </div>
       </form>
     </div>

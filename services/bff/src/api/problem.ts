@@ -49,14 +49,22 @@ export function statusOf(kind: ProblemKind): number {
   return PROBLEMS[kind].status;
 }
 
+/** What a caller may change in a problem's usual reply. */
+export interface ProblemOptions {
+  /** The register contract's status for a stale If-Match (F-014); F-006's routes keep 409. The body is the same. */
+  conflictStatus?: 412;
+  /** A fixed sentence in place of the usual `detail` (F-016 CR-F016-07). Never a value or anything a caller sent. */
+  detail?: string;
+}
+
 /**
  * Writes the problem body with its headers. `retryAfterSeconds` is for `throttled` only; `field` names the
- * parameter or setting key at fault (400 and 422 only), never its value. `conflictStatus` 412 is the register
- * contract's status for a stale If-Match (F-014); F-006's routes keep 409. The body is the same either way.
+ * parameter or setting key at fault (400 and 422 only), never its value.
  */
-export function sendProblem(response: ServerResponse, kind: ProblemKind, requestId: string, retryAfterSeconds?: number, field?: string, conflictStatus?: 412): void {
-  const { title, detail, type } = PROBLEMS[kind];
-  const status = kind === "conflict" && conflictStatus !== undefined ? conflictStatus : PROBLEMS[kind].status;
+export function sendProblem(response: ServerResponse, kind: ProblemKind, requestId: string, retryAfterSeconds?: number, field?: string, options: ProblemOptions = {}): void {
+  const { title, type } = PROBLEMS[kind];
+  const detail = options.detail ?? PROBLEMS[kind].detail;
+  const status = kind === "conflict" && options.conflictStatus !== undefined ? options.conflictStatus : PROBLEMS[kind].status;
   response.statusCode = status;
   response.setHeader("content-type", "application/problem+json");
   response.setHeader("x-request-id", requestId);

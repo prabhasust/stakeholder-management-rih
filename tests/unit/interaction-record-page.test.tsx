@@ -6,7 +6,7 @@
 // - A box the user may not read says "Hidden" and is never empty.
 // - Buttons are the hints the door gave: Edit only when mayEdit; there is no Delete.
 // - A missing or hidden interaction is one "can't find that record" page.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InteractionRecordPage } from "../../apps/web/src/features/interactions/InteractionRecordPage";
 import type { InteractionClient, InteractionView } from "../../apps/web/src/features/interactions/interaction-client";
@@ -136,5 +136,70 @@ describe("the interaction page (UI-01)", () => {
   it("fr_028 a busy hub is said in words with a way to try again", async () => {
     renderPage(async () => { throw new RecordsProblem("unavailable"); });
     expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});
+
+describe("a conflict offers Reload (UI-07 M-09, FR-028, T056)", () => {
+  const conflict = () => vi.fn(async () => { throw new RecordsProblem("conflict"); });
+  const WORDS = "Someone changed this interaction first. Nothing was changed. Reload to see their change.";
+
+  async function showWith(view: InteractionView, writes: object) {
+    const getInteraction = vi.fn(async () => view);
+    const client = { getInteraction, newWriteAction: () => ({ idempotencyKey: "k-4" }), getTimeline: vi.fn(), ...writes } as unknown as InteractionClient;
+    render(<InteractionSessionProvider client={client}><InteractionRecordPage id={view.id} /></InteractionSessionProvider>);
+    await screen.findByRole("heading", { name: "Planning update" });
+    return getInteraction;
+  }
+
+  it("fr_028 on Confirm, and Reload reads the interaction again", async () => {
+    const getInteraction = await showWith(VIEW, { confirmInteraction: conflict() });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(WORDS);
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(getInteraction).toHaveBeenCalledTimes(2));
+  });
+
+  it.each(["Soft delete", "Archive"])("fr_028 on %s, and Reload reads the interaction again", async (name) => {
+    const view = { ...VIEW, interactionActions: { ...VIEW.interactionActions, maySoftDelete: true, mayArchive: true } };
+    const getInteraction = await showWith(view, { removeInteraction: conflict() });
+    fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(within(screen.getByTestId("remove-confirm")).getByRole("button", { name }));
+    expect((await screen.findByRole("alert")).textContent).toContain(WORDS);
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(getInteraction).toHaveBeenCalledTimes(2));
+  });
+});
+
+// T054: the shell gives every page its one `main` and one `h1`; the record's name sits in F-013's record header.
+describe("the page is built on F-013's record page (FR-018, NFR-002, T054)", () => {
+  const EVERY_ACTION = { ...VIEW, interactionActions: { ...VIEW.interactionActions, maySoftDelete: true, mayArchive: true } };
+
+  it("nfr_002 adds no second main and no second h1", async () => {
+    const { container } = renderPage(async () => VIEW);
+    await screen.findByRole("heading", { name: "Planning update" });
+    expect(container.querySelectorAll("main, h1")).toHaveLength(0);
+  });
+
+  it("fr_018 has F-013's header: the name, the type word, the status pill, the facts and the sensitivity badge", async () => {
+    renderPage(async () => VIEW);
+    const header = await screen.findByTestId("record-header");
+    // F-013 puts a long name in twice (one copy for screen readers), so the text is looked for, not matched whole.
+    expect(within(header).getByTestId("record-name").textContent).toContain("Planning update");
+    expect(within(header).getByTestId("record-type").textContent).toBe("Meeting");
+    expect(within(header).getByTestId("record-status").textContent).toContain("Draft");
+    expect(within(header).getAllByTestId("record-fact").map((fact) => fact.textContent)).toEqual(["Date and time:1 Dec 2026, 12:00 pm", "Owner:Signed In"]);
+    expect(within(header).getByTestId("sensitivity-badge")).toBeTruthy();
+  });
+
+  it("fr_018 keeps the actions together in one bar, with Confirm the only primary button", async () => {
+    renderPage(async () => EVERY_ACTION);
+    const bar = await screen.findByTestId("record-actions");
+    expect(within(bar).getByRole("link", { name: "Edit" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Confirm" }).style.textTransform).toBe("");
+    for (const name of ["Soft delete", "Archive"]) expect(within(bar).getByRole("button", { name }).style.textTransform).toBe("none");
+    expect(screen.getByRole("button", { name: "View source" }).style.textTransform).toBe("none");
+    fireEvent.click(within(bar).getByRole("button", { name: "Archive" }));
+    const step = screen.getByTestId("remove-confirm");
+    expect(within(step).getByRole("button", { name: "Archive" }).style.textTransform).toBe("none");
   });
 });
