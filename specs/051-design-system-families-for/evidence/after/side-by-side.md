@@ -45,7 +45,9 @@ and person page are also compared point by point in `../phase1/side-by-side.md`.
 | Donut charts (`contracts/families-ui.md` §7) | Labelled bar rows with a total | Version 2 of the design replaced the donut |
 | A risk grid on Home | Not shown | F-023 is not merged |
 | Interaction timeline on a record page | Not shown | F-016 is not merged (design-system.md 12.1, "Before F-016 is merged") |
-| A row's status chips on one line | Below 1440 px a long pair stacks | "Current" beside "Ministerial – restricted" would push the last column out of view at 1280 px. Dates and owner names stay on one line from 1280 px |
+| A row's status chips on one line | A pair is on one line from 1280 px. A row with three marks wraps below 1440 px | Three marks are wider than the column can be on a laptop without pushing a column out of view |
+| A wide search box in the top bar | Narrower beside a long page name, so its words can end in "…" (the framework proving pages most) | The page name is kept in full; the search box gives up its width first |
+| Two columns on Home | One column while the Ask pane is open, below 1600 px | The right column was too narrow to read |
 
 ## Not on the base
 

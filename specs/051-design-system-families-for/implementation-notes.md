@@ -1,7 +1,7 @@
 # F-051 implementation notes
 
 Branch `sdd/F-051`. Nothing is committed or pushed by the builder (implement guardrails). Evidence is **Observed** (run in this
-session) unless marked **Inferred** or **not run**.
+session) unless marked **Inferred** or **not run**. The latest results are in "PR feedback 3 round", at the end.
 
 ## Progress
 
@@ -283,8 +283,8 @@ session was editing the record page at the same time, so these results do not co
 
 The product owner deferred the every-screen speed run to the end-to-end performance pass after all features
 (7 Dec 2026; amended T033; `governance/approvals/051-design-system-families-for/G4.yaml`). The reason: one sign-in held
-for about an hour outlived the login. Waiver WVR-F051-01 is recorded there as drafted and expires at F-036 pilot
-readiness; **the waiver file itself is not in this checkout.** The per-user tests and the completeness check are marked
+for about an hour outlived the login. WVR-F051-01 and WVR-PERF-01: owner decision 7 Dec 2026, record pending (the owner
+places both). WVR-F051-01 expires at F-036 pilot readiness. The per-user tests and the completeness check are marked
 `test.skip`. Run now: the pre-sign-in screen (with its font-request check), the planted slow reply and the bundle
 budget; all pass.
 
