@@ -26,6 +26,9 @@ const ALSO_READ = { personFields: ["givenName", "familyName", "hubUser", "person
 
 const textOf = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
+/** Whether the person is one of our staff, which decides the side of the roles they can hold (FR-015). */
+const personTypeOf = (person: StoredRecord | undefined): "external" | "internal" => (person?.personType === "internal" ? "internal" : "external");
+
 /** Unwraps a register read, so a failed store read fails the whole page. */
 function readOrThrow<T>(read: { ok: true; value: T } | { ok: false; failure: ConstructorParameters<typeof TimelineReadFailure>[0] }): T {
   if (!read.ok) throw new TimelineReadFailure(read.failure);
@@ -88,10 +91,15 @@ export async function interactionViewOf(reader: RegisterReader, row: StoredRecor
 
   const read = await entryPeopleOf(reader, [{ id: row.id, occurredAt: Date.parse(String(row.occurredAt)) }], ALSO_READ);
   // The links tell which role each person holds on which link; only the people the user may open are kept.
-  const shownPeople = (read.peopleOf.get(row.id) ?? []).map((person) => ({
+  const visiblePeople = (read.peopleOf.get(row.id) ?? []).map((person) => ({
     ...person,
+    personType: personTypeOf(read.people.get(person.id)),
     links: read.links.filter((link) => link.person === person.id && typeof link.role === "string").map((link) => ({ linkId: link.id, roleId: String(link.role) })),
   }));
+  // `people` holds those with a role. A draft's person on a link with none is given apart, so no screen drops them.
+  const peopleWithoutRole = visiblePeople
+    .filter((person) => read.links.some((link) => link.person === person.id && typeof link.role !== "string"))
+    .map(({ id, displayName, organisationName, personType }) => ({ id, displayName, organisationName, personType }));
 
   const ownerId = textOf(row.responsiblePerson);
   const owner = ownerId === null ? undefined : await ownerOf(reader, ownerId, read.people);
@@ -111,7 +119,8 @@ export async function interactionViewOf(reader: RegisterReader, row: StoredRecor
     fields: Object.fromEntries(TEXT_FIELDS.map((name) => [name, hidden.includes(name) ? null : textOf(row[name])])),
     maskedFields: TEXT_FIELDS.filter((name) => hidden.includes(name)),
     topics: await topicsOf(reader, row.id),
-    people: shownPeople,
+    people: visiblePeople.filter((person) => person.links.length > 0),
+    peopleWithoutRole,
     source: sourceType !== null && SOURCE_TYPES.includes(sourceType) ? { sourceType } : null,
     allowedActions: ACTIONS.filter((action) => decideAction(user, action, factsOf("interaction", row)).allowed),
     interactionActions: await interactionActionsOf(reader, user, row, read),

@@ -75,6 +75,18 @@ function entryNamed(subject: string): HTMLElement {
   return screen.getByRole("link", { name: subject }).closest("[data-testid='timeline-entry']") as HTMLElement;
 }
 
+describe("a page with no match yet but more to look through (T046, FR-006)", () => {
+  it("fr_006 does not say there are none; 'Show more' goes on to the matches", async () => {
+    const { client } = clientOf({ first: pageOf([], "next"), next: pageOf([entryOf({ id: "c-9", subject: "Found further back" })]) });
+    await showTimeline(client);
+    expect(screen.queryByText("No interactions yet.")).toBeNull();
+    expect(screen.getByText("Nothing found so far. Choose Show more to keep looking.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await screen.findByRole("link", { name: "Found further back" });
+    expect(screen.queryByText("Nothing found so far. Choose Show more to keep looking.")).toBeNull();
+  });
+});
+
 describe("the two groups (FR-001, Story 8 scenario 1, TB-W1)", () => {
   it("fr_001 shows 'Upcoming and overdue' before 'History' and the entries in the order the door gave", async () => {
     const { client } = clientOf({

@@ -32,8 +32,8 @@ function clients(overrides: { send?: ReturnType<typeof vi.fn>; view?: Interactio
   const send = overrides.send ?? vi.fn(async () => ({ id: "5eed0003-0000-4000-8000-000000000999", version: "W/\"2\"" }));
   const register = {
     searchStakeholders: vi.fn(async () => ({ cards: [card], count: 1, pageSize: 25 })),
-    getPersonRecord: vi.fn(async () => card),
-    listReferenceValues: vi.fn(async () => ({ values: [{ id: ROLE_ID, list: "role", name: "Policy setter", active: true, version: "1" }], pageSize: 100 })),
+    getPersonRecord: vi.fn(async () => ({ ...card, details: { personType: "external" } })),
+    listReferenceValues: vi.fn(async () => ({ values: [{ id: ROLE_ID, list: "role", name: "Policy setter", active: true, version: "1", side: "stakeholder" }], pageSize: 100 })),
   } as unknown as RegisterClient;
   const interaction = {
     getInteraction: vi.fn(async () => overrides.view),
@@ -221,6 +221,55 @@ const VIEW: InteractionView = {
   source: null, allowedActions: ["view", "edit"],
   interactionActions: { mayEdit: true, mayConfirm: true, maySoftDelete: false, mayArchive: false, mayRestore: false, followUpPlaces: [] },
 };
+
+const ROLE_NEEDED = "Every person needs a role. Choose a role or remove: Alex Example.";
+
+describe("no person is dropped for want of a role (FR-013, FR-017, FR-021, Story 4 sc. 4, T047)", () => {
+  const draftWithRoleLess: InteractionView = {
+    ...VIEW, people: [], peopleWithoutRole: [{ id: PERSON_ID, displayName: "Alex Example", organisationName: null, personType: "external" }],
+  };
+  const saved = () => vi.fn(async () => ({ id: VIEW.id, version: "W/\"8\"" }));
+
+  it("fr_013 a new interaction with a row that has no role is not sent, and the form says why", async () => {
+    const setup = clients();
+    renderForm(setup);
+    await fillValidForm();
+    fireEvent.click(screen.getByRole("button", { name: "Add another role for Alex Example" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await within(screen.getByTestId("people-grid")).findByText(ROLE_NEEDED)).toBeTruthy();
+    expect(setup.send).not.toHaveBeenCalled();
+  });
+
+  it("fr_017 a draft's person with no role is a row of the edit form, and their role can be added", async () => {
+    const setup = clients({ view: draftWithRoleLess, send: saved() });
+    renderForm(setup, { editId: VIEW.id });
+    await screen.findByRole("option", { name: "Policy setter" });
+    fireEvent.change(screen.getByLabelText(/^Role for Alex Example/), { target: { value: ROLE_ID } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(setup.send).toHaveBeenCalledTimes(1));
+    const [, write] = setup.send.mock.calls[0] as unknown as [unknown, { body: Record<string, unknown> }];
+    expect(write.body).toEqual({ people: [{ person: PERSON_ID, role: ROLE_ID }] });
+  });
+
+  it("fr_021 another change is not saved while that row has no role", async () => {
+    const setup = clients({ view: draftWithRoleLess, send: saved() });
+    renderForm(setup, { editId: VIEW.id });
+    fireEvent.change(await screen.findByDisplayValue("Earlier subject"), { target: { value: "Later subject" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(ROLE_NEEDED)).toBeTruthy();
+    expect(setup.send).not.toHaveBeenCalled();
+  });
+
+  it("fr_013 removing the row is a change the user made, and is sent", async () => {
+    const setup = clients({ view: draftWithRoleLess, send: saved() });
+    renderForm(setup, { editId: VIEW.id });
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Alex Example" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(setup.send).toHaveBeenCalledTimes(1));
+    const [, write] = setup.send.mock.calls[0] as unknown as [unknown, { body: Record<string, unknown> }];
+    expect(write.body).toEqual({ people: [] });
+  });
+});
 
 describe("editing an interaction (UI-02, FR-019)", () => {
   it("fr_019 shows what is held, sends only what changed on the version read, and keeps the hidden boxes out of the change", async () => {

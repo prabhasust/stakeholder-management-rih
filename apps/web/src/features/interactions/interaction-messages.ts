@@ -31,6 +31,9 @@ export const FORM_WORDS = {
   /** A confirm the door refused for the rule: the door names the field `people` and never the reason. */
   confirmRefused: "This can't be confirmed yet. Check that every person has a role, with at least one person from the client and one from the stakeholder side.",
   typesFailed: "The types could not be listed right now.",
+  /** A save refused by the form itself: no person is left out without the user saying so. */
+  roleNeeded: (names: readonly string[]) => `Every person needs a role. Choose a role or remove: ${names.join(", ")}.`,
+  noRoleYet: "No role yet",
   hidden: "Hidden",
   noText: "Nothing recorded.",
 } as const;

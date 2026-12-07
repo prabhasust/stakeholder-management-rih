@@ -295,7 +295,7 @@ TS-25); "View source" opening someone else's mail or acting as an existence orac
 |---|---|---|
 | NFR-PERF-02: page ≤ 3 s (95%) | keyset queries with `linkedPersonIn`; ≤ 8 store calls (person), ≤ 14 (organisation) per timeline page; roll-up ≤ 300 people in ≤ 3 chunks | TS-32 |
 | NFR-PERF-03: keyword ≤ 5 s (95%) | store-side `textContains` over subject and summary | TS-32 |
-| NFR-PERF-10 / IA-11 | calls counted per door | TS-32 |
+| NFR-PERF-10 / IA-11 | calls counted per door; `getInteraction` ≤ 8 store calls (coordinator decision, 7 Dec 2026, under DLG-001) | TS-32 |
 | NFR-INT-09: start < 5 min | gateways constructed at start; no new seeding step beyond the pack | TS-02 |
 
 | Dependency down | What still works | What the user is told |

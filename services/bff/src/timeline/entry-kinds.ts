@@ -76,6 +76,11 @@ export interface KindPage {
   entries: TimelineEntry[];
   /** True when the kind holds more entries after these. */
   hasMore: boolean;
+  /**
+   * Set when the kind stopped reading before it could fill the page: it has given every entry before this place, and may
+   * hold more from here on. The next page carries on from here, even when this one has no entry (FR-006).
+   */
+  readUpTo?: SortKey;
 }
 
 /** The values a kind's filters may offer, taken only from entries the user may open (contract TimelineFilterChoices). */

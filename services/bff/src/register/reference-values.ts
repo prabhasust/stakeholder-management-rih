@@ -23,6 +23,8 @@ export interface ReferenceRow {
   /** Only a category has a parent. */
   parent: string | null;
   active: boolean;
+  /** Only a role has a side. */
+  side?: "stakeholder" | "client";
 }
 
 /** One value of a list (contract ReferenceValue). */
@@ -32,6 +34,8 @@ export interface ReferenceValue {
   name: string;
   active: boolean;
   version: string;
+  /** The role list only: which people the role is for (F-016 CR-F016-07). */
+  side?: "stakeholder" | "client";
 }
 
 /** A stored reference as a view shows it (contract ReferenceValueRef). */
@@ -73,7 +77,7 @@ export function rowsOfList(list: ReferenceList, rows: readonly ReferenceRow[]): 
 export function valuesOfList(list: ReferenceList, rows: readonly ReferenceRow[], includeRetired: boolean): ReferenceValue[] {
   return rowsOfList(list, rows)
     .filter((row) => includeRetired || row.active)
-    .map((row) => ({ id: row.id, list, name: row.name ?? "", active: row.active, version: row.version }))
+    .map((row) => ({ id: row.id, list, name: row.name ?? "", active: row.active, version: row.version, ...(row.side === undefined ? {} : { side: row.side }) }))
     .sort((first, second) => first.name.localeCompare(second.name) || first.id.localeCompare(second.id));
 }
 

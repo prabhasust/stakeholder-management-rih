@@ -27,10 +27,9 @@ import { isRemoval, removalFacts, REMOVAL_FIELDS, type Removal } from "../intera
 import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
 import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
-import { confirmRuleBroken, type LinkFacts } from "../interactions/confirm-rules";
 import { storedLinkOf } from "../interactions/source-reference";
 import { checkSource } from "../interactions/source-view";
-import { confirmRuleOfType, peopleProblem, topicsProblem, typeProblem } from "./interaction-references";
+import { confirmRuleProblem, linkedRowsOf, peopleProblem, topicsProblem, typeProblem, type LinkedPair } from "./interaction-references";
 import type { InteractionDoorCall } from "./interaction-doors";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import { keyOf, once, problem, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf } from "./register-write-doors";
@@ -119,8 +118,11 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
     const { interactionType, occurredAt, subject, texts, people = [], topics = [], source } = input.value;
-    const refusedReference = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics) ?? await peopleProblem(reader, people, undefined)
-      ?? await sourceProblem(services, call, source);
+    const refusedType = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics);
+    if (refusedType) return refusedType;
+    const rows = await linkedRowsOf(reader, people);
+    if ("kind" in rows) return rows;
+    const refusedReference = peopleProblem(rows, people, new Set()) ?? await sourceProblem(services, call, source);
     if (refusedReference) return refusedReference;
 
     const id = randomUUID();
@@ -150,9 +152,12 @@ async function currentLinksOf(reader: RegisterReader, id: string) {
   return listed.ok ? listed.value.rows : undefined;
 }
 
+/** A stored link as a pair. A draft's link may have no role. */
+const pairOfLink = (link: StoredRecord): LinkedPair => ({ person: String(link.person), role: typeof link.role === "string" ? link.role : null });
+
 /** The writes that bring the links from what they are to the new list: new pairs are created, dropped ones archived. */
 function linkWrites(
-  id: string, stored: StoredRecord, current: readonly StoredRecord[], wanted: readonly PersonOnInteraction[], newDate: string | undefined,
+  id: string, stored: StoredRecord, current: readonly StoredRecord[], wanted: readonly LinkedPair[], newDate: string | undefined,
 ): ChangeSetWrite[] {
   const pairOf = (person: unknown, role: unknown) => `${String(person)} ${String(role)}`;
   const wantedPairs = new Set(wanted.map((entry) => pairOf(entry.person, entry.role)));
@@ -217,6 +222,39 @@ async function sourceProblem(services: RegisterDoorServices, call: InteractionWr
   return checked === "not_openable" ? refused("source") : unavailable;
 }
 
+/**
+ * The link writes of a change, or the 400 for a list of people that is refused or that would leave a confirmed
+ * interaction breaking the confirm rule (FR-019, FR-021). The rule is checked again for a new list and for a new type.
+ *
+ * A link whose person the editor may not open is never dropped: the editor was not shown that person, so a list without
+ * them is no request to remove them (FR-010). It stays, counts for the rule and moves with the interaction's date.
+ * A link the editor may not read at all is not in `current`: it is left untouched, and cannot be counted or moved.
+ */
+async function changedLinkWrites(
+  reader: RegisterReader, id: string, stored: StoredRecord, input: InteractionInput,
+): Promise<ChangeSetWrite[] | RegisterDoorOutcome> {
+  const { people, occurredAt, interactionType } = input;
+  const checksRule = stored.status === "confirmed" && (people !== undefined || interactionType !== undefined);
+  if (people === undefined && occurredAt === undefined && !checksRule) return [];
+
+  const current = await currentLinksOf(reader, id);
+  if (current === undefined) return problem("unavailable");
+  const held = current.map(pairOfLink);
+  const rows = await linkedRowsOf(reader, [...held, ...(people ?? [])]);
+  if ("kind" in rows) return rows;
+  const refusedPeople = people === undefined ? undefined : peopleProblem(rows, people, new Set(held.map((pair) => pair.person)));
+  if (refusedPeople) return refusedPeople;
+
+  const unseen = held.filter((pair) => !rows.people.has(pair.person.toLowerCase()));
+  const after: LinkedPair[] = people === undefined ? held : [...people, ...unseen];
+  if (checksRule) {
+    const broken = await confirmRuleProblem(reader, rows.roles, after, interactionType ?? String(stored.interactionType));
+    if (broken) return broken;
+  }
+  if (people === undefined && occurredAt === undefined) return [];
+  return linkWrites(id, stored, current, after, occurredAt === undefined ? undefined : dateOf(occurredAt));
+}
+
 /** PATCH /interactions/{id}: only what is sent changes; `people` and `topics` are the whole new lists. */
 export async function updateInteractionDoor(services: RegisterDoorServices, call: InteractionWriteCall): Promise<RegisterDoorOutcome> {
   const idRefusal = checkedId(call);
@@ -235,7 +273,7 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
   await reader.user();
   const settingsFailure = reader.settingsStoreFailure();
   if (settingsFailure !== undefined) return problemOfWrite(reader, settingsFailure);
-  const read = await reader.readOne("interaction", id, ["status", "occurredAt", "state", "removal"]);
+  const read = await reader.readOne("interaction", id, ["status", "occurredAt", "state", "removal", "interactionType"]);
   if (!read.ok) return problemOfWrite(reader, read.failure);
   if (read.value === undefined || isRemoved(read.value)) return problem("not_found");
   const stored = read.value;
@@ -243,32 +281,15 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
   if (!decision.allowed) return refusedAndLogged(reader, "updateInteraction", "edit", "interaction", decision, id);
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
-    const { interactionType, topics, people } = input.value;
-    // A confirmed interaction must still meet the confirm rule after the change (FR-021), judged for its type after it.
-    // ASSUMPTION (T025): a change of type alone does not re-check the people the interaction already has.
-    let confirmed: { typeIsInternalOnly: boolean } | undefined;
-    if (stored.status === "confirmed" && people !== undefined) {
-      const rule = await confirmRuleOfType(reader, interactionType ?? String(stored.interactionType));
-      if ("kind" in rule) return rule;
-      confirmed = rule;
-    }
+    const { interactionType, topics } = input.value;
     const refusedReference = (interactionType === undefined ? undefined : await typeProblem(reader, interactionType))
       ?? (topics === undefined ? undefined : await topicsProblem(reader, topics))
-      ?? (people === undefined ? undefined : await peopleProblem(reader, people, confirmed))
       ?? await sourceProblem(services, call, input.value.source);
     if (refusedReference) return refusedReference;
 
-    const writes: ChangeSetWrite[] = [];
-    if (people !== undefined) {
-      const current = await currentLinksOf(reader, id);
-      if (current === undefined) return problem("unavailable");
-      writes.push(...linkWrites(id, stored, current, people, input.value.occurredAt === undefined ? undefined : dateOf(input.value.occurredAt)));
-    } else if (input.value.occurredAt !== undefined) {
-      // A new date moves every link of the interaction with it (data-model: a link's date is the interaction's).
-      const current = await currentLinksOf(reader, id);
-      if (current === undefined) return problem("unavailable");
-      writes.push(...linkWrites(id, stored, current, current.map((link) => ({ person: String(link.person), role: String(link.role) })), dateOf(input.value.occurredAt)));
-    }
+    // A new date moves every link of the interaction with it (data-model: a link's date is the interaction's).
+    const writes = await changedLinkWrites(reader, id, stored, input.value);
+    if ("kind" in writes) return writes;
     if (topics !== undefined) {
       const topicChanges = await topicWrites(reader, id, topics);
       if ("kind" in topicChanges) return topicChanges;
@@ -284,15 +305,13 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
   });
 }
 
-/** The active links of an interaction as the confirm rule sees them: the role, and whether the person is our staff. */
-async function linkFactsOf(reader: RegisterReader, id: string): Promise<LinkFacts[] | RegisterDoorOutcome> {
-  const links = await currentLinksOf(reader, id);
-  if (links === undefined) return problem("unavailable");
-  const personIds = [...new Set(links.map((link) => String(link.person).toLowerCase()))];
-  const persons = personIds.length === 0 ? { ok: true as const, value: [] } : await reader.listIn("person", "id", personIds, { fields: ["personType"] });
-  if (!persons.ok) return problemOfWrite(reader, persons.failure);
-  const internal = new Set(persons.value.filter((person) => person.personType === "internal").map((person) => person.id.toLowerCase()));
-  return links.map((link) => ({ role: link.role === null || link.role === undefined ? null : String(link.role), internalPerson: internal.has(String(link.person).toLowerCase()) }));
+/** The confirm rule over the interaction's stored links, as a draft is about to be confirmed. */
+async function storedLinksProblem(reader: RegisterReader, id: string, typeCode: string): Promise<RegisterDoorOutcome | undefined> {
+  const current = await currentLinksOf(reader, id);
+  if (current === undefined) return problem("unavailable");
+  const links = current.map(pairOfLink);
+  const rows = await linkedRowsOf(reader, links);
+  return "kind" in rows ? rows : confirmRuleProblem(reader, rows.roles, links, typeCode);
 }
 
 /**
@@ -325,11 +344,8 @@ export async function confirmInteractionDoor(services: RegisterDoorServices, cal
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
     if (stored.status !== "draft") return refused("status");
-    const rule = await confirmRuleOfType(reader, String(stored.interactionType));
-    if ("kind" in rule) return rule;
-    const links = await linkFactsOf(reader, id);
-    if ("kind" in links) return links;
-    if (confirmRuleBroken(links, rule.typeIsInternalOnly) !== undefined) return refused("people");
+    const broken = await storedLinksProblem(reader, id, String(stored.interactionType));
+    if (broken) return broken;
 
     const applied = await applyLogged(reader, "confirmInteraction", [{ action: "update", table: "interaction", id, version, changes: { status: "confirmed" } }]);
     if ("kind" in applied) return applied;

@@ -2,20 +2,22 @@
 // role. A person is found by name through the register's search (`searchStakeholders`, only people the user may open),
 // added as a row, and given a role from the list of active roles. A second role for the same person is a second row
 // ("Add another role"): a role belongs to the link, never to the person (D2).
-// ASSUMPTION (T023): the register's role list does not say which side a role is on, so every active role is offered and a
-// role on the wrong side of the person is refused by the door (`people`), which the form says in words beside the grid.
+// An external person is offered stakeholder-side roles and an internal person client-side roles (FR-015, T044).
 import { useState } from "react";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import type { StakeholderCard } from "../register/register-client";
 import { SelectField, TextField, type Choice } from "../register/register-form-parts";
 import { useRegisterClient } from "../register/register-session";
+import type { ReferenceChoice } from "../register/useRegisterChoices";
 
 /** One person on one role, as the form holds it. `key` tells rows apart; it is never sent. */
 export interface PersonRow {
   key: string;
   personId: string;
   displayName: string;
+  /** Whether the person is one of our staff: it decides which roles are offered. */
+  personType: "external" | "internal";
   roleId: string;
   /** The name of the role held when the interaction was opened, so a retired role is still shown. */
   heldRoleName?: string;
@@ -28,7 +30,7 @@ const MIN_SEARCH = 2;
 export function PeopleGrid({ rows, onChange, roles, error }: {
   rows: readonly PersonRow[];
   onChange: (rows: PersonRow[]) => void;
-  roles: readonly Choice[];
+  roles: readonly ReferenceChoice[];
   error?: string;
 }) {
   const client = useRegisterClient();
@@ -48,20 +50,24 @@ export function PeopleGrid({ rows, onChange, roles, error }: {
   }
 
   function addPerson(card: StakeholderCard) {
-    onChange([...rows, { key: crypto.randomUUID(), personId: card.id, displayName: card.displayName, roleId: "" }]);
+    onChange([...rows, { key: crypto.randomUUID(), personId: card.id, displayName: card.displayName, personType: card.personType ?? "external", roleId: "" }]);
   }
 
   const setRole = (key: string, roleId: string) => onChange(rows.map((row) => (row.key === key ? { ...row, roleId } : row)));
   const addAnotherRole = (row: PersonRow) => {
     const at = rows.findIndex((candidate) => candidate.key === row.key);
-    const another: PersonRow = { key: crypto.randomUUID(), personId: row.personId, displayName: row.displayName, roleId: "" };
+    const another: PersonRow = { key: crypto.randomUUID(), personId: row.personId, displayName: row.displayName, personType: row.personType, roleId: "" };
     onChange([...rows.slice(0, at + 1), another, ...rows.slice(at + 1)]);
   };
   const remove = (key: string) => onChange(rows.filter((row) => row.key !== key));
 
-  /** A role the row holds that the list no longer offers is still shown, marked retired. */
-  const choicesFor = (row: PersonRow): readonly Choice[] =>
-    row.roleId === "" || roles.some((role) => role.value === row.roleId) ? roles : [...roles, { value: row.roleId, label: `${row.heldRoleName ?? "Role"} (retired)` }];
+  /** The roles of the person's side. A role the row holds that the list no longer offers is still shown, marked retired. */
+  const choicesFor = (row: PersonRow): readonly Choice[] => {
+    const side = row.personType === "internal" ? "client" : "stakeholder";
+    const offered = roles.filter((role) => role.side === side);
+    if (row.roleId === "" || offered.some((role) => role.value === row.roleId)) return offered;
+    return [...offered, { value: row.roleId, label: `${row.heldRoleName ?? "Role"} (retired)` }];
+  };
 
   return (
     <fieldset data-testid="people-grid" style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}>

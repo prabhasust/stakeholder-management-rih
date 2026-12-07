@@ -55,6 +55,13 @@ describe("the interaction page (UI-01)", () => {
     expect(screen.getByText("Email")).toBeTruthy();
   });
 
+  it("fr_017 a draft's person with no role is listed and says so (T047)", async () => {
+    renderPage(async () => ({ ...VIEW, peopleWithoutRole: [{ id: "5eed0002-0000-4000-8000-000000000077", displayName: "Robin Waiting", organisationName: null, personType: "external" }] }));
+    const people = await screen.findByTestId("interaction-people");
+    const row = within(people).getByText("Robin Waiting").closest("li") as HTMLElement;
+    expect(within(row).getByText("No role yet")).toBeTruthy();
+  });
+
   it("fr_016 a box the user may not read says Hidden, and a box with no text says it has none", async () => {
     renderPage(async () => VIEW);
     await screen.findByRole("heading", { name: "Planning update" });

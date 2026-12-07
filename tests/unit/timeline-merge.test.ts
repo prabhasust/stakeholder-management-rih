@@ -9,6 +9,7 @@ import { createCursorKey } from "../../services/bff/src/api/record-cursor";
 import type { RegisterReader } from "../../services/bff/src/register/register-reads";
 import {
   registerTimelineEntryKind,
+  type SortKey,
   type TimelineEntry,
   type TimelineEntryKind,
   type TimelineFilterName,
@@ -130,6 +131,43 @@ async function walk(call: TimelineKindCall, pageSize: number): Promise<string[][
   } while (cursor !== undefined && pages.length < 1000);
   return pages;
 }
+
+describe("a kind that stopped reading before it filled the page (T046)", () => {
+  /** Reads nothing on the first call but says how far it got; the second call finds its one entry. */
+  function slowKind(readUpTo: SortKey, found: TimelineEntry, asked: Array<SortKey | null>): TimelineEntryKind {
+    return {
+      id: "slow",
+      recordTypes: ["person"],
+      supportedFilters: [],
+      async page(_call, after) {
+        asked.push(after);
+        return after === null ? { entries: [], hasMore: true, readUpTo } : { entries: [found], hasMore: false };
+      },
+    };
+  }
+
+  it("fr_006 the page carries on from there, and holds back what another kind has beyond it", async () => {
+    const upTo = { ...sortKeyOf({ group: "history", date: "2026-11-29T00:00:00Z", subject: "", id: "" }) };
+    const found = entryOf({ kind: "slow", id: "slow-a", group: "history", date: "2026-11-29T00:00:00Z", subject: "Found" });
+    const asked: Array<SortKey | null> = [];
+    register(slowKind(upTo, found, asked));
+    register(kindOver("note", NOTES, []));
+
+    const pages = await walk(callWith(), DEFAULT_PAGE_SIZE);
+
+    // note-f is upcoming and note-a is dated before the place reached; the older notes wait for the next page.
+    expect(pages).toEqual([["note-f", "note-a"], ["slow-a", "note-c", "note-d", "note-b", "note-e"]]);
+    expect(asked[1]).toEqual(upTo);
+  });
+
+  it("fr_006 an empty page still gives the way to carry on", async () => {
+    const upTo = sortKeyOf({ group: "history", date: "2026-11-29T00:00:00Z", subject: "", id: "" });
+    const found = entryOf({ kind: "slow", id: "slow-a", group: "history", date: "2026-11-01T00:00:00Z", subject: "Found" });
+    register(slowKind(upTo, found, []));
+
+    expect(await walk(callWith(), DEFAULT_PAGE_SIZE)).toEqual([[], ["slow-a"]]);
+  });
+});
 
 describe("the pack's commitments as a second entry kind (Story 8 scenario 1)", () => {
   it("fr_003 the pack holds 3 overdue commitments and the upcoming ones the pack added", () => {

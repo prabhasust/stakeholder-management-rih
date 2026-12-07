@@ -1,6 +1,6 @@
 // F-016 T036 and T039 (TS-32; NFR-PERF-10): the store calls one request makes, counted in the records mock's request log
 // by the request id, for a person's timeline page, an organisation's, one interaction and one create. The budgets are
-// nfr-verification-plan.md's: person 8, organisation 14, getInteraction 7, a write 6. The counts are written to
+// nfr-verification-plan.md's: person 8, organisation 14, getInteraction 8, a write 6. The counts are written to
 // test-results/interaction-store-calls.json so the figures can be recorded as measured, never guessed.
 // F-006's access-log writes are bookkeeping that follows the reads and are not counted (as in the organisation test).
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { sweepProfilePath } from "../support/register-doors";
 import { writeInternalPerson } from "../support/register-writes";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 
-const BUDGET = { person: 8, organisation: 14, getInteraction: 7, write: 6 };
+const BUDGET = { person: 8, organisation: 14, getInteraction: 8, write: 6 };
 const measured: Record<string, { calls: number; byKind: Record<string, number>; connectorCalls: string[] }> = {};
 
 let system: StartedSystem;

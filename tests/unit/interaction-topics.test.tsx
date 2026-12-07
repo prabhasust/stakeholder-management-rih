@@ -31,7 +31,7 @@ function listOf(list: string) {
     { id: ACTIVE_TOPIC, list: "topic", name: "Grid planning", active: true, version: "1" },
     { id: OTHER_ACTIVE_TOPIC, list: "topic", name: "Safety reviews", active: true, version: "1" },
   ];
-  return list === "topic" ? topics : [{ id: ROLE_ID, list: "role", name: "Policy setter", active: true, version: "1" }];
+  return list === "topic" ? topics : [{ id: ROLE_ID, list: "role", name: "Policy setter", active: true, version: "1", side: "stakeholder" }];
 }
 
 function clients(view?: InteractionView) {

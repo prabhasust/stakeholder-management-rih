@@ -12,7 +12,7 @@ import {
   TimelineReadFailure, type KindPage, type SortKey, type TimelineEntry, type TimelineEntryKind, type TimelineFilterValues, type TimelineGroup,
   type TimelineKindCall,
 } from "../timeline/entry-kinds";
-import { compareSortKeys, sortKeyOf } from "../timeline/timeline-merge";
+import { compareSortKeys, earliestKey, sortKeyOf } from "../timeline/timeline-merge";
 import { startOfCanberraDay, startOfNextCanberraDay } from "./canberra-day";
 import { entryPeopleOf } from "./entry-people";
 import { interactionChoicesOf } from "./filter-choices";
@@ -120,14 +120,25 @@ async function meetingVisiblePeopleFilters(call: TimelineKindCall, rows: readonl
   });
 }
 
+/** What one read gave: the interactions in order, and whether more follow (`readUpTo` as in the block's `KindPage`). */
+interface ReadRows {
+  rows: Candidate[];
+  hasMore: boolean;
+  readUpTo?: SortKey;
+}
+
 /**
  * Up to `need` interactions of one group, in the block's order and strictly after `after`. The store is read a page at
  * a time in date order, and reading goes on until the last interaction wanted is followed by one with a later date, so
  * no interaction that shares its date can be on the next page.
+ *
+ * At the page limit reading stops at the last instant read, which may be only part read: what is before it is given, and
+ * the next page carries on from it. While every row read shares one instant the limit waits, because carrying on from
+ * that instant would read the same rows again.
  */
 async function readChunk(
   call: TimelineKindCall, people: readonly string[], group: "upcoming" | "history", after: SortKey | null, need: number,
-): Promise<{ rows: Candidate[]; hasMore: boolean }> {
+): Promise<ReadRows> {
   const range = rangeOf(group, call.now, after, dayWindowOf(call.filters));
   if (range === undefined) return { rows: [], hasMore: false };
   const found: Candidate[] = [];
@@ -136,7 +147,13 @@ async function readChunk(
   // A role or person filter drops rows after they are read, so it reads full pages and at most 3 of them (T026).
   const postFiltered = call.filters.role !== undefined || call.filters.person !== undefined;
   const mostPages = postFiltered ? MAX_POST_FILTERED_PAGES : MAX_STORE_PAGES;
-  for (let page = 0; page < mostPages && storeHasMore; page += 1) {
+  /** The found ones that belong on this page or after it, in the block's order. */
+  const inOrderAfter = () =>
+    distinct(found).filter((candidate) => after === null || compareSortKeys(candidate.key, after) > 0).sort((a, b) => compareSortKeys(a.key, b.key));
+  // The instants (as sort dates) of the first and the last row the store gave, whether or not they met the filters.
+  let firstInstant: number | undefined;
+  let lastInstant: number | undefined;
+  for (let page = 0; storeHasMore && (page < mostPages || firstInstant === lastInstant); page += 1) {
     const listed = await listRecords(call.reader.request, "interaction", {
       fields: INTERACTION_FIELDS,
       linkedPersonIn: [...people],
@@ -150,30 +167,38 @@ async function readChunk(
     found.push(...(await meetingVisiblePeopleFilters(call, listed.value.records)).map((row) => candidateOf(row, group)));
     cursor = listed.value.nextCursor;
     storeHasMore = cursor !== undefined;
-    const wanted = distinct(found).filter((candidate) => after === null || compareSortKeys(candidate.key, after) > 0).sort((a, b) => compareSortKeys(a.key, b.key));
+    const read = listed.value.records.map((row) => candidateOf(row, group).key.dateKey);
+    firstInstant ??= read[0];
+    lastInstant = read.at(-1) ?? lastInstant;
+    const wanted = inOrderAfter();
     // The instant of the last one wanted is complete when a later one has been read.
     if (wanted.length > need && wanted[need].key.dateKey !== wanted[need - 1].key.dateKey) return { rows: wanted.slice(0, need), hasMore: true };
     if (!storeHasMore) return { rows: wanted.slice(0, need), hasMore: wanted.length > need };
   }
-  // The page limit is reached with an instant still open: the entries before it are sure, so none after them is shown.
-  const wanted = distinct(found).filter((candidate) => after === null || compareSortKeys(candidate.key, after) > 0).sort((a, b) => compareSortKeys(a.key, b.key));
-  const lastInstant = found.length === 0 ? undefined : sortKeyOf(found[found.length - 1].entry).dateKey;
-  const sure = wanted.filter((candidate) => candidate.key.dateKey !== lastInstant);
-  return { rows: sure.slice(0, need), hasMore: true };
+  // Only the page limit ends the loop here, so at least two instants have been read. The place reached is before every
+  // entry of the last instant (an empty subject and id sort first).
+  const readUpTo: SortKey = { groupRank: group === "upcoming" ? 1 : 2, dateKey: lastInstant!, subjectKey: "", id: "" };
+  const sure = inOrderAfter().filter((candidate) => compareSortKeys(candidate.key, readUpTo) < 0);
+  return sure.length > need ? { rows: sure.slice(0, need), hasMore: true } : { rows: sure, hasMore: true, readUpTo };
 }
 
 /**
  * The store takes at most 100 people in one `linkedPersonIn`, so an organisation's up to 300 people are read in chunks of
  * 100 (at most 3, CR-F016-03 part D). Each chunk gives its own first `need` in order; the first `need` of all of them
  * are in those, so the chunks are put together, each interaction once, and cut again. An interaction that links people
- * of two chunks is found by both and is kept once.
+ * of two chunks is found by both and is kept once. When a chunk stopped part way, nothing from that place on is given:
+ * another chunk's later entry would carry the cursor past the first chunk's unread ones.
  */
-async function readGroup(call: TimelineKindCall, group: "upcoming" | "history", after: SortKey | null, need: number): Promise<{ rows: Candidate[]; hasMore: boolean }> {
+async function readGroup(call: TimelineKindCall, group: "upcoming" | "history", after: SortKey | null, need: number): Promise<ReadRows> {
   const chunks: string[][] = [];
   for (let start = 0; start < call.subjectPeople.length; start += PEOPLE_PER_QUERY) chunks.push(call.subjectPeople.slice(start, start + PEOPLE_PER_QUERY));
   const read = await Promise.all(chunks.map((people) => readChunk(call, people, group, after, need)));
-  const merged = distinct(read.flatMap((chunk) => chunk.rows)).sort((a, b) => compareSortKeys(a.key, b.key));
-  return { rows: merged.slice(0, need), hasMore: merged.length > need || read.some((chunk) => chunk.hasMore) };
+  const readUpTo = earliestKey(read.map((chunk) => chunk.readUpTo));
+  const merged = distinct(read.flatMap((chunk) => chunk.rows))
+    .filter((candidate) => readUpTo === undefined || compareSortKeys(candidate.key, readUpTo) < 0)
+    .sort((a, b) => compareSortKeys(a.key, b.key));
+  if (merged.length > need) return { rows: merged.slice(0, need), hasMore: true };
+  return { rows: merged, hasMore: read.some((chunk) => chunk.hasMore), readUpTo };
 }
 
 /**
@@ -182,7 +207,7 @@ async function readGroup(call: TimelineKindCall, group: "upcoming" | "history", 
  * same number of rows as the two reads show, so no more is read or logged. Undefined when the one read does not settle
  * the page (more upcoming than a page, or an instant still open at its end): the two groups are then read.
  */
-async function firstPageInOneRead(call: TimelineKindCall, limit: number): Promise<{ rows: Candidate[]; hasMore: boolean } | undefined> {
+async function firstPageInOneRead(call: TimelineKindCall, limit: number): Promise<ReadRows | undefined> {
   const postFiltered = call.filters.role !== undefined || call.filters.person !== undefined;
   if (postFiltered || call.subjectPeople.length > PEOPLE_PER_QUERY) return undefined;
   const days = dayWindowOf(call.filters);
@@ -207,22 +232,20 @@ async function firstPageInOneRead(call: TimelineKindCall, limit: number): Promis
 }
 
 /** One page read a group at a time: what is left of upcoming, then history. */
-async function pageByGroup(call: TimelineKindCall, after: SortKey | null, limit: number): Promise<{ rows: Candidate[]; hasMore: boolean }> {
+async function pageByGroup(call: TimelineKindCall, after: SortKey | null, limit: number): Promise<ReadRows> {
   const chosen: Candidate[] = [];
-  let hasMore = false;
   if (after === null || after.groupRank <= 1) {
     const upcoming = await readGroup(call, "upcoming", after, limit);
+    // History waits while upcoming has more, found or still to be looked for.
+    if (upcoming.hasMore) return upcoming;
     chosen.push(...upcoming.rows);
-    hasMore = upcoming.hasMore;
   }
-  if (!hasMore) {
-    // History comes after upcoming. One more than there is room for is read, to know whether anything follows.
-    const room = limit - chosen.length;
-    const history = await readGroup(call, "history", after !== null && after.groupRank === 2 ? after : null, Math.max(room, 1));
-    chosen.push(...history.rows.slice(0, Math.max(room, 0)));
-    hasMore = history.rows.length > Math.max(room, 0) || history.hasMore;
-  }
-  return { rows: chosen, hasMore };
+  // History comes after upcoming. One more than there is room for is read, to know whether anything follows.
+  const room = Math.max(limit - chosen.length, 0);
+  const history = await readGroup(call, "history", after !== null && after.groupRank === 2 ? after : null, Math.max(room, 1));
+  chosen.push(...history.rows.slice(0, room));
+  if (history.rows.length > room) return { rows: chosen, hasMore: true };
+  return { rows: chosen, hasMore: history.hasMore, readUpTo: history.readUpTo };
 }
 
 /** Each interaction once, in the order first read: a store that repeats a row is not believed twice. */
@@ -261,6 +284,6 @@ export const interactionEntryKind: TimelineEntryKind = {
   async page(call, after, limit): Promise<KindPage> {
     const types = await interactionTypesOf(call.reader);
     const page = (after === null ? await firstPageInOneRead(call, limit) : undefined) ?? await pageByGroup(call, after, limit);
-    return { entries: await entriesOf(call, page.rows, types), hasMore: page.hasMore };
+    return { entries: await entriesOf(call, page.rows, types), hasMore: page.hasMore, readUpTo: page.readUpTo };
   },
 };

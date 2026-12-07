@@ -56,16 +56,24 @@ function TextBox({ view, name, label }: { view: InteractionView; name: FieldName
   );
 }
 
+/** Everyone on the interaction: those with roles, then a draft's people who have none yet. */
+function everyoneOn(view: InteractionView) {
+  const withRole = new Set(view.people.map((person) => person.id));
+  const waiting = (view.peopleWithoutRole ?? []).filter((person) => !withRole.has(person.id)).map((person) => ({ ...person, roles: [] }));
+  return [...view.people, ...waiting];
+}
+
 function People({ view }: { view: InteractionView }) {
   return (
     <section>
       <h2>People</h2>
       <ul data-testid="interaction-people" style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {view.people.map((person) => (
+        {everyoneOn(view).map((person) => (
           <li key={person.id}>
             <strong>{person.displayName}</strong>
             {person.organisationName !== null && <span> <span>{person.organisationName}</span></span>}
             {person.roles.map((role) => role !== null && <RoleChip key={role.id} roleName={withRetired(role)} />)}
+            {person.roles.length === 0 && <span> <span>{FORM_WORDS.noRoleYet}</span></span>}
           </li>
         ))}
       </ul>
@@ -129,7 +137,7 @@ function FollowUpPlaces({ view }: { view: InteractionView }) {
   if (shown.length === 0) return null;
   const handOver = {
     interactionId: view.id,
-    people: view.people.map((person) => ({
+    people: everyoneOn(view).map((person) => ({
       personId: person.id, displayName: person.displayName,
       roles: person.roles.flatMap((role) => (role === null ? [] : [{ roleId: role.id, roleName: role.name }])),
     })),

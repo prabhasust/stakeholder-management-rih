@@ -576,7 +576,8 @@ export async function listReferenceValuesDoor(services: RegisterDoorServices, ca
     offset = Number(text);
   }
   const table = tableOfList(list);
-  const rows = await reader.listAll(table, { fields: table === "category" ? ["name", "parent", "active"] : ["name", "active"] });
+  const alsoRead = table === "category" ? ["parent"] : table === "role" ? ["side"] : [];
+  const rows = await reader.listAll(table, { fields: ["name", "active", ...alsoRead] });
   if (!rows.ok) return problemOf(reader, rows.failure, "many");
   const all = valuesOfList(list, rows.value.rows.map(referenceRowOf), includeRetired === true);
   const page = all.slice(offset, offset + pageSize);

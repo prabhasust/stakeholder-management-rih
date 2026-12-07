@@ -130,6 +130,7 @@ export function referenceRowOf(row: StoredRecord): ReferenceRow {
     name: typeof row.name === "string" ? row.name : null,
     parent: typeof row.parent === "string" ? row.parent : null,
     active: row.active !== false,
+    ...(row.side === "stakeholder" || row.side === "client" ? { side: row.side } : {}),
   };
 }
 

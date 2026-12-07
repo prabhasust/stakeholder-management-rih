@@ -23,6 +23,8 @@ import { useSessionTimelineClient } from "./timeline-session";
 const LOADING_MESSAGE = "Loading the history…"; // M-01
 const BUSY_MESSAGE = "The hub is busy right now and can't show this history. Try again in a minute."; // M-02
 const EMPTY_MESSAGE = "No interactions yet."; // M-03
+// A filtered page can come back with nothing and a way to carry on: that is not "none" (FR-006).
+const KEEP_LOOKING_MESSAGE = "Nothing found so far. Choose Show more to keep looking.";
 const ROLL_UP_MESSAGE = "This history covers the first 300 people in this organisation and its units."; // M-04
 
 /** The problems M-02 answers: the history could not be got, and trying again in a minute may help. */
@@ -247,7 +249,9 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
     <div data-testid="timeline">
       {controls}
       {!state.rollUpComplete && <p>{ROLL_UP_MESSAGE}</p>}
-      {state.entries.length === 0 ? (
+      {state.entries.length === 0 && state.nextCursor !== undefined ? (
+        <p>{KEEP_LOOKING_MESSAGE}</p>
+      ) : state.entries.length === 0 ? (
         <EmptyState text={EMPTY_MESSAGE} action={<TimelineActions subject={subject} getMyAccess={getMyAccess} empty />} />
       ) : (
         <>

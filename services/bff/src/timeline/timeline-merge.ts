@@ -7,6 +7,8 @@
 //
 // Paging is by key, not by count: the cursor holds the sort key of the last entry shown, and each kind is asked for
 // the entries strictly after it. The cursor is F-013's signed cursor, so it only fits the query it was made for.
+// A kind may stop reading before the page is full (`readUpTo`): the page then ends at that place, so no entry of
+// another kind or another read can be skipped, and the cursor carries on from there.
 import { issueCursor, readCursor, type CursorKey } from "../api/record-cursor";
 import {
   kindsFor,
@@ -43,6 +45,11 @@ export function compareSortKeys(first: SortKey, second: SortKey): number {
   if (first.subjectKey !== second.subjectKey) return first.subjectKey < second.subjectKey ? -1 : 1;
   if (first.id !== second.id) return first.id < second.id ? -1 : 1;
   return 0;
+}
+
+/** The key that comes first of those given, or undefined when none is given. */
+export function earliestKey(keys: ReadonlyArray<SortKey | undefined>): SortKey | undefined {
+  return keys.filter((key): key is SortKey => key !== undefined).sort(compareSortKeys)[0];
 }
 
 export interface MergeRequest {
@@ -103,9 +110,12 @@ export async function mergeTimeline(request: MergeRequest): Promise<MergeOutcome
   const kinds = kindsFor(call.subject.recordType, call.filters);
   const pages = await Promise.all(kinds.map((kind) => kind.page(call, after, pageSize)));
 
+  // Beyond the first place a kind stopped at, that kind may still hold earlier entries than another kind's.
+  const readUpTo = earliestKey(pages.map((page) => page.readUpTo));
   const seen = new Set<string>();
   const merged = pages
     .flatMap((page) => page.entries)
+    .filter((entry) => readUpTo === undefined || compareSortKeys(sortKeyOf(entry), readUpTo) < 0)
     .filter((entry) => {
       const identity = `${entry.kind}:${entry.id}`;
       if (seen.has(identity)) return false;
@@ -116,9 +126,11 @@ export async function mergeTimeline(request: MergeRequest): Promise<MergeOutcome
 
   const entries = merged.slice(0, pageSize);
   const moreEntries = merged.length > pageSize || pages.some((page) => page.hasMore);
-  // With no entry shown there is no key to continue from, so the page is the end (a kind reads on until it has entries).
-  if (!moreEntries || entries.length === 0) return { kind: "page", entries };
+  if (!moreEntries) return { kind: "page", entries };
 
-  const lastKey = sortKeyOf(entries[entries.length - 1]);
-  return { kind: "page", entries, nextCursor: issueCursor(cursorKey, JSON.stringify(lastKey), boundQuery) };
+  const lastKey = entries.length === 0 ? undefined : sortKeyOf(entries[entries.length - 1]);
+  // Carry on after the last entry shown; or, when everything read has been shown, from the place reached.
+  const continueFrom = merged.length > pageSize ? lastKey : (readUpTo ?? lastKey);
+  if (continueFrom === undefined) return { kind: "page", entries };
+  return { kind: "page", entries, nextCursor: issueCursor(cursorKey, JSON.stringify(continueFrom), boundQuery) };
 }

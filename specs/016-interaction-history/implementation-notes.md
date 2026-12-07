@@ -578,3 +578,11 @@ All Observed unless marked, simulated mode, 7 Dec.
 2. `services/bff/src/api/interaction-source-doors.ts`: "View source" now reads five columns and no text.
 3. `connectors/record-store/interaction-terms.ts`: the keyword searches two columns (`port.ts` and the two `SPEC.md` files say so).
 4. Tests: `tests/security/interaction-removal-record-doors.test.ts`, `tests/security/interaction-opinion-not-used.test.ts`.
+
+### T043 to T047: progress
+
+- T043, 16:00, `npm test --` on `interaction-type-list`, the interaction contract, door inventory, ring-fencing surfaces, request-id, doors-reached and `tests/unit/interaction*` files: passed (unit 107 of 107). `npm run test:e2e -- tests/e2e/interaction`: 15 of 15. Lint and type check passed. Failed first: the 3 door tests and 3 form tests.
+- T044, 16:05, 25 files around the form and the reference values: 211 of 214 passed (the 3 others: the T047 case and the two 7-against-8 budget cases). Lint and type check passed. Failed first: 3 form tests, the `side` read test and both `interaction-form-reads` cases.
+- T045, 16:08, `npm test --` on `interaction-confirm*`, `-create`, `-links`, `-idempotency`, `-change-history`, `-roles`, `-faults`, `-types-topics`, `-source`, `-store-calls`: 127 of 129 passed (the 2 others are the 7-against-8 cases). Lint and type check passed. Failed first: 5 of the 6 new cases. NOT ticked, see "T045: what is left".
+- T046, 16:20, `npm test --` on `interaction-timeline-paging`, `timeline*`, the interaction timeline, filter and security files: 157 of 160 passed (the 3 others: the two 7-against-8 cases and the key-order case). Lint and type check passed. Failed first: 10 of the new cases (7 paging, 2 merge, 1 screen).
+- T047, 16:30, `npm test -- tests/unit/interaction tests/system/interaction-form-reads` with the record, drafts, follow-up, contract and security files: 25 files, 204 of 204 passed. Lint and type check passed. Failed first: 4 form cases, 1 page case and the `peopleWithoutRole` read case.

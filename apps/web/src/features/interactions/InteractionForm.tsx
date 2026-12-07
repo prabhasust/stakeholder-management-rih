@@ -79,10 +79,15 @@ function localInputOf(iso: string): string {
 function valuesOf(view: InteractionView): Values {
   const texts = { ...EMPTY.texts };
   for (const name of TEXT_FIELDS) texts[name] = view.fields[name] ?? "";
-  const rows = view.people.flatMap((person) => person.links.map((link) => ({
-    key: link.linkId, personId: person.id, displayName: person.displayName, roleId: link.roleId,
+  const withRole: PersonRow[] = view.people.flatMap((person) => person.links.map((link) => ({
+    key: link.linkId, personId: person.id, displayName: person.displayName, personType: person.personType ?? "external", roleId: link.roleId,
     heldRoleName: person.roles.find((role) => role?.id === link.roleId)?.name,
   })));
+  // A draft's person with no role yet is a row too, so the role can be added and a save cannot lose them.
+  const withoutRole: PersonRow[] = (view.peopleWithoutRole ?? []).map((person) => ({
+    key: `no-role-${person.id}`, personId: person.id, displayName: person.displayName, personType: person.personType, roleId: "",
+  }));
+  const rows = [...withRole, ...withoutRole];
   const source: SourceChoice = { kind: view.source?.sourceType ?? "none", reference: "" };
   const topics = heldTopicsOf(view).map((topic) => topic.id);
   return { type: view.type.code, occurredAt: localInputOf(view.occurredAt), subject: view.subject, team: "", sensitivity: view.sensitivity, texts, rows, source, topics };
@@ -110,7 +115,9 @@ function newSourceOf(choice: SourceChoice): Pick<InteractionCreate, "source"> {
   return { source: { sourceType: choice.kind, reference: choice.reference.trim() } };
 }
 
-const pairsOf = (rows: readonly PersonRow[]) => rows.filter((row) => row.roleId !== "").map((row) => `${row.personId} ${row.roleId}`).sort();
+const pairsOf = (rows: readonly PersonRow[]) => rows.map((row) => `${row.personId} ${row.roleId}`).sort();
+/** The people as the doors take them. The form does not save while a row has no role. */
+const peopleOf = (rows: readonly PersonRow[]) => rows.map((row) => ({ person: row.personId, role: row.roleId }));
 
 /** What changed since the page was read, as the change door takes it: only the properties that differ. */
 function changeOf(before: Values, after: Values, masked: readonly string[]): InteractionChange {
@@ -122,7 +129,7 @@ function changeOf(before: Values, after: Values, masked: readonly string[]): Int
     ...(after.occurredAt !== before.occurredAt ? { occurredAt: new Date(after.occurredAt).toISOString() } : {}),
     ...(after.subject !== before.subject ? { subject: after.subject.trim() } : {}),
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
-    ...(peopleChanged ? { people: after.rows.filter((row) => row.roleId !== "").map((row) => ({ person: row.personId, role: row.roleId })) } : {}),
+    ...(peopleChanged ? { people: peopleOf(after.rows) } : {}),
     // The whole new list, as the door takes it; nothing when the topics are as they were.
     ...(sameIds(before.topics, after.topics) ? {} : { topics: after.topics }),
     ...sourceChangeOf(before.source, after.source),
@@ -133,7 +140,7 @@ function createOf(values: Values): InteractionCreate {
   const fields = Object.fromEntries(TEXT_FIELDS.filter((name) => values.texts[name].trim() !== "").map((name) => [name, values.texts[name]]));
   return {
     type: values.type, occurredAt: new Date(values.occurredAt).toISOString(), subject: values.subject.trim(),
-    people: values.rows.filter((row) => row.roleId !== "").map((row) => ({ person: row.personId, role: row.roleId })),
+    people: peopleOf(values.rows),
     scope: values.team as InteractionCreate["scope"], sensitivity: values.sensitivity as InteractionCreate["sensitivity"],
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
     ...(values.topics.length > 0 ? { topics: values.topics } : {}),
@@ -165,7 +172,7 @@ function usePreLinkedPerson(enabled: boolean): PersonRow | undefined {
     if (!enabled || id === null) return;
     let current = true;
     register.getPersonRecord(id).then((record) => {
-      if (current) setRow({ key: crypto.randomUUID(), personId: record.id, displayName: record.displayName ?? "", roleId: "" });
+      if (current) setRow({ key: crypto.randomUUID(), personId: record.id, displayName: record.displayName ?? "", personType: record.details.personType, roleId: "" });
     }).catch(() => undefined); // a person who cannot be read is simply not added: the user searches for them
     return () => { current = false; };
   }, [enabled, register]);
@@ -186,6 +193,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
   const [values, setValues] = useState<Values>(EMPTY);
   const [needed, setNeeded] = useState<Partial<Record<RequiredName, string>>>({});
   const [sourceNeeded, setSourceNeeded] = useState(false);
+  const [rolesChecked, setRolesChecked] = useState(false);
   const controls = useRef<Partial<Record<RequiredName, HTMLInputElement | HTMLSelectElement | null>>>({});
   const preLinked = usePreLinkedPerson(!editing);
 
@@ -215,7 +223,11 @@ export function InteractionForm({ editId }: { editId?: string }) {
     ? [...types.choices, { value: loaded.view.type.code, label: `${loaded.view.type.name}${loaded.view.type.retired ? " (retired)" : ""}` }]
     : types.choices;
 
+  /** Who is on a row with no role, each once. */
+  const needingRole = [...new Set(values.rows.filter((row) => row.roleId === "").map((row) => row.displayName))];
+
   async function onSave() {
+    setRolesChecked(true);
     const required = REQUIRED_ORDER.filter((name) => (editing ? name !== "team" : true) && values[name].trim() === "");
     setNeeded(Object.fromEntries(required.map((name) => [name, neededWords(REQUIRED_LABELS[name])])));
     if (required.length > 0) {
@@ -227,7 +239,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
     const keepsSource = editing && loaded !== undefined && kind === loaded.before.source.kind;
     const namesNothing = (kind === "email" || kind === "document") && reference.trim() === "" && !keepsSource;
     setSourceNeeded(namesNothing);
-    if (namesNothing) return;
+    if (namesNothing || needingRole.length > 0) return;
     let savedId: string | undefined;
     if (editing && loaded !== undefined) {
       const change = changeOf(loaded.before, values, masked);
@@ -280,7 +292,8 @@ export function InteractionForm({ editId }: { editId?: string }) {
         )}
         <PeopleGrid
           rows={values.rows} onChange={(rows) => setValues((current) => ({ ...current, rows }))}
-          roles={roles.status === "ready" ? roles.choices : []} error={errorBeside("people")}
+          roles={roles.status === "ready" ? roles.choices : []}
+          error={rolesChecked && needingRole.length > 0 ? FORM_WORDS.roleNeeded(needingRole) : errorBeside("people")}
         />
         <FieldGrid narrow={narrow}>
           {TEXT_FIELDS.map((name) => (
