@@ -10,7 +10,8 @@ export default defineConfig({
     environment: "node",
     // Makes the local TLS certificate once, so parallel workers do not race to write it.
     globalSetup: ["tests/helpers/global-setup.ts"],
-    include: ["**/*.test.ts", "**/*.test.tsx"],  },
+    include: ["**/*.test.ts", "**/*.test.tsx"],
+  },
   // The root tsconfig has no JSX setting (the web app's own tsconfig does), so say it here for component tests.
   esbuild: { jsx: "automatic" },
 });
