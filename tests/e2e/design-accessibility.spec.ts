@@ -93,6 +93,30 @@ for (const screen of DESIGN_SCREENS) {
   }
 }
 
+// F-051 T032 (TS-17; NFR-UX-05, NFR-UX-06): proof that the scan can fail, and the system's forced colours.
+test("a planted button with no name fails the axe run", async ({ page }) => {
+  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "shell-home")!, "light");
+  await page.evaluate(() => { document.querySelector("main")!.appendChild(document.createElement("button")); });
+  const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(result.violations.map((violation) => violation.id)).toContain("button-name");
+});
+
+test("in forced colours the current menu item is still marked and the status chips still show", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder-list")!, "light");
+  // Colour is replaced by the system's, so the mark has to be a shape: a bar, a border or an outline.
+  const marked = await page.locator(".shell-sidebar [aria-current='page']").evaluate((item) => {
+    const shapes = (element: Element, pseudo?: string) => {
+      const style = getComputedStyle(element, pseudo);
+      return parseFloat(style.borderLeftWidth) > 0 || (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || (pseudo !== undefined && style.content !== "none" && parseFloat(style.width) > 0);
+    };
+    return shapes(item) || shapes(item, "::before");
+  });
+  expect(marked).toBe(true);
+  await expect(page.getByTestId("status-pill").first()).toBeVisible();
+  await expect(page.getByTestId("status-pill").first()).not.toHaveText("");
+});
+
 test.describe("density and zoom", () => {
   test("the SIMULATED DATA tag is in view in compact density and at 200% zoom", async ({ page }) => {
     await page.addInitScript(() => window.sessionStorage.setItem("srih.density", "compact"));

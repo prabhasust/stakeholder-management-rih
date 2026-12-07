@@ -3,9 +3,7 @@
 // it every test here is skipped, so a normal run writes nothing. Synthetic data only.
 import { existsSync, mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { DESIGN_SCREENS, showScreen, type DesignScreen } from "./design-screens";
-import { signInAsSeeded } from "./framework-support";
-import { acceptPrivacyNoticeIfShown } from "./support";
+import { DESIGN_SCREENS, showInBrowser, showScreen, type DesignScreen } from "./design-screens";
 
 const folder = "specs/051-design-system-families-for/evidence/after";
 const ALSO_DARK_AND_CONTRAST = ["shell-home", "shell-sign-in", "register-stakeholder-list", "register-person-page"];
@@ -14,21 +12,12 @@ test.skip(process.env.FAMILIES_SHOTS !== "after", "Set FAMILIES_SHOTS=after to t
 test.use({ viewport: { width: 1280, height: 800 } });
 test.describe.configure({ mode: "serial" });
 
-/** The light set in the ordinary browser frame, with the sidebar and its brand (a Teams tab has no brand). */
-async function showInBrowser(page: Page, screen: DesignScreen): Promise<void> {
-  await page.goto("/");
-  if (screen.user !== null) {
-    await signInAsSeeded(page, screen.user);
-    await acceptPrivacyNoticeIfShown(page);
-  }
-  await screen.open(page);
-}
-
 const pathOf = (screen: DesignScreen, set: string) => `${folder}/${screen.id}-${set}.png`;
 
 async function shoot(page: Page, screen: DesignScreen, set: string): Promise<void> {
-  // The cards of Home and of a record page fill in after their title shows. A fixed pause, because some entries hold a
-  // request open on purpose, so the network never goes quiet.
+  // Lists, Home's cards and a record page fill in after their title shows: wait for the loading bars to go, then a
+  // moment for what follows. Not "network idle", because some entries hold a request open on purpose.
+  await expect(page.getByTestId("page-area").getByTestId("skeleton")).toHaveCount(0, { timeout: 20_000 });
   await page.waitForTimeout(800);
   await page.mouse.move(0, 0);
   await page.screenshot({ path: pathOf(screen, set), animations: "disabled" });

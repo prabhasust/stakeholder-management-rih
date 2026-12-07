@@ -8,7 +8,7 @@
 
 /* ----- list: heading, tools and states ----- */
 .record-list-heading { margin: 0 0 var(--space-2); font-size: var(--font-size-title-2); line-height: var(--line-height-title); }
-.list-tools { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin: var(--space-2) 0; }
+.list-tools { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin: var(--space-2) 0 0; }
 .list-search { display: flex; gap: var(--space-1); align-items: flex-end; flex-wrap: wrap; margin-bottom: var(--space-2); }
 .list-filter { display: flex; flex-direction: column; gap: var(--space-1); }
 .list-filter-row { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: flex-end; }
@@ -137,7 +137,8 @@
 /* A record page has two titles: the page heading ("Person") and the title row's name. F-010 FR-003 and FR-020 keep the
    heading as the page's one h1, first in the page area and the target of focus on a page change, so it stays and is drawn
    as the small label above the title row. The title row's name is then the title a person reads (pr feedback #1 point 6). */
-.shell-page-area:has(.title-row) > h1 { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-family: var(--font-family); font-size: var(--font-size-small); font-weight: var(--font-weight-regular); line-height: var(--line-height-body); }
+/* Not on the style guide: it shows a title row as a sample, and its own page title stays the large one. */
+.shell-page-area:has(.title-row):not(:has(.style-guide-preview)) > h1 { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-family: var(--font-family); font-size: var(--font-size-small); font-weight: var(--font-weight-regular); line-height: var(--line-height-body); }
 .title-row { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }
 .title-row-main { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .title-row-name { margin: 0; overflow-wrap: anywhere; color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1); line-height: var(--line-height-title); }

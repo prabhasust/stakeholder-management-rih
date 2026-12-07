@@ -111,3 +111,15 @@ test("each unbuilt, refused and unknown address shows its message in a themed ca
     await expect(page.locator(".theme-card").getByTestId("page-message"), path).toBeVisible();
   }
 });
+
+test("a long page name never pushes the header onto a second line", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const proving = DESIGN_SCREENS.find((screen) => screen.id === "framework-list")!;
+  await page.goto("/");
+  await signInAsSeeded(page, proving.user!);
+  await acceptPrivacyNoticeIfShown(page);
+  await proving.open(page);
+  const breadcrumb = (await page.locator(".shell-header .breadcrumb").boundingBox())!;
+  const menu = (await page.locator(".shell-header .user-menu > button").boundingBox())!;
+  expect(Math.abs(breadcrumb.y + breadcrumb.height / 2 - (menu.y + menu.height / 2))).toBeLessThan(8);
+});

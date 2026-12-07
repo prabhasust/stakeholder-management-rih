@@ -2,6 +2,7 @@
 // The shell asks for this only when `provingRouteOf` found a proving route, which it does in simulated mode only.
 import { lazy, Suspense, type ReactNode } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
+import { Page } from "../../shared/theme-components/Page";
 import { ProvingListPage, PROVING_LISTS } from "./ProvingListPage";
 import type { ProvingRoute } from "./proving-routes";
 
@@ -10,6 +11,7 @@ import type { ProvingRoute } from "./proving-routes";
 const ProvingRecordPage = lazy(() => import("./ProvingRecordPage").then((module) => ({ default: module.ProvingRecordPage })));
 
 export function provingPage(route: ProvingRoute): { title: string; content: ReactNode } {
-  if (route.kind === "list") return { title: PROVING_LISTS[route.table].title, content: <ProvingListPage table={route.table} /> };
-  return { title: "Framework proving: record", content: <Suspense fallback={<LoadingState />}><ProvingRecordPage table={route.table} id={route.id} /></Suspense> };
+  if (route.kind === "list") return { title: PROVING_LISTS[route.table].title, content: <Page><ProvingListPage table={route.table} /></Page> };
+  const record = <Suspense fallback={<LoadingState />}><ProvingRecordPage table={route.table} id={route.id} /></Suspense>;
+  return { title: "Framework proving: record", content: <Page>{record}</Page> };
 }

@@ -1,6 +1,8 @@
 // F-051 T004 (TS-02, TS-03; FR-024, FR-032, FR-033, FR-053, FR-054; SC-006, SC-013): token contract 2.1.0 holds the
 // theme of design/design-system.md sections 5 to 7, in sentence case, and every new pair passes in every set.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { ContrastReportOptions } from "./contrast";
 import {
   COMPONENT_TOKENS, DESIGN_TOKENS, PAIRS_LEFT_OUT, TOKEN_PAIRS, TOKEN_SET_NAMES, buildContrastReport, isSafeTokenValue, type TokenPair,
 } from "./index";
@@ -75,5 +77,31 @@ describe("the new contrast pairs (G3 decisions 1 to 3)", () => {
       const missing = Object.values(COMPONENT_TOKENS).filter(({ ref }) => !DESIGN_TOKENS.sets[set][ref]?.value);
       expect(missing).toEqual([]);
     }
+  });
+});
+
+// F-051 T031 (TS-16; FR-024, FR-054): the final check, for the second brand too, and proof that a gap would show.
+describe("every themed colour has a value and passes, for both brands", () => {
+  const secondBrand = JSON.parse(readFileSync("tests/fixtures/environment-profiles/second-brand.json", "utf8")) as {
+    profileId: string; shell: { theme: ContrastReportOptions["overrides"] };
+  };
+  type Sets = Record<string, Record<string, { value: string } | undefined>>;
+
+  /** The component colours with no value in a set. */
+  const colourGaps = (sets: Sets) => TOKEN_SET_NAMES.flatMap((set) =>
+    Object.values(COMPONENT_TOKENS)
+      .filter(({ ref }) => ref.startsWith("color.") && !sets[set][ref]?.value)
+      .map(({ ref }) => `${set}: ${ref}`));
+
+  it("has no gap in light, dark or contrast, and finds a planted one", () => {
+    expect(colourGaps(DESIGN_TOKENS.sets)).toEqual([]);
+    const planted: Sets = { ...DESIGN_TOKENS.sets, dark: { ...DESIGN_TOKENS.sets.dark, "color.sidebar.text": undefined } };
+    expect(colourGaps(planted)).toContain("dark: color.sidebar.text");
+  });
+
+  it("passes every pair in 3 sets and 2 densities with the second brand", () => {
+    const report = buildContrastReport({ profileId: secondBrand.profileId, overrides: secondBrand.shell.theme });
+    expect(new Set(report.rows.map((row) => `${row.set} ${row.density}`)).size).toBe(6);
+    expect(report.rows.filter((row) => !row.passes).map((row) => `${row.set}: ${row.foreground} on ${row.background} ${row.ratio}`)).toEqual([]);
   });
 });

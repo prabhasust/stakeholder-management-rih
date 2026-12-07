@@ -231,6 +231,11 @@
   border-bottom: 1px solid var(--component-header-accent);
 }
 
+/* A starting width of nothing, so a long page name takes only the room left and never wraps the header. */
+.shell-header .breadcrumb {
+  flex: 1 1 0;
+}
+
 .header-search {
   display: flex;
   align-items: center;

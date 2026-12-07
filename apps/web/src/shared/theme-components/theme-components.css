@@ -193,9 +193,14 @@
   background: var(--component-chip-border-status-good);
 }
 
+/* A long page name is cut with an ellipsis (the page title below says it in full), so the header stays one line. */
 .breadcrumb {
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   color: var(--color-text-muted);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

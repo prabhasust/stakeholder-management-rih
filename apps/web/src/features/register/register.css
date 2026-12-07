@@ -82,8 +82,8 @@
 .panel-chip { padding: var(--space-xs) var(--space-sm); color: var(--component-toggle-selected-text); background: var(--component-toggle-selected-background); border-radius: var(--component-chip-radius); font-size: var(--component-type-chip-size); }
 .panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
-/* Below the wide layout the values wrap, so every column fits a tablet without scrolling sideways. */
-@media (max-width: 1279px) {
+/* Below a very wide window the values wrap, so every column fits a laptop or tablet without scrolling sideways. */
+@media (max-width: 1439px) {
   .register-table .register-marks { flex-wrap: wrap; white-space: normal; }
   .register-table thead th, .register-table td[data-testid="stakeholder-last-contact"], .register-table td[data-testid="stakeholder-primary-owner"] { white-space: normal; }
   .register-table thead th:first-child { min-width: calc(var(--space-unit) * 22); }

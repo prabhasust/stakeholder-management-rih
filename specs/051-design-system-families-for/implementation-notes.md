@@ -23,6 +23,9 @@ session) unless marked **Inferred** or **not run**.
 | T012, T013 | 13:15 | `npm test -- tests/unit/register/count-by-organisation-type`: first run 18 failed, 1 passed (no door); now 19 passed. Contract, probe and ring-fence suites pass |
 | T014, T015 | 13:55 | Home tests first run: 3 files failed (no modules). `npm test -- apps/web/src tests/unit tests/contract tests/performance/bundle-size.test.ts`: pass after two count updates and the bundle fix. `npm run test:e2e -- design-home shell-*`: pass. Lint and type check pass |
 | T020, T021 | 14:10 | `npm test -- shell-pages`: first run 6 failed; then `npm test -- apps/web/src tests/unit/shell tests/unit/records`: 859 passed. `npm run test:e2e -- design-shell-theme shell-`: pass after 3 old title and timing expectations were updated |
+| T022, T023 | 14:50 | The organisation screens were themed in T018, so most checks in `design-register-theme.spec.ts` were written after the code and passed at once. The new "every column fits at 1280" checks failed first (122 and 114 px of sideways scroll) and pass after the table wraps below 1440 px |
+| T024, T025 | 14:50 | `register-dialogs.test`, `register-forms.test`, `form-parts.test` failed first; now pass. `npm run test:e2e -- design-register register-journeys register-accessibility design-people`: 64 passed |
+| T028 | 14:55 | `npm test -- tests/unit/design-screen-list`: passes (it runs `routesWithoutRow` of `scripts/list-routes.ts`). `main` has no commit this branch lacks. **No further screen reached the base**: F-016's interaction screens and F-028's Ask pane are not on it (rows 25 and 26 stay "not on the base") |
 
 ## T016 and the second run (7 Dec 2026)
 

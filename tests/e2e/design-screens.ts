@@ -210,6 +210,17 @@ export async function reshowScreen(page: Page, screen: DesignScreen, set: ValueS
   await expect(page.getByTestId("simulated-data-marker")).toBeInViewport();
 }
 
+/** The light set in the ordinary browser frame, with the sidebar and its brand (a Teams tab has no brand). */
+export async function showInBrowser(page: Page, screen: DesignScreen): Promise<void> {
+  await page.goto("/");
+  if (screen.user !== null) {
+    await signInAsSeeded(page, screen.user);
+    await acceptPrivacyNoticeIfShown(page);
+  }
+  await screen.open(page);
+  await expect(page.getByTestId("simulated-data-marker")).toBeInViewport();
+}
+
 /**
  * Signs in (when the screen needs a user) with the value set chosen, opens the screen and waits for the
  * SIMULATED DATA tag, which must be in view on every screen while the mode is not live (FR-019, SIM-PRN-08).
