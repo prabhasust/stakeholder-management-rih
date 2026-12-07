@@ -8,7 +8,7 @@ import type { ServerResponse } from "node:http";
 // F-019 adds timeout, bad_data and auto_not_available (CR-F019-04), so the caller is told which of them happened.
 export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "throttled" | "identity_unavailable"
   | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings" | "outcome_unknown"
-  | "token_predates_change" | "timeout" | "bad_data" | "auto_not_available";
+  | "token_predates_change" | "timeout" | "bad_data" | "auto_not_available" | "count_limit_reached";
 
 interface ProblemText {
   status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 502 | 503 | 504;
@@ -49,6 +49,8 @@ const PROBLEMS: Record<ProblemKind, ProblemText> = {
   bad_data: { status: 502, title: "The assistant's answer could not be read.", detail: "Nothing was shown. Please try again later." },
   // F-019 (CR-F019-04; manifest decision 1): the Auto field mode is held as a value but never set in this build.
   auto_not_available: { status: 422, title: "This mode cannot be set.", detail: "Auto is not available in this build." },
+  // F-051 (CR-F051-04): more records than the count read walks, so no count is given rather than a partial one.
+  count_limit_reached: { status: 503, title: "There are too many records to count.", detail: "Open the list to see them." },
 };
 
 /** The status code a problem kind is sent with. */

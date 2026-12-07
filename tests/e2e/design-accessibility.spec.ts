@@ -1,37 +1,20 @@
 // T003 part B (F-050 FR-005, FR-009, FR-019, NFR-001, NFR-UX-01, NFR-UX-05, NFR-UX-07, SC-003, SC-006, SIM-PRN-08):
-// accessibility of every screen in design-screens.ts, and of the style guide at /design-system, in each value set.
+// accessibility of every screen in design-screens.ts (the style guide is one of them), in each value set.
 // - axe (WCAG 2.1 AA tags) reports 0 violations.
 // - A keyboard walk reaches every control and each one shows the focus ring: the computed outline colour is
-//   --color-focus-ring, 3px wide with a 2px offset (the focus tokens, FR-009).
+//   --color-focus-ring, 2px wide with a 2px offset (the focus tokens, FR-009).
 // - At 320 CSS pixels wide nothing needs a sideways scroll, and at 200% zoom no content is lost.
 // - The SIMULATED DATA tag stays in view at 1200, 1000 and 375 CSS pixels, in each density and at 200% zoom.
 // It fails now on /design-system (not built until T032) and on the focus ring (the token is not set until T007).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { DESIGN_SCREENS, reshowScreen, showScreen,VALUE_SETS, type DesignScreen } from "./design-screens";
+import { DESIGN_SCREENS, reshowScreen, showScreen, VALUE_SETS } from "./design-screens";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-const STYLE_GUIDE_PATH = "/design-system";
-
-/** The style guide as one more screen: opened by address, so it is photographed and scanned like the rest. */
-const STYLE_GUIDE: DesignScreen = {
-  id: "style-guide",
-  feature: "F-014",
-  user: DESIGN_SCREENS.find((screen) => screen.user !== null)!.user,
-  open: async (page) => {
-    await page.evaluate((path) => {
-      window.history.pushState({}, "", path);
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    }, STYLE_GUIDE_PATH);
-    await expect(page.getByRole("heading", { name: "Design system", exact: true })).toBeVisible();
-  },
-};
-
-const SCREENS = [...DESIGN_SCREENS, STYLE_GUIDE];
 
 /** Presses Tab up to `limit` times and returns the focused elements' focus styles, in order. */
 async function walkWithKeyboard(page: Page, limit: number) {
-  const seen: Array<{ label: string; outlineColor: string; outlineWidth: string; outlineOffset: string }> = [];
+  const seen: Array<{ label: string; ring: string; outlineColor: string; outlineWidth: string; outlineOffset: string }> = [];
   for (let press = 0; press < limit; press += 1) {
     await page.keyboard.press("Tab");
     const style = await page.evaluate(() => {
@@ -40,6 +23,8 @@ async function walkWithKeyboard(page: Page, limit: number) {
       const computed = getComputedStyle(element);
       return {
         label: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? element.tagName,
+        // The token as it applies where the control sits: the style guide's preview has its own value set.
+        ring: computed.getPropertyValue(element.closest(".shell-sidebar") === null ? "--color-focus-ring" : "--component-sidebar-text").trim(),
         outlineColor: computed.outlineColor,
         outlineWidth: computed.outlineWidth,
         outlineOffset: computed.outlineOffset,
@@ -58,7 +43,7 @@ function asRgb(hex: string): string {
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-for (const screen of SCREENS) {
+for (const screen of DESIGN_SCREENS) {
   for (const set of VALUE_SETS) {
     test.describe(`${screen.id} in ${set}`, () => {
       test("axe reports no WCAG 2.1 AA violation", async ({ page }) => {
@@ -67,15 +52,23 @@ for (const screen of SCREENS) {
         expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
       });
 
-      test("every focused control shows the focus ring: token colour, 3px wide, 2px offset", async ({ page }) => {
+      // F-051 theme version 2: the ring is 2px, and on the deep green sidebar it takes the sidebar's light text colour,
+      // because the brand colour would not show there.
+      test("every focused control shows the focus ring: token colour, 2px wide, 2px offset", async ({ page }) => {
         await showScreen(page, screen, set);
         const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-focus-ring").trim());
         expect(ring, "the token --color-focus-ring is set").toMatch(/^#[0-9a-f]{6}$/i);
         const walked = await walkWithKeyboard(page, 12);
+        if (screen.nothingToFocus) {
+          // The claim is checked, not trusted: no enabled control is on the screen, so the walk finds none.
+          await expect(page.locator("a[href], button:enabled, input:enabled, select:enabled, textarea:enabled")).toHaveCount(0);
+          expect(walked).toEqual([]);
+          return;
+        }
         expect(walked.length, "the keyboard reaches at least one control").toBeGreaterThan(0);
         for (const focused of walked) {
-          expect(focused.outlineColor, focused.label).toBe(asRgb(ring));
-          expect(focused.outlineWidth, focused.label).toBe("3px");
+          expect(focused.outlineColor, focused.label).toBe(asRgb(focused.ring));
+          expect(focused.outlineWidth, focused.label).toBe("2px");
           expect(focused.outlineOffset, focused.label).toBe("2px");
         }
       });
@@ -98,6 +91,25 @@ for (const screen of SCREENS) {
     });
   }
 }
+
+// F-051 T032 (TS-17; NFR-UX-05, NFR-UX-06): proof that the scan can fail, and the system's forced colours.
+test("a planted button with no name fails the axe run", async ({ page }) => {
+  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "shell-home")!, "light");
+  await page.evaluate(() => { document.querySelector("main")!.appendChild(document.createElement("button")); });
+  const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(result.violations.map((violation) => violation.id)).toContain("button-name");
+});
+
+test("in forced colours the current menu item is still marked and the status chips still show", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder-list")!, "light");
+  // Colour is replaced by the system's, so the mark has to be a shape: the bar and an underline.
+  const current = page.locator(".shell-sidebar [aria-current='page']");
+  await expect(current.locator(".nav-current-mark")).toBeVisible();
+  await expect(current).toHaveCSS("text-decoration-line", "underline");
+  await expect(page.getByTestId("status-pill").first()).toBeVisible();
+  await expect(page.getByTestId("status-pill").first()).not.toHaveText("");
+});
 
 test.describe("density and zoom", () => {
   test("the SIMULATED DATA tag is in view in compact density and at 200% zoom", async ({ page }) => {

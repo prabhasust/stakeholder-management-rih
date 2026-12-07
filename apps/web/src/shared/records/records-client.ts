@@ -24,6 +24,7 @@ const knownKinds: ReadonlySet<string> = new Set<ProblemKind>([
   "not_found",
   "conflict",
   "incomplete_settings",
+  "count_limit_reached",
   "throttled",
   "unavailable",
   "log_unavailable",

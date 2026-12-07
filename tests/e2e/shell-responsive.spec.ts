@@ -27,7 +27,8 @@ async function tabTo(page: Page, locator: Locator): Promise<void> {
 
 /** The boxes of the header items a person sees, compared two by two. */
 async function expectNoHeaderOverlap(page: Page): Promise<void> {
-  const ids = ["shell-logo", "shell-app-name", "status-strip", "user-menu-button"];
+  // F-051: the logo and app name are in the sidebar; the top bar holds the breadcrumb and search instead.
+  const ids = ["header-breadcrumb", "header-search", "status-strip", "user-menu-button"];
   const boxes: Array<{ id: string; box: { x: number; y: number; width: number; height: number } }> = [];
   for (const id of ids) {
     const box = await page.getByTestId("shell-header").getByTestId(id).boundingBox();

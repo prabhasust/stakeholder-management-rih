@@ -4,7 +4,7 @@
 // register's own doors, page by page, up to a fixed limit, so a very long list never loads without end.
 import { useEffect, useState } from "react";
 import { RecordsProblem, type ProblemKind } from "../../shared/records/records-client";
-import type { Choice } from "./register-form-parts";
+import type { Choice } from "../../shared/theme-components/form-fields";
 import type { ReferenceList } from "./register-client";
 import { useRegisterClient } from "./register-session";
 
