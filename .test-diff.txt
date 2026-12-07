@@ -1,0 +1,737 @@
+diff --git a/tests/contract/f010-contracts.test.ts b/tests/contract/f010-contracts.test.ts
+index 7d64de1..9c580e3 100644
+--- a/tests/contract/f010-contracts.test.ts
++++ b/tests/contract/f010-contracts.test.ts
+@@ -3,0 +4 @@ import { describe, expect, it } from "vitest";
++import { buildTokenDocument } from "../../packages/design-tokens";
+@@ -93,2 +94,3 @@ describe("F-010 JSON Schema contracts", () => {
+-      generatedFrom: { tokenSetVersion: "1.0.0", profileId: null },
+-      rows: [{ set: "light", foreground: "color.text", background: "color.surface", kind: "text", ratio: 12.5, required: 4.5, passes: true }],
++      generatedFrom: { tokenSetVersion: "2.0.0", schemaVersion: "1.1.0", profileId: null },
++      // 1.1.0 (CR-F050-01 B): every row also names its density and the UI ids that draw the pair.
++      rows: [{ set: "light", density: "comfortable", usedBy: ["UI-01"], foreground: "color.text", background: "color.surface", kind: "text", ratio: 12.5, required: 4.5, passes: true }],
+@@ -103,0 +106 @@ describe("F-010 JSON Schema contracts", () => {
++    // 2.0.0 (CR-F050-01 A): the document is the one the token package writes, so the sample is built from it.
+@@ -105,14 +108 @@ describe("F-010 JSON Schema contracts", () => {
+-    const text = (value: string) => ({ value, placeholder: true });
+-    const set = {
+-      "color.brand.primary": colour, "color.brand.dark": colour, "color.brand.onPrimary": colour,
+-      "color.surface": colour, "color.surface.alt": colour, "color.text": colour, "color.text.muted": colour,
+-      "color.link": colour, "color.status.good": colour, "color.status.steady": colour, "color.status.cooling": colour,
+-      "color.status.risk": colour, "color.alert.overdue": colour, "color.ai": colour,
+-      "font.family": text('"Placeholder Sans", "Segoe UI"'), "font.size.body": text("15px"), "radius.card": text("8px"),
+-      "space.unit": text("8px"), "button.primary.case": text("uppercase"),
+-    };
+-    const tokens = {
+-      tokenSetVersion: "1.0.0",
+-      valueStatusNote: "Placeholder values, not a brand (FS §9.1 caution 1). Replaced by the client's values as settings.",
+-      sets: { light: set, dark: set, contrast: set },
+-    };
++    const tokens = JSON.parse(JSON.stringify(buildTokenDocument())) as ReturnType<typeof buildTokenDocument>;
+@@ -120 +110 @@ describe("F-010 JSON Schema contracts", () => {
+-    expect(validate({ ...tokens, sets: { ...tokens.sets, light: { ...set, "color.invented": colour } } })).toBe(false);
++    expect(validate({ ...tokens, sets: { ...tokens.sets, light: { ...tokens.sets.light, "color.invented": colour } } })).toBe(false);
+diff --git a/tests/contract/record-door-conventions.test.ts b/tests/contract/record-door-conventions.test.ts
+index 4440b84..c548244 100644
+--- a/tests/contract/record-door-conventions.test.ts
++++ b/tests/contract/record-door-conventions.test.ts
+@@ -249 +249,2 @@ describe("TS-22 record door conventions RDC-01 to RDC-12", () => {
+-  it("fr_028 the check reads the register contract's 19 doors and finds nothing (F-014 TS-01)", () => {
++  // 19 doors from F-014, and F-051's count of records by organisation type (CR-F051-04).
++  it("fr_028 the check reads the register contract's 20 doors and finds nothing (F-014 TS-01)", () => {
+@@ -251 +252 @@ describe("TS-22 record door conventions RDC-01 to RDC-12", () => {
+-    expect(registerDoors).toHaveLength(19);
++    expect(registerDoors).toHaveLength(20);
+diff --git a/tests/contract/records-bff-contract.test.ts b/tests/contract/records-bff-contract.test.ts
+index 0224764..c974425 100644
+--- a/tests/contract/records-bff-contract.test.ts
++++ b/tests/contract/records-bff-contract.test.ts
+@@ -79,0 +80,2 @@ describe("TS-22 the records contract parses with F-006's references followed", (
++      // CR-F050-02: every record view carries trust.
++      trust: { whoCanSee: "Only people with access to these records can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] },
+diff --git a/tests/contract/register-bff-contract.test.ts b/tests/contract/register-bff-contract.test.ts
+index 77edf7c..8612f03 100644
+--- a/tests/contract/register-bff-contract.test.ts
++++ b/tests/contract/register-bff-contract.test.ts
+@@ -19,0 +20,2 @@ const READ_OPERATIONS = [
++  // F-051 CR-F051-04: the count read for Home's charts.
++  "countsByOrganisationType",
+@@ -113,0 +116,2 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
++      // CR-F050-03: trust and the view parameter are defined once, in F-050's file.
++      "specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml",
+@@ -117 +121 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
+-  it("fr_002 declares exactly the 19 operations of plan.md, 8 read and 11 write, and no history path", () => {
++  it("fr_002 declares exactly the 20 operations (F-051 adds one read), 9 read and 11 write, and no history path", () => {
+@@ -121 +125 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
+-    expect(operations).toHaveLength(19);
++    expect(operations).toHaveLength(20);
+@@ -192,0 +197,2 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
++      // CR-F050-03: every card carries trust.
++      trust: { whoCanSee: "Only people with access to these records can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] },
+diff --git a/tests/e2e/framework-support.ts b/tests/e2e/framework-support.ts
+index 35fce5e..2574942 100644
+--- a/tests/e2e/framework-support.ts
++++ b/tests/e2e/framework-support.ts
+@@ -121,0 +122,13 @@ export async function setRecordsFault(request: APIRequestContext, mode: RecordsF
++
++/**
++ * Puts the records run back to its seed (no change kept, no fault, empty request log), through mock control.
++ * Why: one started system serves every spec, so a spec that archives or confirms a record leaves it changed for the
++ * next spec (T042: register-confirm met the person register-archive had archived).
++ */
++export async function resetRecords(request: APIRequestContext): Promise<void> {
++  const reply = await request.post(`${process.env.SRIH_E2E_CONTROL_URL}/v1/mock-runs/${process.env.SRIH_E2E_RECORDS_RUN_ID}/reset`, {
++    headers: { authorization: `Bearer ${process.env.SRIH_E2E_RECORDS_CREDENTIAL}` },
++    data: {},
++  });
++  expect(reply.status()).toBe(204);
++}
+diff --git a/tests/e2e/register-accessibility.spec.ts b/tests/e2e/register-accessibility.spec.ts
+index 0fc93b2..d75220f 100644
+--- a/tests/e2e/register-accessibility.spec.ts
++++ b/tests/e2e/register-accessibility.spec.ts
+@@ -70 +70,5 @@ async function expectKeyboardReachesEveryAction(page: Page, regionTestId: string
+-  const actions = region.locator("a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])");
++  // F-050 locator change: a tab that is not the chosen one is left out of the Tab order and reached with the arrow keys, as the
++  // WAI-ARIA tabs pattern says (shared/records/RecordPage.tsx RecordTabs), so it is not counted as an action Tab must reach.
++  // The organisation chart opens as a tree on a narrow screen; its one item in the Tab order (the others take the arrow keys) is an action too.
++  // F-051: the stakeholder list's rows or cards share one Tab stop (the arrow keys move between them); it is an action too.
++  const actions = region.locator("a[href], button:not([disabled]):not([role='tab'][tabindex='-1']), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='treeitem'][tabindex='0'], [data-stakeholder-id][tabindex='0'], [role='option'][tabindex='0']");
+@@ -127,0 +132,4 @@ async function checkAtEveryWidth(page: Page, regionTestId: string, label: string
++  // The pointer rests on whatever the last click left under it, which can be a name link: its hover card would open mid-check
++  // and be measured while it is still placed for the old width. The card has its own checks (design-people-directory).
++  await page.mouse.move(0, 0);
++  await expect(page.getByTestId("preview-card"), `${label}: no hover card is open`).toHaveCount(0);
+@@ -129,0 +138,2 @@ async function checkAtEveryWidth(page: Page, regionTestId: string, label: string
++    // Two frames, so the page has answered the resize (a hover card that was open closes on it) before it is measured.
++    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+@@ -155 +165,2 @@ test.describe("TS-40 list and record pages (T017)", () => {
+-      await page.getByTestId("view-toggle").getByRole("button", { name: view, exact: true }).click();
++      // By keyboard: after a mouse click the browser shows no outline on a button focused by script (`:focus-visible`).
++      await page.getByTestId("view-toggle").getByRole("button", { name: view, exact: true }).press("Enter");
+diff --git a/tests/e2e/register-archive.spec.ts b/tests/e2e/register-archive.spec.ts
+index 394bfb5..3c78489 100644
+--- a/tests/e2e/register-archive.spec.ts
++++ b/tests/e2e/register-archive.spec.ts
+@@ -7 +7 @@ import { expect, test, type Page } from "@playwright/test";
+-import { moveTo, readerOf, seedRows, signInAsSeeded } from "./framework-support";
++import { moveTo, readerOf, resetRecords, seedRows, signInAsSeeded } from "./framework-support";
+@@ -11,0 +12,4 @@ test.use({ viewport: { width: 1280, height: 900 } });
++// Each test starts from the seed, and leaves the seed for the next spec: archiving here must not reach register-confirm.
++test.beforeEach(async ({ request }) => { await resetRecords(request); });
++test.afterEach(async ({ request }) => { await resetRecords(request); });
++
+diff --git a/tests/e2e/register-badges.spec.ts b/tests/e2e/register-badges.spec.ts
+index 33d442f..c36cf2e 100644
+--- a/tests/e2e/register-badges.spec.ts
++++ b/tests/e2e/register-badges.spec.ts
+@@ -82 +82,3 @@ test("TS-08 a restricted record shows the lock and the level's name; every recor
+-  await expectIconAndWord(page.getByTestId("record-badges").getByTestId("badge-sensitivity"), "Ministerial – restricted", "page");
++  // F-050 pr feedback #1: the page shows its sensitivity once, in the trust strip (FR-017), not again in the chip row.
++  await expectIconAndWord(page.getByTestId("sensitivity-badge"), "Ministerial – restricted", "page");
++  await expect(page.getByTestId("record-badges").getByTestId("badge-sensitivity")).toHaveCount(0);
+diff --git a/tests/e2e/register-confirm.spec.ts b/tests/e2e/register-confirm.spec.ts
+index 1e0f76a..cd2ec4c 100644
+--- a/tests/e2e/register-confirm.spec.ts
++++ b/tests/e2e/register-confirm.spec.ts
+@@ -6 +6 @@ import { expect, test, type Page } from "@playwright/test";
+-import { moveTo, readerOf, seedRows, signInAsSeeded } from "./framework-support";
++import { moveTo, readerOf, resetRecords, seedRows, signInAsSeeded } from "./framework-support";
+@@ -10,0 +11,4 @@ test.use({ viewport: { width: 1280, height: 900 } });
++// Each test starts from the seed, so a record another spec archived is not met here, and confirming here is not kept.
++test.beforeEach(async ({ request }) => { await resetRecords(request); });
++test.afterEach(async ({ request }) => { await resetRecords(request); });
++
+diff --git a/tests/e2e/register-list-and-pages.spec.ts b/tests/e2e/register-list-and-pages.spec.ts
+index 04f94a6..189d8b4 100644
+--- a/tests/e2e/register-list-and-pages.spec.ts
++++ b/tests/e2e/register-list-and-pages.spec.ts
+@@ -115 +115,4 @@ test("UI-02 the person page shows its sections, and no timeline or assessment",
+-  for (const section of ["Details", "Owners", "Roles seen", "Commitments", "Issues", "Risks", "Documents"]) {
++  // F-050 locator change: Details and Roles seen are tabs now, so each is opened before its heading is looked for.
++  const tabOf: Record<string, string> = { Details: "Details", "Roles seen": "Roles seen" };
++  for (const section of ["Owners", "Commitments", "Issues", "Risks", "Documents", "Details", "Roles seen"]) {
++    await personPage.getByRole("tab", { name: tabOf[section] ?? "Summary", exact: true }).click();
+diff --git a/tests/e2e/shell-accessibility.spec.ts b/tests/e2e/shell-accessibility.spec.ts
+index e2e5e5b..56c607d 100644
+--- a/tests/e2e/shell-accessibility.spec.ts
++++ b/tests/e2e/shell-accessibility.spec.ts
+@@ -10 +10 @@ import { expect, test, type Page } from "@playwright/test";
+-import { expectSignedInAs, hubUser, hubUserName, noHubGroupUser, signInAs } from "./support";
++import { expectSignedInAs, HOME_GREETING, hubUser, hubUserName, noHubGroupUser, signInAs } from "./support";
+@@ -46 +46,2 @@ for (const width of [1280, 1000]) {
+-        await expect(page.getByTestId("page-title")).toHaveText(title);
++        // F-051 FR-039: Home's h1 is the greeting; its tab title still says Home.
++        await expect(page.getByTestId("page-title")).toHaveText(kind === "home" ? HOME_GREETING : title);
+@@ -122 +123 @@ test.describe("keyboard", () => {
+-    await expect(page.getByTestId("page-title")).toHaveText("Home");
++    await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
+diff --git a/tests/e2e/shell-colour-signals.spec.ts b/tests/e2e/shell-colour-signals.spec.ts
+index 35274fb..9618e5c 100644
+--- a/tests/e2e/shell-colour-signals.spec.ts
++++ b/tests/e2e/shell-colour-signals.spec.ts
+@@ -70 +70,2 @@ test.describe("the brand comes from the profile", () => {
+-    await expect(page.getByTestId("page-area")).toHaveCSS("padding-top", `${unit * 2}px`);
++    // F-051 theme version 2: the page has the wider gutter of four space units (design-system.md 4).
++    await expect(page.getByTestId("page-area")).toHaveCSS("padding-top", `${unit * 4}px`);
+diff --git a/tests/e2e/shell-faults.spec.ts b/tests/e2e/shell-faults.spec.ts
+index 476beed..a6459f5 100644
+--- a/tests/e2e/shell-faults.spec.ts
++++ b/tests/e2e/shell-faults.spec.ts
+@@ -88,0 +89,2 @@ test("a focus less than a minute after the last answer makes no call, so a down
++  // F-051: Home's charts read their counts after the shell shows; start listening once they have.
++  await expect(page.getByRole("region", { name: "Organisations by type" })).toContainText("Total");
+diff --git a/tests/e2e/shell-frame.spec.ts b/tests/e2e/shell-frame.spec.ts
+index 2a13192..d904214 100644
+--- a/tests/e2e/shell-frame.spec.ts
++++ b/tests/e2e/shell-frame.spec.ts
+@@ -7 +7 @@ import { noHubGroupUser, singleRoleUser } from "../helpers/shell-users";
+-import { openSignedIn, signInAs, signInToShell } from "./support";
++import { HOME_GREETING, openSignedIn, signInAs, signInToShell } from "./support";
+@@ -26 +26 @@ test("Home and every allowed item's page have the banner, the Main navigation, m
+-    await expect(page.getByTestId("page-title"), item.itemKey).toHaveText(item.title);
++    await expect(page.getByTestId("page-title"), item.itemKey).toHaveText(item.itemKey === "home" ? HOME_GREETING : item.title);
+@@ -40 +40 @@ test("choosing an item changes the address and the title, marks it current, and
+-  await expect(page.getByTestId("page-title")).toHaveText("Home");
++  await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
+@@ -52 +52,2 @@ test("opening an allowed item's address directly shows the same page as choosing
+-test("Home shows the title Home and the empty state", async ({ page }) => {
++// F-051 FR-039, FR-042: the title is the greeting and the placeholder is gone; the tab still says Home.
++test("Home greets the user and shows no placeholder", async ({ page }) => {
+@@ -54,2 +55,3 @@ test("Home shows the title Home and the empty state", async ({ page }) => {
+-  await expect(page.getByTestId("page-title")).toHaveText("Home");
+-  await expect(page.getByTestId("empty-state")).toBeVisible();
++  await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
++  await expect(page).toHaveTitle(/^Home – /);
++  await expect(page.getByTestId("empty-state")).toHaveCount(0);
+@@ -66 +68 @@ test("Priority map shows the not-ready-yet text with a link to Home that goes Ho
+-  await expect(page.getByTestId("page-title")).toHaveText("Home");
++  await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
+@@ -78 +80,2 @@ for (const path of ["/no-such-page", "/stakeholders/ABC"]) {
+-test("no search, Ask, capture count or notification control exists yet", async ({ page }) => {
++// F-051 (CR-F051-02) adds one search button, which opens the existing palette; nothing else has arrived.
++test("no Ask, capture count or notification control exists yet, and no search field beyond the palette button", async ({ page }) => {
+@@ -81 +84,2 @@ test("no search, Ask, capture count or notification control exists yet", async (
+-  for (const name of [/search/i, /ask/i, /capture/i, /notification/i]) {
++  await expect(header.getByRole("button", { name: /search/i })).toHaveCount(1);
++  for (const name of [/\bask\b/i, /capture/i, /notification/i]) {
+diff --git a/tests/e2e/shell-refused.spec.ts b/tests/e2e/shell-refused.spec.ts
+index d085896..995ad76 100644
+--- a/tests/e2e/shell-refused.spec.ts
++++ b/tests/e2e/shell-refused.spec.ts
+@@ -8 +8 @@ import { boardReader, disabledLeaver, noHubGroupUser, singleRoleUser } from "../
+-import { openSignedIn, signInAs, signInButtonName, signInToShell } from "./support";
++import { HOME_GREETING, openSignedIn, signInAs, signInButtonName, signInToShell } from "./support";
+@@ -38 +38 @@ test.describe("a seeded Engager", () => {
+-    await expect(page.getByTestId("page-title")).toHaveText("Home");
++    await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
+diff --git a/tests/e2e/shell-requests.spec.ts b/tests/e2e/shell-requests.spec.ts
+index ca505b0..483bb41 100644
+--- a/tests/e2e/shell-requests.spec.ts
++++ b/tests/e2e/shell-requests.spec.ts
+@@ -7,0 +8 @@ import { singleRoleUser } from "../helpers/shell-users";
++import { waitForStakeholders } from "./register-support";
+@@ -29,0 +31,4 @@ test("every shell page, by navigation and by a full load, calls only the web ori
++    // The list is loaded on demand and reads after the title shows; leave it only once it has, so its calls are seen.
++    if (path === "/stakeholders") await waitForStakeholders(page);
++    // The same for Home's charts, which load on demand and then ask for the counts.
++    if (path === "/") await expect(page.getByRole("region", { name: "Organisations by type" })).toContainText("Total");
+@@ -41 +46,2 @@ test("every shell page, by navigation and by a full load, calls only the web ori
+-  // list and its role list, all GET; nothing else may be called, and no call changes anything.
++  // list and its role list, and Home (F-051 FR-064) reads the counts by organisation type. All GET; nothing else may
++  // be called, and no call changes anything.
+@@ -43,0 +50 @@ test("every shell page, by navigation and by a full load, calls only the web ori
++    "GET /api/v1/register/summary/by-organisation-type",
+diff --git a/tests/e2e/shell-responsive.spec.ts b/tests/e2e/shell-responsive.spec.ts
+index 4c43b0d..3336cfb 100644
+--- a/tests/e2e/shell-responsive.spec.ts
++++ b/tests/e2e/shell-responsive.spec.ts
+@@ -30 +30,2 @@ async function expectNoHeaderOverlap(page: Page): Promise<void> {
+-  const ids = ["shell-logo", "shell-app-name", "status-strip", "user-menu-button"];
++  // F-051: the logo and app name are in the sidebar; the top bar holds the breadcrumb and search instead.
++  const ids = ["header-breadcrumb", "header-search", "status-strip", "user-menu-button"];
+diff --git a/tests/e2e/shell-teams.spec.ts b/tests/e2e/shell-teams.spec.ts
+index 5b041cd..9bfdc11 100644
+--- a/tests/e2e/shell-teams.spec.ts
++++ b/tests/e2e/shell-teams.spec.ts
+@@ -12 +12 @@ import { singleRoleUser, type ShellUser } from "../helpers/shell-users";
+-import { expectSignedInAs, openSignedIn, signInAs, signInToShell } from "./support";
++import { expectSignedInAs, HOME_GREETING, openSignedIn, signInAs, signInToShell } from "./support";
+@@ -91 +91,2 @@ for (const role of HUB_ROLE_IDS) {
+-    await expect(page.getByTestId("page-title")).toHaveText(target.title);
++    // F-051 FR-039: where Home is the target, its h1 is the greeting.
++    await expect(page.getByTestId("page-title")).toHaveText(target.itemKey === "home" ? HOME_GREETING : target.title);
+diff --git a/tests/e2e/support.ts b/tests/e2e/support.ts
+index b5a6c3f..a1eceda 100644
+--- a/tests/e2e/support.ts
++++ b/tests/e2e/support.ts
+@@ -18,0 +19,2 @@ export const webOrigin = "https://127.0.0.1:5173";
++/** F-051 FR-039: Home's page title is a greeting that depends on the time of day. */
++export const HOME_GREETING = /^Good (morning|afternoon|evening)/;
+diff --git a/tests/integration/access-log-entries.test.ts b/tests/integration/access-log-entries.test.ts
+index 99f22b0..024a556 100644
+--- a/tests/integration/access-log-entries.test.ts
++++ b/tests/integration/access-log-entries.test.ts
+@@ -16 +16 @@ import {
+-  answerKey, entriesOfRequest, recordIdOf, reviewer, runScriptedEvents, scriptedEvents, storedEntries, tokenBeforeFirstBulkIssue, userOf,
++  answerKey, entriesOfRequest, expectedLogEntries, recordIdOf, reviewer, runScriptedEvents, scriptedEvents, storedEntries, tokenBeforeFirstBulkIssue, userOf,
+@@ -152 +152 @@ describe("T-LOG-14 a read of more than 100 logged records writes linked parts (F
+-  /** The 101 seeded bulk issues are retail-facing; 149 more make 250 for the second read. */
++  /** The seeded bulk issues are retail-facing; this adds enough more to make 250 for the second read. */
+@@ -174 +174,4 @@ describe("T-LOG-14 a read of more than 100 logged records writes linked parts (F
+-  it("fr_015 101 records give 2 parts and 250 give 3, and who saw what finds the 101st and the 250th", async () => {
++  it("fr_015 the pack's bulk read gives 2 parts and 250 give 3, and who saw what finds the 101st and the 250th", async () => {
++    // The size of the first read is the pack's own count (the answer key's EV-005 entry), not a number typed here: pack 2.7.0
++    // added two retail-facing issues (F-050 DS-TRUST-4 and -5) to the 101 bulk ones, so it is 103 (parts of 100 and 3), and
++    // the next pack that adds one will change the key and not this test.
+@@ -176 +179,3 @@ describe("T-LOG-14 a read of more than 100 logged records writes linked parts (F
+-    const firstIds = expectParts(entriesOfRequest(world, run.requestIdOf["EV-005"]).sort(byPart), 101, [100, 1]);
++    const firstRead = expectedLogEntries.find((entry) => entry.eventId === "EV-005")!.recordCount as number;
++    expect(firstRead, "the pack's bulk read is more than 100 records").toBeGreaterThan(100);
++    const firstIds = expectParts(entriesOfRequest(world, run.requestIdOf["EV-005"]).sort(byPart), firstRead, [100, firstRead - 100]);
+@@ -179 +184 @@ describe("T-LOG-14 a read of more than 100 logged records writes linked parts (F
+-    await addRetailIssues(149);
++    await addRetailIssues(250 - firstRead);
+diff --git a/tests/integration/access-offline.test.ts b/tests/integration/access-offline.test.ts
+index 8f95a52..36b2e60 100644
+--- a/tests/integration/access-offline.test.ts
++++ b/tests/integration/access-offline.test.ts
+@@ -10,0 +11,4 @@ function offlineRun(withFixture: boolean): { status: number | null; output: stri
++    // Why maxBuffer: the child prints one connector log line per call. With the assistant door in `access-probe-register`
++    // its output passes spawnSync's 1 MiB default and Node stops the child (status 143) although every test passed.
++    // This is the capture buffer, not a check.
++    maxBuffer: 256 * 1024 * 1024,
+diff --git a/tests/integration/f009-on-demand.test.ts b/tests/integration/f009-on-demand.test.ts
+index deebddf..48c28ce 100644
+--- a/tests/integration/f009-on-demand.test.ts
++++ b/tests/integration/f009-on-demand.test.ts
+@@ -17 +17 @@ import { join } from "node:path";
+-import { afterEach, describe, expect, it } from "vitest";
++import { afterEach, describe, expect, it, vi } from "vitest";
+@@ -54,0 +55 @@ afterEach(async () => {
++  vi.useRealTimers();
+@@ -70,0 +72,3 @@ describe("TS-F009-SIM/01 and HLT-05 (trigger) the pick-up and its health check o
++    // The hub clock only moves forward, so "now" must be before the scenario's Monday or the first tick changes
++    // nothing. Only Date is faked: timers and performance.now() stay real.
++    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-06T09:00:00+11:00") });
+diff --git a/tests/integration/outlook-mock-seed.test.ts b/tests/integration/outlook-mock-seed.test.ts
+index 6ac9476..5d035ab 100644
+--- a/tests/integration/outlook-mock-seed.test.ts
++++ b/tests/integration/outlook-mock-seed.test.ts
+@@ -18 +18 @@ import { isFixture, readJson, readSeed } from "../support/outlook-seed-files";
+-const PACK_VERSION = "2.8.0";
++const PACK_VERSION = "2.9.0"; // F-050 raised it from 2.8.0 at its rebase (mid-build decision 1)
+@@ -42 +42 @@ describe("T-SEED-02 versions", () => {
+-  it("puts both Outlook seeds at the pack version 2.8.0", () => {
++  it("puts both Outlook seeds at the pack version 2.9.0", () => {
+diff --git a/tests/integration/outlook-offline.test.ts b/tests/integration/outlook-offline.test.ts
+index 3d4cfa9..7978bab 100644
+--- a/tests/integration/outlook-offline.test.ts
++++ b/tests/integration/outlook-offline.test.ts
+@@ -15,2 +15,2 @@ const PACK_VERSION_CASES = [
+-  "puts both Outlook seeds at the pack version 2.8.0",
+-  "is F-019's pack version 2.8.0",
++  "puts both Outlook seeds at the pack version 2.9.0",
++  "is the pack version 2.9.0",
+diff --git a/tests/performance/bundle-size.test.ts b/tests/performance/bundle-size.test.ts
+index 9056bea..e9901e0 100644
+--- a/tests/performance/bundle-size.test.ts
++++ b/tests/performance/bundle-size.test.ts
+@@ -4 +4,2 @@
+-import { rmSync } from "node:fs";
++import { readdirSync, readFileSync, rmSync } from "node:fs";
++import { join } from "node:path";
+@@ -6 +7 @@ import { describe, expect, it } from "vitest";
+-import { firstLoadGzipBytes } from "../helpers/bundle-size";
++import { firstLoadGzipBytes, firstLoadScripts } from "../helpers/bundle-size";
+@@ -20,0 +22,19 @@ describe("first-load JavaScript budget", () => {
++
++  // F-050 T033 (FR-045, NFR-PERF-02): the style guide is its own chunk, which the first load never asks for, and the synthetic
++  // sample it shows is inside that chunk and nowhere in the first load.
++  it("keeps the style guide in a separate chunk that the first load does not request", async () => {
++    const folder = await buildWebApp();
++    try {
++      const assets = readdirSync(join(folder, "assets")).filter((name) => name.endsWith(".js"));
++      const chunks = assets.filter((name) => /^StyleGuidePage-/.test(name));
++      expect(chunks, "one chunk named after the style-guide page").toHaveLength(1);
++      const firstLoad = firstLoadScripts(folder).map((path) => path.replace(/^assets\//, ""));
++      expect(firstLoad).not.toContain(chunks[0]);
++      for (const path of firstLoadScripts(folder)) {
++        expect(readFileSync(join(folder, path), "utf8"), `${path} holds none of the style guide's sample`).not.toContain("Featherstonehaugh-Pemberton-Wainwright");
++      }
++      expect(readFileSync(join(folder, "assets", chunks[0]), "utf8")).toContain("Featherstonehaugh-Pemberton-Wainwright");
++    } finally {
++      rmSync(folder, { recursive: true, force: true });
++    }
++  }, 120_000);
+diff --git a/tests/security/answer-key-not-loaded.test.ts b/tests/security/answer-key-not-loaded.test.ts
+index c2deda4..ba30f9c 100644
+--- a/tests/security/answer-key-not-loaded.test.ts
++++ b/tests/security/answer-key-not-loaded.test.ts
+@@ -107,0 +108,23 @@ describe("TS-34 the framework answer key is never loaded by the hub or a mock (F
++
++// F-050 (T011; FR-051, NFR-SEC-D07, SYN-KEY-04): the design-system answer key is test material only. No module under
++// services, apps, mocks or connectors imports it, and no seed a mock loads holds a key-only value.
++const DESIGN_SYSTEM_KEY_ONLY_VALUES = /design-system-answer-key|"expectedWords"|"addChipShown"|"previewHasHiddenField"|"matrixCell"/;
++
++describe("F-050 the design-system answer key is never loaded by the hub or a mock (FR-051)", () => {
++  it.each(["services", "apps", "mocks", "connectors"])("fr_051 no module under %s imports the design-system answer key", (directory) => {
++    for (const file of sourceFiles(directory)) {
++      expect(readFileSync(file, "utf8"), file).not.toMatch(/design-system-answer-key/);
++    }
++  });
++
++  it("fr_051 the committed design-system answer key exists, so the scan above guards a real file", () => {
++    expect(existsSync("data/synthetic/answer-key/design-system-answer-key.json")).toBe(true);
++  });
++
++  it("fr_051 no seed a mock loads holds a design-system answer-key-only key or value", () => {
++    const seedFiles = readdirSync(SEEDS_FOLDER).filter((name) => name.endsWith(".json"));
++    for (const name of seedFiles) {
++      expect(readFileSync(join(SEEDS_FOLDER, name), "utf8"), name).not.toMatch(DESIGN_SYSTEM_KEY_ONLY_VALUES);
++    }
++  });
++});
+diff --git a/tests/system/access-probe-register.test.ts b/tests/system/access-probe-register.test.ts
+index 788ccbc..645c779 100644
+--- a/tests/system/access-probe-register.test.ts
++++ b/tests/system/access-probe-register.test.ts
+@@ -58 +58,3 @@ describe("TS-03 the access probe runs every register read door (FR-002)", () =>
+-    const code = await runProbeCli(["--profile", "test-only-target", "--record-doors", plan], { write: (line) => lines.push(line) }, {
++    // F-019 (FR-034): the assistant door is part of a passing run; without its plan the run is "incomplete" and exits 1.
++    const assistantPlan = await system.writeAssistantDoorPlan();
++    const code = await runProbeCli(["--profile", "test-only-target", "--record-doors", plan, "--assistant-door", assistantPlan], { write: (line) => lines.push(line) }, {
+@@ -73,0 +76,8 @@ describe("TS-03 the access probe runs every register read door (FR-002)", () =>
++    // The assistant door runs as the dedicated probe runs it: every Network-only question, refused for every Retail-side user.
++    expect(line).toMatch(/ assistantDoor=pass /);
++    const assistantPath = /assistantReport=(\S+)/.exec(line)?.[1];
++    if (!assistantPath) throw new Error(`The probe printed no assistant-door report: ${line}`);
++    const assistantReport = JSON.parse(readFileSync(assistantPath, "utf8")) as { result: string; attempts: Array<{ result: string }> };
++    expect(assistantReport.attempts.length).toBeGreaterThan(0);
++    expect(assistantReport.attempts.filter((attempt) => attempt.result === "reached")).toEqual([]);
++    expect(assistantReport.result).toBe("pass");
+diff --git a/tests/system/record-doors.test.ts b/tests/system/record-doors.test.ts
+index 225f190..11c93fb 100644
+--- a/tests/system/record-doors.test.ts
++++ b/tests/system/record-doors.test.ts
+@@ -15,0 +16 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
++import { sweepProfilePath } from "../support/register-doors";
+@@ -21 +22,4 @@ let system: StartedSystem;
+-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
++// This file reads every page for every seeded user, so it sat a few requests under the default limit of 120 a minute;
++// F-050's pack growth (19 to 23 page calls) tipped it over. It tests access, not the rate limit (the register tests
++// do that), so it runs under the raised test-only profile the register sweeps already use. The limiter is unchanged.
++beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
+diff --git a/tests/system/register-door-inventory.test.ts b/tests/system/register-door-inventory.test.ts
+index 28f4b8e..397d2d7 100644
+--- a/tests/system/register-door-inventory.test.ts
++++ b/tests/system/register-door-inventory.test.ts
+@@ -2 +2 @@
+-// - Each of the 19 operations of the register contract answers a status it declares; none is unwired.
++// - Each of the 20 operations of the register contract answers a status it declares; none is unwired.
+@@ -6 +6 @@
+-// This file passes for all 19 operations at T040; until then it names each door still to build.
++// This file passes for all of them; until a door is built it is named here.
+@@ -19 +19,2 @@ afterAll(async () => { await system?.stop(); }, 60_000);
+-const REGISTER_OPERATION_COUNT = 19;
++/** F-014's 19, and the count by organisation type that F-051 added (ADR-F051-03). */
++const REGISTER_OPERATION_COUNT = 20;
+@@ -73 +74 @@ describe("TS-02 the register's door inventory (FR-028)", () => {
+-  it("fr_028 the register contract has 19 operations, and each answers a declared status: 0 unwired", async () => {
++  it("fr_028 the register contract has 20 operations, and each answers a declared status: 0 unwired", async () => {
+diff --git a/tests/unit/all-seeds-pack-version.test.ts b/tests/unit/all-seeds-pack-version.test.ts
+index 4aa5672..b8e8334 100644
+--- a/tests/unit/all-seeds-pack-version.test.ts
++++ b/tests/unit/all-seeds-pack-version.test.ts
+@@ -12 +12 @@ import { currentPackVersion, temporaryFolder } from "../helpers/directory-build"
+-const F019_PACK_VERSION = "2.8.0";
++const F019_PACK_VERSION = "2.9.0"; // F-050's version, taken at its rebase onto F-019 (mid-build decision 1)
+@@ -29 +29 @@ describe("pack version of every seed", () => {
+-  it("is F-019's pack version 2.8.0 (rule D4, CR-F019-06, code gate decision 1)", () => {
++  it("is the pack version 2.9.0 (rule D4, CR-F019-06, code gate decision 1)", () => {
+diff --git a/tests/unit/assistant-seed.test.ts b/tests/unit/assistant-seed.test.ts
+index 4e41a8b..706c40d 100644
+--- a/tests/unit/assistant-seed.test.ts
++++ b/tests/unit/assistant-seed.test.ts
+@@ -23 +23 @@ import type { PlantsFile } from "../../data/synthetic/test-plants";
+-const NEW_PACK_VERSION = "2.8.0";
++const NEW_PACK_VERSION = "2.9.0"; // F-050 raised it again at its rebase (mid-build decision 1)
+diff --git a/tests/unit/design-tokens/contrast.test.ts b/tests/unit/design-tokens/contrast.test.ts
+index 68d68e9..77b1b85 100644
+--- a/tests/unit/design-tokens/contrast.test.ts
++++ b/tests/unit/design-tokens/contrast.test.ts
+@@ -27,4 +27,6 @@ describe("the nine token pairs of data-model.md 2.3", () => {
+-  it("lists the nine pairs, seven as text and two as interface", () => {
+-    expect(TOKEN_PAIRS).toHaveLength(9);
+-    expect(TOKEN_PAIRS.filter((pair) => pair.kind === "text")).toHaveLength(7);
+-    expect(TOKEN_PAIRS.filter((pair) => pair.kind === "large-text-or-interface")).toHaveLength(2);
++  // F-050 (CR-F050-01 B) keeps F-010's nine pairs first and adds more after them.
++  it("still lists the nine F-010 pairs first, seven as text and two as interface", () => {
++    const first = TOKEN_PAIRS.slice(0, 9);
++    expect(first.filter((pair) => pair.kind === "text")).toHaveLength(7);
++    expect(first.filter((pair) => pair.kind === "large-text-or-interface")).toHaveLength(2);
++    expect(TOKEN_PAIRS.length).toBeGreaterThan(9);
+@@ -35 +37,2 @@ describe("the nine token pairs of data-model.md 2.3", () => {
+-    expect(report.rows).toHaveLength(27);
++    // One row per pair per set per density (F-010 had 9 x 3 = 27 rows; CR-F050-01 B adds density and more pairs).
++    expect(report.rows).toHaveLength(TOKEN_PAIRS.length * 3 * 2);
+diff --git a/tests/unit/design-tokens/tokens.test.ts b/tests/unit/design-tokens/tokens.test.ts
+index 4c2409c..3ca420e 100644
+--- a/tests/unit/design-tokens/tokens.test.ts
++++ b/tests/unit/design-tokens/tokens.test.ts
+@@ -4 +4 @@ import { compileJsonSchema, F010_CONTRACT_FOLDER } from "../../helpers/contract-
+-import { DESIGN_TOKENS, TOKEN_NAMES } from "../../../packages/design-tokens";
++import { buildTokenDocument, DESIGN_TOKENS, TOKEN_NAMES } from "../../../packages/design-tokens";
+@@ -19 +19 @@ describe("design tokens", () => {
+-  it("holds three value sets, each with exactly the 19 tokens", () => {
++  it("holds three value sets, each with the 19 tokens (and, since F-050, the new semantic tokens besides)", () => {
+@@ -21 +21 @@ describe("design tokens", () => {
+-    for (const set of SETS) expect(Object.keys(DESIGN_TOKENS.sets[set]).sort(), set).toEqual([...FS_92_NAMES].sort());
++    for (const set of SETS) expect(Object.keys(DESIGN_TOKENS.sets[set]), set).toEqual(expect.arrayContaining([...FS_92_NAMES]));
+@@ -40,2 +40,2 @@ describe("design tokens", () => {
+-      expect(tokens["button.primary.case"].value, set).toBe("uppercase");
+-      expect(tokens["font.family"].value.endsWith('"Segoe UI"'), set).toBe(true);
++      expect(tokens["button.primary.case"].value, set).toBe("none");
++      expect(tokens["font.family"].value.includes('"Segoe UI"'), set).toBe(true);
+@@ -47 +47,2 @@ describe("design tokens", () => {
+-    expect(validate(JSON.parse(JSON.stringify(DESIGN_TOKENS)))).toBe(true);
++    // The schema is 2.0.0 since F-050: it describes the whole token document, not only the sets.
++    expect(validate(JSON.parse(JSON.stringify(buildTokenDocument())))).toBe(true);
+diff --git a/tests/unit/environment-profile-repair-group.test.ts b/tests/unit/environment-profile-repair-group.test.ts
+index bb4339d..6af137a 100644
+--- a/tests/unit/environment-profile-repair-group.test.ts
++++ b/tests/unit/environment-profile-repair-group.test.ts
+@@ -41 +41 @@ describe("DEC-F006-10 the repair administrator group property", () => {
+-  it("fr_028 the shared 1.1.0 fixture still validates and names no repair group", () => {
++  it("fr_028 the shared fixture (1.4.0 since F-050) still validates and names no repair group", () => {
+@@ -43 +43 @@ describe("DEC-F006-10 the repair administrator group property", () => {
+-    expect(profile.schemaVersion).toBe("1.1.0");
++    expect(profile.schemaVersion).toBe("1.4.0");
+diff --git a/tests/unit/environment-profile.test.ts b/tests/unit/environment-profile.test.ts
+index 046e1f4..b9085f3 100644
+--- a/tests/unit/environment-profile.test.ts
++++ b/tests/unit/environment-profile.test.ts
+@@ -134 +134 @@ describe("environment profile loader, version 1.1.0 (F-010)", () => {
+-    expect(profile.schemaVersion).toBe("1.1.0");
++    expect(profile.schemaVersion).toBe("1.4.0"); // 1.4.0 since F-050 (CR-F050-01 C)
+diff --git a/tests/unit/f009-pack.test.ts b/tests/unit/f009-pack.test.ts
+index 61dfcc3..258ab8a 100644
+--- a/tests/unit/f009-pack.test.ts
++++ b/tests/unit/f009-pack.test.ts
+@@ -23 +23 @@ import { builtDirectoryPack, temporaryFolder } from "../helpers/directory-build"
+-const PACK_VERSION = "2.8.0";
++const PACK_VERSION = "2.9.0"; // F-050 raised it from 2.8.0 at its rebase (mid-build decision 1)
+diff --git a/tests/unit/f010-fixture-profiles.test.ts b/tests/unit/f010-fixture-profiles.test.ts
+index b88bf67..97f535c 100644
+--- a/tests/unit/f010-fixture-profiles.test.ts
++++ b/tests/unit/f010-fixture-profiles.test.ts
+@@ -81,2 +81,3 @@ describe("F-010 fixture profiles", () => {
+-      expect(Object.keys(overrides ?? {}), set).toHaveLength(1);
+-      expect(Object.keys(overrides ?? {})[0], set).toMatch(/^color\./);
++      // F-050 CR-F050-01 C: the second brand also overrides the new border, avatar and chart colours, all colours.
++      expect(Object.keys(overrides ?? {}), set).toContain("color.brand.primary");
++      for (const name of Object.keys(overrides ?? {})) expect(name, set).toMatch(/^color\./);
+diff --git a/tests/unit/framework-answer-key.test.ts b/tests/unit/framework-answer-key.test.ts
+index 6f5c7b5..9e4f3ac 100644
+--- a/tests/unit/framework-answer-key.test.ts
++++ b/tests/unit/framework-answer-key.test.ts
+@@ -95 +95 @@ describe("TS-33 the framework answer key's shape and sources (FR-040)", () => {
+-    expect(key.packVersion).toBe("2.8.0");
++    expect(key.packVersion).toBe("2.9.0");
+diff --git a/tests/unit/framework-pack-items.test.ts b/tests/unit/framework-pack-items.test.ts
+index 5cdcdd0..c923681 100644
+--- a/tests/unit/framework-pack-items.test.ts
++++ b/tests/unit/framework-pack-items.test.ts
+@@ -36,2 +36,2 @@ describe("TS-32 the pack holds every FR-041 item", () => {
+-  it("fr_041 is pack version 2.8.0 (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14 and CR-F019-06)", () => {
+-    expect(builtLocalPack().pack.packVersion).toBe("2.8.0");
++  it("fr_041 is pack version 2.9.0 (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14, CR-F019-06 and F-050)", () => {
++    expect(builtLocalPack().pack.packVersion).toBe("2.9.0");
+diff --git a/tests/unit/generator-access-cases.test.ts b/tests/unit/generator-access-cases.test.ts
+index 2fb23b6..e5e8ce2 100644
+--- a/tests/unit/generator-access-cases.test.ts
++++ b/tests/unit/generator-access-cases.test.ts
+@@ -91 +91,3 @@ function caseCounts(pack: Pack): Array<{ name: string; atLeast: number; found: n
+-  cases.push({ name: "101-record read in the scripted events", atLeast: 1, found: pack.expectedLogEntries.filter((entry) => entry.action === "read" && entry.recordCount === 101).length });
++  // Exactly the bulk read the pack scripts: the 101 bulk issues plus F-050's two (pack 2.7.0), so 103. An equality again, so a
++  // pack that grows or shrinks the bulk read changes this number on purpose (T043 undoes the `>= 101` loosening).
++  cases.push({ name: "103-record read in the scripted events", atLeast: 1, found: pack.expectedLogEntries.filter((entry) => entry.action === "read" && entry.recordCount === 103).length });
+diff --git a/tests/unit/generator-access-pack.test.ts b/tests/unit/generator-access-pack.test.ts
+index 434ac1e..9a63cf9 100644
+--- a/tests/unit/generator-access-pack.test.ts
++++ b/tests/unit/generator-access-pack.test.ts
+@@ -19 +19 @@ import { identitySeedIsReviewed, REAL_IDENTITY_SEED, SKIPPED_UNTIL_REVIEWED } fr
+-const NEW_PACK_VERSION = "2.8.0";
++const NEW_PACK_VERSION = "2.9.0"; // F-050 raised it from 2.8.0 at its rebase (mid-build decision 1)
+diff --git a/tests/unit/outcome-unknown-problem.test.ts b/tests/unit/outcome-unknown-problem.test.ts
+index 3f16d7b..758eb11 100644
+--- a/tests/unit/outcome-unknown-problem.test.ts
++++ b/tests/unit/outcome-unknown-problem.test.ts
+@@ -18,0 +19,2 @@ const EVERY_KIND = {
++  // F-051 CR-F051-04: the count behind Home's charts stops rather than send a partial count.
++  count_limit_reached: true,
+diff --git a/tests/unit/records/components.test.tsx b/tests/unit/records/components.test.tsx
+index bb28d88..c807cc9 100644
+--- a/tests/unit/records/components.test.tsx
++++ b/tests/unit/records/components.test.tsx
+@@ -32 +32 @@ describe("PrimaryButton and SecondaryButton (FR-035, Story 7 scenario 1)", () =>
+-  it("fr_035 shows the primary button's label in capitals and runs its action", () => {
++  it("fr_035 shows the primary button's label in sentence case and runs its action", () => {
+@@ -35 +35 @@ describe("PrimaryButton and SecondaryButton (FR-035, Story 7 scenario 1)", () =>
+-    fireEvent.click(screen.getByRole("button", { name: "SAVE CHANGES" }));
++    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+diff --git a/tests/unit/records/record-registries.test.tsx b/tests/unit/records/record-registries.test.tsx
+index 4e4430d..0307f7c 100644
+--- a/tests/unit/records/record-registries.test.tsx
++++ b/tests/unit/records/record-registries.test.tsx
+@@ -73,0 +74,2 @@ describe("T039 the list page's palette entries (FR-044, Story 3 scenario 10)", (
++      // CR-F050-02: every record view now carries the trust facts.
++      trust: { whoCanSee: "Only people with access to these records can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] },
+diff --git a/tests/unit/register-answer-key.test.ts b/tests/unit/register-answer-key.test.ts
+index 993a1f0..eb5068f 100644
+--- a/tests/unit/register-answer-key.test.ts
++++ b/tests/unit/register-answer-key.test.ts
+@@ -40,2 +40,2 @@ describe("TS-37 the register answer key (FR-031)", () => {
+-  it("syn_key_04 the key is for pack 2.8.0 and for the seeds in the repository", () => {
+-    expect(key()?.packVersion).toBe("2.8.0");
++  it("syn_key_04 the key is for pack 2.9.0 and for the seeds in the repository", () => {
++    expect(key()?.packVersion).toBe("2.9.0");
+diff --git a/tests/unit/register-pack-items.test.ts b/tests/unit/register-pack-items.test.ts
+index dd72649..29a9b5b 100644
+--- a/tests/unit/register-pack-items.test.ts
++++ b/tests/unit/register-pack-items.test.ts
+@@ -134,5 +134,5 @@ const CASE_CHECKS: Record<string, () => boolean> = {
+-describe("TS-37 pack 2.8.0 holds every FR-030 case (FR-030)", () => {
+-  it("fr_032 the pack is version 2.8.0 and every seed records it", () => {
+-    expect(packVersion()).toBe("2.8.0");
+-    expect(recordsSeed().packVersion).toBe("2.8.0");
+-    expect(identitySeed().packVersion).toBe("2.8.0");
++describe("TS-37 pack 2.9.0 holds every FR-030 case (FR-030)", () => {
++  it("fr_032 the pack is version 2.9.0 and every seed records it", () => {
++    expect(packVersion()).toBe("2.9.0");
++    expect(recordsSeed().packVersion).toBe("2.9.0");
++    expect(identitySeed().packVersion).toBe("2.9.0");
+@@ -192 +192,3 @@ describe("TS-37 the register's people and organisations come from the reference
+-    expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases]));
++    // F-050 (FR-050) adds a fourth named set: the name cases and the unverified person of the design-system pack.
++    const f050Ids = Array.from({ length: 5 }, (_, index) => `PACK-PER-${5001 + index}`);
++    expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases, ...f050Ids]));
+diff --git a/tests/unit/register/owner-picker.test.tsx b/tests/unit/register/owner-picker.test.tsx
+index 715a147..d534e8c 100644
+--- a/tests/unit/register/owner-picker.test.tsx
++++ b/tests/unit/register/owner-picker.test.tsx
+@@ -10,0 +11,4 @@ import { RegisterSessionProvider } from "../../../apps/web/src/features/register
++import { installDialogStandIn } from "../../helpers/dialog-stand-in";
++
++// F-051: the picker is now a native modal dialog, which jsdom cannot open by itself.
++installDialogStandIn();
+diff --git a/tests/unit/shell/components/Footer.test.tsx b/tests/unit/shell/components/Footer.test.tsx
+index a9c4b58..4d27089 100644
+--- a/tests/unit/shell/components/Footer.test.tsx
++++ b/tests/unit/shell/components/Footer.test.tsx
+@@ -54,0 +55,29 @@ describe("Footer", () => {
++  // F-051 T018 (design-system.md 2, cause C10; coordinator review item 6): one quiet line, then the Acknowledgement of
++  // Country, and "Placeholder" shown once as a note rather than after every value. Each value is still marked for a
++  // screen reader, so F-010 FR-022's "placeholders marked as such" holds for every reader.
++  it("shows Help, the support contact, Privacy notice and the version on one line, with the acknowledgement below it", () => {
++    const settings = webSettingsFixture("simulated");
++    render(<Footer shell={settings.shell} buildVersion="local" onOpenPrivacyNotice={() => {}} />);
++    const line = screen.getByTestId("footer-line");
++    for (const part of ["footer-help", "footer-support", "footer-privacy", "footer-version"]) expect(line.querySelector(`[data-testid="${part}"]`)).not.toBeNull();
++    expect(line.querySelector('[data-testid="footer-acknowledgement"]')).toBeNull();
++  });
++
++  it("shows the word Placeholder once, as a note, and keeps each value's mark for a screen reader only", () => {
++    const settings = webSettingsFixture("simulated");
++    render(<Footer shell={settings.shell} buildVersion="local" onOpenPrivacyNotice={() => {}} />);
++    expect(screen.getAllByTestId("footer-placeholder-note")).toHaveLength(1);
++    expect(screen.getByTestId("footer-placeholder-note").textContent).toBe("Placeholder text; the client sets these.");
++    const marks = screen.getAllByTestId("placeholder-label");
++    expect(marks.length).toBeGreaterThan(0);
++    for (const mark of marks) expect(mark.closest(".visually-hidden")).not.toBeNull();
++  });
++
++  it("shows no placeholder note when the client has set every value", () => {
++    const settings = webSettingsFixture("simulated");
++    const set = { value: "Set by the client", status: "client_value" as const };
++    const shell = { ...settings.shell, help: set, supportContact: set, acknowledgementOfCountry: set };
++    render(<Footer shell={shell} buildVersion="local" onOpenPrivacyNotice={() => {}} />);
++    expect(screen.queryByTestId("footer-placeholder-note")).toBeNull();
++  });
++
+diff --git a/tests/unit/shell/components/Header.test.tsx b/tests/unit/shell/components/Header.test.tsx
+index 1a61426..19ac26e 100644
+--- a/tests/unit/shell/components/Header.test.tsx
++++ b/tests/unit/shell/components/Header.test.tsx
+@@ -5,0 +6 @@ import { Header } from "../../../../apps/web/src/features/shell/components/Heade
++import { SidebarBrand } from "../../../../apps/web/src/features/shell/components/SidebarBrand";
+@@ -11,0 +13,2 @@ const view = { displayName: "Synthetic Person", roles: ["engager" as const] };
++// F-051 (CR-F051-02): the logo and app name moved from the header to the top of the sidebar (SidebarBrand), and the
++// logo file became the product mark with the same accessible name. The profile rules checked here are unchanged.
+@@ -15,2 +18,2 @@ describe("Header", () => {
+-    render(<Header shell={settings.shell} view={view} onSignOut={() => {}} />);
+-    expect(screen.getByTestId("shell-logo").getAttribute("alt")).toBe(settings.shell.logo.altText.value);
++    render(<SidebarBrand shell={settings.shell} />);
++    expect(screen.getByTestId("shell-logo").getAttribute("aria-label")).toBe(settings.shell.logo.altText.value);
+@@ -24 +27 @@ describe("Header", () => {
+-    render(<Header shell={second.shell} view={view} onSignOut={() => {}} />);
++    render(<SidebarBrand shell={second.shell} />);
+@@ -26 +29 @@ describe("Header", () => {
+-    expect(screen.getByTestId("shell-logo").getAttribute("alt")).toBe(second.shell.logo.altText.value);
++    expect(screen.getByTestId("shell-logo").getAttribute("aria-label")).toBe(second.shell.logo.altText.value);
+@@ -28,0 +32 @@ describe("Header", () => {
++  // The search box (F-051 FR-036) is its own button, outside the reserved places.
+@@ -48 +52 @@ describe("Header", () => {
+-    render(<Header shell={shell} view={view} onSignOut={() => {}} />);
++    render(<SidebarBrand shell={shell} />);
+@@ -50 +54 @@ describe("Header", () => {
+-    expect(document.querySelector("header b")).toBeNull();
++    expect(document.querySelector("b")).toBeNull();
+diff --git a/tests/unit/shell/components/UserMenu.test.tsx b/tests/unit/shell/components/UserMenu.test.tsx
+index 7527a2f..1ce3b61 100644
+--- a/tests/unit/shell/components/UserMenu.test.tsx
++++ b/tests/unit/shell/components/UserMenu.test.tsx
+@@ -75 +75,2 @@ describe("UserMenu", () => {
+-    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
++    // F-050 T019: the menu now also holds the two density choices (role menuitemradio), so a neighbour is either role.
++    expect(document.activeElement?.getAttribute("role")).toMatch(/^menuitem/);
+@@ -77 +78 @@ describe("UserMenu", () => {
+-    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
++    expect(document.activeElement?.getAttribute("role")).toMatch(/^menuitem/);
+@@ -90 +91 @@ describe("UserMenu", () => {
+-    const stylesheet = readFileSync("apps/web/src/shared/design-tokens.css", "utf8");
++    const stylesheet = readFileSync("apps/web/src/shared/shell/shell.css", "utf8");
+diff --git a/tests/unit/shell/shell-messages.test.ts b/tests/unit/shell/shell-messages.test.ts
+index a7c5516..c722274 100644
+--- a/tests/unit/shell/shell-messages.test.ts
++++ b/tests/unit/shell/shell-messages.test.ts
+@@ -11 +11,2 @@ describe("shell messages (data-model.md section 4)", () => {
+-    expect(SHELL_MESSAGES.homeEmpty.text).toBe("There is nothing on your Home page yet. Go to a page in the menu.");
++    // F-051 FR-042: Home has real content, so its placeholder message is gone.
++    expect(Object.keys(SHELL_MESSAGES)).not.toContain("homeEmpty");
+@@ -19 +19,0 @@ describe("shell messages (data-model.md section 4)", () => {
+-    expect(SHELL_MESSAGES.homeEmpty.actions).toEqual(["Open the menu"]);
+diff --git a/tests/unit/zz-debug-t016.test.ts b/tests/unit/zz-debug-t016.test.ts
+deleted file mode 100644
+index 247b830..0000000
+--- a/tests/unit/zz-debug-t016.test.ts
++++ /dev/null
+@@ -1,18 +0,0 @@
+-// Temporary debug probe for T016; deleted before the task is ticked.
+-import { writeFileSync } from "node:fs";
+-import { it } from "vitest";
+-import { keyEntries, seedTable, userMayOpen } from "../support/register-doors";
+-
+-it("debug", () => {
+-  const out: string[] = [];
+-  const listEntry = keyEntries().find((candidate) => candidate.caseId === "REG-11-1")!;
+-  const expected = new Set(listEntry.list!.find((query) => query.filter.kind === "organisation")!.expected);
+-  for (const row of seedTable("accounts").filter((candidate) => userMayOpen(listEntry.seededUser, candidate) && candidate.row.statecode !== 1)) {
+-    if (!expected.has(row.id)) out.push(`extra org ${row.id} item=${row.record.itemId} name=${String(row.row.name)}`);
+-  }
+-  out.push(`expected orgs ${expected.size}; list filters ${JSON.stringify(listEntry.list!.map((query) => query.filter))}`);
+-  const roleEntry = keyEntries().find((candidate) => candidate.caseId === "REG-4-4")!;
+-  const person = seedTable("contacts").find((row) => row.id === roleEntry.rolesSeen!.person)!;
+-  out.push(`REG-4-4 user=${roleEntry.seededUser} person=${person.id} mayOpen=${userMayOpen(roleEntry.seededUser, person)} archived=${person.row.statecode === 1} roles=${JSON.stringify(roleEntry.rolesSeen!.roles)}`);
+-  writeFileSync("test-results/debug-t016.txt", out.join("\n"));
+-});
