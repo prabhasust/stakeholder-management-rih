@@ -172,8 +172,8 @@ T056 to T058 (Home card) are removed by tasks feedback 1; the numbers are not re
 
 **Goal**: all sections, words and accessibility. **Independent test**: each risk page per seeded user equals the key.
 
-- [ ] T072 [US6] [FR-008, FR-022, FR-024, NFR-002, NFR-UX-01, NFR-UX-03, NFR-UX-04, NFR-UX-06, FR-030] Failing page, words and accessibility tests (TS-25, TS-27), accessibility fully green at T080: sections and per-list counts; the risk page carries the icon tile and the word "Risk" (DEC-F023-15, TS-28); icon and word for status, band, escalation, sensitivity; "27 Nov 2026" Canberra; no "scope"; no "rating" in People; masked values; M-21; axe 0 violations on every screen and dialog at 1280, 1024 and 375 px; coloured cells at 4.5:1 in light, dark and contrast; forms one column under 768 px — `tests/e2e/risk-page.spec.ts`, `tests/e2e/risk-accessibility.spec.ts` — Test: these files
-- [ ] T073 [US6] [FR-008, FR-022, FR-030] People, Issues, Interactions and Escalation history cards with their counts. — `web/RiskPeople.tsx`, `web/RiskRelated.tsx`, `web/EscalationHistory.tsx`, `web/RiskRecordPage.tsx` — Test: T072 page spec green
+- [X] T072 [US6] [FR-008, FR-022, FR-024, NFR-002, NFR-UX-01, NFR-UX-03, NFR-UX-04, NFR-UX-06, FR-030] Failing page, words and accessibility tests (TS-25, TS-27), accessibility fully green at T080: sections and per-list counts; the risk page carries the icon tile and the word "Risk" (DEC-F023-15, TS-28); icon and word for status, band, escalation, sensitivity; "27 Nov 2026" Canberra; no "scope"; no "rating" in People; masked values; M-21; axe 0 violations on every screen and dialog at 1280, 1024 and 375 px; coloured cells at 4.5:1 in light, dark and contrast; forms one column under 768 px — `tests/e2e/risk-page.spec.ts`, `tests/e2e/risk-accessibility.spec.ts` — Test: these files
+- [X] T073 [US6] [FR-008, FR-022, FR-030] People, Issues, Interactions and Escalation history cards with their counts. — `web/RiskPeople.tsx`, `web/RiskRelated.tsx`, `web/EscalationHistory.tsx`, `web/RiskRecordPage.tsx` — Test: T072 page spec green
 
 ## Phase 10: User Story 5 — link to people, issues and interactions (P2)
 

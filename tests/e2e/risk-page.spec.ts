@@ -9,7 +9,7 @@ test("fr_008 the page has its sections, each list headed with its own number", a
   await openAs(page, "lead", `/risks/${risk.id}`);
   const view = await riskPage(page);
   await expect(view.getByRole("heading", { name: "Details" })).toBeVisible();
-  await expect(view.getByRole("heading", { name: "Actions" })).toBeVisible();
+  await expect(view.getByRole("heading", { name: "Actions", exact: true })).toBeVisible();
   for (const [testId, heading] of [
     ["risk-people-card", "People"], ["risk-issues-card", "Issues"], ["risk-interactions-card", "Interactions"], ["risk-history-card", "Escalation history"],
   ]) {

@@ -49,7 +49,8 @@ export function RiskMatrixGrid({ cells, onChoose }: { cells: readonly GridCell[]
                 onClick={() => onChoose(likelihood, consequence)}
                 onKeyDown={(event) => move(event, cell)}
               >
-                <span className="risk-matrix-count">{words}</span>
+                {/* The space keeps the visible words apart, so they match the button's name (WCAG 2.5.3). */}
+                <span className="risk-matrix-count">{words}</span>{" "}
                 <span>{cell.bandWord}</span>
               </button>
             );
