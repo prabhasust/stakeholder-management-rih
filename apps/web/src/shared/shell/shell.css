@@ -697,6 +697,7 @@ dialog {
     background: CanvasText;
   }
 
+  .shell-navigation a.nav-current,
   .nav-current {
     text-decoration: underline;
   }

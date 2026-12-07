@@ -14,7 +14,7 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 /** Presses Tab up to `limit` times and returns the focused elements' focus styles, in order. */
 async function walkWithKeyboard(page: Page, limit: number) {
-  const seen: Array<{ label: string; inSidebar: boolean; outlineColor: string; outlineWidth: string; outlineOffset: string }> = [];
+  const seen: Array<{ label: string; ring: string; outlineColor: string; outlineWidth: string; outlineOffset: string }> = [];
   for (let press = 0; press < limit; press += 1) {
     await page.keyboard.press("Tab");
     const style = await page.evaluate(() => {
@@ -23,7 +23,8 @@ async function walkWithKeyboard(page: Page, limit: number) {
       const computed = getComputedStyle(element);
       return {
         label: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? element.tagName,
-        inSidebar: element.closest(".shell-sidebar") !== null,
+        // The token as it applies where the control sits: the style guide's preview has its own value set.
+        ring: computed.getPropertyValue(element.closest(".shell-sidebar") === null ? "--color-focus-ring" : "--component-sidebar-text").trim(),
         outlineColor: computed.outlineColor,
         outlineWidth: computed.outlineWidth,
         outlineOffset: computed.outlineOffset,
@@ -55,9 +56,7 @@ for (const screen of DESIGN_SCREENS) {
       // because the brand colour would not show there.
       test("every focused control shows the focus ring: token colour, 2px wide, 2px offset", async ({ page }) => {
         await showScreen(page, screen, set);
-        const token = (name: string) => page.evaluate((property) => getComputedStyle(document.documentElement).getPropertyValue(property).trim(), name);
-        const ring = await token("--color-focus-ring");
-        const sidebarRing = await token("--component-sidebar-text");
+        const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-focus-ring").trim());
         expect(ring, "the token --color-focus-ring is set").toMatch(/^#[0-9a-f]{6}$/i);
         const walked = await walkWithKeyboard(page, 12);
         if (screen.nothingToFocus) {
@@ -68,7 +67,7 @@ for (const screen of DESIGN_SCREENS) {
         }
         expect(walked.length, "the keyboard reaches at least one control").toBeGreaterThan(0);
         for (const focused of walked) {
-          expect(focused.outlineColor, focused.label).toBe(asRgb(focused.inSidebar ? sidebarRing : ring));
+          expect(focused.outlineColor, focused.label).toBe(asRgb(focused.ring));
           expect(focused.outlineWidth, focused.label).toBe("2px");
           expect(focused.outlineOffset, focused.label).toBe("2px");
         }
@@ -104,15 +103,10 @@ test("a planted button with no name fails the axe run", async ({ page }) => {
 test("in forced colours the current menu item is still marked and the status chips still show", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder-list")!, "light");
-  // Colour is replaced by the system's, so the mark has to be a shape: a bar, a border or an outline.
-  const marked = await page.locator(".shell-sidebar [aria-current='page']").evaluate((item) => {
-    const shapes = (element: Element, pseudo?: string) => {
-      const style = getComputedStyle(element, pseudo);
-      return parseFloat(style.borderLeftWidth) > 0 || (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0) || (pseudo !== undefined && style.content !== "none" && parseFloat(style.width) > 0);
-    };
-    return shapes(item) || shapes(item, "::before");
-  });
-  expect(marked).toBe(true);
+  // Colour is replaced by the system's, so the mark has to be a shape: the bar and an underline.
+  const current = page.locator(".shell-sidebar [aria-current='page']");
+  await expect(current.locator(".nav-current-mark")).toBeVisible();
+  await expect(current).toHaveCSS("text-decoration-line", "underline");
   await expect(page.getByTestId("status-pill").first()).toBeVisible();
   await expect(page.getByTestId("status-pill").first()).not.toHaveText("");
 });

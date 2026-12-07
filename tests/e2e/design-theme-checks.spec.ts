@@ -4,7 +4,7 @@
 // (e) every colour, text size and radius drawn comes from a token. showInBrowser also waits for the SIMULATED DATA tag.
 // Each check is shown to find a planted bad example.
 import { expect, test, type Page } from "@playwright/test";
-import { DESIGN_SCREENS, showInBrowser } from "./design-screens";
+import { DESIGN_SCREENS, showInBrowser, waitUntilLoaded } from "./design-screens";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -92,7 +92,7 @@ const untokened = (page: Page) => page.evaluate(() => {
 for (const screen of DESIGN_SCREENS) {
   test(`${screen.id} wears the theme`, async ({ page }) => {
     await showInBrowser(page, screen);
-    await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 20_000 });
+    await waitUntilLoaded(page);
 
     const sidebar = await sidebarColour(page);
     if (sidebar !== null) expect.soft(sidebar, "(a) sidebar").toBe(await resolved(page, "background-color", "--component-sidebar-background"));

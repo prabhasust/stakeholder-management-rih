@@ -3,7 +3,7 @@
 // it every test here is skipped, so a normal run writes nothing. Synthetic data only.
 import { existsSync, mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { DESIGN_SCREENS, showInBrowser, showScreen, type DesignScreen } from "./design-screens";
+import { DESIGN_SCREENS, showInBrowser, showScreen, waitUntilLoaded, type DesignScreen } from "./design-screens";
 
 const folder = "specs/051-design-system-families-for/evidence/after";
 const ALSO_DARK_AND_CONTRAST = ["shell-home", "shell-sign-in", "register-stakeholder-list", "register-person-page"];
@@ -17,7 +17,7 @@ const pathOf = (screen: DesignScreen, set: string) => `${folder}/${screen.id}-${
 async function shoot(page: Page, screen: DesignScreen, set: string): Promise<void> {
   // Lists, Home's cards and a record page fill in after their title shows: wait for the loading bars to go, then a
   // moment for what follows. Not "network idle", because some entries hold a request open on purpose.
-  await expect(page.getByTestId("page-area").getByTestId("skeleton")).toHaveCount(0, { timeout: 20_000 });
+  await waitUntilLoaded(page);
   await page.waitForTimeout(800);
   await page.mouse.move(0, 0);
   await page.screenshot({ path: pathOf(screen, set), animations: "disabled" });

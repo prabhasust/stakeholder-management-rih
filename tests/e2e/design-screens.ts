@@ -210,6 +210,13 @@ export async function reshowScreen(page: Page, screen: DesignScreen, set: ValueS
   await expect(page.getByTestId("simulated-data-marker")).toBeInViewport();
 }
 
+/**
+ * Waits until the loading bars of the page are gone. The style guide shows loading bars as a sample, which stay.
+ */
+export async function waitUntilLoaded(page: Page): Promise<void> {
+  await expect(page.locator("[data-testid='skeleton']:not(.style-guide-preview *)")).toHaveCount(0, { timeout: 20_000 });
+}
+
 /** The light set in the ordinary browser frame, with the sidebar and its brand (a Teams tab has no brand). */
 export async function showInBrowser(page: Page, screen: DesignScreen): Promise<void> {
   await page.goto("/");

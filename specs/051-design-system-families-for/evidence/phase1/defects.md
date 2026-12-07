@@ -65,3 +65,15 @@ Notes for the reviewer:
 - Fixed: a user with one shortcut tile saw it stretched across the page. The tile keeps a tile width.
 - Left: the large numbers use the display font's old-style figures, so "35" and "28" sit at slightly different heights. It
   is the approved font, as on the first screen.
+
+## Phase 2: shell pages, organisations, forms, dialogs, style guide and proving pages (1440, 1280 and 390)
+
+- Fixed: at 1280 the last column of both list tables was cut off. Values now wrap below 1440.
+- Fixed: a long page name pushed the account button onto a second line of the top bar.
+- Fixed: the style guide's page title was drawn as the small record-page label, because the page shows a title row as a
+  sample.
+- Fixed: the proving list's search and filters sat loose on the canvas. They are in a card now.
+- Fixed: the privacy notice, the duplicate warning and the style guide's headings used the browser's default sizes.
+- Fixed: at 375 the style guide scrolled sideways (its radio groups and sample preview card).
+- Fixed: in forced colours the current menu item lost its underline.
+- Left: dates read "Sept", "June" and "July" (the browser's Australian short month).
