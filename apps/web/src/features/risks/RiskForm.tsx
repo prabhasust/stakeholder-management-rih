@@ -1,5 +1,5 @@
 // The create and edit form of a risk (F-023 UI-02; FR-001, FR-003, FR-024, FR-030). It follows F-014's forms: an empty
-// required field is named beside it and takes focus, a refusal that names a field is shown there, any other is said
+// required field, or text over its limit, is named beside the field and the first such field takes focus, a refusal that names a field is shown there, any other is said
 // above the buttons, and nothing the user typed is lost.
 import { useRef, useState } from "react";
 import { MaskedValue } from "../../shared/components/MaskedValue";
@@ -17,7 +17,7 @@ import { FieldGrid, FormProblem, SaveButton, SENSITIVITY_CHOICES, TEAM_CHOICES }
 import { useRegisterRead } from "../register/useRegisterRead";
 import type { RiskRecordView, RiskSettingsView } from "./risk-client";
 import {
-  changeBodyOf, createBodyOf, emptyRiskValues, missingFields, RISK_FIELD_LABELS, requiredRiskFields, valuesOfRisk,
+  changeBodyOf, createBodyOf, emptyRiskValues, fieldProblems, RISK_FIELD_LABELS, requiredRiskFields, valuesOfRisk,
   type RiskFieldName, type RiskFormValues,
 } from "./risk-form-values";
 import { riskSaveMessage } from "./risk-messages";
@@ -28,6 +28,9 @@ import { RiskOwnerField } from "./RiskOwnerField";
 import { RiskRatingPreview } from "./RiskRatingPreview";
 import { useRiskWrite } from "./useRiskWrite";
 import "./risks.css";
+
+/** What a field of this form can put focus on. */
+type FieldControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 /** A refusal names the body's field; the form's own name for `scope` is Team. */
 const formFieldOf = (field: string | undefined): RiskFieldName | undefined => {
@@ -48,14 +51,14 @@ function RiskFields({ settings, risk }: { settings: RiskSettingsView; risk?: Ris
   const write = useRiskWrite();
   const [values, setValues] = useState<RiskFormValues>(risk ? valuesOfRisk(risk) : emptyRiskValues);
   const [ownerName, setOwnerName] = useState(risk?.owner.displayName ?? "");
-  const [missing, setMissing] = useState<Partial<Record<RiskFieldName, string>>>({});
-  const controls = useRef<Partial<Record<RiskFieldName, HTMLInputElement | HTMLSelectElement | null>>>({});
+  const [problems, setProblems] = useState<Partial<Record<RiskFieldName, string>>>({});
+  const controls = useRef<Partial<Record<RiskFieldName, FieldControl | null>>>({});
   const set = (name: RiskFieldName, value: string) => setValues((current) => ({ ...current, [name]: value }));
 
   async function save() {
-    const empty = missingFields(values, editing);
-    setMissing(empty);
-    const first = requiredRiskFields(editing).find((name) => empty[name] !== undefined);
+    const found = fieldProblems(values, editing);
+    setProblems(found);
+    const first = Object.keys(found)[0] as RiskFieldName | undefined;
     if (first !== undefined) {
       controls.current[first]?.focus();
       return;
@@ -76,11 +79,11 @@ function RiskFields({ settings, risk }: { settings: RiskSettingsView; risk?: Ris
 
   const message = write.failure && riskSaveMessage(write.failure, editing ? "updateRisk" : "createRisk");
   const refusedField = write.failure?.kind === "bad_request" ? formFieldOf(write.failure.field) : undefined;
-  const errorOf = (name: RiskFieldName) => missing[name] ?? (refusedField === name ? message?.lines[0] : undefined);
+  const errorOf = (name: RiskFieldName) => problems[name] ?? (refusedField === name ? message?.lines[0] : undefined);
   const field = (name: RiskFieldName) => ({
     label: RISK_FIELD_LABELS[name], required: requiredRiskFields(editing).includes(name), error: errorOf(name), value: values[name],
     onChange: (value: string) => set(name, value),
-    controlRef: (element: HTMLInputElement | HTMLSelectElement | null) => { controls.current[name] = element; },
+    controlRef: (element: FieldControl | null) => { controls.current[name] = element; },
   });
   const longText = (name: "description" | "actions") => (risk?.maskedFields.includes(name)
     ? <div className="form-field"><span className="form-label">{RISK_FIELD_LABELS[name]}</span><MaskedValue /></div>

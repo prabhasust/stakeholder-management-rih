@@ -2,6 +2,7 @@
 // - A planted phrase on a Retail-facing risk reaches no reply to a Network-only user.
 // - A link to a Retail-facing risk gives a Network user the same 404 body as a random id.
 // - Totals, cell counts and filter results count only risks the user may open.
+// - A link the user may not open never makes a role filter match (T097).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -66,6 +67,21 @@ describe("TS-04 the risk register keeps to what the user may open (FR-019)", () 
       checked += 1;
     }
     expect(checked).toBeGreaterThan(1);
+  });
+
+  it("fr_019 filtering by role never matches a risk through a link the user may not open (FR-017)", async () => {
+    // The pack's "hidden person" case: the S&E lead cleared to Sensitive may open the risk but not the linked person.
+    const risk = laidRisk("RSK-2-1");
+    const link = risk.links.find((each) => each.linkCaseId === "hidden-person")!;
+    const listedIds = async (user: string) => {
+      const reply = await riskDoors.list(system, await system.tokenFor(user), { role: link.roleId, status: "all", pageSize: 100 });
+      expect(reply.status, reply.text).toBe(200);
+      return (reply.body as { rows: Array<{ id: string }> }).rows.map((row) => row.id);
+    };
+    const hidden = await system.tokenFor(users().leadSensitive);
+    expect((await riskDoors.get(system, hidden, risk.id)).status, "the risk itself is open to them").toBe(200);
+    expect(await listedIds(users().lead), "the link does match for a user who may open it").toContain(risk.id);
+    expect(await listedIds(users().leadSensitive)).not.toContain(risk.id);
   });
 
   it("fr_019 filtering by the owner of hidden risks only gives an empty result", async () => {

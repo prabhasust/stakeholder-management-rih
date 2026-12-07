@@ -2,7 +2,7 @@
 // RiskCreate and RiskChange). Create asks for the owner, team and sensitivity; edit does not (each has its own action
 // or is fixed when the risk is made).
 import type { RiskChange, RiskCreate, RiskRecordView } from "./risk-client";
-import { requiredWords } from "./risk-messages";
+import { requiredWords, tooLongWords } from "./risk-messages";
 
 export interface RiskFormValues {
   title: string;
@@ -46,10 +46,25 @@ export function valuesOfRisk(risk: RiskRecordView): RiskFormValues {
   };
 }
 
-/** The words beside each required field that is still empty (message M-01). */
-export function missingFields(values: RiskFormValues, editing: boolean): Partial<Record<RiskFieldName, string>> {
-  const empty = requiredRiskFields(editing).filter((field) => values[field].trim() === "");
-  return Object.fromEntries(empty.map((field) => [field, requiredWords(RISK_FIELD_LABELS[field].toLowerCase())]));
+/** The contract's length limits (RiskCreate and RiskChange). */
+const MOST_CHARACTERS: Partial<Record<RiskFieldName, number>> = { title: 200, description: 4000, actions: 4000 };
+
+/** The field names in the order the form shows them. */
+const FIELDS_IN_FORM_ORDER = Object.keys(RISK_FIELD_LABELS) as RiskFieldName[];
+
+/**
+ * The words beside each field that cannot be saved: a required one still empty (message M-01), or text over its limit.
+ * Checked here rather than cut short by the input, so nothing pasted is silently lost.
+ */
+export function fieldProblems(values: RiskFormValues, editing: boolean): Partial<Record<RiskFieldName, string>> {
+  const problems: Partial<Record<RiskFieldName, string>> = {};
+  for (const field of FIELDS_IN_FORM_ORDER) {
+    const name = RISK_FIELD_LABELS[field].toLowerCase();
+    const most = MOST_CHARACTERS[field];
+    if (requiredRiskFields(editing).includes(field) && values[field].trim() === "") problems[field] = requiredWords(name);
+    else if (most !== undefined && values[field].length > most) problems[field] = tooLongWords(name, most);
+  }
+  return problems;
 }
 
 export function createBodyOf(values: RiskFormValues): RiskCreate {

@@ -81,6 +81,32 @@ test("fr_024 an empty required field and a refused value are named beside the fi
   await expect(form(page).getByLabel(/^Title/)).toHaveValue("Kept after a refusal");
 });
 
+test("fr_024 text over the limit is named beside its field with what to do, and is kept", async ({ page }) => {
+  await openAs(page, "lead", `/risks/${packRisk("RSK-READY").id}/edit`);
+  const fields = form(page);
+  const save = fields.getByRole("button", { name: "Save", exact: true });
+  await fields.getByLabel(/^Title/).fill("t".repeat(201));
+  await fields.getByLabel(/^Description/).fill("d".repeat(4001));
+  await fields.getByLabel(/^Actions/).fill("a".repeat(4001));
+  await save.click();
+  await expect(fields.getByTestId("field-error")).toHaveText([
+    "The title can be up to 200 characters. Shorten it.",
+    "The description can be up to 4,000 characters. Shorten it.",
+    "The actions can be up to 4,000 characters. Shorten it.",
+  ]);
+  await expect(fields.getByLabel(/^Title/)).toBeFocused();
+  await expect(fields.getByLabel(/^Title/)).toHaveValue("t".repeat(201));
+
+  // With the title shortened, the next field at fault takes focus; at the limit exactly, the save goes through.
+  await fields.getByLabel(/^Title/).fill("t".repeat(200));
+  await save.click();
+  await expect(fields.getByLabel(/^Description/)).toBeFocused();
+  await fields.getByLabel(/^Description/).fill("d".repeat(4000));
+  await fields.getByLabel(/^Actions/).fill("a".repeat(4000));
+  await save.click();
+  await expect((await riskPage(page)).getByTestId("record-name")).toContainText("t".repeat(200));
+});
+
 test("fr_022 the category choice offers active categories only", async ({ page }) => {
   await openAs(page, "lead", "/risks/new");
   const options = form(page).getByLabel(/^Category/).locator("option");

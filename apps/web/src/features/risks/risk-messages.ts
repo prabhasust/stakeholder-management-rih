@@ -35,6 +35,7 @@ export const RISK_WORDS = {
 } as const;
 
 export const requiredWords = (field: string) => `Enter a ${field}.`;
+export const tooLongWords = (field: string, most: number) => `The ${field} can be up to ${most.toLocaleString("en-AU")} characters. Shorten it.`;
 
 const people = (count: number) => (count === 1 ? "1 person" : `${count} people`);
 

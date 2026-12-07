@@ -109,6 +109,11 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 - (T078) the link and relation dialogs are in `RiskPeople.tsx`, `RiskRelated.tsx` and `RecordSearch.tsx`, beside the
   lists they change, not in `RiskActionDialogs.tsx`.
 
+- ASSUMPTION: (T095) of the task's two options the form says the field is too long and what to do, rather than limiting
+  the input, which would silently cut pasted text: "The title can be up to 200 characters. Shorten it." (the same for
+  description and actions, 4,000). These words are not among UI-06's M-01 to M-26; **for the product owner to confirm
+  at G5.** The shared `TextArea` gained an optional `controlRef`, so the first field at fault can take focus.
+
 ## Plan documents updated
 
 - `contracts/risk-answer-key.schema.json` (T014): `register`, `matrix`, `page`, `outcomes` and `events` are required.
@@ -290,6 +295,10 @@ records exist.
 | T088 | after 07:00 | `test:perf:risks` and the full `test:e2e`, results under "Checks" |
 | T090 | after 07:00 | notes written; reviewed at G5 |
 | T018 (open) | after 07:00 | pack 2.13.0 generated, validated and reconciled; seeded risks: 59 (18 earlier, 41 new), 3 escalated |
+| T093 | 08:27 (8 Dec) | `npm test -- tests/system/risk-answer-key-outcomes.test.ts`: 735 outcomes match the key (create 12, update 139, owner-change 8, close 126, archive 130, escalate 139, clear 151, link-person 8, end-link 2, relate 4, end-relation 2, change-matrix 5, change-contacts 9). The hub was already built; with a planted fault (closed risk escalates) the test failed, then passed once the fault was removed |
+| T094 | 08:27 (8 Dec) | `npm test -- tests/system/risk-answer-key-facts.test.ts`: 47 events (37 seeded, 10 made), 79 ratings and 60 refusals, 15 person pages listing the risk and 1 leaving it out; 3 passed. All 3 failed first against planted faults (wrong not-notified count, rating off by one, no linked risks) |
+| T095 | 08:29 (8 Dec) | `npm run test:e2e -- risk-form`: the new case failed first (a 201-character title answered "Enter a title."), then 11 passed. `type-check` and `lint` pass |
+| T097 | 08:31 (8 Dec) | `npm test -- tests/security/risk-ring-fence.test.ts`: the new role-filter case failed against a planted fault (role filter ignored), then 6 passed. The surface list already names this file |
 
 ## Coordinator instruction for the next implement round (8 Dec 2026, 08:20, under DLG-001)
 
