@@ -15,7 +15,7 @@ let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
-const RISK_PROBE_DOORS = ["risk-list", "risk-matrix", "risk-escalated", "risk-settings", "risk-contacts", "risk-page"] as const;
+const RISK_PROBE_DOORS = ["risk-list", "risk-matrix", "risk-escalated", "risk-settings", "risk-contact-list", "risk-page"] as const;
 
 const LEVELS = ["general", "sensitive", "restricted"];
 
