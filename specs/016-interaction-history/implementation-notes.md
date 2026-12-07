@@ -773,3 +773,12 @@ New `architecture/ADR-F016-08` and `CR-F016-08` (Proposed). `docs/runbook-f016.m
 - `npm run build`, `lint`, `type-check`, traceability, residency and Graph scopes passed.
 - `npm test`: 744 of 748 files passed. `start-command` and `tls-web-dev-server` fail because ports 3000 and 5173 are held by another process. `internal-people-sync` passed alone. `records-offline` passed alone (3 of 3, 585 s of its 600 s limit, so it times out inside a full run).
 - Not run: browser tests (ports held; no screen code changed in this round), `test:perf:interactions`, `gitleaks`.
+
+## Continuation run, 7 Dec, after 22:00 (no code changed)
+
+- T045 and T057 are still open. No approval for a record-store rule, a service identity or `CR-F016-08` is in this checkout. The approved Phase 15 text says a task that needs a new field waits for that approval.
+- Gate check: G3 STALE for the six documents listed above for re-approval; no G4 failure reported.
+- `npm run build`, `lint`, `type-check`, traceability, residency and Graph scopes passed.
+- `npm test`: 745 of 748 files passed. `start-command` (port 3000 in use) and `tls-web-dev-server` did not pass; `records-offline` timed out in the full run and passed alone (3 of 3, 581 s).
+- `test-results/debug-t016.txt` was back in the working tree and is deleted again. The branch's snapshot commits still hold it.
+- Correction to "Left open", T045 (**Inferred** from the code, not tested): the check fails closed for the two "at least one person" rules, not for "every person has a role". A draft link with no role that the owner can no longer read would not stop a confirm.

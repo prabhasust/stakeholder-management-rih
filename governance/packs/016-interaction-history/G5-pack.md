@@ -47,7 +47,7 @@ No independent E-review has been run on this change; the builder does not arrang
 
 | # | Gap | Effect | Decision needed |
 |---|---|---|---|
-| 1 | T045: a link the editor cannot read is not counted by the confirm rule and its date is not moved | A change can be refused although the rule is met; the rule is never left broken. That link keeps the old date | Accept for now, or approve a record-store rule or a service identity |
+| 1 | T045: a link the editor cannot read is not counted by the confirm rule and its date is not moved | A change can be refused although the rule is met. That link keeps the old date. Inferred, not tested: a draft link with no role that the owner can no longer read would not stop a confirm | Accept for now, or approve a record-store rule or a service identity |
 | 2 | T057: the new-interaction form offers every team and sensitivity level (FR-013) | Saving with one the user does not hold is refused | Approve or reject `CR-F016-08` (one added reply field) |
 | 3 | An organisation with 300 visible people took 41 store calls for its first page, budget 14 (NFR-PERF-10) | Slow for very large organisations | Raise the budget, lengthen F-005's next-page address limit, or take the proposal in the notes |
 | 4 | Calendar-event sources cannot be opened (DEC-F016-09 and CR-F016-06 open) | The screen says the original can't be opened | Product owner |
@@ -79,26 +79,26 @@ and the two contracts, which the approved tasks and the G4 notes told the implem
 
 ## 7. Agent self-check
 
-Observed in the last round, simulated mode. Mock results are early warning, never proof.
+Observed in the continuation run of 7 Dec (after 22:00), simulated mode. Mock results are early warning, never proof.
 
 | Check | Result |
 |---|---|
 | build, lint, type check | passed |
-| `npm test` | 744 of 748 files passed. The 4 others: see below |
-| browser tests | not run in the last round (ports held). Last run, after T056: 370 passed, 3 skipped. No screen code changed since |
+| `npm test` | 745 of 748 files passed. The 3 others: see below |
+| browser tests | not run in this run. Last run, after T056: 370 passed, 3 skipped. No screen code changed since |
 | performance | not run (gap 6) |
 | residency, Graph scopes, traceability | passed |
 | secret scan | foundation scan passed in `npm test`; `gitleaks` not run |
 
-The 4 files of the full run: `start-command` and `tls-web-dev-server` need ports 3000 and 5173, which another process
-holds (Observed: address in use); `internal-people-sync` passed when run alone; `records-offline` passed alone (3 of 3) in
-585 s of its 600 s limit, so it times out inside a full run.
+The 3 files of the full run: `start-command` could not listen on port 3000 (Observed: address in use);
+`tls-web-dev-server` did not pass (Inferred: the same held ports, as in earlier runs); `records-offline` passed alone
+(3 of 3) in 581 s of its 600 s limit, so it times out inside a full run.
 
 No human-owned file was edited. No injection suspect.
 
-**Before committing:** make sure `test-results/debug-t016.txt` stays deleted. It reached the base with F-014's merge,
-and it came back once after being deleted in this round (Inferred: the snapshot job restores that folder). Any other
-change under `test-results/` is run output and should not be merged.
+**Before committing:** make sure the deletion of `test-results/debug-t016.txt` is committed. It reached the base with
+F-014's merge, it has twice come back after being deleted, and the snapshot commits still hold it (Inferred: the snapshot
+job restores that folder). Any other change under `test-results/` is run output and should not be merged.
 
 ## 8. Recommendation (the agent's, not a decision)
 
