@@ -2,7 +2,8 @@
 
 **Stage**: plan (Phase 0) | **Date**: 2026-12-08 | **Spec**: `spec.md` (G2-approved, `a09a91dedfbf`)
 
-Labels: **Source** (approved artefact, with ID), **Observed** (checked in this checkout on 2026-12-08, path given),
+Labels: **Source** (approved artefact, with ID), **Observed** (checked in this checkout on 2026-12-08, path given), **Gate feedback** (`review/plan-feedback-1.md`,
+the coordinator's choices; the product owner reviews them. `review/plan-feedback-2.md` is the product owner's own),
 **Decision** (a person's), **Proposal** (this plan's; approving G3 confirms it), **Assumption**, **[Confirm]** (a vendor
 fact a person checks in sandbox before relying on it). The Technical Context of `plan.md` has no `NEEDS CLARIFICATION`
 left; each row below closes one unknown.
@@ -61,10 +62,11 @@ left; each row below closes one unknown.
 
 ### R-03 Blind actions: "is there a change in progress?" and the S&E Lead's discard
 - **Decision (Proposal, ADR-F022-03)**: two store actions bound to `srih_position`, called **as the user**, as F-006's
-  scope change already is: `srih_PositionOpenVersionState` (answers only `{open: boolean, visibleToCaller: boolean,
-  openStatus?}`; `openStatus` only when visible) and `srih_DiscardOpenDraft` (S&E Lead with the position's scope and
-  clearance; marks the open **Draft** Discarded and returns no text). Mock rule **RS-22**. A position update by a user
-  outside the audience of an open version is refused by the store too (**RS-23**).
+  scope change already is: `srih_PositionOpenVersionState` (answers only `{open, visibleToCaller, openStatus?,
+  canDiscardUnseen}`; `openStatus` only when visible; the right to change is checked before any version) and
+  `srih_DiscardOpenDraft` (S&E Lead with the position's scope and clearance; marks the open **Draft** Discarded and
+  returns no text). Mock rule **RS-22**. The blocked reply carries `discardPossible` for that lead only. A position
+  update by a user outside the audience of an open version is refused by the store too (**RS-23**).
 - **Rationale**: P6 says business records are read and written as the user, so no service identity may discard. The
   user cannot read the hidden Draft, so the action must run in the store. The pattern already exists (P3 reuse).
 - **[Confirm]**: Dataverse custom API with a synchronous plug-in that checks the caller (architect, before sandbox;
@@ -73,17 +75,15 @@ left; each row below closes one unknown.
   (breaks BRU-03).
 
 ### R-04 Approval in one step, against exactly the submitted content
-- **Decision (Proposal, ADR-F022-04)**: on submit the backend stores `submittedFingerprint` = SHA-256 of the canonical
-  JSON `{wording, title, type, issue}` of the version, and a `submissionNumber` that counts the version's submissions.
-  Approve carries the `submissionNumber` the approver saw. The backend re-computes the fingerprint from the stored row
-  read as the approver; any difference or an older `submissionNumber` is refused (409 `content_changed` or
-  `stale_submission`), logged, and nothing changes. The approval is one `applyChangeSet`: update the version (status
-  `approved`, `locked`, `approvedBy`, `approvedOn`, audience cleared) with `If-Match`, and update the position
-  (`currentApprovedVersion`, `status` `approved`, the approved title, type and issue, `nextReviewDate`, audience
-  cleared) with `If-Match`. All or nothing (F-014 ADR-F014-02 pattern, reused).
-- **Rationale**: FR-016, FR-017, Story 3 sc. 15, sc. 10, IT-121.
-- **Alternatives**: two separate writes (half an approval possible); comparing only `modifiedOn` (misses a change that
-  restores the same time).
+- **Decision (Proposal, ADR-F022-04)**: on submit the **store** records `submittedFingerprint` = SHA-256 of the
+  canonical JSON `{wording, title, type, issue}` of the version, and a `submissionNumber` that counts the version's
+  submissions. Approve carries the `submissionNumber` the approver saw. Approval is the store action
+  `srih_ChangePositionState` (`approve`): it checks the named approver, own draft, status, number and fingerprint
+  (409 `content_changed` or `stale_submission`, logged, nothing changes), then writes version, position and log entry in
+  one transaction. Every other state change is the same action.
+- **Rationale**: FR-016, FR-017, FR-020, Story 3 sc. 15, sc. 10, IT-121; the store must be able to refuse a direct call.
+- **Alternatives**: a change set of two plain writes (the store cannot hold the whole rule); two separate writes (half
+  an approval possible); comparing only `modifiedOn`.
 
 ### R-05 Version numbers without gaps
 - **Decision (Proposal)**: a version is created with `versionNumber` = (approved versions of the position) + 1. With
@@ -93,18 +93,21 @@ left; each row below closes one unknown.
 - **Alternatives**: a counter on the position (changes the position row when a draft is made; R-02).
 
 ### R-06 Locked and in-review content cannot change by any route
-- **Decision (Proposal, ADR-F022-04)**: mock rule **RS-21** refuses any update of a version whose status is `approved`
-  or `in-review`, except the backend's transitions (approve, return, owner's return) which change only status and
-  decision fields, never `body`, `proposed*`, `authors` or the submission record; a version with `locked: true` refuses
-  every update. The backend refuses first (FR-020). Every role and each listed service identity is tried in the tamper
-  test (NFR-003). In Dataverse the same rule is the synchronous plug-in of R-03 **[Confirm]**.
+- **Decision (Proposal, ADR-F022-04)**: mock rule **RS-21** accepts only the writes listed in `data-model.md` §2.1 and
+  §2.2 and refuses everything else: no plain write changes a status, an `in-review`, `approved` or `discarded` version,
+  an approved fact of a position or a store-set column. The one exception is the scope and sensitivity cascade of
+  F-006's scope change (FR-020). The backend refuses first. Every role and each listed service identity is tried in the
+  tamper test, through the doors and through the connector directly (NFR-003). In Dataverse the same rules are the
+  synchronous plug-in of R-03 **[Confirm]**.
 - **Rationale**: NFR-SEC-D06 tamper test by each role; FR-020.
 
 ### R-07 Changes to F-006 rights
 - **Decision (Proposal, ADR-F022-05; CR-F022-01)**: (a) `RecordFacts` gains `authors`, `audience`, `namedApprover`,
-  `positionStatus`; the own-draft refusal bars every author. (b) The approver's `edit` on `in-review` is removed;
-  `approve` on `position-version` holds only for the named approver who is not an author. Return uses action `approve`
-  (a decision); submit, edit, discard and retire use `edit`. (c) The relationship owner's `create` excludes
+  `positionStatus`; the owner, named approver and position status of a version come from its parent position; the
+  own-draft refusal bars every author from `approve`. (b) The approver's `edit` on `in-review` is removed; `approve`
+  holds only for the named approver; returning is `decideReturn`, the same right without the own-draft step (an author
+  who is the named approver may return), with no new `Action` value (plan gate feedback 2); submit, edit, discard and
+  retire use `edit`. (c) The relationship owner's `create` excludes
   `srih_position` and `srih_positionversion`. (d) A `draft_audience` step after `canSee`. (e) An `open_version_hidden`
   refusal for changes by a user outside the audience.
 - **Rationale**: FR-016, FR-033 and spec "Changes to earlier features" items 1 to 4 say the plan must raise them.
@@ -117,11 +120,13 @@ left; each row below closes one unknown.
 - **Rationale**: FR-013, FR-015, FR-016, FR-038; P3 reuse.
 
 ### R-09 Approval events for audit and F-032
-- **Decision (Proposal)**: no new table. Each transition writes (1) the decision fields on the version row (`submitted*`,
-  `approved*`, `returned*`, `discarded*`) and on the position (`retired*`), and (2) one access-log entry through F-006's
-  existing create-only writer (`withChangeLogged`) with a new detail key `positionEvent` (`submitted`, `approved`,
-  `returned`, `returned_to_draft`, `discarded`, `retired`, `approver_changed`) and no wording. F-032 reads these entries
-  for its notifications (FS-NOT-02, 03); how it reads them is F-032's design.
+- **Decision (Proposal)**: no approval-event table. Each transition writes (1) the decision fields on the version row
+  (`submitted*`, `approved*`, `returned*`, `discarded*`) and on the position (`retired*`), and (2) one access-log entry,
+  written inside the store action from the request id and detail the backend passes, with a new detail key
+  `positionEvent` that the store sets, existing `action` and `outcome` values only (`data-model.md` §1.7;
+  CR-F022-01 J) and no wording. F-032 reads these entries for its notifications (FS-NOT-02,
+  03); how it reads them is F-032's design. A **return reason** is also kept in `srih_positionreturn` (ADR-F022-06),
+  because the log holds no free text and the version's field is cleared at the next submit (FR-038).
 - **Alternatives**: a new `srih_approvalevent` table (schema change with no requirement it alone meets; P3).
 
 ### R-10 Search
@@ -129,7 +134,9 @@ left; each row below closes one unknown.
   stored (approved) title, the current approved version's `body`, and, for the audience, the open version's proposed
   title and `body` (FR-011). The records mock's search over `srih_positionversions.srih_body` is limited by RS-20 and by
   a new search rule: only current approved or audience-visible open versions are searched (earlier approved and
-  discarded wording is not; P-05). Keyword only; meaning search is F-028's (NFR-DAT-10).
+  discarded wording is not; P-05), and `proposedTitle` is searched on an audience-visible open version. A
+  never-approved position with an open version is matched by that version's values, not its stored title. Keyword only;
+  meaning search is F-028's (NFR-DAT-10).
 
 ### R-11 Role filter
 - **Decision (Proposal)**: the issue list and library filter `stakeholderRole` and `clientRole` (role ids; FS-DM-05
@@ -138,16 +145,18 @@ left; each row below closes one unknown.
   helper F-015 may reuse.
 
 ### R-12 Body limit for wording
-- **Decision (Proposal; CR-F022-01 part F)**: the two version content routes accept bodies up to 24,000 characters
-  (wording ≤ 20,000 plus fields); every other route keeps 4,000. The limit is checked before the token step as today.
+- **Decision (Proposal; CR-F022-01 part F)**: five routes accept bodies up to 24,000 characters: the three that carry
+  wording (≤ 20,000 plus fields) and `createIssue` and `updateIssue` (state of play and description up to 4,000 each,
+  and up to 100 links). Every other route keeps 4,000. The limit is checked before the token step as today.
 
 ### R-13 State of play on record pages (FR-006)
 - **Decision (Proposal; CR-F022-05)**: F-014's linked issue rows gain `issueType` and `stateOfPlay` (read as the user;
-  `stateOfPlay` is `sensitive` and masked like any field F-006 masks). F-014's contract `LinkedRecord` gains the two
+  `stateOfPlay` is `sensitive`; it is not masked, because `access.hiddenFields` does not name it, and it is shown only
+  where the user may open the issue). F-014's contract `LinkedRecord` gains the two
   optional properties (issues only). No new door.
 
 ### R-14 Ask pane source rule (FR-035)
-- **Decision (Proposal; CR-F022-04)**: F-028's source check gains **SCK-07**: a position, or a version of one, is a
+- **Decision (Proposal; CR-F022-04)**: F-028's source check gains **SCK-08** (SCK-07 is taken): a position, or a version of one, is a
   source only if the position's status is `approved` (not `never-approved`, not `retired`) and, for a version, it is
   the current approved version. The assistant mock's seed rules follow. `services/bff/src/positions/wording-to-use.ts`
   is the one function later features (F-030) call for "the wording to use".
@@ -179,11 +188,33 @@ confirms at G3 (DEC-F022-01).
    position's scope or sensitivity (FR-033), except an author who can see the version and holds the update right.
    The approved wording stays in use with its classification. The plan builds exactly that and states it in the UI
    message list (no extra right is added).
-2. **Story 3 sc. 18**: with an open version, a change of title, type or issue goes into the open **Draft** (owner or
-   author only) and is refused while the version is In review; only scope and sensitivity may change on the position
-   while a version is open, and only by a user who can see it.
+2. **Story 3 sc. 18**: with an open version, a change of **title, type or issue** goes into the open **Draft** (owner or
+   author only), not onto the position, and is refused while the version is In review (`version_locked`). The other
+   position changes stay as FR-033 gives them (review date, links, scope, sensitivity by a user who can see the open
+   version; the approver by the owner while no version is In review; the owner by nobody while a version is open).
 3. **"Every version Discarded"**: a never-approved position whose **every** version is Discarded shows Discarded; its
-   owner and the authors of **any** of its versions still find it (its audience keeps them).
+   owner and the authors of **any** of its versions still find it. While a restarted draft is open, only that draft's
+   people do (FR-019; R-20).
+
+### R-19 An interaction belongs to an issue, and raising an issue from a large meeting
+- **Decision (Proposal, ADR-F022-06)**: a relation table `srih_issueinteraction` with the stricter level and shared scope
+  of its two ends. `createIssue` writes the links in **several change sets** (the store takes 2 to 10 writes each; one
+  left-over write is a single create): the first holds the issue, the interaction relation, any position writes and as
+  many people as fit; later ones hold people only. Everything is checked before the first write. If a later set fails,
+  the issue exists, later sets are not sent, and the 201 reply lists `notLinked` (`not_saved`, or `not_confirmed` after
+  a timeout). Linking the same person and role again changes nothing, so a retry is safe.
+- **Limit**: the retry is `linkToIssue`, which needs `edit` on the issue. A Relationship Owner can create an issue but
+  not update it (spec OI-F022-01 note), so they are told to ask someone who can (DEC-F022-11). No right is added.
+- **Alternative**: raise the change-set limit (changes F-014's connector bound and still has a ceiling).
+
+### R-20 A new draft after every version was discarded
+- **Decision (product owner, plan gate feedback 2; DEC-F022-13)**: the restarted draft is **blank** and numbered 1
+  (R-05: approved versions + 1). Nothing of a discarded version is copied, because FR-019 says it is seen by no one.
+  This replaces the copy that plan gate feedback 1 (B6) described.
+- **Design (Proposal)**: with nothing to copy, no store action is needed. It is the same plain version create as on an
+  approved position, allowed to the owner only (RS-21); the owner types title, type and wording; `authors` is [owner].
+- **Alternative**: save a row with empty wording (a second state that submit, views and the schema would all need to
+  handle, for no requirement).
 
 ## Sources used
 
@@ -195,4 +226,5 @@ confirms at G3 (DEC-F022-01).
 | `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |
 | `governance/standards/technology-radar.yaml` | 2.7.0 | `9f509be5d13a` |
 | `package.json` (observed) | merged | `98ef4c10c8d3` |
+| `specs/022-issues-positions-and-message/review/plan-feedback-1.md` | pass 1 | see G3 pack |
 | Code paths in the table above | observed 2026-12-08 | not hashed (read only) |

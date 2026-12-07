@@ -11,10 +11,15 @@ F-006 already uses a store action bound to a record and called as the user for s
 
 ## Decision
 Two bound actions on `srih_position`, called as the user through a new `PositionStorePort`:
-`srih_PositionOpenVersionState` returns `{open, visibleToCaller, openStatus?}` and no content; `srih_DiscardOpenDraft`
-discards the open **Draft** for an S&E Lead holding the position's scope and clearance and refuses an In review one.
-The store also refuses any change to the position by a caller outside the open version's audience (RS-23), so the
-backend's check is not the only one.
+`srih_PositionOpenVersionState` returns `{open, visibleToCaller, openStatus?, canDiscardUnseen}` and no content.
+It checks the caller's right to change the position **before** it looks at any version. `canDiscardUnseen` is true only
+for an S&E Lead with the scope and clearance when the hidden version can be discarded; the lead learns that and never
+the status. `srih_DiscardOpenDraft` discards the open **Draft** for such a lead and refuses an In review one. Both log
+every call (`data-model.md` §1.7: the state check as action `read` with no `positionEvent`). The backend asks only for
+a position write by a caller who sees no open version, never on a page read. The store also refuses any change
+to the position by a caller outside the open version's audience (RS-23), so the backend's check is not the only one.
+These rules follow DEC-F016-CR09's conditions as plan gate feedback 1 quotes them: narrowest rule, every call logged,
+security lead review of the real-store rule, sandbox test before live.
 
 ## Options
 1. **Bound actions as the user (chosen)**: the reuse of F-006's pattern; no new identity; no text leaves the store.

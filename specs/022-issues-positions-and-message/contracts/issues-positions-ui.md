@@ -16,7 +16,10 @@ plus a word (`data-model.md` §7). The word "scope" never appears. Dates "27 Nov
 - Header: title, type chip, status, owner, sensitivity badge (no priority, no review date; A-05).
 - Sections: State of play; Description; People (name, role, organisation); Interactions; Positions (title, type, and
   the current approved wording with the approved mark, or "No approved version yet").
+- A position linked only in a draft the viewer may see says "Proposed, not approved".
 - Actions from `allowedActions`: Edit, Close / Reopen, Link, New position.
+- After creating an issue from a meeting, people in `notLinked` are listed with the message in UI-05 and a **Try
+  again** button (only when the user may update the issue).
 
 ## UI-03 Message library (`/positions`; navigation item `positions` `built: true`)
 - Cards: title, type, issue (or nothing), status (icon + word), marker for the audience only ("Draft v4 in progress",
@@ -30,8 +33,13 @@ plus a word (`data-model.md` §7). The word "scope" never appears. Dates "27 Nov
 - Open version section (audience only): labelled "Draft — not approved" or "In review — not approved", never the lock;
   authors; for the owner and authors, the return comment ("Returned by … : …" or "Returned by the owner: …").
 - Retired: "Retired" in words; history only; no current wording.
+- Discarded (never approved, owner): **New version** opens an empty editor; title, type and wording must be filled in.
+  Nothing from the discarded draft is shown or filled in (DEC-F022-13).
 - Buttons only from `allowedActions`: New version, Edit draft, Submit, Approve, Return, Return to draft, Discard,
-  Discard change in progress, Name approver, Change owner, Change review date, Link person, Retire.
+  Name approver, Change owner, Change review date, Link person, Retire.
+- **Discard change in progress** is not a page button: it appears only inside the blocked message when the reply says
+  `discardPossible`, with "This change in progress can be set aside."
+- After a return that ends the approver's sight of the position, the screen goes to the library with the UI-05 message.
 - Approve sends the `submissionNumber` shown on the page.
 
 ## UI-05 Messages (FR-025, FR-033; one list in `apps/web/src/features/message-library/library-messages.ts`)
@@ -39,6 +47,11 @@ plus a word (`data-model.md` §7). The word "scope" never appears. Dates "27 Nov
 | Case | Message |
 |---|---|
 | `change_in_progress` | "This position has a change in progress. Ask the position owner." (nothing else) |
+| `change_in_progress` with `discardPossible` | the message above, then "This change in progress can be set aside." |
+| `new_version_needed` | "Start a new version of this position and choose the issue there." |
+| some people not linked, user may update | "The issue was saved, but these people were not linked. Try again." |
+| some people not linked, user may not update | "The issue was saved, but these people were not linked. Ask someone who can change this issue to link them." |
+| returned, no longer visible | "You returned this version. You can no longer see this position." |
 | `own_draft` | "You helped write this version, so you can't approve it. Ask the position owner to name another approver." |
 | `not_named_approver` | "Only the approver named on this position can approve or return it." |
 | `approver_not_eligible` | "The named approver can't approve this position. Name another approver, then submit again." |
@@ -59,7 +72,7 @@ plus a word (`data-model.md` §7). The word "scope" never appears. Dates "27 Nov
 
 ## UI-06 Record pages (F-014, CR-F022-05)
 - The Issues list on a person's and an organisation's page shows, for each issue: title, type chip, status and the
-  state of play (masked word if F-006 masks it).
+  state of play (F-006's masked word only if the setting ever names the field; it does not today).
 
 ## Test ids
 `issue-list`, `issue-card`, `issue-page`, `library`, `position-card`, `position-page`, `approved-mark`,

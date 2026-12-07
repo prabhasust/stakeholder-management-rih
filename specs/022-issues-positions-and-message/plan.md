@@ -21,11 +21,13 @@ is a named decision `DEC-F022-nn` with an owner and a gate; none is marked satis
    `position-version-doors.ts`, `services/bff/src/positions/`): library list, search and filters; position page with
    the current approved wording, history and, for its audience only, the open version.
 3. **Basic approval by one named approver** (FS 6.7): draft → in review → approved or returned; every author barred;
-   approval as one change set against a submission fingerprint (ADR-F022-04); retirement; review dates.
-4. **Draft privacy on every route**: an audience per open version and never-approved position, enforced by the store
-   as the user (RS-20) and re-checked by F-006 (ADR-F022-02); draft work never touches the public position row
-   (ADR-F022-01); blind actions as store actions called as the user (ADR-F022-03); SCK-07 for the Ask pane.
-5. **Narrowed rights** in F-006 (ADR-F022-05; CR-F022-01) and the matching records-mock rules (CR-F022-03).
+   approval and every other state change as one store action, checked against a submission fingerprint (ADR-F022-04);
+   retirement; review dates.
+4. **Draft privacy on every route**: an audience per open version and never-approved position, set and enforced by the
+   store as the user (RS-20) and re-checked by F-006 (ADR-F022-02); draft work never touches the public position row
+   (ADR-F022-01); blind actions as store actions called as the user (ADR-F022-03); SCK-08 for the Ask pane.
+5. **Narrowed rights** in F-006 (ADR-F022-05; CR-F022-01), store rules that refuse every other write (CR-F022-03), and
+   **two new tables**: the issue–interaction relation and the return reason record (ADR-F022-06; CR-F022-11).
 6. **Generator extension**: every FR-030 case, the storyline A pricing position (v1–v3 approved, v4 in review), an
    answer key written before the items, a new pack version, and showcase step 7 through the scenario engine.
 
@@ -41,14 +43,46 @@ confirm at G3 (**DEC-F022-01**):
 1. **Q8 effects**: while a version is In review and neither the approver nor the owner can act, the position's scope
    and sensitivity can be changed only by an author who can see the version and holds the update right; with no such
    author, the classification stays as it is and the approved wording stays in use. No extra right is added.
-2. **Story 3 sc. 18**: with an open version, a title, type or issue change goes into the open Draft (owner or author
-   only) and is refused while In review (`version_in_review`); only scope and sensitivity may change on the position,
-   and only by a user who can see the open version.
+2. **Story 3 sc. 18**: with an open version, a change of title, type or issue goes into the open Draft (owner or author
+   only), not onto the position, and is refused while In review (`version_locked`). The other position changes stay as
+   FR-033 gives them.
 3. **"Every version Discarded"**: a never-approved position whose every version is Discarded shows Discarded; its owner
    and the authors of any of its versions still find it.
 
+Items 1 and 3 were accepted at the plan gate (feedback 1); item 2 is worded as that feedback directs. Item 1 also
+follows F-006's scope-change door, which only an S&E Lead may use, so the author in item 1 must be one.
+
 The changes to earlier features listed in the spec (items 1 to 7) are raised as ADR-F022-05 and CR-F022-01 to
 CR-F022-04.
+
+## Plan gate feedback 1 (`review/plan-feedback-1.md`)
+
+| Item | Where it is designed |
+|---|---|
+| B1 interaction–issue relation | ADR-F022-06; CR-F022-11; `data-model.md` §1.5; RS-25; T-REL-01 |
+| B2 version rights from the parent | ADR-F022-05; CR-F022-01 H; `data-model.md` §5; T-ENG-01 |
+| B3 contract YAML | contract `components.responses.Refused` fixed; four cut-off inline descriptions also quoted. **Parse still not run** (DEC-F022-06) |
+| B4 store rules protect approval | ADR-F022-04; `data-model.md` §2.1, §2.2; RS-21, RS-22; T-TAMPER-01 |
+| B5 author-approver may return | `decideReturn` (CR-F022-01 B); T-APR-06 |
+| B6 new draft after discard | `data-model.md` §2.1, §5; research R-20 (starting content replaced by feedback 2: blank) |
+| B7 linking a position | `data-model.md` §5.1; contract `linkToIssue`; T-ISS-09 |
+| B8 blind discard offer | `discardPossible`; ADR-F022-03; T-DRF-07 |
+| B9 large meeting | research R-19; contract `createIssue`; T-ISS-06, T-ISS-08 |
+| B10 DEC-F022-01 item 2 | "G2 carry-ins" above; research R-18 |
+| Worth fixing | `SCK-08`; masking text (`data-model.md` §4); return records (§1.6); RS-20 links and feed; RS-21 cascade exception; card values and paging (`data-model.md` §3; **Reviewer note** there); `proposedTitle` search; return receipt; `returnedBy/On`; reason codes and order of checks (§5); `access-logging-steps.ts` (CR-F022-01 I); refusal outside simulated mode; T-CON-03 |
+
+## Plan gate feedback 2 (`review/plan-feedback-2.md`)
+
+| Item | Where it is designed |
+|---|---|
+| B11 `return` stays internal | `data-model.md` §1.7; CR-F022-01 B; ADR-F022-05; `Action`, `areas.ts` and the my-access reply unchanged |
+| B11 `positionEvent` key in the three closed lists | CR-F022-01 J; Project Structure |
+| B11 one table of store calls and log entries | `data-model.md` §1.7 (existing `action` values only); T-AUDIT-01 |
+| B11 state check | writes action `read`, no `positionEvent` (**Reviewer note** in `data-model.md` §1.7: the log has no `view`) |
+| Worth fixing: condition outside simulated mode | RS-20 to RS-24 and RS-26 (`record-store-delta.md` §4; CR-F022-03); RS-25 as before |
+| DEC-F022-13: restarted draft is blank | `data-model.md` §2.1, §4; research R-20; T-DRF-08. The `restart-draft` store change and its event are removed |
+| Contract parse | **Run, passed** (DEC-F022-06): the first run failed on the YAML reader's alias limit; fixed in the contract; then 25 operations and 77 references resolve |
+| E09 before G3 | The coordinator arranges it; not run |
 
 ## Technical Context
 
@@ -58,9 +92,9 @@ CR-F022-04.
 1.65.1, ESLint 9.39.1, tsx 4.20.6, `yaml`, `ajv`. SHA-256 for the fingerprint from Node's built-in `node:crypto`.
 **F-022 adds no package**; `package.json` and `package-lock.json` are unchanged.
 
-**Storage**: none new. Existing Dataverse tables `srih_issue`, `srih_position`, `srih_positionversion`, `srih_link`
-(F-005), with new fields and enums (CR-F022-02); the existing setting `review.months.position` = 3; the existing
-access log.
+**Storage**: no new store. Existing Dataverse tables `srih_issue`, `srih_position`, `srih_positionversion`,
+`srih_link` (F-005), with new fields and enums (CR-F022-02); **two new tables** `srih_issueinteraction` and
+`srih_positionreturn` (CR-F022-11); the existing setting `review.months.position` = 3; the existing access log.
 
 **Testing**: Vitest unit, contract, integration, security and system (through `startSystem()`); Playwright through the
 started web app; axe; the ring-fencing pack and probe; mock parity. Detail: `test-strategy.md`.
@@ -77,8 +111,8 @@ feature (WVR-PERF-01, owner rule of 7 Dec 2026).
 **Constraints**: synthetic data only; no direct call; every read and write as the signed-in user; no service identity
 writes a business record; draft work leaves the position row untouched; simulated mode only.
 
-**Scale/Scope**: 25 new BFF operations; 4 screens and one changed section; 5 new mock rules; 10 CRs; FR-030's 10 case
-groups in the Local pack; 43 seeded hub users (**Observed**).
+**Scale/Scope**: 25 new BFF operations; 4 screens and one changed section; 3 store actions; 7 new mock rules; 2 new
+tables; 11 CRs; FR-030's 10 case groups in the Local pack; 43 seeded hub users (**Observed**).
 
 **Commands** (all existing, **Observed** in `package.json`; F-022 adds none):
 
@@ -107,23 +141,23 @@ catalogue control" is stated where the catalogue has none.
 | Principle | Control(s) | How the plan meets it | Evidence | Status |
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Every FR, NFR and SC maps to a design element and a named test | "Requirement-to-design map"; `test-strategy.md` | PASS at G3; GTE-SPEC-02 at G4 |
-| P2 Readable by the pair | GTE-READ-01 | Small modules by concern (`lifecycle`, `viewer-status`, `audience`, `fingerprint`, `approver-eligibility`); one message list; glossary names (issue, position, version, state of play, named approver) | Project Structure; `data-model.md` | PASS at plan; confirmed at G5 (E06) |
-| P3 Simplest approved solution (reuse rule) | No catalogue control | **Reused**: F-006 decide/read/change steps, problem format, access log, scope-change door and bound-action pattern; F-013 record-door conventions, `startSystem()`, cursor and page size; F-014 `If-Match`, change sets, `once` idempotency, `groupsOfNamedUser`, `HubUserRef`, linked records; F-050 components; F-043 `user.action`; F-048 generator, cast, reconcile; F-014 answer-key envelope; the review-period setting. **Defined for the first time**: issue and position enums, version fields, RS-20 to RS-24, `PositionStorePort`, problem type `refused` and its reasons, `positionEvent` values, SCK-07, SAF-F022-01, `isOpenIssue`, `wording-to-use.ts`, `roles-of-links.ts`. **Changed through CRs**: CR-F022-01 to -10 | "Simplicity check"; `architecture/change-requests.md` | PASS (reviewed by E06 at G5) |
+| P2 Readable by the pair | GTE-READ-01 | Small modules by concern (`lifecycle`, `viewer-status`, `approver-eligibility`; the store rules in one `position-actions.ts`); one message list; glossary names (issue, position, version, state of play, named approver) | Project Structure; `data-model.md` | PASS at plan; confirmed at G5 (E06) |
+| P3 Simplest approved solution (reuse rule) | No catalogue control | **Reused**: F-006 decide/read/change steps, problem format, access log, scope-change door and bound-action pattern; F-013 record-door conventions, `startSystem()`, cursor and page size; F-014 `If-Match`, change sets, `once` idempotency, `groupsOfNamedUser`, `HubUserRef`, linked records; F-050 components; F-043 `user.action`; F-048 generator, cast, reconcile; F-014 answer-key envelope; the review-period setting. **Defined for the first time**: issue and position enums, version fields, two tables, RS-20 to RS-26, `PositionStorePort`, problem type `refused` and its reasons, the access-log key `positionEvent` and its values, `decideReturn`, SCK-08, SAF-F022-01, `isOpenIssue`, `wording-to-use.ts`, `roles-of-links.ts`. **Changed through CRs**: CR-F022-01 to -11 | "Simplicity check"; `architecture/change-requests.md` | PASS (reviewed by E06 at G5) |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Web app → BFF → CON-08 only; no direct call; vendor names only in `connectors/record-store/` | "Integration decisions"; architecture §15 | PASS |
-| P5 Contracts before implementation | GTE-ARCH-03 | `contracts/issues-positions-bff.openapi.yaml` (25 operations), `record-store-delta.md`, `message-library-answer-key.schema.json`, `issues-positions-ui.md` written before code | `contracts/` | **NOT RUN (lint and parse)**: Spectral is not installed and the parse command needed a permission not granted in this session; read by eye. **Not** marked passed (DEC-F022-06) |
-| P6 Identity and security by default | GTE-SEC-03 (G3); GTE-SEC-01, -02, -04 (G5) | Every read and write as the signed-in user, including the two bound actions; **service identity use listed**: none new; F-006's existing create-only access-log writer records the events. No secret in browser code; no Graph scope | `threat-model.md` | GTE-SEC-03: evidence ready for the security lead (decides) |
+| P5 Contracts before implementation | GTE-ARCH-03 | `contracts/issues-positions-bff.openapi.yaml` (25 operations), `record-store-delta.md`, `message-library-answer-key.schema.json`, `issues-positions-ui.md` written before code | `contracts/` | **NOT RUN (lint and parse)**: Spectral and `pytest` are not installed and the parse command needed a permission not granted in this session; read through by eye. **Not** marked passed (DEC-F022-06) |
+| P6 Identity and security by default | GTE-SEC-03 (G3); GTE-SEC-01, -02, -04 (G5) | Every read and write as the signed-in user, including the three store actions; **service identity use listed**: none new; F-006's create-only access-log writer records changes made by plain writes, and the store actions write their own entry (as F-006's scope change does). No secret in browser code; no Graph scope | `threat-model.md` | GTE-SEC-03: evidence ready for the security lead (decides) |
 | P7 One access rule on every surface | GTE-RF-01 | RS-20 in the store + F-006 `draft_audience` on every route; every new surface in the ring-fencing pack and probe (CR-F022-09); fail closed (an unreadable audience or status = not shown); kept replies only after a fresh decision | `ring-fencing-residency.md`; T-FENCE-01, T-DRF-01 to -08 | **Condition**: simulated early warning only (P18); real evidence in sandbox after DEC-F022-05 |
-| P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | No opinion field; D12 drafted with three questions; FR-018 and SCK-07 keep the assistant to current approved wording; a person approves every version | `privacy-assessment.md`; T-ASK-01 | **Condition**: compliance owner decides PA-1 to PA-3 (REG-003, REG-004); E09 review of the WVR-002 content and FR-018 against F-028 FR-013 before G3 (spec governance flag) |
+| P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | No opinion field; D12 drafted with four questions; FR-018 and SCK-08 keep the assistant to current approved wording; a person approves every version | `privacy-assessment.md`; T-ASK-01 | **Condition**: compliance owner decides PA-1 to PA-4 (REG-003, REG-004); E09 review of the WVR-002 content and FR-018 against F-028 FR-013 before G3 (spec governance flag) |
 | P9 Data stays in Australia | GTE-RES-01 | No new component outside Australia; build-time writer under WVR-002 | "Processing location" | PASS. **Observed** 2026-12-08: `check_residency.py` "RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)"; SYS-006 is recorded, and none of the 12 is used by F-022 |
 | P10 Test first, synthetic, served when started | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Every test fails first; data only from the generator; T-START-01 reaches all 25 operations through `startSystem()`; `served-contracts.ts` (CR-F022-10); probe runs every record door | `test-strategy.md` | PASS at plan; GTE-TEST-01 parity job `not_built` |
-| P11 Resilience and clear failure | No catalogue control | Approval all or nothing; `outcome_unknown` after a sent change set; fixed messages per failure | "Performance and reliability"; T-CON-02 | PASS |
+| P11 Resilience and clear failure | No catalogue control | Approval all or nothing; `outcome_unknown` after a sent action; a partly linked issue lists what is missing; fixed messages per failure | "Performance and reliability"; T-CON-02 | PASS |
 | P12 Performance within budget | GTE-PERF-01 | Quick checks only (WVR-PERF-01) | `nfr-verification-plan.md` | **Condition**: load runs at the end-to-end pass before F-036; WVR-PERF-01 record pending |
 | P13 Accessibility | GTE-A11Y-01 | axe at three widths, keyboard walk-through, icon + word for every status | T-A11Y-01, T-KBD-01 | PASS at plan; catalogue control `not_built` |
 | P14 Cost is a design input | GTE-COST-01 | No new licence, service or AI usage; zeros stated with reasons | `cost-model.md` | PASS (cost owner reviews, E14) |
 | P15 Approved technology only | GTE-ARCH-04 | No new dependency | `package.json` unchanged | PASS |
 | P16 Client-neutral core | GTE-ARCH-02 | Review period is a setting; types and statuses are product values | `data-model.md` | PASS |
-| P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` §15 (context, containers, boundaries, flows, six sequences with failure paths, locations, rollback) | architecture §15 | PASS |
-| P18 Connector and mock for every backend | GTE-INT-01, -02, -03, -06 | CON-08 and the records mock change together (parity test T-CON-03); new operations refused outside simulated mode until DEC-F022-05 | `contracts/record-store-delta.md` | PASS for simulated scope |
+| P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` §15 (context, containers, boundaries, flows, eight sequences with failure paths, locations, rollback) | architecture §15 | PASS |
+| P18 Connector and mock for every backend | GTE-INT-01, -02, -03, -06 | CON-08 and the records mock change together (parity test T-CON-03); positions, versions, return reasons and the actions refused outside simulated mode until RS-20 to RS-24 and RS-26 exist in the real store, issue–interaction rows until RS-25 does (T-CON-04) | `contracts/record-store-delta.md` | PASS for simulated scope |
 | P19 Nothing leaves on its own | GTE-INT-04 | Nothing is sent; events only recorded for F-032 | — | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | Records only in Dataverse; no backend copy or cache | `data-model.md` | PASS |
 
@@ -141,7 +175,7 @@ lists (`register/register-facts.ts`, `linked-records.ts`, `LinkedRecordsSection.
 `stateOfPlay`). **Needed and missing**: none.
 
 **F-005 Record store**: tables and CON-08. **Changed**: CR-F022-02, CR-F022-03. **Missing**: the real-store mechanism
-for RS-20 to RS-24 and the bound actions (DEC-F022-05).
+for RS-20 to RS-26 and the store actions (DEC-F022-05).
 
 **F-006 Access model**: decide, read and change steps, problem format, access log, scope-change door, ring-fencing
 pack. **Changed**: CR-F022-01, CR-F022-09. **Missing**: nothing beyond the CR.
@@ -151,7 +185,7 @@ pack. **Changed**: CR-F022-01, CR-F022-09. **Missing**: nothing beyond the CR.
 **F-010 / F-013**: shell, navigation catalogue, feature pages, record framework, `startSystem()`,
 `served-contracts.ts`. **Changed**: CR-F022-06, CR-F022-10.
 
-**F-019 / F-028 Assistant**: source check. **Changed**: CR-F022-04 (SCK-07).
+**F-019 / F-028 Assistant**: source check. **Changed**: CR-F022-04 (SCK-08).
 
 **F-043 Scenario engine**: `user.action`. **Changed**: CR-F022-07.
 
@@ -161,7 +195,7 @@ next free minor at rebase (DEC-F022-02).
 **F-050 Design system**: `SensitivityBadge`, `StatusPill`, `Chip`, `MaskedValue`, tokens. No change.
 
 **Later features that consume F-022**: F-015 (role lens: `links/roles-of-links.ts`), F-016 ("raise issue" uses
-`prefillIssueFromInteraction` and `createIssue.fromInteraction`), F-026 (`isOpenIssue`), F-028 (SCK-07), F-030
+`prefillIssueFromInteraction` and `createIssue.fromInteraction`), F-026 (`isOpenIssue`), F-028 (SCK-08), F-030
 (`positions/wording-to-use.ts`), F-031 (`nextReviewDate`, `reviewOverdue`), F-032 (`positionEvent` access-log entries),
 F-035, F-045.
 
@@ -176,7 +210,7 @@ use" function), `services/bff/src/issues/issue-status.ts` (`isOpenIssue`), `serv
 ```text
 specs/022-issues-positions-and-message/
 ├── plan.md                    # this file
-├── research.md                # Phase 0 (R-01 to R-18)
+├── research.md                # Phase 0 (R-01 to R-20)
 ├── data-model.md              # Phase 1
 ├── quickstart.md              # Phase 1
 ├── contracts/
@@ -190,7 +224,8 @@ specs/022-issues-positions-and-message/
 │   ├── ADR-F022-03-blind-actions-as-bound-store-actions.md
 │   ├── ADR-F022-04-approval-as-one-change-set.md
 │   ├── ADR-F022-05-narrowed-approval-rights.md
-│   └── change-requests.md     # CR-F022-01 to CR-F022-10
+│   ├── ADR-F022-06-two-new-tables.md
+│   └── change-requests.md     # CR-F022-01 to CR-F022-11
 ├── threat-model.md            # D04
 ├── privacy-assessment.md      # D12
 ├── ring-fencing-residency.md  # D14
@@ -209,14 +244,17 @@ apps/web/src/features/register/LinkedRecordsSection.tsx              # CR-F022-0
 packages/navigation-catalogue/navigation-catalogue.ts                 # CR-F022-06
 services/bff/src/api/issue-doors.ts, position-doors.ts, position-version-doors.ts   # NEW doors
 services/bff/src/issues/ (issue-views.ts, issue-status.ts)            # NEW
-services/bff/src/positions/ (lifecycle.ts, viewer-status.ts, audience.ts, fingerprint.ts,
-                             approver-eligibility.ts, position-views.ts, wording-to-use.ts)   # NEW
+services/bff/src/positions/ (lifecycle.ts, viewer-status.ts, approver-eligibility.ts,
+                             position-views.ts, wording-to-use.ts)                            # NEW
 services/bff/src/links/roles-of-links.ts                              # NEW (shared)
 services/bff/src/server.ts (route table), api/access-request-validation.ts (body limit)       # CR-F022-01, -10
-services/bff/src/access/record-facts.ts; assistant/source-check.ts; register/*                # CR-F022-01, -04, -05
-packages/access-model/decide-action.ts, role-rights.ts, vocabulary.ts                         # CR-F022-01
+services/bff/src/access/record-facts.ts, access-logging-steps.ts; assistant/source-check.ts; register/*   # CR-F022-01, -04, -05
+packages/access-model/decide-action.ts, role-rights.ts, vocabulary.ts, kind-classes.ts        # CR-F022-01, -11
+packages/canonical-model/schemas/access-log-entry.schema.json                                  # CR-F022-01 J
+specs/006-access-model/contracts/access-bff.openapi.yaml, data-model.md                        # CR-F022-01 G, J (F-006's)
 packages/canonical-model/schemas/issue|position|position-version.schema.json                 # CR-F022-02
-connectors/record-store/port.ts, record-store-connector.ts, SPEC.md                           # CR-F022-03
+packages/canonical-model/schemas/issue-interaction|position-return.schema.json, table-rules.ts, types.ts   # CR-F022-11
+connectors/record-store/port.ts, record-store-connector.ts, mapping.ts, SPEC.md               # CR-F022-03, -11
 mocks/record-store/access-rules.ts, record-rules.ts, search.ts, scope-change.ts, position-actions.ts, description.ts
 mocks/scenario-engine/user-actions.ts, event-catalogue.ts                                     # CR-F022-07
 mocks/ring-fence-probe/door-registry.ts; tests/security/ring-fencing-surfaces.ts              # CR-F022-09
@@ -235,29 +273,29 @@ other change extends an existing module in place through a CR. Product code neve
 | Requirement | Plan section / component | Verification (D07) |
 |---|---|---|
 | FR-001 | `issue-doors.ts` createIssue/updateIssue; schema enums (CR-F022-02) | T-ISS-01 |
-| FR-002 | linkToIssue, createIssue links; 400 `link_target_not_found` and missing `role`; 409 `role_side_mismatch` | T-ISS-02 |
+| FR-002 | linkToIssue, createIssue links; `srih_issueinteraction`; position states (`data-model.md` §5.1); 400 `link_target_not_found` and missing `role`; 409 `role_side_mismatch` | T-ISS-02, T-ISS-09, T-REL-01 |
 | FR-003 | `issue-status.ts` `isOpenIssue`; status enum | T-ISS-05 |
 | FR-004 | getIssue `IssueView`; `IssuePage` | T-ISS-03, T-LIB-03 |
 | FR-005 | listIssues, searchIssues; `roles-of-links.ts` | T-ISS-04 |
 | FR-006 | CR-F022-05 linked issue rows | T-REC-01 |
 | FR-007 | F-006 reads; CR-F022-09 surfaces and probe | T-FENCE-01 |
-| FR-008 | prefillIssueFromInteraction; createIssue.fromInteraction | T-ISS-06 |
+| FR-008 | prefillIssueFromInteraction; createIssue.fromInteraction, several change sets, `notLinked` | T-ISS-06, T-ISS-08 |
 | FR-009 | no delete door; F-006 delete refused | T-ISS-07 |
-| FR-010 | createPosition (change set); CR-F022-01 C | T-LIB-01 |
+| FR-010 | createPosition (change set); CR-F022-01 C, H | T-LIB-01, T-ENG-01 |
 | FR-011 | listPositions, searchPositions, linkPersonToPosition; mock search limit | T-LIB-02, T-LIB-03 |
 | FR-012 | getPosition `PositionView`, `allowedActions`; `PositionPage` | T-LIB-03 |
 | FR-013 | namePositionApprover, listEligibleApprovers; `approver-eligibility.ts` | T-APR-02 |
 | FR-014 | `lifecycle.ts`, `viewer-status.ts`; RS-24 | T-LIB-04, T-DRF-08 |
-| FR-015 | submitPositionVersion; `fingerprint.ts` | T-APR-01 |
-| FR-016 | approve/return; CR-F022-01 A, B; ADR-F022-04, -05 | T-APR-03, T-APR-04, T-APR-07 |
-| FR-017 | approve change set; return | T-APR-05, T-APR-06 |
-| FR-018 | `wording-to-use.ts`; SCK-07 | T-WORD-01, T-ASK-01 |
+| FR-015 | submitPositionVersion; `srih_ChangePositionState` records the fingerprint | T-APR-01 |
+| FR-016 | approve/return; CR-F022-01 A, B; ADR-F022-04, -05; RS-22 | T-APR-03, T-APR-04, T-APR-06, T-APR-07 |
+| FR-017 | approve and return actions; return records | T-APR-05, T-APR-06, T-RET-01 |
+| FR-018 | `wording-to-use.ts`; SCK-08 | T-WORD-01, T-ASK-01 |
 | FR-019 | audience; RS-20; `draft_audience` | T-DRF-01, T-DRF-02, T-DRF-03 |
 | FR-020 | createPositionVersion, updatePositionVersion; RS-21 | T-APR-10, T-TAMPER-01 |
 | FR-021 | retirePosition | T-APR-11, T-LIB-05 |
 | FR-022 | approve sets review date; updatePosition | T-APR-05, T-REV-02 |
 | FR-023 | `reviewOverdue` (Canberra date); filter mine + overdue | T-REV-01 |
-| FR-024 | access log entries; `If-Match`; Idempotency-Key | T-AUDIT-01, T-APR-09 |
+| FR-024 | access log entries (`data-model.md` §1.7; CR-F022-01 I, J); `If-Match`; Idempotency-Key | T-AUDIT-01, T-APR-09 |
 | FR-025 | `library-messages.ts`; F-013 messages; icon + word | T-WORDS-01, T-CON-02 |
 | FR-026 | CON-08 contract and five fault tests; T-START-01; probe | T-CON-01, T-CON-02, T-START-01 |
 | FR-027 | CR-F022-07; scenario file | T-STEP7-01 |
@@ -268,10 +306,10 @@ other change extends an existing module in place through a CR. Product code neve
 | FR-032 | cast-only, SAF-F022-01, writing audit | T-PACK-03 |
 | FR-033 | `openVersionState`; RS-23; CR-F022-01 E | T-DRF-06 |
 | FR-034 | discardPositionVersion; discardOpenDraftUnseen; RS-22 | T-DRF-07, T-DRF-08 |
-| FR-035 | RS-20 on every read; SCK-07; ADR-F022-01 | T-DRF-04, T-DRF-05, T-ASK-01 |
+| FR-035 | RS-20 on every read; SCK-08; ADR-F022-01 | T-DRF-04, T-DRF-05, T-ASK-01 |
 | FR-036 | `SensitivityBadge` on every card and page | T-LIB-03 |
 | FR-037 | `logReturnedRows`; refusal logging | T-FENCE-02, T-AUDIT-01 |
-| FR-038 | returnPositionVersionToDraft | T-APR-08 |
+| FR-038 | returnPositionVersionToDraft; `srih_positionreturn` | T-APR-08, T-RET-01 |
 | NFR-001 | quick checks | T-SPEED-01 |
 | NFR-002 | screens | T-A11Y-01, T-KBD-01 |
 | NFR-003 | RS-21; F-006 | T-TAMPER-01 |
@@ -280,9 +318,9 @@ other change extends an existing module in place through a CR. Product code neve
 
 ## Architecture views
 
-Context and container views, trust boundaries B1 to B3, data flows and six sequences (submit and approve; return and
-the owner's return; blocked change and blind discard; draft privacy on an existing route; create a position; showcase
-step 7), each with its failure path: `docs/architecture/architecture.md`, section "15. F-022 issues, positions and
+Context and container views, trust boundaries B1 to B3, data flows and eight sequences (submit and approve; return and
+the owner's return; blocked change and blind discard; draft privacy on an existing route; create a position and start a
+new draft; showcase step 7; raise an issue from a meeting; link a position to an issue), each with its failure path: `docs/architecture/architecture.md`, section "15. F-022 issues, positions and
 message library" (added in this step).
 
 ## Integration decisions
@@ -293,10 +331,11 @@ message library" (added in this step).
 | Touchpoint | Target | Connector | Pattern | IA-01 row(s) that decided it | Mock exists? | Sandbox | Contract file | Sequence |
 |---|---|---|---|---|---|---|---|---|
 | Issues and links: list, search, read, create, update | SYS-006 | CON-08 | BFF + connector | "hub access rules applied to the result"; "Sensitive or higher, or ring-fenced"; "token audience other than the service" | Yes (records mock) | Evo-Sim, by a person | `issues-positions-bff.openapi.yaml`; F-005 store contract 1.4.0 (CR-F022-02) | §15 S4 |
-| Positions and versions: read, write, change sets | SYS-006 | CON-08 | BFF + connector | as above; "target throttles" | Yes (RS-20 to RS-24 added) | Evo-Sim, after DEC-F022-05 | as above; `record-store-delta.md` | §15 S1, S2, S5 |
-| Bound position actions | SYS-006 | CON-08 (`PositionStorePort`) | BFF + connector | as above | Yes (RS-22, new `position-actions.ts`) | after DEC-F022-05 | `record-store-delta.md` §2 | §15 S3 |
+| Positions and versions: read, write, change sets | SYS-006 | CON-08 | BFF + connector | as above; "target throttles" | Yes (RS-20 to RS-24 added) | Evo-Sim, after DEC-F022-05 | as above; `record-store-delta.md` | §15 S1, S2, S5, S8 |
+| Position store actions (3) | SYS-006 | CON-08 (`PositionStorePort`) | BFF + connector | as above | Yes (RS-22, new `position-actions.ts`) | after DEC-F022-05 | `record-store-delta.md` §2 | §15 S1, S2, S3 |
+| Issue–interaction rows; return reasons | SYS-006 | CON-08 | BFF + connector | as above | Yes (RS-25, RS-26) | after DEC-F022-05 | `record-store-delta.md` §1, §3 | §15 S7, S2 |
 | Access-log entries (events) | SYS-006 | CON-08 (F-006 writer) | BFF + connector (unchanged) | "application-only permission" (F-006's create-only identity) | Yes | Evo-Sim | F-006 | §15 S1 |
-| Ask source check | SYS-006 | CON-08 via F-019 | BFF + connector (unchanged path) | "hub access rules applied" | Yes | as F-019 | F-019 | §15 S4 |
+| Ask source check (SCK-08) | SYS-006 | CON-08 via F-019 | BFF + connector (unchanged path) | "hub access rules applied" | Yes | as F-019 | F-019 | §15 S4 |
 | Showcase step 7 | the hub itself | — (scenario engine calls the BFF) | simulated only | — (no external system) | n/a | none | F-043 | §15 S6 |
 
 ### Direct calls (NFR-INT-06)
@@ -326,17 +365,22 @@ None. The web app calls only the backend-for-frontend.
 `ring-fencing-residency.md`.
 
 - **Role and action**: F-006 decides every request against current settings; CR-F022-01 narrows the approver to the
-  named approver's approve and return, bars every author, and removes position create from the relationship owner.
+  named approver's approve and return, bars every author from approving (not from returning), and removes position
+  create from the relationship owner. A version's owner, named approver and status come from its parent position.
 - **Scope and sensitivity**: every record carries both from creation; versions follow their position; changes only
   through F-006's scope-change door, never through the approver right, never by a user outside an open version's
   audience.
 - **Draft audience**: owner + authors (+ named approver while In review), enforced by the store as the user (RS-20) and
-  by F-006's `draft_audience` step; fail closed (no audience read = not shown).
-- **Column security**: `stateOfPlay`, `description`, `body` and `returnComment` are `sensitive`; F-006 masks them as for
-  any field; the return comment goes only to the owner and authors.
+  by F-006's `draft_audience` step; fail closed (no audience read = not shown). A never-approved position follows its
+  open version; with every version discarded, the owner and the authors of any version (`data-model.md` §4).
+- **Column security**: F-006 masks only the fields named in `access.hiddenFields`: of F-022's fields, only
+  `issue.description`. `stateOfPlay`, `body` and `returnComment` are `sensitive` but **not masked**; record access
+  (scope, clearance, role) protects them, plus the draft audience for an open version, and the doors give the return
+  comment only to the owner and authors (`data-model.md` §4).
 - **Existence**: hidden records and never-approved positions outside the audience are 404 like missing ones; the
-  blocked-action reply is one fixed body.
-- **Kept replies**: Idempotency-Key replies only after a fresh decision (P7); no cache.
+  role right is checked before the open-version block; the blocked reply is one fixed body, plus `discardPossible` for
+  an S&E Lead who may discard.
+- **Kept replies**: Idempotency-Key replies only after a fresh check of sight and role right (P7); no cache.
 
 ## Threat model summary
 
@@ -344,14 +388,15 @@ Full model: `threat-model.md`. Top items:
 
 | Threat | Control | Test |
 |---|---|---|
-| Draft wording leaks through an existing route (search, feed, export, history, Ask) | RS-20 + `draft_audience` + SCK-07 | T-DRF-04, T-ASK-01 |
+| Draft wording leaks through an existing route (search, feed, export, history, Ask) | RS-20 + `draft_audience` + SCK-08 | T-DRF-04, T-ASK-01 |
+| A direct store call approves, rewrites approved facts or forges authors | RS-21, RS-22; store-set columns | T-TAMPER-01 |
 | Side channel: counts, markers, position change history reveal a draft | ADR-F022-01; 404 = missing; marker only for the audience | T-DRF-01, T-DRF-05 |
 | Approved or in-review content changed by any role or identity | RS-21; backend refusal; tamper test by each role | T-TAMPER-01 |
 | Approval of changed content or of an old submission | fingerprint + `submissionNumber` | T-APR-07 |
 | An author approves their own work; another approver decides | every author barred; named approver only | T-APR-03, T-APR-04 |
-| Half an approval | one change set with `If-Match` | T-APR-09, T-CON-02 |
+| Half an approval | one store action with `If-Match` | T-APR-09, T-CON-02 |
 | Blind discard leaks the draft or discards In review work | RS-22; fixed body | T-DRF-07 |
-| Real store does not enforce the mock's rules | refused outside simulated mode until DEC-F022-05; sandbox proof | R-22-01 (residual) |
+| Real store does not enforce the mock's rules | refused outside simulated mode until RS-20 to RS-24 and RS-26 (and RS-25 for its table) exist; security lead review; sandbox proof | T-CON-04; R-22-01 (residual) |
 
 ## Performance and reliability
 
@@ -359,7 +404,7 @@ Full model: `threat-model.md`. Top items:
 |---|---|---|
 | NFR-PERF-02: 3 s page loads (95%) | One list read per page (≤ 100 cards); linked lists by `whereIn` per table, as F-014 | T-SPEED-01 (quick check) |
 | NFR-PERF-03: 5 s search (95%) | Store keyword search; one page | T-SPEED-01 |
-| IA-11 request limits | A position page is at most 6 store calls (position, versions, open-version state, links, people, issue) | T-SPEED-01 records the call count |
+| IA-11 request limits | A position page is at most 5 store calls (position, versions, links, people, issue); no store action on a read. Viewer-dependent filters read further store pages only until a reply page is full (at most 4 at year-3 volumes) | T-SPEED-01 records the call count |
 
 | Dependency down | What still works | What the user is told |
 |---|---|---|
@@ -367,12 +412,13 @@ Full model: `threat-model.md`. Top items:
 | Store throttled | — | "The hub is busy right now..." with the wait |
 | Timeout after an approval was sent | — | `outcome_unknown`: "The hub could not confirm the change. Open the position again to check." |
 | Access log down | Nothing written | `log_unavailable`: nothing changed |
-| Bound actions outside simulated mode (DEC-F022-05 open) | Reads; draft work by the audience | 503 on blocked-change checks and blind discard |
+| A later change set fails while raising an issue | The issue and the links already saved | which people were not linked (UI-05) |
+| Outside simulated mode (DEC-F022-05 open) | Issues and person links to them; nothing about positions, versions or interaction links | 503 unavailable on those |
 
 ## Cost, run and support impact
 
 - **Cost model (D13)**: build is engineering effort only (not priced). Run cost **zero** in this build: simulated only,
-  no new licence, service, table or AI usage; Dataverse storage in a client environment falls under the existing
+  no new licence, service or AI usage (two small new tables in the same store); Dataverse storage in a client environment falls under the existing
   capacity line, sized at F-036. Three-year total attributable to F-022 in this build: **zero**, for those reasons.
   Detail: `cost-model.md`.
 - **Proposed class** (finance confirms): build only.
@@ -380,10 +426,12 @@ Full model: `threat-model.md`. Top items:
 - **Support and monitoring**: access-log entries with `positionEvent`; no new diagnostic; production monitoring is
   F-011's.
 - **Rollback**: revert the feature's merge commit. This removes the screens, doors, domain modules, the access-model
-  and mock-rule changes and the generator extension together (CR-F022-01 to -10), restores the placeholder seed values,
+  and mock-rule changes and the generator extension together (CR-F022-01 to -11), restores the placeholder seed values,
   and `npm run generate` rebuilds the base pack version. No tenant, store, cloud resource or data migration; the schema
-  changes are new optional fields and enums on existing tables. A partial rollback (the access model without the mock
-  rules, or the reverse) is not supported: the parity test ties them. F-016, F-026, F-028's SCK-07 and F-030, if built on
+  changes are new optional fields and enums on existing tables and two new tables that exist only in the mock. The
+  access-log key `positionEvent` is reverted with them; no log entry outlives a simulated run. A partial
+  rollback (the access model without the mock rules, or the reverse) is not supported: the parity test ties them.
+  F-016, F-026, F-028's SCK-08 and F-030, if built on
   F-022, would need reverting first.
 
 ## Decisions and waivers
@@ -394,21 +442,27 @@ roles until 2027-03-31.
 | ID | Summary | Owner | Gate | Status |
 |---|---|---|---|---|
 | G2 (F1, F2, Q1 to Q8) | Coordinator choices 1 to 18 confirmed at G2; Q7, Q8 assumed pending review | Product owner | G2, 2026-12-08 | **Decided** (G2 record) |
-| DEC-F022-01 | Pass-3 readings R-18 items 1 to 3 (Q8 effects; sc. 18 into the open Draft; "every version Discarded") | Product owner | G3 | Proposed |
+| DEC-F022-01 | Pass-3 readings R-18 items 1 to 3 (Q8 effects; sc. 18 into the open Draft; "every version Discarded") | Product owner | G3 | Accepted in plan feedback 1 (item 2 reworded); product owner reviews |
+| Q7, Q8 (with R-22-02), A-09 | Spec defaults | Product owner | G3 | Accepted in plan feedback 1; product owner reviews |
 | DEC-F022-02 | Pack version: the next free minor at rebase (2.11.0 if no other feature has taken it; **Observed** 2.10.0 today); the first generator task re-reads the base version; tests never hard-code it | Tech lead | Before implement; G5 | Proposed |
-| DEC-F022-03 | `refused` (409) as a new problem type with reasons, added to F-006's Problem schema (CR-F022-01 G) | Architect | G3 | Proposed |
+| DEC-F022-03 | `refused` (409) as a new problem type with reasons, added to F-006's Problem schema (CR-F022-01 G, now also `discardPossible`) | Architect | G3 | Accepted in plan feedback 1 |
 | DEC-F022-04 | Approver cases use the two seeded Approvers; a third persona only if the "one who may not open it" case cannot be met by scope or clearance (first generator task decides and records it) | Tech lead | Before implement | Proposed |
-| DEC-F022-05 | **[Confirm]** Dataverse mechanism for RS-20 (access team per row), RS-21 to RS-24 and the bound actions (custom API + synchronous plug-in). Until confirmed, CON-08 refuses the new operations outside simulated mode | Architect; security lead | Before the first sandbox run | **Open** |
-| DEC-F022-06 | Contract lint not run (Spectral not installed) and contract files not parsed by a tool (permission not granted). GTE-ARCH-03 **not** marked passed; the first implement task parses and validates every new and changed contract file (T-CTR-01); a person runs the lint | Tech lead | First implement task; G5 | **Open** |
-| DEC-F022-07 | Data classes of new fields: `returnComment` sensitive; `authors`, `audience`, `retiredBy`, `returnedBy`, `discardedBy` general-personal; others general (DC-02) | Compliance owner | G3 | Proposed |
+| DEC-F022-05 | **[Confirm]** Dataverse mechanism for RS-20 (access team per row), RS-21 to RS-26 and the three actions (custom APIs + synchronous plug-ins), including how a refused action call is logged when the transaction rolls back, and how the store's auditing records a refused direct write (SC-009). Until RS-20 to RS-24 and RS-26 exist, CON-08 refuses positions, versions, return reasons and the actions outside simulated mode; issue–interaction rows until RS-25. Conditions of DEC-F016-CR09 apply (security lead review; sandbox test before live) | Architect; security lead | Before the first sandbox run | **Open** |
+| DEC-F022-06 | Contract **parse not run** (plan feedback 1, B3, asks for it before the gate returns: a person or the coordinator runs it before approving G3) and lint not run (Spectral not installed). GTE-ARCH-03 **not** marked passed; T-CTR-01 validates every new and changed contract file | Tech lead | Parse: before G3 approval; lint: G5 | **Open** |
+| DEC-F022-07 | Data classes of new fields: `returnComment` and return record `comment` sensitive; `authors`, `audience`, `retiredBy`, `returnedBy`, `discardedBy` general-personal; others general (DC-02) | Compliance owner | G3 | Default accepted in plan feedback 1 |
 | DEC-F022-08 | Message wording of `issues-positions-ui.md` UI-05 | Product owner | G3; reviewed at G5 | Proposed |
-| DEC-F022-09 | Return comment and reason limit 2,000 characters; wording 20,000 (F-005 schema); body limit 24,000 on three routes | Tech lead | G3 | Proposed |
-| ADR-F022-01 to -05 | As listed in Project Structure | Architect (security lead on -02, -03, -05) | G3 | Proposed |
-| CR-F022-01 to -10 | Changes to F-005, F-006, F-010, F-013, F-014, F-019/F-028, F-043, F-048 artefacts | Architect (G3); owners accept at G5 | G3, G5 | Proposed |
+| DEC-F022-09 | Return comment and reason limit 2,000 characters; wording 20,000 (F-005 schema); body limit 24,000 on **five** routes (the two issue write routes added: state of play, description and 100 links do not fit 4,000) | Tech lead | G3 | Limits accepted in plan feedback 1; the two added routes are Proposed |
+| DEC-F022-10 | Rule numbers RS-20 to RS-26 and SCK-08 are free in this checkout; an unmerged F-049 draft also uses RS-20 to RS-25. The first implement task re-reads the base and renumbers if taken | Tech lead | Before implement | Proposed |
+| DEC-F022-11 | A Relationship Owner cannot retry linking after a partial create (no update right on the issue). Interim: they are told to ask someone who can; no right added | Product owner | G3 | **Open** |
+| DEC-F022-12 | Who may read return reason records for audit. Interim: no signed-in user | Compliance owner | Before G7 | **Open** |
+| DEC-F022-13 | A restarted draft is **blank**, numbered 1; discarded wording is not copied (FR-019) | Product owner | G3 | **Decided** (plan feedback 2, 8 Dec 2026) |
+| F-051 | Option A: the coordinator merges F-051's finished branch into this branch before G4 | Coordinator | G4 (tasks) | Decided in plan feedback 1 |
+| ADR-F022-01 to -06 | As listed in Project Structure | Architect (security lead on -02 to -05; compliance owner on -06) | G3 | Proposed |
+| CR-F022-01 to -11 | Changes to F-005, F-006, F-010, F-013, F-014, F-019/F-028, F-043, F-048 artefacts | Architect (G3); owners accept at G5 | G3, G5 | Proposed |
 | OI-F022-01 | Relationship owner creates no position (interim) | Product owner | Before G7 | **Open** |
 | A-06 / WVR-PERF-01 | Quick speed checks only; record pending in `governance/decisions/` | Product owner | Record the waiver | **Open** |
-| PA-1 to PA-3 | Privacy questions (REG-003, REG-004, classes) | Compliance owner | G3 | **Open** |
-| E-reviews | E02/E03, E04, E06, E09 (WVR-002 content; FR-018 vs F-028 FR-013), E12, E13, E14 | Coordinator (a builder does not arrange its own review) | Before G3 approval | **Not run** |
+| PA-1 to PA-4 | Privacy questions (REG-003, REG-004, classes, return records). PA-1 interim: state of play treated as `sensitive` | Compliance owner | G3 | **Open** |
+| E-reviews | E02/E03 passes 1 and 2 run. E09 (due before G3: WVR-002 content; FR-018 vs F-028 FR-013), E04, E12, E13, E14 asked for at the next review pass; E06 at G5 | Coordinator (a builder does not arrange its own review) | Before G3 approval | E09, E04, E12, E13, E14 **not run** |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 | WVR-002 | Build-time writing of synthetic content by the coding agent | — | — | In force |
 
@@ -420,17 +474,21 @@ No new waiver is requested.
 |---|---|---|
 | Issue doors and screens | FR-001 to FR-008 | None: the issue screens are the feature |
 | Position and version doors, library screens | FR-010 to FR-023, FR-038 | Generic F-013 doors only: cannot carry approval rules or audience-specific views |
-| `positions/lifecycle.ts`, `viewer-status.ts`, `audience.ts` | FR-014, FR-019 | One door file holding the rules: harder for the pair to read and test |
-| `fingerprint.ts` + `submissionNumber` | FR-016, sc. 15 | Compare `modifiedOn` (misses tampering) |
+| `positions/lifecycle.ts`, `viewer-status.ts` | FR-014, FR-019 | One door file holding the rules: harder for the pair to read and test |
+| Fingerprint + `submissionNumber` | FR-016, sc. 15 | Compare `modifiedOn` (misses tampering) |
 | `audience` fields + RS-20 | FR-019, FR-035 | Filter in new doors only (leaks on existing routes) |
-| Bound actions + `PositionStorePort` | FR-033, FR-034 | Service identity (breaks P6) |
+| Three store actions + `PositionStorePort` | FR-016, FR-020, FR-033, FR-034 | Plain writes with column rules (the store cannot hold the approval rule); service identity (breaks P6) |
 | RS-21 to RS-24 | FR-020, NFR-003, P-01 | Backend checks only (tamper test by each role would pass only on the hub's doors) |
+| `srih_issueinteraction` | FR-002, FR-004, FR-008 | A person link (joins people only); a field on the interaction (one issue only) |
+| `srih_positionreturn` | FR-038 (audited reason) | Keep only the version field (overwritten); access log (no free text) |
+| `decideReturn` | FR-016, FR-017 (an author-approver may return) | A seventh `Action` value: changes F-006's published schemas for one door |
+| `positionEvent` log key | FR-017, FR-024 (which decision happened; F-032) | New `action` values: changes the closed list for each decision; no key: approve and return look the same |
 | `refused` problem type | FR-025 (plain reasons), Story 3 sc. 4 | F-006's 403 one-body reply (cannot say why to the author) |
 | `wording-to-use.ts`, `isOpenIssue`, `roles-of-links.ts` | FR-018, FR-003, FR-005, FR-011 | Each later feature writing its own (P3 forbids) |
 | Generator module, answer key, SAF-F022-01 | FR-028 to FR-032 | Hand-written fixtures (forbidden) |
 | Three scenario actions | FR-027 | Play step 7 by hand only (spec requires the engine too) |
 
-Not added: a package, a new table (approval events use the access log), a cache, a withdraw action (P-03), a
+Not added: a package, an approval-event table (events use the access log), a cache, a withdraw action (P-03), a
 notification sender (F-032), a takeover of drafts, an issue review date (F-031). No layer without a requirement
 remains.
 
@@ -447,6 +505,8 @@ No constitution violation; nothing to justify.
 | `specs/022-issues-positions-and-message/review/spec-feedback-1.md` | F1 | `8a0561d9ae45` |
 | `specs/022-issues-positions-and-message/review/spec-feedback-2.md` | F2 | `9d62a21f247e` |
 | `specs/022-issues-positions-and-message/reviews/spec-review.md` | pass 3 | `cb012409bebd` |
+| `specs/022-issues-positions-and-message/review/plan-feedback-1.md` | pass 1 | `27181ad7d38b` |
+| `specs/022-issues-positions-and-message/reviews/plan-review.md` | pass 1 | `3353cd37183b` |
 | `governance/approvals/022-issues-positions-and-message/G2.yaml` | 2026-12-08 | `4f4449cbe114` |
 | `.specify/memory/constitution.md` | 1.4.0 | `973481983343` |
 | `docs/architecture/architecture.md` | before this change | `771d4b5c764b` |

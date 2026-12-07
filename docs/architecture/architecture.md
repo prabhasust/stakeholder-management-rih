@@ -3552,22 +3552,23 @@ migration.
 
 ## 15. F-022 issues, positions and message library (proposal, plan stage)
 
-**Source**: `specs/022-issues-positions-and-message/plan.md`, ADR-F022-01 to ADR-F022-05, CR-F022-01 to CR-F022-10.
+**Source**: `specs/022-issues-positions-and-message/plan.md`, ADR-F022-01 to ADR-F022-06, CR-F022-01 to CR-F022-11.
 **Status**: Proposal for G3; nothing here is built yet. Simulated mode only.
 
 ### 15.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
-                                                  |   (reads, writes, change sets, 2 bound position actions)
+                                                  |   (reads, writes, change sets, 3 position store actions)
                                                   +--CON-08 as the access-log identity (create-only)--> SYS-006 access log
   Scenario engine (simulated) --user.action as a seeded persona--> Backend-for-frontend (showcase step 7)
 ```
 
 New for F-022: the issue and message-library doors and screens; draft privacy in the store (audience, RS-20);
-two store actions bound to a position and called as the user (`srih_PositionOpenVersionState`,
-`srih_DiscardOpenDraft`). No new external system, identity or direct call. Notifications (FS-NOT-02, 03) are F-032's;
-F-022 only records the events.
+three store actions on a position, called as the user, each writing its own access-log entry
+(`srih_ChangePositionState`, which makes every state change; `srih_PositionOpenVersionState`; `srih_DiscardOpenDraft`); two new tables in the same
+store (issue–interaction relation, return reasons). No new external system, identity or direct call. Notifications
+(FS-NOT-02, 03) are F-032's; F-022 only records the events.
 
 ### 15.2 Containers (delta)
 
@@ -3578,40 +3579,53 @@ Web app
   features/register/LinkedRecordsSection.tsx: + type chip, state of play (CR-F022-05)
 Backend-for-frontend
   api/issue-doors.ts, api/position-doors.ts, api/position-version-doors.ts --> issues/*, positions/*
-  positions/: lifecycle.ts (allowed transitions), viewer-status.ts, audience.ts, fingerprint.ts,
+  positions/: lifecycle.ts (which action a screen may offer), viewer-status.ts,
               approver-eligibility.ts (F-009 groupsOfNamedUser, F-006 canSee), wording-to-use.ts (shared, FR-018)
   issues/issue-status.ts (isOpenIssue, shared); links/roles-of-links.ts (shared role filter helper)
-  assistant/source-check.ts: + SCK-07 (CR-F022-04)
+  assistant/source-check.ts: + SCK-08 (CR-F022-04)
   register/register-facts.ts, linked-records.ts: + issueType, stateOfPlay (CR-F022-05)
-packages/access-model: + authors, audience, namedApprover facts; draft_audience step; narrowed approver and
-                       relationship-owner grants (CR-F022-01)
+packages/access-model: + authors, audience, namedApprover, positionStatus facts (from the parent position for a
+                       version); draft_audience step; decideReturn (no new Action value); narrowed approver and
+                       relationship-owner grants (CR-F022-01); class of the two new tables (CR-F022-11)
+packages/canonical-model: + issue-interaction and position-return schemas (CR-F022-11); access-log detail key
+                          positionEvent (CR-F022-01 J)
 Connectors
-  CON-08: + PositionStorePort (openVersionState, discardOpenDraft) (CR-F022-03)
+  CON-08: + PositionStorePort (openVersionState, discardOpenDraft, changePositionState); refuses positions, versions,
+            return records and the actions outside simulated mode until RS-20 to RS-24 and RS-26 exist in the real store,
+            and issue-interaction rows until RS-25 does (CR-F022-03, -11)
 Mocks
-  records mock: + RS-20 draft audience, RS-21 locked content, RS-22 bound actions, RS-23 change outside the audience,
-                  RS-24 one open version; search limited to current approved and audience-visible open wording
+  records mock: + RS-20 draft audience, RS-21 allowed writes only, RS-22 the three actions (position-actions.ts, which
+                  computes the submission fingerprint), RS-23 change outside the audience, RS-24 one open version,
+                  RS-25 issue-interaction rows, RS-26 return records; search limited to current approved and
+                  audience-visible open wording
   scenario engine: + submit-, return-, approve-position-version actions (CR-F022-07)
 data/synthetic: + message-library-items.ts, message-library-answer-key.ts, SAF-F022-01 (CR-F022-08)
 ```
 
 **Trust boundaries**: **B1** browser ↔ backend (user token; every door decides again). **B2** backend ↔ CON-08 as the
-signed-in user: the store applies row security, the audience rule (RS-20) and the content locks (RS-21); the mock
-applies its copy. The two bound actions cross B2 as the user and return no draft content. **B3** backend ↔ CON-08 as
-F-006's access-log identity, create-only (unchanged). No service identity reads or writes a business record.
+signed-in user: the store applies row security, the audience rule (RS-20), allows only the listed plain writes (RS-21)
+and itself checks who may submit, approve, return or discard (RS-22); the mock applies its copy. A user calling the
+store directly meets the same rules. The three actions cross B2 as the user and return no draft content. **B3**
+backend ↔ CON-08 as F-006's access-log identity, create-only (unchanged). No service identity reads or writes a
+business record.
 
 ### 15.3 Data flows
 
 1. Lists, pages, search: user → B1 → doors → F-006 reads as the user (B2) → `viewer-status` per caller → replies with
    hidden records not listed, named or counted; open-version wording only to its audience.
-2. Draft work (create version, edit, submit, return, discard): writes only version rows (and a never-approved
-   position's audience) as the user; the position row of an approved position is untouched (ADR-F022-01).
-3. Approval: re-read as the approver → fingerprint and submission number checked → one change set (version + position)
-   as the approver → access-log entry `positionEvent approved`.
-4. Blocked change: `openVersionState` as the user → open and not visible → 409 `change_in_progress`; the store refuses
-   too (RS-23).
+2. Draft work: create and edit write only version rows as the user; submit, return and discard are
+   `changePositionState`, which also moves the audience. The position row of an approved position is untouched
+   (ADR-F022-01).
+3. Approval: `changePositionState approve` as the approver → the store checks named approver, not an author, In review,
+   submission number and fingerprint → writes version, position and access-log entry in one transaction.
+4. Blocked change: role right → `openVersionState` as the user → open and not visible → 409 `change_in_progress`; the
+   store refuses too (RS-23).
 5. Existing routes (generic doors, search, feed, export, history, Ask): unchanged code paths; the store's RS-20 and
-   F-006's `draft_audience` step remove hidden rows; SCK-07 refuses non-approved positions as AI sources.
+   F-006's `draft_audience` step remove hidden rows; SCK-08 refuses non-approved positions as AI sources.
 6. Record pages: linked issues read as the user with type and state of play (F-014 doors).
+7. Interaction links: relation rows written and read as the user; a row is returned only to a user who can see both
+   the issue and the interaction (RS-25).
+8. Return reasons: the return action appends one record; no signed-in user reads the table (RS-26, DEC-F022-12).
 
 ### 15.4 Text sequences (each with its failure path)
 
@@ -3620,47 +3634,50 @@ F-006's access-log identity, create-only (unchanged). No service identity reads 
 ```text
 Owner  -> Backend: POST /api/v1/positions/{p}/versions/{v}/submit (If-Match v7, Idempotency-Key k1)
 Backend -> F-006: decide edit (owner or author, update right); approver-eligibility(named approver)
-Backend -> F-006: change log entry (positionEvent submitted)
-Backend -> CON-08: update version {status in-review, submittedBy/On, fingerprint F, submissionNumber 1,
-                   audience += approver} If-Match v7 (as the owner)
+Backend -> CON-08: changePositionState(p, submit, If-Match v7) as the owner
+Store: checks RS-22; version {in-review, submittedBy/On, fingerprint F, submissionNumber 1, return fields cleared,
+       audience += approver}; access-log entry positionEvent submitted; one transaction
 Backend --> Owner: 200 PositionView (In review - not approved)
 Approver -> Backend: GET /api/v1/positions/{p} --> openDraft {submissionNumber 1, wording}
 Approver -> Backend: POST .../versions/{v}/approve {submissionNumber 1} (If-Match v8, Idempotency-Key k2)
-Backend -> F-006: decide approve (named approver, not an author, eligible)
-Backend -> CON-08: read version as the approver; recompute fingerprint == F
-Backend -> F-006: change log entry (positionEvent approved)
-Backend -> CON-08: applyChangeSet [update version {approved, locked, approvedBy/On, audience []} If-Match v8;
-                                   update position {currentApprovedVersion v, status approved, title/type/issue,
-                                   nextReviewDate +3 months, audience []} If-Match p5]
-CON-08 --> Backend: applied
+Backend -> F-006: sight; own draft; decide approve (named approver, eligible)
+Backend -> CON-08: changePositionState(p, approve, submissionNumber 1, If-Match v8) as the approver
+Store: caller is the named approver, not an author; version In review; number matches; recompute fingerprint == F;
+       version {approved, locked, approvedBy/On, audience []}; position {currentApprovedVersion v, status approved,
+       title/type/issue, nextReviewDate +3 months, audience []}; access-log entry; one transaction
 Backend --> Approver: 200 PositionView (Approved, Version N)
 
 Failure paths:
 No or ineligible approver at submit -> 409 approver_not_eligible -> "The named approver can't approve this position..."
 Approver is an author -> 409 own_draft (logged) -> "You helped write this version..."
-Caller is not the named approver -> 409 not_named_approver; outside the audience -> 404 not_found
+No approve right -> 403 not_allowed; right but not the named approver -> 409 not_named_approver
+Outside the audience -> 404 not_found
 Content differs or older submissionNumber -> 409 content_changed / stale_submission (logged, no wording); nothing locked
 A return arrived first -> 412 conflict -> "Someone changed this first. Nothing was changed." + Reload
-Store times out after the change set was sent -> 503 outcome_unknown -> "Open the position again..."
+Direct store write of status, locked or currentApprovedVersion -> store 403 (RS-21); nothing changed
+Store times out after the action was sent -> 503 outcome_unknown -> "Open the position again..."
 Store down / throttled before sending -> 503 unavailable / 429 throttled; nothing changed
-Access-log entry not written -> 503 log_unavailable; no store call
+Access-log entry cannot be written -> the transaction rolls back -> 503 log_unavailable
 ```
 
 **S2 — Return, and the owner's return when the approver is no longer eligible**
 
 ```text
 Approver -> Backend: POST .../versions/{v}/return {comment} (If-Match v8)
-Backend -> F-006: decide approve (named approver, eligible); change log (positionEvent returned)
-Backend -> CON-08: update version {status draft, returnComment, returnedBy/On, returnKind approver-return,
-                   audience -= approver} If-Match v8
-Backend --> Approver: 200 (version no longer visible to them)
+Backend -> F-006: decideReturn (approve right, named approver, eligible; an author-approver may return)
+Backend -> CON-08: changePositionState(p, return, comment, If-Match v8) as the approver
+Store: version {draft, returnComment, returnedBy/On, returnKind approver-return, audience -= approver unless an author
+       or owner}; append return record; access-log entry action approve, positionEvent returned; one transaction
+Backend --> Approver: 200 PositionView, or {returned: true} when a never-approved position is no longer theirs to see
 
 Owner (approver lost role, scope or clearance) -> Backend: POST .../versions/{v}/return-to-draft {reason}
 Backend -> approver-eligibility(named approver) = false; decide edit (owner, update right, scope, clearance)
-Backend -> CON-08: update version {status draft, returnComment = reason, returnKind owner-return, audience -= approver}
+Backend -> CON-08: changePositionState(p, return-to-draft, reason) as the owner
+Store: as above with returnKind owner-return
 
 Failure paths:
 No comment / reason -> 400 field comment -> "Add a comment so the authors know what to change."
+Return record cannot be written -> the transaction rolls back; the version stays In review -> 503
 Owner's return while the approver is eligible -> 409 approver_still_eligible
 Anyone else asks for the owner's return -> 403 not_allowed (or 404 outside the audience)
 Store failure -> 503 / 429 as S1; nothing changed
@@ -3670,19 +3687,26 @@ Store failure -> 503 / 429 as S1; nothing changed
 
 ```text
 S&E Lead -> Backend: PATCH /api/v1/positions/{p} {nextReviewDate}
-Backend -> CON-08: openVersionState(p) as the S&E Lead --> {open: true, visibleToCaller: false}
+Backend -> F-006: decide the role right first (no right -> 403, the open version is never asked about)
+Backend -> CON-08: openVersionState(p) as the S&E Lead --> {open: true, visibleToCaller: false,
+                   canDiscardUnseen: true}; the store logs action read (no positionEvent)
+Backend -> access log: refused edit (the blocked write)
 Backend --> S&E Lead: 409 change_in_progress "This position has a change in progress. Ask the position owner."
-Web app shows "Discard change in progress" (allowedActions discard-unseen; Draft only)
+                      {discardPossible: true}
+Web app adds "This change in progress can be set aside" with the discard button (only from this reply; a page read
+never calls the action and allowedActions never offers it)
 S&E Lead -> Backend: POST /api/v1/positions/{p}/discard-open-draft (Idempotency-Key k)
-Backend -> F-006: decide edit (S&E Lead, scope, clearance); change log (positionEvent discarded)
+Backend -> F-006: decide edit (S&E Lead, scope, clearance)
 Backend -> CON-08: discardOpenDraft(p) as the S&E Lead --> {discarded: true}
+Store: version discarded; access-log entry positionEvent discarded; one transaction
 Backend --> S&E Lead: 200 PositionView (Approved; no marker, no text)
 
 Failure paths:
-Open version is In review -> store refuses RS-22 -> 409 change_in_progress (same body); no discard offered
+Open version is In review -> canDiscardUnseen false: same message, no discardPossible; a discard call gets the same 409
 Never-approved position -> 404 not_found (no route shows it, Q7)
+A store action cannot write its entry -> nothing changed or answered -> 503 log_unavailable
 Caller lacks scope or clearance -> 404 / 403 as F-006
-Bound actions outside simulated mode (DEC-F022-05 not confirmed) -> 503 unavailable, no store call
+Positions and actions outside simulated mode (DEC-F022-05 open) -> 503 unavailable, no store call
 Store bypass attempt (direct update of the position by the S&E Lead) -> store RS-23 403; nothing changed
 ```
 
@@ -3692,7 +3716,7 @@ Store bypass attempt (direct update of the position by the S&E Lead) -> store RS
 User U (not in the audience) -> Backend: POST /api/v1/records/position/search {keyword only in draft v4}
 Backend -> CON-08: searchRecords as U --> store RS-20 and the search limit: no hit from v4
 Backend --> U: 200 {items: []} (identical to a keyword found nowhere)
-U -> Ask pane: question only v4's phrase answers -> F-019 ask route -> source check SCK-06, SCK-07
+U -> Ask pane: question only v4's phrase answers -> F-019 ask route -> source check SCK-06, SCK-08
   --> no source from v4 or from a non-approved position -> no answer, as F-028
 
 Failure paths:
@@ -3701,7 +3725,7 @@ F-006 second check finds a row RS-20 should have hidden (mock/store drift) -> ro
 Store down -> 503 unavailable (as every read)
 ```
 
-**S5 — Create a position and its first Draft (relationship owner refused)**
+**S5 — Create a position and its first Draft; start a new Draft after a discard**
 
 ```text
 Engager -> Backend: POST /api/v1/positions {title, positionType, wording, sensitivity} (Idempotency-Key k)
@@ -3710,7 +3734,15 @@ Backend -> CON-08: applyChangeSet [create position {never-approved, audience [E]
                                    create version {draft, number 1, authors [E], audience [E]}]
 Backend --> Engager: 201 PositionView (Draft)
 
+Owner (never-approved, every version Discarded) -> Backend: POST /api/v1/positions/{p}/versions
+                      {title, positionType, wording} typed in an empty form
+Backend -> CON-08: createRecord version {draft, number 1} as the owner
+Store: owner only (RS-21); authors [owner]; version and position audience [owner]; nothing copied from the discarded
+       row, which stays hidden
+
 Failure paths:
+Title, type or wording missing on a restart -> 400 naming the field; nothing made
+Not the owner, or a version is already open -> refused; nothing made
 Relationship Owner only -> 403 not_allowed; nothing made
 Issue hidden or missing -> 400 link_target_not_found (one body)
 Body over 24,000 characters -> 400 before any read
@@ -3731,6 +3763,41 @@ Any step refused -> the run stops at that step and reports the problem type; not
 Run outside simulated mode -> the engine refuses (F-043, unchanged)
 ```
 
+**S7 — Raise an issue from a meeting with many people**
+
+```text
+Engager -> Backend: GET prefill from interaction {i} --> title and the people with their roles the Engager can see
+Engager -> Backend: POST /api/v1/issues {..., fromInteraction i, links[12 people]} (Idempotency-Key k)
+Backend -> F-006: decide create on the issue and each link
+Backend -> CON-08: applyChangeSet 1 [create issue; create srih_issueinteraction; first person links]
+Backend -> CON-08: applyChangeSet 2.. [the remaining person links]
+Backend --> Engager: 201 IssueView (the meeting and every person with their role)
+
+Failure paths:
+Change set 1 fails -> nothing made -> 503 / 429 / refusal
+A later change set fails -> 201 with the issue and notLinked [{person, role, not_saved | not_confirmed}]
+  -> the screen lists them with a retry; linking twice makes one link
+A Relationship Owner cannot retry (no update right) -> told to ask someone who can (DEC-F022-11)
+```
+
+**S8 — Link a position to an issue**
+
+```text
+User -> Backend: POST /api/v1/issues/{iss}/links {position p} (Idempotency-Key k)
+Backend -> F-006: sight of both; role right; then openVersionState(p) as the user
+Never approved, open Draft  -> write the version's proposed issue; shown only to the draft audience
+Approved, open Draft        -> write the version's proposed issue; the position row is untouched
+Backend --> User: 200 IssueView (position listed as proposed)
+
+Failure paths:
+Approved with no open version -> 409 new_version_needed
+Open version In review        -> 409 version_locked
+Position Retired              -> refused; nothing changed
+Open version the user cannot see -> 409 change_in_progress
+Position or issue hidden or missing -> 400 link_target_not_found (one body)
+Store failure -> 503 / 429; nothing changed
+```
+
 ### 15.5 Processing locations added by F-022
 
 | Component | Data classes | Where | In Australia? |
@@ -3743,9 +3810,10 @@ Run outside simulated mode -> the engine refuses (F-043, unchanged)
 ### 15.6 Rollback (F-022)
 
 Revert the F-022 merge commit: this removes the doors, screens, shared helpers, the access-model and mock rule changes
-(CR-F022-01 to -10 together) and the generator extension; then `npm run generate` rebuilds the base pack version. No
-tenant, store or cloud resource changes; the schema changes are new optional fields and enums on existing tables, and
-simulated data goes with the regenerated seed. A partial rollback (the access-model change without the store rule, or
+(CR-F022-01 to -11 together) and the generator extension; then `npm run generate` rebuilds the base pack version. No
+tenant, store or cloud resource changes; the schema changes are new optional fields and enums on existing tables and
+two new tables that exist only in the mock, and simulated data goes with the regenerated seed. The access-log key
+positionEvent is reverted with them; no log entry outlives a simulated run. A partial rollback (the access-model change without the store rule, or
 the reverse) is not supported: the parity test ties them.
 
 ### 15.7 Sources

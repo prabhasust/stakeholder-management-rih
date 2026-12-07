@@ -1,121 +1,109 @@
-Ready for review
+Needs input
 
 # G3 pack — F-022 Issues, positions and message library — prepared by agent for human review
 
-Approver: architect (held by the product owner under WVR-001); the security lead for ADR-F022-02, -03, -05 and
-CR-F022-01; the compliance owner for D12 (PA-1 to PA-3) and D14. `spec.md` is **not** changed at this stage.
+**Input needed before approval**: someone with permission parses the contract file (plan feedback 1, B3). The command is
+in §7.
+
+Approver: architect (held by the product owner under WVR-001); the security lead for ADR-F022-02 to -05 and CR-F022-01,
+-03; the compliance owner for D12 (PA-1 to PA-4), D14 and ADR-F022-06. `spec.md` is **not** changed at this stage.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
 | `specs/022-issues-positions-and-message/spec.md` (unchanged, G2) | `a09a91dedfbfdc4e9550de26e92871979bafeef0e30691ad22d8dbe236fe2b78` |
-| `…/plan.md` | `83958775f0a03be83bf29dfd559fa5261d143373eb7db0fca7c4e90fe8776045` |
-| `…/research.md` | `ac71fc41f21b6ab6ed8455ed7ca55c46df672b64e102d3b5a5c63289b98a3bcc` |
-| `…/data-model.md` | `f7ce639e695f508d43155b18d0219770af6921ec347cc054645c02375e766d61` |
-| `…/quickstart.md` | `06996d4f76741700d80a81ac59217564113f939d9227fe89dfdf7eae47769854` |
-| `…/contracts/issues-positions-bff.openapi.yaml` | `14bdb6edbb125bb2a37733fd67bf22690d05a038cd26cd0e779fba54fd276f03` |
-| `…/contracts/record-store-delta.md` (D11 / D15 delta) | `704c6599c7dacbedaf7a7579b6cdfb4e46a303c778fb61abbca24f4bb2471a21` |
+| `…/plan.md` | `2141eea2ec5a70836df6786d08659b22f8da0dc9d241fa26911fc3b9388df335` |
+| `…/research.md` | `33d8d056af28c6720779894ba278b25bd51b82e006e7da43cc32099f4be8ab9b` |
+| `…/data-model.md` | `a91edf743328b18d987bc4db7e2eee391b05fd227a6cd8ad86e5cd27aea8f0a4` |
+| `…/quickstart.md` | `6b5a2bc9883cd56abcd42dc71ce73dc867356d24951b30e87b672deb898a3e27` |
+| `…/contracts/issues-positions-bff.openapi.yaml` | `4227481b069a6c2be8ded8453a401afa30f2ad8e67db4dafe853a9d6dabf4d2b` |
+| `…/contracts/record-store-delta.md` (D11 / D15 delta) | `59bef1b71620f418ca5e3e8c225ed0bbdd8756192e117bee5a1ba52f18f00c9f` |
 | `…/contracts/message-library-answer-key.schema.json` | `2ea20a0d08e43dbbe571bd9598e8cbf63a46a00ac34b11f0d5c138dcbc577a4f` |
-| `…/contracts/issues-positions-ui.md` | `88d07c7569371f9233c3cb690cb2df00c0c5ae0f3113118ea8d2d62beaca79a5` |
-| `…/architecture/ADR-F022-01-versions-hold-draft-work.md` | `d4949e22c5612c874d081aad51b6f02203c4f4bdb28c74c51d1862b622626d1c` |
-| `…/architecture/ADR-F022-02-draft-audience-in-the-store.md` | `d1d0069211ffee0f59eb83ef8bf71408632874a9cabb2c6e086834d478280900` |
-| `…/architecture/ADR-F022-03-blind-actions-as-bound-store-actions.md` | `26d5c37e0ed6835cef296e737f5f46e4501429bc9aeb3d3ccbee603fd5238049` |
-| `…/architecture/ADR-F022-04-approval-as-one-change-set.md` | `fc22fa4a344fca09689b5bd7788938e17af389bbec3599de7f12f6ad4e4dcf3d` |
-| `…/architecture/ADR-F022-05-narrowed-approval-rights.md` | `5662d3dfb736dd83c96f4addf4c99064ba370404e595625fea45efa81591de6d` |
-| `…/architecture/change-requests.md` (CR-F022-01 to -10) | `42fdea9b4099ecb9db119f7da4b95d2c41cc0ba8fec3a1845067c08f28f1fc0a` |
-| `…/threat-model.md` (D04) | `126368d71ef87726c5150856176603df6e9c92336fda8df6864aa72d54fd2c48` |
-| `…/nfr-verification-plan.md` (D05) | `6dfa2a6353053e849a1d399ea110a49915325ca6aa1a7860977a064bd34e6d2d` |
-| `…/test-strategy.md` (D07) | `15e0821029397137905c0f0d4edd7d8f4c96f5ff31f7bdfd2c911b932729eaa3` |
-| `…/privacy-assessment.md` (D12) | `19cf1123bead4dd93936ccf47f37721d19adb372ca4fb7793568bd41492c0e7a` |
-| `…/cost-model.md` (D13) | `f38be4718531056d2fd9826cd0f6430b99de6f14179344a0dc99a5f6be3512b0` |
-| `…/ring-fencing-residency.md` (D14) | `48e6c196542d7d8b7c0626fc91f27d53a22e9be802898a3cbda829f9069e8e68` |
-| `…/checklists/spec-changes.md` | `09be96b2cb572c25cac74a1312412539c921d86f3ac8412df5cc8252b1a282e4` |
-| `docs/architecture/architecture.md` (proposed change: §15) | `1ffdb3f36e689c093e6559c748799c0b23d55e5a1690a6cdd964e7868f186f77` |
+| `…/contracts/issues-positions-ui.md` | `70504739b81fc8024f86d94fe5491b979ff594efcfa65357c123d68c9c7753b9` |
+| `…/architecture/ADR-F022-01-versions-hold-draft-work.md` | `c4b3907431cfff2c9e83f6ae650177826c709ab0479cc71f00bdddc9570ce8a6` |
+| `…/architecture/ADR-F022-02-draft-audience-in-the-store.md` | `77a1e62a9dc710eee9e4d4b96989d863f3a995fe843b3aa0a7bbb664be4555bf` |
+| `…/architecture/ADR-F022-03-blind-actions-as-bound-store-actions.md` | `f656eeeea9706b1b86c80ad382a65b7e8b39e54819e7ec63e24396c7424dffa9` |
+| `…/architecture/ADR-F022-04-approval-as-one-change-set.md` (now: store action; file name kept) | `d66232629e19ab37a1585c7e34508d13e27a2509fc6b4992b769c6d01242226b` |
+| `…/architecture/ADR-F022-05-narrowed-approval-rights.md` | `bb31c26d82171d11e957113545c58dbbcd116bc83e6d0245f9844dfee8280243` |
+| `…/architecture/ADR-F022-06-two-new-tables.md` | `28c0095b9c52fe755ba41e5f296cafaf6819aff333b92bdb3b0ef5ac1d80c5a6` |
+| `…/architecture/change-requests.md` (CR-F022-01 to -11) | `e3ca633c0f046962b04b5134802dc28becd4dc84dc63c98ef64e3247a7a39715` |
+| `…/threat-model.md` (D04) | `64fbc9a33101487a3079065a70a5f9d5e664cf33adaccd8cedc0e1a8699420c2` |
+| `…/nfr-verification-plan.md` (D05) | `d61244dfd1b45be617e668ee2601b06a72a68c020b33a9111192d495e68b6fbf` |
+| `…/test-strategy.md` (D07) | `c670a7f7a939b6d503c224c4eb7fb1409c3c21b3a3146dedf2b1f5b6685df15b` |
+| `…/privacy-assessment.md` (D12) | `bdd0aa2874a227150d42dfca26a0675788e2eccf3864d00f4296a25aff65d723` |
+| `…/cost-model.md` (D13) | `8ca8a77fc12a03b562edc8c32298715f67c8564491d084aa0d8a5f09e64289db` |
+| `…/ring-fencing-residency.md` (D14) | `50b739207b6fec21531fd02ae20fd5304fd41019f71a4ea43a3fe92aa760dc15` |
+| `…/checklists/spec-changes.md` | `8912e624499966471c0d2079e1c8e906083b047ba4fdb228644215252bdd8ba4` |
+| `docs/architecture/architecture.md` (proposed change: §15) | `4cafd6b8d28b89a198a817db76dc77d830d3e78266abfb560d26c7ea7d20be85` |
 
 Hashes from `check_gate.py --hash` on the files as they are now (**Observed**). The pack itself is not hashed.
 
 ## 2. Summary in five lines
 
-1. Issues and the message library are designed as 25 backend doors and 4 screens over the existing Dataverse tables. The doors are in `contracts/issues-positions-bff.openapi.yaml`. No new package, table, service or licence is added.
-2. Basic approval by one named approver: submit, then approve or return. Every author is barred from approving. An approval is one all-or-nothing change set, checked against a fingerprint of the submitted content (ADR-F022-04).
-3. Draft privacy holds on every route, existing ones included. Each open version carries an audience that the store enforces as the signed-in user (mock rule RS-20), and F-006 re-checks it. Draft work never touches the public position row (ADR-F022-01, -02).
-4. Two actions bound to the position run in the store as the user: the "change in progress" check and the S&E Lead's blind discard. No service identity reads or writes a business record (ADR-F022-03).
-5. Ten change requests to earlier features (F-005, F-006, F-010, F-013, F-014, F-019/F-028, F-043, F-048) carry the narrowed rights, new fields, mock rules RS-20 to RS-24, SCK-07, the record-page state of play, showcase step 7 and the pack extension.
+1. Issues and the message library: 25 backend doors and 4 screens. **Two new tables** (issue–interaction relation, return reasons). No new package, service or licence.
+2. Approval by one named approver. **Every state change is a store action** called as the user, so the store itself checks who may approve; a direct write of status or approved facts is refused (ADR-F022-04; RS-21, RS-22).
+3. Draft privacy on every route: an audience the store sets and enforces (RS-20), re-checked by F-006.
+4. A blocked S&E Lead learns only whether the hidden change can be set aside. No service identity reads or writes a business record (ADR-F022-03).
+5. Eleven change requests to earlier features. Outside simulated mode the new position operations are refused until the real-store rules exist.
 
 ## 3. Trace coverage
 
 - **Covered**: FR-001 to FR-038, NFR-001 to NFR-004 and SC-001 to SC-012. Each has a design element and at least one named test (`plan.md` "Requirement-to-design map"; `test-strategy.md`).
 - **Missing**: none.
-- **Partly covered**:
-  - NFR-001 runs as quick checks only. The load runs happen in the end-to-end pass before F-036 (WVR-PERF-01).
-  - Sandbox proof of the store rules waits on DEC-F022-05.
+- **Partly covered**: NFR-001 is quick checks only (load runs before F-036, WVR-PERF-01); sandbox proof of the store rules waits on DEC-F022-05.
 - `check_traceability.py` was **not run** at this stage. GTE-SPEC-02 is checked at G4.
 
 ## 4. Review results
 
-**No E-review has run on this plan.** These reviews are the coordinator's to arrange; a builder does not arrange its own review:
-
-- E02/E03 architecture and threat model
-- E04 NFR plan
-- E06 test-first and readability
-- E09 AI-source rule and WVR-002 content
-- E12 connectors and mocks
-- E13 ring-fencing and privacy
-- E14 cost
-
-Critical and High findings: none known, because no review has run.
+- **E02/E03 pass 1** (`reviews/plan-review.md`): not ready, 10 blocking. Gate decision `review/plan-feedback-1.md`. All ten and every "worth fixing" item are addressed (`plan.md` "Plan gate feedback 1"), except that B3's parse is still to run. **Not re-reviewed.**
+- **E09 (due before G3), E04, E12, E13, E14**: **not run**; asked for at the next review pass. E06 at G5. A builder does not arrange its own review.
 
 ## 5. Assumptions and open questions
 
 | ID | Item | Owner | Due |
 |---|---|---|---|
-| DEC-F022-01 | Pass-3 readings: Q8 effects; sc. 18 changes go into the open Draft; "every version Discarded" (`plan.md` "G2 carry-ins") | Product owner | G3 |
-| DEC-F022-02 | Pack version: next free minor at rebase (2.11.0 if free) | Tech lead | Before implement |
-| DEC-F022-03 | New problem type `refused` (409) with reasons, added to F-006's Problem schema | Architect | G3 |
-| DEC-F022-04 | Approver personas: the two seeded ones, plus a third only if needed | Tech lead | Before implement |
-| DEC-F022-05 | **[Confirm]** Dataverse mechanism for RS-20 to RS-24 and the bound actions; refused outside simulated mode until confirmed | Architect; security lead | Before the first sandbox run |
-| DEC-F022-06 | Contract lint and parse **not run** (Spectral not installed; parse permission not granted); first implement task T-CTR-01 | Tech lead | First implement task; G5 |
-| DEC-F022-07 | Data classes of the new fields | Compliance owner | G3 |
-| DEC-F022-08, -09 | Message wording; input limits | Product owner; tech lead | G3 |
+| DEC-F022-05 | **[Confirm]** Dataverse mechanism for RS-20 to RS-26 and the three actions | Architect; security lead | Before the first sandbox run |
+| DEC-F022-06 | Contract parse (before approval) and lint **not run** | Tech lead | G3; G5 |
+| DEC-F022-09 | The 24,000-character limit covers five routes; the accepted text said three | Tech lead | G3 |
+| DEC-F022-10 | RS and SCK numbers re-read at rebase (an unmerged F-049 draft also uses RS-20 to RS-25) | Tech lead | Before implement |
+| DEC-F022-11 | A Relationship Owner cannot retry a partly saved link set | Product owner | G3 |
+| DEC-F022-12 | Who may read return reason records (interim: nobody) | Compliance owner | Before G7 |
+| DEC-F022-13 | A restarted draft copies discarded content and is numbered 1 (B6, against FR-019 and FR-017 wording) | Product owner | G3 |
+| DEC-F022-02, -04, -08 | Pack version; approver personas; message wording | Tech lead; product owner | Before implement; G3 |
+| PA-1 to PA-4 | Privacy questions. **PA-1 not decided**; interim `sensitive`, not masked | Compliance owner | G3 |
 | OI-F022-01 | Relationship owner creates no position | Product owner | Before G7 |
 | WVR-PERF-01 | Record of the 7 Dec owner rule still pending in `governance/decisions/` | Product owner | Record it |
-| PA-1 to PA-3 | Privacy questions (REG-003, REG-004, classes) | Compliance owner | G3 |
-| R-22-01, R-22-02 | Residual risks: real-store rules unconfirmed; Q8 classification freeze | Security lead; product owner | G3 (accept or not) |
+| R-22-01, R-22-02 | Residual risks: real-store rules unconfirmed; Q8 classification freeze | Security lead; product owner | G3 |
+
+Accepted in plan feedback 1, for the product owner to review: DEC-F022-01, -03, -07, Q7, Q8, A-09.
+
+**For the approver to check**:
+- `review/plan-feedback-1.md` says it was given under DLG-001, but `features_named` in `governance/decisions/agent-delegation.yaml` does not list F-022.
+- The DEC-F016-CR09 record is not in this checkout; its conditions are applied as the feedback quotes them.
 
 ## 6. Changes since last approval
 
-None. This is the first G3 pack. `spec.md` is unchanged since G2 (`checklists/spec-changes.md`).
+No G3 approval yet. Since the first G3 pack: the changes for plan feedback 1 (`review/impact.md`). `spec.md` is unchanged since G2.
 
 ## 7. Agent self-check
 
-**Rules followed**:
-- No human-owned file was edited: `spec.md`, governance and `AGENTS.md` were not touched.
-- No other feature's files were edited. Their changes are change requests.
-- Only `docs/architecture/architecture.md` §15 was added outside this feature's folder, and P17 and `prompts/plan-context.md` require it.
+**Rules followed**: no human-owned file edited; no other feature's files edited; outside this folder only `docs/architecture/architecture.md` §15 and this pack. Nothing committed or pushed in this round.
 
 **Checks run (Observed, 2026-12-08)**:
-- `check_gate.py --gate G2` passed.
-- `check_gate.py --baseline` passed.
+- `check_gate.py --gate G2` and `--baseline` passed.
 - `check_residency.py` passed: 0 region problems, 12 unrecorded locations, none used by F-022.
 
 **Not run**:
-- `.specify/scripts/bash/setup-plan.sh` needed a permission not granted. Its only step, copying the plan template, was done by hand.
-- The YAML/JSON parse of the new contracts was not run (permission not granted).
-- Spectral, `check_traceability.py`, build, test, lint and type check were not run. No code was changed at this stage.
-
-**Observations to note**:
-- The memory hint for owner screen patterns named a `design-system.md` that does not exist in this checkout. The UI contract cites F-050 instead.
+- Parse of the contract file: `pytest` is not installed and `python3 -c` needed a permission not granted. It was read through by eye; that read found and fixed four inline descriptions cut short by a comma. Run from the worktree root:
+  `python3 -c "import yaml; yaml.safe_load(open('specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml'))"`
+  This proves the YAML parses, not that it is valid OpenAPI.
+- Spectral, `check_traceability.py`, build, test, lint, type check, Graph scope check. No code changed.
 
 **Stop events**: none. **Injection suspects**: none.
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Run `/speckit.checklist`, and arrange the E-reviews listed in §4, before deciding.
-
-The plan is ready for review with three conditions:
-- DEC-F022-05 must stay open, and the new store operations stay refused outside simulated mode, until a person confirms the Dataverse mechanism.
-- DEC-F022-06: the first implement task parses every new contract file.
-- The product owner confirms DEC-F022-01.
+Run the parse, then the next review pass with E09, E04, E12, E13 and E14. Do not approve before E09.
 
 Waiting for human decision on G3.

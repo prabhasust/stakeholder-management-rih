@@ -10,16 +10,24 @@ eligible approver; no position or version created by a relationship owner; chang
 open; the owner's return when the approver is not eligible.
 
 ## Decision
-In `packages/access-model`: `RecordFacts` gains `authors`, `audience`, `namedApprover`; the own-draft step tests
-`authors.includes(user)`; the approver grant becomes `approve` on `position-version` with condition `named-approver`
-and no `edit`; the relationship owner's `create` grant leaves out `POSITION_TABLES`; a `draft_audience` step
-(ADR-F022-02). Approver eligibility (role, scope, clearance) is worked out in the backend from F-009's confirmed
-membership (`groupsOfNamedUser`, reused from F-014) and F-006's `canSee`. Return uses action `approve`; submit, edit,
-discard, retire and the owner's return use `edit`. The records mock's copy follows (parity test).
+In `packages/access-model`: `RecordFacts` gains `authors`, `audience`, `namedApprover`, `positionStatus`; the
+own-draft step tests `authors.includes(user)` and applies to **`approve` only**; the approver grant becomes `approve`
+on `position-version` with condition `named-approver`, and no `edit`; returning is decided by `decideReturn` (that same
+right, without the own-draft step), so a named approver who is also an author may return but not approve. No `return`
+value joins the published `Action` list, and a return logs as action `approve` (plan gate feedback 2;
+`data-model.md` §1.7). The relationship owner's `create` grant leaves out
+`POSITION_TABLES`; a `draft_audience` step (ADR-F022-02). **A version has no owner of its own**: decisions on a version
+take the owner (`responsiblePerson`), the named approver and the position status from the **parent position**, so an
+Engager creates, edits, submits and discards drafts on a position they own. Approver eligibility (role, scope,
+clearance) is worked out in the backend from F-009's confirmed membership (`groupsOfNamedUser`, reused from F-014) and
+F-006's `canSee`. Submit, edit, discard, retire and the owner's return use `edit`. The records mock keeps its own
+reading of these rights; T-CON-03 compares the two.
 
 ## Options
 1. **Change F-006's one rule set (chosen)**: one definition (P3), used by every route.
 2. Extra checks only in F-022's doors: the approver could still edit In review rows through generic doors.
+3. A seventh access-model action `return`: changes F-006's published `Action` schema, the allowed areas and the log
+   mapping for one door; rejected at the plan gate (feedback 2).
 
 ## Consequences
 Earlier tests that expect the approver to edit In review rows change (`data-model.md` §8). OI-F022-01 (should a

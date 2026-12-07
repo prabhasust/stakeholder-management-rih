@@ -10,7 +10,8 @@ The store's `srih_position` row is readable by everyone who may open the positio
 ## Decision
 The position row's `title`, `positionType`, `issue` and `currentApprovedVersion` are always the approved ones. A
 version carries its own `proposedTitle`, `proposedType`, `proposedIssue` and `body`; approval copies them to the
-position in the approval change set (ADR-F022-04). Creating, editing, submitting, returning or discarding a version
+position in the approval action (ADR-F022-04). Discarding a never-approved position's version also copies its title,
+type and issue to the position row, which only its audience can read, so a Discarded card shows the last values. Creating, editing, submitting, returning or discarding a version
 writes only the version row (and, for a never-approved position, the position's `audience`, which only that audience
 can read). The version number is set at create as approved versions + 1 (one open version at a time, RS-24). The
 stored position `status` is a lifecycle (`never-approved`, `approved`, `retired`); the status a viewer sees is worked

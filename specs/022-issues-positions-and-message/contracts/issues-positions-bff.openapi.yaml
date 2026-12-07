@@ -16,8 +16,12 @@ info:
     the security scheme are F-006's, F-013's and F-014's definitions, referenced (constitution P3). F-022 adds one
     problem type, urn:srih:problem:refused (409), a business-rule refusal carrying a reason from data-model §6; it is
     never used for an access refusal (that is 403 or 404). Every write takes an Idempotency-Key: a repeat with the same
-    key returns the kept reply only after the request is decided again against the current settings (P7 kept-reply
-    rule); a repeat that is now refused is refused and logged like a first call. No door deletes anything (FR-009).
+    key returns the kept reply only after the caller's sight and role right are checked again against the current
+    settings (P7 kept-reply rule; the version's status is not re-tested, or a retry would be refused by its own
+    success); a repeat that is now refused is refused and logged like a first call. Every write checks in this order:
+    sight (404), own draft on approve (409), role right (403), open-version block (409 change_in_progress), business
+    rules (409). A version has no owner of its own: decisions on it use the parent position's owner, named approver and
+    status. No door deletes anything (FR-009).
   x-srih-feature: F-022
 servers:
   - url: https://localhost
@@ -28,8 +32,9 @@ x-srih-rate-limit: >
   F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store throttle that
   outlasts the connector's retries is also 429 throttled.
 x-srih-body-limit: >
-  4,000 characters of JSON for every door, except createPosition, createPositionVersion and updatePositionVersion,
-  which accept 24,000 (CR-F022-01 part F; wording up to 20,000). Over the limit: 400 bad_request, nothing read.
+  4,000 characters of JSON for every door, except createIssue, updateIssue, createPosition, createPositionVersion and
+  updatePositionVersion, which accept 24,000 (CR-F022-01 part F; wording up to 20,000; state of play and description
+  up to 4,000 each; up to 100 links). Over the limit: 400 bad_request, nothing read.
 paths:
   /api/v1/issues:
     get:
@@ -37,7 +42,9 @@ paths:
       summary: One page of the issues the user may open, with type chip, status and owner (FR-005, FR-007)
       description: >
         Every filter and card is worked out only over issues, and links, the user may open. An issue "has role X" when
-        any of its links the user may open has role X. Default order: modifiedOn descending, id as tie-breaker.
+        any of its links the user may open has role X. Default order: modifiedOn descending, id as tie-breaker. The role
+        filters are applied while reading store pages until the reply page is full or no rows are left, so a page is
+        short only when it is the last.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -69,9 +76,13 @@ paths:
         Needs F-006 create on business records. Owner = the caller; status open. Each link target is read as the caller
         first; one the caller may not open is 400 link_target_not_found with the same body as a missing id. A person
         link needs exactly one role (missing: 400 naming role) whose side matches the person's type (409
-        role_side_mismatch). Linking
-        a position also needs the right to change that position (FR-002, FR-033). The issue and its links are written
-        in one change set (≤ 10 writes; more links are 400 naming links).
+        role_side_mismatch). Linking a position also needs the right to change that position and follows linkToIssue's
+        rules by position state. Everything is checked before anything is written. The links are written in several
+        change sets of at most 10 writes: the first holds the issue, the interaction of fromInteraction, any other
+        interaction and position links (at most 8 interaction and position writes in all, else 400 naming links) and as
+        many people as fit; later ones hold people only. If a later set fails, the issue exists, no further set is sent,
+        and the 201 reply lists the people not linked in notLinked; linkToIssue links them (it needs the right to update
+        the issue).
       x-srih-door-kind: write
       parameters: &writeParams
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -205,6 +216,16 @@ paths:
     post:
       operationId: linkToIssue
       summary: Link a person (with one role), an interaction or a position to an issue (FR-002)
+      description: >
+        Needs the right to update the issue and sight of the target. A person: a person link. An interaction: one
+        issue-interaction relation row (never a person link). Linking something already linked (same person and role, or
+        same interaction) changes nothing and is 200. A position, by its state: never-approved or approved with an open
+        Draft, for its owner or an author with the update right, sets the Draft's proposed issue (the issue page shows
+        it, marked proposed, only to those who may see the draft); other audience members 403; a version In review, 409
+        version_locked; approved with no open version, or never-approved with every version discarded, 409
+        new_version_needed; retired, 409 retired; an approved position's open version the caller cannot see, 409
+        change_in_progress; a never-approved position outside its audience, 400 link_target_not_found; no right to
+        change the position, 403.
       x-srih-door-kind: write
       parameters: *writeParams
       requestBody:
@@ -234,12 +255,16 @@ paths:
       description: >
         Only positions the caller may open (never-approved ones only for their audience, FR-019). status filters the
         viewerStatus (data-model §3). mine=true with reviewOverdue=true gives the caller's own positions with a review
-        overdue (FR-023). Default order: title ascending, id as tie-breaker.
+        overdue (FR-023). A never-approved position is shown and filtered by its open version's title, type and issue;
+        an approved one shows the approved values, and for its audience the type and issue filters also match the open
+        version's (data-model §3). Default order: stored title ascending, id as tie-breaker. Filters that depend on the
+        viewer are applied while reading store pages until the reply page is full or no rows are left, so a page is
+        short only when it is the last.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
-        - {name: issue, in: query, required: false, schema: {type: string, format: uuid, x-data-class: general}, description: An issue the caller may not open gives an empty page, never 404.}
+        - {name: issue, in: query, required: false, schema: {type: string, format: uuid, x-data-class: general}, description: 'An issue the caller may not open gives an empty page, never 404.'}
         - {name: positionType, in: query, required: false, schema: {$ref: '#/components/schemas/PositionType'}}
         - {name: status, in: query, required: false, schema: {$ref: '#/components/schemas/ViewerStatus'}}
         - {name: reviewOverdue, in: query, required: false, schema: {type: boolean, x-data-class: general}}
@@ -291,8 +316,9 @@ paths:
       operationId: searchPositions
       summary: Keyword search over title and the wording the caller is shown (FR-011)
       description: >
-        Searches the approved title and current approved wording; for the audience of an open version, also its title
-        and wording. Earlier approved and discarded wording is not searched (P-05). Changes nothing.
+        Searches the approved title and current approved wording; for the audience of an open version, also its proposed
+        title and wording (a never-approved position by those only). Earlier approved and discarded wording is not
+        searched (P-05). Changes nothing.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -358,7 +384,10 @@ paths:
       responses: &positionWriteResponses
         '200':
           description: Changed; the position page.
-          headers: *readHeaders
+          # Written out, not *readHeaders: an alias inside this aliased block passes the YAML reader's alias limit.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PositionView'}
@@ -479,10 +508,12 @@ paths:
       operationId: discardOpenDraftUnseen
       summary: An S&E Lead discards a change in progress they cannot see (FR-034)
       description: >
-        SRIH S&E Lead with the position's scope and clearance, on an approved position whose open version is a Draft
-        hidden from them. Runs the store action srih_DiscardOpenDraft as the caller (ADR-F022-03); returns no text,
-        number or author of the draft. An open version In review is refused 409 change_in_progress with the same body
-        as the blocked action (F2). A never-approved position is 404 (Q7). Audited (positionEvent discarded).
+        SRIH S&E Lead with the position's scope and clearance (anyone else 403), on an approved position whose open
+        version is a Draft hidden from them. The screen offers it only after a blocked action replied with
+        discardPossible. Runs the store action srih_DiscardOpenDraft as the caller (ADR-F022-03); returns no text,
+        number or author of the draft. An open version In review is refused 409 change_in_progress, without
+        discardPossible (F2). A draft the caller can see is 409 version_open (use discardPositionVersion). Nothing open
+        is 412 conflict. A never-approved position is 404 (Q7). Audited (positionEvent discarded).
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -493,11 +524,14 @@ paths:
       - $ref: '#/components/parameters/Id'
     post:
       operationId: createPositionVersion
-      summary: Start a new Draft version from the current approved one (FR-020)
+      summary: Start a new Draft version (FR-020; Story 4 sc. 9)
       description: >
-        Update right; position approved; no open version. The Draft starts from the current approved title, type, issue
-        and wording, with any of them changed by the body. Number = approved versions + 1. Authors [caller]. Writes only
-        the version row (R-02).
+        Update right; no open version. On an approved position the Draft starts from the current approved title, type,
+        issue and wording, the body may change any content field, and only the version row is written (R-02). On a
+        never-approved position whose every version is discarded, only the owner may call it, and the Draft is blank
+        (DEC-F022-13): nothing is copied from a discarded version, so the body must carry title, positionType and
+        wording (400 bad_request naming the first one missing); issue is optional. In both cases authors is [caller]
+        and the number is approved versions + 1. Retired: 409 retired.
       x-srih-door-kind: write
       parameters: *writeParams
       requestBody:
@@ -517,6 +551,7 @@ paths:
         '403': {$ref: '#/components/responses/NotAllowed'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Refused'}
+        '412': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/WriteUnavailable'}
   /api/v1/positions/{id}/versions/{versionId}:
@@ -538,7 +573,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/VersionContentChange'}
+            schema: {allOf: [{$ref: '#/components/schemas/VersionContentChange'}], minProperties: 1}
       responses: *positionWriteResponses
   /api/v1/positions/{id}/versions/{versionId}/submit:
     parameters:
@@ -567,10 +602,11 @@ paths:
       description: >
         Named approver only, still eligible, not an author (409 own_draft, every author barred). submissionNumber must
         be the current one (stale_submission) and the stored content must match the fingerprint (content_changed); both
-        refusals are logged without wording (FR-037). One change set: version approved and locked with approvedBy and
-        approvedOn; position currentApprovedVersion, status approved, title, type and issue from the version, next
-        review date = approval date + review.months.position (default 3). All or nothing; a timeout after sending is
-        503 outcome_unknown. A repeat with the same Idempotency-Key takes effect once.
+        refusals are logged without wording (FR-037). One store action (ADR-F022-04), which checks all of this again:
+        version approved and locked with approvedBy and approvedOn; position currentApprovedVersion, status approved,
+        title, type and issue from the version, next review date = approval date + review.months.position (default 3).
+        All or nothing; a timeout after sending is 503 outcome_unknown. A repeat with the same Idempotency-Key takes
+        effect once.
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -590,9 +626,11 @@ paths:
       operationId: returnPositionVersion
       summary: The named approver returns the version to Draft with a comment (FR-017)
       description: >
-        Named approver only, still eligible (an author who is the named approver may return). Comment required.
-        Removes the approver from the audience; the comment is shown to the owner and authors only; positionEvent
-        returned (for F-032).
+        Named approver only, still eligible (an author who is the named approver may return: return has no own-draft
+        check). Logged as action approve with positionEvent returned. Comment required. Removes the approver from the audience; the comment is shown to the owner and authors
+        only and kept as an audited return record; positionEvent returned (for F-032). If the return ends the caller's
+        sight of the position (a never-approved one), the reply is ReturnReceipt, which carries nothing about the
+        position; a later repeat is then 404.
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -603,7 +641,24 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/CommentRequest'}
-      responses: *positionWriteResponses
+      responses:
+        '200':
+          description: Returned; the position page, or a receipt when the caller can no longer see the position.
+          headers: *readHeaders
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/PositionView'}
+                  - {$ref: '#/components/schemas/ReturnReceipt'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Refused'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
   /api/v1/positions/{id}/versions/{versionId}/return-to-draft:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -769,7 +824,7 @@ components:
         scope: {type: string, enum: [network, retail-facing, network-and-retail-facing, hub-wide], description: One the caller belongs to; never shown to users as "scope" (FS 9.6). Absent = the caller's only scope; 400 if they hold more than one., x-data-class: general}
         sensitivity: {$ref: '#/components/schemas/Sensitivity'}
         fromInteraction: {type: string, format: uuid, description: FR-008; the interaction and its people links from prefillIssueFromInteraction., x-data-class: general}
-        links: {type: array, maxItems: 9, items: {$ref: '#/components/schemas/IssueLinkRequest'}}
+        links: {type: array, maxItems: 100, description: At most 8 interaction and position writes in all (the interaction of fromInteraction included)., items: {$ref: '#/components/schemas/IssueLinkRequest'}}
     IssueChange:
       type: object
       additionalProperties: false
@@ -843,13 +898,14 @@ components:
     LinkedPosition:
       type: object
       additionalProperties: false
-      required: [id, title, positionType, viewerStatus, approvedWording]
+      required: [id, title, positionType, viewerStatus, approvedWording, proposed]
       properties:
+        proposed: {type: boolean, description: 'True when the link to this issue is only in an open version the caller may see (shown as "Proposed, not approved").', x-data-class: general}
         id: {type: string, format: uuid, x-data-class: general}
         title: {$ref: '#/components/schemas/Title'}
         positionType: {$ref: '#/components/schemas/PositionType'}
         viewerStatus: {$ref: '#/components/schemas/ViewerStatus'}
-        approvedWording: {type: [string, 'null'], maxLength: 20000, description: The current approved wording, or null (the screen says "No approved version yet"). Never draft wording., x-data-class: sensitive}
+        approvedWording: {type: [string, 'null'], maxLength: 20000, description: 'The current approved wording, or null (the screen says "No approved version yet"). Never draft wording.', x-data-class: sensitive}
     IssueView:
       type: object
       additionalProperties: false
@@ -862,7 +918,7 @@ components:
         status: {$ref: '#/components/schemas/IssueStatus'}
         owner: {$ref: '#/components/schemas/HubUserRef'}
         description: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
-        stateOfPlay: {type: [string, 'null'], maxLength: 4000, description: null when F-006 masks it., x-data-class: sensitive}
+        stateOfPlay: {type: [string, 'null'], maxLength: 4000, description: 'null only if the setting access.hiddenFields names it (it does not today; it names issue.description).', x-data-class: sensitive}
         category: {type: [string, 'null'], maxLength: 200, x-data-class: general}
         sensitivity: {$ref: '#/components/schemas/Sensitivity'}
         people: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedPerson'}}
@@ -872,6 +928,18 @@ components:
           type: array
           maxItems: 5
           items: {type: string, enum: [edit, close, reopen, link, new-position], x-data-class: general}
+        notLinked:
+          type: array
+          description: Only on a createIssue reply, when some people could not be linked.
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [person, role, outcome]
+            properties:
+              person: {type: string, format: uuid, x-data-class: general}
+              role: {type: string, format: uuid, x-data-class: general}
+              outcome: {type: string, enum: [not_saved, not_confirmed], description: not_confirmed after a timeout; the link may exist., x-data-class: general}
     PositionCard:
       type: object
       additionalProperties: false
@@ -933,6 +1001,14 @@ components:
         submissionNumber: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
         returnComment: {type: [string, 'null'], maxLength: 2000, description: Owner and authors only; null for the approver., x-data-class: sensitive}
         returnKind: {type: [string, 'null'], enum: [approver-return, owner-return, null], x-data-class: general}
+        returnedBy: {oneOf: [{$ref: '#/components/schemas/HubUserRef'}, {type: 'null'}], description: Owner and authors only; null for others.}
+        returnedOn: {type: [string, 'null'], format: date-time, x-data-class: general}
+    ReturnReceipt:
+      type: object
+      additionalProperties: false
+      required: [returned]
+      properties:
+        returned: {type: boolean, const: true, x-data-class: general}
     PositionView:
       type: object
       additionalProperties: false
@@ -951,16 +1027,16 @@ components:
         reviewOverdue: {type: boolean, x-data-class: general}
         sensitivity: {$ref: '#/components/schemas/Sensitivity'}
         currentApproved: {oneOf: [{$ref: '#/components/schemas/ApprovedVersionView'}, {type: 'null'}]}
-        history: {type: array, maxItems: 1000, description: Every approved version, newest first., items: {$ref: '#/components/schemas/ApprovedVersionView'}}
+        history: {type: array, maxItems: 1000, description: 'Every approved version, newest first.', items: {$ref: '#/components/schemas/ApprovedVersionView'}}
         openDraft: {$ref: '#/components/schemas/OpenVersionView'}
         retiredBy: {$ref: '#/components/schemas/HubUserRef'}
         retiredOn: {type: string, format: date-time, x-data-class: general}
         people: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedPerson'}}
         allowedActions:
           type: array
-          maxItems: 14
-          description: Guides which buttons show; every door decides again (FR-012).
-          items: {type: string, enum: [new-version, edit-draft, submit, approve, return, return-to-draft, discard, discard-unseen, name-approver, change-owner, change-review-date, link, retire, reclassify], x-data-class: general}
+          maxItems: 13
+          description: Guides which buttons show; every door decides again (FR-012). The blind discard is never listed; it is offered only by a blocked reply (discardPossible).
+          items: {type: string, enum: [new-version, edit-draft, submit, approve, return, return-to-draft, discard, name-approver, change-owner, change-review-date, link, retire, reclassify], x-data-class: general}
     PositionCreate:
       type: object
       additionalProperties: false
@@ -1026,8 +1102,10 @@ components:
       description: >
         The role or action is not allowed (F-006), including a relationship owner creating a position. One body for
         every reason, as F-006. Logged like every refusal (AM-13). An author asking to approve a version they can see is
-        409 refused, reason own_draft, so the message can say why (Story 3 sc. 4); F-006's decision still refuses it. Type urn:srih:problem:not_allowed. A record
-        the caller may not open is never 403: it is 404.
+        409 refused, reason own_draft, so the message can say why (Story 3 sc. 4); F-006's decision still refuses it.
+        Approve or return by a caller who can see the version but holds no approve right is 403; a holder of the right
+        who is not the named approver gets 409 not_named_approver. Type urn:srih:problem:not_allowed. A record the
+        caller may not open is never 403: it is 404.
       headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
       content:
         application/problem+json:
@@ -1039,11 +1117,13 @@ components:
         A business rule refuses the change; nothing changed. Type urn:srih:problem:refused, with `reason` from
         data-model §6 (own_draft, not_named_approver, approver_not_eligible, approver_is_self, approver_still_eligible,
         content_changed, stale_submission, version_open, version_in_review, version_locked, change_in_progress,
-        not_retirable, retired, role_side_mismatch). change_in_progress always has the same detail
-        ("This position has a change in progress. Ask the position owner.") and no other field. Logged (FR-037).
+        not_retirable, retired, role_side_mismatch, new_version_needed). change_in_progress always has the same detail
+        ("This position has a change in progress. Ask the position owner.") and nothing about the version. Its one
+        extra field, `discardPossible: true`, is sent only to an S&E Lead with the position's scope and clearance when
+        the hidden version can be discarded (FR-034). Logged (FR-037). F-006's Problem schema allows no extra property
+        today; CR-F022-01 part G adds the type urn:srih:problem:refused, the optional `reason` (this enum) and the
+        optional `discardPossible` to it, so this reply is exactly F-006's Problem with those properties.
       headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
-        F-006's Problem schema allows no extra property today; CR-F022-01 part G adds the type urn:srih:problem:refused
-        and an optional `reason` (this enum) to it, so this reply is exactly F-006's Problem with `reason` present.
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}

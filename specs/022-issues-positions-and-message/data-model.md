@@ -110,10 +110,52 @@ door returns it and no signed-in user reads it. Who may read it for audit is DEC
 
 ### 1.7 Approval event (access log; R-09)
 
-One access-log entry per transition, detail key `positionEvent` with one of: `submitted`, `approved`, `returned`,
-`returned_to_draft`, `discarded`, `draft_restarted`, `retired`, `approver_changed`; plus user, time, table, record id.
-Never wording, title or comment (FR-037). The entry is written inside the store action that makes the change, from the
-request id and detail the backend passes (as F-006's scope change).
+One access-log entry per transition, with the new `detail` key `positionEvent` (CR-F022-01 J): one of `submitted`,
+`approved`, `returned`, `returned_to_draft`, `discarded`, `retired`, `approver_changed`; plus user, time, table and
+record id. Never wording, title or comment (FR-037).
+
+- **`action` and `outcome` use only F-006's existing values.** No log action, access-model `Action`, allowed-area
+  action or my-access value is added (plan gate feedback 2).
+- **Returning a version stays internal.** It is not an `Action`: `decideReturn` (`packages/access-model`, beside
+  `decideScopeChange`) asks for the existing `approve` right as the named approver and has no own-draft step. It logs as
+  action `approve`, with `positionEvent` `returned` when it happens.
+- **`positionEvent` is set by the store only**, on `allowed` entries only. The backend passes `door`, `requestId` and
+  `adminRole`; a `LogDetail` that holds `positionEvent` or does not match the published key pattern is refused. F-032
+  reads entries that have the key. It is never sent in a security event (F-006 data-model §9, like `mode`).
+
+**Every store call and what is logged.** "Store" = written by the action itself, in its own transaction (as F-006's
+scope change). "Backend" = written by F-006's create-only access-log identity.
+
+| Store call or hub refusal | `action` | `outcome` | `positionEvent` | Written by | Record named |
+|---|---|---|---|---|---|
+| `srih_ChangePositionState` `submit` | `edit` | `allowed` | `submitted` | store | version |
+| … `approve` | `approve` | `allowed` | `approved` | store | version |
+| … `return` | `approve` | `allowed` | `returned` | store | version |
+| … `return-to-draft` | `edit` | `allowed` | `returned_to_draft` | store | version |
+| … `discard` | `edit` | `allowed` | `discarded` | store | version |
+| … `retire` | `edit` | `allowed` | `retired` | store | position |
+| … `name-approver` | `edit` | `allowed` | `approver_changed` | store | position |
+| `srih_DiscardOpenDraft` | `edit` | `allowed` | `discarded` | store | version |
+| `srih_PositionOpenVersionState`, answered (a read) | `read` | `allowed` | none | store | position |
+| Any of the three actions refused by the store (not visible, no right, a rule of RS-22 such as `own_draft`, `content_changed`, `stale_submission`) | the call's value above (`approve` for approve and return; `read` for the state check; otherwise `edit`) | `refused` | none | store | the id the call named (version if sent, else position) |
+| A writing action fails for another reason (412, unavailable, bad data) | the call's value above | `failed` | none | backend | as above |
+| A writing action times out or is throttled | — no backend entry: the store may already hold its own (as F-006's scope change) | — | — | — | — |
+| The state check fails (down, slow, throttled, bad data) | — none, as for any failed read | — | — | — | — |
+| The entry of an action cannot be written | — nothing is changed or answered; 503 `log_unavailable` | — | — | — | — |
+| The backend refuses a write door before any write (403, 404, 409 `refused`, `change_in_progress` included) | the door's value: `approve` (approve, return), `create` (new position, new version, new issue), `scope-change`, otherwise `edit` | `refused` | none | backend, with `access.denied` | the record asked for |
+| Plain create: position with v1, new version, issue (first change set) | `create` | `allowed` (before the call; a second entry names the new record, as F-006) | none | backend | position, version or issue |
+| Plain update: issue change, close, reopen, link, later change sets of an issue create, Draft content, proposed issue, review date, owner | `edit` | `allowed` (before the call) | none | backend | the parent issue or position; the version for Draft content |
+| A plain write fails | `create` or `edit` | `failed` (after the `allowed` entry, as F-006) | none | backend | as above |
+| Scope or sensitivity change | `scope-change` | as F-006 | none | as F-006 (unchanged) | position or issue |
+| Read, list, search, feed, export | `read` or `export`, as F-006 FR-016 decides | `allowed` or `refused` | none | backend | as F-006 |
+| A plain write sent straight to the store and refused (RS-21, RS-23 to RS-26) | — **no hub entry**; the real store's auditing records it (**[Confirm]**, DEC-F022-05; not provable in simulated mode) | — | — | — | — |
+
+Receipt: `action` on `allowed` entries; on `refused` ones `scope` when the record is not visible, else `action`. A 400
+for bad input writes no entry. The store's own entries send no security event; a refused or failed approval that never
+left the backend sends `access.denied` as every F-006 refusal does.
+
+**Reviewer note**: plan feedback 2 gives "action `view`" as an example for the state check. The log's `action` list has
+no `view`; F-006 logs a view as `read` (`LOG_ACTION`, **Observed**), so the state check writes `read`.
 
 ### 1.8 Issues and positions answer-key entry (test only)
 
@@ -145,8 +187,7 @@ tests it (FR-029). Never loaded into the hub or a mock.
 
 | From → to | How | Who | Caller sends | Store sets |
 |---|---|---|---|---|
-| none → `draft` | create | on a new position: its creator; on an `approved` position with no open version: U | `position`, `versionNumber` (= approved versions + 1), `status` `draft`, `body`, `proposed*` | `authors` [caller], `audience`, `locked` false, `submissionNumber` 0 |
-| none → `draft` on a never-approved position whose every version is `discarded` | action `restart-draft` | the **owner**, with U | optional new content | content copied from the last discarded version (then the caller's changes); `versionNumber` = approved versions + 1 (so 1); `authors` = that version's authors + the owner; position `audience` |
+| none → `draft` | create | on a new position: its creator; on an `approved` position with no open version: U; on a never-approved position whose every version is `discarded`: the **owner** only, with U (a blank draft, below) | `position`, `versionNumber` (= approved versions + 1), `status` `draft`, `body`, `proposed*` | `authors` [caller], `audience` (and the position's), `locked` false, `submissionNumber` 0 |
 | `draft` → `draft` | update | owner or author, with U | `body`, `proposedTitle`, `proposedType`, `proposedIssue` | `authors` + caller, `audience` |
 | `draft` → `in-review` | action `submit` | owner or author, with U; named approver eligible | nothing | `submittedBy/On`, `submittedFingerprint`, `submissionNumber` + 1, `audience` + approver, return fields cleared |
 | `in-review` → `approved` | action `approve` | the **named approver**, holding SRIH Approver, the scope and clearance, **not in `authors`** | `submissionNumber` | after checking number and fingerprint: version `status`, `locked`, `approvedBy/On`, `audience` []; position `title`, `positionType`, `issue`, `currentApprovedVersion`, `status`, `nextReviewDate`, `audience` [] |
@@ -156,6 +197,14 @@ tests it (FR-029). Never loaded into the hub or a mock.
 | `draft` → `discarded` | `discardOpenDraft` | S&E Lead with scope and clearance, position `approved` | nothing | as above |
 
 Nothing leaves `approved` or `discarded`.
+
+**A restarted draft is blank** (**Decision**, product owner, plan gate feedback 2; DEC-F022-13). Nothing of a discarded
+version is read, copied or pre-filled: not its wording, title, type, issue or authors. The owner types the title, type
+and wording (the issue is optional) in an empty form, and the draft is made from those only. It is numbered 1 and its
+only author is the owner.
+
+**Reviewer note**: every version holds a title, type and wording (§1.3), so "blank" is an empty form whose three
+required fields the owner fills before the draft is saved, not a saved row with empty wording.
 
 ### 2.2 Every allowed change to a position row
 
@@ -217,7 +266,7 @@ door reads store pages in the list order and keeps filtering until the reply pag
 | Version `in-review` | `audience` = owner + authors + named approver |
 | Version `approved` | everyone who may open the position |
 | Version `discarded` | nobody |
-| Position `never-approved` | `audience` = owner + authors of any version + named approver while a version is In review |
+| Position `never-approved` | `audience`: while a version is open, the same people as that version (FR-019); while every version is discarded, owner + authors of any version (FR-014). So an author of a discarded version only does not see the position while a restarted draft is open |
 | Position `approved`, `retired` | everyone who may open it |
 | Person link to a `never-approved` position | the position's `audience` (reads, lists, counts, change feed, history, export) |
 | Issue–interaction row | users who may open both the issue and the interaction |
@@ -254,11 +303,11 @@ So a user with no right to change anything never learns that a hidden change is 
 | Update, close, reopen, link issue | F-006 `edit` on the issue; and may open the linked record | (`not_allowed`); hidden record (`link_target_not_found`) | FR-002, FR-003 |
 | Create position + v1 | Engager, S&E Lead, Data Steward | Relationship Owner only (`not_allowed`) | FR-010 |
 | Start new version | U, position `approved`, no open version | open exists (`version_open` or `change_in_progress`); retired (`retired`) | FR-020, FR-021 |
-| Start new draft after every version was discarded (same door) | the **owner** with U, position `never-approved`, no open version; starts from the last discarded content; number = approved versions + 1 | not the owner (`not_allowed`, or 404 outside the audience) | FR-014, Story 4 sc. 9, P-04 |
+| Start new draft after every version was discarded (same door) | the **owner** with U, position `never-approved`, no open version; blank (§2.1): title, type and wording are required; number 1 | not the owner (`not_allowed`, or 404 outside the audience); a required field missing (400 `bad_request`, field named) | FR-014, FR-019, Story 4 sc. 9, P-04 |
 | Edit Draft content | owner or author of the Draft who is U | others (`not_allowed`); In review or approved (`version_locked`) | FR-020, FR-033 |
 | Submit | owner or author of the Draft who is U; approver named and eligible | no or ineligible approver (`approver_not_eligible`) | FR-015 |
 | Approve | named approver, eligible, not an author; fingerprint and `submissionNumber` match | author (`own_draft`); holds no approve right (403 `not_allowed`); holds it but is not named (`not_named_approver`); changed (`content_changed`); older (`stale_submission`) | FR-016, FR-017 |
-| Return (comment) | named approver, eligible, **an author included** (action `return` has no own-draft step) | no approve right (403); not named (`not_named_approver`); no comment (`bad_request`, field `comment`) | FR-017; spec Edge Cases |
+| Return (comment) | named approver, eligible, **an author included** (`decideReturn`: the `approve` right with no own-draft step, §1.7) | no approve right (403); not named (`not_named_approver`); no comment (`bad_request`, field `comment`) | FR-017; spec Edge Cases |
 | Return to draft (reason) | owner, U, scope and clearance, **only** when the named approver is not eligible | approver eligible (`approver_still_eligible`); not owner (`not_allowed`); no reason (`bad_request`) | FR-038 |
 | Discard own Draft | owner or author who is U | In review (`version_in_review`) | FR-034 |
 | Discard open Draft blind | S&E Lead with scope and clearance, position `approved`, blocked by it | not an S&E Lead (403); In review (`change_in_progress`, same message); never-approved (404); caller can see the draft (`version_open`); nothing open (412 conflict) | FR-034 |
@@ -312,7 +361,7 @@ In `createIssue` every link is checked before anything is written; one refused l
   outside the audience, RS-24 one open version and unique approved numbers, RS-25 issue–interaction rows, RS-26 return
   reason records. (RS-01 to RS-19 exist in this checkout; numbers are re-read at rebase, DEC-F022-10.)
 - **Store actions**: `srih_PositionOpenVersionState`, `srih_DiscardOpenDraft`, `srih_ChangePositionState` with
-  `Change` = `submit`, `approve`, `return`, `return-to-draft`, `discard`, `restart-draft`, `retire`, `name-approver`.
+  `Change` = `submit`, `approve`, `return`, `return-to-draft`, `discard`, `retire`, `name-approver`.
 - **Ask source rule (new)**: SCK-08 (SCK-07 is taken by F-019).
 - **Fault modes** (F-002's, reused): `down`, `slow`, `throttled`, `bad_data`, `duplicate`.
 - **Position events**: §1.7.
@@ -348,8 +397,8 @@ where the value changed:
 | `tests/unit/access-decide-action.test.ts` L30–33 | position `draft`, version `in-review`, `submittedBy` | updated to `authors` and `never-approved` (CR-F022-01) |
 | `tests/security/access-role-matrix.test.ts` L38; `access-mock-parity.test.ts` L33, L93 | position status `draft`/`in-review` | updated (approver no longer edits In review) |
 | `tests/unit/generator-access-cases.test.ts` L77, L91 | version drafted by a seeded approver; 103-record read | re-run; unchanged counts |
-| `tests/unit/assistant-seed.test.ts` L374–398 (T-PACK-05), L130 | no seeded `currentApprovedVersion`; issue canary in `description` | **changed**: F-022 seeds approved versions; T-PACK-05 re-pointed to SCK-07 (CR-F022-04) |
-| `tests/contract/assistant-answer-key.test.ts` L67–69 | current-approved-version rule | re-run with SCK-07 |
+| `tests/unit/assistant-seed.test.ts` L374–398 (T-PACK-05), L130 | no seeded `currentApprovedVersion`; issue canary in `description` | **changed**: F-022 seeds approved versions; T-PACK-05 re-pointed to SCK-08 (CR-F022-04) |
+| `tests/contract/assistant-answer-key.test.ts` L67–69 | current-approved-version rule | re-run with SCK-08 |
 | `tests/unit/records-seed-counts.test.ts` L40–72 | kind × scope × sensitivity, canaries | re-run; new items add, never remove |
 | `tests/unit/framework-pack-items.test.ts` L22, L35, L40; `design-system-pack.test.ts` L87, L261, L344 | issue counts | re-run; counts only grow |
 | `tests/support/access-scripted-run.ts` L108–122; `tests/system/record-cursor.test.ts` L24, L41; `request-id-path.test.ts` L48, L54; `record-door-problems.test.ts` L30; `tests/e2e/framework-accessibility.spec.ts` L167 | bulk issue titles and 101 count | unchanged |

@@ -12,8 +12,11 @@
 | Library list and search | positions, versions | F-006 + RS-20 (audience) + search limit | `library`, `library-search` | T-FENCE-01, T-DRF-01 |
 | Position page | position, versions, linked people | as above; open version only for the audience | `position-page` | T-DRF-02 |
 | Eligible approvers | hub users | owner only; names of eligible users | `eligible-approvers` | T-APR-02 |
-| Record pages: state of play (F-014) | issues | read as the user; masked | `register-person-page`, `register-organisation-page` (existing, extended) | T-REC-01 |
-| Existing routes: generic doors, search, change feed, export, change history, Ask | issues, positions, versions | RS-20 + `draft_audience` + SCK-07 | existing entries; canary sweep tables already include the three tables (**Observed**) | T-DRF-04, T-ASK-01 |
+| Record pages: state of play (F-014) | issues | read as the user (scope, clearance, role); not masked | `register-person-page`, `register-organisation-page` (existing, extended) | T-REC-01 |
+| Existing routes: generic doors, search, change feed, export, change history, Ask | issues, positions, versions | RS-20 + `draft_audience` + SCK-08 | existing entries; canary sweep tables already include the three tables (**Observed**) | T-DRF-04, T-ASK-01 |
+| Issue–interaction rows (store reads, change feed) | relation | seen only with both ends; stricter level (RS-25) | `issue-page`; new table added to the canary sweep (CR-F022-09, -11) | T-REL-01 |
+| Return reason records | return text | no signed-in read (RS-26) | new table added to the canary sweep as never returned | T-RET-01 |
+| The blocked reply with `discardPossible` | no record content | S&E Lead with scope and clearance only | with `position-page` | T-DRF-07 |
 | Wording to use (`wording-to-use.ts`) for later features | current approved version | as the user; current approved only | function, not a route | T-WORD-01 |
 
 A canary phrase sits in a Retail-facing issue's state of play and a Retail-facing position's wording (FR-030 item 9),
