@@ -1,0 +1,152 @@
+/*
+ * The look of the F-013 building blocks (F-050 FR-042, FR-043; UI-C1, UI-C2). No behaviour is here, only the look: every
+ * colour, size, space and radius is a semantic or component token, so a second brand and the three value sets reach the
+ * lists, forms and record pages with no code change. Class names are plain, one per part.
+ * The canvas is `color.surface.alt` (set in shell.css); cards sit on `color.surface`.
+ */
+
+/* ----- list: heading, tools and states ----- */
+.record-list-heading { margin: 0 0 var(--space-2); font-size: var(--font-size-title-2); line-height: var(--line-height-title); }
+.list-tools { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin: var(--space-2) 0; }
+.list-search { display: flex; gap: var(--space-1); align-items: flex-end; flex-wrap: wrap; margin-bottom: var(--space-2); }
+.list-search label, .list-filter label { display: block; color: var(--component-text-muted); font-size: var(--font-size-small); }
+.list-filter-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-end; }
+/* A select is as wide as its longest option; on a narrow screen it stops at the row, so the page needs no sideways scroll. */
+.list-filter, .list-filter-row > div, .list-filter select { max-width: 100%; }
+.list-filter, .list-filter-row > div { min-width: 0; }
+/* Each filter takes a share of the row and its select fills that share, so a long option name is cut inside the select
+   and never widens the page (pr feedback #1 point 1; NFR-UX-01). The row wraps when the shares no longer fit. */
+.list-filter-row > div { flex: 1 1 calc(var(--space-unit) * 24); max-width: calc(var(--space-unit) * 40); }
+.list-filter select { width: 100%; text-overflow: ellipsis; }
+.list-search input, .list-filter select, .field-control {
+  min-height: var(--density-control);
+  padding: 0 var(--space-1);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+.list-search-limit, .list-words { margin: 0; color: var(--component-text-muted); }
+.view-toggle { display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; }
+.view-toggle button, .list-search button[type="submit"] {
+  min-height: var(--density-control);
+  padding: 0 var(--space-2);
+  color: var(--component-button-secondary-foreground);
+  background: var(--color-surface);
+  border: 1px solid var(--component-button-secondary-border);
+  border-radius: var(--component-card-radius);
+}
+.view-toggle button[aria-pressed="true"] { border-color: var(--component-tabs-indicator); font-weight: var(--font-weight-strong); }
+.list-pager { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; margin-top: var(--space-2); }
+.list-pager p { margin: 0; }
+
+/* ----- list: table and cards, on the card surface ----- */
+.list-table-wrap { overflow-x: auto; background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.list-table { width: 100%; border-collapse: collapse; }
+.list-table th, .list-table td { min-height: var(--density-row); padding: var(--space-1) var(--space-2); text-align: left; border-bottom: 1px solid var(--component-card-border); }
+.list-table thead th { color: var(--component-text-muted); font-weight: var(--font-weight-strong); }
+.list-table tbody th { font-weight: var(--font-weight-regular); }
+.list-table .sort-button { color: inherit; background: transparent; border: 0; font: inherit; padding: 0; }
+.list-cards { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.list-card {
+  padding: var(--space-2);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  box-shadow: var(--component-card-elevation);
+}
+.list-card-name { margin: 0; }
+.list-card-facts { margin: 0; }
+.list-card-fact { display: flex; gap: var(--space-1); }
+.list-card-fact dd { margin: 0; }
+
+/* ----- record header (the title row and band of F-050 UI-20 and UI-21 build on these parts) ----- */
+.record-header { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-start; padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.record-header-body { min-width: 0; flex: 1 1 calc(var(--space-unit) * 32); }
+.record-header-name { margin: 0; overflow-wrap: anywhere; font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
+.record-header-line { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: 0; }
+.record-header-facts { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: 0; }
+.record-header-fact { display: flex; gap: var(--space-1); }
+.record-header-fact dd { margin: 0; }
+
+/* ----- action bar, status bar ----- */
+.action-bar { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin: var(--space-2) 0; }
+.action-bar-buttons { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.status-bar { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); padding-top: var(--space-1); color: var(--component-text-muted); border-top: 1px solid var(--component-card-border); }
+
+/* ----- record page: summary columns, detail sections, tabs ----- */
+.record-page { display: block; }
+.summary-grid { display: grid; gap: var(--space-2); grid-template-columns: repeat(var(--size-summary-columns, 1), minmax(0, 1fr)); }
+.summary-grid.is-narrow { grid-template-columns: 1fr; }
+.summary-column { min-width: 0; }
+.detail-section { margin-bottom: var(--space-2); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.detail-section h3 { margin: 0 0 var(--space-1); font-size: var(--font-size-title-3); }
+.detail-fields { display: grid; gap: var(--space-1) var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.detail-fields.is-narrow { grid-template-columns: 1fr; }
+.detail-field dt { color: var(--component-text-muted); font-size: var(--font-size-small); }
+.detail-field dd { margin: 0; overflow-wrap: anywhere; }
+.record-tabs { display: flex; gap: var(--space-1); flex-wrap: wrap; margin: var(--space-2) 0 var(--space-1); border-bottom: 1px solid var(--component-tabs-border); }
+.record-tab {
+  min-height: var(--density-control);
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-bottom: calc(var(--space-unit) * 0.375) solid transparent;
+}
+.record-tab[aria-selected="true"] { border-bottom-color: var(--component-tabs-indicator); font-weight: var(--font-weight-strong); }
+
+/* ----- forms ----- */
+.record-form { display: flex; flex-direction: column; gap: var(--space-2); max-width: calc(var(--space-unit) * 80); padding: var(--space-3); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.form-field { display: flex; flex-direction: column; gap: calc(var(--space-unit) * 0.5); min-width: 0; }
+.form-field label { font-weight: var(--font-weight-strong); }
+.form-grid { display: grid; gap: var(--space-1) var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid.is-narrow { grid-template-columns: 1fr; }
+.form-error { margin: 0; color: var(--color-status-risk); }
+.form-note { margin: 0; }
+.in-place-field { display: inline-flex; gap: var(--space-1); align-items: baseline; flex-wrap: wrap; }
+.in-place-form { display: flex; flex-direction: column; gap: var(--space-1); }
+.pencil-button { background: transparent; border: 0; color: var(--component-link-text); }
+.form-hint { margin: 0; color: var(--component-text-muted); font-size: var(--font-size-small); }
+.form-actions { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+
+/* ----- small pieces: panels (dialogs and pickers), quick create, results, not-found ----- */
+.panel { display: flex; flex-direction: column; gap: var(--space-1); max-width: 100%; padding: var(--space-2); background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.panel-list { margin: 0; padding: 0; list-style: none; max-height: calc(var(--space-unit) * 32); overflow-y: auto; }
+.quick-create { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.multi-results { margin: var(--space-2) 0; padding: 0; list-style: none; }
+
+/* ----- title row, header band, chips row, quick links (UI-20 to UI-23) ----- */
+/* A record page has two titles: the page heading ("Person") and the title row's name. F-010 FR-003 and FR-020 keep the
+   heading as the page's one h1, first in the page area and the target of focus on a page change, so it stays and is drawn
+   as the small label above the title row. The title row's name is then the title a person reads (pr feedback #1 point 6). */
+.shell-page-area:has(.title-row) > h1 { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-size: var(--font-size-small); font-weight: var(--font-weight-regular); line-height: var(--line-height-body); }
+.title-row { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }
+.title-row-main { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.title-row-name { margin: 0; overflow-wrap: anywhere; font-size: var(--font-size-title-1); line-height: var(--line-height-title); }
+.more-actions { position: relative; }
+.more-actions .panel-list { position: absolute; z-index: 2; min-width: calc(var(--space-unit) * 24); padding: var(--space-1); background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-preview-elevation); }
+.header-band { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
+.header-band-who { display: flex; gap: var(--space-2); align-items: center; }
+.header-band-who .avatar { width: calc(var(--space-unit) * 8); height: calc(var(--space-unit) * 8); font-size: var(--font-size-title-3); }
+.header-band-name { margin: 0; font-size: var(--font-size-title-2); font-weight: var(--font-weight-strong); }
+.header-band-line { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: 0; color: var(--component-text-muted); }
+.chips-row, .quick-link-row { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; margin: var(--space-1) 0; }
+.chip-add { color: var(--component-link-text); background: var(--color-surface); }
+
+/* ----- count tiles, grouped section extras, trend chart ----- */
+.count-tiles { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-unit) * 20), 1fr)); margin: var(--space-2) 0; }
+.count-tile { display: flex; flex-direction: column; gap: calc(var(--space-unit) * 0.5); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
+.count-tile-number { font-size: var(--font-size-title-1); font-variant-numeric: var(--font-numeric); line-height: var(--line-height-title); }
+.count-tile-label { color: var(--component-text-muted); }
+.count-tile[data-status="overdue"] { border-color: var(--component-chip-border-overdue); }
+.count-tile[data-status="due-soon"] { border-color: var(--component-chip-border-status-cooling); }
+.count-tile[data-status] .count-tile-number, .count-tile[data-status] .count-tile-label { color: var(--color-text); }
+.section-toggle { display: inline-flex; align-items: center; color: var(--color-text); background: transparent; border: 0; padding: 0; font: inherit; font-weight: var(--font-weight-strong); }
+.detail-section-body { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-start; }
+.detail-section-body[hidden] { display: none; }
+.detail-section-body .detail-fields { flex: 1 1 calc(var(--space-unit) * 40); }
+.trend-chart { position: relative; flex: 0 1 calc(var(--space-unit) * 30); margin: 0; }
+.trend-svg { display: block; width: 100%; height: auto; }
+.trend-line { stroke: var(--component-chart-category-1); stroke-width: var(--component-focus-width); }
+.trend-dot { fill: var(--component-chart-category-1); }

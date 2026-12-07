@@ -42,6 +42,13 @@ export interface Organisation extends RecordBase, Responsible {
   status?: string;
   steward?: string;
   nextReviewDate?: string;
+  /** F-014 CR-F014-01 D: where the record came from (an import, the register). */
+  source?: string;
+  /** F-014 CR-F014-01 D: false until a data steward confirms it (FR-025); a record stored without it reads as true. */
+  verified?: boolean;
+  /** F-014 CR-F014-01 D: the name before the last rename, and the day of that rename (FR-021). */
+  earlierName?: string | null;
+  nameChangedOn?: string | null;
 }
 
 /** A person has no role: the role is held on the link to an interaction (decision D2). */
@@ -320,7 +327,8 @@ export interface AccessLogEntryRow {
   writer?: string;
   actingUser?: string;
   requestId?: string;
-  action?: "read" | "export" | "create" | "edit" | "archive" | "approve" | "scope-change" | "settings-change" | "log-read" | "job-action" | "repair";
+  // ai-query: F-019 CR-F019-02, one entry per question asked of the assistant.
+  action?: "read" | "export" | "create" | "edit" | "archive" | "approve" | "scope-change" | "settings-change" | "log-read" | "job-action" | "repair" | "ai-query";
   outcome?: "allowed" | "refused" | "failed" | "gap";
   receipt?: "role" | "action" | "scope" | "sensitivity" | "field";
   recordTable?: string;
@@ -433,7 +441,7 @@ const BASE_FIELDS = ["id", "scope", "sensitivity", "owningTeam", "state", "versi
 
 export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "stakeholder-group": fieldsOf<StakeholderGroup>()([...BASE_FIELDS, "name", "description", "parentGroup", "liveFromRelease", "active"]),
-  organisation: fieldsOf<Organisation>()([...BASE_FIELDS, "responsiblePerson", "name", "group", "parentOrganisation", "organisationType", "status", "steward", "nextReviewDate"]),
+  organisation: fieldsOf<Organisation>()([...BASE_FIELDS, "responsiblePerson", "name", "group", "parentOrganisation", "organisationType", "status", "steward", "nextReviewDate", "source", "verified", "earlierName", "nameChangedOn"]),
   person: fieldsOf<Person>()([...BASE_FIELDS, "responsiblePerson", "givenName", "familyName", "fullName", "organisation", "positionTitle", "branch", "workEmail", "workPhone", "personType", "personStatus", "steward", "nextReviewDate", "source", "verified", "hubUser"]),
   role: fieldsOf<Role>()([...BASE_FIELDS, "name", "side", "description", "active", "order"]),
   interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment"]),

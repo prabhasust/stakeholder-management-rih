@@ -1,0 +1,521 @@
+openapi: 3.1.0
+info:
+  title: Outlook calendar (Microsoft Graph v1.0) - the slice CON-03 uses
+  version: 1.0.0
+  description: |
+    Contract for the part of Microsoft Graph v1.0 calendar and subscriptions that the calendar
+    connector (CON-03) calls and that the calendar mock (SYS-021 mock) serves, plus the two
+    calls the calendar service makes to the hub's receiving address (`webhooks`). Both the
+    connector and the mock read this one file (FR-015, SIM-CON-03, SIM-MCK-01, API-03).
+
+    Conventions: a consumed vendor interface; as `outlook-mail-graph.openapi.yaml` (API-04,
+    API-06, API-07, API-08, API-10 do not apply; API-05, API-09, API-13, API-14 do). Object
+    schemas refuse undeclared properties; the connector's validator uses `x-vendor-extra: ignore`
+    on vendor replies; the mock sends nothing undeclared.
+
+    Scope: read the signed-in user's own events (window, one event, changes since a point), and
+    set up, renew and remove a change subscription for the user's own calendar. No create,
+    change, accept, decline or delete of an event. No path names a user (`/users/{id}`). Every
+    operation that reaches the calendar service carries the signed-in user's token (Decision Q2).
+
+    Identity: `userDelegated` only (the register's delegated calendar read scope, `proposed`,
+    OI-01; not named in code while proposed, DEC-F017-17). Simulated mode: run-bound mock token
+    for one seeded user, plus the mock-only header `x-mock-token-kind: delegated`.
+
+    Subscriptions (SIM-M365-03, MS-11): before making one, the service calls the receiving
+    address with `validationToken` and expects it echoed as text/plain with 200 within 10,000 ms;
+    otherwise the subscription is not made (400). Notifications carry `clientState`,
+    `subscriptionId`, `changeType` and `resourceData.id` only, never event content (P-02). The
+    mock posts only to a loopback HTTPS address in simulated mode (OM-05).
+
+    Rate limit (API-05): as the mail contract; the mock self-throttles above 30 requests per
+    user per 1,000 ms with Retry-After 1 (P-05, DEC-F017-06). Every operation can return 429 and
+    503.
+
+    [Confirm] (DEC-F017-11): calendarView and delta parameters, `@removed` on deleted events,
+    `isCancelled` on cancelled ones, the maximum subscription lifetime for events (4,230
+    minutes), the validation handshake timing, and the error codes below.
+  x-copies: "Microsoft Graph v1.0 event, calendarView, calendarView delta, subscription, change notification [Confirm]"
+  x-connector: CON-03
+  x-system: SYS-021
+servers:
+  - url: "https://127.0.0.1:{port}/v1.0"
+    description: Calendar mock, simulated mode (loopback, TLS 1.2 or higher)
+    variables:
+      port:
+        default: "3446"
+  - url: "https://graph.microsoft.com/v1.0"
+    description: Sandbox (UST simulation tenant), set by a person. Live is never configured in this repository.
+security:
+  - userDelegated: []
+tags:
+  - name: read
+  - name: subscription
+paths:
+  /me/calendarView:
+    parameters:
+      - $ref: "#/components/parameters/clientRequestId"
+      - $ref: "#/components/parameters/mockTokenKind"
+      - $ref: "#/components/parameters/preferPageSize"
+    get:
+      operationId: listCalendarView
+      tags: [read]
+      summary: List the caller's own events that overlap a window (at most 31 days)
+      parameters:
+        - $ref: "#/components/parameters/startDateTime"
+        - $ref: "#/components/parameters/endDateTime"
+        - $ref: "#/components/parameters/selectEvent"
+        - $ref: "#/components/parameters/skipToken"
+      responses:
+        "200":
+          description: One page of events
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /me/events/{eventId}:
+    parameters:
+      - $ref: "#/components/parameters/eventId"
+      - $ref: "#/components/parameters/clientRequestId"
+      - $ref: "#/components/parameters/mockTokenKind"
+    get:
+      operationId: getEvent
+      tags: [read]
+      summary: Read one event from the caller's own calendar
+      parameters:
+        - $ref: "#/components/parameters/selectEvent"
+      responses:
+        "200":
+          description: The event (only when it is in the caller's own calendar)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /me/calendarView/delta:
+    parameters:
+      - $ref: "#/components/parameters/clientRequestId"
+      - $ref: "#/components/parameters/mockTokenKind"
+      - $ref: "#/components/parameters/preferPageSize"
+    get:
+      operationId: calendarViewDelta
+      tags: [read]
+      summary: Report changes to the caller's own events since a delta token (or the first full read of a window)
+      description: Either startDateTime and endDateTime (first read) or $deltatoken (later read) or $skiptoken (next page), never more than one of the three forms.
+      parameters:
+        - name: startDateTime
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: endDateTime
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+        - name: $deltatoken
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 1024, pattern: "^[A-Za-z0-9._~-]+$" }
+        - $ref: "#/components/parameters/skipToken"
+      responses:
+        "200":
+          description: One page of changes; the last page carries @odata.deltaLink
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeltaPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "410": { $ref: "#/components/responses/DeltaExpired" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /subscriptions:
+    parameters:
+      - $ref: "#/components/parameters/clientRequestId"
+      - $ref: "#/components/parameters/mockTokenKind"
+    post:
+      operationId: createSubscription
+      tags: [subscription]
+      summary: Subscribe to changes in the caller's own calendar (after the address check)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubscriptionRequest" }
+      responses:
+        "201":
+          description: Made, after the receiving address echoed the validation token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /subscriptions/{subscriptionId}:
+    parameters:
+      - $ref: "#/components/parameters/subscriptionId"
+      - $ref: "#/components/parameters/clientRequestId"
+      - $ref: "#/components/parameters/mockTokenKind"
+    patch:
+      operationId: renewSubscription
+      tags: [subscription]
+      summary: Renew one of the caller's own subscriptions before it expires
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubscriptionRenewal" }
+      responses:
+        "200":
+          description: Renewed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      operationId: deleteSubscription
+      tags: [subscription]
+      summary: Remove one of the caller's own subscriptions (opt-out); nothing is sent for it afterwards
+      responses:
+        "204":
+          description: Removed
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+webhooks:
+  addressCheck:
+    post:
+      operationId: receivingAddressCheck
+      summary: The calendar service checks the hub's receiving address before making a subscription
+      description: Served by the calling service's route (F-018), which answers with the connector's answerAddressCheck. Carries no token; the check proves only that the address answers.
+      parameters:
+        - name: validationToken
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 1024, pattern: "^[A-Za-z0-9 ._~:+/=-]+$" }
+      responses:
+        "200":
+          description: The validation token echoed, within 10,000 ms
+          content:
+            text/plain:
+              schema: { type: string, maxLength: 1024 }
+  changeNotification:
+    post:
+      operationId: receivingChangeNotification
+      summary: The calendar service tells the hub that one of a subscribed user's events changed
+      description: Served by the calling service's route (F-018), which passes the body with the expected client state and opt-in state to the connector's takeNotification. Carries no token; the client state is the check (MS-11).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationCollection" }
+      responses:
+        "202":
+          description: Taken (whether accepted or refused by the connector; the service is never told which)
+        "400":
+          description: Not a notification body
+components:
+  securitySchemes:
+    userDelegated:
+      type: http
+      scheme: bearer
+      description: The signed-in user's delegated token for their own calendar (register entry for the delegated calendar read scope, proposed, OI-01); a run-bound mock token in simulated mode
+  parameters:
+    eventId:
+      name: eventId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/GraphId" }
+    subscriptionId:
+      name: subscriptionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid, x-data-class: general }
+    clientRequestId:
+      name: client-request-id
+      in: header
+      required: true
+      description: The web app's request identifier (FR-019); the mock records it in its request log
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9-]+$" }
+    mockTokenKind:
+      name: x-mock-token-kind
+      in: header
+      required: false
+      description: Simulated mode only (F-008 convention). Never sent to a real service.
+      schema: { type: string, enum: [delegated] }
+    preferPageSize:
+      name: Prefer
+      in: header
+      required: false
+      schema: { type: string, pattern: "^odata\\.maxpagesize=([1-9]|[1-9][0-9]|100)$" }
+    startDateTime:
+      name: startDateTime
+      in: query
+      required: true
+      schema: { type: string, format: date-time }
+    endDateTime:
+      name: endDateTime
+      in: query
+      required: true
+      schema: { type: string, format: date-time }
+    skipToken:
+      name: $skiptoken
+      in: query
+      required: false
+      schema: { type: string, minLength: 1, maxLength: 1024, pattern: "^[A-Za-z0-9._~-]+$" }
+    selectEvent:
+      name: $select
+      in: query
+      required: true
+      schema:
+        type: string
+        const: "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity"
+  schemas:
+    GraphId:
+      type: string
+      minLength: 1
+      maxLength: 512
+      pattern: "^[A-Za-z0-9=+/_-]+$"
+      x-data-class: general
+    EmailAddress:
+      type: object
+      additionalProperties: false
+      required: [address]
+      properties:
+        name: { type: string, maxLength: 255, x-data-class: general-personal }
+        address: { type: string, maxLength: 320, format: email, x-data-class: general-personal }
+    DateTimeTimeZone:
+      type: object
+      additionalProperties: false
+      required: [dateTime, timeZone]
+      properties:
+        dateTime: { type: string, maxLength: 40, x-data-class: general-personal }
+        timeZone: { type: string, maxLength: 64, x-data-class: general }
+    Attendee:
+      type: object
+      additionalProperties: false
+      required: [emailAddress, status]
+      properties:
+        emailAddress: { $ref: "#/components/schemas/EmailAddress" }
+        status:
+          type: object
+          additionalProperties: false
+          required: [response]
+          properties:
+            response:
+              type: string
+              enum: [none, organizer, tentativelyAccepted, accepted, declined, notResponded]
+              x-data-class: general-personal
+    Event:
+      type: object
+      additionalProperties: false
+      required: [id, subject, start, end, organizer, attendees, isOnlineMeeting, isCancelled, body, sensitivity]
+      properties:
+        id: { $ref: "#/components/schemas/GraphId" }
+        subject: { type: string, maxLength: 1024, x-data-class: general-personal }
+        start: { $ref: "#/components/schemas/DateTimeTimeZone" }
+        end: { $ref: "#/components/schemas/DateTimeTimeZone" }
+        organizer:
+          type: object
+          additionalProperties: false
+          required: [emailAddress]
+          properties:
+            emailAddress: { $ref: "#/components/schemas/EmailAddress" }
+        attendees:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/Attendee" }
+        location:
+          type: ["object", "null"]
+          additionalProperties: false
+          properties:
+            displayName: { type: string, maxLength: 1024, x-data-class: general-personal }
+        isOnlineMeeting: { type: boolean, x-data-class: general }
+        seriesMasterId: { type: ["string", "null"], maxLength: 512, x-data-class: general }
+        isCancelled: { type: boolean, x-data-class: general }
+        body:
+          type: object
+          additionalProperties: false
+          required: [contentType, content]
+          properties:
+            contentType: { type: string, enum: [text, html], x-data-class: general }
+            content: { type: string, maxLength: 1048576, x-data-class: general-personal }
+        sensitivity:
+          type: string
+          enum: [normal, personal, private, confidential]
+          description: Read by the connector only to skip (FR-008, Q5); never returned to the hub
+          x-data-class: general-personal
+    RemovedEvent:
+      type: object
+      additionalProperties: false
+      required: [id, "@removed"]
+      properties:
+        id: { $ref: "#/components/schemas/GraphId" }
+        "@removed":
+          type: object
+          additionalProperties: false
+          required: [reason]
+          properties:
+            reason: { type: string, enum: [deleted, changed], x-data-class: general }
+    EventPage:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Event" }
+        "@odata.nextLink": { type: string, format: uri, maxLength: 2048, x-data-class: general }
+    DeltaPage:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          type: array
+          maxItems: 100
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/Event"
+              - $ref: "#/components/schemas/RemovedEvent"
+        "@odata.nextLink": { type: string, format: uri, maxLength: 2048, x-data-class: general }
+        "@odata.deltaLink": { type: string, format: uri, maxLength: 2048, x-data-class: general }
+    SubscriptionRequest:
+      type: object
+      additionalProperties: false
+      required: [changeType, notificationUrl, resource, expirationDateTime, clientState]
+      properties:
+        changeType: { type: string, const: "created,updated,deleted", x-data-class: general }
+        notificationUrl: { type: string, format: uri, maxLength: 2048, pattern: "^https://", x-data-class: general }
+        resource: { type: string, const: "me/events", x-data-class: general }
+        expirationDateTime: { type: string, format: date-time, x-data-class: general }
+        clientState: { type: string, minLength: 43, maxLength: 128, pattern: "^[A-Za-z0-9_-]+$", x-data-class: general }
+    SubscriptionRenewal:
+      type: object
+      additionalProperties: false
+      required: [expirationDateTime]
+      properties:
+        expirationDateTime: { type: string, format: date-time, x-data-class: general }
+    Subscription:
+      type: object
+      additionalProperties: false
+      required: [id, resource, changeType, notificationUrl, expirationDateTime]
+      properties:
+        id: { type: string, format: uuid, x-data-class: general }
+        resource: { type: string, maxLength: 256, x-data-class: general }
+        changeType: { type: string, maxLength: 64, x-data-class: general }
+        notificationUrl: { type: string, format: uri, maxLength: 2048, x-data-class: general }
+        expirationDateTime: { type: string, format: date-time, x-data-class: general }
+        clientState: { type: ["string", "null"], maxLength: 128, x-data-class: general }
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [subscriptionId, clientState, changeType, resource, resourceData, subscriptionExpirationDateTime]
+      properties:
+        subscriptionId: { type: string, format: uuid, x-data-class: general }
+        clientState: { type: ["string", "null"], maxLength: 128, x-data-class: general }
+        changeType: { type: string, enum: [created, updated, deleted], x-data-class: general }
+        resource: { type: string, maxLength: 1024, x-data-class: general }
+        subscriptionExpirationDateTime: { type: string, format: date-time, x-data-class: general }
+        tenantId: { type: string, maxLength: 64, x-data-class: general }
+        resourceData:
+          type: object
+          additionalProperties: false
+          required: [id]
+          properties:
+            "@odata.type": { type: string, maxLength: 64, x-data-class: general }
+            "@odata.id": { type: string, maxLength: 1024, x-data-class: general }
+            id: { $ref: "#/components/schemas/GraphId" }
+    NotificationCollection:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Notification" }
+    GraphError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [ErrorInvalidRequest, InvalidAuthenticationToken, ErrorAccessDenied, ErrorItemNotFound, ApplicationThrottled, ServiceUnavailable, SyncStateNotFound, ValidationError]
+              x-data-class: general
+            message: { type: string, maxLength: 500, x-data-class: general }
+            innerError:
+              type: object
+              additionalProperties: false
+              properties:
+                request-id: { type: string, maxLength: 64, x-data-class: general }
+                client-request-id: { type: string, maxLength: 64, x-data-class: general }
+                date: { type: string, format: date-time, x-data-class: general }
+  responses:
+    BadRequest:
+      description: ErrorInvalidRequest, or ValidationError when the receiving address did not echo the validation token in time (no subscription made)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Unauthorised:
+      description: InvalidAuthenticationToken - no token, an expired one, or a token the mock did not issue
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Forbidden:
+      description: ErrorAccessDenied - including the wrong mock token kind, a receiving address the mock may not call, and a subscription another user made
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    NotFound:
+      description: ErrorItemNotFound - the same body for a missing item and one in another user's calendar (OM-01, P-01)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    DeltaExpired:
+      description: SyncStateNotFound - the delta token is no longer known; the caller starts a new first read of the window (the connector reports bad_data with ruleId delta_expired)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Throttled:
+      description: ApplicationThrottled
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Unavailable:
+      description: ServiceUnavailable
+      headers:
+        Retry-After:
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }

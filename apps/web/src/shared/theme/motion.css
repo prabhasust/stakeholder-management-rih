@@ -1,0 +1,18 @@
+/*
+ * Motion (F-050 FR-008, NFR-UX-01): when the person's system asks for reduced motion, every transition and animation takes
+ * no time at all, on every element and pseudo-element, so no component has to remember to ask. Outside that request the
+ * components use the duration tokens (`--component-motion-short`, `--component-motion-medium`) and nothing here changes
+ * them. There is no shimmer anywhere: a loading skeleton is still.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

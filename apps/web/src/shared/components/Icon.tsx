@@ -1,9 +1,11 @@
 // The small icons the shared components put beside a word (F-013 FR-035; FS §9.5, §9.2 "colour is never the only
-// signal"). An icon is always paired with a word, so it is hidden from screen readers: the word carries the meaning.
-// The icons are text characters, so they take the colour of the text around them and need no image file.
+// signal"; F-050 FR-047). An icon is always paired with a word, so it is hidden from screen readers: the word carries the
+// meaning. The icons are text characters drawn for the hub, so they take the colour of the text around them, need no image
+// file and bring no icon package.
 
-/** The icons the shared components use. */
-export type IconName = "lock" | "ai" | "source" | "good" | "steady" | "cooling" | "risk" | "overdue" | "error";
+import type { IconName } from "./icon-name";
+
+export type { IconName };
 
 // "︎" asks for the plain text form of a character that could also show as a coloured picture.
 const GLYPH: Record<IconName, string> = {
@@ -16,6 +18,14 @@ const GLYPH: Record<IconName, string> = {
   risk: "▲", // triangle pointing up
   overdue: "⏱︎", // stopwatch
   error: "⚠︎", // warning sign
+  hub: "⌂︎", // house: entered in the hub
+  directory: "☷︎", // trigram: the directory
+  email: "✉︎", // envelope
+  calendar: "▦︎", // grid: a calendar meeting
+  imported: "⇩︎", // arrow down to a line: brought in
+  expand: "▾", // a section that is open
+  collapse: "▸", // a section that is closed
+  follow: "☆︎", // outline star: follow
 };
 
 /**
@@ -25,7 +35,7 @@ const GLYPH: Record<IconName, string> = {
  */
 export function Icon({ name, colour }: { name: IconName; colour?: string }) {
   return (
-    <span aria-hidden="true" data-icon={name} style={{ marginRight: "calc(var(--space-unit) * 0.5)", color: colour }}>
+    <span aria-hidden="true" data-icon={name} className="icon" style={colour === undefined ? undefined : { color: colour }}>
       {GLYPH[name]}
     </span>
   );

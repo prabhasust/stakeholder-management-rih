@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: SRIH record read doors (backend-for-frontend)
-  version: 1.0.0
+  version: 1.1.0
   description: >
+    F-050 CR-F050-02: every RecordView carries `trust`; the ring fence is turned into words on the server and never
+    returned.
     F-013 FR-030, FR-032, FR-012, FR-013, FR-017, FR-019, FR-020. Three generic read doors over the record tables
     the record store holds: a paged list, one record by identifier, and a keyword search inside one table. Served by
     services/bff. No operation here creates, changes or archives a record (FR-028). Every request is decided by
@@ -119,7 +121,7 @@ paths:
         of the keyword is searched as plain text. Hits are only records the user may see; count is the visible hits
         of this page; when the page dropped a hit the user may not see, nextCursor is left out, so "more follow"
         never hints at a hidden match (F-006 decision 14). Search reaches at most the first 10,000 matches (F-005
-        cursor limit).
+        cursor limit). F-014 CR-F014-05: a person is also found by position title, branch, work email and work phone.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -203,8 +205,9 @@ components:
     RecordView:
       type: object
       additionalProperties: false
-      required: [id, table, version, displayName, state, sensitivity, fields, maskedFields, allowedActions]
+      required: [id, table, version, displayName, state, sensitivity, fields, maskedFields, allowedActions, trust]
       properties:
+        trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
         id: {type: string, format: uuid, x-data-class: general}
         table: {type: string, pattern: '^[a-z][a-z-]{0,39}$', x-data-class: general}
         version:
@@ -224,7 +227,11 @@ components:
           maxProperties: 30
           description: >
             Exactly the fields asked for (canonical names). A masked field is null and named in maskedFields. Each
-            value's data class is its field's class in the canonical model.
+            value's data class is its field's class in the canonical model. F-014 CR-F014-05 (description only, no
+            shape change): the two fields that hold an organisation, an organisation's `parentOrganisation` and a
+            person's `organisation`, show the organisation itself when the user may open it, else the nearest one
+            above it that they may open, else null. The stored id of a level the user may not open is never shown,
+            and such a field is not listed in maskedFields.
           propertyNames: {pattern: '^[a-zA-Z][a-zA-Z0-9]{0,59}$'}
           additionalProperties:
             type: [string, number, boolean, 'null']

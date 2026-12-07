@@ -21,10 +21,12 @@ import {
 } from "../shared/types";
 import { createHttpClient, type HttpClient } from "./graph-http";
 import {
-  ACCOUNT_SELECT_FIELDS, BadGraphData, GROUP_SELECT_FIELDS, MEMBER_SELECT_FIELDS, USER_SELECT_FIELDS,
-  mapGraphGroup, mapGraphMember, mapGraphMemberAccount, mapGraphUser, mapUserAccountReply, readPage,
+  ACCOUNT_SELECT_FIELDS, ACCOUNT_WORK_CONTACT_SELECT_FIELDS, BadGraphData, GROUP_SELECT_FIELDS, MEMBER_SELECT_FIELDS,
+  USER_SELECT_FIELDS, USER_WORK_CONTACT_SELECT_FIELDS,
+  mapGraphGroup, mapGraphMember, mapGraphMemberAccount, mapGraphUser, mapGraphUserWithWorkContact, mapUserAccountReply,
+  mapUserAccountWithWorkContactReply, readPage,
 } from "./graph-mapping";
-import type { DirectoryConnector, DirectoryDiagnostic, DirectoryMemberAccount } from "./index";
+import type { DirectoryConnector, DirectoryDiagnostic, DirectoryMemberAccount, DirectoryReadOptions, DirectoryUser } from "./index";
 import { createServiceTokenProvider } from "./service-token";
 
 /** The profile's `directoryConnector` settings (environment-profile.schema.json). Times are in seconds. */
@@ -264,20 +266,26 @@ export function createDirectoryConnector(options: DirectoryConnectorOptions): Di
     return call.succeed([...items.values()]);
   }
 
-  /** F-009: one user's account state. No paging; the same retries, circuit and diagnostics as a listing. */
-  async function getUserAccount(userObjectId: string, context: RequestContext): Promise<ConnectorResult<DirectoryMemberAccount>> {
+  /**
+   * F-009: one user's account state. No paging; the same retries, circuit and diagnostics as a listing.
+   * F-014 (CR-F014-02): `{ workContact: true }` also asks for the work phones and unit, for the internal-people sync.
+   */
+  async function getUserAccount(userObjectId: string, context: RequestContext, read?: DirectoryReadOptions): Promise<ConnectorResult<DirectoryMemberAccount>> {
     const call = startCall("getUserAccount", context);
     // The id goes into the path, so anything but a directory object id is refused before a request is made.
     if (!DIRECTORY_OBJECT_ID.test(userObjectId)) return call.fail("bad_data");
+    const selectFields = read?.workContact ? ACCOUNT_WORK_CONTACT_SELECT_FIELDS : ACCOUNT_SELECT_FIELDS;
     const refusal = call.refusalBeforeSending({
-      requestIdentifier: context.requestIdentifier, selectFieldNames: ACCOUNT_SELECT_FIELDS.join(","), userObjectId,
+      requestIdentifier: context.requestIdentifier, selectFieldNames: selectFields.join(","), userObjectId,
     });
     if (refusal) return call.fail(refusal);
     if (!rateLimiter.tryAcquire()) return call.fail("throttled", 1000);
     try {
-      const body = await readWithRetries(`${settings.graphBaseUrl}/users/${userObjectId}?$select=${ACCOUNT_SELECT_FIELDS.join(",")}`, context, call.counts);
+      const body = await readWithRetries(`${settings.graphBaseUrl}/users/${userObjectId}?$select=${selectFields.join(",")}`, context, call.counts);
       call.counts.pageCount = 1;
-      const { account, duplicateCount } = mapUserAccountReply(body, userObjectId);
+      const { account, duplicateCount } = read?.workContact
+        ? mapUserAccountWithWorkContactReply(body, userObjectId)
+        : mapUserAccountReply(body, userObjectId);
       call.counts.duplicateCount = duplicateCount;
       return call.succeed(account);
     } catch (error) {
@@ -285,13 +293,22 @@ export function createDirectoryConnector(options: DirectoryConnectorOptions): Di
     }
   }
 
+  /** `GET /users`; the work phones and unit are asked for only with `{ workContact: true }` (CR-F014-02). */
+  function listUsers(context: RequestContext, read?: DirectoryReadOptions): Promise<ConnectorResult<DirectoryUser[]>> {
+    const listing = read?.workContact
+      ? { selectFields: USER_WORK_CONTACT_SELECT_FIELDS, mapItem: mapGraphUserWithWorkContact }
+      : { selectFields: USER_SELECT_FIELDS, mapItem: mapGraphUser };
+    return list({ operation: "listUsers", path: "/users", ...listing, idOf: (user: DirectoryUser) => user.objectId }, context);
+  }
+
   return {
-    listUsers: (context) => list({ operation: "listUsers", path: "/users", selectFields: USER_SELECT_FIELDS, mapItem: mapGraphUser, idOf: (user) => user.objectId }, context),
+    // The port's overloads give each caller the shape its option asks for; one function serves both.
+    listUsers: listUsers as DirectoryConnector["listUsers"],
     listGroups: (context) => list({ operation: "listGroups", path: "/groups", selectFields: GROUP_SELECT_FIELDS, mapItem: mapGraphGroup, idOf: (group) => group.objectId }, context),
     listGroupMembers: (groupObjectId, context) =>
       list({ operation: "listGroupMembers", path: "/groups", selectFields: MEMBER_SELECT_FIELDS, groupObjectId, mapItem: mapGraphMember, idOf: (member) => member.objectId }, context),
     listGroupMemberAccounts: (groupObjectId, context) =>
       list({ operation: "listGroupMemberAccounts", path: "/groups", selectFields: ACCOUNT_SELECT_FIELDS, groupObjectId, mapItem: mapGraphMemberAccount, idOf: (member) => member.objectId }, context),
-    getUserAccount,
+    getUserAccount: getUserAccount as DirectoryConnector["getUserAccount"],
   };
 }

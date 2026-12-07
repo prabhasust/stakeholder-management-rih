@@ -1,0 +1,12 @@
+gate: G4
+feature: 028-ask-in-plain-english
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/028-ask-in-plain-english/tasks.md
+    sha256: "22696da88886be30f494f676ff44b2fc724296b15860d29073b5855087c75673"
+notes: "Updated during implementation; re-approved at the code gate."

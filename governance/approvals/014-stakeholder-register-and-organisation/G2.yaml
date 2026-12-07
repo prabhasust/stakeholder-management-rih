@@ -1,0 +1,12 @@
+gate: G2
+feature: 014-stakeholder-register-and-organisation
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/014-stakeholder-register-and-organisation/spec.md
+    sha256: "80f19385b670b946278b1a4bb398ec4af5b5c3cb2102940bd201db5ca1ac9878"
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

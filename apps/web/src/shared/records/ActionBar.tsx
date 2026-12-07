@@ -3,6 +3,7 @@
 // and only when a feature has filled it. Each action's door decides again on the server.
 import type { ReactNode } from "react";
 import { SecondaryButton } from "../components/SecondaryButton";
+import "./records.css";
 
 /** F-006's actions (contract Action). */
 export type RecordActionKind = "view" | "create" | "edit" | "approve" | "export" | "delete";
@@ -22,8 +23,8 @@ export function allowedRecordActions(actions: readonly RecordAction[], allowed: 
 
 export function ActionBar({ actions, whyCanISeeThis }: { actions: readonly RecordAction[]; whyCanISeeThis?: ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center" }}>
-      <div data-testid="record-actions" style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap" }}>
+    <div className="action-bar">
+      <div data-testid="record-actions" className="action-bar-buttons">
         {actions.map((action) => <SecondaryButton key={action.id} label={action.label} onClick={action.run} />)}
       </div>
       {whyCanISeeThis !== undefined && whyCanISeeThis !== null && (

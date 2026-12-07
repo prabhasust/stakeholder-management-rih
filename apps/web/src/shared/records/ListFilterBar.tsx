@@ -3,6 +3,7 @@
 // the list's view state for the session, never in the address (FR-015).
 import { useId } from "react";
 import { SecondaryButton } from "../components/SecondaryButton";
+import "./records.css";
 
 export interface ListFilter {
   field: string;
@@ -33,11 +34,11 @@ export function ListFilterBar({ filters, active, onChange, onClear }: ListFilter
   const words = activeFilterWords(filters, active);
   const baseId = useId();
   return (
-    <div data-testid="list-filters">
-      <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", alignItems: "flex-end" }}>
+    <div data-testid="list-filters" className="list-filter">
+      <div className="list-filter-row" role="group" aria-label="Filters">
         {filters.map((filter) => (
           <div key={filter.field}>
-            <label htmlFor={`${baseId}-${filter.field}`} style={{ display: "block" }}>Filter by {filter.label}</label>
+            <label htmlFor={`${baseId}-${filter.field}`}>Filter by {filter.label}</label>
             <select
               id={`${baseId}-${filter.field}`}
               value={active[filter.field] ?? ""}
@@ -50,7 +51,7 @@ export function ListFilterBar({ filters, active, onChange, onClear }: ListFilter
         ))}
         {words !== undefined && <SecondaryButton label="Clear filters" onClick={onClear} />}
       </div>
-      {words !== undefined && <p data-testid="active-filters">{words}</p>}
+      {words !== undefined && <p data-testid="active-filters" className="list-words">{words}</p>}
     </div>
   );
 }

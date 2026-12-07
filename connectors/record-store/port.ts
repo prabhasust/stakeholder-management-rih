@@ -5,6 +5,9 @@ import type { ConnectorIdentity } from "../shared/types";
 import type { RequestContext } from "../shared/request-context";
 import type { AccessLogEntryRow, Scope, Sensitivity, TableName } from "../../packages/canonical-model/types";
 import type { ChangeHistoryEntry } from "./mapping";
+import { AUDIT_MARK } from "./audit-call-mark";
+
+export type { AuditedChangeHistoryEntry, ChangedValue, ChangeHistoryEntry } from "./mapping";
 
 /** Who is calling and with what, for every operation. */
 export interface CallContext {
@@ -42,6 +45,99 @@ export function isServiceCallContext(context: unknown): context is ServiceCallCo
     && (context as ServiceCallContext).identity?.kind === "service";
 }
 
+// ----- F-014 CR-F014-01: the directory sync's context (RS-18) and the audit call context (RS-19) -----
+
+const DIRECTORY_SYNC_MARK: unique symbol = Symbol("record-store-directory-sync-call");
+
+/**
+ * The directory sync calling (ADR-F014-03): its one operation is writeInternalPerson. Like ServiceCallContext it has
+ * a private mark, so neither a user's context nor the service's can be passed where this is asked for.
+ */
+export interface DirectorySyncCallContext {
+  readonly [DIRECTORY_SYNC_MARK]: true;
+  identity: ConnectorIdentity & { kind: "service" };
+  /** The directory sync identity's own token (a run-bound mock token in simulated mode). Never logged. */
+  directorySyncToken: string;
+  requestContext: RequestContext;
+}
+
+export function createDirectorySyncCallContext(reference: string, directorySyncToken: string, requestContext: RequestContext): DirectorySyncCallContext {
+  return { [DIRECTORY_SYNC_MARK]: true, identity: { kind: "service", reference }, directorySyncToken, requestContext };
+}
+
+/** Whether a context was made by createDirectorySyncCallContext (a cast is not). */
+export function isDirectorySyncCallContext(context: unknown): context is DirectorySyncCallContext {
+  return typeof context === "object" && context !== null && (context as DirectorySyncCallContext)[DIRECTORY_SYNC_MARK] === true
+    && (context as DirectorySyncCallContext).identity?.kind === "service";
+}
+
+/**
+ * The audit call context (DEC-F014-13): the only context whose history read carries the earlier and new values.
+ * It is made only by `connectors/record-store/testing/audit-call-context.ts`, in CON-08's contract tests, and is
+ * answered `unavailable` outside simulated mode. No register door and no user route can get one.
+ */
+export interface AuditCallContext {
+  readonly [AUDIT_MARK]: true;
+  identity: ConnectorIdentity & { kind: "service" };
+  /** The audit identity's token (`records-audit`, run-bound, simulated only). Never logged. */
+  auditToken: string;
+  requestContext: RequestContext;
+}
+
+/** Whether a context was made by createAuditCallContext (a cast, or any other context, is not). */
+export function isAuditCallContext(context: unknown): context is AuditCallContext {
+  return typeof context === "object" && context !== null && (context as AuditCallContext)[AUDIT_MARK] === true
+    && (context as AuditCallContext).identity?.kind === "service";
+}
+
+/** What the directory sync writes for one hub user's internal person: the directory fields only. */
+export interface InternalPersonFields {
+  hubUser: string;
+  givenName?: string;
+  familyName: string;
+  positionTitle?: string;
+  branch?: string;
+  workEmail?: string;
+  workPhone?: string;
+}
+
+/**
+ * One write of a change set (ADR-F014-02): a create with a client-made id, a change on a version read, or the end of
+ * a relationship assignment on its version.
+ */
+export type ChangeSetWrite =
+  | { action: "create"; table: TableName; id: string; fields: RecordFields }
+  | { action: "update"; table: TableName; id: string; version: string; changes: RecordFields }
+  | { action: "end-assignment"; id: string; version: string; end: string };
+
+/** Every write of an applied change set, in the order sent, with the version each record is now at. */
+export interface ChangeSetResult {
+  written: Array<{ table: TableName; id: string; version: string }>;
+}
+
+/** A page of the organisations under one, as listRecords pages. */
+export interface HierarchyPageQuery {
+  fields?: string[];
+  /** 1 to 100. */
+  pageSize?: number;
+  cursor?: string;
+}
+
+/**
+ * F-014's additions to CON-08, beside RecordStorePort as F-006's are, so the stand-ins of RecordStorePort earlier
+ * features use stay as they are.
+ */
+export interface RegisterStorePort {
+  /** 2 to 10 writes, all or none, as the signed-in user. */
+  applyChangeSet(context: CallContext, writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;
+  /** The organisations above one that the user may see, in no promised order; no count of the rest. */
+  listAbove(context: CallContext, table: "organisation", id: string, fields: string[]): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
+  /** One page of the organisations under one that the user may see; no count of the rest. */
+  listUnder(context: CallContext, table: "organisation", id: string, query: HierarchyPageQuery): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>>;
+  /** The directory sync's upsert of one hub user's internal person (RS-18). */
+  writeInternalPerson(context: DirectorySyncCallContext, person: InternalPersonFields): Promise<ConnectorResult<{ id: string; version: string }>>;
+}
+
 export type { AccessLogEntryRow };
 
 /** One access log entry as the BFF sends it. `id` is the BFF's logEntryId; `time` and `writer` are set by the store. */
@@ -73,6 +169,11 @@ export interface ListQuery {
    * no record appears on two pages. A field hidden from the caller is refused by the store (bad_data, field named).
    */
   orderBy?: { field: string; direction: "asc" | "desc" };
+  /**
+   * F-014 CR-F014-01 F: the field is one of these 1 to 100 values (the store's `In`). More, or none, is refused
+   * bad_data before any call.
+   */
+  whereIn?: { field: string; values: string[] };
 }
 
 export interface SearchOptions {

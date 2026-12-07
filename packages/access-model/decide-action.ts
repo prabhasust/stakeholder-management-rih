@@ -17,7 +17,15 @@ export interface RecordFacts {
   status?: string;
   hasParent: boolean;
   isLink: boolean;
+  /** F-014 CR-F014-04: a person's type; `internal` people are owned by the directory (FR-023). */
+  personType?: string;
+  /** F-014 CR-F014-06: whether an Organisation or Person is confirmed. Only `false` lets the confirm grant apply. */
+  verified?: boolean;
 }
+
+/** The actions that would change a record; none of them is open to anyone on an internal person (F-014 FR-023). */
+const CHANGING_ACTIONS: readonly Action[] = ["create", "edit", "delete"];
+const PERSON_TABLE = "contact";
 
 /** `reason` is for tests only: it is never logged and never returned to a person (NFR-002). */
 export type Decision =
@@ -33,6 +41,8 @@ export function decideAction(user: UserAccess, action: Action, record: RecordFac
   if (user.roles.length === 0) return refusal("no_role");
   if (!canSee(user, record.scope, record.sensitivity)) return refusal(whyNotVisible(user, record));
   if (isOwnDraft(user, action, record)) return refusal("own_draft");
+  // F-014 CR-F014-04: the directory sync is the only writer of an internal person (ADR-F014-03), whatever the role.
+  if (isDirectoryOwned(action, record)) return refusal("directory_owned");
   const granted = user.roles.some((role) => ROLE_RIGHTS[role][action].some((grant) => grantApplies(grant, user, record)));
   return granted ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
 }
@@ -56,6 +66,11 @@ function isOwnDraft(user: UserAccess, action: Action, record: RecordFacts): bool
   return action === "approve" && record.table === POSITION_VERSION_TABLE && record.submittedBy === user.hubUserId;
 }
 
+/** F-014 FR-023: a create, edit or delete of an internal person. Viewing one is decided as for any person. */
+function isDirectoryOwned(action: Action, record: RecordFacts): boolean {
+  return record.table === PERSON_TABLE && record.personType === "internal" && CHANGING_ACTIONS.includes(action);
+}
+
 function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): boolean {
   if (grant.kindClass !== record.kindClass || !grantHeld(grant, user)) return false;
   const isOwn = record.responsiblePerson !== undefined && record.responsiblePerson === user.hubUserId;
@@ -66,5 +81,6 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "in-review": return POSITION_TABLES.includes(record.table) && record.status === "in-review";
     case "position-version": return record.table === POSITION_VERSION_TABLE;
     case "while-elevated": return true; // the mark was checked above; visibility already limits it to the elevation
+    case "unverified-stakeholder": return STAKEHOLDER_TABLES.includes(record.table) && record.verified === false;
   }
 }

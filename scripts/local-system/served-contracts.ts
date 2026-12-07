@@ -32,6 +32,12 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/012-background-service-and-scheduled/contracts/job-control.openapi.yaml", servedBy: "background-service", feature: "F-012" },
   // F-013 T019: the three read doors.
   { path: "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml", servedBy: "backend", feature: "F-013" },
+  // F-014 T016: the register doors (six read doors built; the rest answer 501 until their tasks, T040 for all 19).
+  { path: "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml", servedBy: "backend", feature: "F-014" },
+  // F-019 T022: the ask route; the AI control routes join it at T029.
+  { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
+  // F-028 T013 (CR-F028-07): the Ask pane's one new route, the suggested questions.
+  { path: "specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml", servedBy: "backend", feature: "F-028" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other
@@ -42,12 +48,16 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice that the record store connector calls." },
   { path: "specs/006-access-model/contracts/record-store-access.openapi.yaml", reason: "Vendor interface: F-006's overlay on the Dataverse Web API slice, called by the connector." },
   { path: "specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph slice that the document store connector calls." },
+  { path: "specs/019-assistant-connector-and-ai/contracts/assistant-copilot-studio.openapi.yaml", reason: "Vendor interface: the Copilot Studio conversation slice that the assistant connector calls; the assistant mock copies it." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml", reason: "Mock contract: stands in for the audit and labels service." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/privileged-access-mock.openapi.yaml", reason: "Mock contract: stands in for the privileged access tool." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/security-monitoring-mock.openapi.yaml", reason: "Mock contract: stands in for the security monitoring service." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/seedless-mock-runs.openapi.yaml", reason: "Mock contract: the run control of the seedless mocks." },
   { path: "specs/009-joiners-movers-and-leavers/contracts/identity-mock-directory-changes.openapi.yaml", reason: "Mock contract: F-009's additions to the identity mock, which stands in for Microsoft Entra ID." },
   { path: "specs/012-background-service-and-scheduled/contracts/power-automate-flows.openapi.yaml", reason: "Vendor interface: the Power Automate flows that the CON-09 connector calls." },
+  { path: "specs/017-outlook-mail-and-calendar/contracts/outlook-mail-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph mail slice that the mail connector calls." },
+  { path: "specs/017-outlook-mail-and-calendar/contracts/outlook-calendar-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph calendar slice that the calendar connector calls." },
+  { path: "specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml", reason: "Definition file: the TrustFacts schema and the view=card parameter that F-013's and F-014's own contracts reference (CR-F050-02, CR-F050-03). The two register paths it shows are served from register-bff.openapi.yaml." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/direct-call-proxy.openapi.yaml", reason: "Simulation part: the direct-call proxy used in simulated mode only, not a hub door." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml", reason: "Mock contract: F-043's extensions to the mock control interface." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml", reason: "Simulation part: the scenario engine that plays test scenarios, not a hub door." },

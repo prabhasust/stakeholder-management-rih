@@ -1,0 +1,12 @@
+gate: G2
+feature: 017-outlook-mail-and-calendar
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/017-outlook-mail-and-calendar/spec.md
+    sha256: "75e5dc642c22515f954bdca88867dbb470de01902b412caaf15dca4b9db3ab1c"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

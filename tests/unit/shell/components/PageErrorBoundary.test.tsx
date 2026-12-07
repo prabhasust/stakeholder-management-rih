@@ -78,7 +78,9 @@ describe("PageErrorBoundary around the page area", () => {
 
   it("moving to another page clears the fault", () => {
     renderShell();
-    act(() => fireEvent.click(screen.getByTestId("nav-item-stakeholders")));
+    // F-014 (CR-F014-03) builds Stakeholders, so the not-ready-yet page is opened at Priority map, as T012 did for
+    // F-010's other examples. What the test checks is unchanged.
+    act(() => fireEvent.click(screen.getByTestId("nav-item-priority-map")));
     expect(screen.getByTestId("page-message").textContent).toBe("This part of the hub is not ready yet. Go to Home.");
   });
 });

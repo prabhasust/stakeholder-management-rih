@@ -9,7 +9,8 @@ describe("T-MCK-02 the mock states what it is", () => {
     expect(description.mockVersion).toBe("1.0.0");
     expect(description.copies).toContain("Dataverse Web API v9.2");
     // 1.1.0: F-008 added four entity sets; 1.2.0: F-007 added srih_driveid to srih_document (CR-F007-01). Both additive.
-    expect(description.contractVersion).toBe("1.2.0");
+    // 1.3.0: F-014 CR-F014-01, additive (change sets, directory sync upsert, In/Above/Under, audit values, four columns).
+    expect(description.contractVersion).toBe("1.3.0");
   });
 
   it("lists the rules it applies, each with an identifier", () => {

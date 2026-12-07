@@ -208,3 +208,17 @@ Read `connectors/shared/` first for caller-facing behavior, then
 `mocks/shared/` for in-memory run state and mock control, then
 `tests/` for executable evidence. The two decisions worth a second look are
 the payload-free diagnostic boundary and the live-mode refusal guard.
+
+---
+
+# F-014 verification failure triage (fix-failures, one attempt)
+
+No code or test was changed. Each failure needs a decision from a person. Source: `.sdd-verify/verify.log`; the first test was re-run (Observed).
+
+| Failing test | Cause | Who decides |
+|---|---|---|
+| `tests/unit/f009-pack.test.ts` GEN-02 (two byte-for-byte checks) | F-009 change records were regenerated as GEN-009-R2 (pending). The checks build without the generation log, so `reviewRecordId` stays at GEN-009-R1 in `data/synthetic/config/directory-changes.json`. | F-009 owner: move `reviewRecordId` to GEN-009-R2 once it is reviewed, or make the checks build with the committed log. |
+| `tests/integration/f009-every-change-kind.test.ts`, `f009-joiner.test.ts` (JNR-02) | The same GEN-009-R2 regeneration and the identity seed GEN-012, which has no review record. JNR-02 states that it runs only once a person has recorded the review (H5). | The identity-seed reviewer (F-004 FR-033) writes `governance/approvals/004-sign-in-with-entra/directory-review-GEN-012.yaml`, which is a human-owned path. |
+| `tests/integration/records-offline.test.ts` "passes" (31 s) | The log shows CON-08 `listRecords` timing out (25.7 s, 2 retries) and an `appendAccessLogEntry` timeout of 8 s. Not diagnosed; probably load or timing, and the seed-review refusal may also play a part. Inferred. | Re-run after the GEN-012 record exists; if it still fails, investigate separately. |
+
+See `governance/stops/2026-12-05-014-seed-review.md` for the options.

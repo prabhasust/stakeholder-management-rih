@@ -27,6 +27,7 @@ import { mockSeedFileNames } from "../data/synthetic/seed-files";
 import { createLocalCertificate } from "./create-local-certificate";
 import { createSimulatedAccessServices, type StartedRecordsMock } from "./simulated-access-services";
 import { DEFAULT_LOCAL_PROFILE, startLocalSystem } from "./local-system/start-system";
+import { startLocalInternalPeopleSync } from "./simulated-internal-people-sync";
 import { createPickupDirectory } from "./simulated-pickup-directory";
 import { createInMemoryElevationRecordStore, createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
 import { sharedJobTriggers, type JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
@@ -502,10 +503,11 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     const clock = createLocalHubClock();
     const securityEvents = createInMemorySecurityEventOutbox();
     const elevationStore = createInMemoryElevationRecordStore();
+    const access = createSimulatedAccessServices(profile.mode, records.connection);
     const startedBackend = await startBackend({
       profilePath, port: options.ports?.backend ?? DEFAULT_BACKEND_PORT, certificatePath, keyPath,
       // Built for simulated mode only; any other mode gets none, and every F-006 route answers 503 (fail closed).
-      access: createSimulatedAccessServices(profile.mode, records.connection),
+      access,
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's (simulated-access-services.ts).
       pickupDirectory: createPickupDirectory(profile, secrets, readFileSync(certificatePath)),
@@ -518,11 +520,17 @@ export async function startLocalSuite(options: LocalSuiteOptions = {}): Promise<
     const backend = startedBackend.server;
     started.push(backend);
     // A scenario's `tick {job: directory-pickup}` and `tick {job: directory-pickup-health}` run them on demand (FR-013).
+    // F-014 (IPS-01): the internal-people sync runs after each pick-up from now on, not for the read at start, and on demand.
+    const internalPeopleSync = startLocalInternalPeopleSync({
+      profile, secrets, certificate: readFileSync(certificatePath), records: records.connection, access: () => access,
+      directoryPickup: startedBackend.directoryPickup, clock,
+    });
     const hubJobs = registerHubJobs(options.jobs ?? sharedJobTriggers, {
       clock, directoryPickup: startedBackend.directoryPickup, pickupHealth: startedBackend.pickupHealth,
+      extra: { "internal-people-sync": () => internalPeopleSync.runNow() },
     });
     const hub: LocalHub = {
-      clock, securityEvents, elevationStore, identityRun: () => identity.stateFor("default"), directoryPickup: startedBackend.directoryPickup, pickupHealth: startedBackend.pickupHealth, jobs: hubJobs,
+      clock, securityEvents, elevationStore, identityRun: () => identity.stateFor("default"), directoryPickup: startedBackend.directoryPickup, pickupHealth: startedBackend.pickupHealth, internalPeopleSync, jobs: hubJobs,
     };
     const backendUrl = `https://127.0.0.1:${(backend.address() as AddressInfo).port}`;
     process.stderr.write(`local-start: backend url=${backendUrl} result=ready\n`);

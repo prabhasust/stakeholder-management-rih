@@ -1,0 +1,1175 @@
+openapi: 3.1.0
+info:
+  title: SRIH stakeholder register doors (backend-for-frontend)
+  version: 1.1.0
+  description: >
+    F-050 CR-F050-03: every PersonRecordView, OrganisationRecordView and StakeholderCard carries `trust`, and the
+    two record doors take `view=card`; the ring fence is turned into words on the server and never returned.
+    F-014 FR-001 to FR-027. The doors the stakeholder register's screens use: list and search people and
+    organisations, one person or organisation record page, an organisation's tree and people, the duplicate check,
+    reference values, and the writes (create, update, move, archive, confirm, owners, reference values). No door
+    returns the store's raw change history (class security): plan feedback 2 removed that door from F-014, and the
+    compliance reviewer's history read is designed with F-006 by the feature named under OI-F014-08. Served by
+    services/bff (research R-01, ADR-F014-01). Every door follows F-013's record-door conventions RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not
+    copied. Every request is decided by F-006's access decision against the current settings; reads run F-006's read
+    sequence and writes F-006's change sequence (decide, log, store call as the signed-in user), failing closed with
+    log_unavailable. A record the user may not open is 404, the same as a missing one (FS-ACC-04). No organisation
+    the user may not open is returned, named or counted anywhere: every organisation reference is the nearest
+    organisation the user may open, or null (FR-020, data-model §4). Scope is never returned (FS 9.6). The caller's
+    identity and roles come only from the validated token (BE-08, BE-09). Problem replies, the request identifier,
+    the idempotency key and the security scheme are F-006's definitions, referenced (constitution P3); F-014 adds no
+    problem type. Directory sync is not a door here: it runs in the backend as a listed service identity
+    (contracts/internal-people-sync.md).
+  x-srih-feature: F-014
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data.
+paths:
+  /api/v1/register/stakeholders:
+    get:
+      operationId: listStakeholders
+      summary: One page of the people and organisations the signed-in user may open (FR-001, FR-002, FR-017)
+      description: >
+        Archived records are left out unless includeArchived is true (FR-022). Every filter value, card field and
+        "last contact" is worked out only over records the user may open (FR-002). Default order: display name
+        ascending, record id as tie-breaker.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/KindFilter'
+        - name: organisation
+          in: query
+          required: false
+          description: People of this organisation and of every unit below it the user may open; for kind organisation, its visible units (A-06). An organisation the user may not open gives an empty page, never 404 (no existence signal). The units below come from the store's hierarchy query (listUnder) run as the user; until the vendor's hierarchy trimming is confirmed (OI-F014-01) the connector's non-simulated modes refuse it, and every request with this filter answers 503 with the standard body, whatever the id (visible, hidden or missing), before the id is read (CR-F014-01; plan feedback 2 item 3).
+          schema: {type: string, format: uuid, x-data-class: general}
+        - name: owner
+          in: query
+          required: false
+          description: Stakeholders whose current primary owner is this hub user.
+          schema: {type: string, format: uuid, x-data-class: general-personal}
+        - name: roleSeen
+          in: query
+          required: false
+          description: People whose Roles seen, as worked out for this user, holds this role (FR-017). People only; with kind organisation it is 400 naming roleSeen.
+          schema: {type: string, format: uuid, x-data-class: general}
+        - name: status
+          in: query
+          required: false
+          description: A person status (active, moved, left) or an organisation status reference value id (A-03).
+          schema: {type: string, minLength: 1, maxLength: 36, pattern: '^[a-z0-9-]+$', x-data-class: general}
+        - $ref: '#/components/parameters/PersonTypeFilter'
+        - $ref: '#/components/parameters/IncludeArchived'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of cards.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CardPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/register/stakeholders/search:
+    post:
+      operationId: searchStakeholders
+      summary: Keyword search over name, organisation, position title, branch, work email and work phone (FR-001)
+      description: >
+        POST keeps the keyword out of the address and logs (FE-17, BE-20); changes nothing; takes no Idempotency-Key.
+        count is the visible hits of this page only; when a hit was dropped, nextCursor is left out (F-006 decision 14).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        description: At most 4,000 characters of JSON (the backend's body limit, F-006).
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SearchRequest'}
+      responses:
+        '200':
+          description: One page of hits as cards.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/register/people:
+    post:
+      operationId: createPerson
+      summary: Create an external person with its primary owner, in one change set (FR-006, FR-007, FR-014)
+      description: >
+        personType defaults to external; personType internal is refused 403 not_allowed (refusal reason
+        directory_owned; FR-011, CR-F014-04) and nothing is created. The creating user is the primary owner when
+        primaryOwner is absent or names the creating user. Naming anyone else needs the same "edit by scope" grant as
+        changePrimaryOwner (an edit grant with condition "any": SRIH S&E Lead, SRIH Data Steward; FR-012 "assign";
+        DEC-F014-12). Any other user (SRIH Engager, SRIH Relationship Owner) naming another is refused 403 not_allowed
+        with the same reason as changePrimaryOwner (primary_owner_by_scope_only), and nothing is created. The named
+        owner must be able to open the new record (FR-015, 400 naming owner). organisation is first read as the user;
+        an organisation the user may not open is treated exactly as an unknown id: 400 naming organisation, with the
+        same body as for a missing id (data-model §4). scope must be one the user belongs to and sensitivity a level
+        they are cleared for. The record and its primary assignment are written together or not at all
+        (ADR-F014-02). The duplicate check is a separate read (checkDuplicates); this door does not block on a likely
+        duplicate (A-04).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonCreate'}
+      responses:
+        '201':
+          description: Created. The record as the user now sees it.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonRecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/people/{id}:
+    get:
+      operationId: getPersonRecord
+      summary: One person's record page (FR-003, FR-005, FR-016)
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/parameters/View'
+      responses:
+        '200':
+          description: The page (with view=card, only the preview card's facts, F-050 CR-F050-03). Roles seen and the linked lists count only links on records the user may open that are not drafts.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/PersonRecordView'}
+                  - {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/StakeholderCardView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updatePerson
+      summary: Change an external person's fields (FR-006, FR-007, FR-011)
+      description: >
+        Only the fields sent change. scope, sensitivity, personType, owners and verified are not fields of this door.
+        An internal person is refused 403 (FR-011, CR-F014-04). An organisation sent is first read as the user; one
+        the user may not open is treated exactly as an unknown id: 400 naming organisation, with the same body as for
+        a missing id (data-model §4). If-Match carries the version read; a stale version is 412 conflict and nothing
+        changes (FR-010).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonChange'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonRecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/organisations:
+    post:
+      operationId: createOrganisation
+      summary: Create an organisation or unit with its primary owner, in one change set (FR-006, FR-007, FR-014)
+      description: >
+        The creating user is the primary owner when primaryOwner is absent or names the creating user. Naming anyone
+        else needs the same "edit by scope" grant as changePrimaryOwner (DEC-F014-12); any other user naming another
+        is refused 403 not_allowed (primary_owner_by_scope_only) and nothing is created. The named owner must be able
+        to open the new record (FR-015, 400 naming owner). parentOrganisation is first read as the user; one the user
+        may not open is treated exactly as an unknown id: 400 naming parentOrganisation, with the same body as for a
+        missing id (data-model §4). The record and its primary assignment are written together or not at all
+        (ADR-F014-02).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganisationCreate'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganisationRecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/organisations/{id}:
+    get:
+      operationId: getOrganisationRecord
+      summary: One organisation's record page; linked lists and last contact over its people and its visible units' people (FR-004, A-06)
+      description: >
+        The roll-up over its visible units uses the store's hierarchy query (listUnder) run as the user. Until the
+        vendor's hierarchy trimming is confirmed (OI-F014-01) the connector's non-simulated modes refuse it, and this
+        door answers 503 with the standard body rather than a page that leaves the units' people out (CR-F014-01;
+        plan feedback 2 item 3). The 503 is given only after the organisation itself is found as the user, so a
+        hidden or missing id is still 404 with one body.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/parameters/View'
+      responses:
+        '200':
+          description: The page, or with view=card only the preview card's facts (F-050 CR-F050-03). No Roles seen (FR-004).
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/OrganisationRecordView'}
+                  - {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/StakeholderCardView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updateOrganisation
+      summary: Change an organisation's fields or move it to another parent (FR-006, FR-007, FR-019)
+      description: >
+        A move changes parentOrganisation only, so its people and units stay with it (A-08). The new parent is first
+        read as the user; one the user may not open is treated exactly as an unknown id: 400 naming
+        parentOrganisation, with the same body as for a missing id (FS-ACC-04, data-model §4). A parent that would
+        make the organisation its own ancestor is also 400 naming parentOrganisation. A change of name stores the
+        earlier name and the date in earlierName and nameChangedOn in the same write (FR-021, DEC-F014-13).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganisationChange'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganisationRecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/organisations/{id}/tree:
+    get:
+      operationId: getOrganisationTree
+      summary: The organisation's ancestors to the visible top and its visible descendants (FR-018, FR-020)
+      description: >
+        Built from the store's hierarchy queries run as the user (ADR-F014-04). A visible organisation under a hidden
+        one appears under its nearest visible ancestor; the reply carries no depth, level number, gap marker or count
+        of hidden nodes, and is identical to the reply for a hierarchy with the hidden level removed (SC-005). At most
+        500 nodes in total (ancestors plus descendants), filled breadth first from the focus; when more visible
+        descendants exist, truncated is true and the screen offers the organisation's people list and each child's
+        own tree. Until the vendor's hierarchy trimming is confirmed (OI-F014-01) the connector's non-simulated
+        modes refuse the hierarchy queries, and this door answers 503 with the standard body (CR-F014-01).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The tree.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TreeView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/register/organisations/{id}/people:
+    get:
+      operationId: listOrganisationPeople
+      summary: The people of the organisation and of every unit below it the user may open, each with its visible unit (FR-004, A-06)
+      description: >
+        The units below come from the store's hierarchy query (listUnder) run as the user. Until the vendor's hierarchy
+        trimming is confirmed (OI-F014-01) the connector's non-simulated modes refuse it, and this door answers 503
+        with the standard body rather than a list that leaves the units' people out (CR-F014-01; plan feedback 2
+        item 3). The 503 is given only after the organisation itself is found as the user, so a hidden or missing id
+        is still 404 with one body.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IncludeArchived'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of cards (kind person).
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CardPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/register/{kind}/{id}/archive:
+    post:
+      operationId: archiveStakeholder
+      summary: Archive a person or organisation; links, owners and history kept (FR-022)
+      description: F-006 action delete (archive). SRIH Data Steward and SRIH S&E Lead in scope; every other role 403. An internal person is 403 (CR-F014-04). No door deletes or restores.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Archived.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/{kind}/{id}/confirm:
+    post:
+      operationId: confirmStakeholder
+      summary: Clear the unverified flag in one action; who and when go to the change history (FR-025)
+      description: >
+        Decided by F-006 only, with no role name in code: the user must hold approve on an unverified stakeholder
+        (grant condition unverified-stakeholder, held only by SRIH Data Steward, CR-F014-06 part A) and edit on the
+        record (FR-025). Every other user 403 not_allowed. A record that is not unverified is 400 naming verified.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Confirmed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/{kind}/{id}/primary-owner:
+    put:
+      operationId: changePrimaryOwner
+      summary: Make another hub user the primary owner; the earlier assignment ends at the same moment (FR-012, FR-013)
+      description: >
+        Only a user whose update right covers the stakeholder by scope (an edit grant with condition "any": SRIH S&E
+        Lead, SRIH Data Steward) may change it; SRIH Engager and SRIH Relationship Owner are 403 even on a
+        stakeholder they own (G2 decision 4; research R-03). One change set, serialised on the stakeholder's version
+        (If-Match): of two changes at the same moment one succeeds and the other is 412 with nothing written
+        (ADR-F014-02). The named user must be able to open the stakeholder (FR-015, 400 naming owner). An internal
+        person is 403. Audited with who, when, earlier and new owner (change history).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnerRequest'}
+      responses:
+        '200':
+          description: Changed. The owners section as it now stands.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnersResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/{kind}/{id}/secondary-owners:
+    post:
+      operationId: addSecondaryOwner
+      summary: Add a secondary owner (FR-012, FR-015)
+      description: Any user who may update the stakeholder (F-006 edit). A secondary owner gets no "own" rights (FR-013). The named user must be able to open the stakeholder; a user who is already a current secondary owner is 400 naming user. An internal person is 403. One assignment write (ADR-F014-02); no If-Match, so no 412. A repeat of the same request is answered from the Idempotency-Key.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnerRequest'}
+      responses:
+        '200':
+          description: Added.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnersResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/{kind}/{id}/secondary-owners/{assignmentId}/end:
+    post:
+      operationId: endSecondaryOwner
+      summary: End a secondary owner's assignment; it stays in history (FR-012)
+      description: If-Match carries the assignment's version (OwnerAssignment.version). A primary-owner assignment is 400 naming assignmentId (use changePrimaryOwner; FR-012 "removed only by naming another").
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+        - name: assignmentId
+          in: path
+          required: true
+          schema: {type: string, format: uuid, x-data-class: general}
+      responses:
+        '200':
+          description: Ended.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnersResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/duplicate-check:
+    post:
+      operationId: checkDuplicates
+      summary: Likely duplicates the user may open, for a person or organisation about to be saved (FR-008, FR-009)
+      description: >
+        Changes nothing; takes no Idempotency-Key. People: same work email, or same normalised full name and same
+        visible top organisation (data-model §4). Organisations: same normalised name. Normalised: surrounding spaces
+        removed, letter case ignored. The organisation sent is first read as the user; an organisation the user may
+        not open is treated exactly as an unknown id: no "same organisation" matching is done for it, and the reply
+        is identical to the reply for an unknown id (never a 400 or 404 that would tell the two apart). Only matches
+        the user may open are returned; the reply when no visible match exists is identical whether or not a hidden
+        one does (same status, headers and body). Until the vendor's hierarchy trimming is confirmed (OI-F014-01)
+        the connector's non-simulated modes refuse the hierarchy queries, and this door answers 503 with the
+        standard body; the form then says the check could not run and the user may still save (A-04).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DuplicateCheckRequest'}
+      responses:
+        '200':
+          description: Zero or more matches.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DuplicateCheckResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/register/reference-values/{list}:
+    get:
+      operationId: listReferenceValues
+      summary: The values of one reference list (FR-026)
+      description: Every role holder (F-006 configuration view). includeRetired false gives the values offered for a new choice.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/List'
+        - name: includeRetired
+          in: query
+          required: false
+          schema: {type: boolean, default: false, x-data-class: general}
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of values, by name.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReferenceValuePage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: addReferenceValue
+      summary: Add a value; usable at once, no release (FR-026)
+      description: Hub administrator only (F-006 configuration create); every other user 403.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/List'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReferenceValueCreate'}
+      responses:
+        '201':
+          description: Added.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReferenceValue'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/reference-values/{list}/{id}:
+    patch:
+      operationId: changeReferenceValue
+      summary: Rename or retire a value (active false); records holding it keep it (FR-026, BRU-09)
+      description: Hub administrator only (F-006 configuration edit). A retired value is not brought back by this door (no source asks for it).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/List'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReferenceValueChange'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReferenceValue'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    Kind:
+      name: kind
+      in: path
+      required: true
+      schema: {type: string, enum: [people, organisations], x-data-class: general}
+    KindFilter:
+      name: kind
+      in: query
+      required: false
+      description: person or organisation; absent, both.
+      schema: {type: string, enum: [person, organisation], x-data-class: general}
+    List:
+      name: list
+      in: path
+      required: true
+      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status], x-data-class: general}
+    PersonTypeFilter:
+      name: personType
+      in: query
+      required: false
+      description: >
+        People of this type only (implies kind person; with kind organisation it is 400 naming personType). The owner
+        picker (register-screens-ui.md UI-05) uses internal: every internal person is hub-wide and general, so every
+        role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user
+        needs.
+      schema: {type: string, enum: [external, internal], x-data-class: general}
+    IncludeArchived:
+      name: includeArchived
+      in: query
+      required: false
+      schema: {type: boolean, default: false, x-data-class: general}
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: >
+        The record's version as last read (RecordView.version, F-013). First definition here, for every later
+        feature's write door. A version other than the stored one is 412 conflict and nothing changes (RS-11).
+      schema: {type: string, minLength: 1, maxLength: 100, x-data-class: general}
+  schemas:
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Action:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Action'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Date:
+      type: string
+      format: date
+      x-data-class: general
+    HubUserRef:
+      type: object
+      additionalProperties: false
+      required: [id, displayName]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general-personal}
+        displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+    OrganisationRef:
+      description: The nearest organisation the user may open, or null (data-model §4). Never a hidden one.
+      type: [object, 'null']
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: public}
+    ReferenceValueRef:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [id, name, retired]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: general}
+        retired: {type: boolean, x-data-class: general}
+    PersonStatus:
+      type: string
+      enum: [active, moved, left]
+      x-data-class: general
+    StakeholderCard:
+      type: object
+      additionalProperties: false
+      required: [id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified, trust]
+      properties:
+        trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
+        id: {type: string, format: uuid, x-data-class: general}
+        kind: {type: string, enum: [person, organisation], x-data-class: general}
+        displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+        positionTitle: {type: [string, 'null'], maxLength: 200, x-data-class: general-personal}
+        organisation: {$ref: '#/components/schemas/OrganisationRef'}
+        personType: {type: string, enum: [external, internal], x-data-class: general}
+        hubUser: {type: string, format: uuid, description: Internal people only - the paired hub user's id (FS-DM-09), the value OwnerRequest.user takes. Absent on every other card and before a pair exists., x-data-class: general-personal}
+        personStatus: {$ref: '#/components/schemas/PersonStatus'}
+        organisationStatus: {$ref: '#/components/schemas/ReferenceValueRef'}
+        lastContact: {type: [string, 'null'], format: date, x-data-class: general}
+        primaryOwner:
+          description: null for a stakeholder with no primary owner (the screen says so in words, FR-014) and for an internal person (no owners).
+          oneOf:
+            - {$ref: '#/components/schemas/HubUserRef'}
+            - {type: 'null'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        archived: {type: boolean, x-data-class: general}
+        unverified: {type: boolean, x-data-class: general}
+    CardPage:
+      type: object
+      additionalProperties: false
+      required: [cards, pageSize]
+      properties:
+        cards: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/StakeholderCard'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    SearchRequest:
+      type: object
+      additionalProperties: false
+      required: [keyword]
+      properties:
+        keyword: {type: string, minLength: 1, maxLength: 100, description: Plain text; never logged (BE-20)., x-data-class: general-personal}
+        kind: {type: string, enum: [person, organisation], x-data-class: general}
+        personType: {type: string, enum: [external, internal], description: As the list's personType filter (UI-05 owner picker)., x-data-class: general}
+        includeArchived: {type: boolean, default: false, x-data-class: general}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        cursor: {$ref: '#/components/schemas/Cursor'}
+    SearchPage:
+      type: object
+      additionalProperties: false
+      required: [cards, count, pageSize]
+      properties:
+        cards: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/StakeholderCard'}}
+        count: {type: integer, minimum: 0, maximum: 100, description: Visible hits of this page only., x-data-class: general}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    OwnerAssignment:
+      type: object
+      additionalProperties: false
+      required: [assignmentId, version, user, assignmentType, start, end]
+      properties:
+        assignmentId: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        user: {$ref: '#/components/schemas/HubUserRef'}
+        assignmentType: {type: string, enum: [primary-owner, secondary], x-data-class: general}
+        start: {type: string, format: date-time, x-data-class: general-personal}
+        end: {type: [string, 'null'], format: date-time, x-data-class: general-personal}
+    OwnersSection:
+      type: object
+      additionalProperties: false
+      required: [primary, secondary, ended]
+      properties:
+        primary:
+          oneOf:
+            - {$ref: '#/components/schemas/OwnerAssignment'}
+            - {type: 'null'}
+        secondary: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/OwnerAssignment'}}
+        ended: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/OwnerAssignment'}}
+    RoleSeen:
+      type: object
+      additionalProperties: false
+      required: [roleId, roleName, retired, count, lastDate]
+      properties:
+        roleId: {type: string, format: uuid, x-data-class: general}
+        roleName: {type: string, maxLength: 200, x-data-class: general}
+        retired: {type: boolean, x-data-class: general}
+        count: {type: integer, minimum: 1, maximum: 100000, x-data-class: general-personal}
+        lastDate: {type: string, format: date, x-data-class: general-personal}
+    LinkedRecord:
+      type: object
+      additionalProperties: false
+      required: [id, table, title, date]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        table: {type: string, enum: [commitment, issue, risk, document], x-data-class: general}
+        title: {type: [string, 'null'], maxLength: 400, description: null and the screen shows "Hidden" words when F-006 masks it., x-data-class: as-field}
+        status: {type: [string, 'null'], maxLength: 100, description: Stored status, commitments, issues and risks only; no "open" filter (Q2)., x-data-class: general}
+        documentType: {type: [string, 'null'], maxLength: 100, x-data-class: general}
+        documentDate: {type: [string, 'null'], format: date, x-data-class: general}
+        date: {type: [string, 'null'], format: date, x-data-class: general}
+    LinkedLists:
+      type: object
+      additionalProperties: false
+      required: [commitments, issues, risks, documents]
+      properties:
+        commitments: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedRecord'}}
+        issues: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedRecord'}}
+        risks: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedRecord'}}
+        documents: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkedRecord'}}
+        more: {type: boolean, description: True when a list holds more than 100; the screen links to the list page of that table., x-data-class: general}
+    RegisterActions:
+      type: object
+      additionalProperties: false
+      description: Guides which buttons show; every door decides again.
+      required: [mayEdit, mayChangePrimaryOwner, mayChangeSecondaryOwners, mayArchive, mayConfirm, mayMove]
+      properties:
+        mayEdit: {type: boolean, x-data-class: general}
+        mayChangePrimaryOwner: {type: boolean, x-data-class: general}
+        mayChangeSecondaryOwners: {type: boolean, x-data-class: general}
+        mayArchive: {type: boolean, x-data-class: general}
+        mayConfirm: {type: boolean, x-data-class: general}
+        mayMove: {type: boolean, x-data-class: general}
+    PersonDetails:
+      type: object
+      additionalProperties: false
+      required: [givenName, familyName, positionTitle, branch, workEmail, workPhone, personType, personStatus]
+      properties:
+        givenName: {type: [string, 'null'], maxLength: 100, x-data-class: general-personal}
+        familyName: {type: [string, 'null'], maxLength: 100, x-data-class: general-personal}
+        positionTitle: {type: [string, 'null'], maxLength: 200, x-data-class: general-personal}
+        branch: {type: [string, 'null'], maxLength: 200, x-data-class: general-personal}
+        workEmail: {type: [string, 'null'], maxLength: 254, x-data-class: general-personal}
+        workPhone: {type: [string, 'null'], maxLength: 40, x-data-class: general-personal}
+        personType: {type: string, enum: [external, internal], x-data-class: general}
+        personStatus: {$ref: '#/components/schemas/PersonStatus'}
+    PersonRecordView:
+      type: object
+      additionalProperties: false
+      required: [id, version, displayName, organisation, sensitivity, archived, unverified, details, maskedFields, rolesSeen, linked, allowedActions, registerActions, trust]
+      properties:
+        trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        displayName: {type: [string, 'null'], maxLength: 200, x-data-class: general-personal}
+        organisation: {$ref: '#/components/schemas/OrganisationRef'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        archived: {type: boolean, x-data-class: general}
+        unverified: {type: boolean, x-data-class: general}
+        details: {$ref: '#/components/schemas/PersonDetails'}
+        maskedFields: {type: array, maxItems: 20, uniqueItems: true, items: {type: string, maxLength: 60}, x-data-class: general}
+        owners:
+          description: Absent for an internal person (FR-014).
+          $ref: '#/components/schemas/OwnersSection'
+        responsiblePerson:
+          description: Internal people only - the paired hub user, or null until a pair exists.
+          oneOf:
+            - {$ref: '#/components/schemas/HubUserRef'}
+            - {type: 'null'}
+        rolesSeen: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/RoleSeen'}}
+        linked: {$ref: '#/components/schemas/LinkedLists'}
+        allowedActions: {type: array, maxItems: 6, uniqueItems: true, items: {$ref: '#/components/schemas/Action'}}
+        registerActions: {$ref: '#/components/schemas/RegisterActions'}
+    OrganisationDetails:
+      type: object
+      additionalProperties: false
+      required: [name, group, parent, organisationType, organisationStatus, earlierName, nameChangedOn]
+      properties:
+        name: {type: [string, 'null'], maxLength: 200, x-data-class: public}
+        earlierName: {type: [string, 'null'], maxLength: 200, description: The name before the latest rename, or null (FR-021; DEC-F014-13; ADR-F014-06)., x-data-class: public}
+        nameChangedOn: {type: [string, 'null'], format: date, description: The date of the latest rename, Canberra time, or null., x-data-class: general}
+        group: {$ref: '#/components/schemas/ReferenceValueRef'}
+        parent: {$ref: '#/components/schemas/OrganisationRef'}
+        organisationType: {$ref: '#/components/schemas/ReferenceValueRef'}
+        organisationStatus: {$ref: '#/components/schemas/ReferenceValueRef'}
+    OrganisationRecordView:
+      type: object
+      additionalProperties: false
+      required: [id, version, displayName, sensitivity, archived, unverified, details, maskedFields, owners, lastContact, linked, rollUpComplete, allowedActions, registerActions, trust]
+      properties:
+        trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
+        rollUpComplete: {type: boolean, description: False when the organisation and its visible units have more than 300 visible people (3 pages of 100); linked and lastContact then cover the first 300 by record id and the screen says so in words (NFR-001 budget; scale carried to F-036)., x-data-class: general}
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        displayName: {type: [string, 'null'], maxLength: 200, x-data-class: public}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        archived: {type: boolean, x-data-class: general}
+        unverified: {type: boolean, x-data-class: general}
+        details: {$ref: '#/components/schemas/OrganisationDetails'}
+        maskedFields: {type: array, maxItems: 20, uniqueItems: true, items: {type: string, maxLength: 60}, x-data-class: general}
+        owners: {$ref: '#/components/schemas/OwnersSection'}
+        lastContact: {type: [string, 'null'], format: date, x-data-class: general}
+        linked: {$ref: '#/components/schemas/LinkedLists'}
+        allowedActions: {type: array, maxItems: 6, uniqueItems: true, items: {$ref: '#/components/schemas/Action'}}
+        registerActions: {$ref: '#/components/schemas/RegisterActions'}
+    TreeNode:
+      type: object
+      additionalProperties: false
+      required: [id, name, children]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: public}
+        children: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/TreeNode'}}
+    TreeView:
+      type: object
+      additionalProperties: false
+      description: At most 500 nodes in total, counting the ancestors and every node of descendants (the backend's cap; a schema cannot count nested nodes, so TS-22 checks it).
+      required: [focus, ancestors, descendants, truncated]
+      properties:
+        focus: {type: string, format: uuid, x-data-class: general}
+        truncated: {type: boolean, description: True when visible descendants were left out to keep the 500-node cap. Says nothing about hidden nodes; it is worked out over visible nodes only., x-data-class: general}
+        ancestors:
+          description: Visible ancestors only, top first, each the visible parent of the next. No depth or level.
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/OrganisationRef'}
+        descendants: {$ref: '#/components/schemas/TreeNode'}
+    PersonCreate:
+      type: object
+      additionalProperties: false
+      required: [familyName, organisation, scope, sensitivity]
+      properties:
+        personType: {type: string, enum: [external, internal], default: external, description: internal is refused 403 not_allowed (directory_owned; FR-011, CR-F014-04)., x-data-class: general}
+        givenName: {type: string, maxLength: 100, x-data-class: general-personal}
+        familyName: {type: string, minLength: 1, maxLength: 100, x-data-class: general-personal}
+        organisation: {type: string, format: uuid, description: The organisation or unit record (A-08). One the user may not open is 400 with the same body as an unknown id., x-data-class: general}
+        positionTitle: {type: string, maxLength: 200, x-data-class: general-personal}
+        branch: {type: string, maxLength: 200, x-data-class: general-personal}
+        workEmail: {type: string, format: email, maxLength: 254, x-data-class: general-personal}
+        workPhone: {type: string, maxLength: 40, pattern: '^[0-9 +()-]{3,40}$', x-data-class: general-personal}
+        personStatus: {$ref: '#/components/schemas/PersonStatus'}
+        scope: {type: string, enum: [network, retail-facing], description: One the user belongs to; never shown to a user as "scope" (FS 9.6)., x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        primaryOwner: {type: string, format: uuid, description: Absent - the creating user. Anyone else needs the edit-by-scope grant (DEC-F014-12)., x-data-class: general-personal}
+    PersonChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        givenName: {type: string, maxLength: 100, x-data-class: general-personal}
+        familyName: {type: string, minLength: 1, maxLength: 100, x-data-class: general-personal}
+        organisation: {type: string, format: uuid, x-data-class: general}
+        positionTitle: {type: string, maxLength: 200, x-data-class: general-personal}
+        branch: {type: string, maxLength: 200, x-data-class: general-personal}
+        workEmail: {type: string, format: email, maxLength: 254, x-data-class: general-personal}
+        workPhone: {type: string, maxLength: 40, pattern: '^[0-9 +()-]{3,40}$', x-data-class: general-personal}
+        personStatus: {$ref: '#/components/schemas/PersonStatus'}
+    OrganisationCreate:
+      type: object
+      additionalProperties: false
+      required: [name, group, organisationType, organisationStatus, scope, sensitivity]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200, x-data-class: public}
+        group: {type: string, format: uuid, x-data-class: general}
+        parentOrganisation: {type: string, format: uuid, x-data-class: general}
+        organisationType: {type: string, format: uuid, x-data-class: general}
+        organisationStatus: {type: string, format: uuid, x-data-class: general}
+        scope: {type: string, enum: [network, retail-facing], x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        primaryOwner: {type: string, format: uuid, description: Absent - the creating user. Anyone else needs the edit-by-scope grant (DEC-F014-12)., x-data-class: general-personal}
+    OrganisationChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200, x-data-class: public}
+        group: {type: string, format: uuid, x-data-class: general}
+        parentOrganisation: {type: [string, 'null'], format: uuid, description: null makes it a top organisation., x-data-class: general}
+        organisationType: {type: string, format: uuid, x-data-class: general}
+        organisationStatus: {type: string, format: uuid, x-data-class: general}
+    OwnerRequest:
+      type: object
+      additionalProperties: false
+      required: [user]
+      properties:
+        user: {type: string, format: uuid, description: A hub user id., x-data-class: general-personal}
+    OwnersResult:
+      type: object
+      additionalProperties: false
+      required: [version, owners]
+      properties:
+        version: {type: string, maxLength: 100, x-data-class: general}
+        owners: {$ref: '#/components/schemas/OwnersSection'}
+    WriteResult:
+      type: object
+      additionalProperties: false
+      required: [id, version]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+    DuplicateCheckRequest:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [person, organisation], x-data-class: general}
+        exceptId: {type: string, format: uuid, description: The record being changed, left out of its own matches., x-data-class: general}
+        fullName: {type: string, maxLength: 200, x-data-class: general-personal}
+        workEmail: {type: string, maxLength: 254, x-data-class: general-personal}
+        organisation: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: public}
+    DuplicateMatch:
+      type: object
+      additionalProperties: false
+      required: [id, kind, displayName, reason]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        kind: {type: string, enum: [person, organisation], x-data-class: general}
+        displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+        reason: {type: string, enum: [same-work-email, same-name-and-organisation, same-organisation-name], x-data-class: general}
+    DuplicateCheckResult:
+      type: object
+      additionalProperties: false
+      required: [matches]
+      properties:
+        matches: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/DuplicateMatch'}}
+    ReferenceValue:
+      type: object
+      additionalProperties: false
+      required: [id, list, name, active, version]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status], x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: general}
+        active: {type: boolean, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+    ReferenceValuePage:
+      type: object
+      additionalProperties: false
+      required: [values, pageSize]
+      properties:
+        values: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ReferenceValue'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    ReferenceValueCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
+        side: {type: string, enum: [stakeholder, client], description: Roles only (F-005 role.side)., x-data-class: general}
+    ReferenceValueChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
+        active: {type: boolean, const: false, description: Retire only., x-data-class: general}
+  responses:
+    BadRequest:
+      description: >
+        Input outside its limits, an unknown field, a required field left empty, a value outside its reference list
+        or retired (retired_value), a named owner who may not open the stakeholder (owner_cannot_open), ending the
+        primary owner without naming another, a move under itself or a descendant, an organisation or parent id
+        that is unknown or that the user may not open (one body for both: organisation_not_found, data-model §4).
+        `field` names the field, never its value. Type urn:srih:problem:bad_request.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No token, or one that fails F-004's checks. Type urn:srih:problem:not_signed_in.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >
+        The role or action is not allowed (F-006), an internal person is written by a user (directory_owned), a
+        primary owner changed or named at create by a user without an edit right by scope
+        (primary_owner_by_scope_only), a confirm without F-006's approve on an unverified stakeholder. Logged like every refusal (AM-13). Type urn:srih:problem:not_allowed. A
+        record the user may not open is never 403: it is 404.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: One body for a missing record and one the user may not open (FS-ACC-04). Type urn:srih:problem:not_found.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: The record changed since it was read (If-Match stale; RS-11). Nothing was written. Type urn:srih:problem:conflict.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: The backend's limit, or the store throttled and the connector's retries ran out. Type urn:srih:problem:throttled.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: urn:srih:problem:unavailable (store down, timed out, bad data), log_unavailable, or identity_unavailable. Nothing partial is returned.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: >
+        As Unavailable, plus urn:srih:problem:outcome_unknown when the store timed out after the change set was sent
+        (the change may have been made; the screen asks the user to open the record again, F-013 Story 4 sc. 5).
+        A change set is all or nothing, so no partial owner change is ever written.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

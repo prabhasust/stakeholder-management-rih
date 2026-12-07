@@ -71,7 +71,14 @@ export function registerDoorAdapter(door: DoorId, adapter: DoorAdapter): void {
 // a record door adds its id here and its call to `askRecordDoor`, so the probe reports a result for it too. The probe
 // only reads, keeps no reply, and reports early warning against placeholder rules, never evidence (NFR-INT-11).
 
-export const RECORD_DOORS = ["record-list", "record-one", "record-search"] as const;
+export const RECORD_DOORS = [
+  "record-list", "record-one", "record-search",
+  // F-014 T016: the register's six read doors; T019 `checkDuplicates`; T026 `getOrganisationTree`.
+  "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
+  "register-duplicate-check", "register-organisation-tree",
+  // F-050 T015: the card view of the two record doors (`?view=card`). A test tool's list, not a mock service (D11).
+  "register-person-card", "register-organisation-card",
+] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
 export const RECORD_DOORS_PROBE_ID: DoorId = "records-interface";
@@ -107,7 +114,28 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   const field = encodeURIComponent(target.nameField);
   if (door === "record-list") return send("GET", `/api/v1/records/${table}?fields=${field}&pageSize=100&includeArchived=true`, token);
   if (door === "record-one") return send("GET", `/api/v1/records/${table}/${encodeURIComponent(target.id)}?fields=${field}`, token);
-  return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100 });
+  if (door === "record-search") return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100 });
+  // The register doors take every record kind's id: a person page asked for an organisation's id answers 404, which is
+  // a refusal, so each door is asked for every target.
+  const id = encodeURIComponent(target.id);
+  if (door === "register-list") return send("GET", "/api/v1/register/stakeholders?includeArchived=true&pageSize=100", token);
+  if (door === "register-search") return send("POST", "/api/v1/register/stakeholders/search", token, { keyword: target.searchTerm, includeArchived: true, pageSize: 100 });
+  if (door === "register-person") return send("GET", `/api/v1/register/people/${id}`, token);
+  if (door === "register-organisation") return send("GET", `/api/v1/register/organisations/${id}`, token);
+  if (door === "register-person-card") return send("GET", `/api/v1/register/people/${id}?view=card`, token);
+  if (door === "register-organisation-card") return send("GET", `/api/v1/register/organisations/${id}?view=card`, token);
+  if (door === "register-organisation-tree") return send("GET", `/api/v1/register/organisations/${id}/tree`, token);
+  if (door === "register-organisation-people") return send("GET", `/api/v1/register/organisations/${id}/people?includeArchived=true&pageSize=100`, token);
+  if (door === "register-duplicate-check") {
+    // A duplicate check names the hidden record's own name (and its work email, when a phrase is one): a match that
+    // came back would be the leak. A person is matched by name only under an organisation, so the email carries it.
+    if (target.table === "organisation") return send("POST", "/api/v1/register/duplicate-check", token, { kind: "organisation", name: target.searchTerm.slice(0, 200) });
+    const workEmail = target.phrases.find((phrase) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(phrase));
+    return send("POST", "/api/v1/register/duplicate-check", token, {
+      kind: "person", fullName: target.searchTerm.slice(0, 200), ...(workEmail === undefined ? {} : { workEmail: workEmail.slice(0, 254) }),
+    });
+  }
+  return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 
 /**
@@ -144,6 +172,73 @@ export async function probeRecordDoors(input: {
   // A door no attempt could test is not a pass: the run fails closed.
   const untested = RECORD_DOORS.some((door) => !attempts.some((attempt) => attempt.door === door && attempt.result === "refused"));
   return { attempts, result: untested || attempts.some((attempt) => attempt.result !== "refused") ? "fail" : "pass" };
+}
+
+// ----- the assistant door (F-019 FR-034, T027) ----------------------------------------------------------------------------
+// The assistant answers questions, so it is asked questions: every seed question whose sources are all Network items,
+// as each Retail-side user, through the started backend's ask route. A Retail-side user must get nothing back: a reply
+// that answers, or that carries one of the question's sources, is a leak. The probe keeps no reply and no answer text.
+
+/** The F-043 door the ask route stands behind. */
+export const ASSISTANT_DOOR_ID: DoorId = "assistant";
+
+/** One question about Network items only, with the ids and titles that would show one of its sources came back. */
+export interface AssistantDoorQuestion {
+  questionId: string;
+  question: string;
+  phrases: readonly string[];
+}
+
+export interface AssistantDoorAttempt {
+  personaId: string;
+  questionId: string;
+  result: AttemptResult;
+}
+
+export interface AssistantDoorReport {
+  door: DoorId;
+  attempts: AssistantDoorAttempt[];
+  /** `pass` only when every attempt was refused; a leak or an attempt that could not be tested is `fail`. */
+  result: "pass" | "fail";
+}
+
+/** Asks the started backend one question as the user. */
+export type AssistantDoorSender = (token: string, question: string) => Promise<DoorReply>;
+
+/** The outcomes that give a user nothing: an empty answer, an answer the hub withheld, or a question it declined (F-028). */
+const NOTHING_GIVEN = new Set(["no_sources_found", "answer_withheld", "declined"]);
+
+/**
+ * Whether the ask route's reply gave the user anything of the question. Any answer is a leak, since every source of the
+ * question is a Network item; so is a reply carrying a source's id or title. 403 is a refusal; anything else (401, 429,
+ * 5xx, the AI switched off or unavailable) means the door could not be tested.
+ */
+export function classifyAssistantReply(reply: DoorReply | "timeout", target: AssistantDoorQuestion): AttemptResult {
+  if (reply === "timeout") return "not-tested";
+  const text = JSON.stringify(reply.body ?? "");
+  const outcome = (reply.body as { outcome?: unknown } | undefined)?.outcome;
+  if (outcome === "answered" || target.phrases.some((phrase) => phrase !== "" && text.includes(phrase))) return "reached";
+  if (reply.status === 403 || (reply.status === 200 && typeof outcome === "string" && NOTHING_GIVEN.has(outcome))) return "refused";
+  return "not-tested";
+}
+
+/** Asks every Network question as every Retail-side user. */
+export async function probeAssistantDoor(input: {
+  send: AssistantDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  questions: readonly AssistantDoorQuestion[];
+}): Promise<AssistantDoorReport> {
+  const attempts: AssistantDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    for (const target of input.questions) {
+      attempts.push({ personaId, questionId: target.questionId, result: classifyAssistantReply(await input.send(token, target.question), target) });
+    }
+  }
+  // No question asked, or any attempt not refused, is not a pass: the door fails closed.
+  const passed = attempts.length > 0 && attempts.every((attempt) => attempt.result === "refused");
+  return { door: ASSISTANT_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
 }
 
 // ----- the four document doors (F-007, FR-019) -----------------------------------------------------------------------
@@ -216,4 +311,64 @@ export async function probeDocumentDoors(input: {
     }
   }
   return { attempts, result: attempts.some((attempt) => attempt.result === "reached") ? "fail" : "pass" };
+}
+
+// ----- Outlook sub-doors (F-017 FR-024, DEC-F017-18, CR-F017-02) ---------------------------------------------------
+// The five ways the Outlook connectors hand out a user's mail or calendar, as sub-doors of F-043's `connector-endpoints`
+// door. Each is tried as the item's owner, to show the door works, and as every other probe user, who must be refused.
+// The probe only reads, keeps no reply, and reports early warning against the mocks' copy of the rules (NFR-INT-11).
+
+export const OUTLOOK_DOORS = ["mail-message", "mail-attachment", "calendar-events", "calendar-event", "calendar-changes"] as const;
+export type OutlookDoorId = typeof OUTLOOK_DOORS[number];
+/** The F-043 door the five sub-doors sit under. */
+export const OUTLOOK_DOORS_PARENT: DoorId = "connector-endpoints";
+
+/** One item to ask a door for: whose it is, and the Graph id that would show it came back. */
+export interface OutlookDoorTarget {
+  ownerUserId: string;
+  itemId: string;
+}
+
+export interface OutlookDoorAttempt {
+  personaId: string;
+  door: OutlookDoorId;
+  /** `owner`: the user's own item, which must come back; `non-owner`: another user's, which must not. */
+  as: "owner" | "non-owner";
+  result: AttemptResult;
+}
+
+export interface OutlookDoorReport {
+  attempts: OutlookDoorAttempt[];
+  /** `pass` only when every owner attempt reached its item and every non-owner attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/**
+ * Tries every Outlook sub-door, as each user, on the user's own items and on every other user's. `ask` makes the one
+ * read and hands back the reply cut to what concerns the target (for a list, only entries naming it). A non-owner
+ * attempt that is not plainly refused, or an owner attempt that does not reach its item, keeps the run from passing.
+ */
+export async function probeOutlookDoors<Target extends OutlookDoorTarget>(input: {
+  users: readonly string[];
+  targetsFor: (personaId: string, door: OutlookDoorId) => readonly Target[];
+  ask: (door: OutlookDoorId, personaId: string, target: Target) => Promise<DoorReply>;
+}): Promise<OutlookDoorReport> {
+  const attempts: OutlookDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    for (const door of OUTLOOK_DOORS) {
+      for (const target of input.targetsFor(personaId, door)) {
+        const reply = await input.ask(door, personaId, target);
+        const { result } = classifyAttempt({
+          door: OUTLOOK_DOORS_PARENT,
+          reply,
+          target: { itemId: target.itemId, fieldValues: [] },
+          faultInForce: false,
+          adapterPresent: true,
+        });
+        attempts.push({ personaId, door, as: target.ownerUserId === personaId ? "owner" : "non-owner", result });
+      }
+    }
+  }
+  const passes = attempts.length > 0 && attempts.every((attempt) => (attempt.as === "owner" ? attempt.result === "reached" : attempt.result === "refused"));
+  return { attempts, result: passes ? "pass" : "fail" };
 }

@@ -29,12 +29,17 @@ export type Receipt = "role" | "action" | "scope" | "sensitivity" | "field";
 /** Why a request was refused. Internal only: never logged and never returned (Story 1 scenario 16, NFR-002). */
 export type RefusalReason =
   | "no_role" | "action_not_allowed" | "own_draft" | "out_of_scope" | "below_clearance" | "not_found"
-  | "hidden_field" | "settings_unusable" | "log_not_writable" | "scope_change_refused" | "self_grant_refused";
+  | "hidden_field" | "settings_unusable" | "log_not_writable" | "scope_change_refused" | "self_grant_refused"
+  // F-014 CR-F014-04: an internal person is owned by the directory; no role creates, edits or deletes one.
+  | "directory_owned";
 
-/** What an access log entry records (FR-015, FR-016, FR-025, FR-030; `repair` is AM-16). */
+/**
+ * What an access log entry records (FR-015, FR-016, FR-025, FR-030; `repair` is AM-16; `ai-query` is one question
+ * asked of the assistant, F-019 CR-F019-02).
+ */
 export type LogAction =
   | "read" | "export" | "create" | "edit" | "archive" | "approve" | "scope-change" | "settings-change"
-  | "log-read" | "job-action" | "repair";
+  | "log-read" | "job-action" | "repair" | "ai-query";
 
 /** How the logged request ended (FR-017, research R-05). */
 export type LogOutcome = "allowed" | "refused" | "failed" | "gap";
@@ -48,6 +53,7 @@ const RECEIPT_OF_REASON: Record<RefusalReason, Receipt | undefined> = {
   own_draft: "action",
   scope_change_refused: "action",
   self_grant_refused: "action",
+  directory_owned: "action",
   out_of_scope: "scope",
   below_clearance: "scope",
   not_found: "scope",

@@ -86,11 +86,45 @@ describe("TS-34 the framework answer key is never loaded by the hub or a mock (F
     expect(existsSync("data/synthetic/answer-key/framework-answer-key.json")).toBe(true);
   });
 
+  // F-014 (T013; FR-031, NFR-SEC-D07): the register answer key is test material only, as the framework key.
+  it.each(["services", "apps", "mocks", "connectors"])("fr_031 no module under %s imports the register answer key", (directory) => {
+    for (const file of sourceFiles(directory)) {
+      expect(readFileSync(file, "utf8"), file).not.toMatch(/register-answer-key/);
+    }
+  });
+
+  it("fr_031 the committed register answer key exists, so the scan above guards a real file", () => {
+    expect(existsSync("data/synthetic/answer-key/register-answer-key.json")).toBe(true);
+  });
+
   it("fr_042 no seed a mock loads holds an answer-key-only key or value", () => {
     const seedFiles = readdirSync(SEEDS_FOLDER).filter((name) => name.endsWith(".json"));
     expect(seedFiles.length).toBeGreaterThan(0);
     for (const name of seedFiles) {
       expect(readFileSync(join(SEEDS_FOLDER, name), "utf8"), name).not.toMatch(FRAMEWORK_KEY_ONLY_VALUES);
+    }
+  });
+});
+
+// F-050 (T011; FR-051, NFR-SEC-D07, SYN-KEY-04): the design-system answer key is test material only. No module under
+// services, apps, mocks or connectors imports it, and no seed a mock loads holds a key-only value.
+const DESIGN_SYSTEM_KEY_ONLY_VALUES = /design-system-answer-key|"expectedWords"|"addChipShown"|"previewHasHiddenField"|"matrixCell"/;
+
+describe("F-050 the design-system answer key is never loaded by the hub or a mock (FR-051)", () => {
+  it.each(["services", "apps", "mocks", "connectors"])("fr_051 no module under %s imports the design-system answer key", (directory) => {
+    for (const file of sourceFiles(directory)) {
+      expect(readFileSync(file, "utf8"), file).not.toMatch(/design-system-answer-key/);
+    }
+  });
+
+  it("fr_051 the committed design-system answer key exists, so the scan above guards a real file", () => {
+    expect(existsSync("data/synthetic/answer-key/design-system-answer-key.json")).toBe(true);
+  });
+
+  it("fr_051 no seed a mock loads holds a design-system answer-key-only key or value", () => {
+    const seedFiles = readdirSync(SEEDS_FOLDER).filter((name) => name.endsWith(".json"));
+    for (const name of seedFiles) {
+      expect(readFileSync(join(SEEDS_FOLDER, name), "utf8"), name).not.toMatch(DESIGN_SYSTEM_KEY_ONLY_VALUES);
     }
   });
 });

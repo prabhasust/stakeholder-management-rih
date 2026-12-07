@@ -82,6 +82,9 @@ const KIND_CODES = {
   setting: { prefix: "SET", guid: "000c" },
   "stakeholder-group": { prefix: "GRP", guid: "000d" },
   document: { prefix: "DOC", guid: "000e" },
+  // F-014 (T014): the register's owner assignments and its classification values.
+  "relationship-assignment": { prefix: "ASG", guid: "000f" },
+  category: { prefix: "CAT", guid: "0010" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -91,6 +94,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   commitment: "srih_commitments", issue: "srih_issues", position: "srih_positions",
   "position-version": "srih_positionversions", risk: "srih_risks", assessment: "srih_assessments",
   role: "srih_roles", setting: "srih_settings", "stakeholder-group": "srih_stakeholdergroups", document: "srih_documents",
+  "relationship-assignment": "srih_relationshipassignments", category: "srih_categories",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -98,6 +102,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   commitment: "srih_commitmentid", issue: "srih_issueid", position: "srih_positionid",
   "position-version": "srih_positionversionid", risk: "srih_riskid", assessment: "srih_assessmentid",
   role: "srih_roleid", setting: "srih_settingid", "stakeholder-group": "srih_stakeholdergroupid", document: "srih_documentid",
+  "relationship-assignment": "srih_relationshipassignmentid", category: "srih_categoryid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -469,6 +474,8 @@ export function createHubRecordItems(people: readonly RecordPerson[] = loadedPeo
 export type { HubKind, Placement };
 export {
   makeItem as makeHubRecordItem, ownerFor as recordOwnerFor, referencePlacement as referenceRowPlacement, STAKEHOLDER_GROUP_ID,
+  // F-014 (T014): the register's rows point at each other by these identifiers.
+  rowId as hubRowId, daysBeforeT as hubDaysBeforeT, bothScopesOwner as recordOwnerOfBothScopes,
 };
 
 // ---------------------------------------------------------------------------------------------

@@ -1,0 +1,12 @@
+gate: G4
+feature: 019-assistant-connector-and-ai
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/019-assistant-connector-and-ai/tasks.md
+    sha256: "a482c81e0a36bf035da748dc1b16e73a8c0931b87a91e4b499152efad7aab9ff"
+notes: "Updated during implementation; re-approved at the code gate."

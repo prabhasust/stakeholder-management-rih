@@ -35,6 +35,8 @@ export function raiseToRepairProfile(profile: ProfileJson): void {
     .find((entry) => entry.roles.length === 1 && entry.roles[0] === "hub_administrator");
   if (!administrators) throw new Error("The simulated fixture has no hub administrator group to name as the repair group.");
   profile.schemaVersion = "1.2.0";
+  // The shared fixture is a 1.4.0 profile (F-050); trustStrip belongs to 1.4.0 only, so a 1.2.0 profile has none.
+  delete profile.trustStrip;
   profile.identity.repairAdministratorGroupId = administrators.groupId;
 }
 

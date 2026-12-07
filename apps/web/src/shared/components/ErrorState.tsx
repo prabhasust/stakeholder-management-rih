@@ -3,6 +3,7 @@
 // alert, so a screen reader says it as soon as it appears. No code, status number or identifier is shown (FR-034).
 import { Icon } from "./Icon";
 import { SecondaryButton } from "./SecondaryButton";
+import "./primitives.css";
 
 interface ErrorStateProps {
   /** What happened and what to do next, in plain words. Shown as text. */
@@ -14,7 +15,7 @@ interface ErrorStateProps {
 /** A plain-words error with an optional Try again action. */
 export function ErrorState({ message, onTryAgain }: ErrorStateProps) {
   return (
-    <div role="alert">
+    <div role="alert" className="state-panel">
       <p>
         <Icon name="error" />
         {message}

@@ -1,0 +1,147 @@
+# Traceability — 017-outlook-mail-and-calendar (stage: implement)
+
+| ID | Tasks | Tests |
+|---|---|---|
+| BRU-002 | T031 | 1 |
+| BRU-012 | T012 | 1 |
+| BRU-013 | T006, T025 | 3 |
+| FR-001 | T022, T023, T024 | 32 |
+| FR-002 | T005, T008, T022, T023 | 62 |
+| FR-003 | T006, T022, T023 | 45 |
+| FR-004 | T002, T022, T023 | 61 |
+| FR-005 | T025, T026, T027 | 54 |
+| FR-006 | T005, T008, T025, T026, T028, T029 | 42 |
+| FR-007 | T006, T025, T026 | 39 |
+| FR-008 | T025, T026 | 58 |
+| FR-009 | T003, T028, T029, T030 | 44 |
+| FR-010 | T003, T028, T030 | 50 |
+| FR-011 | T005, T008, T033, T036 | 38 |
+| FR-012 | T028, T031, T032 | 50 |
+| FR-013 | T022, T023, T025, T026, T028, T029, T031, T032 | 39 |
+| FR-014 | T033, T037 | 34 |
+| FR-015 | T001, T006, T009, T023, T026 | 43 |
+| FR-016 | T031, T033, T038 | 37 |
+| FR-017 | T007, T009 | 57 |
+| FR-018 | T007, T009 | 24 |
+| FR-019 | T033, T036, T038 | 34 |
+| FR-020 | T033, T036 | 28 |
+| FR-021 | T012, T017, T018, T022 | 21 |
+| FR-022 | T012, T017 | 29 |
+| FR-023 | T033, T036 | 33 |
+| FR-024 | T034, T035 | 30 |
+| FR-025 | T012, T014, T017 | 27 |
+| FR-026 | T012, T014, T018 | 26 |
+| FR-027 | T012, T017, T018 | 18 |
+| FR-028 | T012, T014, T017, T018, T019 | 29 |
+| FR-029 | T013, T017, T018 | 24 |
+| FR-030 | T013, T017, T018 | 21 |
+| FR-031 | T010, T015 | 20 |
+| FR-032 | T004, T010, T011, T015, T016, T040 | 21 |
+| FR-033 | T010, T015, T022, T028 | 36 |
+| FR-034 | T010, T015 | 24 |
+| FR-035 | T010, T015, T021 | 19 |
+| FR-036 | T010, T015 | 11 |
+| FR-037 | T020, T021 | 15 |
+| FR-038 | T010, T015 | 6 |
+| FR-039 | T010, T015 | 1 |
+| FS-AIG-05 | T012 | 1 |
+| FS-CAP-01 | T022 | 1 |
+| FS-CAP-02 | T025 | 1 |
+| FS-CAP-03 | T025 | 1 |
+| FS-CAP-04 | T031 | 1 |
+| FS-CAP-05 | T025 | 1 |
+| FS-CAP-06 | T038 | 0 |
+| FS-CAP-07 | T038 | 0 |
+| FS-CAP-08 | T038 | 1 |
+| FS-CAP-09 | T038 | 0 |
+| FS-CAP-10 | T038 | 0 |
+| NFR-001 | T007, T009, T023, T026, T039 | 19 |
+| NFR-002 | T033, T036, T039 | 21 |
+| NFR-003 | T004, T034, T039 | 10 |
+| NFR-004 | T007, T009, T038, T039 | 7 |
+| NFR-AI-08 | T022 | 1 |
+| NFR-AI-11 | T038 | 1 |
+| NFR-AI-12 | T038 | 1 |
+| NFR-ARC-01 | T007 | 2 |
+| NFR-ARC-02 | T007 | 4 |
+| NFR-AVL-11 | T031 | 3 |
+| NFR-INT-03 | T028, T031 | 16 |
+| NFR-INT-05 | T007 | 9 |
+| NFR-INT-08 | T007 | 10 |
+| NFR-INT-09 | T012 | 6 |
+| NFR-INT-10 | T013 | 21 |
+| NFR-INT-11 | T038 | 16 |
+| NFR-INT-12 | T038 | 3 |
+| NFR-INT-13 | T012 | 3 |
+| NFR-PERF-10 | T033 | 6 |
+| NFR-PRV-01 | T038 | 0 |
+| NFR-PRV-02 | T006, T025 | 3 |
+| NFR-PRV-03 | T022, T028 | 1 |
+| NFR-RF-01 | T034 | 8 |
+| NFR-RF-03 | T038 | 5 |
+| NFR-RF-04 | T034 | 4 |
+| NFR-SEC-A07 | T022 | 1 |
+| NFR-SEC-A11 | T022 | 11 |
+| NFR-SEC-D01 | T007 | 8 |
+| NFR-SEC-D07 | T010 | 10 |
+| SIM-CON-01 | T005 | 4 |
+| SIM-CON-02 | T033, T037 | 4 |
+| SIM-CON-03 | T001 | 6 |
+| SIM-CON-04 | T005, T033 | 9 |
+| SIM-CON-05 | T031 | 7 |
+| SIM-CON-06 | T022 | 7 |
+| SIM-CON-07 | T006 | 10 |
+| SIM-CON-08 | T031 | 6 |
+| SIM-CON-09 | T038 | 3 |
+| SIM-CON-10 | T013 | 6 |
+| SIM-DAT-01 | T010 | 6 |
+| SIM-DAT-02 | T010 | 4 |
+| SIM-DAT-03 | T010 | 2 |
+| SIM-DAT-06 | T010, T022 | 5 |
+| SIM-DAT-07 | T010, T022 | 2 |
+| SIM-DAT-09 | T010 | 7 |
+| SIM-DAT-10 | T010 | 5 |
+| SIM-M365-01 | T012 | 8 |
+| SIM-M365-02 | T012 | 6 |
+| SIM-M365-03 | T012, T028 | 3 |
+| SIM-M365-04 | T012 | 7 |
+| SIM-M365-05 | T012 | 4 |
+| SIM-M365-06 | T038 | 1 |
+| SIM-MCK-01 | T001 | 9 |
+| SIM-MCK-02 | T038 | 5 |
+| SIM-MCK-03 | T007 | 5 |
+| SIM-MCK-04 | T007 | 8 |
+| SIM-MCK-05 | T012, T031 | 14 |
+| SIM-MCK-06 | T013 | 14 |
+| SIM-MCK-07 | T013 | 8 |
+| SIM-MCK-08 | T007 | 9 |
+| SIM-MCK-09 | T038 | 4 |
+| SIM-MCK-10 | T033 | 11 |
+| SIM-MCK-11 | T007 | 5 |
+| SIM-MCK-12 | T033 | 14 |
+| SIM-MCK-13 | T012 | 8 |
+| SIM-MCK-14 | T011, T014 | 12 |
+| SIM-MCK-15 | T013 | 13 |
+| SIM-MCK-16 | T012 | 12 |
+| SIM-MCK-17 | T012 | 6 |
+| SIM-MCK-18 | T012 | 12 |
+| SIM-PRN-08 | T010 | 8 |
+| SYN-KEY-04 | T020 | 12 |
+| SYN-KEY-06 | T020 | 11 |
+| SYN-PPL-01 | T010 | 2 |
+| SYN-SAF-01 | T010 | 7 |
+| SYN-SAF-02 | T010 | 4 |
+| SYN-SAF-06 | T010 | 2 |
+| SYN-SAF-09 | T010 | 3 |
+| SYN-SEED-01 | T010 | 13 |
+| SYN-SEED-02 | T010 | 9 |
+| SYN-SEED-03 | T011 | 9 |
+| SYN-SEED-04 | T011 | 11 |
+| SYN-SEED-05 | T010 | 4 |
+| SYN-SEED-06 | T038 | 2 |
+| SYN-TIM-01 | T011 | 10 |
+
+Requirements without tasks: none
+Tasks without trace IDs: none
+IDs in tasks not in spec: none
+Requirements without tests: FS-CAP-06, FS-CAP-07, FS-CAP-09, FS-CAP-10, NFR-PRV-01

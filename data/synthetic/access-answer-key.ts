@@ -14,7 +14,8 @@ import type { Sensitivity } from "./types";
 
 type Action = "view" | "create" | "edit" | "approve" | "export" | "delete";
 type KindClass = "business" | "report" | "configuration" | "technical";
-type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder";
+// F-014 CR-F014-06 adds `unverified-stakeholder`: the data steward's confirm right (approve) on an unverified record.
+type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder" | "unverified-stakeholder";
 type Receipt = "role" | "action" | "scope" | "sensitivity" | "field";
 type TeamScope = "network" | "retail-facing";
 
@@ -54,6 +55,9 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_positions: "business", srih_positionversions: "business", srih_commitments: "business", srih_risks: "business",
   srih_documents: "business", srih_assessments: "business",
   srih_roles: "configuration", srih_settings: "configuration", srih_stakeholdergroups: "configuration",
+  // F-014 (T014): the register's owner assignments are business records and its classification values configuration
+  // (F-006 data-model section 3, written again here as the key's own reading).
+  srih_relationshipassignments: "business", srih_categories: "configuration",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
@@ -63,13 +67,13 @@ const FIELD_PREFIX: Record<string, string> = {
   accounts: "organisation", contacts: "person", srih_interactions: "interaction", srih_links: "link", srih_issues: "issue",
   srih_positions: "position", srih_positionversions: "positionVersion", srih_commitments: "commitment", srih_risks: "risk",
   srih_documents: "document", srih_assessments: "assessment", srih_roles: "role", srih_settings: "setting",
-  srih_stakeholdergroups: "stakeholderGroup",
+  srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category",
 };
 
 // ---------------------------------------------------------------------------------------------
 // Data-model section 3: what each role grants, as data (one row per grant; a qualifier narrows a grant)
 
-interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review"; kinds?: readonly string[] }
+interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder"; kinds?: readonly string[] }
 const grant = (action: Action, kindClass: KindClass, qualifier: Grant["qualifier"] = "none", kinds?: readonly string[]): Grant => ({ action, kindClass, qualifier, kinds });
 
 const VIEW_BUSINESS_AND_CONFIGURATION = [grant("view", "business"), grant("view", "configuration")];
@@ -81,7 +85,8 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
   approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("edit", "business", "in-review", ["srih_positions", "srih_positionversions"]),
     grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
-  data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
+  data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR,
+    grant("approve", "business", "unverified-stakeholder", ["accounts", "contacts"])],
   executive: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("export", "business")],
   hub_administrator: [grant("view", "configuration"), grant("view", "technical"), grant("create", "configuration"), grant("edit", "configuration"),
     grant("export", "configuration"), grant("delete", "configuration")],
@@ -112,8 +117,9 @@ function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): Ac
   const qualifiers = [...new Set(grants.map((candidate) => candidate.qualifier))];
   return qualifiers.flatMap((qualifier): ActionOutcome[] => [
     { ...base, qualifier, expected: "allowed" },
-    // The same action outside the qualifier: a colleague's record, or a position that is not in review.
-    { ...base, qualifier: qualifier === "in-review" ? "none" : "colleague", expected: "refused", receipt: "action" },
+    // The same action outside the qualifier: a colleague's record, a position that is not in review, or (F-014) a
+    // stakeholder that is already verified.
+    { ...base, qualifier: qualifier === "in-review" || qualifier === "unverified-stakeholder" ? "none" : "colleague", expected: "refused", receipt: "action" },
   ]);
 }
 
@@ -216,6 +222,14 @@ function scriptedEventsOf(users: readonly SeededHubUserEntry[], records: readonl
   const linkedPerson = firstRecord(records, "person linked to a document", (record) => entitySetOf(record) === "contacts" && rowIdOf(record.mockSeedForm) === documentLink.mockSeedForm._srih_person_value);
   const bulkIssues = records.filter((record) => entitySetOf(record) === "srih_issues" && BULK_ISSUE_TITLE.test(String(record.mockSeedForm.srih_title ?? "")));
   if (bulkIssues.length !== BULK_READ_IDS) throw new Error(`access-answer-key-bulk-issues ${bulkIssues.length}`);
+  // The large read is the issue change feed from just before the first bulk issue, so it also returns every issue the pack
+  // adds after the bulk ones that this reader may open. Only the F-050 trust-strip issues (pack 2.7.0) are new to that feed;
+  // the other seeded issues in the pack were already outside it when the count was 101.
+  const afterBulk = records.slice(records.lastIndexOf(bulkIssues[bulkIssues.length - 1]) + 1);
+  const laterIssuesRead = afterBulk.filter((record) => entitySetOf(record) === "srih_issues" && record.scope === "retail-facing"
+    && /^Design-system trust case /.test(String(record.mockSeedForm.srih_title ?? ""))
+    && sees(retailEngager, "srih_issues", String(record.scope), record.sensitivity as Sensitivity)).length;
+  const bulkReadIds = BULK_READ_IDS + laterIssuesRead;
 
   const events: ScriptedEvent[] = [];
   const entries: ExpectedLogEntry[] = [];
@@ -233,9 +247,9 @@ function scriptedEventsOf(users: readonly SeededHubUserEntry[], records: readonl
     { action: "read", outcome: "allowed", receipt: "sensitivity", recordCount: 1, securityEvent: "record.read" });
   cases.out_of_scope = add({ hubUserId: networkGeneral.hubUserId, operation: "read", target: targetOf(interactionIn("retail-facing", "general")) }, refusedRead("scope"));
   cases.below_clearance = add({ hubUserId: networkGeneral.hubUserId, operation: "read", target: targetOf(interactionIn("network", "restricted")) }, refusedRead("scope"));
-  // A read of 101 ids in one request: two linked entries (100 and 1), each carrying the total count (FR-018).
-  const bulkRead = { action: "read", outcome: "allowed" as const, receipt: "scope" as const, recordCount: BULK_READ_IDS, securityEvent: "record.read" as const };
-  add({ hubUserId: retailEngager.hubUserId, operation: "read", target: `srih_issues: ${BULK_READ_IDS} ids in one request` }, bulkRead, bulkRead);
+  // A read of more than 100 ids in one request: two linked entries (100 and the rest), each carrying the total count (FR-018).
+  const bulkRead = { action: "read", outcome: "allowed" as const, receipt: "scope" as const, recordCount: bulkReadIds, securityEvent: "record.read" as const };
+  add({ hubUserId: retailEngager.hubUserId, operation: "read", target: `srih_issues: ${bulkReadIds} ids in one request` }, bulkRead, bulkRead);
   cases.own_draft = add({ hubUserId: drafter.hubUserId, operation: "edit", target: `${targetOf(draft)} approve` },
     { action: "approve", outcome: "refused", receipt: "action", recordCount: 0, securityEvent: "access.denied" });
   add({ hubUserId: lead.hubUserId, operation: "scope-change", target: `${targetOf(linkedPerson)} to retail-facing` },
@@ -322,6 +336,9 @@ export function createAccessAnswerKey(inputs: AccessAnswerKeyInputs): AccessAnsw
 }
 
 /** The pack's plants with each records plant (CON-08) re-pointed to the seeded users the key names (FR-022). */
+// F-014 (T014): the register answer key judges each seeded user's view of the register with this same rule.
+export { sees as userSeesRecord };
+
 export function repointRecordsPlants<T extends { plantId: string; visibleTo: string; hiddenFrom: string }>(plants: readonly T[], keyed: readonly AccessPlantKey[]): T[] {
   return plants.map((plant) => {
     const entry = keyed.find((candidate) => candidate.plantId === plant.plantId);

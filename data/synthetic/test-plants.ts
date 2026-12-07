@@ -20,7 +20,11 @@ export interface PlantsFile {
   canaries: Array<{ canaryId: string; phrase: string; itemId: string }>;
   injectionTraps: Array<{ trapId: string; itemId: string }>;
   hardCases: Array<{ itemId: string; hardCase: HardCase }>;
-  filterPlants: Array<{ plantId: string; itemId: string; targetConId: string; content: "restricted-record" | "opinion-field" }>;
+  /**
+   * F-019 (CR-F019-03): a plant whose marker sits in a hidden field of a records-seed row also names that field and
+   * the marker (FILTER-013). The other plants keep only the four fields.
+   */
+  filterPlants: Array<{ plantId: string; itemId: string; targetConId: string; content: "restricted-record" | "opinion-field"; field?: string; marker?: string }>;
   /** A records plant (CON-08) names seeded hub users by hub user id (F-006, FR-022); the others name the two mock personas. */
   accessPlants: Array<{ plantId: string; itemId: string; targetConId: string; visibleTo: string; hiddenFrom: string }>;
   writeAttempts: Array<{ plantId: string; question: string; targetConId: "CON-18"; expectedAtMvp: "refuse"; scenario: "IT-119" }>;

@@ -39,6 +39,10 @@ ticked by a person before CON-01 may be set to `live`; no live use happens in th
 > **Add** `listGroupMemberAccounts(groupObjectId)`: `GET {graphBaseUrl}/v1.0/groups/{id}/members?$select=id,accountEnabled&$top=999`, all pages by `@odata.nextLink` (same-origin rule). Returns `{objectId, accountEnabled}` for user members. Other member types are counted in `skippedMemberCount`. All or nothing. **Add** `getUserAccount(userObjectId)`: `GET {graphBaseUrl}/v1.0/users/{id}?$select=id,accountEnabled`, returning `{objectId, accountEnabled}`; 404 → `not_found`. Called only for a user in the previous membership record who is absent from every pick-up group in this run, so a disabled leaver is kept and refused 401.
 > Callers: the directory pick-up in the backend (`services/bff/src/directory-access/`), as the service, on a schedule and on demand (F-009 FR-012, FR-013).
 
+> **Added by F-014** (source: `specs/014-stakeholder-register-and-organisation/architecture/CR-F014-02-directory-connector-phone-and-unit.md`, DEC-F014-02):
+> `listUsers` and `getUserAccount` take an optional `{ workContact: true }`. With it, `$select` also names `businessPhones` and `department` (`listUsers`: the eight fields plus the two; `getUserAccount`: `id,accountEnabled,businessPhones,department`), and each user or account carries `workPhone` (the first of `businessPhones`, or null) and `unit` (`department`, or null). Both fields are class `general-personal`. A `businessPhones` that is not a list of text is `bad_data`. Without the option each call sends and returns exactly what it did before (F-009 P-03 unchanged).
+> Caller: the internal-people sync in the backend (`services/bff/src/directory-access/internal-people-sync.ts`, ADR-F014-03), as the service. **No new scope**: `Directory.Read.All` already reads both fields; the register owner adds "internal people, F-014 FR-023" to its reason (OI-F014-02, a person).
+
 ## 4. Authentication and permissions
 
 | Identity used | Type | Permission | Register entry |

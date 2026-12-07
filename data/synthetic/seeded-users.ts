@@ -49,6 +49,8 @@ export interface SeededHubUserEntry {
   holdsColumnProfile: boolean;
   outsideSim62: boolean;
   simulated: true;
+  /** Engagers only (F-017, DEC-F017-13): whether the user has opted in to calendar capture. Seed and answer key only. */
+  calendarOptIn?: boolean;
 }
 
 const USERS_PATH = "data/synthetic/generated/seeded-hub-users.json";

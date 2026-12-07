@@ -6,18 +6,24 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
-import type { RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
+import type { AssistantDoorPlan, RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
+import { seededUsersPerScope } from "../security/ring-fencing-surfaces";
 import { frameworkKey } from "./framework-key";
+import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
 import type { PortPlan } from "../../scripts/local-system/system-definition";
-import type { StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
 import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
+import type { AssistantMock, PlantedAnswer } from "../../mocks/assistant/server";
+import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
+import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
+import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
 
@@ -40,6 +46,8 @@ export interface SystemOptions {
    * backend's `testRoutes`. Off by default; the backend accepts it only in simulated mode under the test harness.
    */
   provingWriteDoor?: boolean;
+  /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
+  assistantHarness?: AssistantHarness;
 }
 
 export interface StartedSystem {
@@ -55,10 +63,18 @@ export interface StartedSystem {
   recordsMock: StartedRecordsMock;
   /** Test controls of the records mock's run: a fault mode, the access log's writability, its rows and its request log. */
   records: RecordsMockControls;
+  /** F-017: the mail and calendar mocks, their runs and one delegated token per seeded hub user. */
+  outlook: StartedOutlookMocks;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
+  /** F-019: the assistant mock's address, run and test controls. */
+  assistant: AssistantMockControls;
+  /** F-019: the documents mock's run, and a delete as one of its users (T-SCK-06). */
+  documents: DocumentsMockControls;
   /** The local certificate every HTTPS part uses. */
   certificate: Buffer;
+  /** F-019: every event in the hub's F-008 security-event outbox that has not been delivered yet, oldest first. */
+  hubSecurityEvents(): Promise<SecurityEvent[]>;
   /** Signs in through the identity mock as a seeded user (hub user id or alias) and returns a backend bearer token. */
   tokenFor(seededUserIdOrAlias: string): Promise<string>;
   /**
@@ -67,8 +83,21 @@ export interface StartedSystem {
    * token and two such issues. Mode 0600: it holds bearer tokens. Returns the file's path.
    */
   writeRecordDoorPlan(): Promise<string>;
+  /**
+   * F-019 T025: writes the plan `npm run probe -- --assistant-door <plan>` runs the assistant door from: this system's
+   * backend address, the local certificate's path, and a token for each Retail-side seeded user (the one team scope
+   * `retail-facing`). Mode 0600: it holds bearer tokens. Returns the file's path.
+   */
+  writeAssistantDoorPlan(): Promise<string>;
   /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
   resetMocks(): Promise<void>;
+  /**
+   * F-014 (T030): runs the internal-people sync once, as its job trigger does, and returns its counts. The trigger and
+   * this are the same sync; this one waits for the run and shows its result.
+   */
+  runInternalPeopleSync(): Promise<SyncRunResult>;
+  /** F-014 (T030): sets a hub user's job title in the identity mock's default run, as a directory change. `resetMocks()` undoes it. */
+  changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
   setMockFault(runId: string, mode: FaultMode): void;
   readySeconds: number;
@@ -93,6 +122,8 @@ export interface RecordsMockControls {
   requestLog(): MockRequestLogEntry[];
   /** One row as stored, bypassing access rules. */
   readRow(entitySet: string, id: string): ColumnValues | undefined;
+  /** F-019: every row of one entity set as stored, bypassing access rules (to show an ask changed no record). */
+  readRows(entitySet: string): ColumnValues[];
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -100,6 +131,32 @@ export interface RecordsMockControls {
    * they are, so tokens made before it still work.
    */
   reset(): void;
+}
+
+/** What a test may do to the assistant mock's run (F-019): ask it directly, read its logs, reset it, set a fault. */
+export interface AssistantMockControls {
+  url: string;
+  certificatePem: string;
+  runId: string;
+  /** The run credential the mock requires in `x-srih-mock-run` (AST-01). Never printed. */
+  runCredential: string;
+  /** F-028: the credential mock control takes to set this run's fault from another process (the browser specs). */
+  controlCredential: string;
+  mock: AssistantMock;
+  /** A token for the assistant's audience as the seeded user: expired or without the invoke permission on request. */
+  tokenFor(hubUserId: string, options?: AssistantTokenOptions): string;
+  setFault(mode: FaultMode): void;
+  reset(): void;
+  /** Test-only: the mock answers this exact question with a planted message (T023; mocks/assistant/server.ts). */
+  plantAnswer(planted: PlantedAnswer): void;
+}
+
+/** What a test may do to the documents mock's run (F-019 T023): delete an item as a user, through its own door. */
+export interface DocumentsMockControls {
+  url: string;
+  runId: string;
+  /** Sends `DELETE /v1.0/drives/{driveId}/items/{itemId}` with the user's run token; returns the status. */
+  deleteItem(hubUserId: string, driveId: string, itemId: string): Promise<number>;
 }
 
 /** The thrown error of a start that did not succeed: the reason, and the part when one failed. */
@@ -129,9 +186,43 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
+    readRows: (entitySet) => mock.readRows(runId, entitySet),
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
+    },
+  };
+}
+
+function assistantControls(manager: MockRunManager, started: StartedAssistantMock): AssistantMockControls {
+  const { mock, runId } = started;
+  return {
+    url: started.url,
+    certificatePem: started.certificatePem,
+    runId,
+    runCredential: started.runCredential,
+    controlCredential: manager.getRun(runId)?.credential.credential ?? "",
+    mock,
+    tokenFor: (hubUserId, options) => started.identity.issueToken(hubUserId, options),
+    setFault: (mode) => { manager.setFault(runId, mode); },
+    reset: () => {
+      if (!mock.resetRun(runId)) throw new Error(`The assistant run ${runId} could not be reset.`);
+    },
+    plantAnswer: (planted) => { mock.plantAnswer(runId, planted); },
+  };
+}
+
+function documentsControls(started: StartedDocumentsMock): DocumentsMockControls {
+  return {
+    url: started.url,
+    runId: started.run.runId,
+    async deleteItem(hubUserId, driveId, itemId) {
+      const token = started.run.tokens[hubUserId];
+      if (token === undefined) throw new Error(`The documents run has no token for ${hubUserId}.`);
+      const reply = await sendRequest(Buffer.from(started.certificatePem), `${started.url}/v1.0/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}`, {
+        method: "DELETE", headers: { authorization: `Bearer ${token}` },
+      });
+      return reply.status;
     },
   };
 }
@@ -160,6 +251,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     backendExtras: options.provingWriteDoor === true
       ? { ...options.backendExtras, testRoutes: createFrameworkWriteDoor() }
       : options.backendExtras,
+    assistantHarness: options.assistantHarness,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, SRIH_TEST_HARNESS: "1" },
   };
@@ -191,13 +283,32 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
+    outlook: context.outlook as StartedOutlookMocks,
     background: context.background as SimulatedBackground,
+    assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
+    documents: documentsControls(context.documentsMock as StartedDocumentsMock),
     certificate: context.tls.cert,
+    async hubSecurityEvents() {
+      // Pending entries due by the end of time: every event not yet delivered (local delivery runs only on a tick).
+      const entries = await context.hub?.securityEvents.listDue(new Date(8.64e15)) ?? [];
+      return entries.map((entry) => entry.event);
+    },
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
 
     tokenFor,
+
+    async runInternalPeopleSync() {
+      const sync = context.hub?.internalPeopleSync;
+      if (sync === undefined) throw new Error("The system started no internal-people sync.");
+      return sync.runNow();
+    },
+    changeDirectoryJobTitle(hubUserId, jobTitle) {
+      const user = context.hub?.identityRun().findUserById(hubUserId);
+      if (user === undefined) throw new Error(`The identity mock has no user ${hubUserId}.`);
+      user.jobTitle = jobTitle;
+    },
 
     async writeRecordDoorPlan() {
       const users: RecordDoorPlan["users"] = [];
@@ -211,6 +322,15 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       }
       const plan: RecordDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
       const path = join(mkdtempSync(join(tmpdir(), "srih-record-door-plan-")), "record-door-plan.json");
+      writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
+      return path;
+    },
+
+    async writeAssistantDoorPlan() {
+      const users: AssistantDoorPlan["users"] = [];
+      for (const user of seededUsersPerScope()["retail-facing"]) users.push({ user, token: await tokenFor(user) });
+      const plan: AssistantDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
+      const path = join(mkdtempSync(join(tmpdir(), "srih-assistant-door-plan-")), "assistant-door-plan.json");
       writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
       return path;
     },

@@ -439,7 +439,8 @@ components:
       name: $select
       in: query
       required: false
-      schema: {type: string, maxLength: 256, pattern: '^(id|displayName|givenName|surname|userPrincipalName|mail|jobTitle|accountEnabled)(,(id|displayName|givenName|surname|userPrincipalName|mail|jobTitle|accountEnabled))*$'}
+      # F-014 CR-F014-02 adds businessPhones and department.
+      schema: {type: string, maxLength: 256, pattern: '^(id|displayName|givenName|surname|userPrincipalName|mail|jobTitle|accountEnabled|businessPhones|department)(,(id|displayName|givenName|surname|userPrincipalName|mail|jobTitle|accountEnabled|businessPhones|department))*$'}
     GroupSelect:
       name: $select
       in: query
@@ -661,6 +662,9 @@ components:
         mail: {type: [string, 'null'], maxLength: 128, x-data-class: general-personal}
         jobTitle: {type: [string, 'null'], maxLength: 128, x-data-class: general-personal}
         accountEnabled: {type: boolean, x-data-class: general-personal}
+        # F-014 CR-F014-02: the work phones (empty when none) and the unit (null when none).
+        businessPhones: {type: array, maxItems: 8, items: {type: string, maxLength: 32}, x-data-class: general-personal}
+        department: {type: [string, 'null'], maxLength: 128, x-data-class: general-personal}
     Group:
       type: object
       additionalProperties: false

@@ -603,3 +603,128 @@ features:
       hub-wide and network-and-retail-facing records (N1).
       Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
     out_of_scope: Anything F-006 already delivered. Sandbox on-behalf-of changes (ADR before any sandbox run).
+
+  # ------------------------------------------------------------------ added 6 Dec 2026: product owner decision ("New design feature")
+  - id: F-050
+    title: Design system and modern UI theme
+    wave: W2
+    risk: medium
+    depends_on: [F-014]
+    start_early: true  # spec may start now; plan waits for F-014 to merge (product owner, 6 Dec 2026)
+    description: |
+      One modern, best-in-class design system that is the hub's own. It is client-neutral and built
+      on F-010's design tokens package (FS sections 9.2 to 9.7, governance/baseline/design-reference.md).
+      The product owner's intent: three kinds of work get three familiar interaction patterns, and all
+      three are expressed in ONE common theme, so the hub never feels like three products stitched
+      together. Take the patterns only, never another product's name, colours, icons, wording or exact
+      layout (design-reference.md section 2).
+
+      1. One common theme, "calm authority" (applies everywhere)
+         - A neutral canvas, white cards, one accent, generous space. Colour is kept for meaning:
+           relationship status, overdue, sensitivity and AI.
+         - Token tiers: base values, then semantic tokens that screens use, then component tokens.
+           Add a type scale (fixed-width numerals for dates and counts), elevation (3 levels), radius
+           sizes, motion that honours reduced motion, a comfortable or compact density, a focus ring,
+           and categorical and sequential chart palettes for F-025 and F-027.
+         - Keep the light, dark and contrast sets. Every value stays a placeholder that a client's
+           brand replaces as settings (FS 9.1 caution 1, F-010 FR-018). The contrast report checks
+           every token pair.
+         - Shared primitives used by all three families: avatar (initials, never a real photo),
+           chip, status pill, sensitivity badge, AI label, source link, card, record header, tabs,
+           empty, error and skeleton loading states, and the hover preview card.
+         - A signature that makes it ours: a "trust strip" on every record and feed item. It shows,
+           in one consistent place, the sensitivity badge, who can see the item (in plain words,
+           never the scope), where a fact came from, and whether a value is AI-suggested or
+           confirmed by a person.
+         - The shell: a Ctrl-K command bar for search and quick create, grouped collapsible
+           navigation, the SIMULATED DATA tag, and the Ask pane sliding in from the right.
+
+      2. People and organisations: the "people directory" pattern (S3, S4, S5; F-014, later F-015)
+         Modelled on how modern workforce and people-directory products present people. It is about
+         who someone is and where they sit.
+         - A profile page with a wide header band: a large initials avatar, name, position title,
+           organisation, relationship status, owners, and the trust strip.
+         - An "about" panel of key facts, and roles seen as chips. A role is shown on the interaction
+           it was seen in, never as a property of the person (decision D2).
+         - An interactive organisation chart: an expandable hierarchy of units and people with
+           zoom, a focus on the selected node, a breadcrumb path to the top, and a list view with the
+           same content for keyboard and screen-reader users. Hidden levels follow F-014's rules.
+         - Directory search: a people grid or table toggle, faceted filters (organisation, owner,
+           role seen, status), and a hover preview card for any person or organisation name
+           anywhere in the app.
+         - "People in this organisation" as a card grid with relationship status on each card.
+
+      3. Risks, commitments, issues and positions: the "work record" pattern (S8 to S12; F-021 to F-023)
+         Modelled on how modern customer-relationship record pages present work items. It is about
+         status, ownership and what happens next.
+         - A record header with a highlights panel of at most four key facts (design-reference.md
+           header facts table) and one primary action. Status is a pill, with no stage bar (decision 1).
+         - Related lists with counts, compact sortable tables with inline edit where the role allows,
+           and saved list views.
+         - Board views (commitments: Open, In progress, Overdue, Done; S8) and the risk matrix view
+           (S11), each with a matching table for keyboard users.
+         - A quick-view drawer that opens a related record without leaving the page. Overdue and due
+           soon are pinned at the top of every list.
+
+      4. Interactions and correspondence: the "light social feed" pattern (S6, S7, S21; F-016, F-018, F-035)
+         Modelled on modern social and team-feed products, toned down for government work. It is about
+         what was said and what happened.
+         - The timeline and activity feed as cards: who, when (relative, with the exact date on
+           hover), a two-line summary that expands in place, and people chips with the role they
+           held in that interaction.
+         - A composer at the top ("log an interaction", "add a note"), with mentions, attachment
+           and email previews, and threaded notes under an entry.
+         - A "noted" acknowledgement and follow. There are no public reactions or emoji on sensitive
+           records, and sentiment is never shown by emoji alone.
+         - Entries a person wrote look different from system entries. Captured email and calendar
+           items carry their source icon and the AI label until a person confirms them (F-017, F-018).
+
+      5. Apply and prove
+         - Apply the common theme and the matching family to every screen merged so far: the shell
+           (F-010), the record framework (F-013) and the register (F-014).
+         - Provide each family as reusable components in the F-013 framework, so later features
+           adopt it by composition, not restyling. Write a short adoption guide for later features.
+         - A living style guide page in the web app (no new tool or dependency) showing every token,
+           primitive and family pattern in light, dark and contrast, with synthetic data only.
+         - Evidence: the contrast report, accessibility checks (keyboard, screen reader, focus,
+           reduced motion; NFR-UX), the performance budgets of the front-end standard, and before
+           and after screenshots of each themed screen for the G5 pack.
+
+      Starting decisions (product owner and coordinator, 6 Dec 2026; confirm at G2):
+        - Primary buttons stay in capitals, as FS 9.2 says, through the button.primary.case token.
+          PROPOSAL for the product owner: sentence case as the default.
+        - The typeface stays the system font stack (no new asset). PROPOSAL: a self-hosted
+          open-licence typeface, with its licence recorded, if the product owner agrees.
+        - No real photos of people: avatars are initials only.
+      The token contract change (specs/010-web-app-shell/contracts/design-tokens.schema.json)
+      needs an ADR and a G3 change request.
+      Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
+    out_of_scope: New business behaviour or data; screens of features not yet merged (they adopt the patterns when built); any client's or other product's brand, names, colours, icons or layouts; the Power BI theme file (F-027); Teams packaging.
+    tech_approach: Follow governance/baseline/design-reference.md, FS section 9 and governance/standards/ (front-end standard, code readability, accessibility NFR-UX). Reuse packages/design-tokens, its contrast check and the F-013 framework components. No new dependency without an ADR.
+
+  # ------------------------------------------------------------------ added 6 Dec 2026: split from F-050 (40-task cap)
+  - id: F-051
+    title: Design system families for work items and the feed
+    wave: W2
+    risk: medium
+    depends_on: [F-050]
+    start_early: true  # spec may start before F-050 merges; plan waits for F-050
+    description: |
+      The second half of F-050's approved spec, split out to keep each feature within the 40-task cap
+      (coordinator decision under DLG-001, 6 Dec 2026). It builds, on F-050's tokens, primitives and trust
+      strip, the parts that later screens adopt:
+        - US4, the "work record" family for risks, commitments, issues and positions (S8 to S12):
+          highlights panel, related lists with counts, inline-edit tables, saved-view menu slot, board
+          and matrix views with table twins, quick-view drawer, overdue pinned first.
+        - US5, the "light social feed" family for interactions and correspondence (S6, S7, S21):
+          feed cards, composer, mentions, threaded notes, "noted" and follow, conversation list,
+          source icons and AI labels on captured items; no public reactions on sensitive records.
+        - US6, the keyboard shell: the Ctrl-K command bar for search and quick create.
+        - US7, adoption by composition: the families as F-013 framework components and a short
+          adoption guide, so F-016, F-018, F-021 to F-023, F-028 and F-035 compose them, not restyle.
+      Source: specs/050-design-system-and-modern/spec.md (approved G2) and
+      specs/050-design-system-and-modern/review/moved-to-F-051.md (the moved tasks). The proof is as in
+      F-050: contrast, accessibility, screenshots in light, dark and contrast.
+      Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
+    out_of_scope: Anything F-050 delivers; business behaviour of the screens that adopt the families.
+    tech_approach: Follow F-050's approved plan, ADRs ADR-F050-01 to 05 and governance/baseline/design-reference.md. No new dependency.

@@ -49,6 +49,13 @@ export interface DeletionNotice {
   sequence: number;
 }
 
+/** The earlier and new value of one audited column (F-014 CR-F014-01 B). */
+export interface ChangedAttribute {
+  logicalName: string;
+  oldValue: unknown;
+  newValue: unknown;
+}
+
 export interface AuditRecord {
   auditId: string;
   action: AuditAction;
@@ -56,7 +63,19 @@ export interface AuditRecord {
   userId: string;
   objectId: string;
   entitySet: string;
+  /** The audited columns a change changed, with earlier and new values. Read only by the audit identity (RS-19). */
+  changedAttributes: ChangedAttribute[];
 }
+
+/**
+ * The columns whose earlier and new values the history keeps (F-014 CR-F014-01 B, DEC-F014-13): an organisation's
+ * name, parent, responsible person, verified flag and state; a person's responsible person, verified flag, state and
+ * type. Any other column's change is recorded with no values.
+ */
+const AUDITED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode"],
+  contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype"],
+};
 
 interface SeedRow {
   mockSeedForm: ColumnValues;
@@ -156,10 +175,28 @@ export class RecordStore {
     return this.sequence;
   }
 
-  private audit(row: StoredRow, action: AuditAction, userId: string): void {
+  private audit(row: StoredRow, action: AuditAction, userId: string, changedAttributes: ChangedAttribute[] = []): void {
     this.auditTrail.push({
-      auditId: randomUUID(), action, createdOn: new Date().toISOString(), userId, objectId: row.id, entitySet: row.entitySet,
+      auditId: randomUUID(), action, createdOn: new Date().toISOString(), userId, objectId: row.id, entitySet: row.entitySet, changedAttributes,
     });
+  }
+
+  /**
+   * F-014 (`$batch`): a copy of everything a write can change, and a function that puts it all back. A change set
+   * takes one before its first write and puts it back if any write fails, so none of its writes is kept.
+   */
+  public snapshot(): () => void {
+    const tables = new Map([...this.tables].map(([name, rows]) => [name, new Map([...rows].map(([id, row]) => [id, { ...row, columns: { ...row.columns } }]))]));
+    const lengths = { deletions: this.deletions.length, auditTrail: this.auditTrail.length, associations: this.associations.length };
+    const sequence = this.sequence;
+    return () => {
+      this.tables.clear();
+      for (const [name, rows] of tables) this.tables.set(name, rows);
+      this.deletions.length = lengths.deletions;
+      this.auditTrail.length = lengths.auditTrail;
+      this.associations.length = lengths.associations;
+      this.sequence = sequence;
+    };
   }
 
   /** The malformed fixture `bad_data` mode returns in place of rows (FAULT-SYS-006-MALFORMED). */
@@ -212,10 +249,18 @@ export class RecordStore {
   public change(row: StoredRow, body: ColumnValues, userId: string): void {
     const wasArchived = row.columns.statecode === ARCHIVED_STATE;
     const changes = columnsFromBody(body);
+    const changedAttributes = (AUDITED_COLUMNS[row.entitySet] ?? [])
+      .filter((column) => column in changes && changes[column] !== (row.columns[column] ?? null))
+      .map((column) => ({ logicalName: column, oldValue: row.columns[column] ?? null, newValue: changes[column] }));
     Object.assign(row.columns, changes, { [idColumnOf(row.entitySet)]: row.id, modifiedon: new Date().toISOString() });
     row.version = this.nextSequence();
     const isArchiving = !wasArchived && changes.statecode === ARCHIVED_STATE;
-    this.audit(row, isArchiving ? "archive" : "change", userId);
+    this.audit(row, isArchiving ? "archive" : "change", userId, changedAttributes);
+  }
+
+  /** F-014 (RS-18): whether a change would leave every column as it is, so the directory sync skips it. */
+  public changesNothing(row: StoredRow, body: ColumnValues): boolean {
+    return Object.entries(columnsFromBody(body)).every(([column, value]) => (row.columns[column] ?? null) === value);
   }
 
   public remove(row: StoredRow, userId: string): void {

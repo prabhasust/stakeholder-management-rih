@@ -1,26 +1,50 @@
-// The foreground and background token pairs the shell uses, and the contrast each needs (F-010 FR-019;
-// data-model.md 2.3; WCAG 2.1 AA): text needs 4.5 to 1; large text and interface parts need 3 to 1.
-import type { TokenName } from "./tokens";
+// The foreground and background token pairs the screens use, and the contrast each needs (F-010 FR-019; F-050 FR-006;
+// data-model.md 2.2; WCAG 2.1 AA): text needs 4.5 to 1; large text and interface parts need 3 to 1.
+// Each pair says which primitives and patterns draw it (`usedBy`, ids of contracts/design-system-ui.md), so the
+// report shows what a failing pair would break. A pair no one draws is not listed.
+import type { SemanticTokenName } from "./tokens";
 
 export type PairKind = "text" | "large-text-or-interface";
 
 export interface TokenPair {
-  foreground: TokenName;
-  background: TokenName;
+  foreground: SemanticTokenName;
+  background: SemanticTokenName;
   kind: PairKind;
+  usedBy: readonly string[];
 }
 
 export const REQUIRED_RATIO: Record<PairKind, number> = { text: 4.5, "large-text-or-interface": 3 };
 
+const text = (foreground: SemanticTokenName, background: SemanticTokenName, ...usedBy: string[]): TokenPair => ({ foreground, background, kind: "text", usedBy });
+const part = (foreground: SemanticTokenName, background: SemanticTokenName, ...usedBy: string[]): TokenPair => ({ foreground, background, kind: "large-text-or-interface", usedBy });
+
+const SURFACES = ["color.surface", "color.surface.alt"] as const;
+const CHART_COLOURS = [
+  "color.chart.category.1", "color.chart.category.2", "color.chart.category.3", "color.chart.category.4",
+  "color.chart.category.5", "color.chart.category.6", "color.chart.category.7", "color.chart.category.8",
+  "color.chart.sequence.1", "color.chart.sequence.2", "color.chart.sequence.3", "color.chart.sequence.4", "color.chart.sequence.5",
+] as const;
+/** The meaning colours: drawn as a chip border and icon, always with a word (UI-C3). */
+const MEANING_COLOURS = ["color.status.good", "color.status.steady", "color.status.cooling", "color.status.risk", "color.alert.overdue", "color.ai"] as const;
+
 export const TOKEN_PAIRS: readonly TokenPair[] = [
-  { foreground: "color.text", background: "color.surface", kind: "text" },
-  { foreground: "color.text", background: "color.surface.alt", kind: "text" },
-  { foreground: "color.text.muted", background: "color.surface", kind: "text" },
-  { foreground: "color.text.muted", background: "color.surface.alt", kind: "text" },
-  { foreground: "color.link", background: "color.surface", kind: "text" },
-  { foreground: "color.brand.onPrimary", background: "color.brand.primary", kind: "text" },
-  { foreground: "color.brand.onPrimary", background: "color.brand.dark", kind: "text" },
+  // F-010's nine pairs, unchanged.
+  text("color.text", "color.surface", "UI-07", "UI-10", "UI-11"),
+  text("color.text", "color.surface.alt", "UI-07", "UI-12"),
+  text("color.text.muted", "color.surface", "UI-07", "UI-14"),
+  text("color.text.muted", "color.surface.alt", "UI-07", "UI-12"),
+  text("color.link", "color.surface", "UI-06", "UI-07"),
+  text("color.brand.onPrimary", "color.brand.primary", "UI-08", "UI-09"),
+  text("color.brand.onPrimary", "color.brand.dark", "UI-08", "UI-09"),
   // The focus outline is an interface part, so it needs 3 to 1 against what it sits on.
-  { foreground: "color.text", background: "color.surface", kind: "large-text-or-interface" },
-  { foreground: "color.brand.onPrimary", background: "color.brand.primary", kind: "large-text-or-interface" },
+  part("color.text", "color.surface", "UI-07"),
+  part("color.brand.onPrimary", "color.brand.primary", "UI-08"),
+  // F-050 additions (data-model.md 2.2).
+  text("color.link", "color.surface.alt", "UI-06", "UI-12"),
+  text("color.text", "color.avatar.background", "UI-01"),
+  text("color.text.muted", "color.avatar.background", "UI-01"),
+  ...SURFACES.map((surface) => part("color.border", surface, "UI-02", "UI-07", "UI-14")),
+  ...SURFACES.map((surface) => part("color.focus.ring", surface, "UI-07", "UI-09")),
+  ...MEANING_COLOURS.flatMap((colour) => SURFACES.map((surface) => part(colour, surface, "UI-03", "UI-05"))),
+  ...CHART_COLOURS.map((colour) => part(colour, "color.surface", "UI-26", "UI-29")),
 ];

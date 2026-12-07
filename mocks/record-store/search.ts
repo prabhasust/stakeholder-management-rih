@@ -16,7 +16,8 @@ const SEARCHED_COLUMNS: Record<string, string[]> = {
   srih_commitments: ["srih_title", "srih_description", "srih_closurenote"],
   srih_issues: ["srih_title", "srih_stateofplay", "srih_description"],
   srih_risks: ["srih_title", "srih_description", "srih_actions"],
-  contacts: ["firstname", "lastname", "fullname"],
+  // F-014 CR-F014-05 part B (FR-001): a person is also found by position title, branch, work email and work phone.
+  contacts: ["firstname", "lastname", "fullname", "jobtitle", "srih_branch", "emailaddress1", "telephone1"],
   accounts: ["name"],
   srih_positions: ["srih_title"],
   srih_positionversions: ["srih_body"],

@@ -1,0 +1,29 @@
+# DLG-001: time-boxed delegation of gate decisions to the coordinator agent.
+# Written by the product owner. check_gate.py and tools/sdd_governed.py read
+# `delegate_github` and `expires`; the delegation stops counting after `expires`.
+id: DLG-001
+delegated_by: "Prabha Periasamy"
+delegated_by_github: "prabhasust"
+delegate_name: "Coordinator agent (claude-coordinator)"
+delegate_github: "claude-coordinator"
+role_delegated: >-
+  Product owner gate decisions (approve or reject) for the features the product owner names,
+  while the product owner is away. Includes restarting a run after a stop note (G10) and
+  resolving base-branch merges (sdd mark-merged).
+features_named: [F-014, F-017, F-019, F-050, F-051, F-016, F-028, F-023, F-018, F-021, F-015]
+not_delegated:
+  - Constitution amendments, and any change to security controls, data handling, residency or cost.
+    The agent records these as open items with the most restrictive interim option.
+  - Pushing, release (G7), merging to main, live connectors, tenant sign-in, deploys.
+  - Editing human-owned files.
+temporarily_overrides: >-
+  WVR-001 compensating control "No gate is auto-approved. Agents cannot record a gate decision"
+  for the delegated gates only, until `expires`.
+compensating_controls:
+  - An independent review agent reviews every stage; the coordinator approves only with 0 blocking findings
+    or after recording a written decision for each.
+  - Every approval is bound to file hashes and recorded as claude-coordinator, never as the product owner.
+  - Every decision is logged in .sdd/coordinator/overnight-decisions.md and .sdd/audit.jsonl.
+  - The product owner reviews every delegated decision before any push and before G7.
+approved_on: "2026-12-05"
+expires: "2026-12-09"

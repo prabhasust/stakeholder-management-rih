@@ -50,7 +50,8 @@ const RULES: MockRule[] = [
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.
 const LEFT_OUT: string[] = [
   // F-013 CR-F013-01: `$orderby` is copied in one form only, `<column> asc|desc,<id column> asc`.
-  "Full OData: $expand, $apply, $orderby other than one column then the id ascending, batch and functions other than contains and any().",
+  // F-014 CR-F014-01: one JSON change set per `$batch`, and the In, Above and Under functions, are now copied.
+  "Full OData: $expand, $apply, $orderby other than one column then the id ascending, batch other than one JSON change set, and functions other than contains, any(), In, Above and Under.",
   // F-006 data-model section 10: the role model is no longer left out; it is a copy, and the real roles are the evidence.
   "Role privileges are copied from `role-rights` as a table; the real store's security roles are the sandbox evidence.",
   "Business-unit hierarchy and record sharing.",

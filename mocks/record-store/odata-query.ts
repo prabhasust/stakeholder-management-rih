@@ -1,5 +1,5 @@
 // The OData subset the contract declares: `$select`, `$filter` (eq, ne, gt, ge, lt, le, and, or,
-// contains, and any() on links), page size, the skip cursor and the `Prefer` options
+// contains, any() on links, and F-014's In, Above and Under), page size, the skip cursor and the `Prefer` options
 // (FR-002, FR-030, NFR-DAT-10, SIM-M365-01). Anything else is refused, as the real service refuses
 // what it does not understand, so a connector that strays outside the subset fails in simulated mode.
 import type { ColumnValues } from "./store";
@@ -16,7 +16,18 @@ type Literal = string | number | boolean | null;
 export interface FilterContext {
   /** The links of an artefact the caller may see, for `srih_links/any(...)`. */
   linksOf(row: ColumnValues): ColumnValues[];
+  /**
+   * F-014: the ids of every ancestor (`Above`) or descendant (`Under`) of an organisation, whether or not the caller
+   * may see them. The caller's row rule is applied after the filter, so a hidden level is left out of the reply but
+   * a visible level beyond it is still found.
+   */
+  hierarchyOf?(direction: "Above" | "Under", id: string): ReadonlySet<string>;
 }
+
+/** F-014: the most values `Microsoft.Dynamics.CRM.In` takes (CR-F014-01 F). */
+export const MAX_IN_VALUES = 100;
+const HIERARCHY_FUNCTIONS = ["Microsoft.Dynamics.CRM.Above", "Microsoft.Dynamics.CRM.Under"];
+const IN_FUNCTION = "Microsoft.Dynamics.CRM.In";
 export type RowPredicate = (row: ColumnValues, context: FilterContext) => boolean;
 
 /** Reads `$select`. It is always sent (MS-10), so a missing one is a bad request. */
@@ -72,7 +83,7 @@ export function withoutQueryParameters(rawQuery: string, names: readonly string[
 }
 
 // A word is a column name, a number, a guid or one of the keywords; a quoted text keeps its quotes.
-const TOKEN = /\s*('(?:[^']|'')*'|[(),:/]|[A-Za-z0-9_.@$-]+)/y;
+const TOKEN = /\s*('(?:[^']|'')*'|[(),:/=[\]]|[A-Za-z0-9_.@$-]+)/y;
 
 function tokenize(text: string): string[] {
   const tokens: string[] = [];
@@ -179,6 +190,8 @@ class FilterParser {
       return inner;
     }
     if (word === "contains" && this.peek() === "(") return this.parseContains();
+    if (word === IN_FUNCTION && this.peek() === "(") return this.parseIn();
+    if (HIERARCHY_FUNCTIONS.includes(word) && this.peek() === "(") return this.parseHierarchy(word.endsWith("Above") ? "Above" : "Under");
     if (this.peek() !== "/") return this.parseComparison(word);
     this.take();
     const next = this.take();
@@ -202,6 +215,46 @@ class FilterParser {
     return (row) => {
       const value = row[column];
       return typeof value === "string" && value.toLowerCase().includes(wanted);
+    };
+  }
+
+  /** Reads `Name='value'` inside a function call and returns the value's token. */
+  private namedArgument(name: string): string {
+    if (this.take() !== name) throw new QueryError(`The $filter function expected ${name}`);
+    this.expect("=");
+    return this.take();
+  }
+
+  /** `Microsoft.Dynamics.CRM.In(PropertyName='column',PropertyValues=['a','b'])`: 1 to 100 values. */
+  private parseIn(): RowPredicate {
+    this.expect("(");
+    const column = String(toLiteral(this.namedArgument("PropertyName")));
+    this.expect(",");
+    if (this.namedArgument("PropertyValues") !== "[") throw new QueryError("PropertyValues must be a list");
+    const values: Literal[] = [];
+    while (this.peek() !== "]") {
+      if (values.length > 0) this.expect(",");
+      values.push(toLiteral(this.take()));
+    }
+    this.expect("]");
+    this.expect(")");
+    if (values.length < 1 || values.length > MAX_IN_VALUES) throw new QueryError(`In takes 1 to ${MAX_IN_VALUES} values.`);
+    // The values are sent as quoted text, so an option number or a flag is compared as its text.
+    const wanted = new Set(values.map((value) => String(normalise(value))));
+    return (row) => row[column] !== undefined && row[column] !== null && wanted.has(String(normalise(row[column])));
+  }
+
+  /** `Microsoft.Dynamics.CRM.Above|Under(PropertyName='accountid',PropertyValue='<id>')`, on organisations only. */
+  private parseHierarchy(direction: "Above" | "Under"): RowPredicate {
+    this.expect("(");
+    const column = String(toLiteral(this.namedArgument("PropertyName")));
+    this.expect(",");
+    const start = String(toLiteral(this.namedArgument("PropertyValue"))).toLowerCase();
+    this.expect(")");
+    if (column !== "accountid") throw new QueryError(`${direction} is supported on accountid only`);
+    return (row, context) => {
+      if (!context.hierarchyOf) throw new QueryError(`${direction} is supported on accounts only`);
+      return context.hierarchyOf(direction, start).has(String(row.accountid));
     };
   }
 

@@ -5,6 +5,10 @@ import { checkStructure } from "../../data/synthetic/check-structure";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
+import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
+
+const MAIL_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/mail-seed.schema.json";
+const CALENDAR_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/calendar-seed.schema.json";
 
 const seedSchema = JSON.parse(readFileSync("specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json", "utf8")) as Record<string, unknown>;
 // The flows seed (SYS-007) adds the flows list and the flow-run fields, so its contract extends F-003's (F-012).
@@ -16,6 +20,19 @@ const auditLabelsSeedSchema = JSON.parse(readFileSync("specs/008-audit-labels-se
 const { pack, plants, seeds } = builtLocalPack();
 const isFixture = (record: { mockSeedForm: Record<string, unknown> }) => typeof record.mockSeedForm.faultFixtureId === "string";
 
+/** The contract check for one seed: the unchanged F-003 contract, or the contract or profile that extends it for that system. */
+function schemaCheckFor(targetSysId: string): (written: unknown) => unknown[] {
+  if (targetSysId === "SYS-007") return (written) => validateAgainstSchema(flowsSeedSchema, written, flowsSeedSchema);
+  if (targetSysId === "SYS-001") return (written) => validateAgainstSchema(identitySeedSchema, written, identitySeedSchema);
+  if (targetSysId === "SYS-010") return (written) => checkStructure(auditLabelsSeedSchema, written);
+  // F-007: the documents seed has its own profile of the F-003 contract (data-model §6).
+  if (targetSysId === "SYS-004") return schemaProblems(SEED_SCHEMA_PATH);
+  // F-017: the mail and calendar seeds have their own profiles of the F-003 contract (data-model §8).
+  if (targetSysId === "SYS-002") return schemaProblems(MAIL_SEED_SCHEMA_PATH);
+  if (targetSysId === "SYS-021") return schemaProblems(CALENDAR_SEED_SCHEMA_PATH);
+  return (written) => checkStructure(seedSchema, written);
+}
+
 describe("SYN-SEED-01 24 seeds from the catalogue", () => {
   it("builds 24 seeds and none for SYS-011 or SYS-012", () => {
     expect(seeds).toHaveLength(24);
@@ -26,16 +43,7 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
   it("passes its seed contract (the unchanged F-003 one; for SYS-007, SYS-001, SYS-010 and SYS-004, the contracts that extend it) and names the pack and its version", () => {
     for (const seed of seeds) {
       const written = JSON.parse(JSON.stringify(seed)) as unknown;
-      const errors = seed.targetSysId === "SYS-007"
-        ? validateAgainstSchema(flowsSeedSchema, written, flowsSeedSchema)
-        : seed.targetSysId === "SYS-001"
-          ? validateAgainstSchema(identitySeedSchema, written, identitySeedSchema)
-          : seed.targetSysId === "SYS-010"
-            ? checkStructure(auditLabelsSeedSchema, written)
-            // F-007: the documents seed has its own profile of the F-003 contract (data-model §6).
-            : seed.targetSysId === "SYS-004"
-              ? schemaProblems(SEED_SCHEMA_PATH)(written)
-              : checkStructure(seedSchema, written);
+      const errors = schemaCheckFor(seed.targetSysId)(written);
       expect(errors, seed.seedName).toEqual([]);
       expect(seed).toMatchObject({ packId: pack.packId, packVersion: pack.packVersion });
     }
@@ -45,7 +53,11 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
 describe("FR-007 each seed holds the items routed to it", () => {
   it("holds non-fixture records equal to the items whose seedTargets name its system", () => {
     for (const seed of seeds) {
-      const expected = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId)).map((item) => item.itemId).sort();
+      const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId));
+      // F-017: a mail or calendar seed holds one copy per owner of each routed message or meeting (`SRC-006-U003`).
+      const expected = (isOutlookTarget(seed.targetSysId)
+        ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).map((record) => record.itemId)
+        : routed.map((item) => item.itemId)).sort();
       const found = seed.records.filter((record) => !isFixture(record)).map((record) => record.itemId).sort();
       expect(found, seed.seedName).toEqual(expected);
     }
@@ -64,9 +76,11 @@ describe("FR-007 each seed holds the items routed to it", () => {
     expect(new Set(found)).toEqual(listed);
   });
 
-  it("keeps the SYS-009 question set (60 questions) and gives SYS-018 the five write attempts", () => {
+  // F-019 CR-F019-03: the assistant's question set has 65 questions (data-model section 7), five of them write attempts.
+  // F-028 CR-F028-03 adds 14 (data-model section 9.1), so 79 in all.
+  it("keeps the SYS-009 question set (79 questions) and gives SYS-018 the five write attempts", () => {
     const assistant = seeds.find((seed) => seed.targetSysId === "SYS-009");
-    expect(assistant?.questionSet).toHaveLength(60);
+    expect(assistant?.questionSet).toHaveLength(79);
     expect((assistant?.questionSet?.[0] as { questionId: string }).questionId).toBe("Q-001");
     const writer = seeds.find((seed) => seed.targetSysId === "SYS-018");
     expect(writer?.questionSet).toHaveLength(5);
@@ -85,6 +99,18 @@ describe("FR-007 each seed holds the items routed to it", () => {
   it("gives every seed record the same scope, sensitivity and forms as its pack item", () => {
     const byId = new Map(pack.items.map((item) => [item.itemId, item]));
     for (const seed of seeds) {
+      // F-017: a mail or calendar record is the Graph form of its pack item for one owner, the only viewer of the copy;
+      // it must be exactly what the derivation gives, which carries the item's scope and capped sensitivity.
+      if (isOutlookTarget(seed.targetSysId)) {
+        const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId));
+        const derived = deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext());
+        expect(JSON.parse(JSON.stringify(seed.records.filter((candidate) => !isFixture(candidate)))), seed.seedName).toEqual(JSON.parse(JSON.stringify(derived)));
+        for (const record of derived) {
+          const item = byId.get(record.itemId.replace(/-U\d{3}$/, ""));
+          expect([record.scope, record.sensitivity], record.itemId).toEqual([item?.scope, item?.sensitivity]);
+        }
+        continue;
+      }
       for (const record of seed.records.filter((candidate) => !isFixture(candidate))) {
         const item = byId.get(record.itemId);
         expect([record.scope, record.sensitivity, record.permittedViewers]).toEqual([item?.scope, item?.sensitivity, item?.permittedViewers]);
