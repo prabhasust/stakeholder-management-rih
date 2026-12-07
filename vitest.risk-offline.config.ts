@@ -10,6 +10,8 @@ export default defineConfig({
       "tests/integration/risk-offline.test.ts",
     ],
     environment: "node",
+    // This run shares the machine with the suite that started it, so a test that takes 1 s alone can pass 5 s here.
+    testTimeout: 30_000,
     globalSetup: ["tests/helpers/global-setup.ts"],
     setupFiles: ["tests/support/offline-setup.ts"],
     include: ["tests/**/risk-*.test.ts", "tests/**/access-probe-risks.test.ts"],

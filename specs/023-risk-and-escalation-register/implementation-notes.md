@@ -139,7 +139,8 @@ Read in this order. Each step is small enough to read on its own.
    user reads are in `risk-messages.ts`; all band colours in `band-colours.ts`; every confirm dialog is `RiskDialog.tsx`.
 8. **Small changes to other features**: "Open risks only" (`register/LinkedRecordsSection.tsx`), risk categories left
    out of F-014's list (`register/reference-values.ts`), the navigation item, F-013's "More actions" focus, F-014's
-   `OwnerPicker` handing back a name, and the request code moved to `shared/records/backend-door.ts`.
+   `OwnerPicker`'s `onName`, `RecordActions` and `useMayCreate` taken out for reuse, and the request code moved to
+   `shared/records/backend-door.ts`.
 9. **Test data**: `data/synthetic/config/risk-plan.json` says every case in plain rows; `risk-layout.ts` turns it into
    records and `risk-answer-key.ts` into what each user should see.
 
