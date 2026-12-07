@@ -41,22 +41,22 @@ It builds on F-006's model (access decision, log, events) and F-014's (reference
 | R-34-01 | P7 | A change leaves no trace, or the old name is lost | Low | High | Log before store ("no entry, no action"); `oldValue`/`newValue`; one `admin.action` | T-ALOG-01, T-ALOG-02 | Security lead |
 | R-34-02 | P7 | A failed event send undoes or blocks the change | Low | Medium | The entry is the record; the send is after it and never undoes it (F-006 FR-034) | T-ALOG-01 | Security lead |
 | I-34-01 | P2, P5 | Usage or measure replies reveal a restricted record, a person or an id | Medium | High | Count-only queries return a number only; reply schemas have no such property; reply sweep | T-AACC-03, T-AUSE-04 | Security lead |
-| I-34-02 | P5 | Small totals let the administrator infer that a restricted record exists (for example 1 capture in a week) | Medium | Low | Whole-hub totals only, no split (FR-020); the same exposure F-006's impact preview accepted; D14 states the residual risk | D14 review | Compliance owner |
+| I-34-02 | P5 | Small totals let the administrator infer that a restricted record exists (for example 1 capture in a week) | Medium | Low | Whole-hub totals only, no split (FR-020); no filter but the week; the same exposure F-006's impact preview accepted; residual R-34-01 for the compliance owner | T-AUSE-04 (no split property; a filter parameter refused) | Compliance owner |
 | I-34-03 | P7 | The log's new value fields carry a business-record value | Low | High | The writer refuses them outside `configuration` and `totals` tables and for access keys | T-ALOG-04 | Security lead |
 | I-34-04 | P6 | A user token reads per-user usage marks | Low | Medium | Table unclassed (fail closed); mock RS-23; no door returns it | T-AUSE-09 | Security lead |
 | I-34-05 | P1 | The access-report page shows report entries to a user other than the compliance reviewer | Low | High | F-008's door decides (compliance reviewer only); the page has no data of its own; nav item for that role only | T-AREP-04 | Security lead |
 | I-34-06 | P4 | The `setting_unreadable` diagnostic logs a setting's value | Low | Low | Key and reason only | T-ASET-09 | Tech lead |
 | D-34-01 | P5 | Usage and measure pages issue many counts and slow the store | Low | Medium | 12 counts a page at most, each `$count`; the per-client limit | T-ASPD-01 | Tech lead |
 | D-34-02 | P6 | The usage mark on every `/api/me` floods the store, or a store outage blocks sign-in | Low | Medium | Once per user per week per process; a failure never changes the reply | T-AUSE-06 | Tech lead |
-| E-34-01 | P5 | The count-only service identity is used to read record content | Low | High | The port exposes `$count` only, allowed tables only; the `ServiceCallContext` mark refuses user operations (Observed `isServiceCallContext`) | T-ACTR-01 (port), connector unit test | Security lead |
-| E-34-02 | P10 | The simulated elevation seed reaches sandbox or live | Low | High | Loaded only when the mode is simulated; LS-01 refusals unchanged | T-AREP-02 (simulated) plus a start-path unit test that sandbox loads nothing | Security lead |
+| E-34-01 | P5 | The count-only service identity is used to read record content | Low | High | The port exposes `$count` only, allowed tables only; the `ServiceCallContext` mark refuses user operations (Observed `isServiceCallContext`) | T-ACTR-04 | Security lead |
+| E-34-02 | P10 | The simulated elevation seed reaches sandbox or live | Low | High | Loaded only when the mode is simulated; LS-01 refusals unchanged | T-AREP-08 | Security lead |
 
 ## Privacy threats (LINDDUN) for the new flows
 
 | ID | Flow | Threat | Control | Test | Owner |
 |---|---|---|---|---|---|
 | L-34-01 | `/api/me` → usage mark | Linkability, detectability: a record of who opened the hub each week is monitoring of staff use | Week and two flags only; no time, page or device; used only for N and M (FR-022); unreadable by any user token | T-AUSE-06, T-AUSE-09 | Compliance owner |
-| L-34-02 | Usage marks kept | Non-compliance: kept longer than the purpose needs | DEC-F034-07: retention for the compliance owner before any sandbox run; not claimed satisfied | — (decision) | Compliance owner |
+| L-34-02 | Usage marks kept | Non-compliance: kept longer than the purpose needs | DEC-F034-07: retention for the compliance owner before any sandbox run; not claimed satisfied | **Named gap:** no test until DEC-F034-07 sets a period. The test that rows older than the period are removed is written in the task that builds the rule | Compliance owner |
 | L-34-03 | Usage report | Identifying a person from "N of M" in a small pilot (for example 1 of 2 inactive) | No names, no split, the week only. Residual risk: in a very small pilot the administrator may guess who. Stated in D12 for the compliance owner | T-AUSE-03 | Compliance owner |
 | L-34-04 | Manual result "who checked" | Disclosure of a person's name | Typed by the administrator, visible to the administrator and in the log to the compliance reviewer only; invented in the pack | T-APAK-03 | Compliance owner |
 
@@ -71,5 +71,5 @@ It builds on F-006's model (access decision, log, events) and F-014's (reference
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/034-administration/spec.md` | G2-approved | `b3e4a85065f0` |
-| `specs/006-access-model/threat-model.md` (rows reused) | merged | Observed |
-| `connectors/record-store/port.ts` (observed only) | merged | Observed |
+| `specs/006-access-model/threat-model.md` (rows reused) | merged | `25a6caf70b9c` |
+| `connectors/record-store/port.ts` (observed only) | merged | `4b6aa100b2dc` |

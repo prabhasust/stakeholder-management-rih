@@ -332,8 +332,8 @@ Each entry names its `seedItemIds` and `testIds`. The key is written before the 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/034-administration/spec.md` | G2-approved | `b3e4a85065f0` |
-| `packages/canonical-model/schemas/*.schema.json` (role, stakeholder-group, topic, category, setting, interaction, assessment, commitment, capture-item, ai-suggestion, common) | as merged | Observed |
+| `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` (the canonical columns, observed with `packages/canonical-model/schemas/*`) | 1.3.0 | `fd3e1cae7ad0` |
 | `specs/005-record-store-connector-and/data-model.md` | merged F-005 | `867e12f0f8bb` |
-| `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` | 1.1.0 | see plan |
+| `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` | 1.1.0 | `7e559bb036a3` |
 | `specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml` | 1.1.0 | `4869ac9db63e` |
 | `governance/baseline/functional-spec.md` (§5.2, §5.4, §6.17, §8.4, §11) | v1.5 | `40af607252ed` |

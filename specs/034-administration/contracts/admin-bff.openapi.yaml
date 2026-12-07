@@ -24,6 +24,9 @@ security:
 x-srih-rate-limit: >
   Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
   F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data.
+x-srih-input-rule: >
+  An operation that declares no query parameter refuses any query string, and one that declares no body refuses any
+  body, with 400 bad_request naming the parameter (F-006 request steps: QUERY_ROUTES, BODY_ROUTES).
 paths:
   /api/v1/admin/settings:
     get:
@@ -46,6 +49,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AdminSettingsList'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
         '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
         '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
         '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
@@ -168,6 +172,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SuccessMeasures'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
         '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
         '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
         '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
@@ -327,6 +332,7 @@ components:
           type: object
           additionalProperties: false
           required: [made, accepted, edited, rejected, acceptedIncludingEdited]
+          x-data-class: general
           properties:
             made: {$ref: '#/components/schemas/Count'}
             accepted: {$ref: '#/components/schemas/Count'}

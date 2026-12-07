@@ -275,8 +275,14 @@
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/034-administration/spec.md` | G2-approved | `b3e4a85065f0` |
-| `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` | 1.1.0 | see plan |
+| `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` | 1.1.0 | `7e559bb036a3` |
 | `specs/005-record-store-connector-and/data-model.md` | merged F-005 | `867e12f0f8bb` |
+| `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` | 1.3.0 | `fd3e1cae7ad0` |
 | `specs/006-access-model/spec.md` | merged F-006 | `96fd3dc3aafd` |
+| `specs/006-access-model/contracts/access-bff.openapi.yaml` | merged F-006 | `a3ddef152635` |
 | `specs/008-audit-labels-security-monitoring/contracts/elevation-api.openapi.yaml` | 1.1.0 | `4869ac9db63e` |
-| code files cited inline | as in this checkout, 2026-12-08 | Observed |
+| `connectors/record-store/port.ts` (observed only) | merged | `4b6aa100b2dc` |
+| `connectors/record-store/record-store-connector.ts` (observed only) | merged | `5bdc91002042` |
+| `mocks/record-store/record-rules.ts` (observed only) | merged | `4a6a04d57dfb` |
+| `governance/baseline/functional-spec.md` | v1.5 | `40af607252ed` |
+| other code files cited inline by path and line | as in this checkout, 2026-12-08 | read only; not hashed |

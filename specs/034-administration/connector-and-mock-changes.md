@@ -44,6 +44,7 @@ Rule ids continue after RS-19, the last in use (**Observed**). The first CR-04 t
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` | 1.3.0 | see G3 pack |
-| `connectors/record-store/port.ts`, `record-store-connector.ts` (observed only) | merged | Observed |
-| `mocks/record-store/record-rules.ts` (observed only) | merged | Observed |
+| `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` | 1.3.0 | `fd3e1cae7ad0` |
+| `connectors/record-store/port.ts` (observed only) | merged | `4b6aa100b2dc` |
+| `connectors/record-store/record-store-connector.ts` (observed only) | merged | `5bdc91002042` |
+| `mocks/record-store/record-rules.ts` (observed only) | merged | `4a6a04d57dfb` |

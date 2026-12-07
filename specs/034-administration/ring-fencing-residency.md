@@ -41,5 +41,5 @@ No new region, service, SaaS product or model. No data leaves the hub.
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/034-administration/spec.md` | G2-approved | `b3e4a85065f0` |
-| `tests/security/ring-fencing-surfaces.ts` (observed only) | merged | Observed |
+| `tests/security/ring-fencing-surfaces.ts` (observed only) | merged | `51da56668bbe` |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |

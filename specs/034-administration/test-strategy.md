@@ -26,6 +26,7 @@
 | T-ACTR-01 | Contract | CR-03, CR-05, CR-06, CR-07 | The changed F-005, F-006, F-010 and F-014 contract files accept the new shapes and refuse undeclared properties (D-03 to D-07). Each part is run against today's file first and fails | all parts as stated; first run fails on today's files | any part not as stated |
 | T-ACTR-02 | Contract | P5, FR-032 | `admin-bff.openapi.yaml`, `setting-definition.schema.json` and `admin-answer-key.schema.json` parse and validate. Every property carries `x-data-class`. F-013's RDC check (`tests/contract/record-door-conventions.test.ts`) passes on the new contract | 0 findings | a parse error or any finding |
 | T-ACTR-03 | Contract | FR-009 to FR-028 | Every reply of every F-034 operation from the started system validates against the contract, with no undeclared property | 100% valid | any invalid reply |
+| T-ACTR-04 | Unit (connector) + contract | CR-04, P6 | `countRecords(…, CountQuery)`: a user context is refused before any call; a table outside the allowed list and a malformed query give `bad_data` before any call; the request sent is `$count` only; the result is a number | as stated | any row, column or id requested or returned |
 | T-AREF-01 | Integration | FR-001, Story 1 sc. 1 | As the administrator, `listReferenceValues(list, includeRetired=true)` for each list: every value with its state, only the list's fields, in set order, equal to `referenceLists` | equal for every list | any difference |
 | T-AREF-02 | Integration | FR-002, FR-008, Story 1 sc. 2, SC-001 | Scripted step "add role": the engager's next pick-list request (`side=stakeholder`) equals `pickLists` after that step | equal | missing, wrong place, or needs a restart |
 | T-AREF-03 | Integration | FR-003, Story 1 sc. 3 | Rename: every record and link in `retiredCarriers`/carriers shows the new name on F-014's record doors; the compliance reviewer's log read holds the old and new name | both | old name shown, or missing from the log |
@@ -103,6 +104,7 @@
 | T-AREP-05 | Browser | FR-035, Story 9 sc. 5 | The page's requests are only `GET /bff/v1/security/access-report` | as stated | any other call |
 | T-AREP-06 | Component | A-07, Story 9 sc. 6 | No export control is rendered | none | one shown |
 | T-AREP-07 | Browser | Story 9 sc. 7 | An empty period shows "No access report entries for this period." | as stated | otherwise |
+| T-AREP-08 | Unit (start path) | CR-08, E-34-02 | Started with mode `sandbox` or `live` (refused) the elevation store holds 0 requests from the pack; with `simulated` it holds the pack's inputs | as stated | any pack input loaded outside simulated mode |
 
 ## Success criteria to tests
 
@@ -131,5 +133,6 @@
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/034-administration/spec.md` | G2-approved | `b3e4a85065f0` |
-| `specs/034-administration/data-model.md` | this plan | see G3 pack |
-| `tests/helpers/started-system.ts`, `tests/e2e/playwright.config.ts` (observed only) | as merged | Observed |
+| `specs/034-administration/data-model.md` | this plan stage (same change set) | hash in G3 pack §1 |
+| `tests/helpers/started-system.ts` (observed only) | as merged | `60858f938926` |
+| `tests/e2e/playwright.config.ts` (observed only) | as merged | `64004bce9349` |

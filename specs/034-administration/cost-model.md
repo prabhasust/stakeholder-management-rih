@@ -42,4 +42,4 @@ F-019 and the roadmap name F-034 as the **proposed** carrier of the AI spend cap
 |---|---|---|
 | `governance/standards/licence-consumption-register.yaml` (LIC-003, LIC-007, LIC-012) | 2.7.0 | `edae012c8463` |
 | `governance/standards/finops-cost-standard.md` (FO-05, FO-06, FO-17) | 2.7.0 | `bdc75aea7663` |
-| `specs/019-assistant-connector-and-ai/spec.md` (NFR-AI-09 row, OI-09) | merged F-019 | Observed |
+| `specs/019-assistant-connector-and-ai/spec.md` (NFR-AI-09 row, OI-09) | merged F-019 | `8ab43460ad0d` |

@@ -140,5 +140,5 @@ The admin area opens on Reference lists. Sections are `Tabs` (`role="tablist"`),
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/034-administration/spec.md` | G2-approved | `b3e4a85065f0` |
-| `specs/013-record-screens-framework/contracts/record-door-conventions.md` | merged F-013 | Observed |
-| `specs/050-design-system-and-modern/contracts/design-system-ui.md` | merged F-050 | Observed |
+| `specs/013-record-screens-framework/contracts/record-door-conventions.md` | merged F-013 | `40440ee1ef3a` |
+| `specs/050-design-system-and-modern/contracts/design-system-ui.md` | merged F-050 | `da6be9776590` |
