@@ -782,3 +782,14 @@ New `architecture/ADR-F016-08` and `CR-F016-08` (Proposed). `docs/runbook-f016.m
 - `npm test`: 745 of 748 files passed. `start-command` (port 3000 in use) and `tls-web-dev-server` did not pass; `records-offline` timed out in the full run and passed alone (3 of 3, 581 s).
 - `test-results/debug-t016.txt` was back in the working tree and is deleted again. The branch's snapshot commits still hold it.
 - Correction to "Left open", T045 (**Inferred** from the code, not tested): the check fails closed for the two "at least one person" rules, not for "every person has a role". A draft link with no role that the owner can no longer read would not stop a confirm.
+
+## Fix attempt for the failed verification, 7 to 8 Dec
+
+All results **Observed**, simulated mode.
+
+- Failed verification run: 743 of 748 files. `start-command` and `tls-web-dev-server`: ports 3000 and 5173 were taken (the F-051 worktree was running browser tests). Both passed in later full runs once those ports were free.
+- Changed: `tests/integration/records-offline.test.ts`, time limit 600 s to 1200 s. The limit only stops a hung run. No assertion changed. The offline run took 720 s inside the last full run. A person should review this.
+- Not changed: tests that passed Vitest's 5 s default while the computer was busy (nine in one full run, with another worktree testing at the same time). Their 13 files, 100 tests, passed when run one file at a time. None timed out in the last full run.
+- Last `npm test`: 746 of 748 files, 6791 tests passed, 2 failed. **Verification is not yet green.**
+  - `access-offline`: hit its 420 s limit. Alone it passed in 216 s, and in the full run before it took 238 s. Cause of the slow run not found; limit not changed.
+  - `records-offline`: one test inside it failed, `register-list-search` "fr_001 every card is valid against the contract" (`TypeError ... 'entitySet'`: the list returned a card whose id the test did not find in the seed). The same file passed in that full run outside the offline wrapper, and passed alone afterwards, with and without the offline settings. **Not explained.** The run crossed midnight, which may matter (**Inferred**, not tested).
