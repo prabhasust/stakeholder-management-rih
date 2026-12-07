@@ -1,0 +1,12 @@
+gate: G2
+feature: 051-design-system-families-for
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/051-design-system-families-for/spec.md
+    sha256: "c85a010e48e443482d92b32b3b6c72e518b145120d27f2f5778281af4e51c888"
+notes: "Amendment B: theme version 2 (owner reference, 7 Dec 2026)."

@@ -20,7 +20,7 @@ export function HubUnavailable({ webMode, backendMode, accessUnconfirmed = false
   return (
     <div className="hub-unavailable" data-testid="hub-unavailable">
       <StatusStrip webMode={webMode} backendMode={backendMode} />
-      <main id="main-content" tabIndex={-1} className="shell-page-area">
+      <main id="main-content" tabIndex={-1} className="shell-page-area lone-card">
         <PageMessage
           text={message.text}
           action={<button type="button" onClick={onTryAgain}>{message.actions[0]}</button>}

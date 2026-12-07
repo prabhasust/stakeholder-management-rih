@@ -3,7 +3,7 @@
 export function SuggestedQuestions({ questions, onChoose }: { questions: readonly string[]; onChoose: (question: string) => void }) {
   if (questions.length === 0) return null;
   return (
-    <ul className="ask-suggestions" aria-label="Suggested questions">
+    <ul className="ask-suggestions theme-card" aria-label="Suggested questions">
       {questions.map((question) => (
         <li key={question}>
           <button type="button" data-testid="ask-suggestion" onClick={() => onChoose(question)}>{question}</button>

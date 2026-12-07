@@ -1,0 +1,12 @@
+gate: G4
+feature: 051-design-system-families-for
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/051-design-system-families-for/tasks.md
+    sha256: "0ee675b65e7bd0fbf3bb00fba71d72d44cc1f590ddce31d8795e24e38c57c17d"
+notes: "T033 every-screen speed run deferred to the end-to-end performance pass (owner decision 7 Dec 2026); waiver WVR-F051-01 drafted"

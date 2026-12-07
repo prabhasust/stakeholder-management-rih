@@ -12,10 +12,15 @@ import { useRef, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { navigate } from "../../shared/shell/routing";
+import { ActionBar } from "../../shared/theme-components/ActionBar";
+import { Card } from "../../shared/theme-components/Card";
+import { SelectField, TextInput } from "../../shared/theme-components/form-fields";
+import { FormSection } from "../../shared/theme-components/FormSection";
+import { Page } from "../../shared/theme-components/Page";
 import { DuplicateWarning } from "./DuplicateWarning";
 import type { DuplicateCheckRequest, PersonCreate } from "./register-client";
 import {
-  FieldGrid, FormProblem, ReadOnlyOwner, requiredWords, SaveButton, SelectField, SENSITIVITY_CHOICES, TEAM_CHOICES, TextField,
+  FieldGrid, FormProblem, ReadOnlyOwner, requiredWords, SaveButton, SENSITIVITY_CHOICES, TEAM_CHOICES,
 } from "./register-form-parts";
 import { REGISTER_WORDS, registerSaveMessage } from "./register-messages";
 import { recordPathOf, STAKEHOLDERS_PATH } from "./register-paths";
@@ -96,41 +101,51 @@ export function PersonForm() {
   });
 
   return (
-    <div data-testid="person-form">
-      <form
-        data-testid="record-form" aria-label="New person" noValidate
-        onSubmit={(event) => { event.preventDefault(); void onSave(); }}
-        className="register-form"
-      >
-        <FieldGrid narrow={narrow}>
-          <TextField {...field("givenName")} />
-          <TextField {...field("familyName")} />
-          <SelectField
-            {...field("organisation")} placeholder={organisations.status === "loading" ? "Loading organisations" : "Choose an organisation"}
-            choices={organisations.status === "ready" ? organisations.choices : []} busy={organisations.status === "loading"}
-            hint={organisations.status === "failed" ? "The hub could not load the organisations. Try again later." : undefined}
+    <Page>
+      <div data-testid="person-form">
+        <Card>
+          <form
+            data-testid="record-form" aria-label="New person" noValidate
+            onSubmit={(event) => { event.preventDefault(); void onSave(); }}
+            className="register-form"
+          >
+            <FormSection title="About the person">
+              <FieldGrid narrow={narrow}>
+                <TextInput {...field("givenName")} />
+                <TextInput {...field("familyName")} />
+                <SelectField
+                  {...field("organisation")} placeholder={organisations.status === "loading" ? "Loading organisations" : "Choose an organisation"}
+                  choices={organisations.status === "ready" ? organisations.choices : []} busy={organisations.status === "loading"}
+                  hint={organisations.status === "failed" ? "The hub could not load the organisations. Try again later." : undefined}
+                />
+                <TextInput {...field("positionTitle")} />
+                <TextInput {...field("branch")} />
+                <TextInput {...field("workEmail")} type="email" />
+                <TextInput {...field("workPhone")} type="tel" />
+              </FieldGrid>
+            </FormSection>
+            <FormSection title="Who can see it and who looks after it">
+              <FieldGrid narrow={narrow}>
+                <SelectField {...field("team")} choices={TEAM_CHOICES} placeholder="Choose a team" />
+                <SelectField {...field("sensitivity")} choices={SENSITIVITY_CHOICES} />
+                <ReadOnlyOwner displayName={user.displayName} />
+              </FieldGrid>
+            </FormSection>
+            {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
+            {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
+            <ActionBar
+              secondary={<SecondaryButton label="Cancel" onClick={() => navigate(STAKEHOLDERS_PATH)} disabled={create.busy} />}
+              primary={<SaveButton saving={create.busy} />}
+            />
+          </form>
+        </Card>
+        {create.matches !== undefined && (
+          <DuplicateWarning
+            matches={create.matches} saving={create.busy} onCancel={create.closeWarning}
+            onOpenExisting={(match) => navigate(recordPathOf(match.kind, match.id))} onSaveAnyway={() => void create.saveAnyway()}
           />
-          <TextField {...field("positionTitle")} />
-          <TextField {...field("branch")} />
-          <TextField {...field("workEmail")} type="email" />
-          <TextField {...field("workPhone")} type="tel" />
-          <SelectField {...field("team")} choices={TEAM_CHOICES} placeholder="Choose a team" />
-          <SelectField {...field("sensitivity")} choices={SENSITIVITY_CHOICES} />
-          <ReadOnlyOwner displayName={user.displayName} />
-        </FieldGrid>
-        {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
-        {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
-        <div className="register-form-buttons">
-          <SaveButton saving={create.busy} />
-          <SecondaryButton label="Cancel" onClick={() => navigate(STAKEHOLDERS_PATH)} disabled={create.busy} />
-        </div>
-      </form>
-      {create.matches !== undefined && (
-        <DuplicateWarning
-          matches={create.matches} saving={create.busy} onCancel={create.closeWarning}
-          onOpenExisting={(match) => navigate(recordPathOf(match.kind, match.id))} onSaveAnyway={() => void create.saveAnyway()}
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </Page>
   );
 }

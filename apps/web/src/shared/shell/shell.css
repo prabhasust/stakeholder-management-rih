@@ -1,54 +1,97 @@
-/* The shell frame (F-010 FR-001, FR-003): header, left navigation, page area and footer. Tokens only, no colour of its own. */
+/*
+ * The shell frame (F-010 FR-001, FR-003; F-051 design-system.md 4, version 2): a full-height deep green sidebar on the
+ * left; on the right the top bar, the page and the footer on the warm canvas. Tokens only, no colour of its own.
+ */
 .shell {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-areas: "side head" "side main" "side foot";
+  grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
   min-height: 100vh;
-  margin: calc(var(--space-2) * -1);
+}
+
+/* Before the privacy notice is accepted there is only the strip and the panel. */
+.shell.shell-notice {
+  display: block;
+  padding: var(--size-gutter);
 }
 
 .skip-link {
   position: absolute;
+  z-index: 3;
   left: var(--space-1);
   top: calc(var(--space-unit) * -8);
 }
 
 .skip-link:focus {
   top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  border-radius: var(--radius-small);
 }
 
-/* The header, navigation and footer are on the card surface; the page behind them is the canvas (F-050 FR-001, FR-042). */
-.shell-header {
+/* ----- sidebar ----- */
+.shell-sidebar {
+  grid-area: side;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  box-sizing: border-box;
+  height: 100vh;
+  padding: var(--space-3) var(--space-sm) var(--space-2);
+  color: var(--component-sidebar-text);
+  background: var(--component-sidebar-background);
+}
+
+/* The brand ink is invisible on the green, so the focus ring there is the sidebar's own light colour. */
+.shell-sidebar > * :focus-visible {
+  outline-color: var(--component-sidebar-text);
+}
+
+.sidebar-brand {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  background: var(--component-card-background);
-  border-bottom: 1px solid var(--component-card-border);
+  gap: var(--space-sm);
+  padding: 0 var(--space-1) var(--space-3);
 }
 
-.shell-logo {
-  width: calc(var(--space-unit) * 4);
-  height: calc(var(--space-unit) * 4);
+.product-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-avatar);
+  height: var(--size-avatar);
+  color: var(--component-mark-text);
+  border: var(--component-focus-width) solid var(--component-mark-text);
+  border-radius: var(--radius-small);
+  font-weight: bold;
 }
 
-.shell-header-status {
-  flex: 1;
-}
-
-.header-place {
+.sidebar-brand-words {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.shell-body {
-  display: flex;
-  flex: 1;
+.shell-app-name {
+  font-size: var(--font-size-title-3);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--line-height-title);
+}
+
+.sidebar-tagline {
+  color: var(--component-sidebar-muted);
+  font-size: var(--component-type-chip-size);
 }
 
 .shell-navigation {
-  flex: 0 0 calc(var(--space-unit) * 28);
-  padding: var(--space-2);
-  background: var(--component-card-background);
-  border-right: 1px solid var(--component-card-border);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--component-focus-width);
 }
 
 .shell-navigation ul {
@@ -57,57 +100,181 @@
   list-style: none;
 }
 
-/* Each item is a full-width row: no underline (in the navigation only), a tinted row on hover and for the current item,
-   all from component tokens (F-050 FR-021; pr feedback #1 point 4). The focus ring is the shared :focus-visible rule. */
-.shell-navigation a {
-  display: block;
-  padding: var(--space-1) var(--space-2);
-  color: var(--component-nav-text);
+.nav-group-title {
+  margin: var(--space-sm) 0 var(--space-xs);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.shell-navigation .nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 var(--space-sm);
+  color: var(--component-sidebar-group-text);
+  background: transparent;
+  border: 0;
+}
+
+.shell-navigation [data-collapsed="true"] ul {
+  display: none;
+}
+
+.shell-navigation a.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--density-control);
+  padding: 0 var(--space-sm);
+  color: var(--component-sidebar-text);
   text-decoration: none;
-  border-radius: var(--component-card-radius);
+  border-radius: var(--component-tile-radius);
 }
 
-.shell-navigation a:hover {
-  background: var(--component-nav-hover-background);
+.shell-navigation a.nav-link:hover {
+  background: var(--component-sidebar-hover-background);
 }
 
-/* Bold, not the "strong" weight token: F-010's non-colour signal check reads weight 700 (NFR-UX-04).
-   The bar below is the second signal, so the tint is a help and never the only mark. */
-.nav-current {
+/* Bold, not the "strong" weight token: F-010's non-colour signal check reads weight 700 (NFR-UX-04). The short bar is
+   the second signal, so the mint pill is a help and never the only mark. */
+.shell-navigation a.nav-current,
+.shell-navigation a.nav-current:hover {
+  color: var(--component-sidebar-current-text);
+  background: var(--component-sidebar-current-background);
   font-weight: bold;
-  background: var(--component-nav-current-background);
 }
-/* The bar beside the current item: a shape, so colour is not the only signal (FR-021). */
+
 .nav-current-mark {
-  display: inline-block;
-  width: calc(var(--space-unit) * 0.5);
+  position: absolute;
+  left: var(--space-xs);
+  width: var(--size-accent-line);
   height: var(--font-size-body);
-  margin-right: var(--space-1);
   background: currentColor;
-  vertical-align: middle;
+  border-radius: var(--component-chip-radius);
 }
 
-.shell-page-area {
-  flex: 1;
-  padding: var(--space-2);
+.nav-icon {
+  display: inline-flex;
+  flex: none;
 }
 
-.shell-footer {
+.nav-icon .icon {
+  width: var(--size-icon-nav);
+  height: var(--size-icon-nav);
+  margin: 0;
+}
+
+.shell-navigation .nav-collapse {
+  width: 100%;
+  margin-bottom: var(--space-xs);
+  color: var(--component-sidebar-muted);
+  background: transparent;
+  border: 0;
+  font-size: var(--component-type-chip-size);
+  text-align: left;
+}
+
+/* ----- the signed-in user at the foot of the sidebar ----- */
+.sidebar-user {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--component-sidebar-rule);
+}
+
+.sidebar-user > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-xs) var(--space-1);
+  color: var(--component-sidebar-text);
+  background: transparent;
+  border: 0;
+  text-align: left;
+}
+
+.sidebar-user-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-user-name,
+.sidebar-user-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-role {
+  color: var(--component-sidebar-muted);
+  font-size: var(--component-type-chip-size);
+}
+
+.user-menu.sidebar-user [role="menu"] {
+  right: auto;
+  bottom: 100%;
+  left: 0;
+}
+
+/* ----- top bar ----- */
+.shell-header {
+  grid-area: head;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  background: var(--component-card-background);
-  border-top: 1px solid var(--component-card-border);
+  min-height: var(--size-header);
+  padding: var(--space-1) var(--size-gutter);
+  background: var(--component-header-background);
+  border-bottom: 1px solid var(--component-header-accent);
 }
 
-.placeholder-label {
-  font-style: italic;
+/* A starting width of nothing, so a long page name takes only the room left and never wraps the header. */
+.shell-header .breadcrumb {
+  flex: 1 1 0;
 }
 
-/* The status strip (F-010 FR-010, FR-031): the mode text, the marker and the reserved connector place sit in one row. */
+.header-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 1 var(--size-search-header);
+  min-width: 0;
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.header-search-words {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-search-key {
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--space-xs);
+  font-family: var(--font-family);
+  font-size: var(--component-type-chip-size);
+}
+
+.header-place:empty {
+  display: none;
+}
+
+/* The Teams slim bar has no search box, so the strip takes the free space. */
+.teams-bar .shell-header-status {
+  flex: 1;
+}
+
+/* The status strip (F-010 FR-010, FR-031): the mode words, the marker and the reserved connector place in one row. */
 .status-strip {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -116,6 +283,70 @@
 
 .status-strip .simulated-data-marker {
   margin-bottom: 0;
+}
+
+/* The connector place keeps its fixed width (BI-21) and takes no room while it is empty. */
+.connector-status-place:empty {
+  position: absolute;
+  visibility: hidden;
+}
+
+/* ----- page ----- */
+.shell-page-area {
+  grid-area: main;
+  position: relative;
+  min-width: 0;
+  padding: var(--space-4) var(--size-gutter);
+}
+
+/* A page's actions sit on the title's line, at the right (design-system.md 4); the title leaves them room. */
+.shell-page-area .page-actions {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--size-gutter);
+}
+
+.shell-page-area:has(.page-actions) > h1 {
+  padding-right: calc(var(--space-unit) * 28);
+}
+
+/* ----- footer: one quiet line ----- */
+.shell-footer {
+  grid-area: foot;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-3);
+  padding: var(--space-sm) var(--size-gutter);
+  color: var(--color-text-muted);
+  font-size: var(--component-type-chip-size);
+  border-top: 1px solid var(--component-card-border);
+}
+
+.shell-footer p {
+  margin: 0;
+}
+
+/* Help, support, Privacy notice and the version on the first line; the acknowledgement and the note share the second. */
+.shell-footer-line {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.shell-footer button {
+  padding: 0;
+  color: var(--component-link-text);
+  background: transparent;
+  border: 0;
+  font-weight: var(--font-weight-regular);
+  text-decoration: underline;
+}
+
+.placeholder-label {
+  font-style: italic;
 }
 
 .simulated-data-icon {
@@ -133,88 +364,105 @@
   outline-offset: var(--component-focus-offset);
 }
 
-.shell-header {
-  flex-wrap: wrap;
-}
-
-.shell-page-area {
-  min-width: 0;
-}
-
-/* A long display name is shortened; the button's accessible name holds the full name (Story 5 scenario 5). */
-.user-menu-name {
-  display: inline-block;
-  max-width: calc(var(--space-unit) * 24);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-}
-
-/* With keyboard focus on the button the whole name shows (T110, Story 5 scenario 5): a keyboard user sees what the
-   button names, not only a screen reader. The header wraps (flex-wrap above), so the longer name moves the other
-   header items down instead of covering them. */
-.user-menu button:focus-visible .user-menu-name {
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-}
-
+/* ----- user menu ----- */
 .user-menu {
   position: relative;
+}
+
+.shell-header .user-menu > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--component-chip-radius);
+}
+
+/* The top bar shows the initials. The full name is in the button's accessible name, and shows with keyboard focus
+   (F-010 Story 5 scenario 5, T110). */
+.user-menu-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu button:focus-visible .user-menu-name {
+  position: static;
+  width: auto;
+  max-width: none;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .user-menu [role="menu"] {
   position: absolute;
   right: 0;
-  z-index: 2;
+  z-index: 4;
   min-width: calc(var(--space-unit) * 28);
   padding: var(--space-2);
   color: var(--color-text);
   background: var(--color-surface);
-  border: 1px solid var(--color-text);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  box-shadow: var(--component-panel-elevation);
 }
 
-/* Navigation widths (FR-023; contracts/shell-ui.md section 4). The icon letter is drawn here, so it is never part of a
-   link's text or accessible name. */
-.nav-link {
-  position: relative;
+.user-menu [role="menu"] :focus-visible {
+  outline-color: var(--component-focus-ring);
 }
 
-.nav-icon {
-  display: none;
+.user-menu-density {
+  display: flex;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
 }
 
-.nav-icon::before {
-  content: attr(data-icon);
-}
-
-.nav-collapse {
-  margin-bottom: var(--space-2);
+.user-menu-density [aria-checked="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
 }
 
 .bottom-bar {
   display: none;
 }
 
-/* Icons only: from 768 to 1199 px, and at 1200 px and wider when the person has collapsed the menu. Each label stays in
-   the accessible name, hidden from sight, and shows beside the icon on focus or hover. The two blocks below hold the
-   same rules: CSS cannot join a width condition and a class choice in one selector. */
+/* ----- icons only (FR-023; contracts/shell-ui.md section 4) ----- */
+/* From 768 to 1199 px, and at 1200 px and wider when the person has collapsed the menu. Each label stays in the
+   accessible name, hidden from sight, and shows beside the icon on focus or hover. The two blocks below hold the same
+   rules: CSS cannot join a width condition and a class choice in one selector. */
 @media (min-width: 768px) and (max-width: 1199px) {
-  .shell-navigation {
-    flex-basis: calc(var(--space-unit) * 8);
+  .shell {
+    grid-template-columns: var(--size-rail) minmax(0, 1fr);
   }
 
-  .nav-collapse {
+  .shell-sidebar {
+    padding-inline: var(--space-1);
+  }
+
+  .shell-navigation {
+    overflow: visible;
+  }
+
+  .shell-navigation .nav-collapse,
+  .sidebar-brand-words,
+  .sidebar-user-words {
     display: none;
   }
 
-  .shell-navigation .nav-icon {
-    display: inline-block;
-    width: calc(var(--space-unit) * 3);
-    text-align: center;
-    font-weight: bold;
+  .shell-navigation [data-collapsed="true"] ul {
+    display: block;
+  }
+
+  .shell-navigation a.nav-link {
+    justify-content: center;
   }
 
   .shell-navigation .nav-group-title,
@@ -230,7 +478,7 @@
   .shell-navigation .nav-link:focus .nav-label,
   .shell-navigation .nav-link:hover .nav-label {
     left: 100%;
-    z-index: 2;
+    z-index: 4;
     width: auto;
     height: auto;
     padding: var(--space-1);
@@ -242,15 +490,33 @@
 }
 
 @media (min-width: 1200px) {
-  .nav-collapsed {
-    flex-basis: calc(var(--space-unit) * 8);
+  .shell:has(.sidebar-collapsed) {
+    grid-template-columns: var(--size-rail) minmax(0, 1fr);
   }
 
-  .nav-collapsed .nav-icon {
-    display: inline-block;
-    width: calc(var(--space-unit) * 3);
-    text-align: center;
-    font-weight: bold;
+  .sidebar-collapsed {
+    padding-inline: var(--space-1);
+  }
+
+  .sidebar-collapsed .nav-collapsed {
+    overflow: visible;
+  }
+
+  .sidebar-collapsed .sidebar-brand-words,
+  .sidebar-collapsed .sidebar-user-words {
+    display: none;
+  }
+
+  .nav-collapsed [data-collapsed="true"] ul {
+    display: block;
+  }
+
+  .nav-collapsed .nav-collapse {
+    font-size: var(--space-1);
+  }
+
+  .shell-navigation.nav-collapsed a.nav-link {
+    justify-content: center;
   }
 
   .nav-collapsed .nav-group-title,
@@ -266,7 +532,7 @@
   .nav-collapsed .nav-link:focus .nav-label,
   .nav-collapsed .nav-link:hover .nav-label {
     left: 100%;
-    z-index: 2;
+    z-index: 4;
     width: auto;
     height: auto;
     padding: var(--space-1);
@@ -277,14 +543,63 @@
   }
 }
 
-/* Phone width: the bottom bar takes the place of the left navigation. */
+/* Phone width: the bottom bar takes the place of the sidebar. */
 @media (max-width: 767px) {
-  .shell-navigation {
+  .shell {
+    grid-template-areas: "head" "main" "foot";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell-sidebar {
     display: none;
+  }
+
+  .shell-header {
+    gap: var(--space-1);
+  }
+
+  .shell-header .breadcrumb {
+    display: none;
+  }
+
+  /* The search box becomes an icon button; its words stay its accessible name. */
+  .header-search {
+    flex: 0 0 var(--size-touch);
+    min-height: var(--size-touch);
+    justify-content: center;
+    margin-left: 0;
+  }
+
+  .header-search-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .header-search-key {
+    display: none;
+  }
+
+  .shell-header .user-menu {
+    margin-left: auto;
+  }
+
+  .shell-page-area {
+    padding-block: var(--space-3);
+  }
+
+  .shell-page-area .page-actions {
+    position: static;
+  }
+
+  .shell-page-area:has(.page-actions) > h1 {
+    padding-right: 0;
   }
 
   .bottom-bar {
     position: sticky;
+    z-index: 2;
     bottom: 0;
     display: flex;
     justify-content: space-around;
@@ -295,20 +610,63 @@
   }
 }
 
-/* The dialogs: More panel, privacy notice, command palette. */
+/* ----- dialogs: More panel, privacy notice, command palette ----- */
 dialog {
   max-width: min(calc(var(--space-unit) * 80), 100%);
   color: var(--color-text);
   background: var(--color-surface);
-  border: 1px solid var(--color-text);
+  border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
   box-shadow: var(--component-dialog-elevation);
+  padding: var(--density-pad);
+}
+
+/* A screen with no shell around it is one card in the middle, like the sign-in screen (F-051 FR-056). */
+.lone-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--size-panel);
+  margin: var(--space-3) auto;
+}
+
+.page-message > p {
+  margin-top: 0;
+}
+
+.more-panel ul {
+  padding: 0;
+  list-style: none;
+}
+
+.more-panel .nav-group-title button {
+  background: transparent;
+  border: 0;
+}
+
+.more-panel [data-collapsed="true"] ul {
+  display: none;
+}
+
+.more-panel a.nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--size-touch);
+}
+
+.command-palette {
+  width: calc(var(--space-unit) * 64);
 }
 
 .command-palette input {
   width: 100%;
+  min-height: var(--size-touch);
   box-sizing: border-box;
-  padding: var(--space-1);
+  padding: var(--space-1) var(--space-sm);
+  color: var(--color-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-input-border);
+  border-radius: var(--component-input-radius);
   font: inherit;
 }
 
@@ -319,13 +677,16 @@ dialog {
 }
 
 .command-palette [role="option"] {
-  padding: var(--space-1);
+  padding: var(--space-1) var(--space-sm);
+  border-radius: var(--component-input-radius);
   cursor: pointer;
 }
 
 /* The active option is marked by an outline and bold text, not by colour alone (FR-021). */
 .command-palette [aria-selected="true"] {
   outline: var(--component-focus-width) solid var(--component-focus-ring);
+  background: var(--component-toggle-selected-background);
+  color: var(--component-toggle-selected-text);
   font-weight: bold;
 }
 
@@ -336,6 +697,7 @@ dialog {
     background: CanvasText;
   }
 
+  .shell-navigation a.nav-current,
   .nav-current {
     text-decoration: underline;
   }
@@ -347,9 +709,14 @@ dialog {
 
 /* Print keeps the strip, and so the marker, and leaves out the navigation (SIM-PRN-08). */
 @media print {
-  .shell-navigation,
+  .shell {
+    display: block;
+  }
+
+  .shell-sidebar,
   .bottom-bar,
   .skip-link,
+  .header-search,
   .user-menu,
   .shell-footer button {
     display: none;
@@ -360,4 +727,11 @@ dialog {
     background: var(--color-surface);
     border: var(--component-focus-width) solid var(--color-text);
   }
+}
+
+/* The notice stands alone before the hub, so its heading is that screen's title, in the title colour. */
+.privacy-notice h2 {
+  margin-top: 0;
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
 }

@@ -1,0 +1,111 @@
+/* F-051 design-system.md 4 and 10: tiles, then two columns on a wide screen and one below it. Tokens only. */
+.home-tiles {
+  display: grid;
+  /* auto-fill, not auto-fit: a user with one tile gets a tile, not a full-width band. */
+  grid-template-columns: repeat(auto-fill, minmax(var(--size-search), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-tile {
+  display: block;
+  padding: var(--space-2) var(--density-pad);
+  color: var(--color-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  font-weight: var(--font-weight-strong);
+  text-decoration: none;
+}
+
+.home-tile-inside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.home-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (max-width: 1199px) {
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.home-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-row + .home-row {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--component-card-border);
+}
+
+.home-row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.home-status {
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--component-toggle-selected-background);
+  color: var(--component-toggle-selected-text);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+}
+
+.risk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risk-cell {
+  padding: var(--space-2);
+  color: var(--color-brand-onPrimary);
+  border-radius: var(--radius-small);
+  font-size: var(--font-size-title-1);
+  font-weight: var(--font-weight-strong);
+  text-align: center;
+}
+
+.risk-band-low {
+  background: var(--color-status-good);
+}
+
+.risk-band-medium {
+  background: var(--color-status-cooling);
+}
+
+.risk-band-high {
+  background: var(--color-status-risk);
+}
+
+.home-caption,
+.home-help {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+}

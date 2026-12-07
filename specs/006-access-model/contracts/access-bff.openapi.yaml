@@ -562,6 +562,8 @@ components:
             - urn:srih:problem:timeout
             - urn:srih:problem:bad_data
             - urn:srih:problem:auto_not_available
+            # CR-F051-04 (F-051, DEC-F051-14): too many records to count; no partial number is given.
+            - urn:srih:problem:count_limit_reached
           x-data-class: general
         title: {type: string, maxLength: 200, x-data-class: general}
         status: {type: integer, x-data-class: general}
