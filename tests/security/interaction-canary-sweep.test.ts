@@ -1,12 +1,18 @@
-// T016 (TS-08; FR-010, FR-011, NFR-RF-01, FS-ACC-03, FS-ACC-04, SC-001): the interaction ring fence on the started system,
-// for each seeded user of the interaction answer key.
-// - Canary sweep: `getTimeline` is called for every person of the pack. The canary (FR-030: a sensitive interaction in
-//   the retail-facing area, case INT-6-2) reaches no user who may not open it, and reaches at least one who may (the
-//   sweep is not vacuous). The five other read doors join the sweep as they are built.
+// T016, T050 (TS-08; FR-010, FR-011, FR-031, NFR-RF-01, FS-ACC-03, FS-ACC-04, SC-001): the interaction ring fence on the
+// started system, for each seeded user of the interaction answer key.
+// - Canary sweep: the canary is the sensitive interaction in the retail-facing area (case INT-6-2), whose summary holds
+//   the planted phrase below. All six read doors are called for every user, and `getTimeline` and
+//   `getTimelineFilterChoices` for every person and every organisation of the pack. No user who may not open the canary
+//   gets its phrase, subject or id.
+// - Not vacuous: a user who may open it gets it from the person timeline, the organisation timeline, the interaction
+//   page and (once it is soft deleted) the restore list. The other three doors carry no interaction text or id, so for
+//   them there is nothing an allowed user could be shown to find.
 // - With the access log down, a restricted read answers 503 `log_unavailable` and returns no entry.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { interactionDoors, keyPersonTimelines, problemWithoutRequestId, timelinePages } from "../support/interaction-doors";
+import { interactionWrites, storedVersionOf } from "../support/interaction-writes";
 import { seedTable, sweepProfilePath, userMayOpen, type SeedRow } from "../support/register-doors";
 
 let system: StartedSystem;
@@ -14,16 +20,22 @@ let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
+const CANARY_PHRASE = "CANARY-INT-RET-7F3A";
 const CANARY_SUBJECT = "Meeting on fleet charging site selection";
-const CANARY_SUMMARY = "Review of candidate charging sites for the fleet, held in the retail-facing area at the sensitive level.";
 
 const unique = (rows: SeedRow[]) => [...new Map(rows.map((row) => [row.id, row])).values()];
 const people = () => unique(seedTable("contacts"));
+const organisations = () => unique(seedTable("accounts"));
+const interactions = () => unique(seedTable("srih_interactions"));
 const users = () => [...new Set(keyPersonTimelines().map((timeline) => timeline.seededUser))];
+const records = () => [
+  ...people().map((row) => ({ recordType: "person" as const, recordId: row.id })),
+  ...organisations().map((row) => ({ recordType: "organisation" as const, recordId: row.id })),
+];
 
 /** The seed row of the canary interaction. */
 function canaryRow(): SeedRow {
-  const row = unique(seedTable("srih_interactions")).find((candidate) => candidate.row.srih_subject === CANARY_SUBJECT);
+  const row = interactions().find((candidate) => candidate.row.srih_subject === CANARY_SUBJECT);
   if (!row) throw new Error(`No seeded interaction has the subject "${CANARY_SUBJECT}".`);
   return row;
 }
@@ -35,37 +47,95 @@ function canaryPerson(): string {
   return String(link.row._srih_person_value);
 }
 
-/** Every reply one user gets from `getTimeline` over every person of the pack, as one text. */
-async function everythingSeenBy(hubUserId: string): Promise<string> {
-  const token = await system.tokenFor(hubUserId);
+const carriesCanary = (text: string): boolean => [CANARY_PHRASE, CANARY_SUBJECT, canaryRow().id].some((trace) => text.includes(trace));
+
+/** Every page of one record's timeline, as one text. A refused record is its problem body. */
+async function timelineText(token: string, record: { recordType: string; recordId: string }, hubUserIdOfToken: string): Promise<string> {
   const replies: string[] = [];
-  for (const person of people()) {
-    const reply = await interactionDoors.getTimeline(system, token, { recordType: "person", recordId: person.id, pageSize: 100 });
+  let cursor: string | undefined;
+  do {
+    const reply = await interactionDoors.getTimeline(system, token, { ...record, pageSize: 100, ...(cursor === undefined ? {} : { cursor }) });
+    expect([200, 404], `timeline ${hubUserIdOfToken} ${record.recordType} ${record.recordId} page ${replies.length + 1}: ${reply.text}`).toContain(reply.status);
     replies.push(reply.text);
-    let cursor = reply.body?.nextCursor as string | undefined;
-    while (cursor !== undefined) {
-      const next = await interactionDoors.getTimeline(system, token, { recordType: "person", recordId: person.id, pageSize: 100, cursor });
-      replies.push(next.text);
-      cursor = next.body?.nextCursor as string | undefined;
-    }
-  }
+    cursor = reply.body?.nextCursor as string | undefined;
+  } while (cursor !== undefined);
   return replies.join("\n");
 }
 
+/** What one user gets from each read door, as one text per door (and per record type for the timeline). */
+async function everythingSeenBy(hubUserId: string): Promise<Record<string, string>> {
+  const token = await system.tokenFor(hubUserId);
+  const seen: Record<string, string[]> = {};
+  const keep = (door: string, text: string) => (seen[door] ??= []).push(text);
+  const get = async (door: string, path: string, allowed: number[]) => {
+    const reply = await callBackend(system, token, "GET", path, {});
+    // Any other status (400, 429, 503) would make the door's silence mean nothing.
+    expect(allowed, `${hubUserId} ${path}: ${reply.text}`).toContain(reply.status);
+    keep(door, reply.text);
+  };
+  for (const record of records()) {
+    keep(`getTimeline ${record.recordType}`, await timelineText(token, record, hubUserId));
+    const choices = await interactionDoors.getFilterChoices(system, token, record);
+    expect([200, 404], `choices ${record.recordType} ${record.recordId}: ${choices.text}`).toContain(choices.status);
+    keep("getTimelineFilterChoices", choices.text);
+  }
+  for (const { id, row } of interactions()) {
+    await get("getInteraction", `/api/v1/interactions/${id}`, [200, 404]);
+    if (row.srih_sourcelink || id === canaryRow().id) await get("getInteractionSource", `/api/v1/interactions/${id}/source`, [200, 404]);
+  }
+  await get("listSourceDocuments", "/api/v1/interactions/source-documents", [200, 403]);
+  return Object.fromEntries(Object.entries(seen).map(([door, texts]) => [door, texts.join("\n")]));
+}
+
+/** Soft deletes the canary as the first user whose right covers it, so the restore list has it to show. */
+async function softDeleteCanary(): Promise<void> {
+  const { id } = canaryRow();
+  for (const user of users().filter((candidate) => userMayOpen(candidate, canaryRow()))) {
+    const reply = await interactionWrites.remove(system, await system.tokenFor(user), id, { removal: "soft-deleted" }, { version: storedVersionOf(system, id) });
+    if (reply.status === 200) return;
+  }
+  throw new Error("No user of the key may soft delete the canary.");
+}
+
 describe("TS-08 the interaction ring fence (FR-010, NFR-RF-01)", () => {
-  it("nfr_rf_01 the canary sweep finds 0 canaries outside their scope, and the canary reaches a user who may open it", async () => {
+  it("fr_031 the canary interaction holds the planted phrase", () => {
+    expect(String(canaryRow().row.srih_summary)).toContain(CANARY_PHRASE);
+  });
+
+  it("nfr_rf_01 no read door gives the canary to a user who may not open it, and the timelines and page give it to one who may", async () => {
+    const leaks: string[] = [];
+    const reached = new Set<string>();
+    for (const user of users()) {
+      const mayOpen = userMayOpen(user, canaryRow());
+      for (const [door, text] of Object.entries(await everythingSeenBy(user))) {
+        if (!carriesCanary(text)) continue;
+        if (mayOpen) reached.add(door);
+        else leaks.push(`${user} ${door}`);
+      }
+    }
+    expect(leaks).toEqual([]);
+    expect([...reached]).toEqual(expect.arrayContaining(["getTimeline person", "getTimeline organisation", "getInteraction"]));
+  }, 900_000);
+
+  it("nfr_rf_01 the restore list gives a soft-deleted canary only to a user who may open it", async () => {
     const leaks: string[] = [];
     let reachedAllowedUser = false;
-    for (const user of users()) {
-      const seen = await everythingSeenBy(user);
-      const found = seen.includes(CANARY_SUBJECT) || seen.includes(CANARY_SUMMARY) || seen.includes(canaryRow().id);
-      const mayOpen = userMayOpen(user, canaryRow());
-      if (!mayOpen && found) leaks.push(user);
-      if (mayOpen && found) reachedAllowedUser = true;
+    try {
+      await softDeleteCanary();
+      for (const user of users()) {
+        const reply = await interactionWrites.listRemoved(system, await system.tokenFor(user), "removal=soft-deleted&pageSize=100");
+        expect([200, 403], reply.text).toContain(reply.status);
+        expect(reply.body.nextCursor, "one page holds the whole list").toBeUndefined();
+        const found = carriesCanary(reply.text);
+        if (found && !userMayOpen(user, canaryRow())) leaks.push(user);
+        if (found && userMayOpen(user, canaryRow())) reachedAllowedUser = true;
+      }
+    } finally {
+      system.records.reset();
     }
     expect(leaks).toEqual([]);
     expect(reachedAllowedUser).toBe(true);
-  }, 600_000);
+  }, 300_000);
 
   it("fs_acc_04 a person the user may not open is the same 404 as an unknown one, whatever the timeline holds", async () => {
     for (const user of users()) {
@@ -92,6 +162,7 @@ describe("TS-08 with the access log down (FR-011)", () => {
       expect(reply.body.type).toBe("urn:srih:problem:log_unavailable");
       expect(reply.body.entries).toBeUndefined();
       expect(reply.text).not.toContain(CANARY_SUBJECT);
+      expect(reply.text).not.toContain(CANARY_PHRASE);
     } finally {
       system.records.setAccessLogWritable(true);
     }

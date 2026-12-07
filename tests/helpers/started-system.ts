@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import type { RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
 import { frameworkKey } from "./framework-key";
+import { hiddenInteractionTargets } from "../support/hidden-interaction-targets";
 import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
@@ -262,7 +263,8 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
           const title = String(recordStore.mock.readRow(recordStore.runId, "srih_issues", id)?.srih_title ?? "");
           return { table: "issue", id, phrases: [id, title], searchTerm: title.slice(0, 40), nameField: "title" };
         });
-        users.push({ user: entry.user, token: await tokenFor(entry.user), targets });
+        // F-016 T050: hidden interactions too, which the two doors by interaction id are asked for.
+        users.push({ user: entry.user, token: await tokenFor(entry.user), targets: [...targets, ...hiddenInteractionTargets(entry.user)] });
       }
       const plan: RecordDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
       const path = join(mkdtempSync(join(tmpdir(), "srih-record-door-plan-")), "record-door-plan.json");

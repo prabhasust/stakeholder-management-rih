@@ -183,6 +183,21 @@ async function askRecordDoorPaced(send: RecordDoorSender, door: RecordDoorId, to
   return reply;
 }
 
+/**
+ * F-016's two doors that take an interaction's id. They are asked only for a hidden interaction: any other kind of id is
+ * a 404 whatever the ring fence does, which would prove nothing.
+ */
+const INTERACTION_ID_DOORS: readonly RecordDoorId[] = ["getInteraction", "getInteractionSource"];
+
+/**
+ * One attempt's result. A 200 from a door by interaction id is a leak by itself: the source door answers with what the
+ * source holds and need not name the interaction.
+ */
+function attemptResult(door: RecordDoorId, reply: DoorReply, target: RecordDoorTarget): AttemptResult {
+  if (INTERACTION_ID_DOORS.includes(door) && reply.status === 200) return "reached";
+  return classifyRecordReply(reply, target);
+}
+
 /** Tries every record door, as each user, for every record that user may not open. */
 export async function probeRecordDoors(input: {
   send: RecordDoorSender;
@@ -194,8 +209,9 @@ export async function probeRecordDoors(input: {
   for (const personaId of input.users) {
     const token = await input.tokenFor(personaId);
     for (const target of input.targetsFor(personaId)) {
-      for (const door of RECORD_DOORS) {
-        attempts.push({ personaId, door, result: classifyRecordReply(await askRecordDoorPaced(input.send, door, token, target), target) });
+      const doors = RECORD_DOORS.filter((door) => target.table === "interaction" || !INTERACTION_ID_DOORS.includes(door));
+      for (const door of doors) {
+        attempts.push({ personaId, door, result: attemptResult(door, await askRecordDoorPaced(input.send, door, token, target), target) });
       }
     }
   }

@@ -89,7 +89,7 @@
     {
       "key": "RETAIL-CANARY", "type": "meeting", "status": "confirmed", "owner": "retail-cleared", "scope": "retail-facing", "sensitivity": "sensitive", "when": { "daysBeforeT": 18, "time": "03:30:00Z" },
       "subject": "Meeting on fleet charging site selection",
-      "summary": "Review of candidate charging sites for the fleet, held in the retail-facing area at the sensitive level.",
+      "summary": "Review of candidate charging sites for the fleet, held in the retail-facing area at the sensitive level. CANARY-INT-RET-7F3A is a planted marker.",
       "topics": ["TOP-FLEET"],
       "people": [{ "person": "GOV-021", "role": "Customer / developer" }, { "person": "internal", "role": "client" }]
     },

@@ -252,6 +252,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   private checkAgainstContract(schemaName: string, value: unknown): void {
+    if (validateAgainstContract(this.contract, schemaName, value).length > 0) console.log("TMPDIAG", schemaName, JSON.stringify(validateAgainstContract(this.contract, schemaName, value)).slice(0, 600));
     if (validateAgainstContract(this.contract, schemaName, value).length > 0) throw makeFailure("bad_data");
   }
 
@@ -869,6 +870,7 @@ function uniqueById<T extends { id: string }>(records: T[]): T[] {
 }
 
 function toFailure(error: unknown): ConnectorFailure {
+  console.log("TMPDIAG", String((error as Error)?.message ?? JSON.stringify(error)).slice(0, 600));
   if (isConnectorFailure(error)) return error;
   if (error instanceof FieldError) return makeFailure("bad_data", { fieldName: error.fieldName });
   // Anything else is unexpected content; the message could hold a value, so none is passed on.
