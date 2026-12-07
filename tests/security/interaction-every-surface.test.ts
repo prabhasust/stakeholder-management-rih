@@ -35,7 +35,7 @@ async function everyonesSurfaces(who: readonly string[], world: SurfaceWorld, su
 
 /** The surfaces that must change for a user who may see a confirmed interaction. */
 const SHOW_A_CONFIRMED_ONE = [
-  "person timeline", "organisation timeline", "person filter choices", "organisation filter choices", "record list", "record search",
+  "person timeline", "organisation timeline", "internal person timeline", "person filter choices", "organisation filter choices", "record list", "record search",
   "person page (Roles seen, linked lists)", "organisation page (last contact, linked lists)", "organisation people", "stakeholder cards (last contact)",
 ];
 const changedSurfaces = (before: Record<string, KeptReply>, now: Record<string, KeptReply>) =>
@@ -59,7 +59,7 @@ describe("TS-07 a draft is shown and counted nowhere for anyone but its owner (F
     // The owner is shown the draft, and it still counts for nothing: no role seen and no last contact.
     const own = await surfacesOf(system, await system.tokenFor(world.owner), world, subject);
     expect(changedSurfaces(before.get(world.owner)!, own)).toEqual([
-      "person timeline", "organisation timeline", "person filter choices", "organisation filter choices", "record list", "record search",
+      "person timeline", "organisation timeline", "internal person timeline", "person filter choices", "organisation filter choices", "record list", "record search",
     ]);
     expect(JSON.stringify(own["person timeline"])).toContain("\"word\":\"Draft\"");
 

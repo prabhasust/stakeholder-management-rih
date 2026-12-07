@@ -75,12 +75,15 @@ export async function newSurfaceInteraction(
 }
 
 /** What is compared of a reply: the status and the body, without what differs between two identical reads. */
-const kept = (reply: DoorReply) => {
+export interface KeptReply {
+  status: number;
+  body: Record<string, unknown>;
+}
+const kept = (reply: DoorReply): KeptReply => {
   // A throttled or failed read would look the same before and after, and so would prove nothing.
   expect(reply.status === 429 || reply.status >= 500, reply.text).toBe(false);
   return { status: reply.status, body: { ...(problemWithoutRequestId(reply) as Record<string, unknown>), nextCursor: undefined } };
 };
-export type KeptReply = ReturnType<typeof kept>;
 
 /** Every page of the interaction record list, archived records asked for, with the given fields. */
 async function interactionList(system: StartedSystem, token: string, fields: string[]): Promise<KeptReply> {
@@ -125,6 +128,10 @@ export async function surfacesOf(system: StartedSystem, token: string, world: Su
   return {
     "person timeline": kept(await interactionDoors.getTimeline(system, token, person)),
     "organisation timeline": kept(await interactionDoors.getTimeline(system, token, organisation)),
+    // The other person on the interaction is one of our staff. The topic filter keeps their seeded entries out.
+    "internal person timeline": kept(await interactionDoors.getTimeline(system, token, {
+      recordType: "person", recordId: internalPersonOf(world.owner).id, filters: { topic: world.topic },
+    })),
     "person filter choices": kept(await interactionDoors.getFilterChoices(system, token, person)),
     "organisation filter choices": kept(await interactionDoors.getFilterChoices(system, token, organisation)),
     "record list": await interactionList(system, token, ["subject"]),

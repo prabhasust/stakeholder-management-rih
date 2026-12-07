@@ -65,6 +65,19 @@ export function keyRemovalCases(): Array<{ caseId: string; seededUser: string; s
   return key.entries.filter((entry) => entry.removals !== undefined).map((entry) => ({ caseId: entry.caseId, seededUser: entry.seededUser, steps: entry.removals! }));
 }
 
+/** A source the key says opens: the interaction, and the seeded user it opens for. */
+export function openedSourceCase(sourceType: "email" | "document"): { seededUser: string; interaction: string } {
+  const key = JSON.parse(readFileSync(PATHS.interactionKey, "utf8")) as {
+    entries: Array<{ seededUser: string; sources?: Array<{ interaction: string; outcome: string }> }>;
+    sources: Array<{ interactionId: string; sourceType: string }>;
+  };
+  const ofType = new Set(key.sources.filter((source) => source.sourceType === sourceType).map((source) => source.interactionId));
+  const found = key.entries.flatMap((entry) => (entry.sources ?? []).map((source) => ({ seededUser: entry.seededUser, ...source })))
+    .find((source) => source.outcome === "opened" && ofType.has(source.interaction));
+  if (!found) throw new Error(`The key holds no ${sourceType} source that opens.`);
+  return { seededUser: found.seededUser, interaction: found.interaction };
+}
+
 // ----- what F-006 says a seeded user may do with an interaction -----
 
 export type Scope = "network" | "retail-facing";

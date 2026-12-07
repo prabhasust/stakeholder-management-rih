@@ -389,13 +389,43 @@ const SEEDED_PERSON = () => idOf(seededLinks()[0], "_srih_person_value");
 const SEEDED_INTERACTION = () => idOf(seededInteractions()[0], "srih_interactionid");
 const asStore = (started: RegisterStoreHarness) => started.connector as unknown as InteractionStore;
 
+/** A seeded interaction of the network scope and general level that holds a topic, and that topic. */
+function seededWithTopic(): { id: string; topic: string } {
+  const row = seededInteractions().find((candidate) => Array.isArray(candidate.mockSeedForm["@srih.topics"])
+    && candidate.mockSeedForm.srih_status === "confirmed" && candidate.mockSeedForm.statecode === 0
+    && candidate.mockSeedForm.srih_scope === 100000000 && candidate.mockSeedForm.srih_sensitivity === 100000000);
+  if (!row) throw new Error("The seed holds no general network interaction with a topic.");
+  return { id: idOf(row, "srih_interactionid"), topic: (row.mockSeedForm["@srih.topics"] as string[])[0] };
+}
+
+// A page of 50: the mock caps a reply at 100 rows, so on a full page its repeated row would take another's place.
+const listed = (query: Omit<FutureListQuery, "fields">) => (started: RegisterStoreHarness) =>
+  asStore(started).listRecords(started.as(LEAD), "interaction", { fields: ["subject"], pageSize: 50, ...query });
+const TWO_FIELDS = [{ field: "occurredAt", direction: "desc" as const }, { field: "subject", direction: "asc" as const }];
+const FAR_FUTURE = "2999-01-01T00:00:00.000Z";
+
 const NEW_OPERATIONS: NewOperation[] = [
-  { name: "listRecords linkedPersonIn", kind: "read", call: (s) => asStore(s).listRecords(s.as(LEAD), "interaction", { fields: ["subject"], linkedPersonIn: [SEEDED_PERSON()] }) },
-  { name: "listRecords textContains", kind: "read", call: (s) => asStore(s).listRecords(s.as(LEAD), "interaction", { fields: ["subject"], textContains: "meeting" }) },
-  { name: "listRelated", kind: "read", call: (s) => asStore(s).listRelated(s.as(LEAD), "interaction", SEEDED_INTERACTION(), "topics") },
+  { name: "listRecords linkedPersonIn", kind: "read", call: (s) => listed({ linkedPersonIn: [SEEDED_PERSON()] })(s) },
+  { name: "listRecords textContains", kind: "read", call: listed({ textContains: "meeting" }) },
+  { name: "listRecords occurredBetween", kind: "read", call: listed({ occurredBetween: { from: "2000-01-01T00:00:00.000Z", to: FAR_FUTURE } }) },
+  { name: "listRecords relatedTo", kind: "read", call: (s) => listed({ relatedTo: { topics: seededWithTopic().topic } })(s) },
+  { name: "listRecords orderBy two fields", kind: "read", call: listed({ orderBy: TWO_FIELDS }) },
+  { name: "listRecords after", kind: "read", call: listed({ orderBy: TWO_FIELDS, after: { values: [FAR_FUTURE, "a"], id: "00000000-0000-4000-8000-000000000000" } }) },
+  { name: "listRecords draftOwner", kind: "read", call: (s) => listed({ draftOwner: resolveSeededUserId(LEAD) })(s) },
+  { name: "listRecords removal", kind: "read", call: listed({ removal: "soft-deleted", includeArchived: true }) },
+  { name: "listRelated", kind: "read", call: (s) => asStore(s).listRelated(s.as(LEAD), "interaction", seededWithTopic().id, "topics") },
+  { name: "createRecord with a type code", kind: "write", call: (s) => s.connector.createRecord(s.as(LEAD), "interaction", sample.interaction()) },
+  { name: "updateRecord removal", kind: "write", call: (s) => s.connector.updateRecord(s.as(LEAD), "interaction", SEEDED_INTERACTION(), 'W/"1"', { state: "archived", removal: "soft-deleted" }) },
   { name: "disassociate", kind: "write", call: (s) => asStore(s).disassociate(s.as(LEAD), "interaction", SEEDED_INTERACTION(), "topics", newId()) },
   { name: "restoreRecord", kind: "write", call: (s) => asStore(s).restoreRecord(s.as(LEAD), "interaction", SEEDED_INTERACTION(), 'W/"1"') },
   { name: "applyChangeSet 60 writes", kind: "write", call: (s) => asStore(s).applyChangeSet(s.as(LEAD), Array.from({ length: 60 }, () => ({ action: "create", table: "interaction", id: newId(), fields: sample.interaction() }))) },
+  {
+    name: "applyChangeSet associate and disassociate", kind: "write",
+    call: (s) => asStore(s).applyChangeSet(s.as(LEAD), [
+      { action: "disassociate", table: "interaction", id: seededWithTopic().id, relationship: "topics", targetId: seededWithTopic().topic },
+      { action: "associate", table: "interaction", id: seededWithTopic().id, relationship: "topics", targetId: seededWithTopic().topic },
+    ]),
+  },
 ];
 
 let started: RegisterStoreHarness | undefined;
@@ -435,5 +465,18 @@ describe.each(NEW_OPERATIONS)("FR-028 five fault modes: $name", (operation) => {
     if (operation.kind !== "read" || result.status !== "success") return;
     const ids = (result.value as { records: StoredRecord[] }).records.map((record) => record.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+// T052: the duplicate case above passes when a read fails or finds nothing, so each read is also compared with the same
+// read under no fault.
+describe.each(NEW_OPERATIONS.filter((operation) => operation.kind === "read"))("FR-028 duplicate rows: $name", (operation) => {
+  it("sim_mck_05 duplicate gives the same rows as no fault, and some", async () => {
+    const faulty = await startWith("none");
+    const idsOfCall = async () => (ok(await operation.call(faulty)) as { records: StoredRecord[] }).records.map((record) => record.id);
+    const normal = await idsOfCall();
+    faulty.running.setFault("duplicate");
+    expect(await idsOfCall()).toEqual(normal);
+    expect(normal.length).toBeGreaterThan(0);
   });
 });

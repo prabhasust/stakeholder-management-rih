@@ -7,13 +7,19 @@
 // The request id reaches the backend's log, the connector's diagnostic line and the records mock's call log, and no log
 // line holds a subject, a summary or a name (observability). CON-08's circuit breaker opens after five failures, so each
 // throttled, down and slow case gets a fresh system, as the register's fault tests do.
+// T052 runs every other door of the contract under the same five modes, at the end of this file. A fault set for a whole
+// call meets the door's first read, so for a write door it shows that nothing is changed or reported as made; a fault on
+// the write alone is covered for CON-08's operations in tests/contract/record-store-interactions.test.ts.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { DoorReply } from "../helpers/record-doors";
+import { seededUsers } from "../../data/synthetic/seeded-users";
+import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { followRef, type Json } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { randomUUID } from "node:crypto";
 import { INTERACTION_CONTRACT, interactionDoors, keyPersonTimelines, seededInteraction, timelinePages } from "../support/interaction-doors";
-import { creators, interactionWrites, newInteractionBody, storedLinksOf } from "../support/interaction-writes";
+import {
+  creators, interactionWrites, newInteractionBody, openedSourceCase, storedInteraction, storedLinksOf, storedVersionOf,
+} from "../support/interaction-writes";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
@@ -176,5 +182,203 @@ describe("TS-28 createInteraction under the store's fault modes", () => {
     expect(["urn:srih:problem:outcome_unknown", "urn:srih:problem:unavailable"]).toContain(String(reply.body.type));
     expect(reply.body.id).toBeUndefined();
     expect(stored.length === 0 ? links.length === 0 : links.length === 2, "all or none").toBe(true);
+  }, 180_000);
+
+  it("sim_mck_05 in duplicate mode one create stores one interaction with each link once", async () => {
+    const user = creators()[0];
+    const token = await system.tokenFor(user);
+    const body = newInteractionBody(user);
+    system.records.setFault("duplicate");
+    try {
+      const reply = await interactionWrites.create(system, token, body);
+      expect(reply.status, reply.text).toBe(201);
+    } finally {
+      system.records.setFault("none");
+    }
+    const stored = system.records.readRows("srih_interactions").filter((row) => row.srih_subject === body.subject);
+    expect(stored).toHaveLength(1);
+    expect(storedLinksOf(system, String(stored[0].srih_interactionid))).toHaveLength(2);
+  }, 60_000);
+});
+
+// ----- T052: the five fault modes for every other F-016 door (TS-28, SC-012) -----
+
+/**
+ * A door ready to be called, with whatever it needs already made. For a write door, `stored` reads the record it
+ * changes and `made` is what that record holds once the change is made.
+ */
+interface Prepared {
+  call(): Promise<DoorReply>;
+  stored?(): unknown;
+  made?: Record<string, unknown>;
+}
+interface Door {
+  name: string;
+  prepare(on: StartedSystem): Promise<Prepared>;
+}
+
+const holderOfSoftDelete = () => seededUsers().find((user) => user.roles.includes("se_lead") && user.scopes.includes("network"))!.hubUserId;
+const networkCreator = () => creators().find((candidate) => seededUsers().find((user) => user.hubUserId === candidate)!.scopes.includes("network"))!;
+
+/** A new interaction by a creator: a draft, or confirmed, or confirmed and then soft deleted. */
+async function newRecord(on: StartedSystem, state: "draft" | "confirmed" | "removed"): Promise<{ id: string; owner: string }> {
+  const owner = networkCreator();
+  const ownerToken = await on.tokenFor(owner);
+  const made = await interactionWrites.create(on, ownerToken, newInteractionBody(owner));
+  expect(made.status, made.text).toBe(201);
+  const id = String(made.body.id);
+  if (state === "draft") return { id, owner };
+  expect((await interactionWrites.confirm(on, ownerToken, id, { version: String(made.body.version) })).status).toBe(200);
+  if (state === "confirmed") return { id, owner };
+  const removed = await interactionWrites.remove(on, await on.tokenFor(holderOfSoftDelete()), id, { removal: "soft-deleted" }, { version: storedVersionOf(on, id) });
+  expect(removed.status, removed.text).toBe(200);
+  return { id, owner };
+}
+
+const whatIsStored = (on: StartedSystem, id: string) => () => storedInteraction(on, id);
+
+/** A read as the reader of the fullest person timeline. */
+const read = (name: string, call: (on: StartedSystem, token: string) => Promise<DoorReply>): Door => ({
+  name,
+  async prepare(on) {
+    const token = await on.tokenFor(reader().user);
+    return { call: () => call(on, token) };
+  },
+});
+
+const READ_DOORS: Door[] = [
+  read("getTimelineFilterChoices", (on, token) => interactionDoors.getFilterChoices(on, token, { recordType: "person", recordId: reader().personId })),
+  read("getInteraction", (on, token) => interactionWrites.get(on, token, reader().entries[0].id)),
+  read("listInteractionTypes", (on, token) => callBackend(on, token, "GET", "/api/v1/interactions/types", {})),
+  read("listSourceDocuments", (on, token) => callBackend(on, token, "GET", "/api/v1/interactions/source-documents", {})),
+  {
+    name: "getInteractionSource",
+    async prepare(on) {
+      const { seededUser, interaction } = openedSourceCase("email");
+      const token = await on.tokenFor(seededUser);
+      return { call: () => callBackend(on, token, "GET", `/api/v1/interactions/${interaction}/source`, {}) };
+    },
+  },
+  {
+    name: "listRemovedInteractions",
+    async prepare(on) {
+      await newRecord(on, "removed");
+      const token = await on.tokenFor(holderOfSoftDelete());
+      return { call: () => interactionWrites.listRemoved(on, token, "removal=soft-deleted&pageSize=50") };
+    },
+  },
+];
+
+const WRITE_DOORS: Door[] = [
+  {
+    name: "updateInteraction",
+    async prepare(on) {
+      const { id, owner } = await newRecord(on, "draft");
+      const [token, version] = [await on.tokenFor(owner), storedVersionOf(on, id)];
+      return { call: () => interactionWrites.update(on, token, id, { subject: "Changed under a fault" }, { version }), stored: whatIsStored(on, id), made: { subject: "Changed under a fault" } };
+    },
+  },
+  {
+    name: "confirmInteraction",
+    async prepare(on) {
+      const { id, owner } = await newRecord(on, "draft");
+      const [token, version] = [await on.tokenFor(owner), storedVersionOf(on, id)];
+      return { call: () => interactionWrites.confirm(on, token, id, { version }), stored: whatIsStored(on, id), made: { status: "confirmed" } };
+    },
+  },
+  {
+    name: "removeInteraction",
+    async prepare(on) {
+      const { id } = await newRecord(on, "confirmed");
+      const [token, version] = [await on.tokenFor(holderOfSoftDelete()), storedVersionOf(on, id)];
+      return { call: () => interactionWrites.remove(on, token, id, { removal: "soft-deleted" }, { version }), stored: whatIsStored(on, id), made: { removal: "soft-deleted", state: "archived" } };
+    },
+  },
+  {
+    name: "restoreInteraction",
+    async prepare(on) {
+      const { id } = await newRecord(on, "removed");
+      const [token, version] = [await on.tokenFor(holderOfSoftDelete()), storedVersionOf(on, id)];
+      return { call: () => interactionWrites.restore(on, token, id, { version }), stored: whatIsStored(on, id), made: { state: "active" } };
+    },
+  },
+];
+
+/** Never succeeds, whatever the store does, so it has expectations of its own. */
+const HARD_DELETE: Door = {
+  name: "refuseHardDelete",
+  async prepare(on) {
+    const { id, owner } = await newRecord(on, "confirmed");
+    const token = await on.tokenFor(owner);
+    return { call: () => interactionWrites.hardDelete(on, token, id), stored: whatIsStored(on, id) };
+  },
+};
+
+const FAILING = [["throttled", 429, "throttled"], ["down", 503, "unavailable"], ["slow", 503, "unavailable"], ["bad_data", 503, "unavailable"]] as const;
+
+/** One call under a fault, on a system of its own so an open circuit breaker never stands in for the fault. */
+async function underFault(door: Door, fault: "throttled" | "down" | "slow" | "bad_data") {
+  const own = await startSystem({ write: () => undefined });
+  try {
+    const prepared = await door.prepare(own);
+    const before = prepared.stored?.();
+    own.records.setFault(fault);
+    const reply = await prepared.call();
+    own.records.setFault("none");
+    return { reply, before, after: prepared.stored?.() };
+  } finally {
+    await own.stop();
+  }
+}
+
+/** One call with the store repeating rows, on the shared system. */
+async function underDuplicate(door: Door) {
+  const prepared = await door.prepare(system);
+  const before = prepared.stored?.();
+  system.records.setFault("duplicate");
+  try {
+    const reply = await prepared.call();
+    return { prepared, reply, before, after: prepared.stored?.() };
+  } finally {
+    system.records.setFault("none");
+  }
+}
+
+describe.each([...READ_DOORS, ...WRITE_DOORS])("TS-28 $name under the store's fault modes", (door) => {
+  it.each(FAILING)("sim_mck_05 in %s mode answers %i %s, with nothing reported as made and nothing changed", async (fault, status, type) => {
+    const { reply, before, after } = await underFault(door, fault);
+    expect(reply.status, reply.text).toBe(status);
+    expect(reply.body.type).toBe(`urn:srih:problem:${type}`);
+    // The reply is a problem and nothing else: no page, list or id a screen could take for an answer.
+    expect(Object.keys(reply.body).filter((key) => !["type", "title", "status", "detail", "requestId"].includes(key))).toEqual([]);
+    expect(after).toEqual(before);
+  }, 180_000);
+});
+
+describe.each(READ_DOORS)("TS-28 $name with repeated rows", (door) => {
+  it("sim_mck_05 in duplicate mode answers what it answers with no fault", async () => {
+    const { prepared, reply } = await underDuplicate(door);
+    const normal = await prepared.call();
+    expect(normal.status, normal.text).toBe(200);
+    expect(reply.status, reply.text).toBe(200);
+    expect(reply.body).toEqual(normal.body);
+  }, 60_000);
+});
+
+describe.each(WRITE_DOORS)("TS-28 $name with repeated rows", (door) => {
+  it("sim_mck_05 in duplicate mode the change is made", async () => {
+    const { prepared, reply, before, after } = await underDuplicate(door);
+    expect(reply.status, reply.text).toBe(200);
+    expect(after).not.toEqual(before);
+    expect(after).toMatchObject(prepared.made!);
+  }, 60_000);
+});
+
+describe("TS-28 refuseHardDelete under the store's fault modes (BRU-10)", () => {
+  it.each([...FAILING.map(([fault]) => fault), "duplicate" as const])("sim_mck_05 in %s mode nothing is deleted and no success is given", async (fault) => {
+    const { reply, before, after } = fault === "duplicate" ? await underDuplicate(HARD_DELETE) : await underFault(HARD_DELETE, fault);
+    expect([403, 429, 503], reply.text).toContain(reply.status);
+    expect(after).toBeDefined();
+    expect(after).toEqual(before);
   }, 180_000);
 });
