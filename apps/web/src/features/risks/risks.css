@@ -28,8 +28,20 @@
 /* A person's name here is a control of its own, so it is as tall as one (compact included). */
 .risk-entry a { display: inline-flex; align-items: center; min-height: var(--density-control); }
 
-/* A row's icon, type word and title on one line, wrapping only when the title is long. */
-.risk-name { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+/* A row's icon and type word stay beside the title; a long title wraps in its own space. */
+.risk-name { display: inline-flex; gap: var(--space-sm); align-items: center; }
+.risk-title { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; min-width: 0; }
+
+/* The filters sit in a card, as on the stakeholder list. The shared toolbar keeps its own bottom margin, so the card
+   adds only the rest of its padding below. */
+.risk-toolbar {
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) - var(--space-sm));
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+/* The two long fields of the form, with the same space above each as between the other fields. */
+.risk-long-text { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
 .risk-heading { margin: var(--space-2) 0 var(--space-sm); font-size: var(--component-type-heading-size); }
 /* A count in the table twin that opens the table for its cell. */
 .risk-link-button { padding: 0; color: inherit; background: transparent; border: 0; font: inherit; text-decoration: underline; cursor: pointer; }

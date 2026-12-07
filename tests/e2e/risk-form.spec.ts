@@ -107,6 +107,16 @@ test("fr_024 text over the limit is named beside its field with what to do, and 
   await expect((await riskPage(page)).getByTestId("record-name")).toContainText("t".repeat(200));
 });
 
+test("fr_030 description and actions each have space above their label", async ({ page }) => {
+  await openAs(page, "lead", "/risks/new");
+  const boxOf = async (label: RegExp) => (await form(page).getByLabel(label).boundingBox())!;
+  const labelTop = async (words: string) => (await form(page).getByText(words, { exact: true }).boundingBox())!.y;
+  const title = await boxOf(/^Title/);
+  const description = await boxOf(/^Description/);
+  expect(await labelTop("Description") - (title.y + title.height)).toBeGreaterThanOrEqual(12);
+  expect(await labelTop("Actions") - (description.y + description.height)).toBeGreaterThanOrEqual(12);
+});
+
 test("fr_022 the category choice offers active categories only", async ({ page }) => {
   await openAs(page, "lead", "/risks/new");
   const options = form(page).getByLabel(/^Category/).locator("option");

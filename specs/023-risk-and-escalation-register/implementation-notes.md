@@ -212,7 +212,10 @@ Each threat's tests in `threat-model.md` are in the suites listed under "Checks"
 - Residency: no new component, service or region; `check_residency.py` passes (12 locations unrecorded, none added
   here). Graph scopes: `check_graph_scopes.py` passes; F-023 calls no Graph API. Infrastructure: no change. Direct calls
   from the browser: none (`tests/security`).
-- **Secret scan: not run.** `gitleaks` needs a permission this run does not have, so T089 stays unticked.
+- **Secret scan: not run.** `gitleaks` needs a permission this run does not have, so T089 stays unticked. Tried again
+  in the convergence round (8 Dec): refused. **The coordinator runs**
+  `gitleaks detect --source . --config .gitleaks.toml --no-banner`. The rest of T089 holds: `tests/security`
+  85 files, 527 tests passed (temporary pack 2.11.0); residency and Graph-scope checks pass at 2.13.0.
 
 ## Tasks left open
 
@@ -274,6 +277,35 @@ records exist.
 - **Why no fix**: the record is a person's data review in `governance/approvals/`. It is not the agent's to write, and
   getting round it would weaken the control. The driver's `npm test` will keep failing until it exists.
 
+### Convergence round, 8 Dec (T092 to T097, T089)
+
+**Temporary pack for the tests.** At 2.13.0 the system does not start (no GEN-018 review). For the system, browser and
+changed-file runs the pack was set to the base's **2.11.0** and regenerated. The two identity seeds then had exactly the
+hashes a person approved (GEN-017 `ab9720790a71`, GEN-009-R7 `ea9cad343665`). It was set back to 2.13.0 and regenerated.
+No review check or approval file was touched.
+
+- The workflow's snapshot commits at 08:31 and 08:46 hold the temporary 2.11.0 pack. The working tree is at 2.13.0.
+- `data/synthetic/directory/generation-log.json` now holds the GEN-018 and GEN-009-R8 entries again; the base merge had
+  taken the base's version of this file.
+
+| Check | Pack | Result (Observed) |
+|---|---|---|
+| `npm test -- --changed chore/sdd-factory-setup --maxWorkers=3` | 2.11.0 | 423 files passed, 13 failed (3,963 tests passed, 19 failed, 17 skipped, 4 todo) |
+| ...the 12 failed files that state the pack version, run again | 2.13.0 | 12 files, 225 tests passed |
+| ...`risk-offline` | 2.11.0 | Two cases failed. The new suites were not in its run list: added, and that case passes at 2.13.0. Its unit, contract, integration and security run holds the version tests above |
+| Risk browser specs and the smoke set | 2.11.0 | 166 passed, 47 skipped |
+| `tests/security` | 2.11.0 | 85 files, 527 tests passed |
+| Build, lint, type check; `validate`, `reconcile`; residency; Graph scopes | 2.13.0 | pass |
+| Gate G4 | - | G3 stale for the same four plan documents as before |
+| `gitleaks detect` | - | **not run** (refused) |
+
+Not run in this round: the full `npm test` (it runs once, in the round that writes the final G5 pack),
+`risk-offline` as a whole (it needs the system at 2.13.0) and the speed check. The traceability script ran as the
+after-implement hook: it **fails** for the same five carried IDs as before.
+
+The browser run empties `test-results/`. `contrast-report.json` was rebuilt with `npm run tokens:contrast` and
+`themed-performance.json` written back unchanged.
+
 ## Progress
 
 | Task | Time (AEDT, 8 Dec) | Test command and result |
@@ -314,6 +346,9 @@ records exist.
 | T094 | 08:27 (8 Dec) | `npm test -- tests/system/risk-answer-key-facts.test.ts`: 47 events (37 seeded, 10 made), 79 ratings and 60 refusals, 15 person pages listing the risk and 1 leaving it out; 3 passed. All 3 failed first against planted faults (wrong not-notified count, rating off by one, no linked risks) |
 | T095 | 08:29 (8 Dec) | `npm run test:e2e -- risk-form`: the new case failed first (a 201-character title answered "Enter a title."), then 11 passed. `type-check` and `lint` pass |
 | T097 | 08:31 (8 Dec) | `npm test -- tests/security/risk-ring-fence.test.ts`: the new role-filter case failed against a planted fault (role filter ignored), then 6 passed. The surface list already names this file |
+| T092 | 08:33 (8 Dec) | notes and G5 pack list the test-first gap; no test command |
+| T096 | 09:30 (8 Dec) | each screenshot is beside its target in the G5 pack; no test command |
+| T089 (open) | 09:30 (8 Dec) | `npm test -- tests/security`: 527 passed; `gitleaks` refused |
 
 ## Coordinator instruction for the next implement round (8 Dec 2026, 08:20, under DLG-001)
 

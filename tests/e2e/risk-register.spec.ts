@@ -150,6 +150,29 @@ test("fr_020 a cell with more risks than one page shows the first page and the r
   await expect(rows(page).first()).not.toHaveText(first!);
 });
 
+test("fr_030 the filters sit together in a card, as on the stakeholder list", async ({ page }) => {
+  await openRegister(page);
+  const card = register(page).locator(".risk-toolbar");
+  await expect(card.getByRole("searchbox", { name: "Search risk titles" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Filter by owner" })).toBeVisible();
+  const canvas = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await expect(card).not.toHaveCSS("background-color", canvas);
+  await expect(card).toHaveCSS("border-top-style", "solid");
+});
+
+test("fr_030 a sensitivity badge that wraps stays beside the row's icon, not under it", async ({ page }) => {
+  await openRegister(page);
+  // The badge is the only shared chip in a row's name cell; the type word has its own class.
+  const marked = rows(page).filter({ has: page.locator("th .chip") });
+  const count = await marked.count();
+  expect(count).toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const icon = (await marked.nth(index).locator(".icon-tile").boundingBox())!;
+    const badge = (await marked.nth(index).locator("th .chip").boundingBox())!;
+    expect(badge.x).toBeGreaterThan(icon.x + icon.width);
+  }
+});
+
 test("fr_020 a user sees only the risks of their own teams", async ({ page }) => {
   await openAs(page, "retailEngager", "/risks");
   await expect(rows(page).first()).toBeVisible();

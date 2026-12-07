@@ -39,8 +39,11 @@ function Row({ risk, rowProps }: { risk: RiskRow; rowProps: RowProps }) {
       <th scope="row">
         <span className="risk-name">
           <TypeMarker />
-          <InAppLink path={riskPathOf(risk.id)}>{risk.title}</InAppLink>
-          {risk.sensitivity !== "general" && <SensitivityBadge level={risk.sensitivity} />}
+          {/* Grouped, so a badge with no room beside the title drops under the title and not under the icon. */}
+          <span className="risk-title">
+            <InAppLink path={riskPathOf(risk.id)}>{risk.title}</InAppLink>
+            {risk.sensitivity !== "general" && <SensitivityBadge level={risk.sensitivity} />}
+          </span>
         </span>
       </th>
       <td><RatingChip rating={risk.rating} band={risk.band} /></td>
