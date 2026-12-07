@@ -46,7 +46,7 @@ describe("TS-07 the access probe reaches every registered record door of the sta
     // The printed line and the report carry no token.
     expect(line).not.toMatch(/eyJ|MOCK-TOKEN/);
     expect(readFileSync(path, "utf8")).not.toMatch(/eyJ|MOCK-TOKEN/);
-  }, 240_000);
+  }, 600_000);
 
   it("fr_005 without a plan, says recordDoors=not-tested and exits non-zero, never a plain pass", async () => {
     const { code, line } = await probe([]);

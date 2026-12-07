@@ -81,7 +81,9 @@ describe("TS-03 the access probe runs getTimeline (NFR-RF-01)", () => {
   it("nfr_rf_01 for each seeded user of the key, getTimeline refuses every hidden person, and the run exits 0", async () => {
     const certificatePath = (JSON.parse(readFileSync(await system.writeRecordDoorPlan(), "utf8")) as RecordDoorPlan).certificatePath;
     const lines: string[] = [];
-    const code = await runProbeCli(["--profile", "test-only-target", "--record-doors", await writePlan(certificatePath)], { write: (line) => lines.push(line) }, {
+    // F-019 (FR-034): the assistant door is part of a passing run too; without its plan the run is incomplete.
+    const argv = ["--profile", "test-only-target", "--record-doors", await writePlan(certificatePath), "--assistant-door", await system.writeAssistantDoorPlan()];
+    const code = await runProbeCli(argv, { write: (line) => lines.push(line) }, {
       environment: system.simulation.environment,
     });
     const line = lines.join("\n");
@@ -96,6 +98,7 @@ describe("TS-03 the access probe runs getTimeline (NFR-RF-01)", () => {
     }
     expect(report.attempts.filter((attempt) => attempt.door === "getTimeline" && attempt.result !== "refused")).toEqual([]);
     expect(report.result).toBe("pass");
-    expect(code).toBe(0);
+    // The probe's own lines say which of its checks failed; the exit code alone does not.
+    expect(code, line).toBe(0);
   }, 600_000);
 });
