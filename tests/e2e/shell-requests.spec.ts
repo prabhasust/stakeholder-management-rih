@@ -5,6 +5,7 @@
 import { expect, test } from "@playwright/test";
 import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
 import { singleRoleUser } from "../helpers/shell-users";
+import { waitForStakeholders } from "./register-support";
 import { identityOrigin, signInToShell, webOrigin } from "./support";
 
 const engager = singleRoleUser("engager");
@@ -27,6 +28,8 @@ test("every shell page, by navigation and by a full load, calls only the web ori
   for (const path of paths) {
     await page.goto(path);
     await expect(page.getByTestId("page-title"), path).toBeVisible();
+    // The list is loaded on demand and reads after the title shows; leave it only once it has, so its calls are seen.
+    if (path === "/stakeholders") await waitForStakeholders(page);
   }
   // Moving by the navigation, the user menu and the command palette.
   await page.getByTestId("nav-item-interactions").click();

@@ -14,6 +14,31 @@ session) unless marked **Inferred** or **not run**.
 | T005 | 08:24 | `npm test -- apps/web/src/shared packages/design-tokens tests/unit/records tests/unit/shell`: 791 passed. Both contrast reports, `npm run lint` and `npm run type-check` pass |
 | T006 | 08:26 | `npm test -- apps/web/src/shared/theme-components ViewToggle Icon.test ProductMark`: first run 5 files failed |
 | T007 | 08:29 | `npm test -- apps/web/src tests/unit scripts packages`: 3,639 passed; lint and type check pass |
+| T008, T009 | end of run | `npm run test:e2e` (`design-shell-theme.spec.ts` included) and the component tests pass; see "Checks at the stop" |
+| T017, T018 | end of run | `design-register-theme.spec.ts` and the register component tests pass |
+| T039, T040 | end of run | `StakeholderListPage.test.tsx` 16 passed (written first); `design-register-list.spec.ts` passes |
+| T019 | end of run | `npm run test:e2e:shots-families`: 10 passed, 30 images; defects and side-by-side written |
+
+## Checks at the stop (Observed, simulated mode)
+
+- `npm run build`, `npm run lint`, `npm run type-check`: pass.
+- `npm test -- apps/web/src tests/unit scripts packages`: 3,680 passed. Bundle budget: 2 passed (see below).
+- `npm run test:e2e`: 551 passed, 68 skipped, 1 failed (`shell-requests`); that spec was then fixed and passed on its
+  own. The whole suite was not run again after that one test edit. `shell-responsive` "collapsing is kept" timed out
+  waiting for the sign-in box in one earlier full run, then passed 3 times out of 3 and in the next full run.
+- `npm run test:e2e:second-brand`: 23 passed. Contrast reports: pass.
+- `npm test` (everything), run before the bundle fix: 6,712 passed, 19 failed in 13 files:
+  - 1 bundle budget: **was ours**, fixed since (first load was 175,403 bytes against 173,532).
+  - 2 count-door contract tests: expected until T013 (phase 1b).
+  - 13 in the `*-offline` suites and `root-quality-commands`: they start tools from a `node_modules` folder that this
+    worktree does not have, so **the offline-network proof was not run here**.
+  - 2 `mock-boundary` tests, plus `web-direct-call-boundary` failing to load: failing at the start of this run too.
+  - 1 `f009-on-demand`: compares two equal millisecond times; this feature does not touch it.
+- `npm run probe`: `result=incomplete` (document and Outlook doors pass; record and assistant doors `not-tested`).
+- `tests/security/foundation-scan.test.ts`: pass. Residency and Graph-scope checks: pass. G4 check: pass.
+- gitleaks: **not run** (the command needs an approval this session cannot give).
+- Playwright empties `test-results/`; the tracked files there were put back from `main`, and `contrast-report.json` was
+  regenerated.
 
 ## Decisions taken by default
 
@@ -84,6 +109,10 @@ No `expect` line about roles, allowed keys, 403 or 404 changed (TS-22, checked b
 - `tests/e2e/register-accessibility.spec.ts`: the one tab stop on a list row counts as an action; the view toggle is
   pressed with Enter.
 - `tests/e2e/shell-colour-signals.spec.ts`: page padding is four space units.
+- `tests/e2e/design-people-directory.spec.ts`: the two preview-card tests move the pointer away before hovering. Signing
+  in left it exactly where the first name now loads, so no "pointer arrived" event happened. Assertions unchanged.
+- `tests/e2e/shell-requests.spec.ts`: waits for the stakeholder list before leaving it. The list page is now loaded on
+  demand (`register-registrations.tsx`) to keep the first load inside F-010's budget. The allowed calls are unchanged.
 - `tests/e2e/shell-frame.spec.ts`, `shell-responsive.spec.ts`, `design-theme.spec.ts`: the version 2 frame and values.
 - `Header.test.tsx`, `shell-theme.test.tsx`, `Card.test.tsx`, `theme-tokens.test.ts`: the version 2 frame, account
   button name and token values.
