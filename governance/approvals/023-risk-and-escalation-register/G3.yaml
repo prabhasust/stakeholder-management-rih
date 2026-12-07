@@ -1,0 +1,32 @@
+gate: G3
+feature: 023-risk-and-escalation-register
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/023-risk-and-escalation-register/cost-model.md
+    sha256: "6bfa853b47a5a207b76ef1dbd5570624b5bfdf5a89a64ba61e1246fbc1cf71a2"
+  - path: specs/023-risk-and-escalation-register/data-model.md
+    sha256: "38f16d8853993d2cbd20d32acccc890761e9e9b930693297ce88d85e23e276af"
+  - path: specs/023-risk-and-escalation-register/plan.md
+    sha256: "ab5ed8cb51ea1772ca6a42240a884e1572f98fb7461b53bc799290ed11cb6538"
+  - path: specs/023-risk-and-escalation-register/quickstart.md
+    sha256: "209ca1ff01296e5f58e2c68c50a52c244788f0304f7cd089a7989f47987f8a99"
+  - path: specs/023-risk-and-escalation-register/research.md
+    sha256: "4465bbf4f74b61e1abb779a14ae53d65284360f3184e7f87fe7b1009346e59ff"
+  - path: specs/023-risk-and-escalation-register/threat-model.md
+    sha256: "a716eb8324b752f746d842cf2a529b65f3a05cfc39acf9f8937a5868aea8d924"
+  - path: specs/023-risk-and-escalation-register/contracts/escalation-event.md
+    sha256: "4159ae5aa983c51b9cf707bf26da8a07d568fa704e2111de3de0c30e0252bffb"
+  - path: specs/023-risk-and-escalation-register/contracts/risk-answer-key.schema.json
+    sha256: "32fe5b145956020cbcccefc76d2db629cf0162bde66ef8efbd616954470c0912"
+  - path: specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml
+    sha256: "e24640e6265a87a263b24bbef2394731eff7390ac2d1c66f7db96396d6928dae"
+  - path: specs/023-risk-and-escalation-register/contracts/risk-screens-ui.md
+    sha256: "076524ba876858c5c28ad31c4eaa50b949e0ba4fd2b119cd3d0b9114a5bb44ef"
+  - path: specs/023-risk-and-escalation-register/contracts/risk-settings.schema.json
+    sha256: "c1d760612ac5886bcb4803fce762ed458766667612772c44cbc56cd774e20e75"
+notes: "Plan gate approved by the coordinator agent under DLG-001, 7 Dec 2026, 21:45. The independent review found no blocking findings.\n\n- Accepted: the spec change (SCH-01 only: 18 existing risks, 36 seed rows, 59 in total). Approving this gate re-approves the spec as it stands.\n- The DEC-F023 defaults listed in the pack are confirmed. DEC-F023-01, DEC-F023-02 and the D14 interim default remain for the architect, the security lead and the compliance owner at G5.\n\nFix these four worth-fixing points while writing the tasks. They are plan text only; carry each fix as a task, or as a note in the plan if the tasks stage cannot edit the plan:\n- Constitution Check, P3 row: say CR-F023-01 to CR-F023-05.\n- Constitution Check, P17 row: architecture \u00a715.4 has six text sequences.\n- Integration decisions, risk-writes row: links and relations follow sequence S6.\n- WVR-PERF-01: the owner decided this on 7 Dec 2026 (recorded in the coordinator's decision log). The written waiver record is not yet in `governance/decisions/`; the owner will place it. Cite it as \"WVR-PERF-01 (owner decision 7 Dec 2026, record pending)\".\n\nTasks stage: compose the shared parts of F-051 (`design/design-system.md` \u00a78, \u00a79, \u00a712.1, \u00a713 and the \u00a710 Home card), as the plan says. Use quick speed checks only. The tasks gate will be held until F-051 merges; the coordinator then merges the base into this branch before approving."

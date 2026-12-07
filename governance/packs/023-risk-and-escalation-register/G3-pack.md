@@ -11,7 +11,7 @@ security lead and the compliance owner decide the items marked for them. Approvi
 | File | SHA-256 |
 |---|---|
 | `specs/023-risk-and-escalation-register/spec.md` (changed by SCH-01; G2 re-approval) | `48f3da5ac64c1ec3d795beca64939e97c0f781f9389f71fa8d361f36a2dca3d2` |
-| `…/plan.md` | `4e8ab1100283865f77c90ef5f71bfd7e4f8fab4d3d0354be95aa981720016d42` |
+| `…/plan.md` | `ab5ed8cb51ea1772ca6a42240a884e1572f98fb7461b53bc799290ed11cb6538` |
 | `…/research.md` | `4465bbf4f74b61e1abb779a14ae53d65284360f3184e7f87fe7b1009346e59ff` |
 | `…/data-model.md` | `38f16d8853993d2cbd20d32acccc890761e9e9b930693297ce88d85e23e276af` |
 | `…/quickstart.md` | `209ca1ff01296e5f58e2c68c50a52c244788f0304f7cd089a7989f47987f8a99` |

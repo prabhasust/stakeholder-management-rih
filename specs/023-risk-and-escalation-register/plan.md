@@ -364,7 +364,7 @@ and the event check depend on F-032 (OI-F023-05); a false history row is not pre
 | DEC-F023-14 | CR-F023-05 (F-014's `category` list leaves out risk categories) | product owner | **Open**, G3 |
 | OI-F023-01 | Dataverse calculated column `srih_rating` recalculated inside a `$batch` change set; if not, the backend writes the rating by a further CR | architect | Open, before G5 (sandbox, a person) |
 | OI-F023-02 | Security role giving create and read only on `srih_riskescalation` and `srih_escalationevent` | architect; security lead | Open, before the first sandbox run |
-| OI-F023-03 | D14 confirmation that the surfaces and the event hand-off meet FS-ACC-03 and FS-ACC-04 | compliance owner; security lead | **Open**: interim default as F-051's (plan feedback 1), flagged for the compliance owner; not recorded as confirmed |
+| OI-F023-03 | D14 confirmation that the surfaces and the event hand-off meet FS-ACC-03 and FS-ACC-04 | compliance owner; security lead | **Open**: interim default as F-051's (plan feedback 1), flagged for the compliance owner; not recorded as confirmed. Decided before G7 at the latest (**Proposal**) |
 | OI-F023-04 | Privacy: rating is not profiling (REG-004); escalation history as evidence (REG-007) | compliance owner | Open, before G5 |
 | OI-F023-05 | F-032's plan carries: read events, re-decide recipients at delivery, check each event against its risk (T-22), no mute, its own delivery state | product owner (F-032) | Open, at F-032 G3 |
 | OI-F023-06 | E09 check that agent-written pack content is logged in the writing audit and screened (spec governance flag). At G3 only the plan's provision can be checked (R-14, TS-33); the text does not exist yet | reviewer | Open: provision at G3, text at G5 |
