@@ -33,7 +33,8 @@ export function ModalCard({ labelledBy, testId, onClose, children }: ModalCardPr
   }, [onClose]);
 
   return (
-    <dialog ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={labelledBy} className="modal-card" data-testid={testId}
+    // tabIndex -1: a dialog that scrolls would otherwise become a Tab stop of its own.
+    <dialog ref={dialogRef} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby={labelledBy} className="modal-card" data-testid={testId}
       // The browser's own closing is held back: the dialog leaves the page when its owner stops rendering it.
       onCancel={(event) => event.preventDefault()}>
       {children}

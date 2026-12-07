@@ -3328,21 +3328,21 @@ migration.
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 14. F-051 theme across every screen, shell and My work Home (proposal, plan stage, revised after plan feedback 1)
+## 14. F-051 theme across every screen, shell and My work Home (built; awaiting G5)
 
 **Source**: `specs/051-design-system-families-for/plan.md`, ADR-F051-01 to ADR-F051-03, CR-F051-01 to CR-F051-04, `design/target.html`.
-**Status**: Proposed for G3. This section supersedes the line in §13.2 that says the work-record and social-feed families, the quick view and the pinned order "moved to F-051". After plan feedback 1 (7 Dec 2026) F-051 is the theme feature: the families moved on to F-021, F-022, F-023, F-035 and the feature the product owner names for record search (`specs/051-design-system-families-for/review/moved-out.md`).
+**Status**: As built, awaiting G5. The look is theme version 2 (`design/design-system.md`, spec Amendment B). This section supersedes the line in §13.2 that says the work-record and social-feed families, the quick view and the pinned order "moved to F-051". After plan feedback 1 (7 Dec 2026) F-051 is the theme feature: the families moved on to F-021, F-022, F-023, F-035 and the feature the product owner names for record search (`specs/051-design-system-families-for/review/moved-out.md`).
 
 ### 14.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
         |                                         (new: ONE read-only door, counts by organisation type, F-014 contract, CR-F051-04)
-        | shell: full-height brand sidebar (mark, app name, icons, groups), white header with accent line,
+        | shell: full-height brand sidebar (mark, app name, icons, groups), quiet header with breadcrumb,
         |        search box -> the existing Ctrl-K palette, initials avatar menu, registered controls (Ask: F-028; capture count: F-018)
-        | every screen: Page of Cards (badge titles, kind strips) on a grey canvas
-        | Home "My work": greeting, tiles (registered pages), cards (registered Home cards -> each feature's own door),
-        |        two donut charts (count door)
+        | every screen: Page of Cards on a warm off-white canvas
+        | Home: greeting, stat strip, tiles (registered pages), cards (registered Home cards -> each feature's own door),
+        |        two bar charts by organisation type (count door)
 ```
 
 New for F-051: front-end theme tokens and components, two front-end registries, and one read-only count door. No new external system, service identity or direct call.
@@ -3353,7 +3353,8 @@ New for F-051: front-end theme tokens and components, two front-end registries, 
 packages/design-tokens: token contract 2.1.0 (CR-F051-01): case tokens = none; type roles; brand accent, canvas, kind, strip, sidebar,
                         header, card, badge tokens, each with dark and contrast values
 Web app
-  shared/theme-components/            Page, Card, SectionTitle, DonutChart (compose F-050 primitives)
+  shared/theme-components/            Page, Card, SectionTitle, KpiStrip, CountBars, Toolbar, DetailPanel, ModalCard, form parts
+  shared/components/useModalDialog.ts one way to open a native modal dialog, for the shell and the register
   shared/records/ViewToggle.tsx       existing table and cards toggle, restyled
   shared/components/icon-paths.ts     22 outline icons as inline paths (extends Icon.tsx; no package)
   shared/shell/header-controls.ts     registerHeaderControl({place: ask | capture-inbox}) - drawn only when registered
@@ -3370,7 +3371,7 @@ Backend-for-frontend: one new read (GET /api/v1/register/summary/by-organisation
 
 1. Theme: tokens (build time) → CSS custom properties applied by `apply-tokens.ts` → every component reads them. The second-brand profile overrides semantic colours only.
 2. Search: the header search box (or Ctrl+K) opens F-010's palette exactly as before.
-3. Home: the page draws the greeting (Canberra time, first name), tiles (allowed keys ∩ registered pages) and five cards. For each registered Home card, `load()` → that feature's own door as the user → items with the reply's trust facts (at most 5). With no registration the empty words are shown. The donut charts read the count door once per visit.
+3. Home: the shell draws the greeting (Canberra time, first name); the page draws tiles (allowed keys ∩ registered pages) and, in a chunk of their own, the cards. For each registered Home card, `load()` → that feature's own door as the user → items with the reply's trust facts (at most 5). With no registration the empty words are shown. The stat strip and the two bar charts share one read of the count door per visit.
 4. Header controls: a feature module registers Ask or the capture count at start → the header draws the place. Otherwise the place is absent.
 
 ### 14.4 Text sequences (each with its failure path)
@@ -3395,7 +3396,7 @@ No display name -> title without a name ("Good morning")
 No tile allowed -> no tile and no empty box
 ```
 
-**S2 — Count read for the two donut charts**
+**S2 — Count read for the stat strip and the two bar charts**
 
 ```text
 Web app -> Backend: GET /api/v1/register/summary/by-organisation-type (no parameters)
@@ -3403,7 +3404,7 @@ Backend -> F-006: decide that the user may open the register (else 403)
 Backend -> CON-08 (as the user): walk the list read in pages of 100, up to the cap; log as the list does
 Backend: count visible, non-archived people by their organisation's type, and organisations by their type
 Backend --> Web app: 200 { stakeholders: { total, groups[<=50] }, organisations: { total, groups[<=50] } }
-Web app: two donuts, legends in words with percentages, totals, hidden tables; more than 8 groups -> "Other types"
+Web app: two bar charts, each row in words with count and percentage, and the total; more than 8 groups -> "Other types"
 
 Failure paths:
 Session expired -> 401 -> F-010 sign-in flow
@@ -3419,7 +3420,7 @@ User may open no record -> 200 with totals 0 -> empty sentence "There are no rec
 ```text
 App start: feature modules run their registrations (none in this build; F-028 Ask and F-018 capture count later)
 Web app: Header draws: search box (icon button under 768 px) | [ask if registered] | [capture-inbox if registered] | + | avatar menu
-Brand setting = second brand -> appName, mark letter, sidebar, accent line and badges change (profile overrides), no code change
+Brand setting = second brand -> appName, mark letter, sidebar, buttons and tiles change (profile overrides), no code change
 
 Failure paths:
 Nothing registered -> places absent (not disabled); no notifications control at all
@@ -3431,7 +3432,7 @@ Web settings missing appName -> F-010 loader refuses the profile at start (uncha
 
 ```text
 User: opens an address -> the shell decides the route as before (F-010)
-Web app: draws the sidebar (current item band and bar), the white header with the accent line, then the Page title and Cards
+Web app: draws the sidebar (current item pill and bar), the header with its breadcrumb, then the Page title and Cards
 Web app: the screen's own reads run as before, through the same doors
 
 Failure paths:

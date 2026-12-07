@@ -1,16 +1,8 @@
-/* The register's own screens: the confirmation panels, pickers, forms and the lines on a record page (F-050 FR-042, FR-043).
+/* The register's own screens: the choices in its dialogs, form layout and the lines on a record page (F-050 FR-042, FR-043).
    Plain CSS on component tokens, so a second brand changes it with no edit here. The shared blocks have their own sheets
-   (shared/records/records.css, shared/components/primitives.css); this one holds only what the register draws itself. */
+   (shared/records/records.css, shared/components/primitives.css, shared/theme-components); this one holds only what the
+   register draws itself. */
 
-/* A panel that asks the user to confirm or choose: archive, confirm, move, owner picker, duplicate warning. */
-.register-panel {
-  display: flex; flex-direction: column; gap: var(--space-1);
-  max-width: 100%;
-  padding: var(--space-2);
-  background: var(--component-card-background);
-  border: 1px solid var(--component-card-border);
-  border-radius: var(--component-card-radius);
-}
 .register-panel-title, .register-line { margin: 0; }
 .register-buttons { display: flex; gap: var(--space-1); flex-wrap: wrap; }
 
@@ -20,14 +12,10 @@
 .register-option-selected { font-weight: bold; }
 .register-option-unavailable { cursor: not-allowed; }
 
-/* Create forms and their fields. */
-.register-form { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0; }
-.register-form-buttons { display: flex; gap: var(--space-1); }
-.register-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.register-field-label, .register-strong { font-weight: bold; }
-.register-field-error { margin: 0; color: var(--color-status-risk); }
-.register-field-hint { margin: 0; color: var(--component-text-muted); }
-.register-field-grid { display: grid; gap: var(--space-1) var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Create forms: their layout. The fields themselves are the shared form parts. */
+.register-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.register-strong { font-weight: bold; }
+.register-field-grid { display: grid; gap: var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .register-field-grid.is-narrow { grid-template-columns: 1fr; }
 
 /* The lines of a record page. */
@@ -153,8 +141,6 @@
 .record-page-line dd { margin: 0; }
 .record-page-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; }
 .record-page-actions:empty { display: none; }
-/* An open Archive or Confirm step stays a readable width beside the name. */
-.record-page-actions .register-panel { max-width: calc(var(--space-unit) * 48); }
 .record-page-roles { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-sm); }
 .record-page-roles p { margin: 0; }
 
