@@ -584,5 +584,45 @@ All Observed unless marked, simulated mode, 7 Dec.
 - T043, 16:00, `npm test --` on `interaction-type-list`, the interaction contract, door inventory, ring-fencing surfaces, request-id, doors-reached and `tests/unit/interaction*` files: passed (unit 107 of 107). `npm run test:e2e -- tests/e2e/interaction`: 15 of 15. Lint and type check passed. Failed first: the 3 door tests and 3 form tests.
 - T044, 16:05, 25 files around the form and the reference values: 211 of 214 passed (the 3 others: the T047 case and the two 7-against-8 budget cases). Lint and type check passed. Failed first: 3 form tests, the `side` read test and both `interaction-form-reads` cases.
 - T045, 16:08, `npm test --` on `interaction-confirm*`, `-create`, `-links`, `-idempotency`, `-change-history`, `-roles`, `-faults`, `-types-topics`, `-source`, `-store-calls`: 127 of 129 passed (the 2 others are the 7-against-8 cases). Lint and type check passed. Failed first: 5 of the 6 new cases. NOT ticked, see "T045: what is left".
-- T046, 16:20, `npm test --` on `interaction-timeline-paging`, `timeline*`, the interaction timeline, filter and security files: 157 of 160 passed (the 3 others: the two 7-against-8 cases and the key-order case). Lint and type check passed. Failed first: 10 of the new cases (7 paging, 2 merge, 1 screen).
-- T047, 16:30, `npm test -- tests/unit/interaction tests/system/interaction-form-reads` with the record, drafts, follow-up, contract and security files: 25 files, 204 of 204 passed. Lint and type check passed. Failed first: 4 form cases, 1 page case and the `peopleWithoutRole` read case.
+- T046, 16:12, `npm test --` on `interaction-timeline-paging`, `timeline*`, the interaction timeline, filter and security files: 157 of 160 passed (the 3 others: the two 7-against-8 cases and the key-order case). Lint and type check passed. Failed first: 10 of the new cases (7 paging, 2 merge, 1 screen).
+- T047, 16:14, `npm test -- tests/unit/interaction tests/system/interaction-form-reads` with the record, drafts, follow-up, contract and security files: 25 files, 204 of 204 passed. Lint and type check passed. Failed first: 4 form cases, 1 page case and the `peopleWithoutRole` read case.
+- G4 Q1 (not a task), 16:15: `getInteraction` store calls raised from 7 to 8 (coordinator decision, 7 Dec 2026, under DLG-001). `interaction-store-calls` and `interaction-timeline`: 19 of 19 passed. The person-timeline figure of 8 is unchanged.
+
+### T045: what is left (needs a person)
+
+- Met and tested: the rule is checked again on a change of type alone; archived people count and can stay; a person the editor may not open, on a link the editor may read, counts, is kept through a new list, moves with the date and is named in no reply.
+- **Not met:** a link the editor may not read at all. The store gives such a link a stricter level or scope than the editor holds (RS-03), so as the signed-in user the hub cannot count it or move its date. It is left untouched. For the rule this fails closed: a change can be refused (400 `people`) though the hidden person would have met it; it can never break the rule. Its `linkDate` falls behind the new date of the interaction.
+- Closing this needs either a service identity for these two steps or a rule in the record store (move link dates and check the confirm rule inside the change set). Neither is approved. T045 stays unticked.
+- A saved change can let an editor infer that someone they cannot see is on the interaction (the rule is met with nobody visible on one side). This follows from the task text, "judge over all stored links".
+
+### T043 to T047: decisions taken by default
+
+- ASSUMPTION (T043, T044): the shapes in CR-F016-07: one read door, `listInteractionTypes`, whose `setting` part is only for who may edit the setting; optional `side`, `personType`, `peopleWithoutRole`.
+- ASSUMPTION (T045): the side of a link is read from its role (a client-side role is held only by our staff, FR-015), so no hidden person has to be read.
+- ASSUMPTION (T045): a new list of people never removes a person the editor may not open.
+- ASSUMPTION (T046): the page limit (3 filtered, 5 otherwise) waits while every row read shares one instant, because the next page would otherwise read the same rows again. Such a page can make more store calls.
+- ASSUMPTION (T046): a page with no match and more to read says "Nothing found so far. Choose Show more to keep looking." (proposal wording; "No interactions yet." would be untrue).
+- ASSUMPTION (T047): the form saves no change while a row has no role, a subject-only change to a draft included. Proposal wording: "Every person needs a role. Choose a role or remove: (names)." and "No role yet" on the page.
+- T053 is not built. CR-F016-07 plans it with no contract change.
+
+### T043 to T047: tests changed and why
+
+- `interaction-bff-contract` and `interaction-doors-reached`: 12 operations became 13 (CR-F016-07).
+- Form, topics, request-id and surfaces tests gained the new door and fields in their stubs and lists. No assertion was removed or loosened.
+- `interaction-store-calls`: budget 7 became 8 (G4 Q1).
+- `interaction-timeline` "the order is the key's order exactly": the cause was the test. The answer key lists interaction `...101` twice for person `...3038` (two links), and this case compared with the raw list; the product shows it once (FR-002, FR-008). It now takes each id once, in the order of the key, as `expectedOrder` does. It only asserts at times of day when the clock splits upcoming and history as the key does, which is why some runs passed.
+
+### T043 to T047: plan documents updated (for re-approval at the code gate)
+
+- `contracts/interaction-bff.openapi.yaml` (T043, T044, T047; CR-F016-07).
+- `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml` (T044).
+- `plan.md` (NFR-PERF-10 row; it held no `getInteraction` figure, so the figure of 8 was added there) and `nfr-verification-plan.md` (7 to 8).
+- New: `architecture/ADR-F016-07-additive-reads-for-the-interaction-form.md` and `architecture/CR-F016-07-additive-reads-for-the-interaction-form.md`.
+
+### T043 to T047: how to read this change
+
+1. `services/bff/src/api/interaction-type-doors.ts` and `apps/web/src/features/interactions/useTypeChoices.tsx`: the types the form offers.
+2. `PeopleGrid.tsx` (`choicesFor`): roles by side.
+3. `services/bff/src/api/interaction-write-doors.ts` (`changedLinkWrites`) with `interaction-references.ts` (`confirmRuleProblem`): the confirm rule after a change.
+4. `services/bff/src/interactions/interaction-entry-kind.ts` (`readChunk`, `readGroup`) with `timeline/timeline-merge.ts`: `readUpTo`, the place a page stopped.
+5. `InteractionForm.tsx` (`valuesOf`, `onSave`) and `interaction-view.ts` (`peopleWithoutRole`).
