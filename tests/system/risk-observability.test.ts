@@ -58,9 +58,12 @@ describe("T029 one request id through reply, store calls and logs (FR-021)", () 
     const lead = await system.tokenFor(users().lead);
     const version = await versionOfRisk(system, lead, risk.id);
     const reader = await system.tokenFor(users().execFull);
-    const { reply, lines } = await capturing(() => riskDoors.change(system, reader, "PATCH", `/${risk.id}`, { actions: "x" }, { version }));
+    const reply = await riskDoors.change(system, reader, "PATCH", `/${risk.id}`, { actions: "x" }, { version });
     expect(reply.status, reply.text).toBe(403);
-    expect(lines.filter((line) => line.includes(reply.requestId) && /refus|denied|not_allowed/i.test(line)).length).toBeGreaterThan(0);
+    // F-006 writes a refusal to the access log, not to the process output.
+    const logged = system.records.accessLogRows().filter((row) => JSON.stringify(row).includes(reply.requestId));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({ srih_outcome: "refused" });
   });
 
   it("fr_024 no log line holds a risk's title, description, actions or clearing note", async () => {

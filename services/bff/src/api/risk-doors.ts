@@ -3,7 +3,7 @@
 // is the same 404 as one that does not exist.
 import { matchingRisks, matrixCellsOf } from "../risks/risk-lists";
 import { riskViewOf, RISK_FIELDS } from "../risks/risk-page";
-import { matrixSettingOf, riskCategoriesOf, rolesOf } from "../risks/risk-reference";
+import { matrixInUse, matrixSettingOf, riskCategoriesOf, rolesOf } from "../risks/risk-reference";
 import {
   checkedQuery, notFound, ok, problemOfRead, readerOf, refused, unavailable, UUID,
   type RiskDoorCall, type RiskDoorOutcome, type RiskDoorServices, type RiskOperation, type RiskRoute,
@@ -84,11 +84,10 @@ export async function listRisksDoor(services: RiskDoorServices, call: RiskDoorCa
   if ("refusal" in asked) return asked.refusal;
   const reader = readerOf(services, call);
   if (!reader || !services.cursorKey) return unavailable;
-  const setting = await matrixSettingOf(reader);
-  if (!setting.ok) return problemOfRead(reader, setting.failure, "many");
-  const matched = await matchingRisks(reader, asked.filters, setting.value.matrix);
+  const matrix = await matrixInUse(reader);
+  const matched = await matchingRisks(reader, asked.filters, matrix);
   if (!matched.ok) return problemOfRead(reader, matched.failure, "many");
-  const request = { cursorKey: services.cursorKey, values, bound: { door: "risks", ...asked.filters }, matrix: setting.value.matrix };
+  const request = { cursorKey: services.cursorKey, values, bound: { door: "risks", ...asked.filters }, matrix };
   return riskPageReply(reader, request, matched.value);
 }
 
@@ -100,12 +99,11 @@ export async function getRiskMatrixDoor(services: RiskDoorServices, call: RiskDo
   if ("refusal" in asked) return asked.refusal;
   const reader = readerOf(services, call);
   if (!reader) return unavailable;
-  const setting = await matrixSettingOf(reader);
-  if (!setting.ok) return problemOfRead(reader, setting.failure, "many");
-  const matched = await matchingRisks(reader, asked.filters, setting.value.matrix);
+  const matrix = await matrixInUse(reader);
+  const matched = await matchingRisks(reader, asked.filters, matrix);
   if (!matched.ok) return problemOfRead(reader, matched.failure, "many");
   const { rows, complete } = matched.value;
-  return ok({ cells: matrixCellsOf(rows, setting.value.matrix), total: rows.length, complete });
+  return ok({ cells: matrixCellsOf(rows, matrix), total: rows.length, complete });
 }
 
 /** GET /api/v1/risks/settings: the matrix, categories, roles and levels the screens need. */

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { EscalationResult, RiskRecordView } from "../../apps/web/src/features/risks/risk-client";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { laidRisk, riskContractErrors, riskDoors, riskLayout } from "../support/risk-doors";
+import { laidRisk, riskContractErrors, riskDoors, riskKey, riskLayout } from "../support/risk-doors";
 import { pageOf, storedState, users, versionOfRisk } from "../support/risk-writes";
 
 let system: StartedSystem;
@@ -89,14 +89,19 @@ describe("T060 who may escalate and clear (FR-010, FR-011)", () => {
 });
 
 describe("T060 hidden words stay hidden (FR-019)", () => {
-  it("fr_019 with the description hidden from the owner, the replies carry no clearing note", async () => {
+  async function changeAccessSetting(key: string, valueOf: (current: string[]) => string[]) {
     const admin = await tokenOf("admin");
     const view = (await callBackend(system, admin, "GET", "/api/v1/access/settings")).body as { settings: Record<string, string[]>; versions: Record<string, string> };
-    const changed = await callBackend(system, admin, "PUT", "/api/v1/access/settings/access.hiddenFields", {
-      body: { value: [...view.settings["access.hiddenFields"], "risk.description"] },
-      headers: { "if-match": view.versions["access.hiddenFields"], "idempotency-key": randomUUID() },
+    const changed = await callBackend(system, admin, "PUT", `/api/v1/access/settings/${key}`, {
+      body: { value: valueOf(view.settings[key]) }, headers: { "if-match": view.versions[key], "idempotency-key": randomUUID() },
     });
     expect(changed.status, changed.text).toBe(200);
+  }
+
+  it("fr_019 with the description hidden from the owner, the replies carry no clearing note", async () => {
+    // The seeded column profile covers every role that may change a risk, so the owner's role is taken out of it.
+    await changeAccessSetting("access.columnProfileRoles", (roles) => roles.filter((role) => role !== "engager"));
+    await changeAccessSetting("access.hiddenFields", (fields) => [...fields, "risk.description"]);
     // RSK-TWICE already has clearing notes in its history.
     const risk = laidRisk("RSK-TWICE");
     const escalated = resultOf(await escalate("engagerOwner", risk.id, "elt"));
@@ -110,6 +115,14 @@ describe("T060 hidden words stay hidden (FR-019)", () => {
 });
 
 describe("T060 the escalation event (FR-013, FR-014)", () => {
+  async function setContacts(level: "elt" | "board", contacts: string[]) {
+    const admin = await tokenOf("admin");
+    const path = `/settings/escalation-contacts/${level}`;
+    const list = (await callBackend(system, admin, "GET", `/api/v1/risks${path}`)).body as { version: string };
+    const put = await riskDoors.change(system, admin, "PUT", path, { contacts }, { version: list.version });
+    expect(put.status, put.text).toBe(200);
+  }
+
   it("fr_013 one event is stored with exactly the eight fields, naming only contacts who may open the risk", async () => {
     const risk = laidRisk("RSK-READY");
     const expected = riskLayout().contacts.elt;
@@ -132,8 +145,7 @@ describe("T060 the escalation event (FR-013, FR-014)", () => {
 
   it("fr_013 the recipients and the count left out are the key's", async () => {
     const risk = laidRisk("RSK-READY");
-    const { riskKey } = await import("../support/risk-doors");
-    const expected = riskKey().entries.find((entry) => entry.caseId === "RSK-READY" && entry.events.length > 0)!.events[0];
+    const expected = riskKey().entries.flatMap((entry) => entry.events).find((event) => event.riskId === risk.id && event.level === "elt")!;
     const result = resultOf(await escalate("engagerOwner", risk.id, "elt"));
     const event = eventsOf(risk.id).at(-1)!;
     expect(JSON.parse(String(event.srih_recipients))).toEqual(expected.recipients);
@@ -142,13 +154,12 @@ describe("T060 the escalation event (FR-013, FR-014)", () => {
 
   it("fr_014 with no contact set the reply says so, and a changed list applies to the next escalation", async () => {
     const risk = laidRisk("RSK-READY");
-    const first = resultOf(await escalate("lead", risk.id, riskLayout().plan.emptyContactListLevel));
+    const level = riskLayout().plan.emptyContactListLevel;
+    await setContacts(level, []);
+    const first = resultOf(await escalate("lead", risk.id, level));
     expect([first.noContactsSet, first.notified, first.notNotifiedCount]).toEqual([true, 0, 0]);
 
-    const admin = await tokenOf("admin");
-    const list = (await callBackend(system, admin, "GET", "/api/v1/risks/settings/escalation-contacts/elt")).body as { version: string };
-    const put = await riskDoors.change(system, admin, "PUT", "/settings/escalation-contacts/elt", { contacts: [users().lead] }, { version: list.version });
-    expect(put.status, put.text).toBe(200);
+    await setContacts("elt", [users().lead]);
     const second = resultOf(await escalate("lead", risk.id, "elt"));
     expect([second.noContactsSet, second.notified, second.notNotifiedCount]).toEqual([false, 1, 0]);
     expect(JSON.parse(String(eventsOf(risk.id).at(-1)!.srih_recipients))).toEqual([users().lead]);

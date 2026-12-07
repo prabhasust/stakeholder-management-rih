@@ -18,13 +18,13 @@ import {
 } from "./risk-door-call";
 
 const NO_ROW_YET = "new";
-const contactsKeyOf = (level: string) => `risks.escalationContacts.${level}`;
+export const contactsKeyOf = (level: string) => `risks.escalationContacts.${level}`;
 const isLevel = (level: string | undefined): level is "elt" | "board" => level === "elt" || level === "board";
 
-/** The contact ids a stored row holds. A row that cannot be read names no one. */
-export function contactIdsOf(row: StoredRecord | undefined): string[] {
+/** The contact ids a stored setting value holds. A value that cannot be read, or is not there, names no one. */
+export function contactIdsOf(stored: unknown): string[] {
   try {
-    const value = JSON.parse(String(row?.value ?? "")) as { contacts?: unknown };
+    const value = JSON.parse(String(stored ?? "")) as { contacts?: unknown };
     return Array.isArray(value.contacts) ? value.contacts.filter((id): id is string => typeof id === "string") : [];
   } catch {
     return [];
@@ -97,7 +97,7 @@ export async function changeRiskMatrixDoor(services: RiskDoorServices, call: Ris
  * records that carry names are read only for a user who may also view them; otherwise each contact is "Hub user".
  */
 async function contactsView(reader: RegisterReader, level: string, row: StoredRecord | undefined): Promise<RiskDoorOutcome> {
-  const ids = contactIdsOf(row);
+  const ids = contactIdsOf(row?.value);
   let userRef = (id: string) => ({ id, displayName: UNNAMED_HUB_USER });
   if (roleStep(await reader.user(), "view", "business") === undefined) {
     const names = await hubUserNamesOf(reader, ids);

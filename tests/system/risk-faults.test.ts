@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { riskDoors } from "../support/risk-doors";
+import { riskDoors, riskLayout } from "../support/risk-doors";
 import { READ_CASES, storedState, users, WRITE_CASES, type ReadCase, type WriteCase } from "../support/risk-writes";
 
 type Outage = "throttled" | "down" | "slow";
@@ -21,7 +21,9 @@ function expectProblem(reply: DoorReply, status: number, type: string, label: st
   expect(reply.status, `${label}: ${reply.text}`).toBe(status);
   expect(reply.body.type, label).toBe(`urn:srih:problem:${type}`);
   expect(reply.body.requestId, label).toBe(reply.requestId);
-  for (const part of ["id", "rows", "cells", "contacts", "matrix", "risk", "title"]) expect(reply.body[part], `${label} ${part}`).toBeUndefined();
+  // `title` is the problem's own heading (RFC 9457), so risk titles are looked for in the whole text instead.
+  for (const part of ["id", "rows", "cells", "contacts", "matrix", "risk"]) expect(reply.body[part], `${label} ${part}`).toBeUndefined();
+  for (const risk of riskLayout().risks) expect(reply.text, label).not.toContain(risk.title);
 }
 
 function expectRetryAfter(reply: DoorReply): void {

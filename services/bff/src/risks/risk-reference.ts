@@ -35,6 +35,14 @@ export async function rolesOf(reader: RegisterReader): Promise<ReadResult<RoleRe
   return { ok: true, value: values.sort(byName) };
 }
 
+/**
+ * The matrix alone, for the lists, which need no version. It is taken from the settings the request has already read
+ * for its access decision, so a list costs no further store call.
+ */
+export async function matrixInUse(reader: RegisterReader): Promise<RiskMatrix | null> {
+  return parseStoredMatrix(await reader.settingText(MATRIX_SETTING_KEY));
+}
+
 export async function matrixSettingOf(reader: RegisterReader): Promise<ReadResult<MatrixSetting>> {
   const read = await reader.listAll("setting", { where: { key: MATRIX_SETTING_KEY }, fields: ["key", "value"] });
   if (!read.ok) return read;

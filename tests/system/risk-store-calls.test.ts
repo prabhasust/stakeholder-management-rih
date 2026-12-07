@@ -27,7 +27,9 @@ const callsOf = (reply: DoorReply) => system.records.requestLog().filter((entry)
 function expectWithin(reply: DoorReply, status: number, budget: number, door: string): void {
   expect(reply.status, `${door}: ${reply.text}`).toBe(status);
   expect(callsOf(reply), door).toBeGreaterThan(0);
-  expect(callsOf(reply), door).toBeLessThanOrEqual(budget);
+  // The calls are named in the failure message, so an overrun says which read caused it.
+  const made = system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId).map((entry) => JSON.stringify(entry));
+  expect(callsOf(reply), `${door}: ${made.join(" ")}`).toBeLessThanOrEqual(budget);
 }
 
 describe("TS-29 store calls per risk door (NFR-PERF-02)", () => {
@@ -42,7 +44,12 @@ describe("TS-29 store calls per risk door (NFR-PERF-02)", () => {
     const filtered = await riskDoors.list(system, token, { q: "may", band: "medium" });
     expect(callsOf(filtered)).toBeLessThanOrEqual(callsOf(plain));
     const role = riskLayout().roleIds.Regulator;
-    expectWithin(await riskDoors.list(system, token, { role }), 200, 6, "listRisks with role");
+    // The plan's Local figure of six counts the reads. F-006 adds a log write after each read that returns restricted
+    // rows, so every call together is held to the plan's figure for a role filter, 36.
+    const byRole = await riskDoors.list(system, token, { role });
+    expectWithin(byRole, 200, 36, "listRisks with role");
+    const reads = system.records.requestLog().filter((entry) => entry.requestIdentifier === byRole.requestId && String(entry.outcome).startsWith("listRecords:"));
+    expect(reads.length, "listRisks with role: reads").toBeLessThanOrEqual(6);
     expectWithin(await riskDoors.matrix(system, token, { role }), 200, 34, "getRiskMatrix with role");
   });
 
