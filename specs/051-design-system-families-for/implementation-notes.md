@@ -457,3 +457,61 @@ Re-run `npm test` and `npm run test:e2e` once the two records are written.
 
 The Ask pane: `features/ask/ask-pane.css` (layout by width, then the look), then the class names added in
 `features/ask/components/`. Nothing about what it does or says changed.
+
+## PR feedback 3 round (8 Dec 2026)
+
+Simulated mode, synthetic data. **Observed** unless marked.
+
+**Full suite and browser suite at 2.11.0 run after the owner's records; evidence so far is at 2.10.0.**
+
+### What changed (three style sheets)
+
+| Feedback | Change | Check, seen to fail first |
+|---|---|---|
+| Page name cut at 1280 px | `shared/shell/shell.css`: from 1200 px the search box gives up width before the breadcrumb. The breadcrumb may take 36% of the bar | `design-shell-theme.spec.ts`: rendered width of 4 page names |
+| Chip pair on one line at 1280 px | `features/register/register.css`: chips wrap only below 1280 px; closer cells below 1440 px; the chip's doubled margin removed in the table | `design-polish.spec.ts`, back at 1280 px, and it now also asks that no column is out of view |
+| Home with the Ask pane | `features/shell/components/pages/home.css`: one column while the pane is open below 1600 px | `design-home.spec.ts` at 1280, 1440 and 1680 px |
+
+`spec.md` FR-061 and FR-064 are worded as built. The pictures in `evidence/after/` are retaken.
+
+### Cases that do not fit at 1280 px
+
+- **Three marks on one row** (for example "Current", "Sensitive" and "Unverified") wrap below 1440 px. Cause: the six
+  columns of the stakeholder list leave no room for a third chip. A pair does not wrap. **Inferred** from the column
+  widths measured at 1280 px (952 px of table); the browser check passes on the rows the seeded user sees.
+- **The search box words end in "…"** beside a long page name (the framework proving pages; slightly on
+  "Organisations"). This is the order the feedback asked for.
+
+### Checks of this round
+
+| Check | Data | Result |
+|---|---|---|
+| `npm run test:e2e`, full, after the last code change | 2.10.0 | 1,143 passed, 299 skipped, 0 failed |
+| `test:e2e:second-brand`; `test:e2e:mode-live` | 2.10.0 | 72 passed; 1 passed, 4 skipped |
+| `test:e2e:shots-families-after` | 2.10.0 | 66 passed |
+| `npm test`, full | 2.10.0 | **not run** this round (last run: round 2, before these style changes) |
+| `npm test`, full, twice | 2.11.0 | **failing**: 89 files, then 90. The 89 are those listed for round 2 (no review record). The extra one, `record-store-fault-throttled`, passed run again |
+| Record doors and assistant door tests (below) | 2.10.0 | round 2 result: 10 passed. Not run again; no server code changed |
+| `npm run probe` | 2.10.0 | round 2 result: `incomplete` for the record and assistant doors |
+| Build, lint, type check, `tokens:contrast`, bundle size, theme and design unit tests | 2.11.0 | pass |
+| Residency; Graph scopes; traceability (default stage) | 2.11.0 | pass (12 processing locations unrecorded) |
+| Traceability with `--stage implement` | 2.11.0 | **fails**: lists BRU-014, FS-COM-03, FS-COM-05, FS-NOT-01, FS-POS-07, FS-RSK-01 and FS-SOC-01 as without tests. `spec.md`'s coverage table puts them out of scope |
+| Secret scan | - | **gitleaks not run**: `package.json` has no script for it |
+| Speed, long runs | - | deferred (WVR-F051-01, WVR-PERF-01: owner decision 7 Dec 2026, record pending). T033 stays deferred |
+| Gate check G4 | - | G2 and G4 **stale** (`spec.md`, `tasks.md`) |
+
+The 10 tests that cover what `npm run probe` leaves untested: `tests/system/access-probe-register.test.ts` (1),
+`tests/system/access-probe-records.test.ts` (4) and `tests/security/assistant-ring-fence-probe.test.ts` (5).
+
+### How the 2.10.0 runs were made
+
+The system does not start at 2.11.0 without the two review records. For the browser runs this session set the two pack
+settings, the three F-006 and F-009 schemas and the generation log back to 2.10.0, regenerated, and afterwards restored
+them. The restored data, schemas and scenario file are identical to commit `8466606`. **The coordinator's snapshot
+`9d80b86` (00:45) holds the temporary 2.10.0 files**; the 01:15 snapshot `e9d7829` holds 2.11.0 again. Do not take data
+from `9d80b86`.
+
+### Seen and not changed
+
+The mock assistant's answer in `ask-pane-answer-1440x900.png` repeats one sentence and one source three times. It is
+F-028's reply, not a matter of the theme.
