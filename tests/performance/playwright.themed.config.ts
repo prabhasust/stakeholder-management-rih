@@ -14,8 +14,10 @@ export default defineConfig({
   globalSetup: "../e2e/global-setup.ts",
   workers: 1,
   // 20 loads of each screen of the list, one after another; one user can own most of them.
-  timeout: 3_600_000,
+  timeout: 1_800_000,
   use: {
+    // A control that never appears fails its screen in seconds instead of holding the run until the test times out.
+    actionTimeout: 20_000,
     baseURL: "https://127.0.0.1:5173",
     ignoreHTTPSErrors: true,
     channel: process.env.SRIH_BROWSER_CHANNEL ?? (existsSync("/Applications/Google Chrome.app") ? "chrome" : undefined),
