@@ -194,6 +194,36 @@ Each threat's tests in `threat-model.md` are in the suites listed under "Checks"
   from the browser: none (`tests/security`).
 - **Secret scan: not run.** `gitleaks` needs a permission this run does not have, so T089 stays unticked.
 
+## Tasks left open
+
+| Task | What is done | Why it is not ticked |
+|---|---|---|
+| T018 | Generator wired, pack set to 2.13.0, `generate`, `validate` and `reconcile` pass, T013 and T014 passed on 2.10.0 | Its test is `npm test`. At 2.13.0 the local system needs two review records only a person may write: `directory-review-GEN-018.yaml` and `change-records-review-GEN-009-R8.yaml` |
+| T089 | Threat, flow, residency, Graph-scope and direct-call checks; `tests/security` passed on 2.10.0 | `gitleaks` was not run (this run has no permission for it) |
+| T091 | Build, lint, type check, door inventory, probe, traceability, T005's diff check | Needs the secret scan, and `npm test` is not clean (see "Checks") |
+
+## Checks
+
+Observed in this run, simulated mode, synthetic data.
+
+| Check | Pack | Result |
+|---|---|---|
+| `npm test` | 2.10.0 | 849 files passed, 3 failed (7,535 tests passed, 3 failed, 23 skipped, 4 todo) |
+| ...of which `tls-web-dev-server` and two `start-command` tests | 2.10.0 | Fail again alone: ports 5173 and 3000 are held by a process outside this checkout |
+| ...of which one `use-shell-session` test | 2.10.0 | Failed under load; its file passed alone (18 of 18) |
+| `npm run test:e2e` (full, after the last screen change) | 2.10.0 | 1,269 passed, 354 skipped, 1 failed |
+| ...of which `register-tree` "a renamed unit" | 2.10.0 | `route.fetch: Test ended`: the test before it can end with its request handler still running. Passed alone (4 of 4). Seen in both full runs; the spec is F-014's and is not changed |
+| `npm run test:perf:risks` | 2.10.0 | 2 passed (long speed runs deferred, WVR-PERF-01) |
+| `generate`, `validate`, `reconcile` | 2.13.0 | pass |
+| Build, lint, type check | 2.13.0 | pass |
+| Residency; Graph scopes | 2.13.0 | pass (12 processing locations unrecorded, none added here) |
+| Traceability, implement stage | - | **fails**: no test cites FS-NOT-04, FS-POS-02, FS-R2-02, FS-RPT-01 or FS-SOC-03, which are carried to other features. FR-031 is also not met, although the script counts other features' FR-031 tests for it |
+| Gate G4 | - | G3 stale for `plan.md`, `quickstart.md`, `risk-answer-key.schema.json` and `risk-screens-ui.md`, all updated by tasks |
+| `gitleaks detect` | - | **not run** |
+
+**The system, browser and speed tests have not run on 2.13.0**: the system does not start there until the two review
+records exist.
+
 ## Progress
 
 | Task | Time (AEDT, 8 Dec) | Test command and result |
@@ -223,3 +253,10 @@ Each threat's tests in `threat-model.md` are in the suites listed under "Checks"
 | T072, T073 | 04:45 (8 Dec) | `npm run test:e2e -- risk-accessibility risk-page risk-register`: 72 passed. Axe first found the matrix cells' visible words running together (fixed) |
 | T077 to T079 | 05:05 (8 Dec) | `npm run test:e2e -- risk-person risk-links`: the person specs failed with no "Open risks only" box, then 8 passed. The dialogs were built with T073 |
 | T084 to T086 | 05:20 (8 Dec) | documents: each hand-off row has a command or check and an expected result; rollback steps compared with `plan.md`; each listed ID has a carrier |
+| T080 | after 05:20 | `npm run test:e2e -- risk-screenshots` (pictures taken once; the spec skips in a normal run); review in `evidence/defects.md` |
+| T081 | after 05:20 | `npm test -- tests/integration/risk-offline`: refused a planted outside call, then 7 of 7 passed |
+| T082, T083 | after 05:20 | the risk browser specs, in the full run under "Checks" |
+| T087 | after 07:00 | quickstart §1 run (59 risks, 3 escalated); §2 and §3 covered by the runs under "Checks", except `gitleaks` |
+| T088 | after 07:00 | `test:perf:risks` and the full `test:e2e`, results under "Checks" |
+| T090 | after 07:00 | notes written; reviewed at G5 |
+| T018 (open) | after 07:00 | pack 2.13.0 generated, validated and reconciled; seeded risks: 59 (18 earlier, 41 new), 3 escalated |
