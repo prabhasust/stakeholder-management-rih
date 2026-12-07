@@ -145,6 +145,23 @@ describe("TS-09 what a filter may and may not reveal (FS-ACC-03, FS-ACC-04)", ()
   }, 120_000);
 });
 
+describe("TS-09 a date that is on no calendar (T061; FR-012, FR-028)", () => {
+  it("fr_012 an impossible from or to date is 400 naming that filter, and a real leap day is accepted", async () => {
+    const timeline = keyPersonTimelines().find((candidate) => candidate.expect === "ok")!;
+    const token = await system.tokenFor(timeline.seededUser);
+    const asked = (filters: Record<string, string>) => interactionDoors.getTimeline(system, token, { recordType: timeline.recordType, recordId: timeline.recordId, filters });
+    for (const name of ["from", "to"]) {
+      for (const day of ["2026-13-01", "2026-00-10", "2026-02-30", "2027-02-29", "2026-06-00"]) {
+        const reply = await asked({ [name]: day });
+        expect([reply.status, reply.body.field], `${name} ${day}`).toEqual([400, `filters.${name}`]);
+      }
+      expect((await asked({ [name]: "2028-02-29" })).status, `${name} leap day`).toBe(200);
+      // The last day a four-digit year can name is a real date too.
+      expect((await asked({ [name]: "9999-12-31" })).status, `${name} last day`).toBe(200);
+    }
+  }, 120_000);
+});
+
 describe("TS-09 retired values and paging with a filter", () => {
   it("fr_012 a retired type is still a filter that works, and gives only entries of that type", async () => {
     const timeline = keyPersonTimelines().find((candidate) => candidate.expect === "ok")!;

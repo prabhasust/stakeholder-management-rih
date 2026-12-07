@@ -22,16 +22,23 @@ function offsetAt(instant: number): number {
  * @throws RangeError when `day` is not a date
  */
 export function startOfCanberraDay(day: string): number {
-  const match = DAY.exec(day);
-  if (match === null) throw new RangeError("A day is written YYYY-MM-DD.");
-  const midnightIfUtc = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  // Daylight saving changes at 2 or 3 in the morning, so midnight is never skipped or repeated: two guesses settle it.
-  const first = midnightIfUtc - offsetAt(midnightIfUtc);
-  return midnightIfUtc - offsetAt(first);
+  return canberraMidnight(midnightIfUtcOf(day));
 }
 
 /** The instant the day after a Canberra day starts: the end of that day, not included. */
 export function startOfNextCanberraDay(day: string): number {
-  const next = new Date(Date.parse(`${day}T00:00:00Z`) + MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
-  return startOfCanberraDay(next);
+  // Counted in milliseconds, not written out as text: the day after 9999-12-31 has no YYYY-MM-DD form.
+  return canberraMidnight(midnightIfUtcOf(day) + MILLISECONDS_PER_DAY);
+}
+
+function midnightIfUtcOf(day: string): number {
+  const match = DAY.exec(day);
+  if (match === null) throw new RangeError("A day is written YYYY-MM-DD.");
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+function canberraMidnight(midnightIfUtc: number): number {
+  // Daylight saving changes at 2 or 3 in the morning, so midnight is never skipped or repeated: two guesses settle it.
+  const first = midnightIfUtc - offsetAt(midnightIfUtc);
+  return midnightIfUtc - offsetAt(first);
 }

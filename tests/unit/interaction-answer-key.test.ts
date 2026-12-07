@@ -108,6 +108,15 @@ describe("TS-30 the interaction answer key (FR-032)", () => {
   });
 });
 
+describe("TS-30 a timeline of the key shows each interaction once (FR-002, FR-008)", () => {
+  it("fr_002 no timeline of the key lists an interaction twice, however many links a person holds to it", () => {
+    const repeated = all((entry) => entry.timelines).flatMap((timeline) =>
+      timeline.entries.filter((item, index) => timeline.entries.findIndex((other) => other.id === item.id) !== index)
+        .map((item) => `${timeline.recordId} ${item.id}`));
+    expect(repeated).toEqual([]);
+  });
+});
+
 describe("TS-30 the key is written before the items (SYN-KEY-01, SYN-GEN-03)", () => {
   it("syn_gen_03 its step is first in the generation log, with the hash of the file on disk", () => {
     const log = readJsonIfThere<{ entries: Array<{ step: string; order: number; sha256: string }> }>(PATHS.interactionLog);

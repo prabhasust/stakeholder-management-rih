@@ -46,7 +46,7 @@ The approved change is `specs/014-stakeholder-register-and-organisation/architec
 
 ## F-016 changes (CR-F016-01, as built; the D11 delta for CON-08)
 
-The approved change is `specs/016-interaction-history/architecture/CR-F016-01-record-store-interactions.md`. F-005's specification is another feature's file and is not edited; this section says what the code now does. The contract is `record-store-webapi.openapi.yaml`, still version 1.3.0 (F-005's and F-014's own tests pin it; a person decides at G5 whether to bump it). The new operations are on `InteractionStorePort` (`port.ts`), beside `RecordStorePort`, so earlier features' stand-ins stay as they are. `capabilities()` is unchanged.
+The approved change is `specs/016-interaction-history/architecture/CR-F016-01-record-store-interactions.md`. F-005's specification is another feature's file and is not edited; this section says what the code now does. The contract is `record-store-webapi.openapi.yaml`, version 1.4.0 (CR-F016-01). The new operations are on `InteractionStorePort` (`port.ts`), beside `RecordStorePort`, so earlier features' stand-ins stay as they are. `capabilities()` is unchanged.
 
 | Operation (port) | What it sends | Retries |
 |---|---|---|

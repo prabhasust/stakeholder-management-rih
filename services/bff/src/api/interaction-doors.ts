@@ -27,6 +27,12 @@ export interface InteractionDoorCall {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CURSOR = /^[A-Za-z0-9_-]{1,2048}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A date on the calendar. JavaScript rolls 30 February over into March, so the day must come back as it went in. */
+const isCalendarDate = (value: string): boolean => {
+  if (!DATE.test(value)) return false;
+  const instant = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(instant) && new Date(instant).toISOString().startsWith(value);
+};
 const TYPE_CODE = /^[a-z][a-z0-9-]{0,49}$/;
 const MAX_KEYWORD = 100;
 const MIN_PAGE_SIZE = 1;
@@ -37,8 +43,8 @@ const ROLL_UP_UNIT_PAGES = 1;
 const BODY_FIELDS = ["recordType", "recordId", "filters", "pageSize", "cursor"];
 /** Each filter and what its value must look like. */
 const FILTER_CHECKS: Record<TimelineFilterName, (value: string) => boolean> = {
-  from: (value) => DATE.test(value),
-  to: (value) => DATE.test(value),
+  from: isCalendarDate,
+  to: isCalendarDate,
   type: (value) => TYPE_CODE.test(value),
   role: (value) => UUID.test(value),
   topic: (value) => UUID.test(value),
@@ -89,7 +95,9 @@ function checkedQueryOf(body: unknown): CheckedQuery | { field: string } {
   if (filters !== undefined) {
     if (typeof filters !== "object" || filters === null || Array.isArray(filters)) return { field: "filters" };
     for (const [name, value] of Object.entries(filters)) {
-      if (!Object.hasOwn(FILTER_CHECKS, name) || typeof value !== "string" || !FILTER_CHECKS[name as TimelineFilterName](value)) return { field: "filters" };
+      if (!Object.hasOwn(FILTER_CHECKS, name)) return { field: "filters" };
+      // Only a name the hub knows is repeated back, so the reply never echoes what the caller invented.
+      if (typeof value !== "string" || !FILTER_CHECKS[name as TimelineFilterName](value)) return { field: `filters.${name}` };
       // An id is compared in lower case, as the store holds it.
       checkedFilters[name as TimelineFilterName] = ID_FILTERS.includes(name as TimelineFilterName) ? value.toLowerCase() : value;
     }

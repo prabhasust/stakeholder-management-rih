@@ -69,9 +69,7 @@ describe("TS-04 each person timeline equals the key (FR-001, FR-002, FR-009)", (
     if (!sameSplit) return; // the clock is on the other side of a day-T entry: the order check above is the one that holds
     for (const timeline of found()) {
       const entries = (await timelinePages(system, await tokenOf(timeline), timeline, 100)).flat();
-      // The key lists an interaction twice when the person holds two links to it; a timeline shows it once (FR-002, FR-008).
-      const keyOrder = [...new Set(timeline.entries.map((entry) => entry.id))];
-      expect(entries.map((entry) => entry.id), label(timeline)).toEqual(keyOrder);
+      expect(entries.map((entry) => entry.id), label(timeline)).toEqual(timeline.entries.map((entry) => entry.id));
     }
   }, 300_000);
 

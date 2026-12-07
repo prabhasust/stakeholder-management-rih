@@ -15,9 +15,14 @@ The timeline and interaction doors and the interaction screens start with everyt
 Interactions are at `/interactions` in the web app. A person's page and an organisation's page show the timeline in
 their timeline column. Every door is under `/api/v1/interactions` or `/api/v1/timeline`.
 
-Known limit: for an organisation with 300 visible people the first page of its history took 41 store calls in simulated
-mode, above the budget of 14 (NFR-PERF-10), because the history is read 20 people at a time to stay inside the record
-store's 2,000-character next-page address.
+Known limits:
+
+- For an organisation with 300 visible people the first page of its history took 41 store calls in simulated mode, above
+  the budget of 14 (NFR-PERF-10), because the history is read 20 people at a time to stay inside the record store's
+  2,000-character next-page address.
+- The new-interaction form offers every team and sensitivity level. Saving with one the user does not hold is refused
+  (CR-F016-08 is proposed, not approved).
+- Changing an interaction's date does not move the date of a link the editor cannot read (T045).
 
 ## 2. Read the answer key run
 
@@ -45,8 +50,9 @@ document sources work in simulated mode, as the signed-in user, from their own m
 
 ## 5. Interaction types and topics
 
-`interaction.types` is one setting, changed by the hub administrator through the settings door. A type that is already
-in the list can be retired, never removed. The `topic` list is changed through the register's reference-value doors. The
+`interaction.types` is one setting, changed by the hub administrator through the settings door. The administrator reads
+the stored list and its version at `GET /api/v1/interactions/types`; everyone else with a role gets the active types
+there, which is what the form offers. A type that is already in the list can be retired, never removed. The `topic` list is changed through the register's reference-value doors. The
 administrator screens for both are built by F-034.
 
 ## 6. Monitoring and support by request id
@@ -62,16 +68,21 @@ npm test -- tests/system/door-inventory.test.ts
 npm test -- tests/security
 npm run test:e2e
 npm run test:perf:interactions
-npm run probe
+npm test -- tests/system/interaction-doors-reached.test.ts
 ```
 
-The door inventory fails naming any of the 12 interaction operations that is unwired, and any interaction or timeline
+The door inventory fails naming any of the 13 interaction operations that is unwired, and any interaction or timeline
 route the contract does not declare.
+
+The last command runs the ring-fence probe against the interaction doors. `npm run probe` on its own does not test
+them: it needs a plan file (`--record-doors <plan>`, F-013's run book, "The access probe and the record doors"), and
+without one it says `result=incomplete` and exits 1.
 
 ## 8. Rollback
 
-Revert the F-016 merge commits, with the six change requests (CR-F016-01 to CR-F016-06), then rebuild the synthetic pack
-2.7.0 and its seeds:
+Revert the F-016 merge commits, which carry the change requests that were built (CR-F016-01 to CR-F016-05 and
+CR-F016-07). CR-F016-06 and CR-F016-08 are proposed only, so there is nothing of theirs to revert. Then rebuild the
+synthetic pack 2.7.0 and its seeds:
 
 ```sh
 npm run generate

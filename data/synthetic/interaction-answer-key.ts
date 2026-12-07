@@ -54,8 +54,10 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
   const nowText = instantOf({ daysBeforeT: -plan.now.dayOffset, time: plan.now.time });
   const nowMilliseconds = Date.parse(nowText);
 
-  // The records seed's rows by table.
-  const held: Held[] = source.rows.filter((row) => row.mockSeedForm["@srih.entitySet"] !== undefined && rowIdOf(row.mockSeedForm) !== undefined).map((row) => ({
+  // The records seed's rows by table. A planted fault fixture (FAULT-...) is left out: it is a deliberate copy of a real
+  // record that only a fault run serves, and counting it would put one interaction on a timeline twice.
+  const records = source.rows.filter((row) => !row.itemId.startsWith("FAULT-"));
+  const held: Held[] = records.filter((row) => row.mockSeedForm["@srih.entitySet"] !== undefined && rowIdOf(row.mockSeedForm) !== undefined).map((row) => ({
     id: String(rowIdOf(row.mockSeedForm)), itemId: row.itemId, row: row.mockSeedForm, scope: row.scope, sensitivity: row.sensitivity, entitySet: String(row.mockSeedForm["@srih.entitySet"]),
   }));
   const byId = new Map(held.map((entry) => [entry.id, entry]));

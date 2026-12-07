@@ -3191,7 +3191,7 @@ Each sequence, checked against the code (Observed: each file and function below 
 | Sequence | Where it is in the code |
 |---|---|
 | S1 person timeline | `getTimelineDoor` and `openSubject` (`services/bff/src/api/interaction-doors.ts`) -> `mergeTimeline` (`timeline/timeline-merge.ts`) -> `interactionEntryKind.page`, `readGroup`, `readChunk` (`interactions/interaction-entry-kind.ts`) -> `entryPeopleOf` (`interactions/entry-people.ts`) -> `visibleReferencesOf` (`register/stakeholder-cards.ts`) |
-| S2 organisation timeline | `openSubject` calls `rollUpOf` (`register/roll-up.ts`); `readGroup` reads chunks of 100 people and merges them |
+| S2 organisation timeline | `openSubject` calls `rollUpOf` and `withArchivedPeople` (`register/roll-up.ts`); `readGroup` reads chunks of 20 people (`PEOPLE_PER_QUERY`, `interactions/filter-choices.ts`) and merges them |
 | S3 log and confirm | `createInteractionDoor`, `confirmInteractionDoor` (`api/interaction-write-doors.ts`); the confirm rules in `interactions/confirm-rules.ts`; the types setting in `interactions/interaction-types.ts`; the change log in `withChangeLogged` (`access/access-logging-steps.ts`) |
 | S4 two saves | `updateInteractionDoor` (`api/interaction-write-doors.ts`), `If-Match` on the stored version |
 | S5 soft delete and restore | `removeInteractionDoor`, `restoreInteractionDoor`, `refuseHardDeleteDoor` (`api/interaction-write-doors.ts`); `listRemovedInteractionsDoor` (`api/interaction-removed-door.ts`); the kind and its rights in `interactions/removal.ts`; `restoreRecord` through the gateway (`records/records-gateway.ts`, CON-08 `port.ts`) |
@@ -3203,8 +3203,11 @@ Each sequence, checked against the code (Observed: each file and function below 
 1. S5: the restore takes no `If-Match`; the door uses the stored version (the contract asks for none). Recorded for the code gate.
 2. S5: the restore list is at `/interactions/removed?removal=soft-deleted|archived`; the door requires `removal`.
 3. S3: `interaction.types` is changed through F-006's settings door (`api/access-settings-routes.ts`), not read through `GET /api/v1/access/settings` (the contract fixes that reply at seven settings). A code in the stored list can never be removed, only retired (coordinator decision, no service identity: P6).
-4. S1 and S2: the measured store calls for one page are above the plan's figure for a person (12, plan 8) and equal to it for an organisation (14). See `implementation-notes.md` (T036, T039). The plan figure left out the role read and the second read of organisations, which `entryPeopleOf` makes.
+4. S1 and S2: one page of a seeded timeline is inside the plan's store calls (person 8 of 8, organisation 9 of 14). For an organisation with 300 visible people the first page made 41 calls, above the 14. See `implementation-notes.md` (closing run of 7 December; T053 to T057).
 5. S6: the calendar branch makes no call (as the plan says until DEC-F016-09).
+6. A thirteenth door, `listInteractionTypes` (`api/interaction-type-doors.ts`, ADR-F016-07, CR-F016-07), gives the form the active types, and gives a user who may change configuration the stored list and its version.
+7. S4: the confirm rule is checked again after a change (`changedLinkWrites`, `confirmRuleProblem`). A link the editor cannot read is not counted and its date is not moved (T045, open).
+8. F-013's generic record doors leave out removed interactions and give no source link (`api/record-doors.ts`).
 
 ### 12.7 Sources
 

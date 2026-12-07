@@ -11,10 +11,10 @@ import * as surfaces from "./ring-fencing-surfaces";
 // `REGISTER_SURFACES`, so F-006's pack (which names its own surfaces exactly) is left as F-006 built it.
 const INTERACTION_SURFACES = (surfaces as unknown as { INTERACTION_SURFACES?: readonly surfaces.RingFencingSurface[] }).INTERACTION_SURFACES ?? [];
 
-/** The six surfaces `ring-fencing-residency.md` lists, by the id this suite expects (one row each). */
+/** The surfaces `ring-fencing-residency.md` lists, by the id this suite expects (one row each). */
 const EXPECTED_SURFACE_IDS = [
   "interaction-timeline", "interaction-filter-choices", "interaction-page", "interaction-people-search",
-  "interaction-view-source", "interaction-restore-list",
+  "interaction-view-source", "interaction-source-documents", "interaction-restore-list",
   // CR-F016-07 (T043).
   "interaction-type-list",
 ];
@@ -44,6 +44,11 @@ describe("FR-011 F-016's surfaces are in the ring-fencing surface list", () => {
       const [path, note] = surface.checkedBy.split(" (");
       expect(existsSync(path) || /^T\d{3}, not yet built\)$/.test(note ?? ""), `${surface.id}: ${surface.checkedBy}`).toBe(true);
     }
+  });
+
+  it("fs_acc_10 every surface is built, so no row still says a test is to come (T059)", () => {
+    expect(INTERACTION_SURFACES.filter((surface) => surface.checkedBy.includes("not yet built")).map((surface) => surface.id)).toEqual([]);
+    for (const surface of INTERACTION_SURFACES) expect(existsSync(surface.checkedBy), surface.checkedBy).toBe(true);
   });
 
   it("fs_acc_10 the ids are unique across every surface list, so no surface is counted twice", () => {
