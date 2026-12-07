@@ -119,6 +119,10 @@ for Home's `open-risks` row, so Home keeps F-051's own empty note and shows no c
 
 - `plan.md`: the four G3 text fixes, the DEC-F023-15 and OI-F023-12 rows, FR-031 marked not built (T003).
 - `contracts/risk-answer-key.schema.json`: T001 found objects that allowed undeclared properties; they are now closed.
+- As built (T087): `quickstart.md`, `connector-impact.md`, `contracts/risk-screens-ui.md`, `test-strategy.md` (TS-28,
+  TS-31, TS-39) and `docs/architecture/architecture.md` §15.
+- Pack version (T018): the version constant in F-006's `access-answer-key.schema.json` and in F-009's
+  `access-change-answer-key.schema.json` and `directory-change-records.schema.json`.
 
 ## How to read this change
 
