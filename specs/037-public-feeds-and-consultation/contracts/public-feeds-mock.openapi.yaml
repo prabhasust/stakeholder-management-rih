@@ -1,0 +1,283 @@
+openapi: 3.1.0
+info:
+  title: Public directory and policy feeds (SYS-013) - mock and CON-15 contract
+  version: 1.0.0
+  description: |
+    The one contract file for the feeds mock and for CON-15 (SIM-MCK-01, SIM-CON-03). It copies the interface of
+    Integration Simulation Specification v1.5 section 5.4 because no real public source is approved yet (SIM Q7,
+    SIM section 13 row "Real public sources"). It is reviewed when a real source is approved (SIM-MCK-17).
+    Mock version 1.0.0; copies SIM v1.5 section 5.4.
+
+    Paths are relative to a mock run: http://127.0.0.1:3000/v1/mock-runs/{runId} in simulated mode (ADR-F037-01).
+    Every reply carries "SIMULATED DATA" in the x-simulated-data header. Nothing in this file writes to the hub.
+
+    Fault modes (F-002, set on the run through mock-control, never through this file):
+      down       -> 503 Problem on every read below
+      slow       -> the reply is sent after 10,000 ms
+      throttled  -> 429 Problem with Retry-After: 2 (seconds)
+      bad_data   -> 200 with the fixture FAULT-SYS-013-MALFORMED placed among the good items (it fails the item schema)
+      duplicate  -> 200 with one item sent twice in the same reply (fixture FAULT-SYS-013-DUPLICATE names which)
+    The test controls (/directory/feed-mode) are never faulted.
+
+    Access (FR-023, SIM-MCK-16): only a mock token of this run whose persona is MOCK-FEEDS-SERVICE-PERSONA may read.
+    A missing, unknown, expired or foreign token gets 401; a token of this run for any other persona gets 403 and no item.
+    Rate limit: the mock sets no limit of its own; 429 is sent only in throttled mode.
+servers:
+  - url: http://127.0.0.1:3000/v1/mock-runs/{runId}
+    variables:
+      runId:
+        default: default
+        description: The mock run, made by the start command for MOCK-FEEDS-SERVICE-PERSONA on seed sys-013.
+security:
+  - mockToken: []
+paths:
+  /directory/people:
+    get:
+      operationId: listDirectoryChanges
+      summary: The people of one organisation changed since a point in time (SIM 5.4 staff directory).
+      description: |
+        Inclusive: returns changes with changedAt >= changedSince, sorted by changedAt then itemId, at most `limit`.
+        An organisation the source does not know gives an empty list, not an error.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: org
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: changedSince
+          in: query
+          required: true
+          description: Not after the simulated now; a later value gives 400.
+          schema: { type: string, format: date-time }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of directory changes.
+          headers:
+            x-simulated-data: { $ref: '#/components/headers/SimulatedData' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DirectoryChangePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /policy/items:
+    get:
+      operationId: listPolicyItems
+      summary: Policy items and consultations published since a point in time (SIM 5.4 policy items).
+      description: Inclusive (publishedAt >= since), sorted by publishedAt then itemId, at most `limit`.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: since
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of policy items.
+          headers:
+            x-simulated-data: { $ref: '#/components/headers/SimulatedData' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicyItemPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /policy/consultations:
+    get:
+      operationId: listOpenConsultations
+      summary: Consultations whose closing date is after the simulated now (SIM 5.4 consultations).
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: status
+          in: query
+          required: true
+          schema: { type: string, enum: [open] }
+      responses:
+        '200':
+          description: The open consultations.
+          headers:
+            x-simulated-data: { $ref: '#/components/headers/SimulatedData' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsultationList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /directory/feed-mode:
+    put:
+      operationId: setFeedMode
+      summary: Test control. Switches the SIM 5.4 fault modes "person not in the hub" and "contradiction" (DEC-F037-05).
+      description: Only a MOCK-TEST-PERSONA token of this run may call it; the reading service identity gets 403. Never faulted.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode: { $ref: '#/components/schemas/FeedMode' }
+      responses:
+        '204': { description: The mode is set for this run until it is changed or the run is reset. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    mockToken:
+      type: http
+      scheme: bearer
+      description: A MOCK-TOKEN-… credential issued by mock-control for this run (F-002). No real token is accepted.
+  parameters:
+    RequestId:
+      name: x-request-id
+      in: header
+      required: false
+      description: Carried into the mock's request log (SIM-MCK-12, FR-018).
+      schema: { type: string, pattern: '^[A-Za-z0-9-]{8,64}$' }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 200, default: 200 }
+  headers:
+    SimulatedData:
+      schema: { type: string, const: SIMULATED DATA }
+    RetryAfter:
+      description: Seconds to wait before the next try.
+      schema: { type: integer, minimum: 1, maximum: 3600 }
+  responses:
+    BadRequest:
+      description: A missing, malformed or out-of-range parameter (for example changedSince in the future).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorised:
+      description: No token, or a token this run did not issue.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: A token of this run for a persona not allowed this operation. No item is returned.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Throttled:
+      description: Throttled fault mode.
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: Down fault mode.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status]
+      properties:
+        type: { type: string, maxLength: 64, pattern: '^[a-z_]+$' }
+        title: { type: string, maxLength: 200 }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        requestIdentifier: { type: string, maxLength: 64 }
+    FeedMode:
+      type: string
+      enum: [normal, person_not_in_hub, contradicts_confirmed_record]
+    DirectoryChangeKind:
+      type: string
+      enum: [role_change, move, departure, acting_start, acting_end, new_arrival]
+    DirectoryChange:
+      type: object
+      additionalProperties: false
+      required: [itemId, personName, workEmail, organisationName, branch, positionTitle, acting, changeKind, changedAt]
+      properties:
+        itemId: { type: string, pattern: '^(SRC-DIR-[0-9]{4}|FAULT-SYS-013-[A-Z]+)$' }
+        personName: { type: string, minLength: 1, maxLength: 120 }
+        workEmail: { type: string, format: email, maxLength: 254 }
+        organisationName: { type: string, minLength: 1, maxLength: 200 }
+        branch: { type: string, maxLength: 200 }
+        positionTitle: { type: string, maxLength: 200, description: Empty for a departure. }
+        acting: { type: boolean }
+        changeKind: { $ref: '#/components/schemas/DirectoryChangeKind' }
+        changedAt: { type: string, format: date-time }
+    DirectoryChangePage:
+      type: object
+      additionalProperties: false
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 201
+          description: At most `limit`; one more only in duplicate fault mode. Each item is checked on its own by the connector.
+          items: { $ref: '#/components/schemas/DirectoryChange' }
+        hasMore: { type: boolean }
+    PolicyItem:
+      type: object
+      additionalProperties: false
+      required: [itemId, itemKind, title, organisationName, publishedAt, link]
+      properties:
+        itemId: { type: string, pattern: '^(SRC-POL-[0-9]{4}|SRC-CNS-[0-9]{4}|FAULT-SYS-013-[A-Z]+)$' }
+        itemKind: { type: string, enum: [policy_item, consultation] }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        organisationName: { type: string, minLength: 1, maxLength: 200 }
+        publishedAt: { type: string, format: date-time }
+        link: { type: string, format: uri, pattern: '^https://', maxLength: 500 }
+    PolicyItemPage:
+      type: object
+      additionalProperties: false
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 201
+          items: { $ref: '#/components/schemas/PolicyItem' }
+        hasMore: { type: boolean }
+    ConsultationPaperReference:
+      type: object
+      additionalProperties: false
+      required: [link, title, fileType, publishedAt]
+      properties:
+        link: { type: string, format: uri, pattern: '^https://', maxLength: 500 }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        fileType: { type: string, const: application/pdf }
+        publishedAt: { type: string, format: date-time }
+    Consultation:
+      type: object
+      additionalProperties: false
+      required: [itemId, title, organisationName, opensAt, closesAt, questions, paper]
+      properties:
+        itemId: { type: string, pattern: '^(SRC-CNS-[0-9]{4}|FAULT-SYS-013-[A-Z]+)$' }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        organisationName: { type: string, minLength: 1, maxLength: 200 }
+        opensAt: { type: string, format: date-time }
+        closesAt: { type: string, format: date-time }
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: { type: string, minLength: 1, maxLength: 500 }
+        paper: { $ref: '#/components/schemas/ConsultationPaperReference' }
+    ConsultationList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 201
+          items: { $ref: '#/components/schemas/Consultation' }

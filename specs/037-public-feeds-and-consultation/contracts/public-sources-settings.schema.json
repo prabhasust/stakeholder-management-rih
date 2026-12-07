@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/public-sources-settings",
+  "title": "Public sources settings (CON-15, CON-16): mode, approved source list, target address and processing location (F-037 FR-008, FR-014, FR-018; data-model section 7)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["settingsVersion", "connectors"],
+  "properties": {
+    "settingsVersion": { "const": "1.0.0" },
+    "connectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["CON-15", "CON-16"],
+      "properties": {
+        "CON-15": { "$ref": "#/$defs/connector" },
+        "CON-16": { "$ref": "#/$defs/connector" }
+      }
+    }
+  },
+  "$defs": {
+    "connector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "approvedSources"],
+      "properties": {
+        "mode": { "enum": ["simulated", "live"], "description": "No sandbox exists for SYS-013 or SYS-023 (SIM-SBX-03). Live is refused in developer and simulation environments." },
+        "approvedSources": {
+          "type": "array", "minItems": 0, "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sourceId", "baseAddress", "processingLocation"],
+            "properties": {
+              "sourceId": { "type": "string", "pattern": "^[A-Za-z0-9-]{3,64}$" },
+              "baseAddress": { "type": "string", "maxLength": 300, "pattern": "^(https://|http://127\\.0\\.0\\.1:)" },
+              "processingLocation": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Must start with 'Australia' for the connector to be enabled (FR-018)." }
+            }
+          }
+        }
+      }
+    }
+  }
+}

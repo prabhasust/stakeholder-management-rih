@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/public-sources-seed",
+  "title": "Feeds seed (sys-013) and portal seed (sys-023) - a profile of F-003's mock-seed schema (specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json) for F-037 (data-model sections 2 to 4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "enum": ["sys-013", "sys-023"] },
+    "targetSysId": { "enum": ["SYS-013", "SYS-023"] },
+    "targetConId": { "enum": ["CON-15", "CON-16"] },
+    "records": { "type": "array", "minItems": 2, "maxItems": 2000, "items": { "$ref": "#/$defs/record" } }
+  },
+  "allOf": [
+    { "if": { "properties": { "seedName": { "const": "sys-013" } } }, "then": { "properties": { "targetSysId": { "const": "SYS-013" }, "targetConId": { "const": "CON-15" } } } },
+    { "if": { "properties": { "seedName": { "const": "sys-023" } } }, "then": { "properties": { "targetSysId": { "const": "SYS-023" }, "targetConId": { "const": "CON-16" } } } }
+  ],
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "dateOffset", "rebasingRuleId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "simulatedMarking", "sentiment", "realInterfaceForm", "mockSeedForm"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^(SRC-(DIR|POL|CNS|SUB)-[0-9]{4}|FAULT-SYS-0(13|23)-[A-Z]+)$" },
+        "dateOffset": { "type": "integer", "minimum": -800, "maximum": 400, "description": "Days from T (SYN-SEED-03, SYN-TIM-01)." },
+        "rebasingRuleId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "scope": { "enum": ["network", "retail-facing"], "description": "Exactly one scope (FS-ACC-03). Public items: network (Decision Q2)." },
+        "sensitivity": { "const": "general" },
+        "responsiblePersonId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "permittedViewers": {
+          "type": "array", "minItems": 1, "maxItems": 1,
+          "items": { "enum": ["MOCK-FEEDS-SERVICE-PERSONA", "MOCK-PORTAL-SERVICE-PERSONA"] },
+          "description": "Only the reading connector's service identity (Decision Q2, A-06)."
+        },
+        "simulatedMarking": { "const": true },
+        "sentiment": { "const": null },
+        "realInterfaceForm": { "type": "object" },
+        "mockSeedForm": { "type": "object" }
+      }
+    }
+  }
+}
