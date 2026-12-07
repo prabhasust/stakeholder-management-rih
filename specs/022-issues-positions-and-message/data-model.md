@@ -35,7 +35,7 @@ features (F-014's register filter, F-026) import it (FR-003).
 | `currentApprovedVersion` | uuid or absent | general | — | FR-018 |
 | `approver` | uuid or absent: the **named approver** | general-personal | — | FR-013 |
 | `nextReviewDate` | date or absent | general | — | FR-022 |
-| `audience` | array of hub user uuids, ≤ 50; **only while `status` is `never-approved`**; empty otherwise | general-personal | **new**, CR-F022-02 | FR-019, R-01 |
+| `audience` | array of hub user uuids, ≤ 50; **only while `status` is `never-approved`**; empty otherwise; **set by the store only** | general-personal | **new**, CR-F022-02 | FR-019, R-01 |
 | `retiredBy` | uuid | general-personal | **new** | FR-021 |
 | `retiredOn` | date-time | general | **new** | FR-021 |
 | `responsiblePerson` | uuid, the **owner** | general-personal | — | FS-DM-08 |
@@ -53,8 +53,8 @@ features (F-014's register filter, F-026) import it (FR-003).
 | `proposedIssue` | `issue` | uuid or absent | general | **new** | FR-020 |
 | `status` | — | enum **`draft`, `in-review`, `approved`, `discarded`** | general | CR-F022-02 | FR-014 |
 | `locked` | — | boolean; true from approval, never false again | general | — | FR-017 |
-| `authors` | — | array of hub user uuids, 1–50, **required** | general-personal | **new** | A-04 |
-| `audience` | — | array of hub user uuids ≤ 52; set while `draft` or `in-review`; empty when `approved` or `discarded` | general-personal | **new** | FR-019, R-01 |
+| `authors` | — | array of hub user uuids, 1–50, **required**; **set by the store** (creator, then every caller who changes content) | general-personal | **new** | A-04 |
+| `audience` | — | array of hub user uuids ≤ 52; set while `draft` or `in-review`; empty when `approved` or `discarded`; **set by the store only** | general-personal | **new** | FR-019, R-01 |
 | `submittedBy` / `submittedOn` | — | uuid / date-time | general-personal / general | — | FR-015 |
 | `submittedFingerprint` | — | 64 hex characters | general | **new** | FR-015, R-04 |
 | `submissionNumber` | — | integer 0–1,000; +1 on each submit | general | **new** | FR-016, R-04 |
@@ -67,19 +67,55 @@ features (F-014's register filter, F-026) import it (FR-003).
 
 Data classes for new fields are **proposed**; the compliance owner confirms them under DC-02 (DEC-F022-07).
 
-### 1.4 Link (`srih_link`, existing, new use)
+**Columns only the store sets** (a caller that sends one is refused, RS-21): `authors`, `audience`, `locked`,
+`submittedBy`, `submittedOn`, `submittedFingerprint`, `submissionNumber`, `approvedBy`, `approvedOn`, `returnComment`,
+`returnKind`, `returnedBy`, `returnedOn`, `discardedBy`, `discardedOn`; on the position `audience`,
+`currentApprovedVersion`, `retiredBy`, `retiredOn`. `submit` clears `returnComment`, `returnKind`, `returnedBy` and
+`returnedOn`, and so does `discard`, so no In review, approved or discarded row holds a return comment.
 
-Person → issue or position, exactly one `role` whose side matches the person's type (FS-DM-04); interaction → issue is
-a link of `linkType` `interaction` (F-005 `x-artefact-tables`); a position's issue is the position's `issue` field, not a
-link (FR-002 "linking a position sets that position's issue"). No link is ever deleted (FR-009).
+### 1.4 Person link (`srih_link`, existing, new use)
 
-### 1.5 Approval event (no new table; R-09)
+Person → issue or position, exactly one `role` whose side matches the person's type (FS-DM-04). A position's issue is
+the position's `issue` field (or an open Draft's `proposedIssue`), not a link (FR-002 "linking a position sets that
+position's issue"). Interactions are **not** linked this way: `srih_link` joins a person to an artefact. No link is ever
+deleted (FR-009).
 
-One access-log entry per transition, written by F-006's create-only writer, detail key `positionEvent` with one of:
-`submitted`, `approved`, `returned`, `returned_to_draft`, `discarded`, `retired`, `approver_changed`; plus user, time,
-table, record id. Never wording, title or comment (FR-037).
+### 1.5 Issue–interaction relation (`srih_issueinteraction`, **new table**; ADR-F022-06, CR-F022-11)
 
-### 1.6 Issues and positions answer-key entry (test only)
+| Property | Type and limits | Class | Source |
+|---|---|---|---|
+| `issue` | uuid, required | general | FR-002, FR-004 |
+| `interaction` | uuid, required | general | FR-002, FR-008 |
+| `scope`, `sensitivity` | set by the store: the shared scope (both, when they differ) and the **stricter** level of the issue and the interaction | as F-005 | FR-007 |
+| `state`, `version`, `createdOn`, `modifiedOn` | common (F-005) | as F-005 | DC-01 |
+
+One row per (`issue`, `interaction`) pair (alternate key). A row is returned only to a caller who may open **both** ends
+(RS-25). It is never changed or deleted. A scope or sensitivity change of either end re-sets it, as a person link.
+
+### 1.6 Return reason record (`srih_positionreturn`, **new table**; ADR-F022-06, CR-F022-11)
+
+The audited record of every return (FR-038, FR-024). The version row's `returnComment` is only the working copy.
+
+| Property | Type and limits | Class | Source |
+|---|---|---|---|
+| `position`, `positionVersion` | uuid, required | general | FR-038 |
+| `submissionNumber` | integer 1–1,000 | general | FR-016 |
+| `returnKind` | `approver-return`, `owner-return` | general | FR-038 |
+| `comment` | string 1–2,000 | sensitive | FR-017, FR-038 |
+| `returnedBy` / `returnedOn` | uuid / date-time | general-personal / general | FR-024 |
+| `scope`, `sensitivity` | as the position (`child-of`) | as F-005 | DC-01 |
+
+Created only inside `srih_ChangePositionState` (`return`, `return-to-draft`); never changed or deleted (RS-26). No hub
+door returns it and no signed-in user reads it. Who may read it for audit is DEC-F022-12 (compliance owner).
+
+### 1.7 Approval event (access log; R-09)
+
+One access-log entry per transition, detail key `positionEvent` with one of: `submitted`, `approved`, `returned`,
+`returned_to_draft`, `discarded`, `draft_restarted`, `retired`, `approver_changed`; plus user, time, table, record id.
+Never wording, title or comment (FR-037). The entry is written inside the store action that makes the change, from the
+request id and detail the backend passes (as F-006's scope change).
+
+### 1.8 Issues and positions answer-key entry (test only)
 
 Schema: `contracts/message-library-answer-key.schema.json`. One entry per case of FR-030 and per seeded user who
 tests it (FR-029). Never loaded into the hub or a mock.
@@ -103,6 +139,39 @@ tests it (FR-029). Never loaded into the hub or a mock.
 - Position lifecycle: `never-approved` → `approved` (first approval) → `retired` (FR-021: only with a current approved
   version and no open version; final, A-09). `never-approved` is never retired.
 
+### 2.1 Every allowed version transition (the store refuses everything else, RS-21, RS-22)
+
+"U" is the update right (§5). "Caller sends" lists the only columns or inputs accepted; the store sets the rest.
+
+| From → to | How | Who | Caller sends | Store sets |
+|---|---|---|---|---|
+| none → `draft` | create | on a new position: its creator; on an `approved` position with no open version: U | `position`, `versionNumber` (= approved versions + 1), `status` `draft`, `body`, `proposed*` | `authors` [caller], `audience`, `locked` false, `submissionNumber` 0 |
+| none → `draft` on a never-approved position whose every version is `discarded` | action `restart-draft` | the **owner**, with U | optional new content | content copied from the last discarded version (then the caller's changes); `versionNumber` = approved versions + 1 (so 1); `authors` = that version's authors + the owner; position `audience` |
+| `draft` → `draft` | update | owner or author, with U | `body`, `proposedTitle`, `proposedType`, `proposedIssue` | `authors` + caller, `audience` |
+| `draft` → `in-review` | action `submit` | owner or author, with U; named approver eligible | nothing | `submittedBy/On`, `submittedFingerprint`, `submissionNumber` + 1, `audience` + approver, return fields cleared |
+| `in-review` → `approved` | action `approve` | the **named approver**, holding SRIH Approver, the scope and clearance, **not in `authors`** | `submissionNumber` | after checking number and fingerprint: version `status`, `locked`, `approvedBy/On`, `audience` []; position `title`, `positionType`, `issue`, `currentApprovedVersion`, `status`, `nextReviewDate`, `audience` [] |
+| `in-review` → `draft` | action `return` | the named approver, eligible (**may be an author**) | `comment` | `returnComment`, `returnKind` `approver-return`, `returnedBy/On`, `audience` − approver (unless an owner or author); one `srih_positionreturn` row |
+| `in-review` → `draft` | action `return-to-draft` | the owner with U, only while the named approver is **not** eligible | `comment` (the reason) | as `return`, `owner-return` |
+| `draft` → `discarded` | action `discard` | owner or author, with U | nothing | `discardedBy/On`, `audience` [], return fields cleared; on a never-approved position, the version's title, type and issue copied to the position |
+| `draft` → `discarded` | `discardOpenDraft` | S&E Lead with scope and clearance, position `approved` | nothing | as above |
+
+Nothing leaves `approved` or `discarded`.
+
+### 2.2 Every allowed change to a position row
+
+| Change | How | Who | Rule |
+|---|---|---|---|
+| create (`never-approved`) | create | Engager, S&E Lead, Data Steward; `responsiblePerson` = caller | sends `title`, `positionType`, `issue`, `scope`, `sensitivity`; no approver, no current version |
+| `title`, `positionType`, `issue`, `currentApprovedVersion` | `approve` only (and the discard copy on a never-approved row, §2.1) | — | refused on every update |
+| `status` → `approved` | `approve` only | — | refused on every update |
+| `status` → `retired` | action `retire` | U; current approved version; no open version | clears `currentApprovedVersion`; sets `retiredBy/On` |
+| `approver` | action `name-approver` | the owner; no version In review; target eligible and not the caller; not retired | refused on every update |
+| `nextReviewDate` | update | U; in the open version's audience if one is open | — |
+| `responsiblePerson` | update | U; **no open version**; the new owner can open the position | store re-sets `audience` |
+| `scope`, `sensitivity` | F-006's scope-change action | F-006 rights; in the audience if a version is open | versions, return rows, links and relation rows follow (FR-020) |
+
+On a never-approved position whose every version is discarded, every change is the owner's only (P-04).
+
 ## 3. Status a viewer sees (FR-014)
 
 `viewerStatus` (API) is worked out per viewer by `services/bff/src/positions/viewer-status.ts`:
@@ -120,6 +189,24 @@ tests it (FR-029). Never loaded into the hub or a mock.
 | `never-approved` | any | anyone else | not found (404; not listed, named or counted) | — |
 
 Status filter values: `draft`, `in-review`, `approved`, `retired`, `discarded`, applied to `viewerStatus`.
+
+**Which title, type and issue a card, filter and search use** (`positions/position-views.ts`):
+
+| Position | Card shows | Type and issue filters, issue page, search match |
+|---|---|---|
+| never-approved with an open version (only its audience sees it) | the open version's | the open version's only |
+| never-approved, every version discarded | the position row's (the discard copied the last values there) | the position row's |
+| approved, no open version, or viewer outside the audience | the approved | the approved |
+| approved with an open version, viewer in the audience | the approved, plus the marker | the approved **or** the open version's; an issue page marks the latter "Proposed, not approved" |
+
+**Reviewer note**: plan feedback 1 says cards use the open version's values for its audience. For an `approved`
+position the card keeps the approved title, type and issue, because the card says "Approved" and FR-019 forbids the
+approved mark on draft content. Filters, search and the issue page do use the open version's values for its audience.
+
+**Filters with paging**: `viewerStatus`, role, `reviewOverdue` and the open-version values depend on the viewer, so the
+door reads store pages in the list order and keeps filtering until the reply page is full or the store has no more
+(F-014's `merged-pages.ts` cursor: store cursor plus rows already used). A page is short only when it is the last, and
+`nextCursor` is present only while unread rows remain. The list order is the stored title, then id.
 `reviewOverdue` (FR-023): `status !== "retired"` and `nextReviewDate` < today in Australia/Sydney (Canberra time).
 
 ## 4. Who sees what (FR-019; also needs the position's scope and clearance and a view role)
@@ -132,9 +219,19 @@ Status filter values: `draft`, `in-review`, `approved`, `retired`, `discarded`, 
 | Version `discarded` | nobody |
 | Position `never-approved` | `audience` = owner + authors of any version + named approver while a version is In review |
 | Position `approved`, `retired` | everyone who may open it |
+| Person link to a `never-approved` position | the position's `audience` (reads, lists, counts, change feed, history, export) |
+| Issue–interaction row | users who may open both the issue and the interaction |
 | Return comment | owner and authors only (not the approver after the return; FR-017) |
+| Return reason record | no signed-in user (DEC-F022-12) |
 
-The backend keeps `audience` in step in the same change set as every transition, owner change and new author.
+The **store** keeps `audience` in step inside the same transaction as every transition, owner change and new author
+(RS-20); no caller can write it.
+
+**What protects the text fields** (F-006 masks only the fields named in the setting `access.hiddenFields`: the opinion
+fields and `issue.description`): `issue.description` is masked for users without the column profile. `stateOfPlay`,
+`body` and `returnComment` are **not** masked. `stateOfPlay` is protected by the issue's scope, clearance and role;
+`body` by the position's, plus the draft audience for an open version; `returnComment` by the draft audience and by the
+doors, which give it only to the owner and authors.
 
 ## 5. Who may do what
 
@@ -142,19 +239,29 @@ The backend keeps `audience` in step in the same change set as every transition,
 approver right). `Aud` = in the open version's audience. Refusal reasons in brackets are the `reason` values in the
 contract (§6).
 
+**Facts of a child row come from its parent** (CR-F022-01 H). A version row has no owner of its own: every decision on a
+version takes `responsiblePerson` (owner), `namedApprover` and `positionStatus` from the **parent position**, read as
+the caller (a parent that cannot be read means not found). Writing a person link or an issue–interaction row is decided
+as `edit` on the parent issue or position (as part of `create` when the issue is being created).
+
+**Order of checks on every write**: (1) sight (404); (2) for approve, own draft (409 `own_draft`, every author);
+(3) the role right (403); (4) the open-version block (409 `change_in_progress`); (5) the business rules (409).
+So a user with no right to change anything never learns that a hidden change is in progress.
+
 | Action (door) | Allowed to | Refused (reason) | Source |
 |---|---|---|---|
 | Create issue | F-006 `create` business | role (`not_allowed`) | FR-001 |
 | Update, close, reopen, link issue | F-006 `edit` on the issue; and may open the linked record | (`not_allowed`); hidden record (`link_target_not_found`) | FR-002, FR-003 |
 | Create position + v1 | Engager, S&E Lead, Data Steward | Relationship Owner only (`not_allowed`) | FR-010 |
 | Start new version | U, position `approved`, no open version | open exists (`version_open` or `change_in_progress`); retired (`retired`) | FR-020, FR-021 |
+| Start new draft after every version was discarded (same door) | the **owner** with U, position `never-approved`, no open version; starts from the last discarded content; number = approved versions + 1 | not the owner (`not_allowed`, or 404 outside the audience) | FR-014, Story 4 sc. 9, P-04 |
 | Edit Draft content | owner or author of the Draft who is U | others (`not_allowed`); In review or approved (`version_locked`) | FR-020, FR-033 |
 | Submit | owner or author of the Draft who is U; approver named and eligible | no or ineligible approver (`approver_not_eligible`) | FR-015 |
-| Approve | named approver, eligible, not an author; fingerprint and `submissionNumber` match | author (`own_draft`); not named (`not_named_approver`); changed (`content_changed`); older (`stale_submission`); ineligible (`approver_not_eligible`) | FR-016, FR-017 |
-| Return (comment) | named approver, eligible | as approve; no comment (`bad_request`, field `comment`) | FR-017 |
+| Approve | named approver, eligible, not an author; fingerprint and `submissionNumber` match | author (`own_draft`); holds no approve right (403 `not_allowed`); holds it but is not named (`not_named_approver`); changed (`content_changed`); older (`stale_submission`) | FR-016, FR-017 |
+| Return (comment) | named approver, eligible, **an author included** (action `return` has no own-draft step) | no approve right (403); not named (`not_named_approver`); no comment (`bad_request`, field `comment`) | FR-017; spec Edge Cases |
 | Return to draft (reason) | owner, U, scope and clearance, **only** when the named approver is not eligible | approver eligible (`approver_still_eligible`); not owner (`not_allowed`); no reason (`bad_request`) | FR-038 |
 | Discard own Draft | owner or author who is U | In review (`version_in_review`) | FR-034 |
-| Discard open Draft blind | S&E Lead with scope and clearance, position `approved`, blocked by it | In review (`change_in_progress`, same message); never-approved (404) | FR-034 |
+| Discard open Draft blind | S&E Lead with scope and clearance, position `approved`, blocked by it | not an S&E Lead (403); In review (`change_in_progress`, same message); never-approved (404); caller can see the draft (`version_open`); nothing open (412 conflict) | FR-034 |
 | Name or change approver | owner only; no version In review; eligible; not self | (`not_allowed`, `version_in_review`, `approver_not_eligible`, `approver_is_self`) | FR-013 |
 | Change owner | U; no open version | open (`version_open` / `change_in_progress`) | FR-033 |
 | Change review date, links | U; Aud if a version is open | not Aud (`change_in_progress`) | FR-022, FR-033 |
@@ -164,7 +271,29 @@ contract (§6).
 | Delete anything | nobody | (`not_allowed`; no delete door exists) | FR-009 |
 
 `change_in_progress` always carries the one message "This position has a change in progress. Ask the position owner."
-and nothing else (FR-033).
+and nothing about the version (FR-033). For an **S&E Lead with the scope and clearance** only, when the hidden version
+can be discarded, the reply also carries `discardPossible: true`; the screen then says "This change in progress can be
+set aside" and offers the discard. The version's status is never given. `discard-unseen` is never in `allowedActions`:
+the offer exists only in the reply to a blocked action (FR-034).
+
+### 5.1 Linking a position to an issue (`linkToIssue`, `createIssue.links`; FR-002)
+
+The caller needs `edit` on the issue and may open the position. Then, by the position's state:
+
+| Position state | Caller | Behaviour and reply |
+|---|---|---|
+| never-approved, open Draft | owner or author with U | sets the Draft's `proposedIssue`; 200 issue page, the position listed for the audience only, marked proposed |
+| never-approved, open Draft | named approver or other audience without that right | 403 `not_allowed` |
+| never-approved | outside the audience | 400 `link_target_not_found` (as a missing id) |
+| never-approved or approved, version In review | in the audience, with U | 409 `version_locked` |
+| never-approved, every version discarded | owner | 409 `new_version_needed` |
+| approved, no open version | U | 409 `new_version_needed` (start a new version and choose the issue there) |
+| approved, open Draft | owner or author with U | sets the Draft's `proposedIssue`; 200 issue page, marked proposed for the audience; others see no change until approval |
+| approved, open version | U, outside the audience | 409 `change_in_progress` (plus `discardPossible` as above) |
+| retired | U | 409 `retired` |
+| any | no right to change the position | 403 `not_allowed` |
+
+In `createIssue` every link is checked before anything is written; one refused link refuses the whole create.
 
 ## 6. Identifier lists (one spelling everywhere)
 
@@ -174,14 +303,19 @@ and nothing else (FR-033).
 - **Refusal reasons on 409 `refused` (new)**: `own_draft` (existing F-006 value, reused), `not_named_approver`,
   `approver_not_eligible`, `approver_is_self`, `approver_still_eligible`, `content_changed`, `stale_submission`,
   `version_open`, `version_in_review`, `version_locked`, `change_in_progress`, `not_retirable`, `retired`,
-  `role_side_mismatch`.
+  `role_side_mismatch`, `new_version_needed`. A content edit of an In review version is always `version_locked`;
+  `version_in_review` is for discarding it or changing its approver.
 - **400 `bad_request` cases (field named, never the value)**: a missing or empty required field (for example `role`
   on a person link, `comment` on a return); `link_target_not_found` (a link target or issue the caller may not open,
   one body with a missing id, field `links`, `issue`, `person`, `interaction` or `position`).
-- **Mock rules (new)**: RS-20 draft audience, RS-21 locked and in-review content, RS-22 bound position actions, RS-23
-  change blocked outside the audience, RS-24 one open version and unique approved numbers. (RS-01 to RS-19 exist.)
+- **Mock rules (new)**: RS-20 draft audience, RS-21 allowed writes, RS-22 position actions, RS-23 change blocked
+  outside the audience, RS-24 one open version and unique approved numbers, RS-25 issue–interaction rows, RS-26 return
+  reason records. (RS-01 to RS-19 exist in this checkout; numbers are re-read at rebase, DEC-F022-10.)
+- **Store actions**: `srih_PositionOpenVersionState`, `srih_DiscardOpenDraft`, `srih_ChangePositionState` with
+  `Change` = `submit`, `approve`, `return`, `return-to-draft`, `discard`, `restart-draft`, `retire`, `name-approver`.
+- **Ask source rule (new)**: SCK-08 (SCK-07 is taken by F-019).
 - **Fault modes** (F-002's, reused): `down`, `slow`, `throttled`, `bad_data`, `duplicate`.
-- **Position events**: §1.5.
+- **Position events**: §1.7.
 
 ## 7. Screen words (NFR-UX-04: icon + word, never colour alone)
 
@@ -223,6 +357,7 @@ where the value changed:
 | `tests/support/scope-change-fixtures.ts` L45 and the scope-change tests | positions and versions | updated for `authors` and the RS-23 block |
 | `tests/support/records-samples.ts` L20, L22 | "Synthetic issue", "Synthetic position" | unchanged |
 | `tests/integration/records-canary.test.ts` L9 | search over `srih_positionversion` | re-run with RS-20 |
+| `tests/integration/record-scope-rules.test.ts` L44–65; `record-scope-no-change.test.ts` L27–28; `tests/support/records-fixtures.ts` | create a position and a version straight through the connector | **changed**: the sample uses an allowed type and status and a caller who may create (RS-21) |
 
 No test asserts `positionType === "policy"` (**Observed**).
 
@@ -233,7 +368,9 @@ the cast; hub users from `generated/seeded-hub-users.json`. Key items: the story
 (versions 1–3 approved, version 4 `in-review` with real changes, named approver `SEED-USER-005` who is not an author;
 the one position awaiting approval, SYN 9.4); two Approvers who may open it (one named) and one who may not (a third
 Approver persona is added to the access settings seed only if the two existing ones cannot cover the case; DEC-F022-04);
-the cases marked "(test)" are inputs only, created through the hub by the test.
+the cases marked "(test)" are inputs only, created through the hub by the test. Issue–interaction rows are seeded for
+FR-030 item 2 (including one whose interaction a test user may not open), and one interaction has **more than nine**
+people with roles, for raising an issue from a large meeting.
 
 ## Sources used
 
