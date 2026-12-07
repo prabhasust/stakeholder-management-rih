@@ -923,3 +923,47 @@ All results **Observed**, simulated mode.
 - `npm run test:e2e`: 367 passed, 3 skipped. It rewrote one and deleted two tracked files under `test-results/`;
   restoring them needed a permission this run did not have.
 - Gate check: G3 and G4 stale for the expected files only.
+
+## PR feedback 2, 8 Dec (`review/pr-feedback-2.md`)
+
+Simulated mode. G3 (plan documents, now also `contracts/interaction-screens-ui.md`) and G4 (`tasks.md`) are stale for the
+expected reasons; a person re-approves them at the code gate.
+
+### Decisions recorded
+
+- **CR-F016-09 and ADR-F016-09 stay Proposed** (OI-F016-21, architect and security lead). `hasHiddenLinks` now makes no
+  call outside simulated mode, so a confirm and a date change are refused as unavailable there.
+- `hiddenFields` in the CR-F016-08 reply is confirmed. F-006's agreement to the log changes is OI-F016-22.
+
+### Changed
+
+- Reload: a changed Source is always said to replace the source held now; when both changed People or Topics, theirs are
+  named. "Nothing on this form was changed by them" is left out when a changed source could not be compared.
+- A change the hub could not confirm offers Reload on the edit form.
+- The timeline puts focus on the last entry when "Show more" or "Try again" goes away. A refused pasted document link is
+  told beside the paste box.
+- Tests: the silent skips named by the review now need a checked case, and the two removed lists give 200 to a holder and
+  403 to others; a source change is in the change-history test; the safe-retries header is corrected.
+- The temporary measurement test is deleted. Its counts are the 300-people table under "PR feedback 1".
+
+### The intermittent `records-offline` failure: explained and fixed
+
+**Observed**: with `runInternalPeopleSync()` called once at start, `register-list-search` "fr_001 every card" fails with
+the same assertion, and the card is a synthetic internal person the sync had just made (`written: 43`).
+**Inferred**: in a real run the scheduled directory pick-up starts that sync on each quarter hour, so the file failed
+only when a run crossed one. Internal people are hub-wide and general, so no access rule was broken. The test now calls
+`stopScheduledPickup()`, as `register-role-filter` does.
+
+### Fail-first
+
+- Seen failing: the sandbox gate (connector and door), the two focus cases, the pasted link, the three Reload wordings
+  and Reload after an unknown outcome.
+- Never seen failing: "a new interaction offers no Reload" (it guards the new condition), and the tightened or added
+  checks of existing behaviour (silent skips, source history).
+
+### How to read this change
+
+1. `connectors/record-store/record-store-connector.ts` (`hasHiddenLinks`): the mode gate.
+2. `apps/web/src/features/interactions/reapply-typed-values.tsx`: what Reload says.
+3. `apps/web/src/shared/timeline/Timeline.tsx` (`useFocusKeptAfterMore`).
+4. `apps/web/src/features/interactions/SourceChooser.tsx` (`faultsPasteBox`).

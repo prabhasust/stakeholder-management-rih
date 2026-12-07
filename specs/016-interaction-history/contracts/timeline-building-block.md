@@ -47,6 +47,7 @@ Rules:
   alone; Story 8 sc. 4).
 - TB-W3 The block shows only what the door returned: no count of hidden people, no "+n", no placeholder (FR-010).
 - TB-W4 Paging: "Show more" sends the `nextCursor`; entries already shown stay; nothing repeats (FR-004).
+  When the button goes away with the last page, focus moves to the last entry, never to the top of the page (WCAG 2.4.3).
 - TB-W5 Messages are UI-07 of `interaction-screens-ui.md`; the word "scope" never appears (FR-028).
 - TB-W6 Keyboard: every entry, its expand button, every filter and "Clear all filters" reachable with a visible focus;
   WCAG 2.1 AA (NFR-002). Filter and keyword state is held in memory only, never in the address or browser storage

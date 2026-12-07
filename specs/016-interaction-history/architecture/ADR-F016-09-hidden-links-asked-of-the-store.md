@@ -1,7 +1,8 @@
 # ADR-F016-09 — The store answers whether a link is hidden; the hub then refuses
 
-**Status**: Proposed (built in simulated mode; approval at G5). **Source**: FR-019, FR-021; PR gate decision 4,
-8 Dec 2026; CR-F016-09.
+**Status**: Proposed. Built in simulated mode only. The PR gate (pass 2, 8 Dec 2026) left it Proposed: it is an
+elevated read inside the store, a security control that DLG-001 does not delegate, so the architect and security lead
+decide it (OI-F016-21). **Source**: FR-019, FR-021; PR gate decision 4, 8 Dec 2026; CR-F016-09.
 
 ## Context
 A link takes the stricter level of its person and its interaction, so an editor may not be able to read it. As the
@@ -20,4 +21,5 @@ not read? On yes the hub refuses with one fixed sentence.
 4. A link count kept on the interaction: a schema change, and wrong as soon as a count and the links drift apart.
 
 ## Consequences
-The real store needs the rule built (OI-F016-21). Until then a confirm or date change there is refused as unavailable.
+The real store would need a rule that can see every link while answering only yes or no (OI-F016-21). Until the decision
+the connector does not ask in sandbox or live mode, and a confirm or date change there is refused as unavailable.

@@ -13,7 +13,12 @@ import {
 } from "../support/register-doors";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+beforeAll(async () => {
+  system = await startSystem({ write: () => undefined });
+  // Every card is compared with the seed. On each quarter hour the scheduled pick-up starts the internal-people sync,
+  // which adds people the seed does not hold, so a run that crossed one failed now and then.
+  system.stopScheduledPickup();
+}, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const tokens = new Map<string, string>();
@@ -78,7 +83,7 @@ describe("TS-04 the list door gives the key's ids (FR-001, FR-002)", () => {
           expect(Object.hasOwn(card, "organisationStatus"), `${card.id} organisationStatus`).toBe(true);
         }
         // Only records the user may open are listed (FR-002).
-        // Named first: this has failed now and then in a full run, and the card itself is what explains it.
+        // The card is printed, so a record from somewhere unexpected can be recognised.
         expect(seedRow(card.id), `${user} was listed a card that is not in the seed: ${JSON.stringify(card)}`).toBeDefined();
         expect(userMayOpen(user, seedRow(card.id)!), `${user} may open ${card.id}`).toBe(true);
       }

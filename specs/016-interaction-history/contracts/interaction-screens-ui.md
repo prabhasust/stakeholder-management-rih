@@ -72,7 +72,7 @@ A panel on the record page. `opened`: title, date, from or organiser, document t
 | M-13 | document not openable | "You can't open the original. It may have been removed, or you may not have access. Ask {ownerName}." |
 | M-14 | field required / not on list / retired | "{Field} is needed." / "Choose a {field} from the list." / "{Value} is no longer used. Choose another." |
 | M-15 | source not openable on save | "You can't open that source right now, so it can't be added. Check the link or choose another." |
-| M-16 | save busy / outcome unknown | F-013's save messages ("The hub could not save this change. Nothing was changed. Try again." / "The hub could not confirm the change. Open the interaction again to check.") |
+| M-16 | save busy / outcome unknown | F-013's save messages ("The hub could not save this change. Nothing was changed. Try again." / "The hub could not confirm the change. Open the interaction again to check."); on the edit form, outcome unknown also offers "Reload" |
 | M-17 | access log unavailable | F-013's `log_unavailable` words |
 | M-18 | remove or restore not allowed | "Only a {role word} can do this." |
 | M-19 | restore list empty | "Nothing to restore." |

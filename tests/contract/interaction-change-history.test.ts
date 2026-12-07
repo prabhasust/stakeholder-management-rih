@@ -120,8 +120,9 @@ describe("TS-37 an interaction's create and changes are in the change history", 
     const removed = await interactionWrites.update(system, token, id, { source: null }, { version: String(replaced.body.version) });
     expect(removed.status, removed.text).toBe(200);
     const afterRemove = valuesByField((await auditedHistoryOf(system, "interaction", id)).slice(-1));
-    expect(afterRemove.sourceLink).toEqual([second, null]);
-    expect(afterRemove.sourceType).toEqual(["document", null]);
+    // The store takes no null for either field: a cleared source is an empty link and the pack's no-source type (T029).
+    expect(afterRemove.sourceLink).toEqual([second, ""]);
+    expect(afterRemove.sourceType).toEqual(["document", "synthetic"]);
   }, 90_000);
 
   it("fr_019 a confirmation keeps the status before and after", async () => {

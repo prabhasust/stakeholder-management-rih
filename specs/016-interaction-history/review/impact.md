@@ -48,3 +48,17 @@ Feedback: `review/pr-feedback-1.md`. Code, tests and the F-016 documents were ch
 | `plan.md`, `tasks.md` approvals (G3, G4) | Stale | Re-approved at the code gate |
 | F-049 | Not edited | Until it opens the scope-change door, the hidden-link confirm case is proved against a stubbed store answer |
 | F-036 | Not edited | Store-call budgets and speed runs go to the one end-to-end pass (WVR-PERF-01, record pending) |
+
+# Impact of PR feedback 2 on other artefacts
+
+Feedback: `review/pr-feedback-2.md`. Code, tests and the F-016 documents were changed; details in `implementation-notes.md`.
+
+| Artefact | State | Effect |
+|---|---|---|
+| `contracts/interaction-screens-ui.md` | Edited | M-16: the edit form offers Reload when the outcome is unknown. A plan document, re-approved at the code gate |
+| `contracts/timeline-building-block.md` | Edited | TB-W4: where focus goes on the last page |
+| `contracts/record-store-hidden-links.openapi.yaml`, ADR-F016-09, CR-F016-09 | Edited, still Proposed | Not called outside simulated mode (OI-F016-21) |
+| `checklists/open-items.md` | Edited | OI-F016-21 reworded; OI-F016-22 added |
+| `connectors/record-store/SPEC.md`, `docs/release-notes/F-016.md` | Edited | The simulated-only gate |
+| F-014 `tests/system/register-list-search.test.ts` | Test changed | Stops the scheduled pick-up, as `register-role-filter` does |
+| `governance/packs/016-interaction-history/G5-pack.md` | Updated | New results and open items |
