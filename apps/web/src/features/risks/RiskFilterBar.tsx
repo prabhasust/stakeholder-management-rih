@@ -45,14 +45,16 @@ export function RiskFilterBar({ state, settings }: { state: RegisterViewState; s
 
   return (
     <>
-      <Toolbar>
-        <TitleSearch key={searchReset} keyword={view.keyword} onSearch={setKeyword} />
-        {choices.map((choice) => (
-          <FilterSelect key={choice.name} label={choice.label} value={view.filter[choice.name]} options={choice.options}
-            onChange={(value) => setFilters({ [choice.name]: value })} />
-        ))}
-        <SecondaryButton label="Filter by owner" onClick={() => setPicking(true)} />
-      </Toolbar>
+      <div className="risk-toolbar">
+        <Toolbar>
+          <TitleSearch key={searchReset} keyword={view.keyword} onSearch={setKeyword} />
+          {choices.map((choice) => (
+            <FilterSelect key={choice.name} label={choice.label} value={view.filter[choice.name]} options={choice.options}
+              onChange={(value) => setFilters({ [choice.name]: value })} />
+          ))}
+          <SecondaryButton label="Filter by owner" onClick={() => setPicking(true)} />
+        </Toolbar>
+      </div>
       <FilterChips
         chips={chips}
         onRemove={(key) => setFilters(key === "cell" ? { likelihood: undefined, consequence: undefined } : { [key]: undefined })}

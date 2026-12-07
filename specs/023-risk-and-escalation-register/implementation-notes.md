@@ -350,6 +350,42 @@ The browser run empties `test-results/`. `contrast-report.json` was rebuilt with
 | T096 | 09:30 (8 Dec) | each screenshot is beside its target in the G5 pack; no test command |
 | T089 (open) | 09:30 (8 Dec) | `npm test -- tests/security`: 527 passed; `gitleaks` refused |
 
+## Continuation run, 8 Dec, about 09:15: screen differences fixed
+
+- **Open tasks, unchanged**: T018 and T091 wait for F-016 to merge (coordinator instruction below); `7203d19`, the base
+  head seen in this run, does not hold F-016. T089 waits for the secret scan, refused again.
+- ASSUMPTION: the G5 pack recommended "fix before approval" for screen differences 1 to 3 (FR-030), so they are fixed
+  here under the guardrail "apply a recommended option": the register's filters sit in a card; Description and Actions
+  have space above them; a sensitivity badge wraps under the title, not under the row's icon. Only
+  `apps/web/src/features/risks/` changed, with three new browser cases. All three failed first.
+- **Pictures are out of date** for those screens. Retaking them was refused. The coordinator runs
+  `RISK_SHOTS=take npm run test:e2e -- risk-screenshots` on a pack the system can start.
+- **Test pack**: browser tests ran on a temporary 2.11.0 made from the base merge's generation log; both identity seeds
+  had the approved hashes (`ab9720790a71`, `ea9cad343665`). Pack 2.13.0 was then generated again, and its diff has the
+  same checksum as before the swap. The 09:16 snapshot commit holds the temporary pack; the working tree does not.
+
+| Check | Pack | Result (Observed) |
+|---|---|---|
+| Risk browser specs and the smoke set | 2.11.0 | 169 passed, 47 skipped |
+| `npm test -- apps/web tests/unit/risk tests/unit/design tests/security --maxWorkers=3` | 2.13.0 | 139 files passed, 13 failed, all in `tests/security`. Four of them run again stop at "The seed GEN-018 has no review record yet"; the same cause for the other nine is inferred |
+| Build, lint, type check; `validate`, `reconcile`; residency; Graph scopes | 2.13.0 | pass |
+| `gitleaks detect` | - | **not run** (refused) |
+
+## Second verification repair attempt, 8 Dec, about 09:30: no code or test changed
+
+- **Observed**: `.sdd-verify/verify.log` shows lint passing, then type check, then `npm test` with failures in 22 files.
+  It had no final summary when read (last write 09:30), so 22 may not be the full count.
+- **Observed**: seven of those files were run again at pack 2.13.0. The errors read from `records-seed-version`,
+  `start-background`, `assistant-answer-key-isolation`, `risk-faults` and `f009-every-change-kind` say "The seed
+  GEN-018 has no review record yet". `records-mock-access-decision` passed on its own (10 of 10).
+- **Inferred**: most of the other failures have the same cause, because they start the system or run suites that do.
+  `start-command` may instead be the port conflict recorded under "Checks". Neither is proved until the record exists.
+- **Why no fix**: `directory-review-GEN-018.yaml` is a person's data review. The coordinator instruction below also
+  holds T018 until F-016 merges. Verification will keep failing until F-016 is merged in, pack 2.13.0 is regenerated
+  and a person has reviewed its seeds (`directory-review-GEN-018.yaml`, `change-records-review-GEN-009-R8.yaml`).
+- **To remove before the PR**: `tests/unit/zz-debug-t016.test.ts` is a temporary debug probe that a snapshot commit
+  picked up. It checks nothing and writes `test-results/debug-t016.txt`. It is not part of this failure, so it was left.
+
 ## Coordinator instruction for the next implement round (8 Dec 2026, 08:20, under DLG-001)
 
 - **Do T092 to T097 and T089 in this round.**

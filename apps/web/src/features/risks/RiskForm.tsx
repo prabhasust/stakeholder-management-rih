@@ -97,8 +97,10 @@ function RiskFields({ settings, risk }: { settings: RiskSettingsView; risk?: Ris
           <TextInput {...field("title")} />
           <SelectField {...field("category")} choices={categoryChoices(settings, risk?.category)} placeholder="Choose a category" />
         </FieldGrid>
-        {longText("description")}
-        {longText("actions")}
+        <div className="risk-long-text">
+          {longText("description")}
+          {longText("actions")}
+        </div>
       </FormSection>
       <FormSection title="Rating">
         <FieldGrid narrow={narrow}>

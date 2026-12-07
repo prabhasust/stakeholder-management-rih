@@ -6,7 +6,7 @@
 - T089 needs only the secret scan, which this agent was refused.
 - FR-031 (the Home card) is not met.
 - There is a test-first gap for you to decide (section 3).
-- Two screens differ visibly from the target (section 7).
+- Three screen differences are now fixed, but **the pictures in section 7 still show them** (retaking was refused).
 
 ## 1. What you are approving
 
@@ -20,8 +20,8 @@ Paths are under `specs/023-risk-and-escalation-register/` unless they start with
 | `spec.md` (not changed) | `48f3da5ac64c` |
 | `plan.md` | `a35a59826a70` |
 | `tasks.md` (ticks, and the converge step's Phase 12) | `ca86033595e0` |
-| `implementation-notes.md` | `1f652b2713b4` |
-| `traceability.md` | `0efb42a13e20` |
+| `implementation-notes.md` | `91a125a68d72` |
+| `traceability.md` | `1727f0c83102` |
 | `contracts/risk-bff.openapi.yaml` | `e24640e6265a` |
 | `sandbox-handoff.md` | `241dfbc90e81` |
 | `docs/runbook-f023.md` | `0ed656a6c8c8` |
@@ -105,7 +105,7 @@ see `sandbox-handoff.md`.
 | After F-016 merges: T018 (pack 2.13.0, with GEN-018 and GEN-009-R8 reviews), then T091 with the full `npm test` | coordinator, product owner |
 | Run `gitleaks detect --source . --config .gitleaks.toml --no-banner` to close T089 | coordinator |
 | Decide the test-first gap (section 3) | code owners |
-| Decide the screen differences (section 7) | coordinator, product owner |
+| Retake the pictures and look at the fixed screens (section 7) | coordinator, product owner |
 | Confirm the new "too long" messages (T095) | product owner |
 | Re-approve G3 for `plan.md`, `quickstart.md`, `risk-answer-key.schema.json`, `risk-screens-ui.md` | coordinator |
 | Accept that FR-031 is not met, or plan the Home card (OI-F023-12) | product owner |
@@ -133,14 +133,22 @@ chip spacing. They were not retaken: the capture needs a setting this run was re
 Seen by the builder in the register table, matrix, escalated list, risk page, new risk and escalate dialog. The other
 pictures were not looked at again in this round.
 
-| # | Difference | Recommendation |
+| # | Difference | State |
 |---|---|---|
-| 1 | Register: the filters sit on the canvas, not in a white card as on the stakeholder list | Fix before approval, then retake |
-| 2 | Risk form: Description and Actions have no space above them | Fix before approval, then retake |
-| 3 | Register: a "Sensitive" badge can drop under the row's icon | Fix with 1 |
+| 1 | Register: the filters sat on the canvas, not in a white card as on the stakeholder list | **Fixed** after the pictures |
+| 2 | Risk form: Description and Actions had no space above them | **Fixed** after the pictures |
+| 3 | Register: a "Sensitive" badge could drop under the row's icon | **Fixed** after the pictures |
 | 4 | The matrix has no target picture; no pattern exists for it yet | Design-system owner to accept |
 
-These were not fixed here: this round's tasks did not include screen changes.
+Each of 1 to 3 has a browser case that failed before the fix and passes after it. **Nobody has looked at the fixed
+screens**: the pictures below are the old ones. To retake them, on a pack the system can start:
+`RISK_SHOTS=take npm run test:e2e -- risk-screenshots`.
+
+**Latest run, after the fixes** (this replaces the browser row in section 5): risk specs and the smoke set on the
+temporary 2.11.0, 169 passed, 47 skipped. Build, lint, type check, `validate`, `reconcile`, residency and Graph scopes
+pass at 2.13.0. Web, risk unit, design and security tests at 2.13.0: 139 files passed, **13 failed**, all in
+`tests/security`; four run again stop at the missing GEN-018 review (the same for the other nine is inferred). The 09:16
+snapshot commit also holds the temporary pack.
 
 ### Light
 
