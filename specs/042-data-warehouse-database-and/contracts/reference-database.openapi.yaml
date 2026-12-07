@@ -1,0 +1,176 @@
+openapi: 3.1.0
+info:
+  title: Reference database read interface (SYS-025) - generic stand-in, read by CON-25 and the database mock (F-042)
+  version: 1.0.0
+  x-data-class-rule: >
+    Every field carries x-data-class (API-09). Reference row fields are general (spec "Data and classification",
+    Assumption); scope and sensitivity are general. No field about a person exists.
+  description: >
+    Copies the interface of SIM v1.5 section 5.11: GET /db/reference/{table}?after=<cursor> (read-only, paged) and
+    POST /db/queries/{name} (named queries with parameters only; no free-text query). No product is named (SIM A7,
+    FS O19), so this is a generic read-only database interface; paths are SIM's, without /v1 (vendor-convention
+    exception to API-10). There is no write operation (FR-005, SYS-025 note "read-only"). Every request carries a
+    bearer token from the identity mock for the signed-in person (FR-007b, Q7) and x-ms-client-request-id (UUID v4).
+    The mock returns only rows that person may see by the seed's access rule (SIM-MCK-16; a copy for early warning,
+    CF-21). A test-only run setting accessFilterOff turns that copy off (A-09, US2-12); it exists only in the mock.
+    TLS 1.2 or higher (FR-020).
+servers:
+  - url: https://127.0.0.1:3449
+    description: database mock, simulated mode only (DEC-F042-09). Sandbox does not exist; live is refused.
+security:
+  - personBearer: []
+paths:
+  /db/reference/{table}:
+    get:
+      operationId: readReferenceTable
+      summary: Read one page of a reference table
+      description: >
+        Page size 50 (DEC-F042-11). Rate limit: the connector's own limiter (FR-021); throttled mode answers 429 with
+        Retry-After. A cursor the mock did not issue in this run is answered 400 cursor_unknown.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - name: table
+          in: path
+          required: true
+          schema: { type: string, enum: [projects, sites], x-data-class: general }
+        - name: after
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9_.~-]+$', x-data-class: general }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferencePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /db/queries/{name}:
+    post:
+      operationId: runNamedQuery
+      summary: Run one named query with declared parameters only
+      description: >
+        Only the names and parameters below. An unknown name, free text (any property not declared, for example sql,
+        query or text) or a parameter of the wrong kind is refused 400 before any row is read (FR-006: the mock refuses
+        the same requests the connector refuses). Results are paged like a table read.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64, x-data-class: general }
+          description: Validated against the list in the body schema; any other name is 400 unknown_query.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/SitesForProjectParameters'
+                - $ref: '#/components/schemas/ProjectsByStorylineParameters'
+      responses:
+        '200':
+          description: One page of the query result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferencePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    personBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Identity-mock token for a seeded hub user; no service token; a real token is refused.
+  parameters:
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      schema: { type: string, format: uuid, x-data-class: general }
+  schemas:
+    SitesForProjectParameters:
+      type: object
+      additionalProperties: false
+      required: [queryName, projectId]
+      properties:
+        queryName: { const: sites-for-project, x-data-class: general, description: Equal to the path name; set by CON-25 }
+        projectId: { type: string, pattern: '^PRJ-[0-9]{3}$', x-data-class: general }
+        after: { type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9_.~-]+$', x-data-class: general }
+    ProjectsByStorylineParameters:
+      type: object
+      additionalProperties: false
+      required: [queryName, storyline, includeRetired]
+      properties:
+        queryName: { const: projects-by-storyline, x-data-class: general, description: Equal to the path name; set by CON-25 }
+        storyline: { type: string, enum: [C, D], x-data-class: general }
+        includeRetired: { type: boolean, x-data-class: general }
+        after: { type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9_.~-]+$', x-data-class: general }
+    ReferencePage:
+      type: object
+      additionalProperties: false
+      required: [rows, nextCursor]
+      properties:
+        rows:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/ReferenceRow' }
+        nextCursor:
+          type: [string, 'null']
+          maxLength: 256
+          x-data-class: general
+    ReferenceRow:
+      type: object
+      additionalProperties: false
+      required: [rowId, table, name, storyline, scope, sensitivity, retired, locality]
+      properties:
+        rowId: { type: string, pattern: '^(PRJ|SITE)-[0-9]{3}$', x-data-class: general }
+        table: { type: string, enum: [projects, sites], x-data-class: general }
+        name: { type: string, minLength: 1, maxLength: 120, x-data-class: general }
+        storyline: { type: string, enum: [C, D], x-data-class: general }
+        scope: { type: string, enum: [network, retail-facing], x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
+        retired: { type: boolean, x-data-class: general }
+        projectId: { type: string, pattern: '^PRJ-[0-9]{3}$', x-data-class: general }
+        locality: { type: string, minLength: 1, maxLength: 120, x-data-class: general }
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:mock:database:bad_request
+            - urn:srih:mock:database:unknown_query
+            - urn:srih:mock:database:free_text_refused
+            - urn:srih:mock:database:cursor_unknown
+            - urn:srih:mock:database:not_signed_in
+            - urn:srih:mock:database:throttled
+            - urn:srih:mock:database:unavailable
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, x-data-class: general }
+        detail: { type: string, maxLength: 500, x-data-class: general }
+        correlationId: { type: string, format: uuid, x-data-class: general }
+  responses:
+    BadRequest:
+      description: Unknown table or query, free text, an undeclared parameter, or an unknown cursor
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotSignedIn:
+      description: No token, a token not from the identity mock, a real token, or not a seeded person
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Throttled:
+      description: Throttled mode; Retry-After in seconds
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1, x-data-class: general }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unavailable:
+      description: Down mode
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }

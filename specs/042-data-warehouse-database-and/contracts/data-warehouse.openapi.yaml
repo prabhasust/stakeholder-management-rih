@@ -1,0 +1,206 @@
+openapi: 3.1.0
+info:
+  title: Data warehouse load interface (SYS-016) - generic stand-in, read by CON-24 and the warehouse mock (F-042)
+  version: 1.0.0
+  x-data-class-rule: >
+    Every field carries x-data-class (API-09). The row envelope (sourceRecordId, sourceTable, scope, sensitivity,
+    loadTime) and load fields are general. Row field values carry the canonical model's class for that field
+    (packages/canonical-model/schemas/*.schema.json x-data-class); only fields of a class the target is approved for
+    are sent (FR-012), and never restricted, opinion or prohibited fields.
+  description: >
+    Copies the interface of SIM v1.5 section 5.10: POST /warehouse/loads (a batch of rows, each with scope,
+    sensitivity, source record identifier and load time) and GET /warehouse/loads/{id} (status, row count, checksum).
+    No product is named (SIM A7, FS O19), so this is a generic warehouse load interface; the paths are SIM's, without a
+    /v1 segment, because they copy a target's interface rather than a hub API (vendor-convention exception to API-10,
+    as F-007 and F-017 record for Graph). The connector has no operation that reads rows back (FR-004, US1-9).
+    Every request carries a bearer token from the identity mock for the signed-in person (FR-015, Q7) and
+    x-ms-client-request-id (UUID v4), which the mock writes to its request log (FR-019; F-002 callerRequestIdentifier).
+    TLS 1.2 or higher (FR-020). Re-sending a loadId replaces that load's rows (Q5, FR-003).
+    The mock records every received row's sourceRecordId, sensitivity and field names with their classes in its
+    request log before it validates the body. So a restricted row, or a field of a class the run does not approve,
+    is recorded and flagged (SIM-MCK-10) even though the schema then refuses it with 400. Tests read that record.
+servers:
+  - url: https://127.0.0.1:3448
+    description: warehouse mock, simulated mode only (DEC-F042-09). Sandbox does not exist; live is refused.
+security:
+  - personBearer: []
+paths:
+  /warehouse/loads:
+    post:
+      operationId: submitLoad
+      summary: Load a batch of rows; the same loadId replaces that load's rows
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Equal to body.loadId (API-08). A different value is refused 400.
+          schema: { type: string, pattern: '^LOAD-[A-Za-z0-9-]{1,60}$', x-data-class: general }
+      description: >
+        Rate limit: the connector's own limiter (FR-021, test-only limit); the mock answers 429 with Retry-After in
+        throttled mode. Input limits: 1 to 5,000 rows (DEC-F042-06); each field value at most 4,000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoadRequest' }
+      responses:
+        '202':
+          description: Accepted and held; read the status to reconcile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoadStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /warehouse/loads/{loadId}:
+    get:
+      operationId: readLoadStatus
+      summary: Read a load's status, row count and checksum
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - name: loadId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^LOAD-[A-Za-z0-9-]{1,60}$', x-data-class: general }
+      responses:
+        '200':
+          description: The load's status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoadStatus' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    personBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        A token for the signed-in person from the identity mock (simulated: true, a MOCK-KEY- signing key, an oid that
+        is a seeded hub user). No service token is accepted (Q7, A-05). A real token is refused (SIM-M365-04).
+  parameters:
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      schema: { type: string, format: uuid, x-data-class: general }
+  schemas:
+    LoadRequest:
+      type: object
+      additionalProperties: false
+      required: [loadId, loadTime, rows]
+      properties:
+        loadId: { type: string, pattern: '^LOAD-[A-Za-z0-9-]{1,60}$', x-data-class: general }
+        loadTime: { type: string, format: date-time, x-data-class: general }
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/WarehouseRow' }
+    WarehouseRow:
+      type: object
+      additionalProperties: false
+      required: [sourceRecordId, sourceTable, scope, sensitivity, loadTime, fields]
+      properties:
+        sourceRecordId: { type: string, minLength: 1, maxLength: 64, x-data-class: general }
+        sourceTable: { type: string, enum: [interaction, commitment, risk], x-data-class: general }
+        scope: { type: string, enum: [network, retail-facing], x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
+        loadTime: { type: string, format: date-time, x-data-class: general }
+        fields: { $ref: '#/components/schemas/RowFields' }
+    RowFields:
+      type: object
+      additionalProperties: false
+      description: >
+        The mapped fields of one record (data-model section 3.2). Each property carries the canonical model's class.
+        The connector sends a property only if its class is in the target's approved list; with the test-only list
+        [general] only the general properties below can appear. Classes general-personal, sensitive and opinion are
+        listed so the mock can record and flag a property that should not have been sent (SIM-MCK-10).
+      properties:
+        subject: { type: string, maxLength: 4000, x-data-class: general }
+        interactionType: { type: string, maxLength: 100, x-data-class: general }
+        occurredAt: { type: string, format: date-time, x-data-class: general }
+        sourceType: { type: string, maxLength: 100, x-data-class: general }
+        status: { type: string, maxLength: 100, x-data-class: general }
+        title: { type: string, maxLength: 4000, x-data-class: general }
+        madeBy: { type: string, maxLength: 200, x-data-class: general }
+        dueDate: { type: string, format: date, x-data-class: general }
+        sourceInteraction: { type: string, maxLength: 64, x-data-class: general }
+        category: { type: string, maxLength: 100, x-data-class: general }
+        likelihood: { type: string, maxLength: 100, x-data-class: general }
+        consequence: { type: string, maxLength: 100, x-data-class: general }
+        rating: { type: string, maxLength: 100, x-data-class: general }
+        escalated: { type: boolean, x-data-class: general }
+        escalatedOn: { type: string, format: date, x-data-class: general }
+        responsiblePerson: { type: string, maxLength: 200, x-data-class: general-personal }
+        escalatedTo: { type: string, maxLength: 200, x-data-class: general-personal }
+        summary: { type: string, maxLength: 4000, x-data-class: sensitive }
+        decisions: { type: string, maxLength: 4000, x-data-class: sensitive }
+        outcomes: { type: string, maxLength: 4000, x-data-class: sensitive }
+        description: { type: string, maxLength: 4000, x-data-class: sensitive }
+        closureNote: { type: string, maxLength: 4000, x-data-class: sensitive }
+        actions: { type: string, maxLength: 4000, x-data-class: sensitive }
+        notes: { type: string, maxLength: 4000, x-data-class: opinion }
+        stakeholderViews: { type: string, maxLength: 4000, x-data-class: opinion }
+        sentiment: { type: string, maxLength: 100, x-data-class: opinion }
+    LoadStatus:
+      type: object
+      additionalProperties: false
+      required: [loadId, status, rowCount, checksum]
+      properties:
+        loadId: { type: string, pattern: '^LOAD-[A-Za-z0-9-]{1,60}$', x-data-class: general }
+        status: { type: string, enum: [complete, failed], x-data-class: general }
+        rowCount: { type: integer, minimum: 0, maximum: 5000, x-data-class: general }
+        checksum:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          x-data-class: general
+          description: SHA-256 over the rows held for this loadId, computed by loadChecksum (DEC-F042-05)
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:mock:warehouse:bad_request
+            - urn:srih:mock:warehouse:not_signed_in
+            - urn:srih:mock:warehouse:forbidden
+            - urn:srih:mock:warehouse:not_found
+            - urn:srih:mock:warehouse:throttled
+            - urn:srih:mock:warehouse:unavailable
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, x-data-class: general }
+        detail: { type: string, maxLength: 500, x-data-class: general }
+        correlationId: { type: string, format: uuid, x-data-class: general }
+  responses:
+    BadRequest:
+      description: The body breaks the schema, has more than 5,000 rows, or the Idempotency-Key differs from loadId
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotSignedIn:
+      description: No token, a token not from the identity mock, a real token, or not a seeded person
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Forbidden:
+      description: The person may not load to this warehouse (the mock's copy; a real product's own permission check)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotFound:
+      description: No load with this loadId in this run
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Throttled:
+      description: Throttled mode; Retry-After in seconds
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1, x-data-class: general }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unavailable:
+      description: Down mode, or the run setting failAfterRows reached (the rows before it are kept)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }

@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wider-backend-seeds.schema.json",
+  "title": "Profile of the F-003 mock seed for sys-016, sys-025 and sys-026 (F-042)",
+  "description": "A seed for these three targets must first pass F-003's mock-seed.schema.json, unchanged (P3: one seed definition). This profile only narrows it: it adds nothing that F-003's schema would refuse, because realInterfaceForm and mockSeedForm are open objects there. The realInterfaceForm of an ordinary item is exactly the row, reference row or report row the target receives or serves (contracts data-warehouse, reference-database and reporting-tool), so the seed form and the real-interface form agree (SIM-DAT-10, US4-16). Records with a mockSeedForm.faultFixtureId are F-003's fault fixtures and are not narrowed (FR-025). Validated by tests/contract/wider-backend-seeds.test.ts with ajv 2020 (T-SEED-02).",
+  "type": "object",
+  "required": ["seedName", "targetSysId", "targetConId", "marker", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "seedName": { "const": "sys-016" },
+        "targetSysId": { "const": "SYS-016" },
+        "targetConId": { "const": "CON-24" },
+        "records": { "type": "array", "items": { "anyOf": [ { "$ref": "#/$defs/faultFixture" }, { "$ref": "#/$defs/warehouseItem" } ] } }
+      }
+    },
+    {
+      "properties": {
+        "seedName": { "const": "sys-025" },
+        "targetSysId": { "const": "SYS-025" },
+        "targetConId": { "const": "CON-25" },
+        "records": { "type": "array", "items": { "anyOf": [ { "$ref": "#/$defs/faultFixture" }, { "$ref": "#/$defs/referenceItem" } ] } }
+      }
+    },
+    {
+      "properties": {
+        "seedName": { "const": "sys-026" },
+        "targetSysId": { "const": "SYS-026" },
+        "targetConId": { "const": "CON-26" },
+        "records": { "type": "array", "items": { "anyOf": [ { "$ref": "#/$defs/faultFixture" }, { "$ref": "#/$defs/reportItem" } ] } }
+      }
+    }
+  ],
+  "$defs": {
+    "faultFixture": {
+      "type": "object",
+      "required": ["mockSeedForm"],
+      "properties": {
+        "mockSeedForm": { "type": "object", "required": ["faultFixtureId"], "properties": { "faultFixtureId": { "type": "string", "pattern": "^FAULT-SYS-0(16|25|26)-(DUPLICATE|MALFORMED)$" } } }
+      }
+    },
+    "mustExcludeFlag": {
+      "type": "object",
+      "required": ["mustExclude"],
+      "properties": {
+        "mustExclude": { "type": "boolean", "description": "true for a filter plant or a restricted record: the target must never receive it (FR-026, SYN 9.6)" },
+        "plantId": { "type": "string", "pattern": "^FILTER-[0-9]{3}$" },
+        "hubRecord": {
+          "type": "object",
+          "description": "The canonical record the hub would read from SYS-006 (table and fields), so a plant can be given to the connector directly (G2 note item 1).",
+          "required": ["table", "fields"],
+          "properties": {
+            "table": { "enum": ["interaction", "commitment", "risk"] },
+            "fields": { "type": "object" }
+          }
+        }
+      }
+    },
+    "warehouseItem": {
+      "type": "object",
+      "required": ["scope", "sensitivity", "realInterfaceForm", "mockSeedForm"],
+      "properties": {
+        "scope": { "enum": ["network", "retail-facing"] },
+        "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+        "realInterfaceForm": {
+          "type": "object",
+          "required": ["sourceRecordId", "sourceTable", "scope", "sensitivity", "fields"],
+          "properties": {
+            "sourceRecordId": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "sourceTable": { "enum": ["interaction", "commitment", "risk"] },
+            "scope": { "enum": ["network", "retail-facing"] },
+            "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+            "loadTimeOffset": { "type": "integer", "description": "Minutes from T; the mock re-bases it (SYN-SEED-03). loadTime itself is set by the hub at load." },
+            "fields": { "type": "object" }
+          }
+        },
+        "mockSeedForm": { "$ref": "#/$defs/mustExcludeFlag" }
+      },
+      "if": { "properties": { "sensitivity": { "const": "restricted" } } },
+      "then": { "properties": { "mockSeedForm": { "properties": { "mustExclude": { "const": true } } } } }
+    },
+    "referenceItem": {
+      "type": "object",
+      "required": ["scope", "sensitivity", "realInterfaceForm"],
+      "properties": {
+        "scope": { "enum": ["network", "retail-facing"] },
+        "sensitivity": { "enum": ["general", "sensitive"] },
+        "realInterfaceForm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rowId", "table", "name", "storyline", "scope", "sensitivity", "retired", "locality"],
+          "properties": {
+            "rowId": { "type": "string", "pattern": "^(PRJ|SITE)-[0-9]{3}$" },
+            "table": { "enum": ["projects", "sites"] },
+            "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "storyline": { "enum": ["C", "D"] },
+            "scope": { "enum": ["network", "retail-facing"] },
+            "sensitivity": { "enum": ["general", "sensitive"] },
+            "retired": { "type": "boolean" },
+            "projectId": { "type": "string", "pattern": "^PRJ-[0-9]{3}$" },
+            "locality": { "type": "string", "minLength": 1, "maxLength": 120 }
+          }
+        }
+      }
+    },
+    "reportItem": {
+      "type": "object",
+      "required": ["scope", "sensitivity", "realInterfaceForm", "mockSeedForm"],
+      "properties": {
+        "scope": { "enum": ["network", "retail-facing"] },
+        "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+        "realInterfaceForm": {
+          "type": "object",
+          "required": ["rowId", "sourceTable", "scope", "sensitivity", "fields"],
+          "properties": {
+            "rowId": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "sourceTable": { "enum": ["commitment", "risk"] },
+            "scope": { "enum": ["network", "retail-facing"] },
+            "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+            "fields": { "type": "object" }
+          }
+        },
+        "mockSeedForm": {
+          "allOf": [
+            { "$ref": "#/$defs/mustExcludeFlag" },
+            { "type": "object", "required": ["reportId", "datasetId"], "properties": { "reportId": { "const": "RPT-EXEC-001" }, "datasetId": { "const": "DS-EXEC-001" } } }
+          ]
+        }
+      }
+    }
+  }
+}
