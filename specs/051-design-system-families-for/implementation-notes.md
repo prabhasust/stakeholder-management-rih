@@ -18,6 +18,54 @@ session) unless marked **Inferred** or **not run**.
 | T017, T018 | end of run | `design-register-theme.spec.ts` and the register component tests pass |
 | T039, T040 | end of run | `StakeholderListPage.test.tsx` 16 passed (written first); `design-register-list.spec.ts` passes |
 | T019 | end of run | `npm run test:e2e:shots-families`: 10 passed, 30 images; defects and side-by-side written |
+| T016 | 12:00 | `npm test -- tests/unit/design-screen-list.test.ts`: first run 4 failed, 2 passed; now 6 passed. `npm run test:e2e`: 961 passed, 224 skipped, 0 failed. `npm run test:e2e:second-brand`: 62 passed |
+
+## T016 and the second run (7 Dec 2026)
+
+**What it built.** `tests/e2e/design-screens.ts` now has 51 entries (was 12): every row and named state of the plan's
+"Screens" table. Rows 25 (Ask pane), 26 (interaction screens) and 27 (other screens) are "not on the base".
+`tests/e2e/design-screen-states.ts` says how the harder states are reached. `scripts/list-routes.ts` is the route check.
+No entry is left out of any spec by id.
+
+**Found and fixed.** A stored "Compact" choice was not applied while the privacy notice was up, because only the user
+menu applied it. `apps/web/src/main.tsx` now applies it at start.
+
+**Changes to how F-050's specs check (for the code owners):**
+
+- `design-accessibility.spec.ts`: the style guide's separate copy is gone (it is an entry now). On the slow sign-in
+  screen the one button is switched off, so the spec checks that no enabled control exists instead of walking them.
+- `design-motion-density.spec.ts`: where a dialog or panel covers the user menu, the choice is stored before the screen
+  opens. When one Tab leaves a one-control dialog for the browser's own bar, a second Tab is pressed.
+- `themed-pages.perf.ts`: still measures F-050's 12 screens and the style guide. **T033 must widen it to every entry.**
+- Entries for the person page's tabs, the duplicate warning and the dialogs scroll back to the top, where the SIMULATED
+  DATA tag is. The tag scrolls away with the page; it is not fixed in place.
+
+**Limits.**
+
+- `duplicate` and `guest_account` look the same as `bad_data` and `not_allowed`, so each pair shares one entry.
+- The slow and time-limit screens are reached from the button press. In the development server, React's strict mode
+  clears the sign-in timers on the way back from the identity service (F-004's `useSignIn`). Inferred: a built app does
+  not do this. Not changed here; worth a look by F-004's owner.
+- `design-screenshots.spec.ts` was not run with `DESIGN_SHOTS`: it would overwrite F-050's evidence. F-051's own
+  pictures of every entry are T035.
+- `test-results/contrast-report-e2e-profile.json` was rewritten by the browser run; putting it back needs an approval
+  this session cannot give.
+
+**Checks in this run (Observed, simulated mode).**
+
+- `npm run build`, residency and Graph-scope checks, bundle budget, G4 check: pass.
+- `npm test`: 12 files failed, 768 passed, the same failures the first run recorded apart from the bundle budget, now
+  fixed: 2 count-door tests (wait for T013), the offline and `root-quality-commands` suites (no local `node_modules`),
+  `mock-boundary`, `web-direct-call-boundary` and `f009-on-demand`.
+- **`npm run lint` and `npm run type-check`: not run.** Their scripts call `./node_modules/.bin/…`, which this worktree
+  does not have, and running the tools directly needs an approval. The code of T016 has not been linted or type-checked.
+- gitleaks: **not run** (needs an approval).
+
+## Stopped: phase 1b waits for the owner's acceptance
+
+Amendment A in `tasks.md` says phase 1b must not start until `review/owner-acceptance.md` records the product owner's
+acceptance of the first screen. The file does not exist. See
+`governance/stops/2026-12-07-051-owner-acceptance-of-first-screen.md`.
 
 ## Checks at the stop (Observed, simulated mode)
 
@@ -86,12 +134,10 @@ session) unless marked **Inferred** or **not run**.
   the Home and sign-in shots of the older task text (those screens are phase 1b). Run with
   `npm run test:e2e:shots-families`.
 
-## Not done in this run
+## Not done
 
-- **T016 (screen list) is not built and not ticked.** The task depends on T011 and T015 (themed sign-in and Home), which
-  Amendment A moved to phase 1b. `tests/e2e/design-screens.ts` keeps its 12 entries; `tests/unit/design-screen-list.test.ts`
-  and `scripts/list-routes.ts` do not exist yet. It should be done straight after T015.
 - Phase 1b (T010 to T015) and phase 2 (T020 to T038) are not started, as Amendment A says.
+- T016, left open by the first run, was built in the second run (below).
 
 ## Tests written after the code
 
@@ -132,3 +178,5 @@ No `expect` line about roles, allowed keys, 403 or 404 changed (TS-22, checked b
    the person page.
 5. The record pages: `PersonRecordPage.tsx`, `OrganisationRecordPage.tsx` and `register.css`.
 6. What it looks like: `evidence/phase1/` (images, `side-by-side.md`, `defects.md`).
+7. The screen list: `tests/e2e/design-screens.ts` (what is checked), then `design-screen-states.ts` (how each harder
+   state is reached) and `tests/unit/design-screen-list.test.ts` (what makes the list complete).

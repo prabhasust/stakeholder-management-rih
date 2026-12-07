@@ -4,7 +4,6 @@
 // register's path constants, the proving and style-guide routes, and the feature folders the shell imports.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { PROVING_LIST_TABLES, PROVING_RECORD_TABLES } from "../apps/web/src/features/framework-proving/proving-routes";
 import { NEW_ORGANISATION_PATH, NEW_PERSON_PATH, recordPathOf } from "../apps/web/src/features/register/register-paths";
 import { STYLE_GUIDE_PATH } from "../apps/web/src/features/style-guide/style-guide-route";
@@ -55,7 +54,7 @@ export function routesWithoutRow(): string[] {
   ];
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1]?.endsWith("list-routes.ts")) {
   for (const route of appRoutes()) console.log(`${String(route.row ?? "none").padStart(4)}  ${route.path}`);
   const gaps = routesWithoutRow();
   if (gaps.length > 0) {
