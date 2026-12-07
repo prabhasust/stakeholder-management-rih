@@ -15,7 +15,7 @@ import { seededUsers } from "../../data/synthetic/seeded-users";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { interactionContractErrors, timelinePages } from "../support/interaction-doors";
-import { interactionWrites, newInteractionBody, storedInteraction } from "../support/interaction-writes";
+import { interactionWrites, newInteractionBody, openedSourceCase, storedInteraction } from "../support/interaction-writes";
 
 const KEY_PATH = "data/synthetic/answer-key/interaction-answer-key.json";
 
@@ -290,4 +290,60 @@ describe("TS-21 a source that cannot be read just now is source_unavailable, and
     expect(reply.status).toBe(503);
     expect(storedInteractionCount()).toBe(before);
   }, 90_000);
+});
+
+// T052 (TS-28; FR-023, FR-028): the source modes not covered above. Each case starts its own system, so the fault
+// reaches the mock and is never answered by a circuit breaker that an earlier case opened.
+describe("TS-28 every source read in the fault modes not covered above", () => {
+  async function onFreshSystem(run: (fresh: StartedSystem) => Promise<void>): Promise<void> {
+    const fresh = await startSystem({ write: () => undefined });
+    try { await run(fresh); } finally { await fresh.stop(); }
+  }
+  const openSource = async (on: StartedSystem, entry: { seededUser: string; interaction: string }): Promise<DoorReply> =>
+    callBackend(on, await on.tokenFor(entry.seededUser), "GET", `/api/v1/interactions/${entry.interaction}/source`);
+  const listDocuments = async (on: StartedSystem, hubUserId: string): Promise<DoorReply> =>
+    callBackend(on, await on.tokenFor(hubUserId), "GET", "/api/v1/interactions/source-documents");
+
+  it.each(["throttled", "bad_data", "slow"] as const)("fr_023 the documents mock %s gives source_unavailable", async (fault) => {
+    await onFreshSystem(async (fresh) => {
+      fresh.setMockFault(fresh.documents.runId, fault);
+      const reply = await openSource(fresh, openedSourceCase("document"));
+      expect(reply.status).toBe(200);
+      expect(reply.body).toEqual({ outcome: "source_unavailable", sourceType: "document" });
+      expect(fresh.documents.mock.requestLog(fresh.documents.runId).length, "the store was asked").toBeGreaterThan(0);
+    });
+  }, 120_000);
+
+  it.each(["email", "document"] as const)("fr_028 a %s source in duplicate mode answers what it answers with no fault", async (sourceType) => {
+    await onFreshSystem(async (fresh) => {
+      const entry = openedSourceCase(sourceType);
+      const normal = await openSource(fresh, entry);
+      expect(normal.body.outcome).toBe("opened");
+      fresh.setMockFault(sourceType === "email" ? fresh.outlook.mail.runId : fresh.documents.runId, "duplicate");
+      const duplicated = await openSource(fresh, entry);
+      expect(duplicated.status).toBe(200);
+      expect(duplicated.body).toEqual(normal.body);
+    });
+  }, 120_000);
+
+  it.each(["down", "throttled", "bad_data", "slow"] as const)("fr_024 the document chooser with the documents mock %s is the retryable 503", async (fault) => {
+    await onFreshSystem(async (fresh) => {
+      fresh.setMockFault(fresh.documents.runId, fault);
+      const reply = await listDocuments(fresh, openedSourceCase("document").seededUser);
+      expect(reply.status).toBe(503);
+      expect(reply.body).not.toHaveProperty("documents");
+    });
+  }, 120_000);
+
+  it("fr_028 the document chooser in duplicate mode lists each document once, the same ones as with no fault", async () => {
+    await onFreshSystem(async (fresh) => {
+      const { seededUser } = openedSourceCase("document");
+      const normal = await listDocuments(fresh, seededUser);
+      expect(normal.body.documents.length).toBeGreaterThan(0);
+      fresh.setMockFault(fresh.documents.runId, "duplicate");
+      const duplicated = await listDocuments(fresh, seededUser);
+      expect(duplicated.status).toBe(200);
+      expect(duplicated.body).toEqual(normal.body);
+    });
+  }, 120_000);
 });

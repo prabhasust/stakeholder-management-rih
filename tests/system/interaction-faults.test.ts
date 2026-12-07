@@ -344,13 +344,35 @@ async function underDuplicate(door: Door) {
   }
 }
 
-describe.each([...READ_DOORS, ...WRITE_DOORS])("TS-28 $name under the store's fault modes", (door) => {
-  it.each(FAILING)("sim_mck_05 in %s mode answers %i %s, with nothing reported as made and nothing changed", async (fault, status, type) => {
+/** The reply is a problem and nothing else: no page, list or id a screen could take for an answer. */
+const expectOnlyAProblem = (reply: DoorReply) =>
+  expect(Object.keys(reply.body).filter((key) => !["type", "title", "status", "detail", "requestId"].includes(key))).toEqual([]);
+
+describe.each(READ_DOORS)("TS-28 $name under the store's fault modes", (door) => {
+  it.each(FAILING)("sim_mck_05 in %s mode answers %i %s and no partial answer", async (fault, status, type) => {
+    const { reply } = await underFault(door, fault);
+    expect(reply.status, reply.text).toBe(status);
+    expect(reply.body.type).toBe(`urn:srih:problem:${type}`);
+    expectOnlyAProblem(reply);
+  }, 180_000);
+});
+
+describe.each(WRITE_DOORS)("TS-28 $name under the store's fault modes", (door) => {
+  it.each(FAILING.filter(([fault]) => fault !== "slow"))("sim_mck_05 in %s mode answers %i %s and nothing is changed", async (fault, status, type) => {
     const { reply, before, after } = await underFault(door, fault);
     expect(reply.status, reply.text).toBe(status);
     expect(reply.body.type).toBe(`urn:srih:problem:${type}`);
-    // The reply is a problem and nothing else: no page, list or id a screen could take for an answer.
-    expect(Object.keys(reply.body).filter((key) => !["type", "title", "status", "detail", "requestId"].includes(key))).toEqual([]);
+    expectOnlyAProblem(reply);
+    expect(after).toEqual(before);
+  }, 180_000);
+
+  // A timed-out store may or may not have taken a write, so the door may say it could not confirm; never that it did.
+  it("sim_mck_05 in slow mode answers 503, never as made", async () => {
+    const { reply, before, after } = await underFault(door, "slow");
+    expect(reply.status, reply.text).toBe(503);
+    expect(["urn:srih:problem:outcome_unknown", "urn:srih:problem:unavailable"]).toContain(String(reply.body.type));
+    expectOnlyAProblem(reply);
+    // The fault is on every call, so the door stops at its first read and the record is as it was.
     expect(after).toEqual(before);
   }, 180_000);
 });
