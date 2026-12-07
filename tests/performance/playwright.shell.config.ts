@@ -13,6 +13,9 @@ const repositoryRoot = resolve(__dirname, "../..");
 // Playwright empties that folder when a run starts.
 const buildFolder = join(tmpdir(), "srih-shell-performance-build");
 createLocalCertificate();
+// The preview server below takes the settings port 5173, the address the identity mock knows, so this run keeps the
+// settings ports (tests/e2e/global-setup.ts starts on free ports otherwise).
+process.env.SRIH_E2E_PORTS = "settings";
 
 export default defineConfig({
   testDir: "..",
