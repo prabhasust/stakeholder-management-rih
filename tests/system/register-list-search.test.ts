@@ -78,6 +78,8 @@ describe("TS-04 the list door gives the key's ids (FR-001, FR-002)", () => {
           expect(Object.hasOwn(card, "organisationStatus"), `${card.id} organisationStatus`).toBe(true);
         }
         // Only records the user may open are listed (FR-002).
+        // Named first: this has failed now and then in a full run, and the card itself is what explains it.
+        expect(seedRow(card.id), `${user} was listed a card that is not in the seed: ${JSON.stringify(card)}`).toBeDefined();
         expect(userMayOpen(user, seedRow(card.id)!), `${user} may open ${card.id}`).toBe(true);
       }
     }
