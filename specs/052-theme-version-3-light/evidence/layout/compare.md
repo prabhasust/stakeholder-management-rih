@@ -1,561 +1,45 @@
 # Layout comparison (F-052 FR-021)
 
-Before: commit `79a7f228f992e1f9bd3a82db763921b2a74b6667`, captured 2026-12-08T05:07:55.144Z. After: commit `fa4156d2aa0e0e1b92254d59a59b194f873278ea`, captured 2026-12-08T06:34:51.478Z.
+Before: commit `79a7f228f992e1f9bd3a82db763921b2a74b6667`, captured 2026-12-08T05:07:55.144Z. After: commit `9befb74a45613cdaeaf928c1fab42eef2b6cf4cc`, captured 2026-12-08T10:15:56.836Z.
 Pages compared: 247 (route × viewport × density).
 
-**239 failing differences**; 21935 content-sized differences, allowed by FR-011 and listed below.
+**230 failing differences**; 21043 content-sized differences, allowed by FR-011 and listed below.
 
 ## ask-pane-answer — 1024x768, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | p.breadcrumb[header-breadcrumb] "Workspace" | 93.36 | 126.66 |
-| listed (content-sized) | width | span "/" | 4.34 | 3.66 |
-| listed (content-sized) | height | span "/" | 18 | 15 |
-| listed (content-sized) | width | strong "Home" | 43.11 | 33.3 |
-| listed (content-sized) | height | strong "Home" | 18 | 15 |
-| listed (content-sized) | width | span.header-search-words "Search people, records and topics" | 265.97 | 270.42 |
-| listed (content-sized) | width | kbd.header-search-key "Ctrl K" | 44.03 | 39.58 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | width | div.page-actions "" | 159.89 | 138.08 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | p "Overdue items and records due for review will appear here." | 403.14 | 333.39 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | p "Your recent interactions with stakeholders will appear here." | 404.23 | 334.64 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | p "Commitments due in the next 7 days will appear here." | 365.84 | 302.42 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | p "Interactions, commitments, issues and risks that change will appear here." | 501.22 | 414.66 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | width | p "Meetings and emails the hub captures for you to confirm will appear here." | 503.09 | 416.17 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | p "Your next meetings with stakeholders will appear here." | 372.33 | 307.98 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | width | p "A weekly summary of what changed will appear here." | 363.2 | 299.94 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 312.73 | 210.94 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | width | p "Risks you may open will be counted here by how likely and how serious they ar | 547.91 | 453.14 |
-| listed (content-sized) | width | h2 "Hub assistant" | 161.16 | 104.81 |
-| listed (content-sized) | width | button.button-ghost[ask-close] "Close Ask" | 103.39 | 91.2 |
-| listed (content-sized) | height | ul.ask-suggestions.theme-card "" | 348.47 | 326.42 |
-| listed (content-sized) | height | li "" | 150.28 | 128.23 |
-| listed (content-sized) | height | button[ask-suggestion] "Tell me all the meetings we've had with the ACT Governme | 150.28 | 128.23 |
-| listed (content-sized) | width | label "Your question" | 94.11 | 77.72 |
-| listed (content-sized) | width | button.button-primary[ask-submit] "Ask" | 60.03 | 55.39 |
-| listed (content-sized) | width | span "" | 74.89 | 72.89 |
-| listed (content-sized) | height | span "" | 18 | 15 |
-| listed (content-sized) | width | span.chip.chip-ai[ask-ai-label] "" | 58.89 | 56.89 |
-| listed (content-sized) | width | span "AI" | 12.89 | 10.89 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | p[footer-acknowledgement] "Placeholder acknowledgement of Country. The client se | 428.02 | 371.19 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 150 | dd "76" | dd "76" | dd "35" |
 
 ## ask-pane-answer — 1440x900, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (declared size) | height | div "" | 2699.27 | 2678.61 |
-| **FAILS** (declared size) | height | div.shell[hub-content] "" | 2699.27 | 2678.61 |
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | p.breadcrumb[header-breadcrumb] "Workspace" | 131.78 | 106.47 |
-| listed (content-sized) | width | span "/" | 4.34 | 3.66 |
-| listed (content-sized) | height | span "/" | 18 | 15 |
-| listed (content-sized) | width | strong "Home" | 43.11 | 33.3 |
-| listed (content-sized) | height | strong "Home" | 18 | 15 |
-| listed (content-sized) | width | span.header-search-words "Search people, records and topics" | 265.97 | 270.42 |
-| listed (content-sized) | width | kbd.header-search-key "Ctrl K" | 44.03 | 39.58 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | width | span.nav-label "Home" | 43.11 | 33.94 |
-| listed (content-sized) | width | span.nav-label "Capture inbox" | 95.64 | 78.95 |
-| listed (content-sized) | width | span.nav-label "My commitments" | 118.25 | 97.22 |
-| listed (content-sized) | width | span.nav-label "Stakeholders" | 89.52 | 73.86 |
-| listed (content-sized) | width | span.nav-label "Organisations" | 94.66 | 78.16 |
-| listed (content-sized) | width | span.nav-label "Priority map" | 82.72 | 68.42 |
-| listed (content-sized) | width | span.nav-label "Interactions" | 81.02 | 67.06 |
-| listed (content-sized) | width | span.nav-label "Issues" | 43.34 | 35.8 |
-| listed (content-sized) | width | span.nav-label "Positions" | 62.25 | 51.48 |
-| listed (content-sized) | width | span.nav-label "Risks" | 35.89 | 29.66 |
-| listed (content-sized) | width | span.nav-label "Accountability" | 97.28 | 80.45 |
-| listed (content-sized) | width | span.nav-label "Dashboards" | 82.42 | 67.81 |
-| listed (content-sized) | width | span.nav-label "Briefings" | 60.63 | 50.19 |
-| listed (content-sized) | width | span.sidebar-user-words "" | 89.41 | 72.09 |
-| listed (content-sized) | width | span.sidebar-user-name "Ruo Fujiwara" | 89.41 | 72.09 |
-| listed (content-sized) | width | span.sidebar-user-role "SRIH Engager" | 89.41 | 72.09 |
-| listed (content-sized) | height | main.shell-page-area[page-area] "" | 2538.16 | 2517.5 |
-| listed (content-sized) | height | div.theme-page "" | 2418.16 | 2397.5 |
-| listed (content-sized) | width | div.page-actions "" | 159.89 | 138.08 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | height | ul.home-tiles[home-tiles] "" | 78.09 | 78 |
-| listed (content-sized) | height | li "" | 78.09 | 78 |
-| listed (content-sized) | height | a.home-tile "" | 78.09 | 78 |
-| listed (content-sized) | height | span.home-tile-inside[home-tile-log-an-interaction] "Log an interaction" | 44.09 | 44 |
-| listed (content-sized) | height | li "" | 78.09 | 78 |
-| listed (content-sized) | height | a.home-tile "" | 78.09 | 78 |
-| listed (content-sized) | height | span.home-tile-inside[home-tile-find-a-stakeholder] "Find a stakeholder" | 44.09 | 44 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | p "Overdue items and records due for review will appear here." | 403.14 | 333.39 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | p "Your recent interactions with stakeholders will appear here." | 404.23 | 334.64 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | p "Commitments due in the next 7 days will appear here." | 365.84 | 302.42 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | p "Interactions, commitments, issues and risks that change will appear here." | 501.22 | 414.66 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | width | p "Meetings and emails the hub captures for you to confirm will appear here." | 503.09 | 416.17 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | p "Your next meetings with stakeholders will appear here." | 372.33 | 307.98 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | width | p "A weekly summary of what changed will appear here." | 363.2 | 299.94 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 312.73 | 210.94 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | width | p "Risks you may open will be counted here by how likely and how serious they ar | 547.91 | 453.14 |
-| listed (content-sized) | height | p.home-help[home-help] "New here? Press Ctrl K to find a page or create a record | 41.16 | 20.58 |
-| listed (content-sized) | width | h2 "Hub assistant" | 161.16 | 104.81 |
-| listed (content-sized) | width | button.button-ghost[ask-close] "Close Ask" | 103.39 | 91.2 |
-| listed (content-sized) | height | ul.ask-suggestions.theme-card "" | 326.42 | 304.38 |
-| listed (content-sized) | height | li "" | 128.23 | 106.19 |
-| listed (content-sized) | height | button[ask-suggestion] "Tell me all the meetings we've had with the ACT Governme | 128.23 | 106.19 |
-| listed (content-sized) | width | label "Your question" | 94.11 | 77.72 |
-| listed (content-sized) | width | button.button-primary[ask-submit] "Ask" | 60.03 | 55.39 |
-| listed (content-sized) | width | span "" | 74.89 | 72.89 |
-| listed (content-sized) | height | span "" | 18 | 15 |
-| listed (content-sized) | width | span.chip.chip-ai[ask-ai-label] "" | 58.89 | 56.89 |
-| listed (content-sized) | width | span "AI" | 12.89 | 10.89 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | p[footer-acknowledgement] "Placeholder acknowledgement of Country. The client se | 428.02 | 371.19 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 157 | dd "76" | dd "76" | dd "35" |
 
 ## ask-pane-answer — 390x844, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | height | div "" | 3212.7 | 3145 |
-| listed (content-sized) | height | div.shell[hub-content] "" | 3212.7 | 3145 |
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | height | main.shell-page-area[page-area] "" | 2874.11 | 2829.56 |
-| listed (content-sized) | height | div.theme-page "" | 2779.72 | 2735.16 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | height | div.home-columns "" | 2249.5 | 2225.5 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | height | div.home-column "" | 1264.94 | 1240.94 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | height | section.theme-card "" | 260.19 | 236.19 |
-| listed (content-sized) | height | div.section-title-row "" | 48 | 24 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 308 | 210.94 |
-| listed (content-sized) | height | h2.section-title "Stakeholders by organisation type" | 48 | 24 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | height | p.home-help[home-help] "New here? Press Ctrl K to find a page or create a record | 61.73 | 41.16 |
-| listed (content-sized) | width | h2 "Hub assistant" | 161.16 | 104.81 |
-| listed (content-sized) | width | button.button-ghost[ask-close] "Close Ask" | 103.39 | 91.2 |
-| listed (content-sized) | height | ul.ask-suggestions.theme-card "" | 326.42 | 304.38 |
-| listed (content-sized) | height | li "" | 128.23 | 106.19 |
-| listed (content-sized) | height | button[ask-suggestion] "Tell me all the meetings we've had with the ACT Governme | 128.23 | 106.19 |
-| listed (content-sized) | width | label "Your question" | 94.11 | 77.72 |
-| listed (content-sized) | width | button.button-primary[ask-submit] "Ask" | 60.03 | 55.39 |
-| listed (content-sized) | width | span "" | 74.89 | 72.89 |
-| listed (content-sized) | height | span "" | 18 | 15 |
-| listed (content-sized) | width | span.chip.chip-ai[ask-ai-label] "" | 58.89 | 56.89 |
-| listed (content-sized) | width | span "AI" | 12.89 | 10.89 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| listed (content-sized) | width | li "" | 222.33 | 195.81 |
-| listed (content-sized) | width | a.ask-source-chip[ask-source] "Joint working group preparation" | 222.33 | 195.81 |
-| **FAILS** (declared size) | radius | a[bottom-bar-home] "Home" | 0px | 10px |
-| listed (content-sized) | width | a[bottom-bar-home] "Home" | 40.69 | 33.94 |
-| listed (content-sized) | width | button.button-secondary[bottom-bar-ask] "Ask" | 80.03 | 74.77 |
-| listed (content-sized) | width | button[bottom-bar-more] "More" | 69.84 | 62.83 |
-| listed (content-sized) | height | footer.shell-footer[shell-footer] "" | 168.55 | 145.44 |
-| listed (content-sized) | height | p.shell-footer-line[footer-line] "" | 78.22 | 55.11 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 36 | dd "76" | dd "76" | dd "35" |
 
 ## ask-pane — 1024x768, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | p.breadcrumb[header-breadcrumb] "Workspace" | 93.36 | 126.66 |
-| listed (content-sized) | width | span "/" | 4.34 | 3.66 |
-| listed (content-sized) | height | span "/" | 18 | 15 |
-| listed (content-sized) | width | strong "Home" | 43.11 | 33.3 |
-| listed (content-sized) | height | strong "Home" | 18 | 15 |
-| listed (content-sized) | width | span.header-search-words "Search people, records and topics" | 265.97 | 270.42 |
-| listed (content-sized) | width | kbd.header-search-key "Ctrl K" | 44.03 | 39.58 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | width | div.page-actions "" | 159.89 | 138.08 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | p "Overdue items and records due for review will appear here." | 403.14 | 333.39 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | p "Your recent interactions with stakeholders will appear here." | 404.23 | 334.64 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | p "Commitments due in the next 7 days will appear here." | 365.84 | 302.42 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | p "Interactions, commitments, issues and risks that change will appear here." | 501.22 | 414.66 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | width | p "Meetings and emails the hub captures for you to confirm will appear here." | 503.09 | 416.17 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | p "Your next meetings with stakeholders will appear here." | 372.33 | 307.98 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | width | p "A weekly summary of what changed will appear here." | 363.2 | 299.94 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 312.73 | 210.94 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | width | p "Risks you may open will be counted here by how likely and how serious they ar | 547.91 | 453.14 |
-| listed (content-sized) | width | h2 "Hub assistant" | 161.16 | 104.81 |
-| listed (content-sized) | width | button.button-ghost[ask-close] "Close Ask" | 103.39 | 91.2 |
-| listed (content-sized) | height | ul.ask-suggestions.theme-card "" | 348.47 | 326.42 |
-| listed (content-sized) | height | li "" | 150.28 | 128.23 |
-| listed (content-sized) | height | button[ask-suggestion] "Tell me all the meetings we've had with the ACT Governme | 150.28 | 128.23 |
-| listed (content-sized) | width | label "Your question" | 94.11 | 77.72 |
-| listed (content-sized) | width | button.button-primary[ask-submit] "Ask" | 60.03 | 55.39 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | p[footer-acknowledgement] "Placeholder acknowledgement of Country. The client se | 428.02 | 371.19 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 150 | dd "76" | dd "76" | dd "35" |
 
 ## ask-pane — 1440x900, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | height | div "" | 2699.27 | 2678.61 |
-| listed (content-sized) | height | div.shell[hub-content] "" | 2699.27 | 2678.61 |
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | p.breadcrumb[header-breadcrumb] "Workspace" | 131.78 | 106.47 |
-| listed (content-sized) | width | span "/" | 4.34 | 3.66 |
-| listed (content-sized) | height | span "/" | 18 | 15 |
-| listed (content-sized) | width | strong "Home" | 43.11 | 33.3 |
-| listed (content-sized) | height | strong "Home" | 18 | 15 |
-| listed (content-sized) | width | span.header-search-words "Search people, records and topics" | 265.97 | 270.42 |
-| listed (content-sized) | width | kbd.header-search-key "Ctrl K" | 44.03 | 39.58 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | width | span.nav-label "Home" | 43.11 | 33.94 |
-| listed (content-sized) | width | span.nav-label "Capture inbox" | 95.64 | 78.95 |
-| listed (content-sized) | width | span.nav-label "My commitments" | 118.25 | 97.22 |
-| listed (content-sized) | width | span.nav-label "Stakeholders" | 89.52 | 73.86 |
-| listed (content-sized) | width | span.nav-label "Organisations" | 94.66 | 78.16 |
-| listed (content-sized) | width | span.nav-label "Priority map" | 82.72 | 68.42 |
-| listed (content-sized) | width | span.nav-label "Interactions" | 81.02 | 67.06 |
-| listed (content-sized) | width | span.nav-label "Issues" | 43.34 | 35.8 |
-| listed (content-sized) | width | span.nav-label "Positions" | 62.25 | 51.48 |
-| listed (content-sized) | width | span.nav-label "Risks" | 35.89 | 29.66 |
-| listed (content-sized) | width | span.nav-label "Accountability" | 97.28 | 80.45 |
-| listed (content-sized) | width | span.nav-label "Dashboards" | 82.42 | 67.81 |
-| listed (content-sized) | width | span.nav-label "Briefings" | 60.63 | 50.19 |
-| listed (content-sized) | width | span.sidebar-user-words "" | 89.41 | 72.09 |
-| listed (content-sized) | width | span.sidebar-user-name "Ruo Fujiwara" | 89.41 | 72.09 |
-| listed (content-sized) | width | span.sidebar-user-role "SRIH Engager" | 89.41 | 72.09 |
-| listed (content-sized) | height | main.shell-page-area[page-area] "" | 2538.16 | 2517.5 |
-| listed (content-sized) | height | div.theme-page "" | 2418.16 | 2397.5 |
-| listed (content-sized) | width | div.page-actions "" | 159.89 | 138.08 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | height | ul.home-tiles[home-tiles] "" | 78.09 | 78 |
-| listed (content-sized) | height | li "" | 78.09 | 78 |
-| listed (content-sized) | height | a.home-tile "" | 78.09 | 78 |
-| listed (content-sized) | height | span.home-tile-inside[home-tile-log-an-interaction] "Log an interaction" | 44.09 | 44 |
-| listed (content-sized) | height | li "" | 78.09 | 78 |
-| listed (content-sized) | height | a.home-tile "" | 78.09 | 78 |
-| listed (content-sized) | height | span.home-tile-inside[home-tile-find-a-stakeholder] "Find a stakeholder" | 44.09 | 44 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | p "Overdue items and records due for review will appear here." | 403.14 | 333.39 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | p "Your recent interactions with stakeholders will appear here." | 404.23 | 334.64 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | p "Commitments due in the next 7 days will appear here." | 365.84 | 302.42 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | p "Interactions, commitments, issues and risks that change will appear here." | 501.22 | 414.66 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | width | p "Meetings and emails the hub captures for you to confirm will appear here." | 503.09 | 416.17 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | p "Your next meetings with stakeholders will appear here." | 372.33 | 307.98 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | width | p "A weekly summary of what changed will appear here." | 363.2 | 299.94 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 312.73 | 210.94 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | width | p "Risks you may open will be counted here by how likely and how serious they ar | 547.91 | 453.14 |
-| listed (content-sized) | height | p.home-help[home-help] "New here? Press Ctrl K to find a page or create a record | 41.16 | 20.58 |
-| listed (content-sized) | width | h2 "Hub assistant" | 161.16 | 104.81 |
-| listed (content-sized) | width | button.button-ghost[ask-close] "Close Ask" | 103.39 | 91.2 |
-| listed (content-sized) | height | ul.ask-suggestions.theme-card "" | 326.42 | 304.38 |
-| listed (content-sized) | height | li "" | 128.23 | 106.19 |
-| listed (content-sized) | height | button[ask-suggestion] "Tell me all the meetings we've had with the ACT Governme | 128.23 | 106.19 |
-| listed (content-sized) | width | label "Your question" | 94.11 | 77.72 |
-| listed (content-sized) | width | button.button-primary[ask-submit] "Ask" | 60.03 | 55.39 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | p[footer-acknowledgement] "Placeholder acknowledgement of Country. The client se | 428.02 | 371.19 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 157 | dd "76" | dd "76" | dd "35" |
 
 ## ask-pane — 390x844, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | height | div "" | 3212.7 | 3145 |
-| listed (content-sized) | height | div.shell[hub-content] "" | 3212.7 | 3145 |
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | height | main.shell-page-area[page-area] "" | 2874.11 | 2829.56 |
-| listed (content-sized) | height | div.theme-page "" | 2779.72 | 2735.16 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | height | div.home-columns "" | 2249.5 | 2225.5 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | height | div.home-column "" | 1264.94 | 1240.94 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | height | section.theme-card "" | 260.19 | 236.19 |
-| listed (content-sized) | height | div.section-title-row "" | 48 | 24 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 308 | 210.94 |
-| listed (content-sized) | height | h2.section-title "Stakeholders by organisation type" | 48 | 24 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | height | p.home-help[home-help] "New here? Press Ctrl K to find a page or create a record | 61.73 | 41.16 |
-| listed (content-sized) | width | h2 "Hub assistant" | 161.16 | 104.81 |
-| listed (content-sized) | width | button.button-ghost[ask-close] "Close Ask" | 103.39 | 91.2 |
-| listed (content-sized) | height | ul.ask-suggestions.theme-card "" | 326.42 | 304.38 |
-| listed (content-sized) | height | li "" | 128.23 | 106.19 |
-| listed (content-sized) | height | button[ask-suggestion] "Tell me all the meetings we've had with the ACT Governme | 128.23 | 106.19 |
-| listed (content-sized) | width | label "Your question" | 94.11 | 77.72 |
-| listed (content-sized) | width | button.button-primary[ask-submit] "Ask" | 60.03 | 55.39 |
-| **FAILS** (declared size) | radius | a[bottom-bar-home] "Home" | 0px | 10px |
-| listed (content-sized) | width | a[bottom-bar-home] "Home" | 40.69 | 33.94 |
-| listed (content-sized) | width | button.button-secondary[bottom-bar-ask] "Ask" | 80.03 | 74.77 |
-| listed (content-sized) | width | button[bottom-bar-more] "More" | 69.84 | 62.83 |
-| listed (content-sized) | height | footer.shell-footer[shell-footer] "" | 168.55 | 145.44 |
-| listed (content-sized) | height | p.shell-footer-line[footer-line] "" | 78.22 | 55.11 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 36 | dd "76" | dd "76" | dd "35" |
 
 ## framework-list — 1024x768, comfortable
 
@@ -1017,81 +501,7 @@ Pages compared: 247 (route × viewport × density).
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | p.breadcrumb[header-breadcrumb] "Workspace" | 93.36 | 126.66 |
-| listed (content-sized) | width | span "/" | 4.34 | 3.66 |
-| listed (content-sized) | height | span "/" | 18 | 15 |
-| listed (content-sized) | width | strong "Framework proving: record" | 198.09 | 152.09 |
-| listed (content-sized) | height | strong "Framework proving: record" | 18 | 15 |
-| listed (content-sized) | width | span.header-search-words "Search people, records and topics" | 265.97 | 270.42 |
-| listed (content-sized) | width | kbd.header-search-key "Ctrl K" | 44.03 | 39.58 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | width | span[truncated-text] "" | 442.06 | 173.66 |
-| listed (content-sized) | height | span[truncated-text] "" | 46 | 21 |
-| listed (content-sized) | width | span[truncated-visible] "Energy Policy Branch" | 442.06 | 173.66 |
-| listed (content-sized) | height | span[truncated-visible] "Energy Policy Branch" | 46 | 21 |
-| listed (content-sized) | width | span[record-type] "Organisation" | 87.03 | 71.88 |
-| listed (content-sized) | width | span[record-status] "" | 341.33 | 291.84 |
-| listed (content-sized) | width | span.chip.status-pill.status-pill-steady[status-pill] "" | 333.33 | 283.84 |
-| listed (content-sized) | width | span "5eed0010 0000 4000 8000 000000003007" | 287.33 | 237.84 |
-| listed (content-sized) | width | div.record-header-fact[record-fact] "" | 363.77 | 300.3 |
-| listed (content-sized) | width | dt "Type:" | 37.72 | 31.11 |
-| listed (content-sized) | width | dd "" | 318.05 | 261.19 |
-| listed (content-sized) | width | span "5eed0010-0000-4000-8000-000000003004" | 318.05 | 261.19 |
-| listed (content-sized) | height | span "5eed0010-0000-4000-8000-000000003004" | 18 | 15 |
-| listed (content-sized) | width | div.record-header-fact[record-fact] "" | 178.22 | 148.48 |
-| listed (content-sized) | width | dt "Next review:" | 84.53 | 69.88 |
-| listed (content-sized) | width | dd "" | 85.69 | 70.61 |
-| listed (content-sized) | width | span "8 June 2027" | 85.69 | 70.61 |
-| listed (content-sized) | height | span "8 June 2027" | 18 | 15 |
-| listed (content-sized) | width | span.trust-strip-part "" | 53.23 | 43.91 |
-| listed (content-sized) | width | span "General" | 53.23 | 43.91 |
-| listed (content-sized) | width | span.trust-strip-part "People in the first team area can see this." | 281.72 | 233.44 |
-| listed (content-sized) | width | span.trust-strip-part "" | 145.41 | 123.7 |
-| listed (content-sized) | width | span "Entered in the hub" | 125.41 | 103.7 |
-| listed (content-sized) | width | span.trust-strip-part "" | 137.19 | 113.31 |
-| listed (content-sized) | width | span "Entered by a person" | 137.19 | 113.31 |
-| listed (content-sized) | width | div.action-bar-buttons[record-actions] "" | 245.27 | 222.98 |
-| listed (content-sized) | width | button.button-secondary "Refresh" | 88.13 | 78.61 |
-| listed (content-sized) | width | button.button-secondary "Edit" | 61.14 | 56.45 |
-| listed (content-sized) | width | button.button-secondary "Export" | 80 | 71.92 |
-| listed (content-sized) | width | button.record-tab "Summary" | 118.56 | 104.73 |
-| listed (content-sized) | width | button.record-tab "Related" | 103.05 | 93.75 |
-| listed (content-sized) | width | button.section-toggle[detail-section-toggle] "Details" | 72.39 | 62.69 |
-| listed (content-sized) | width | span "Energy Policy Branch" | 144.83 | 119.61 |
-| listed (content-sized) | height | span "Energy Policy Branch" | 18 | 15 |
-| listed (content-sized) | width | span "5eed0010-0000-4000-8000-000000003004" | 163.5 | 170.36 |
-| listed (content-sized) | height | span "5eed0010-0000-4000-8000-000000003004" | 40.05 | 37.05 |
-| listed (content-sized) | width | span "5eed0010-0000-4000-8000-000000003007" | 163.5 | 170.36 |
-| listed (content-sized) | height | span "5eed0010-0000-4000-8000-000000003007" | 40.05 | 37.05 |
-| listed (content-sized) | width | span "8 June 2027" | 85.69 | 70.61 |
-| listed (content-sized) | height | span "8 June 2027" | 18 | 15 |
-| listed (content-sized) | width | span[record-sensitivity] "General" | 53.23 | 43.91 |
-| listed (content-sized) | height | span[record-sensitivity] "General" | 18 | 15 |
-| listed (content-sized) | width | span[record-status-words] "Status: 5eed0010 0000 4000 8000 000000003007" | 357.36 | 294.14 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | p[footer-acknowledgement] "Placeholder acknowledgement of Country. The client se | 428.02 | 371.19 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 218 | div.timeline-layout[timeline] "" | div.timeline-layout[timeline] "" | div.timeline-layout.has-selected[timeline] "" |
 
 ## framework-organisation-page — 1440x900, comfortable
 
@@ -1193,88 +603,7 @@ Pages compared: 247 (route × viewport × density).
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | height | div "" | 1678.98 | 1453.38 |
-| listed (content-sized) | height | div.shell[hub-content] "" | 1678.98 | 1453.38 |
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | height | main.shell-page-area[page-area] "" | 1340.39 | 1137.94 |
-| listed (content-sized) | height | h1[page-title] "Framework proving: record" | 76.78 | 38.41 |
-| listed (content-sized) | height | div.theme-page "" | 1207.61 | 1043.53 |
-| listed (content-sized) | height | article.record-page[record-page] "" | 1207.61 | 1043.53 |
-| listed (content-sized) | height | div "" | 486.58 | 338.48 |
-| listed (content-sized) | height | header.record-header[record-header] "" | 486.58 | 338.48 |
-| listed (content-sized) | height | div.record-header-body "" | 454.58 | 306.48 |
-| listed (content-sized) | height | h2.record-header-name[record-name] "" | 144 | 48 |
-| listed (content-sized) | width | span[truncated-text] "" | 150.97 | 173.66 |
-| listed (content-sized) | height | span[truncated-text] "" | 142 | 21 |
-| listed (content-sized) | width | span[truncated-visible] "Energy Policy Branch" | 150.97 | 173.66 |
-| listed (content-sized) | height | span[truncated-visible] "Energy Policy Branch" | 142 | 21 |
-| listed (content-sized) | width | span[record-type] "Organisation" | 87.03 | 71.88 |
-| listed (content-sized) | width | dt "Type:" | 37.72 | 31.11 |
-| listed (content-sized) | width | dd "" | 224.28 | 230.89 |
-| listed (content-sized) | width | span "5eed0010-0000-4000-8000-000000003004" | 207.33 | 170.36 |
-| listed (content-sized) | height | span "5eed0010-0000-4000-8000-000000003004" | 40.05 | 37.05 |
-| listed (content-sized) | width | div.record-header-fact[record-fact] "" | 178.22 | 148.48 |
-| listed (content-sized) | width | dt "Next review:" | 84.53 | 69.88 |
-| listed (content-sized) | width | dd "" | 85.69 | 70.61 |
-| listed (content-sized) | width | span "8 June 2027" | 85.69 | 70.61 |
-| listed (content-sized) | height | span "8 June 2027" | 18 | 15 |
-| listed (content-sized) | height | section.trust-strip "" | 151.23 | 99.14 |
-| listed (content-sized) | width | span.trust-strip-part "" | 53.23 | 43.91 |
-| listed (content-sized) | width | span "General" | 53.23 | 43.91 |
-| listed (content-sized) | width | span.trust-strip-part "People in the first team area can see this." | 270 | 233.44 |
-| listed (content-sized) | height | span.trust-strip-part "People in the first team area can see this." | 44.09 | 22.05 |
-| listed (content-sized) | width | span.trust-strip-part "" | 145.41 | 123.7 |
-| listed (content-sized) | width | span "Entered in the hub" | 125.41 | 103.7 |
-| listed (content-sized) | width | span.trust-strip-part "" | 137.19 | 113.31 |
-| listed (content-sized) | width | span "Entered by a person" | 137.19 | 113.31 |
-| listed (content-sized) | width | div.action-bar-buttons[record-actions] "" | 245.27 | 222.98 |
-| listed (content-sized) | width | button.button-secondary "Refresh" | 88.13 | 78.61 |
-| listed (content-sized) | width | button.button-secondary "Edit" | 61.14 | 56.45 |
-| listed (content-sized) | width | button.button-secondary "Export" | 80 | 71.92 |
-| listed (content-sized) | width | button.record-tab "Summary" | 118.56 | 104.73 |
-| listed (content-sized) | width | button.record-tab "Related" | 103.05 | 93.75 |
-| listed (content-sized) | width | button.section-toggle[detail-section-toggle] "Details" | 72.39 | 62.69 |
-| listed (content-sized) | width | span "Energy Policy Branch" | 144.83 | 119.61 |
-| listed (content-sized) | height | span "Energy Policy Branch" | 18 | 15 |
-| listed (content-sized) | width | span "5eed0010-0000-4000-8000-000000003004" | 318.05 | 261.19 |
-| listed (content-sized) | height | span "5eed0010-0000-4000-8000-000000003004" | 18 | 15 |
-| listed (content-sized) | width | span "5eed0010-0000-4000-8000-000000003007" | 316.64 | 260.06 |
-| listed (content-sized) | height | span "5eed0010-0000-4000-8000-000000003007" | 18 | 15 |
-| listed (content-sized) | width | span "8 June 2027" | 85.69 | 70.61 |
-| listed (content-sized) | height | span "8 June 2027" | 18 | 15 |
-| listed (content-sized) | width | span[record-sensitivity] "General" | 53.23 | 43.91 |
-| listed (content-sized) | height | span[record-sensitivity] "General" | 18 | 15 |
-| **FAILS** (declared size) | height | footer.status-bar[record-status-bar] "" | 47.05 | 31.05 |
-| listed (content-sized) | width | span[record-status-words] "Status: 5eed0010 0000 4000 8000 000000003007" | 357.36 | 294.14 |
-| listed (content-sized) | height | span[save-status] "" | 0 | 22.05 |
-| listed (content-sized) | width | a[bottom-bar-home] "Home" | 40.69 | 33.3 |
-| listed (content-sized) | width | button.button-secondary[bottom-bar-ask] "Ask" | 80.03 | 74.77 |
-| listed (content-sized) | width | button[bottom-bar-more] "More" | 69.84 | 62.83 |
-| listed (content-sized) | height | footer.shell-footer[shell-footer] "" | 168.55 | 145.44 |
-| listed (content-sized) | height | p.shell-footer-line[footer-line] "" | 78.22 | 55.11 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 105 | div.timeline-layout[timeline] "" | div.timeline-layout[timeline] "" | div.timeline-layout.has-selected[timeline] "" |
 
 ## framework-record — 1024x768, comfortable
 
@@ -3229,22 +2558,22 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | height | main.shell-page-area[page-area] "" | 1254.25 | 1206.34 |
 | listed (content-sized) | height | article.interaction-page[record-page] "" | 1190.25 | 1142.34 |
 | listed (content-sized) | height | div.interaction-head "" | 194.63 | 146.63 |
-| listed (content-sized) | width | header.record-header[record-header] "" | 761.63 | 766.16 |
+| listed (content-sized) | width | header.record-header[record-header] "" | 761.63 | 756 |
 | listed (content-sized) | height | header.record-header[record-header] "" | 144.63 | 96.63 |
-| listed (content-sized) | width | div.record-header-body "" | 649.63 | 654.16 |
+| listed (content-sized) | width | div.record-header-body "" | 649.63 | 644 |
 | listed (content-sized) | height | div.record-header-body "" | 144.63 | 96.63 |
-| listed (content-sized) | width | h2.record-header-name[record-name] "" | 649.63 | 654.16 |
+| listed (content-sized) | width | h2.record-header-name[record-name] "" | 649.63 | 644 |
 | listed (content-sized) | height | h2.record-header-name[record-name] "" | 96 | 48 |
 | listed (content-sized) | width | span[truncated-text] "" | 502.78 | 353.14 |
 | listed (content-sized) | height | span[truncated-text] "" | 94 | 21 |
 | listed (content-sized) | width | span[truncated-visible] "Depot charging load and connection timing" | 502.78 | 353.14 |
 | listed (content-sized) | height | span[truncated-visible] "Depot charging load and connection timing" | 94 | 21 |
-| listed (content-sized) | width | p.record-header-line "" | 649.63 | 654.16 |
+| listed (content-sized) | width | p.record-header-line "" | 649.63 | 644 |
 | listed (content-sized) | width | span[record-type] "Meeting" | 55.67 | 45.84 |
 | listed (content-sized) | width | span[record-status] "" | 121.89 | 110.31 |
 | listed (content-sized) | width | span.chip.status-pill.status-pill-good[status-pill] "" | 113.89 | 102.31 |
 | listed (content-sized) | width | span "Confirmed" | 67.89 | 56.31 |
-| listed (content-sized) | width | dl.record-header-facts "" | 649.63 | 654.16 |
+| listed (content-sized) | width | dl.record-header-facts "" | 649.63 | 644 |
 | listed (content-sized) | width | div.record-header-fact[record-fact] "" | 254.38 | 211.48 |
 | listed (content-sized) | width | dt "Date and time:" | 99.72 | 82.41 |
 | listed (content-sized) | width | dd "" | 146.66 | 121.08 |
@@ -3255,8 +2584,8 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | dd "" | 123.91 | 102.31 |
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
-| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 55.84 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 66 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | width | th "Participant" | 237.06 | 235.8 |
 | listed (content-sized) | width | th "Organisation" | 285.09 | 287.88 |
 | listed (content-sized) | width | th "Role in this interaction" | 315.84 | 314.33 |
@@ -3346,22 +2675,22 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | height | main.shell-page-area[page-area] "" | 1254.25 | 1206.34 |
 | listed (content-sized) | height | article.interaction-page[record-page] "" | 1190.25 | 1142.34 |
 | listed (content-sized) | height | div.interaction-head "" | 194.63 | 146.63 |
-| listed (content-sized) | width | header.record-header[record-header] "" | 985.63 | 990.16 |
+| listed (content-sized) | width | header.record-header[record-header] "" | 985.63 | 980 |
 | listed (content-sized) | height | header.record-header[record-header] "" | 144.63 | 96.63 |
-| listed (content-sized) | width | div.record-header-body "" | 873.63 | 878.16 |
+| listed (content-sized) | width | div.record-header-body "" | 873.63 | 868 |
 | listed (content-sized) | height | div.record-header-body "" | 144.63 | 96.63 |
-| listed (content-sized) | width | h2.record-header-name[record-name] "" | 873.63 | 878.16 |
+| listed (content-sized) | width | h2.record-header-name[record-name] "" | 873.63 | 868 |
 | listed (content-sized) | height | h2.record-header-name[record-name] "" | 96 | 48 |
 | listed (content-sized) | width | span[truncated-text] "" | 742 | 353.14 |
 | listed (content-sized) | height | span[truncated-text] "" | 94 | 21 |
 | listed (content-sized) | width | span[truncated-visible] "Depot charging load and connection timing" | 742 | 353.14 |
 | listed (content-sized) | height | span[truncated-visible] "Depot charging load and connection timing" | 94 | 21 |
-| listed (content-sized) | width | p.record-header-line "" | 873.63 | 878.16 |
+| listed (content-sized) | width | p.record-header-line "" | 873.63 | 868 |
 | listed (content-sized) | width | span[record-type] "Meeting" | 55.67 | 45.84 |
 | listed (content-sized) | width | span[record-status] "" | 121.89 | 110.31 |
 | listed (content-sized) | width | span.chip.status-pill.status-pill-good[status-pill] "" | 113.89 | 102.31 |
 | listed (content-sized) | width | span "Confirmed" | 67.89 | 56.31 |
-| listed (content-sized) | width | dl.record-header-facts "" | 873.63 | 878.16 |
+| listed (content-sized) | width | dl.record-header-facts "" | 873.63 | 868 |
 | listed (content-sized) | width | div.record-header-fact[record-fact] "" | 254.38 | 211.48 |
 | listed (content-sized) | width | dt "Date and time:" | 99.72 | 82.41 |
 | listed (content-sized) | width | dd "" | 146.66 | 121.08 |
@@ -3372,8 +2701,8 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | dd "" | 123.91 | 102.31 |
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
-| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 55.84 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 66 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | width | th "Participant" | 300.42 | 298.83 |
 | listed (content-sized) | width | th "Organisation" | 361.3 | 364.83 |
 | listed (content-sized) | width | th "Role in this interaction" | 400.28 | 398.34 |
@@ -3461,8 +2790,8 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | dd "" | 123.91 | 102.31 |
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
-| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 55.84 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 66 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | height | section.theme-card.interaction-card "" | 464.48 | 417.34 |
 | listed (content-sized) | height | div[interaction-people] "" | 361.09 | 313.94 |
 | listed (content-sized) | height | div.timeline-participants "" | 328.52 | 281.36 |
@@ -3593,12 +2922,8 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | dd "" | 123.91 | 102.31 |
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
-| listed (content-sized) | width | div.interaction-row[record-actions] "" | 838 | 720.36 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | width | button.button-secondary "Soft delete" | 110.83 | 97.53 |
-| **FAILS** (declared size) | width | div[remove-confirm] "" | 838 | 720.36 |
-| **FAILS** (declared size) | width | p "This takes the interaction out of every list and timeline. It is kept, and a  | 838 | 720.36 |
-| **FAILS** (declared size) | width | div.interaction-row "" | 838 | 720.36 |
 | listed (content-sized) | width | button.button-secondary "Soft delete" | 110.83 | 97.53 |
 | listed (content-sized) | width | button.button-secondary "Cancel" | 82.16 | 73.66 |
 | listed (content-sized) | width | th "Participant" | 209.28 | 209.34 |
@@ -3698,12 +3023,8 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | dd "" | 123.91 | 102.31 |
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
-| listed (content-sized) | width | div.interaction-row[record-actions] "" | 848.25 | 720.36 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | width | button.button-secondary "Soft delete" | 110.83 | 97.53 |
-| **FAILS** (declared size) | width | div[remove-confirm] "" | 848.25 | 720.36 |
-| **FAILS** (declared size) | width | p "This takes the interaction out of every list and timeline. It is kept, and a  | 848.25 | 720.36 |
-| **FAILS** (declared size) | width | div.interaction-row "" | 848.25 | 720.36 |
 | listed (content-sized) | width | button.button-secondary "Soft delete" | 110.83 | 97.53 |
 | listed (content-sized) | width | button.button-secondary "Cancel" | 82.16 | 73.66 |
 | listed (content-sized) | width | th "Participant" | 265.23 | 265.3 |
@@ -3784,7 +3105,7 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
 | listed (content-sized) | height | div.interaction-row[record-actions] "" | 192.14 | 170.09 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | width | button.button-secondary "Soft delete" | 110.83 | 97.53 |
 | listed (content-sized) | height | div[remove-confirm] "" | 140.14 | 118.09 |
 | listed (content-sized) | height | p "This takes the interaction out of every list and timeline. It is kept, and a  | 66.14 | 44.09 |
@@ -4132,22 +3453,22 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | height | main.shell-page-area[page-area] "" | 1490.58 | 1442.69 |
 | listed (content-sized) | height | article.interaction-page[record-page] "" | 1426.58 | 1378.69 |
 | listed (content-sized) | height | div.interaction-head "" | 194.63 | 146.63 |
-| listed (content-sized) | width | header.record-header[record-header] "" | 761.63 | 766.16 |
+| listed (content-sized) | width | header.record-header[record-header] "" | 761.63 | 756 |
 | listed (content-sized) | height | header.record-header[record-header] "" | 144.63 | 96.63 |
-| listed (content-sized) | width | div.record-header-body "" | 649.63 | 654.16 |
+| listed (content-sized) | width | div.record-header-body "" | 649.63 | 644 |
 | listed (content-sized) | height | div.record-header-body "" | 144.63 | 96.63 |
-| listed (content-sized) | width | h2.record-header-name[record-name] "" | 649.63 | 654.16 |
+| listed (content-sized) | width | h2.record-header-name[record-name] "" | 649.63 | 644 |
 | listed (content-sized) | height | h2.record-header-name[record-name] "" | 96 | 48 |
 | listed (content-sized) | width | span[truncated-text] "" | 646.91 | 400.64 |
 | listed (content-sized) | height | span[truncated-text] "" | 94 | 21 |
 | listed (content-sized) | width | span[truncated-visible] "Email exchange on a regulatory timeline question" | 646.91 | 400.64 |
 | listed (content-sized) | height | span[truncated-visible] "Email exchange on a regulatory timeline question" | 94 | 21 |
-| listed (content-sized) | width | p.record-header-line "" | 649.63 | 654.16 |
+| listed (content-sized) | width | p.record-header-line "" | 649.63 | 644 |
 | listed (content-sized) | width | span[record-type] "Email" | 36.59 | 30.22 |
 | listed (content-sized) | width | span[record-status] "" | 121.89 | 110.31 |
 | listed (content-sized) | width | span.chip.status-pill.status-pill-good[status-pill] "" | 113.89 | 102.31 |
 | listed (content-sized) | width | span "Confirmed" | 67.89 | 56.31 |
-| listed (content-sized) | width | dl.record-header-facts "" | 649.63 | 654.16 |
+| listed (content-sized) | width | dl.record-header-facts "" | 649.63 | 644 |
 | listed (content-sized) | width | div.record-header-fact[record-fact] "" | 268.73 | 223.16 |
 | listed (content-sized) | width | dt "Date and time:" | 99.72 | 82.41 |
 | listed (content-sized) | width | dd "" | 161.02 | 132.75 |
@@ -4158,8 +3479,8 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | dd "" | 123.91 | 102.31 |
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
-| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 55.84 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 66 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | width | th "Participant" | 209.28 | 209.34 |
 | listed (content-sized) | width | th "Organisation" | 372.19 | 377.47 |
 | listed (content-sized) | width | th "Role in this interaction" | 256.53 | 251.19 |
@@ -4241,22 +3562,22 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | height | main.shell-page-area[page-area] "" | 1490.58 | 1442.69 |
 | listed (content-sized) | height | article.interaction-page[record-page] "" | 1426.58 | 1378.69 |
 | listed (content-sized) | height | div.interaction-head "" | 194.63 | 146.63 |
-| listed (content-sized) | width | header.record-header[record-header] "" | 985.63 | 990.16 |
+| listed (content-sized) | width | header.record-header[record-header] "" | 985.63 | 980 |
 | listed (content-sized) | height | header.record-header[record-header] "" | 144.63 | 96.63 |
-| listed (content-sized) | width | div.record-header-body "" | 873.63 | 878.16 |
+| listed (content-sized) | width | div.record-header-body "" | 873.63 | 868 |
 | listed (content-sized) | height | div.record-header-body "" | 144.63 | 96.63 |
-| listed (content-sized) | width | h2.record-header-name[record-name] "" | 873.63 | 878.16 |
+| listed (content-sized) | width | h2.record-header-name[record-name] "" | 873.63 | 868 |
 | listed (content-sized) | height | h2.record-header-name[record-name] "" | 96 | 48 |
 | listed (content-sized) | width | span[truncated-text] "" | 828.97 | 400.64 |
 | listed (content-sized) | height | span[truncated-text] "" | 94 | 21 |
 | listed (content-sized) | width | span[truncated-visible] "Email exchange on a regulatory timeline question" | 828.97 | 400.64 |
 | listed (content-sized) | height | span[truncated-visible] "Email exchange on a regulatory timeline question" | 94 | 21 |
-| listed (content-sized) | width | p.record-header-line "" | 873.63 | 878.16 |
+| listed (content-sized) | width | p.record-header-line "" | 873.63 | 868 |
 | listed (content-sized) | width | span[record-type] "Email" | 36.59 | 30.22 |
 | listed (content-sized) | width | span[record-status] "" | 121.89 | 110.31 |
 | listed (content-sized) | width | span.chip.status-pill.status-pill-good[status-pill] "" | 113.89 | 102.31 |
 | listed (content-sized) | width | span "Confirmed" | 67.89 | 56.31 |
-| listed (content-sized) | width | dl.record-header-facts "" | 873.63 | 878.16 |
+| listed (content-sized) | width | dl.record-header-facts "" | 873.63 | 868 |
 | listed (content-sized) | width | div.record-header-fact[record-fact] "" | 268.73 | 223.16 |
 | listed (content-sized) | width | dt "Date and time:" | 99.72 | 82.41 |
 | listed (content-sized) | width | dd "" | 161.02 | 132.75 |
@@ -4267,8 +3588,8 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | dd "" | 123.91 | 102.31 |
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
-| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 55.84 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 66 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | width | th "Participant" | 265.23 | 265.3 |
 | listed (content-sized) | width | th "Organisation" | 471.67 | 478.38 |
 | listed (content-sized) | width | th "Role in this interaction" | 325.09 | 318.33 |
@@ -4348,8 +3669,8 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | dd "" | 123.91 | 102.31 |
 | listed (content-sized) | width | span "Synth InternalNET" | 123.91 | 102.31 |
 | listed (content-sized) | height | span "Synth InternalNET" | 18 | 15 |
-| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 55.84 |
-| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 55.84 |
+| listed (content-sized) | width | div.interaction-row[record-actions] "" | 60.38 | 66 |
+| listed (content-sized) | width | a.button-secondary "Edit" | 60.38 | 66 |
 | listed (content-sized) | width | table "" | 314.88 | 308 |
 | listed (content-sized) | width | caption "Participants and roles" | 314.88 | 308 |
 | listed (content-sized) | width | thead "" | 314.88 | 308 |
@@ -4404,19 +3725,19 @@ Pages compared: 247 (route × viewport × density).
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 220 | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 12:25 pm" |
+| **FAILS** (words or order) | element 220 | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 4:01 pm" |
 
 ## interaction-source-panel — 1440x900, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 227 | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 12:25 pm" |
+| **FAILS** (words or order) | element 227 | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 4:01 pm" |
 
 ## interaction-source-panel — 390x844, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 107 | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 12:25 pm" |
+| **FAILS** (words or order) | element 107 | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 10:57 am" | dd "13 May 2025, 4:01 pm" |
 
 ## interactions-home-engager — 1024x768, comfortable
 
@@ -15805,19 +15126,19 @@ Pages compared: 247 (route × viewport × density).
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 254 | li.register-option "Indira Chandler" | li.register-option "Indira Chandler" | li.register-option "Satoshi Charlton" |
+| **FAILS** (words or order) | element 254 | li.register-option "Indira Chandler" | li.register-option "Indira Chandler" | li.register-option "Synth InternalNET" |
 
 ## register-owner-picker — 1440x900, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 261 | li.register-option "Indira Chandler" | li.register-option "Indira Chandler" | li.register-option "Satoshi Charlton" |
+| **FAILS** (words or order) | element 261 | li.register-option "Indira Chandler" | li.register-option "Indira Chandler" | li.register-option "Synth InternalNET" |
 
 ## register-owner-picker — 390x844, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 129 | li.register-option "Indira Chandler" | li.register-option "Indira Chandler" | li.register-option "Satoshi Charlton" |
+| **FAILS** (words or order) | element 129 | li.register-option "Indira Chandler" | li.register-option "Indira Chandler" | li.register-option "Synth InternalNET" |
 
 ## register-person-details — 1024x768, comfortable
 
@@ -17120,37 +16441,37 @@ Pages compared: 247 (route × viewport × density).
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 194 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 194 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## register-stakeholder-card-selected — 1440x900, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 201 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 201 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## register-stakeholder-card-selected — 390x844, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 80 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 80 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## register-stakeholder-cards — 1024x768, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 194 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 194 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## register-stakeholder-cards — 1440x900, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 201 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 201 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## register-stakeholder-cards — 390x844, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 80 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 80 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## register-stakeholder-empty — 1024x768, comfortable
 
@@ -20316,6 +19637,7 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | span "" | 152.27 | 132.2 |
 | listed (content-sized) | width | label "Include archived" | 116.27 | 96.2 |
 | listed (content-sized) | height | label "Include archived" | 18 | 15 |
+| **FAILS** (declared size) | radius | div.skeleton[skeleton] "" | 0px | 16px |
 | listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
 | listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
 | listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
@@ -20381,6 +19703,7 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | span "" | 152.27 | 132.2 |
 | listed (content-sized) | width | label "Include archived" | 116.27 | 96.2 |
 | listed (content-sized) | height | label "Include archived" | 18 | 15 |
+| **FAILS** (declared size) | radius | div.skeleton[skeleton] "" | 0px | 16px |
 | listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
 | listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
 | listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
@@ -20426,6 +19749,7 @@ Pages compared: 247 (route × viewport × density).
 | listed (content-sized) | width | span "" | 152.27 | 132.2 |
 | listed (content-sized) | width | label "Include archived" | 116.27 | 96.2 |
 | listed (content-sized) | height | label "Include archived" | 18 | 15 |
+| **FAILS** (declared size) | radius | div.skeleton[skeleton] "" | 0px | 16px |
 | listed (content-sized) | width | a[bottom-bar-home] "Home" | 40.69 | 33.3 |
 | listed (content-sized) | width | button.button-secondary[bottom-bar-ask] "Ask" | 80.03 | 74.77 |
 | listed (content-sized) | width | button[bottom-bar-more] "More" | 69.84 | 62.83 |
@@ -20607,19 +19931,19 @@ Pages compared: 247 (route × viewport × density).
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 206 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 206 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## register-stakeholder-panel — 1440x900, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 210 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 210 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## register-stakeholder-panel — 390x844, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| **FAILS** (words or order) | element 92 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "SC" |
+| **FAILS** (words or order) | element 92 | span.avatar[avatar] "IC" | span.avatar[avatar] "IC" | span.avatar[avatar] "AR" |
 
 ## shell-cannot-find — 1024x768, comfortable
 
@@ -20881,236 +20205,19 @@ Pages compared: 247 (route × viewport × density).
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | p.breadcrumb[header-breadcrumb] "Workspace" | 93.36 | 126.66 |
-| listed (content-sized) | width | span "/" | 4.34 | 3.66 |
-| listed (content-sized) | height | span "/" | 18 | 15 |
-| listed (content-sized) | width | strong "Home" | 43.11 | 33.3 |
-| listed (content-sized) | height | strong "Home" | 18 | 15 |
-| listed (content-sized) | width | span.header-search-words "Search people, records and topics" | 265.97 | 270.42 |
-| listed (content-sized) | width | kbd.header-search-key "Ctrl K" | 44.03 | 39.58 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | width | div.page-actions "" | 159.89 | 138.08 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | p "Overdue items and records due for review will appear here." | 403.14 | 333.39 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | p "Your recent interactions with stakeholders will appear here." | 404.23 | 334.64 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | p "Commitments due in the next 7 days will appear here." | 365.84 | 302.42 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | p "Interactions, commitments, issues and risks that change will appear here." | 501.22 | 414.66 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | width | p "Meetings and emails the hub captures for you to confirm will appear here." | 503.09 | 416.17 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | p "Your next meetings with stakeholders will appear here." | 372.33 | 307.98 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | width | p "A weekly summary of what changed will appear here." | 363.2 | 299.94 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 312.73 | 210.94 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | width | p "Risks you may open will be counted here by how likely and how serious they ar | 547.91 | 453.14 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | p[footer-acknowledgement] "Placeholder acknowledgement of Country. The client se | 428.02 | 371.19 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 150 | dd "76" | dd "76" | dd "35" |
 
 ## shell-command-palette — 1440x900, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | height | div "" | 1782.97 | 1760.94 |
-| listed (content-sized) | height | div.shell[hub-content] "" | 1782.97 | 1760.94 |
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | p.breadcrumb[header-breadcrumb] "Workspace" | 131.78 | 106.47 |
-| listed (content-sized) | width | span "/" | 4.34 | 3.66 |
-| listed (content-sized) | height | span "/" | 18 | 15 |
-| listed (content-sized) | width | strong "Home" | 43.11 | 33.3 |
-| listed (content-sized) | height | strong "Home" | 18 | 15 |
-| listed (content-sized) | width | span.header-search-words "Search people, records and topics" | 265.97 | 270.42 |
-| listed (content-sized) | width | kbd.header-search-key "Ctrl K" | 44.03 | 39.58 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | width | span.nav-label "Home" | 43.11 | 33.94 |
-| listed (content-sized) | width | span.nav-label "Capture inbox" | 95.64 | 78.95 |
-| listed (content-sized) | width | span.nav-label "My commitments" | 118.25 | 97.22 |
-| listed (content-sized) | width | span.nav-label "Stakeholders" | 89.52 | 73.86 |
-| listed (content-sized) | width | span.nav-label "Organisations" | 94.66 | 78.16 |
-| listed (content-sized) | width | span.nav-label "Priority map" | 82.72 | 68.42 |
-| listed (content-sized) | width | span.nav-label "Interactions" | 81.02 | 67.06 |
-| listed (content-sized) | width | span.nav-label "Issues" | 43.34 | 35.8 |
-| listed (content-sized) | width | span.nav-label "Positions" | 62.25 | 51.48 |
-| listed (content-sized) | width | span.nav-label "Risks" | 35.89 | 29.66 |
-| listed (content-sized) | width | span.nav-label "Accountability" | 97.28 | 80.45 |
-| listed (content-sized) | width | span.nav-label "Dashboards" | 82.42 | 67.81 |
-| listed (content-sized) | width | span.nav-label "Briefings" | 60.63 | 50.19 |
-| listed (content-sized) | width | span.sidebar-user-words "" | 119.16 | 95.73 |
-| listed (content-sized) | width | span.sidebar-user-name "Madhav Ishikawa" | 119.16 | 95.73 |
-| listed (content-sized) | width | span.sidebar-user-role "SRIH Engager" | 119.16 | 95.73 |
-| listed (content-sized) | height | main.shell-page-area[page-area] "" | 1621.86 | 1599.83 |
-| **FAILS** (declared size) | height | div.theme-page "" | 1501.86 | 1479.83 |
-| listed (content-sized) | width | div.page-actions "" | 159.89 | 138.08 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | height | div.home-columns "" | 1174.8 | 1152.75 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | p "Overdue items and records due for review will appear here." | 403.14 | 333.39 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | p "Your recent interactions with stakeholders will appear here." | 404.23 | 334.64 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | p "Commitments due in the next 7 days will appear here." | 365.84 | 302.42 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | p "Interactions, commitments, issues and risks that change will appear here." | 501.22 | 414.66 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | width | p "Meetings and emails the hub captures for you to confirm will appear here." | 503.09 | 416.17 |
-| **FAILS** (declared size) | height | div.home-column "" | 1174.8 | 1152.75 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 312.73 | 210.94 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | height | section.theme-card "" | 372.38 | 350.33 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| **FAILS** (declared size) | height | div.status-row[status-row] "" | 82.14 | 60.09 |
-| listed (content-sized) | height | span "Former statutory body" | 66.14 | 44.09 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | p[footer-acknowledgement] "Placeholder acknowledgement of Country. The client se | 428.02 | 371.19 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 157 | dd "76" | dd "76" | dd "35" |
 
 ## shell-command-palette — 390x844, comfortable
 
 | Verdict | What | Element | Before | After |
 |---|---|---|---|---|
-| listed (content-sized) | height | div "" | 3251.09 | 3145 |
-| listed (content-sized) | height | div.shell[hub-content] "" | 3251.09 | 3145 |
-| listed (content-sized) | width | a.skip-link[skip-link] "Skip to main content" | 140.64 | 116.27 |
-| listed (content-sized) | width | div.shell-header-status "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.status-strip[status-strip] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
-| listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| listed (content-sized) | width | button.button-secondary[header-ask] "Ask" | 80.03 | 75.39 |
-| listed (content-sized) | width | div.quick-create[quick-create] "" | 94.05 | 83.53 |
-| listed (content-sized) | width | button "Create" | 94.05 | 83.53 |
-| listed (content-sized) | width | span "+" | 13.3 | 11.02 |
-| listed (content-sized) | height | span "+" | 18 | 15 |
-| listed (content-sized) | height | main.shell-page-area[page-area] "" | 2912.5 | 2829.56 |
-| listed (content-sized) | height | h1[page-title] "Good morning, Madhav" | 76.78 | 38.41 |
-| listed (content-sized) | height | div.theme-page "" | 2779.72 | 2735.16 |
-| listed (content-sized) | width | button.button-primary "Log an interaction" | 159.89 | 138.08 |
-| listed (content-sized) | height | div.home-columns "" | 2249.5 | 2225.5 |
-| listed (content-sized) | width | h2.section-title "Needs your attention" | 192.31 | 129.78 |
-| listed (content-sized) | width | h2.section-title "Recent interactions" | 178.38 | 120.25 |
-| listed (content-sized) | width | h2.section-title "Due soon" | 86.3 | 58.2 |
-| listed (content-sized) | width | h2.section-title "Recent changes" | 147.53 | 99.16 |
-| listed (content-sized) | width | h2.section-title "To confirm" | 97.41 | 65.86 |
-| listed (content-sized) | height | div.home-column "" | 1264.94 | 1240.94 |
-| listed (content-sized) | width | h2.section-title "Upcoming engagement" | 215.05 | 144.14 |
-| listed (content-sized) | width | h2.section-title "Weekly digest" | 129.09 | 86.88 |
-| listed (content-sized) | height | section.theme-card "" | 260.19 | 236.19 |
-| listed (content-sized) | height | div.section-title-row "" | 48 | 24 |
-| listed (content-sized) | width | h2.section-title "Stakeholders by organisation type" | 308 | 210.94 |
-| listed (content-sized) | height | h2.section-title "Stakeholders by organisation type" | 48 | 24 |
-| listed (content-sized) | width | span.status-detail "(66%)" | 47.25 | 36.09 |
-| listed (content-sized) | height | span.status-detail "(66%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(34%)" | 47.22 | 36.06 |
-| listed (content-sized) | height | span.status-detail "(34%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Organisations by type" | 200.89 | 135.47 |
-| listed (content-sized) | width | span.status-detail "(54%)" | 47.08 | 35.95 |
-| listed (content-sized) | height | span.status-detail "(54%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(21%)" | 44.17 | 33.83 |
-| listed (content-sized) | height | span.status-detail "(21%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(14%)" | 44.77 | 34.27 |
-| listed (content-sized) | height | span.status-detail "(14%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(7%)" | 36.92 | 28.28 |
-| listed (content-sized) | height | span.status-detail "(7%)" | 18 | 13 |
-| listed (content-sized) | width | span.status-detail "(4%)" | 38.05 | 29.09 |
-| listed (content-sized) | height | span.status-detail "(4%)" | 18 | 13 |
-| listed (content-sized) | width | h2.section-title "Open risks" | 97.8 | 65.91 |
-| listed (content-sized) | height | p.home-help[home-help] "New here? Press Ctrl K to find a page or create a record | 61.73 | 41.16 |
-| **FAILS** (declared size) | radius | a[bottom-bar-home] "Home" | 0px | 10px |
-| listed (content-sized) | width | a[bottom-bar-home] "Home" | 40.69 | 33.94 |
-| listed (content-sized) | width | button.button-secondary[bottom-bar-ask] "Ask" | 80.03 | 74.77 |
-| listed (content-sized) | width | button[bottom-bar-more] "More" | 69.84 | 62.83 |
-| listed (content-sized) | height | footer.shell-footer[shell-footer] "" | 168.55 | 145.44 |
-| listed (content-sized) | height | p.shell-footer-line[footer-line] "" | 78.22 | 55.11 |
-| listed (content-sized) | width | span[footer-help] "Help" | 28 | 24.2 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-support] "Placeholder support contact: support@hub-sim.example" | 342.66 | 296.64 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | button[footer-privacy] "Privacy notice" | 85.22 | 73.91 |
-| listed (content-sized) | width | span "·" | 3.8 | 3.34 |
-| listed (content-sized) | width | span[footer-version] "Version local" | 77.05 | 66.88 |
-| listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 71.75 | 62.13 |
-| listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 16 | 13 |
-| listed (content-sized) | width | p.shell-footer-note[footer-placeholder-note] "Placeholder text; the client sets  | 231.67 | 201.19 |
+| **FAILS** (words or order) | element 36 | dd "76" | dd "76" | dd "35" |
 
 ## shell-home — 1024x768, comfortable
 
@@ -22829,12 +21936,8 @@ Pages compared: 247 (route × viewport × density).
 |---|---|---|---|---|
 | listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
 | listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| **FAILS** (declared size) | width | dialog.privacy-notice[privacy-notice] "" | 617.97 | 519.75 |
-| **FAILS** (declared size) | width | h2 "Privacy notice" | 567.97 | 469.75 |
 | listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 81.17 | 67 |
 | listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 18 | 15 |
-| **FAILS** (declared size) | width | p "Placeholder privacy notice. This hub holds information about people you work  | 567.97 | 469.75 |
-| **FAILS** (declared size) | width | p "Only use it for your work. Ask your hub administrator if you are not sure." | 567.97 | 469.75 |
 | listed (content-sized) | width | button.button-primary[privacy-notice-accept] "I understand" | 121.98 | 106.64 |
 
 ## shell-privacy-notice — 1440x900, comfortable
@@ -22843,12 +21946,8 @@ Pages compared: 247 (route × viewport × density).
 |---|---|---|---|---|
 | listed (content-sized) | width | div.simulated-data-marker[simulated-data-marker] "" | 120.56 | 102.42 |
 | listed (content-sized) | width | span.simulated-data-words "SIMULATED DATA" | 96.56 | 78.42 |
-| **FAILS** (declared size) | width | dialog.privacy-notice[privacy-notice] "" | 617.97 | 519.75 |
-| **FAILS** (declared size) | width | h2 "Privacy notice" | 567.97 | 469.75 |
 | listed (content-sized) | width | span.placeholder-label[placeholder-label] "Placeholder" | 81.17 | 67 |
 | listed (content-sized) | height | span.placeholder-label[placeholder-label] "Placeholder" | 18 | 15 |
-| **FAILS** (declared size) | width | p "Placeholder privacy notice. This hub holds information about people you work  | 567.97 | 469.75 |
-| **FAILS** (declared size) | width | p "Only use it for your work. Ask your hub administrator if you are not sure." | 567.97 | 469.75 |
 | listed (content-sized) | width | button.button-primary[privacy-notice-accept] "I understand" | 121.98 | 106.64 |
 
 ## shell-privacy-notice — 390x844, comfortable

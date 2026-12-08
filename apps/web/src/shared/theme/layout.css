@@ -20,6 +20,9 @@
   --size-touch: 44px;
   --size-current-bar: 15px;
   --size-select-natural: 38px;
+  /* Two boxes that were as wide as their words at the old text size, so smaller text would have shrunk them. */
+  --size-privacy-notice: 617.97px;
+  --size-remove-confirm: 848.25px;
   /* The count column of a status row: one width in every row, so the bars start and end in line. */
   --size-status-count: 103.922px;
 

@@ -9,6 +9,13 @@
   gap: var(--space-2);
 }
 
+/* While the confirm step of a removal is open, its row keeps the width it had with the larger text, and never passes
+   the card's edge (F-052 FR-011). */
+.interaction-row:has([role="group"][aria-label^="Confirm:"]) {
+  width: var(--size-remove-confirm);
+  max-width: 100%;
+}
+
 /* A group of the form: a hairline above and a medium title (design-system.md 12.4). */
 .interaction-group {
   display: flex;

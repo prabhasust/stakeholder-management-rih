@@ -73,7 +73,7 @@ export function targetProblems(html: string, cast: ReadonlySet<string>): string[
 /** Checks the "after" pictures of every screen of the list, and the target. Returns the exit code. */
 async function run(): Promise<number> {
   // Loaded only here: the list pulls in the browser test tools, which the unit test has no need of.
-  const { DESIGN_SCREENS } = await import("../tests/e2e/design-screens");
+  const { DESIGN_SCREENS } = await import("../tests/e2e/design-screens.js");
   const cast = readCast();
   const problems = [
     ...targetProblems(readFileSync(`${FEATURE}/design/target.html`, "utf8"), cast),

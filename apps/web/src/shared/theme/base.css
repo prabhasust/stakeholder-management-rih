@@ -73,6 +73,13 @@ h4 {
   margin: 0 0 var(--margin-privacy-title);
 }
 
+/* The notice keeps its width with the smaller text, and is never wider than a phone (F-052 FR-011). */
+dialog.privacy-notice {
+  box-sizing: border-box;
+  width: var(--size-privacy-notice);
+  max-width: 100%;
+}
+
 .style-guide-preview h2 {
   margin-block: var(--margin-privacy-title);
 }
