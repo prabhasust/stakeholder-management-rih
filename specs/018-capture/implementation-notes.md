@@ -416,3 +416,18 @@ All in `apps/web/src/features/capture/` unless named.
 - F-010 and F-051 shell and Home: capture sign-in, "Your profile", the "To confirm" card; the capture inbox is a built navigation item.
 - Tests and lists that said the inbox was unbuilt: `navigation-catalogue.test.ts`, `design-home.spec.ts`, `design-shell-theme.spec.ts`, `shell-requests.spec.ts` (capture's reads and its two tick POSTs), `scripts/list-routes.ts` and `design-screens.ts` (capture screens in row 27, "any other screen").
 - `package.json`: capture types added to `generate:api-types`; new script `test:e2e:capture-matching`.
+
+## User Story 4 (T050, T051): "Already recorded"; and the user's own address
+
+- T050, 9 Dec: `npm test -- tests/integration/capture-already-recorded.test.ts` — first run (**Observed**) 13 failed, 1 passed (the "same answer twice" case, since tightened to need a `confirmed` reply).
+- Own address, 9 Dec: `tests/system/capture-people-matching.test.ts` new case failed first (`expected 'not_known' to be 'internal_colleague'`).
+- T051, 9 Dec (**Observed**): the already-recorded, matching, confirm, dismiss, marks and audit files pass but for: the capture rate counts (T068), "attachment stored once" (T055), pasted notes (T061). `tests/e2e/capture-already-recorded.spec.ts`: CAP-11 failed first (the closed item stayed listed); then 2 passed, and the review, edit and inbox specs 20 passed.
+
+Decisions taken by default:
+
+- **ASSUMPTION** (own address): FR-004 and data-model §2.1 ("the user is kept in the list ... proposed as an internal person"): the signed-in user's own address with no register record is `internal_colleague` with no `personId`, so "Add person" is not offered. The words stay "Not a known stakeholder" (FR-004). Other addresses the register does not hold stay `not_known`, colleagues included: nothing in the spec lets the hub call them internal by their mail domain.
+- **ASSUMPTION** (T051): opening again an item closed against a colleague's interaction gives the same `closed` answer (title and time from the interaction), since the contract says a repeat has the same effect. The user's own confirmed items stay 404.
+- **ASSUMPTION** (T051): the check at confirm runs before the source and people checks, so a user held at "needs owner" is told that and not a confirm rule. `withIdentityLock` is in `capture-locks.ts` with the other locks.
+- **ASSUMPTION** (T051): an item with no matched person closes (FR-020 "every person matched" holds with none).
+- **For the code gate (pack gap)**: CAP-C16 "first links everyone" holds only before the internal-people sync. After it the second engager has a register record the seeded interaction PACK-INT-8001 does not link, so the answer is `needs_owner` (tested). Fixing it needs a pack change, not made (version held).
+- `capture-audit.test.ts` (this feature, T013): "a close" now resets the records first, opens CAP-C16's own item (not the first listed), and its entry count leaves out the FR-045 "read" entry of the ring-fenced item. **A reviewer should check this.**

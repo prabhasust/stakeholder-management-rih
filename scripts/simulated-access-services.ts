@@ -5,6 +5,7 @@
 // the impact preview. Outside simulated mode nothing is built, so every F-006 route answers 503 (fail closed). The
 // sandbox token source, the on-behalf-of exchange, is not built here (implementation-notes round 4 item 9).
 import { randomUUID } from "node:crypto";
+import { AUDIT_LABELS_LIMITS, AuditLabelsConnector } from "../connectors/audit-labels";
 import { createDocumentStoreConnector, type DocumentLabelsPort } from "../connectors/document-store";
 import { createOutlookCalendarConnector } from "../connectors/outlook-calendar";
 import { createOutlookMailConnector } from "../connectors/outlook-mail";
@@ -16,6 +17,7 @@ import type { StartedDocumentsMock } from "./simulated-assistant-services";
 import type { OutlookCalendarMock } from "../mocks/outlook-calendar/server";
 import type { OutlookMailMock } from "../mocks/outlook-mail/server";
 import type { RecordStoreRun } from "../mocks/record-store/server";
+import { loadSimulationLabelSettings } from "../mocks/sys-010-audit-labels";
 import { createAccessLog } from "../services/bff/src/access/access-log";
 import { createOutboxSecurityEventSender } from "../services/bff/src/access/security-event-outbox-sender";
 import { sendAccessEvents } from "../services/bff/src/access/security-events";
@@ -66,6 +68,17 @@ export interface StartedSourceMocks {
   outlook: Pick<StartedOutlookMocks, "mail"> & Partial<Pick<StartedOutlookMocks, "calendar">>;
   /** The one documents mock the start made, whose run holds a token per seeded hub user. */
   documents: StartedDocumentsMock;
+  /** F-018: with a labels run, a file can be stored and labelled; without it, capture stores none. */
+  labels?: StartedLabelsRun;
+}
+
+/** The audit and labels mock's run (CON-12). */
+export interface StartedLabelsRun {
+  runId: string;
+  /** The mock's address on this computer, ending in `/m365`. */
+  address: string;
+  /** The run's one mock credential. */
+  bearer: string;
 }
 
 /** The token a signed-in user's mail or calendar call carries in simulated mode, and the mock-only kind header. */
@@ -114,27 +127,52 @@ function createSimulatedSourceGateways(mocks: StartedSourceMocks, access: Pick<B
     }),
     (claims) => (Object.hasOwn(mocks.outlook.mail.tokens, claims.oid) ? mocks.outlook.mail.tokens[claims.oid] : undefined),
   );
+  return {
+    mailFor: (claims, requestId) => mail.forUser({ reference: claims.oid, token: "" }, requestId),
+    documentsFor: createSimulatedDocuments(mocks.documents, access, recordsTokens, READ_ONLY_LABELS),
+  };
+}
+
+/** The documents gateway as one signed-in user, on the documents mock. */
+function createSimulatedDocuments(
+  mock: StartedDocumentsMock, access: Pick<BackendAccessServices, "gateway">, recordsTokens: Record<string, string>,
+  labels: DocumentLabelsPort,
+): SourceGateways["documentsFor"] {
   const documents = createDocumentsGateway({
     documents: createDocumentStoreConnector({
-      environment: "developer", mode: "simulated", simulatedUrl: mocks.documents.url, processingLocation: "Australia",
-      caCertificatePem: mocks.documents.certificatePem, labels: READ_ONLY_LABELS,
+      environment: "developer", mode: "simulated", simulatedUrl: mock.url, processingLocation: "Australia",
+      caCertificatePem: mock.certificatePem, labels,
     }),
     records: access.gateway,
-    // Reads never move or store a document, so there is no event to send and no move to hold.
+    // Nothing built here moves a document, so there is no event to send and no move to hold.
     sendSecurityEvent: () => undefined,
     raiseAlert: () => undefined,
   });
+  return (claims, requestId) => {
+    const { tokens } = mock.run;
+    // Own entries only: an `oid` such as `constructor` must find no token.
+    if (!Object.hasOwn(tokens, claims.oid)) return undefined;
+    return documents.forUser({
+      reference: claims.oid, token: tokens[claims.oid], recordsToken: recordsTokens[claims.oid],
+      groups: claims.groups ?? [], confirmedGroups: claims.groups ?? [],
+    }, requestId);
+  };
+}
+
+/**
+ * F-018: CON-12 as CON-05 uses it to label a stored file. The labels mock knows one credential per run, not one per
+ * user, so the user's documents token is replaced by the run's. A real service takes the user's own token.
+ */
+function createSimulatedLabels(run: StartedLabelsRun): DocumentLabelsPort {
+  const connector = new AuditLabelsConnector({
+    address: run.address, bearer: run.bearer, environment: "developer", mode: "simulated",
+    limits: { ...AUDIT_LABELS_LIMITS, processingLocation: "Australia" }, clock: { now: () => new Date() },
+    labels: loadSimulationLabelSettings(),
+  });
+  const caller = { userToken: run.bearer };
   return {
-    mailFor: (claims, requestId) => mail.forUser({ reference: claims.oid, token: "" }, requestId),
-    documentsFor: (claims, requestId) => {
-      const { tokens } = mocks.documents.run;
-      // Own entries only: an `oid` such as `constructor` must find no token.
-      if (!Object.hasOwn(tokens, claims.oid)) return undefined;
-      return documents.forUser({
-        reference: claims.oid, token: tokens[claims.oid], recordsToken: recordsTokens[claims.oid],
-        groups: claims.groups ?? [], confirmedGroups: claims.groups ?? [],
-      }, requestId);
-    },
+    applyLabels: (document, change, _caller, context) => connector.applyLabels(document, change, caller, context),
+    readLabels: (document, _caller, context) => connector.readLabels(document, caller, context),
   };
 }
 
@@ -193,6 +231,9 @@ export function createSimulatedAccessServices(
     // F-014: the hierarchy queries and change sets, as the signed-in user (CR-F014-01).
     registerStore: connector,
     ...(sourceMocks === undefined ? {} : { sources: createSimulatedSourceGateways(sourceMocks, { gateway }, records.run.tokens) }),
+    ...(sourceMocks?.labels === undefined ? {} : {
+      documentStoreFor: createSimulatedDocuments(sourceMocks.documents, { gateway }, records.run.tokens, createSimulatedLabels(sourceMocks.labels)),
+    }),
     ...(sourceMocks?.outlook.calendar === undefined ? {} : { calendarFor: createSimulatedCalendar(sourceMocks.outlook.calendar) }),
   };
 }

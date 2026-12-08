@@ -9,6 +9,7 @@ import {
   currentDecision, runMatching, setDecision, type MatchingContext, type MatchingDecision,
 } from "../capture/calendar-matching";
 import { confirmCapture, decideConfirm } from "../capture/confirm-capture";
+import { retryDue } from "../capture/waiting-attachments";
 import { dismissCapture, readItemToDismiss } from "../capture/dismiss-capture";
 import { saveEmail, saveMeeting, type SaveContext, type SaveOutcome, type SaveRefusal } from "../capture/save-to-inbox";
 import {
@@ -133,7 +134,10 @@ export const confirmCaptureItemDoor: CaptureDoor = async (services, call, reader
   const send = { claims: call.claims, operation: call.route.operation, id: itemId, key };
   const { mail, securityEvents, now } = saveContextOf(services, call, reader);
   return once(services, call, key, () =>
-    confirmCapture({ reader, mail, securityEvents, now }, decided, { version: versionOf(call)!, send, services }));
+    confirmCapture(
+      { reader, mail, securityEvents, now, documents: services.access.documentStoreFor?.(call.claims, call.requestId) },
+      decided, { version: versionOf(call)!, send, services },
+    ));
 };
 
 /** POST /capture/items/{id}/dismiss. The item is read as the user before `once()`. */
@@ -204,4 +208,13 @@ export const runCalendarMatchingDoor: CaptureDoor = async (services, call, reade
   return { kind: "ok", body: { state: outcome.state, offered: outcome.offered } };
 };
 
-export const retryWaitingAttachmentsDoor: CaptureDoor = async () => NOT_BUILT;
+/** POST /capture/waiting-attachments/retries: the reply is counts only, never a file name. */
+export const retryWaitingAttachmentsDoor: CaptureDoor = async (services, call, reader) => ({
+  kind: "ok",
+  body: await retryDue({
+    reader, securityEvents: services.securityEvents, now: (services.now ?? (() => new Date()))(),
+    operation: "retryWaitingAttachments",
+    mail: services.access.sources?.mailFor(call.claims, call.requestId),
+    documents: services.access.documentStoreFor?.(call.claims, call.requestId),
+  }),
+});

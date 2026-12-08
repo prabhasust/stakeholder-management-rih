@@ -239,7 +239,7 @@ describe("IT-09 two attendees of one meeting", () => {
     const reply = await (await captureUserOn(system, second)).open(secondItemOf("CAP-C16").itemId);
     expect(reply.body.alreadyRecorded, reply.text).toMatchObject({ kind: "closed", interactionId });
     expect(interactionCount()).toBe(before);
-    expect(storedInteraction(system, interactionId).status).toBe("confirmed");
+    expect(storedInteraction(system, interactionId)).toMatchObject({ status: "confirmed" });
     expect(storedLinksOf(system, interactionId)).toHaveLength(2);
   });
 });

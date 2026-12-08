@@ -10,7 +10,7 @@ import type { ChangeSetWrite } from "../../../../connectors/record-store/port";
 
 const MOST_WRITES = 60;
 /** The confirm tries this many files itself, so a tick leaves them alone for a while (§9.2). */
-const TRIED_AT_CONFIRM = 10;
+export const TRIED_AT_CONFIRM = 10;
 const LEFT_TO_CONFIRM_MILLISECONDS = 10 * 60_000;
 const MOST_NAME = 255;
 
@@ -97,11 +97,29 @@ export function confirmChangeSets(
   confirm.push(...references.slice(0, inConfirm), waitingRow(waiting, remainderId, dueAt, {
     attachmentRef: "", attachmentName: "", pendingFileKeys: keysOf(keptFiles.slice(inConfirm)),
   }));
+  return { confirm, remainderId, followUps: followUpsOf(waiting, keptFiles.slice(inConfirm), inConfirm) };
+}
 
+/**
+ * The follow-up sets that write the waiting rows of `files`.
+ * @param firstPosition the place of the first of these files among all the kept ones
+ * @param keysNotFound keys whose file is no longer in the message; they stay on the remainder row after the last set
+ */
+export function followUpsOf(
+  waiting: WaitingFacts, files: readonly KeptFile[], firstPosition: number, keysNotFound = "",
+): FollowUp[] {
   const followUps: FollowUp[] = [];
-  for (let from = inConfirm; from < references.length; from += MOST_WRITES - 1) {
+  for (let from = 0; from < files.length; from += MOST_WRITES - 1) {
     const to = from + MOST_WRITES - 1;
-    followUps.push({ references: references.slice(from, to), keysLeft: keysOf(keptFiles.slice(to)) });
+    followUps.push({
+      references: files.slice(from, to).map((file, index) => referenceTo(waiting, file, firstPosition + from + index)),
+      keysLeft: keysOf(files.slice(to)) + keysNotFound,
+    });
   }
-  return { confirm, remainderId, followUps };
+  return followUps;
+}
+
+/** The ids of the waiting rows the confirm tries itself: those of the first files kept. */
+export function idsTriedAtConfirm(itemId: string, keptFiles: readonly KeptFile[]): string[] {
+  return keptFiles.slice(0, TRIED_AT_CONFIRM).map((file) => rowIdOf(itemId, file.key));
 }

@@ -45,6 +45,11 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    */
   sources?: SourceGateways;
   /**
+   * F-018: the document store as the signed-in user, able to label what it stores. Apart from `sources`, which only
+   * reads. Absent, a kept attachment stays waiting (fail closed).
+   */
+  documentStoreFor?: SourceGateways["documentsFor"];
+  /**
    * F-018: the signed-in user's own calendar, for capture only (F-016 reads no calendar, DEC-F016-09). Absent, capture
    * reads no meeting (fail closed).
    */

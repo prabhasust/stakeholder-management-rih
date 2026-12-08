@@ -8,7 +8,7 @@ import { listRecords } from "../access/access-reads";
 import { failure, type AccessRequest } from "../access/access-request";
 
 /** What a caller may narrow or page a read by. */
-export type OwnRowsQuery = Pick<ListQuery, "where" | "orderBy" | "fields" | "pageSize" | "cursor">;
+export type OwnRowsQuery = Pick<ListQuery, "where" | "orderBy" | "fields" | "pageSize" | "cursor" | "includeArchived">;
 
 type OwnRows = Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>>;
 type OwnRow = Promise<ConnectorResult<StoredRecord | undefined>>;

@@ -48,7 +48,7 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
-import { createSimulatedAccessServices, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
@@ -123,6 +123,8 @@ export interface SystemContext {
   assistantMock?: StartedAssistantMock;
   /** F-019 (T022): the documents mock's address and run, for the backend's reads of a document source as the user. */
   documentsMock?: StartedDocumentsMock;
+  /** F-018: the labels mock run that knows each file the documents mock stores, so CON-05 can label it. */
+  labelsRun?: StartedLabelsRun;
   /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
   outlook?: Partial<StartedOutlookMocks>;
   /** F-041: the SaaS mock, its run and address. */
@@ -286,9 +288,17 @@ const recordStore: SystemPart = {
 const documentStore: SystemPart = {
   name: "document-store",
   async start(context) {
-    const mock = createDocumentsMock({ manager: needed(context.manager, "Mock control") });
+    const manager = needed(context.manager, "Mock control");
+    const mock = createDocumentsMock({ manager });
+    // F-018: the audit and labels mock (CON-12) is already mounted on mock control. It gets its own run, which the
+    // documents mock tells about each file it stores.
+    const labels = manager.create("MOCK-TEST-PERSONA", "sys-010");
+    const { mockControlUrl } = needed(context.environment, "Mock control");
+    context.labelsRun = {
+      runId: labels.runId, address: `${mockControlUrl}/v1/mock-runs/${labels.runId}/m365`, bearer: labels.credential.credential,
+    };
     // F-019 (T022), F-016: the run also holds a token per seeded hub user, so the backend reads a document as the user.
-    const run = mock.createRun("SEED-USER-004", { tokensForHubUsers: true });
+    const run = mock.createRun("SEED-USER-004", { tokensForHubUsers: true, auditRunId: labels.runId });
     const listening = await mock.listen(context.ports.documents);
     context.documentsMock = { url: listening.url, certificatePem: listening.certificatePem, run, mock };
     return {
@@ -469,7 +479,7 @@ const backend: SystemPart = {
     // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
     // F-016: with the mail and documents mocks, the access services also hold the gateways "View source" reads through.
     const sourceMocks = context.outlook?.mail && context.documentsMock
-      ? { outlook: { mail: context.outlook.mail, calendar: context.outlook.calendar }, documents: context.documentsMock }
+      ? { outlook: { mail: context.outlook.mail, calendar: context.outlook.calendar }, documents: context.documentsMock, labels: context.labelsRun }
       : undefined;
     const access = createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
       process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);

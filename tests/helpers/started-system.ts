@@ -22,7 +22,9 @@ import type { SendRequest, WebhookOutcome } from "../../packages/saas-domain/typ
 import type { SupportAlert } from "../../services/background/src/domain/ports/support-alert-sink";
 import type { WebhookDoorPlan } from "../../mocks/ring-fence-probe/webhook-door-run";
 import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
-import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
+import type { SecurityEventOutbox } from "../../packages/security-domain/src/ports";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
 import type { GraphMessage, MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
 import type { CalendarStore, GraphEvent } from "../../mocks/outlook-calendar/calendar-store";
@@ -101,6 +103,13 @@ export interface StartedSystem {
   saas: SaasControls;
   /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
   documents: DocumentsMockControls;
+  /** F-018: the labels mock's run: its id (for a fault), the labels on a stored file, and its request log. */
+  labels: { runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; requestCount(outcome: string): number };
+  /**
+   * F-018: the access services and security-event outbox of a second backend over the same mocks, for a test that
+   * calls a door below HTTP with its own clock. Its connectors are new, so no circuit breaker is carried over.
+   */
+  backendParts(): { access: BackendAccessServices; securityEvents: SecurityEventOutbox };
   /** The local certificate every HTTPS part uses. */
   certificate: Buffer;
   /** F-019: every event in the hub's F-008 security-event outbox that has not been delivered yet, oldest first. */
@@ -147,6 +156,8 @@ export interface StartedSystem {
   changeCalendarEvent(userId: string, eventId: string, change: (event: GraphEvent) => void): void;
   /** F-018 (TS-21): changes one message in a user's mailbox on the mail mock. `resetMocks()` undoes it. */
   changeMailMessage(userId: string, messageId: string, change: (message: GraphMessage) => void): void;
+  /** F-018 (TS-33): deletes one message from a user's mailbox. Returns the way to put it back. */
+  removeMailMessage(userId: string, messageId: string): () => void;
   readySeconds: number;
   stop(): Promise<void>;
 }
@@ -326,6 +337,22 @@ function documentsControls(started: StartedDocumentsMock): DocumentsMockControls
   };
 }
 
+function labelsControls(manager: MockRunManager, run: StartedLabelsRun): StartedSystem["labels"] {
+  return {
+    runId: run.runId,
+    async labelsOf(driveId, itemId) {
+      const path = `/v1.0/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}/extractSensitivityLabels`;
+      const reply = await fetch(`${run.address}${path}`, {
+        method: "POST", headers: { authorization: `Bearer ${run.bearer}`, "x-mock-token-kind": "delegated" },
+      });
+      if (reply.status !== 200) throw new Error(`The labels mock answered ${reply.status}.`);
+      const body = (await reply.json()) as { labels: Array<{ sensitivityLabelId: string }> };
+      return body.labels.map((label) => label.sensitivityLabelId);
+    },
+    requestCount: (outcome) => (manager.status(run.runId)?.requestLog ?? []).filter((entry) => entry.outcome === outcome).length,
+  };
+}
+
 /**
  * F-009: the default profile's hub and pick-up groups are the generated seed's. A test that gives F-004's small test
  * seed needs that seed's groups instead, so it gets the fixture profile that holds them (F-009 PR feedback 1,
@@ -399,6 +426,15 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
     saas: saasControls(context),
+    labels: labelsControls(manager, context.labelsRun as StartedLabelsRun),
+    backendParts() {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const access = createSimulatedAccessServices("simulated", context.recordsMock as StartedRecordsMock, undefined, {
+        outlook, documents: context.documentsMock as StartedDocumentsMock, labels: context.labelsRun,
+      });
+      if (access === undefined || context.hub === undefined) throw new Error("The system started no backend.");
+      return { access, securityEvents: context.hub.securityEvents };
+    },
     certificate: context.tls.cert,
     async hubSecurityEvents() {
       // Pending entries due by the end of time: every event not yet delivered (local delivery runs only on a tick).
@@ -420,6 +456,13 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const message = manager.getBackendState<MailboxStore>(outlook.mail.runId)?.find(userId, messageId);
       if (message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${userId}.`);
       change(message);
+    },
+    removeMailMessage(userId, messageId) {
+      const store = manager.getBackendState<MailboxStore>((context.outlook as StartedOutlookMocks).mail.runId);
+      const message = store?.find(userId, messageId);
+      if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${userId}.`);
+      store.remove(userId, messageId);
+      return () => store.add(userId, message, "seed");
     },
     changeCalendarEvent(userId, eventId, change) {
       const outlook = context.outlook as StartedOutlookMocks;

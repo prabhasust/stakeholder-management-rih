@@ -16,6 +16,7 @@ import { problem, problemOfWrite, refused, refusedAndLogged, unavailable } from 
 import { confirmedInteractionWrites, writesHiddenText } from "../interactions/confirmed-write";
 import { CONFIRM_RULE_SENTENCES } from "../interactions/confirm-rules";
 import { proposedAccessOf, type InteractionInput } from "../interactions/interaction-write-input";
+import type { UserDocuments } from "../documents/documents-gateway";
 import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
 import { recordedInteractions } from "./already-recorded";
@@ -25,10 +26,10 @@ import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logg
 import { ownRateRecords, ownWaitingAttachments } from "./capture-records";
 import { confirmRequestOf, type ConfirmRequest } from "./confirm-request";
 import { confirmedSourceOf, type ConfirmedSource } from "./confirm-source";
-import { confirmChangeSets, type ConfirmChangeSets } from "./confirm-writes";
+import { confirmChangeSets, idsTriedAtConfirm, type ConfirmChangeSets } from "./confirm-writes";
 import { EMPTIED_VALUES } from "./inbox-items";
 import { readItemToChange } from "./item-to-change";
-import { writeFollowUps } from "./waiting-attachments";
+import { storeAtConfirm } from "./waiting-attachments";
 
 const OPERATION = "confirmCaptureItem";
 const ITEM_FIELDS = ["sourceType", "status", "sourceReference", "sharedIdentity", "interaction", "scope", "sensitivity"];
@@ -36,6 +37,7 @@ const MOST_NAME = 255;
 
 export interface ConfirmContext extends CaptureRecording {
   mail?: UserMail;
+  documents?: UserDocuments;
 }
 
 export interface DecidedConfirm {
@@ -149,12 +151,19 @@ async function confirmed(
 
 /** The answer to a send whose confirm happened but whose reply was lost. */
 async function confirmedEarlier(reader: RegisterReader, interactionId: string): Promise<RegisterDoorOutcome> {
-  const rows = await ownWaitingAttachments(reader.request, {
-    where: { interaction: interactionId }, fields: ["attachmentName", "attachmentState"], pageSize: 100,
-  });
-  if (rows.status === "failure") return problem("outcome_unknown");
-  const files = rows.value.records.filter((row) => row.attachmentName)
-    .map((row) => ({ name: String(row.attachmentName), state: String(row.attachmentState) }));
+  const files: Array<{ name: string; state: string }> = [];
+  let cursor: string | undefined;
+  do {
+    // A stored file's row is archived, and it is still one of the files of this confirm.
+    const rows = await ownWaitingAttachments(reader.request, {
+      where: { interaction: interactionId }, fields: ["attachmentName", "attachmentState"], includeArchived: true,
+      pageSize: 100, cursor,
+    });
+    if (rows.status === "failure") return problem("outcome_unknown");
+    files.push(...rows.value.records.filter((row) => row.attachmentName)
+      .map((row) => ({ name: String(row.attachmentName), state: String(row.attachmentState) })));
+    cursor = rows.value.nextCursor;
+  } while (cursor !== undefined);
   return confirmed(reader, interactionId, files);
 }
 
@@ -222,11 +231,19 @@ export async function confirmCapture(
   const saved = await withIdentityLock(lockedOn, () => saveInteraction(context, decided, confirmSend));
   if ("refusal" in saved) return saved.refusal;
 
-  const { sets, written, keptFiles } = saved;
-  if (sets.remainderId) {
-    const remainder = written.written.find((row) => row.id === sets.remainderId)!;
-    await writeFollowUps(reader, remainder, sets.followUps);
-  }
-  const files = keptFiles.map((file) => ({ name: file.name.slice(0, MOST_NAME), state: "waiting" }));
-  return confirmed(reader, interactionId, files);
+  return confirmed(reader, interactionId, await storeKeptFiles(context, item.id, saved));
+}
+
+/** Stores what it can of the kept files now. The interaction is saved whatever happens here (FR-024). */
+async function storeKeptFiles(context: ConfirmContext, itemId: string, { sets, written, keptFiles }: Saved) {
+  if (keptFiles.length === 0) return [];
+  const remainder = sets.remainderId ? written.written.find((row) => row.id === sets.remainderId)! : undefined;
+  const rowIds = idsTriedAtConfirm(itemId, keptFiles);
+  const states = await storeAtConfirm(
+    { ...context, operation: OPERATION }, rowIds,
+    remainder && { id: remainder.id, version: remainder.version, followUps: sets.followUps },
+  );
+  return keptFiles.map((file, position) => ({
+    name: file.name.slice(0, MOST_NAME), state: states.get(rowIds[position]) ?? "waiting",
+  }));
 }

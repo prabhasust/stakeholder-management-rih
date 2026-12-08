@@ -42,7 +42,14 @@ export function isRunHeld(user: string): boolean {
   return lastInLine.has(runKey(user));
 }
 
+const attachmentKey = (user: string): string => JSON.stringify(["attachment", user]);
+
 /** One user's waiting attachments. */
 export function withAttachmentLock<T>(user: string, work: () => Promise<T>): Promise<T> {
-  return withLock(JSON.stringify(["attachment", user]), work);
+  return withLock(attachmentKey(user), work);
+}
+
+/** Whether this user's files are being tried now. A retry is then answered `running` rather than made to wait. */
+export function isAttachmentHeld(user: string): boolean {
+  return lastInLine.has(attachmentKey(user));
 }
