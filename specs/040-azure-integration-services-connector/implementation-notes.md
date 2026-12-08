@@ -28,6 +28,9 @@ Times are local, 2026-12-08. No commit is made by this run.
 | T037, T038 | 14:55 | the F-040 suites: 27 files, 292 passed; `check_residency.py`, `check_graph_scopes.py`: PASSED. See "Security closing" and "NFR verification" |
 | T039 | 15:05 | documents against the code; quickstart steps recorded below |
 | T040 | 15:15 | hand-off documents (`sandbox-handoff.md`, `runbook.md`, `release-notes.md`); no test |
+| T041 | 15:35 | `build`, `lint`, `type-check`: pass. `npm test -- --changed chore/sdd-factory-setup --maxWorkers=3`: 411 files, 3,232 passed, 19 skipped, 2 todo. Traceability: see below |
+| T042 | not done | blocked until the base branch is merged in: see "Hand-offs" |
+| T043 | not done | waits for T042 and the seed review records |
 
 Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (`syn_seed_01` sets aside the 24 new items and checks their kinds), `seed-routing.test.ts` (SYS-020 branch), `flows-seed-reconcile.test.ts` (the messaging seed holds one record for each routed message, 18, plus its two fixtures).
 
@@ -114,7 +117,22 @@ Read in this checkout on 2026-12-08 before any code change (T006), all **Observe
 
 ## Hand-offs
 
-For a person:
+### Pack version raise (T042, T043): the base branch must be merged in first
+
+**Observed** (2026-12-08): `chore/sdd-factory-setup` has moved past this branch's last base merge. F-016 is merged there with pack `2.12.0` and its review records `GEN-018` (directory) and `GEN-009-R8` (change records) already approved.
+
+The generator numbers review records from this branch's own generation log, which ends at `GEN-017` and `GEN-009-R7`. Raising the pack here would make new seeds under the ids `GEN-018` and `GEN-009-R8`, which are taken, with different hashes. A person could not record them without overwriting F-016's approvals. So no record path or hash can be listed yet.
+
+Steps, in order:
+
+1. The coordinator merges `chore/sdd-factory-setup` into `sdd/F-040` (this run may not commit or merge). Expect conflicts in the files both features changed, among them `data/synthetic/generate-pack.ts`, `types.ts`, `config/seed-routing.json` and the generated files (regenerate those, do not merge them by hand).
+2. T042: `BASE_PACK_VERSION = "2.12.0"`, pack `2.13.0`, add the T-SEED-05 case (25 seed files), generate. List the two new record paths and seed hashes here (expected ids `GEN-019` and `GEN-009-R9`).
+3. The product owner writes the two records.
+4. T043: generate, full tests, browser smoke set, build, lint, type check.
+
+The pack stays at `2.11.0` until then, so this branch starts and tests normally.
+
+### Other items for a person
 
 - Sandbox run (T-SBX-00, T-SBX-01): `sandbox-handoff.md`.
 - `gitleaks detect --config .gitleaks.toml`: not run here.
@@ -126,6 +144,8 @@ For a person:
 
 - ASSUMPTION: a message that is both ring-fenced and not approved is refused for the data class first. T025 lists the record rule before the filter, the port contract's "Input rules" lists the data class first; the contract is the higher source. Either way it is `forbidden` with no call.
 - ASSUMPTION: the factory takes three options beyond data-model §8's list (`trustedCertificatePem`, `contractPath`, `onDiagnostic`), none read from the environment. Without `onDiagnostic` no diagnostic is written: nothing is hosted yet.
+
+- ASSUMPTION: T042 is left open and the pack is not raised on this branch before the base is merged in. Raising it now would reuse review ids that are taken on the base (see "Hand-offs"); T042 itself says never to reuse a taken version.
 
 ## Security closing (T037)
 
@@ -200,6 +220,19 @@ Corrected: port contract (a bad reply during a listing; what `health` does to th
 | 5. F-040 suites | 27 files, 292 passed, offline |
 | 6. fail-closed | T-DCF-03 passes |
 | 7. fault modes | T-FLT-01 to -05 and T-MCK-06 pass |
+
+## Traceability (T041)
+
+`python3 governance/scripts/check_traceability.py --feature 040 --stage implement` (**Observed**): every requirement has a task; no task lacks a trace id; every FR (001 to 029) and NFR-001 to NFR-004 has tests. The script ends `TRACEABILITY FAILED` for 13 other ids that no test names:
+
+| Ids | Why no test names them |
+|---|---|
+| FS-NOT-02, -03, -04 | used only as the source of event kinds; T-KIND-01 and T-SEED-01 check those kinds under FR-008 |
+| FS-NOT-05, -06 | deliberately not event kinds (FR-008, A-06); T-KIND-01 refuses any other kind |
+| NFR-INT-07 | proved by the whole connector suite under FR-001 to FR-016; confirmed by review |
+| SIM-SBX-01, -02 | the sandbox is set up and run by a person (`sandbox-handoff.md`) |
+| SYN-EXT-01 to -04 | proved by the seed tests under FR-023 and FR-026 (T-SEED-01, -02, -03, -06) |
+| SYN-EXT-05 | out of scope: a named product, not a stand-in |
 
 ## Gate record
 
