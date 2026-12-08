@@ -65,7 +65,7 @@ async function finishRemainder(context: AttachmentContext, row: StoredRecord): P
   const [item] = items.value.records;
   if (!item) return afterFailure(context, row, { category: "not_found" });
 
-  const owed = String(row.pendingFileKeys ?? "").match(KEY) ?? [];
+  const owed: string[] = String(row.pendingFileKeys ?? "").match(KEY) ?? [];
   const files = message.value.attachments.filter((file) => listedFileOf(file).not === null)
     .map((file) => ({ key: attachmentKeyOf(file.attachmentRef), attachmentRef: file.attachmentRef, name: file.name }))
     .filter((file) => owed.includes(file.key));

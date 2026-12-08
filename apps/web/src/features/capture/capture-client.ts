@@ -19,6 +19,7 @@ export type ProposedAttachment = Schemas["ProposedAttachment"];
 export type ConfirmRequest = Schemas["ConfirmRequest"];
 export type ConfirmResult = Schemas["ConfirmResult"];
 export type MatchingRun = Schemas["MatchingRun"];
+export type AttachmentStatusList = Schemas["AttachmentStatusList"];
 
 export interface CaptureClient {
   getSettings: () => Promise<CaptureSettings>;
@@ -26,6 +27,8 @@ export interface CaptureClient {
   setCalendarMatching: (action: WriteAction, state: CalendarMatching["state"]) => Promise<CalendarMatching>;
   runMatching: () => Promise<MatchingRun>;
   retryWaitingAttachments: () => Promise<unknown>;
+  /** The user's own files of one interaction that are not stored. */
+  getAttachmentStatus: (interactionId: string) => Promise<AttachmentStatusList>;
   listItems: (cursor?: string) => Promise<CaptureItemPage>;
   getCount: () => Promise<CaptureCount>;
   openItem: (id: string) => Promise<CaptureReviewView>;
@@ -48,6 +51,7 @@ export function createCaptureClient(signIn: BackendDoorOptions): CaptureClient {
       send("/calendar-matching", { method: "PUT", headers: { "Idempotency-Key": action.idempotencyKey }, body: { state } }) as Promise<CalendarMatching>,
     runMatching: () => post("/calendar-matching/runs"),
     retryWaitingAttachments: () => post("/waiting-attachments/retries"),
+    getAttachmentStatus: (interactionId) => get(`/interactions/${encodeURIComponent(interactionId)}/attachment-status`),
     listItems: (cursor) => get(`/items${queryText({ pageSize: 25, cursor })}`),
     getCount: () => get("/items/count"),
     openItem: (id) => post(itemPath(id, "review")),

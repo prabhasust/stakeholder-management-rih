@@ -1,7 +1,6 @@
 // A request that returns a restricted or ring-fenced capture record writes one access-log entry, and returns nothing
 // when the entry cannot be written (TS-29; FR-045, FS-ACC-08). The first part tests the one function every capture
 // read goes through; the second part walks the doors with the seeded case and goes green as each door is built.
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TableName } from "../../packages/canonical-model/types";
 import { asOneCaptureRead } from "../../services/bff/src/capture/capture-logging";
@@ -12,6 +11,7 @@ import { captureCase } from "../support/capture-answer-key";
 import { engagerOf, readerAs } from "../support/capture-reader";
 import { captureSample } from "../support/capture-samples";
 import { ok } from "../support/records-model-fixtures";
+import { isArchived, seedTable, userMayOpen } from "../support/register-doors";
 import { startRegisterStoreHarness, type RegisterStoreHarness } from "../support/register-store-harness";
 
 const RESTRICTED_OWNER = engagerOf("network", "restricted");
@@ -80,14 +80,24 @@ describe("TS-29 each capture read door (CAP-C31)", () => {
    * The seeded owner of restricted or ring-fenced capture records. A matching run reads only for an opted-in user, which
    * the case's second owner is and its first is not.
    */
-  async function owner(door: string) {
-    const owners = captureCase("CAP-C31-restricted-or-ring-fenced-items").users.filter((candidate) => candidate.itemExpected);
-    return system.tokenFor(owners[door === "a matching run" ? 1 : 0].userId);
-  }
+  const ownerId = (at: number) =>
+    captureCase("CAP-C31-restricted-or-ring-fenced-items").users.filter((candidate) => candidate.itemExpected)[at].userId;
+  const owner = (door: string) => system.tokenFor(ownerId(door === "a matching run" ? 1 : 0));
 
   /** A run also moves its read point, which is logged as a change; every other door only reads. */
   const entriesOf = (door: string, requestId: string) => system.records.accessLogRows()
     .filter((row) => row.srih_requestid === requestId && (door !== "a matching run" || row.srih_action === "read"));
+
+  /**
+   * A seeded interaction the owner may open that must be logged (restricted, or in the ring-fenced team). The attachment
+   * status answers 404 for any other id.
+   */
+  function loggedInteractionOf(userId: string): string {
+    const found = seedTable("srih_interactions").find((row) => !isArchived(row) && userMayOpen(userId, row)
+      && row.row.srih_removal === undefined && (row.record.sensitivity === "restricted" || row.record.scope === "retail-facing"));
+    if (!found) throw new Error(`The seed holds no logged interaction for ${userId}.`);
+    return found.id;
+  }
 
   const DOORS: ReadonlyArray<[string, string, (itemId: string) => string]> = [
     ["the inbox", "GET", () => "/items"],
@@ -95,7 +105,7 @@ describe("TS-29 each capture read door (CAP-C31)", () => {
     ["the count", "GET", () => "/items/count"],
     ["a matching run", "POST", () => "/calendar-matching/runs"],
     ["the capture rate", "GET", () => "/rate"],
-    ["the attachment status", "GET", () => `/interactions/${randomUUID()}/attachment-status`],
+    ["the attachment status", "GET", () => `/interactions/${loggedInteractionOf(ownerId(0))}/attachment-status`],
   ];
 
   it.each(DOORS)("fr_045 %s writes one entry, and answers 503 with nothing when it cannot", async (name, method, path) => {

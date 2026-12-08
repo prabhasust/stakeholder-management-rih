@@ -1,7 +1,6 @@
 // Storing a kept attachment (TS-31; FR-021, FR-023; IT-05, SC-008): the file goes into the folder for the interaction's
 // team and level with that level's label, and only F-007's connector talks to the document store.
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadSimulationLabelSettings } from "../../mocks/sys-010-audit-labels";
 import { callBackend } from "../helpers/record-doors";
@@ -17,12 +16,9 @@ beforeEach(async () => {
   await system.runInternalPeopleSync();
 });
 
-const labelSettings = JSON.parse(readFileSync("infra/profiles/proposed/label-settings.simulation.json", "utf8")) as {
-  sensitivityLabelMapping: Record<string, string>;
-};
-const labelFor = (level: "general" | "sensitive") =>labelSettings.sensitivityLabelMapping[level];
-const folderOf = (scope: string, level: string) =>
-  `/${scope === "network" ? "Network" : "Retail-facing"}/${level}/`;
+const labelFor = (level: "general" | "sensitive") =>
+  loadSimulationLabelSettings().sensitivityLabels.find((label) => label.level === level)!.id;
+const folderOf = (scope: string, level: string) => `/${scope === "network" ? "Network" : "Retail-facing"}/${level}/`;
 
 const newestDocumentRow = () => documentRowsNamed(system, letterName()).at(-1)!;
 
@@ -57,10 +53,10 @@ describe("TS-31 a kept file is stored and labelled", () => {
 
   it("fr_023 the file is uploaded once and labelled once", async () => {
     const uploadsBefore = system.documents.requestLog().filter((entry) => entry.operation === "uploadSmallFile").length;
-    const labelledBefore = system.labels.requestCount("label_assigned");
+    const labelledBefore = system.labels.assignments();
     await confirmKeepingLetter(system);
     expect(system.documents.requestLog().filter((entry) => entry.operation === "uploadSmallFile")).toHaveLength(uploadsBefore + 1);
-    expect(system.labels.requestCount("label_assigned")).toBe(labelledBefore + 1);
+    expect(system.labels.assignments().filter((requestId) => !labelledBefore.includes(requestId))).toHaveLength(1);
   });
 
   it("fr_023 capture itself never calls the labels connector or the documents backend", () => {

@@ -8,7 +8,11 @@ import { messagesOf } from "../support/capture-pack-seeds";
 type Attachment = { name: string; storable: boolean; notSavedReason?: string | null; tickedByDefault: boolean };
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+// A confirm needs a person of our organisation, so the internal people are put in the register.
+beforeAll(async () => {
+  system = await startSystem({ write: () => undefined });
+  await system.runInternalPeopleSync();
+}, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 async function reviewOf(caseId: string) {

@@ -99,6 +99,20 @@ export const REVIEW_WORDS = {
   unnamedOwner: "Another user",
 } as const;
 
+/** The "Documents" section of an interaction's page (FR-024). A state with no words is not shown. */
+export const DOCUMENT_WORDS = {
+  title: "Documents",
+  loadFailed: "The hub could not read the documents of this interaction.",
+  states: {
+    waiting: "Not stored yet. It will be stored while you are signed in.",
+    label_not_applied: "Stored, label not applied",
+    email_gone: "Could not be stored: the email has left your mailbox",
+    retries_used_up: "Could not be stored",
+  } as Record<string, string | undefined>,
+  moreWaiting: (count: number) => `${count} more files: Not stored yet.`,
+  moreFailed: (count: number) => `${count} more files could not be stored.`,
+} as const;
+
 /** The refusals of confirm and dismiss, by the reason the problem's `field` names. */
 const REFUSALS: Record<string, string> = {
   item_closed: REVIEW_WORDS.closed,

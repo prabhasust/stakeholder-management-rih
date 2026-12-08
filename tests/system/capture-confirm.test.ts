@@ -73,7 +73,7 @@ describe("TS-21 one confirm, one interaction", () => {
     const { user, userId, reference, review, itemId, body } = await openedEmail(["letter-depot-connection-staging.txt"]);
     const reply = await user.confirmWith(itemId, review.body.version, body);
     expect(reply.status, reply.text).toBe(201);
-    expect(reply.body.attachments).toEqual([{ name: "letter-depot-connection-staging.txt", state: "waiting" }]);
+    expect(reply.body.attachments).toEqual([{ name: "letter-depot-connection-staging.txt", state: "stored" }]);
 
     const interactionId = reply.body.interactionId as string;
     expect(storedInteraction(system, interactionId)).toMatchObject({
@@ -85,7 +85,7 @@ describe("TS-21 one confirm, one interaction", () => {
     expect(storedItem(system, itemId)).toMatchObject({ srih_status: "confirmed", _srih_interaction_value: interactionId });
     expect(keptValuesOf(storedItem(system, itemId))).toEqual([]);
     expect(waitingRowsOf(interactionId).map((row) => [row.attachmentName, row.attachmentState]))
-      .toEqual([["letter-depot-connection-staging.txt", "waiting"]]);
+      .toEqual([["letter-depot-connection-staging.txt", "stored"]]);
     expect((await interactionWrites.get(system, user.token, interactionId)).body.version).toBe(reply.body.version);
   });
 

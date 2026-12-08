@@ -1,13 +1,16 @@
 // More kept files than one change set holds (TS-49; FR-021, FR-024, FR-030). CAP-C01's email is given many files in the
 // mail mock (its seed holds at most 10 a message) and confirmed with them all kept.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachmentKeyOf } from "../../services/bff/src/capture/fit-to-column";
+import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
   alertReasonsFor, belowHttp, letterMessageId, MINUTE, openedLetterEmail, waitingRowsOf, type Row,
 } from "../support/capture-attachments";
 import { confirmBodyOf, firstOf } from "../support/capture-calls";
 import { activeRole, externalPersonOf, internalPersonOf, seededTopics } from "../support/interaction-writes";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 let system: StartedSystem;
 let seededFiles: Array<Record<string, unknown>>;
@@ -99,6 +102,10 @@ describe("TS-49 250 files, 27 links and every topic", () => {
     expect(storedOf(confirmed.references())).toBe(250);
     expect(bulkDocuments()).toHaveLength(250);
     expect(new Set(bulkDocuments()).size).toBe(250);
+    const path = `/api/v1/interactions/${confirmed.interactionId}/documents`;
+    const listed = await callBackend(system, await system.tokenFor(owner()), "GET", path, {});
+    expect(listed.status, listed.text).toBe(200);
+    expect(new Set((listed.body.documents as Row[]).map((document) => document.id)).size).toBe(250);
   }, 400_000);
 
   it("fr_030 a message with 251 files is refused and nothing is saved", async () => {

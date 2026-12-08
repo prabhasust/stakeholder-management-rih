@@ -3,8 +3,10 @@
 // own task; until then the door answers 501.
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import { currentDecision } from "../capture/calendar-matching";
+import { asOneCaptureRead } from "../capture/capture-logging";
 import { sessionTickMinutes } from "../capture/capture-settings";
 import { countNewItems, readInboxPage } from "../capture/inbox-list";
+import { attachmentStatusOf, documentsOf } from "../capture/interaction-attachments";
 import { openItem } from "../capture/item-review";
 import { viewItemSource } from "../capture/item-source";
 import { isRemoved } from "../interactions/interaction-view";
@@ -87,9 +89,6 @@ const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.i
 
 const idProblem = (call: CaptureDoorCall) => (UUID.test(call.route.id ?? "") ? undefined : refused("id"));
 
-/** A door that takes the id in its path. */
-const byId: CaptureDoor = async (_services, call) => idProblem(call) ?? NOT_BUILT;
-
 const getMyCaptureRateDoor: CaptureDoor = async (_services, call) =>
   queryProblem(call.query, { from: isDate, to: isDate }) ?? NOT_BUILT;
 
@@ -141,19 +140,40 @@ const getCaptureItemSourceDoor: CaptureDoor = async (services, call, reader) => 
   return reply.kind === "failed" ? problemOfRead(reader, reply.failure) : { kind: "ok", body: reply.source };
 };
 
-/**
- * The documents of one interaction. This door follows the interaction's own rule, not the capture right: the
- * interaction is read as the user first, and a hidden, missing or removed one is the same 404.
- */
+/** Reads the interaction as the user first: a hidden, a missing and a removed one are the same 404. */
+async function closedInteractionProblem(reader: RegisterReader, id: string): Promise<RegisterDoorOutcome | undefined> {
+  const read = await reader.readOne("interaction", id, ["status", "state", "removal", "responsiblePerson"]);
+  if (!read.ok) return problemOfRead(reader, read.failure);
+  if (read.value === undefined || isRemoved(read.value)) return { kind: "problem", problem: { kind: "not_found" } };
+  return undefined;
+}
+
+/** The user's own files of one interaction that are not stored. Anyone else who may open it gets an empty list. */
+const getMyAttachmentStatusDoor: CaptureDoor = async (_services, call, reader) => {
+  const badId = idProblem(call);
+  if (badId) return badId;
+  const id = call.route.id!.toLowerCase();
+  const read = async (): Promise<RegisterDoorOutcome> => {
+    const closed = await closedInteractionProblem(reader, id);
+    if (closed) return closed;
+    const status = await attachmentStatusOf(reader, id);
+    return status.ok ? { kind: "ok", body: status.value } : problemOfRead(reader, status.failure);
+  };
+  const reply = await asOneCaptureRead(reader, "getMyAttachmentStatus", read, (outcome) => outcome.kind === "ok");
+  return "kind" in reply ? reply : problemOfRead(reader, reply);
+};
+
+/** The documents of one interaction. This door follows the interaction's own rule, not the capture right. */
 async function listInteractionDocumentsDoor(services: CaptureDoorServices, call: CaptureDoorCall): Promise<RegisterDoorOutcome> {
   const badId = idProblem(call);
   if (badId) return badId;
   const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
   if (!reader) return unavailable;
-  const read = await reader.readOne("interaction", call.route.id!.toLowerCase(), ["status", "state", "removal", "responsiblePerson"]);
-  if (!read.ok) return problemOfRead(reader, read.failure);
-  if (read.value === undefined || isRemoved(read.value)) return { kind: "problem", problem: { kind: "not_found" } };
-  return NOT_BUILT;
+  const id = call.route.id!.toLowerCase();
+  const closed = await closedInteractionProblem(reader, id);
+  if (closed) return closed;
+  const documents = await documentsOf(reader, id);
+  return documents.ok ? { kind: "ok", body: documents.value } : problemOfRead(reader, documents.failure);
 }
 
 /** What the web app needs to know before it starts its session tick. */
@@ -186,7 +206,7 @@ const CAPTURE_DOORS: Record<Exclude<CaptureOperation, "listInteractionDocuments"
   setCalendarMatching: setCalendarMatchingDoor,
   runCalendarMatching: runCalendarMatchingDoor,
   retryWaitingAttachments: retryWaitingAttachmentsDoor,
-  getMyAttachmentStatus: byId,
+  getMyAttachmentStatus: getMyAttachmentStatusDoor,
   getMyCaptureRate: getMyCaptureRateDoor,
 };
 

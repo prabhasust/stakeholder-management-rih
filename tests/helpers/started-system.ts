@@ -103,8 +103,11 @@ export interface StartedSystem {
   saas: SaasControls;
   /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
   documents: DocumentsMockControls;
-  /** F-018: the labels mock's run: its id (for a fault), the labels on a stored file, and its request log. */
-  labels: { runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; requestCount(outcome: string): number };
+  /**
+   * F-018: the labels mock's run: its id (for a fault), the labels on a stored file, and the request ids of the latest
+   * label assignments (the mock keeps only its latest requests).
+   */
+  labels: { runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; assignments(): string[] };
   /**
    * F-018: the access services and security-event outbox of a second backend over the same mocks, for a test that
    * calls a door below HTTP with its own clock. Its connectors are new, so no circuit breaker is carried over.
@@ -349,7 +352,8 @@ function labelsControls(manager: MockRunManager, run: StartedLabelsRun): Started
       const body = (await reply.json()) as { labels: Array<{ sensitivityLabelId: string }> };
       return body.labels.map((label) => label.sensitivityLabelId);
     },
-    requestCount: (outcome) => (manager.status(run.runId)?.requestLog ?? []).filter((entry) => entry.outcome === outcome).length,
+    assignments: () => (manager.status(run.runId)?.requestLog ?? [])
+      .filter((entry) => entry.outcome === "label_assigned").map((entry) => entry.requestIdentifier),
   };
 }
 

@@ -12,8 +12,9 @@ import {
 } from "../support/capture-attachments";
 import { captureUserOn, firstOf } from "../support/capture-calls";
 
-const HOUR = 60;
-const DAY = 24 * HOUR;
+const DAY = 24 * 60;
+// A mock that is down is tried again by the connector, with waits, before the call gives up.
+vi.setConfig({ testTimeout: 120_000 });
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
