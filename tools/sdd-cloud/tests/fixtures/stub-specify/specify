@@ -16,6 +16,10 @@ from pathlib import Path
 
 RUN_ID = "stub-run"
 FEATURE_DIR = "specs/001-probe-feature"
+# The real workflow passes the feature's manual gates to `sdd gate` (seen in the phase 1 probe's
+# log: manual_gates=constitution,convergence,plan,pr,spec,tasks). Without them the gate would
+# approve itself and the stage would not stop.
+MANUAL_GATES = "constitution,convergence,plan,pr,spec,tasks"
 NEXT = {"gate-spec": ("plan.md", "gate-plan"), "gate-plan": ("tasks.md", "gate-tasks"),
         "gate-tasks": ("notes.md", "gate-convergence")}
 
@@ -29,8 +33,8 @@ def write_run_state(step):
 def write_gate_pack(step):
     driver = os.environ.get("SDD_STUB_DRIVER")
     if driver:
-        subprocess.run([sys.executable, driver, "gate", os.environ["SDD_FEATURE_ID"], step[len("gate-"):]],
-                       check=False)
+        subprocess.run([sys.executable, driver, "gate", os.environ["SDD_FEATURE_ID"], step[len("gate-"):],
+                        "--manual", MANUAL_GATES], check=False)
 
 
 def start():

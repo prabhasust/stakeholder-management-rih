@@ -44,8 +44,9 @@ def status_row(home):
     return next(row for row in rows if row["id"] == FEATURE_ID)
 
 
-def run_job(tmp_path, bucket, run_id):
-    """Run the job's entrypoint as Cloud Run would, against the folder bucket."""
+def run_job(tmp_path, bucket, run_id, **extra):
+    """Run the job's entrypoint as Cloud Run would, against the folder bucket. `extra` adds
+    environment variables (test_outcome.py sets SDD_STUB_DRIVER so the stub writes a real pack)."""
     env = {key: value for key, value in os.environ.items() if not key.startswith(("SDD_", "CLOUD_RUN_"))}
     env.update(
         PATH=f"{STUB_SPECIFY_DIR}{os.pathsep}{STUB_CLAUDE_DIR}{os.pathsep}{env['PATH']}",
@@ -55,6 +56,7 @@ def run_job(tmp_path, bucket, run_id):
         SDD_CLOUD_FOLDER=str(bucket), SDD_CLOUD_WORK=str(tmp_path / "job-work"),
         SDD_PACKAGE_DIR=str(REPO_ROOT),           # the test repository has no driver of its own
     )
+    env.update(extra)
     (tmp_path / "job-user").mkdir()
     return subprocess.run([sys.executable, str(ENTRYPOINT)], capture_output=True, text=True, env=env)
 
