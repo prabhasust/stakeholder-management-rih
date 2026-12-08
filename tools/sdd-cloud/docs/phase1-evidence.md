@@ -19,6 +19,7 @@ Labels: **Observed** (run and seen), **Inferred** (reasoned, not run), **not run
 | Image builds; self-test passes (T004) | `docker build -f tools/sdd-cloud/image/Dockerfile -t sdd-cloud:local .` | **Observed**, 8 Dec 2026 at `fc7ffe6e`: `SELF-TEST PASSED`; image `sha256:281e312a6b1b…`, arm64, 4.2 GB unpacked. Pins: node v24.18.0, npm 11.16.0, uv 0.9.18, Spec Kit v0.12.11, Claude Code 2.1.334, gitleaks 8.30.1, Playwright 1.65.1, Python 3.11.2. Chromium: Google Chrome for Testing 159.0.8154.6 (Playwright's); no Google Chrome; `fc-match sans-serif` gives Roboto; user `sdd` (uid 10001); no credential variable; updates off. Hook tests: 30 pass, and the one the owner allowed fails with its warning (implementation-notes.md, T004). Image scan: nothing found outside the vendor files the owner allowed (`image/gitleaks-image.toml`). |
 | Round trip inside the image (T017) | `docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD":/src:ro -w /src sdd-cloud:local uv run --quiet --with pytest --with pyyaml --with google-cloud-storage==3.17.3 --with google-cloud-run==0.16.3 pytest -p no:cacheprovider tools/sdd-cloud/tests/test_round_trip.py -q` | **Observed**, 8 Dec 2026 at `fc7ffe6e`: 2 passed (`test_sc01_a_stage_run_in_the_cloud_comes_back_as_if_run_locally`, `test_fr15_run_refuses_a_dirty_main_checkout_under_driver_inputs`), as user `sdd`, Python 3.11.2, git 2.39.5. |
 | Peak memory of the in-image round trip | `cat /sys/fs/cgroup/memory.peak` in the container after the run (more exact than sampling `docker stats`) | **Observed**: 229,789,696 bytes (about 219 MiB), including uv installing the test libraries. The stub agent does no real work, so a real stage needs more; part C records that. |
+| Rebuilt after the probe's fixes | the same `docker build` | **Observed**, 8 Dec 2026: `SELF-TEST PASSED` at `f39c88d2` (adds the check that the repository's Claude Code settings apply in a job, T068), and the round trip and settings tests passed in that image (9 passed); `SELF-TEST PASSED` again for the files of `dd91005f` (adds the agent-Python check, T074; see part D, defect 3). |
 
 ## B. Builder: owner screenshot script, laptop and image (spec Q13, Q14, R17, R18)
 
@@ -220,6 +221,14 @@ execution metrics) and how long each step took.
   - Plan stage: run `F-900-20261208T100242-3e07`, execution `sdd-step-79fg2`, 300 s; the stage
     ran 10:03:13 to 10:07:49 UTC. `pull`: 5 s. Branch at `c8d40746`, tree `81af7b05d0f0…`;
     `sdd status`: F-900 awaiting plan. Plan on Opus 5.5, plan review on Sonnet 5.5.
+  - How this shows SC-01 with a real agent: a real agent writes different text on each run, so a
+    cloud stage's tree hash cannot equal a laptop run's. The exact match (same tree hash, same
+    `sdd status` row as a laptop twin) is shown with the stub agent, in the image (part A, T017's
+    test). With the real agent, both stages came back with the same kind of result a laptop stage
+    leaves: the feature branch with its `wip` commit, `sdd status` awaiting the next gate, the
+    spec or plan files, the review and the gate pack, the approval files, the log and audit, and
+    no lease. Where the job behaved differently from the laptop, it was a defect, and each is
+    fixed (defects 2 and 3).
   - Each execution's log ends "Status: failed" at its `gate-*` step. That is how the driver stops
     at a gate (`tools/sdd.py`, `status_of`), as on the laptop; `sdd status` reads it as awaiting.
   - Each pull cleared the lease (`.sdd/cloud/leases` is empty) and brought back the execution's
@@ -234,7 +243,7 @@ execution metrics) and how long each step took.
     installed here"). The agent's `python3` in the image was Debian's `/usr/bin/python3` 3.11.2,
     with no PyYAML (Observed in `sdd-cloud:local`); only the driver's venv has it (Dockerfile, the
     venv step). The laptop's `python3` has PyYAML 6.0.3 (Observed). So `check_residency.py`,
-    `check_graph_scopes.py` and `check_skills.py` ran on the laptop but failed in a job, and
+    `check_graph_scopes.py` and `check_skills.py` could run on the laptop but failed in a job, and
     `check_gate.py` fell back to its reader without PyYAML. `check_registers.py` also needs
     `jsonschema`, which the laptop's `python3` lacks too, so it fails in both places (a product
     repository gap, not sdd-cloud's). This broke SC-01 ("match what the same stage would have
@@ -251,7 +260,8 @@ execution metrics) and how long each step took.
       python3)" and the `jsonschema` warning (Observed, 8 Dec 2026). In that image,
       `check_residency.py` and `check_graph_scopes.py` print the same result as on the laptop
       ("RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)"; "GRAPH SCOPE
-      CHECK PASSED: 0 problem(s)").
+      CHECK PASSED: 0 problem(s)"), and so does `check_skills.py` ("SKILL CHECK PASSED: 19
+      skill(s), 0 problem(s)").
     - Cloud image (owner, 8 Dec 2026, owner's words: "this is complete"): `sdd-cloud image build`
       at `40d2bc0d` (the image files as in `dd91005f`) took 353 s, and the apply 24 s (the owner's
       results file, read by the builder). The self-test is the image's last build step, and the
@@ -279,8 +289,9 @@ execution metrics) and how long each step took.
        same commit: the pack was written before the review and not updated.
     4. The probe spec's SC-002 refusal case was not shown (see "Not run yet" above).
   - The plan stage's own review found findings 1 and 2 independently (its PD-01 and the hash).
-- Secret scan by the builder, 8 Dec 2026: `gitleaks git --no-banner --log-opts="main..HEAD" .` at
-  `f39c88d2`, 179 commits, no leaks (Observed).
+- Secret scans by the builder, 8 Dec 2026: `gitleaks git --no-banner --log-opts="main..HEAD" .` at
+  `f39c88d2`, 179 commits, no leaks; then each later commit up to this file's latest, and
+  `gitleaks dir --no-banner tools/sdd-cloud`, no leaks (Observed).
 - Secret scans run by the owner, 8 Dec 2026 (owner's words: "gitleaks clean on both"):
   `gitleaks git --no-banner --log-opts="98b284cc..HEAD" .` and
   `gitleaks dir --no-banner tools/sdd-cloud`, covering commits `60bd2abf`, `fc7ffe6e` and
@@ -290,7 +301,7 @@ execution metrics) and how long each step took.
 
 | Source | Version |
 |---|---|
-| `tools/sdd-cloud/docs/tasks.md` T004, T020, T063 to T068; plan sections 4, 6, 10, 11 | branch `chore/sdd-cloud` at `36df9729` |
+| `tools/sdd-cloud/docs/tasks.md` T004, T017, T020, T063 to T074; plan sections 4, 6, 10, 11 | branch `chore/sdd-cloud` at `ead2e610` |
 | `tools/sdd-cloud/docs/verification-notes.md` | `b3026c19` |
 | Rerun: probe clone `/tmp/sdd-cloud-probe-2` (branch `probe/sdd-cloud` at `c66bcb4c`, `sdd/F-900` at `c8d40746`), its `.sdd/logs/F-900.log` and audit files; the owner's results files | 8 Dec 2026 |
 | `tools/sdd.py` `status_of`; `tools/sdd-cloud/sdd_cloud/actions.py`; `tools/sdd-cloud/image/Dockerfile`; `.claude/settings.json` allow list | branch `chore/sdd-cloud` at `f39c88d2` |
