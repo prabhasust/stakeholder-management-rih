@@ -77,12 +77,12 @@
 | T-MCK-05 | integration | After changes, reset returns the seed state; the request log, received-fields record and status view are readable and reset (SIM-MCK-06, -07, -10, -15) | state kept |
 | T-MCK-06 | integration | Every call, including a `401` and a `403`, appears in the received-fields record with every field it carried (SIM-MCK-10) | a refused call missing |
 | T-MCK-07 | integration | The control action can send a seeded event signed, again, unsigned, wrongly signed, with an old `t`, and out of order | any kind missing |
-| T-SEED-01 | contract | `sys-017.json` validates against `sys-017-seed.schema.json`; every item has scope, sensitivity, responsible person, permitted viewers; `marker`; `packVersion` equal to `pack.json`'s (2.11.0 from T045, proved by T-SEED-06); both forms of every record, event and plant carry "SIMULATED DATA" (SYN-SEED-02, -04; FR-022) | missing field or marker |
+| T-SEED-01 | contract | `sys-017.json` validates against `sys-017-seed.schema.json`; every item has scope, sensitivity, responsible person, permitted viewers; `marker`; `packVersion` equal to `pack.json`'s (2.14.0 from T045, proved by T-SEED-06); both forms of every record, event and plant carry "SIMULATED DATA" (SYN-SEED-02, -04; FR-022) | missing field or marker |
 | T-SEED-02 | integration | The mock refuses a seed with another pack version | loads |
 | T-SEED-03 | unit | Every record and event traces to pack items (cast, organisations, timeline); only the 2 fault fixtures are outside (SYN-SEED-05, SYN-EXT-01, -02) | stray item |
 | T-SEED-04 | integration | Seed offsets re-based to the simulation's start time (SYN-SEED-03) | not re-based |
 | T-SEED-05 | unit | Real-interface and mock-seed forms of every item carry the same content and expected result (SIM-DAT-10) | differ |
-| T-SEED-06 | integration | Every seed in `data/synthetic/seeds/` names 2.11.0 and every existing mock's start-up test passes (Story 4 s16, SC-012) | any fails |
+| T-SEED-06 | integration | Every seed in `data/synthetic/seeds/` names 2.14.0 and every existing mock's start-up test passes (Story 4 s16, SC-012) | any fails |
 | T-SEED-07 | unit | Counts: ≥ 20 records each with title, date, linked stakeholder; ≥ 4 events, ≥ 2 out of order; the 4 plants; exactly 2 fault fixtures outside the counts (SYN-CHK-15, -19) | short |
 | T-SEED-08 | unit | No item but the plants holds restricted or opinion content or a ring-fenced scope; no real person; no government, financial or health identifier (SYN-CHK-17, SIM-DAT-01, -03) | found |
 | T-SEED-09 | unit | Two builds from fixed seed `2026-12-01` and `pack.json` are byte-identical for `sys-017.json` (SIM-PRN-07) | differ |
