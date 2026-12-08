@@ -136,7 +136,7 @@ variable "labels" {
 }
 
 variable "create_jobs" {
-  description = "false on the very first apply if a job cannot be created before its secret has a value (plan risk K9)."
+  description = "false only on the very first apply, before the job's secret has a value (plan risk K9). Once the job exists, false does not remove it: the job keeps deletion_protection and Terraform stops. To switch auth_mode, follow docs/runbook.md."
   type        = bool
   default     = true
 }
