@@ -3,7 +3,7 @@
 import { expect, test } from "@playwright/test";
 import { singleRoleUser } from "../helpers/shell-users";
 import { captureCase } from "../support/capture-answer-key";
-import { matchingSwitchedOn, userOf } from "./capture-support";
+import { matchingSwitchedOn, offerNoMeetings, userOf } from "./capture-support";
 import { moveTo, resetRecords, signInAsSeeded, webMode } from "./framework-support";
 import { signInToShell } from "./support";
 import { openInteractionsTab } from "./timeline-support";
@@ -51,6 +51,7 @@ test("TS-18 the header and Home show the count and lead to the inbox", async ({ 
 });
 
 test("TS-18 an empty inbox says what to do, and the header shows no count", async ({ page }) => {
+  await offerNoMeetings(page);
   await signInAsSeeded(page, ENGAGER());
   await moveTo(page, "/capture-inbox");
 

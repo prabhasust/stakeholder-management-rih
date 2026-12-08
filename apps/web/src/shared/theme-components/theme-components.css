@@ -403,6 +403,7 @@ aside.detail-panel .detail-panel-close-words {
   padding: var(--space-sm) var(--space-2);
   cursor: pointer;
   border-left: var(--space-xs) solid transparent;
+  border-radius: var(--radius-small);
 }
 
 .select-list-item + .select-list-item {
@@ -420,10 +421,12 @@ aside.detail-panel .detail-panel-close-words {
 }
 
 /* A header button that is a link and carries a count chip, so it matches the buttons beside it. */
-.header-count {
+.button-secondary.header-count {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-xs);
+  /* Narrower than a button's own padding, so the header's search keeps its words. */
+  padding: 0 var(--space-1);
   text-decoration: none;
   white-space: nowrap;
   font-weight: var(--font-weight-strong);

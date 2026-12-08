@@ -34,7 +34,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-023" | "F-028" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-028" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */

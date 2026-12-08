@@ -171,6 +171,20 @@
   margin-left: auto;
 }
 
+/* A control that takes focus is scrolled clear of the fixed bar. */
+.capture-fields :focus-visible {
+  scroll-margin-bottom: calc(var(--size-touch) * 3);
+}
+
+/*
+ * The browser moves focus into the date box's own parts, where the shared :focus-visible ring never matches, so the
+ * ring is drawn whenever the box holds focus (as on the interaction form).
+ */
+.capture-fields input[type="datetime-local"]:focus-within {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}
+
 /* On a phone the bar sits above the shell's bottom bar, as the interaction form's does. */
 @media (max-width: 767px) {
   .capture-action-bar {

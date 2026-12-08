@@ -8,6 +8,14 @@ import { webOrigin } from "./support";
 /** Whether this run started the backend with calendar matching switched on (global-setup.ts). */
 export const matchingSwitchedOn = process.env.SRIH_E2E_CALENDAR_MATCHING === "on";
 
+/**
+ * Keeps the session tick from offering meetings, for a test that needs to know exactly what the inbox holds. With the
+ * matching switch on, the pack's opted-in users would otherwise get offers while the test runs.
+ */
+export async function offerNoMeetings(page: Page): Promise<void> {
+  await page.route("**/api/v1/capture/calendar-matching/runs", (route) => route.abort());
+}
+
 /** The user of one case of the answer key, by position. */
 export const userOf = (caseId: string, at = 0): string => captureCase(caseId).users[at].userId;
 

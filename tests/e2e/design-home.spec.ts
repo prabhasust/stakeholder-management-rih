@@ -53,7 +53,8 @@ for (const entry of answerKey.filter((candidate) => candidate.caseId === "FAM-HO
 
 test("cards of features that are not built say what will appear, with no number", async ({ page }) => {
   await signIn(page, "se-lead");
-  for (const title of ["Needs your attention", "Recent interactions", "Due soon", "Recent changes", "To confirm", "Upcoming engagement", "Weekly digest"]) {
+  // "To confirm" is F-018's and shows the capture count (capture-inbox.spec.ts).
+  for (const title of ["Needs your attention", "Recent interactions", "Due soon", "Recent changes", "Upcoming engagement", "Weekly digest"]) {
     await expect(card(page, title)).toContainText(/will appear here|will be counted here/);
     await expect(card(page, title).getByRole("link")).toHaveCount(0);
   }

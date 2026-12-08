@@ -1,7 +1,7 @@
 // F-018 T047 (TS-20; FR-015, FR-030): everything proposed can be changed, nothing is chosen for the user beyond their
 // one team, edits stay in the page until "Confirm and save", and a failed confirm keeps them.
 import { expect, test, type Page } from "@playwright/test";
-import { saveEmail, signInAsCaptureUser, userOf } from "./capture-support";
+import { offerNoMeetings, saveEmail, signInAsCaptureUser, userOf } from "./capture-support";
 import { moveTo, resetRecords, signInAsSeeded, webMode } from "./framework-support";
 
 test.skip(webMode() !== "simulated", "The simulated system and its pack are needed.");
@@ -94,6 +94,7 @@ test("FR-030 a failed confirm keeps what was entered, and so does a changed item
 });
 
 test("CAP-10 a confirm saves one interaction and takes the item out of the inbox", async ({ page }) => {
+  await offerNoMeetings(page);
   await openSaved(page);
   await completeThePeople(page);
   await page.getByLabel("Sensitivity (Required)").selectOption("general");
@@ -107,6 +108,7 @@ test("CAP-10 a confirm saves one interaction and takes the item out of the inbox
 });
 
 test("FR-017 Discard asks first, then removes the item", async ({ page }) => {
+  await offerNoMeetings(page);
   await openSaved(page);
   await page.getByRole("button", { name: "Discard" }).click();
   const dialog = page.getByRole("dialog");
