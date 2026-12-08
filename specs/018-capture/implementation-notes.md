@@ -209,7 +209,17 @@ All **Observed** on 8 Dec in simulated mode. A run marked "before the fix" is fo
 | **At 2.15.0**: `npm run generate`, `validate`, `reconcile`, `type-check`, `lint`, `build` | all passed |
 | **At 2.15.0**: `npm test -- tests/unit/capture tests/unit/access-plants tests/unit/framework-pack-items tests/unit/records tests/contract/access-answer-key tests/security/access-mock-parity tests/contract/capture tests/unit/assistant-six-week` | 32 files, 460 tests, all passed |
 
-Not run: `tests/performance`, browser (e2e) tests, a security scan (gitleaks needs a person), Spectral (see T002). Residency and Graph-scope checks were not run: no region, service or scope changed.
+After T027 (9 Dec, simulated, pack label 2.14.0, **Observed**):
+
+| Command | Result |
+|---|---|
+| `npm test -- tests/unit tests/contract --maxWorkers=3` | 464 files passed, 2 failed: the `capture-pack` version assertion (held label) and one `count-by-organisation-type` case, which passed when its file was run alone (19 of 19) |
+| `npm test -- tests/security --maxWorkers=3` | 107 files passed, 4 failed, all capture tests waiting for later doors |
+| `npm test -- tests/integration --maxWorkers=3` | 250 files; 1,541 passed, 19 skipped, 2 todo |
+| `npm test -- tests/system/...` in four parts | 105 files: 101 passed, 4 failed (18 tests: `capture-doors-served` 14, T045 2, T046 1, T055 1); 1,007 passed |
+| `npm run type-check`, `lint`, `build`; `check_residency.py`; `check_graph_scopes.py` | all passed |
+
+Not run: `npm run probe`, `tests/performance`, browser (e2e) tests, a security scan (gitleaks needs a person), Spectral (see T002). Residency and Graph-scope checks were not run: no region, service or scope changed.
 
 
 ## How to read this change
