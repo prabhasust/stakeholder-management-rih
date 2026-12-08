@@ -5,10 +5,10 @@ ran on 8 Dec 2026 (owner: "run part B now"). The owner decided Q13 from part B o
 pictures are accepted, with a laptop check at each pr gate. The owner's first cloud probe (part C)
 found two defects, both fixed. The rerun on 8 Dec 2026 completed the round trip: the spec stage in
 the cloud, a local G2 decision, then the plan stage in the cloud. It found one new defect (defect 3:
-the agent's `python3` in the image had no PyYAML). The owner chose to fix it now; it is fixed in
-the local image (T073, T074), and the cloud image is still to be rebuilt and applied. Two values are
-still to be recorded: each execution's peak memory. Phase 1 stops here: the owner reviews this file
-before anything else is built.
+the agent's `python3` in the image had no PyYAML). The owner chose to fix it now; it is fixed
+(T073, T074), and the owner rebuilt the cloud image and applied it. Two values are still to be
+recorded: each execution's peak memory. Phase 1 stops here: the owner reviews this file before
+anything else is built.
 
 Labels: **Observed** (run and seen), **Inferred** (reasoned, not run), **not run yet**.
 
@@ -229,8 +229,8 @@ execution metrics) and how long each step took.
     so the agent filled the plan template by hand. That script is not on the allow list, so a
     laptop run is refused the same way (Inferred: `tools/agent_stage.py` passes no permission
     flags).
-  - **Defect 3, new; fixed in T073/T074 (`a968597d`, `dd91005f`); the cloud image is not rebuilt
-    yet.** The plan stage could not run the residency and Graph-scope checks ("PyYAML isn't
+  - **Defect 3, new; fixed in T073/T074 (`a968597d`, `dd91005f`); cloud image rebuilt and
+    applied.** The plan stage could not run the residency and Graph-scope checks ("PyYAML isn't
     installed here"). The agent's `python3` in the image was Debian's `/usr/bin/python3` 3.11.2,
     with no PyYAML (Observed in `sdd-cloud:local`); only the driver's venv has it (Dockerfile, the
     venv step). The laptop's `python3` has PyYAML 6.0.3 (Observed). So `check_residency.py`,
@@ -252,8 +252,13 @@ execution metrics) and how long each step took.
       `check_residency.py` and `check_graph_scopes.py` print the same result as on the laptop
       ("RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)"; "GRAPH SCOPE
       CHECK PASSED: 0 problem(s)").
-    - Not run yet: the cloud image build and apply (owner), and a stage in the cloud that runs
-      these checks.
+    - Cloud image (owner, 8 Dec 2026, owner's words: "this is complete"): `sdd-cloud image build`
+      at `40d2bc0d` (the image files as in `dd91005f`) took 353 s, and the apply 24 s (the owner's
+      results file, read by the builder). The self-test is the image's last build step, and the
+      script stops at the first failing command, so the self-test also passed in Cloud Build on
+      amd64 (Inferred: the apply step ran after the build).
+    - Not run yet: a stage in the cloud that runs these checks; the first such stage in phase 2
+      shows it.
   - Not yet recorded: each execution's peak memory (Cloud Run console, execution metrics).
   - Not run yet: the refusal case. `sdd-cloud run F-900` while the plan gate waits should refuse,
     saying F-900 is waiting for a person to decide the plan gate (`actions.py`; unit-tested in
