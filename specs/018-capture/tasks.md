@@ -235,9 +235,9 @@ such as `data-model.md` and `contracts/…` are under `specs/018-capture/`.
 
 **Independent test**: Read each seeded user's rate against the key.
 
-- [ ] T067 [US8] Write the failing rate tests: figures equal the key; `rate: null` with no matched meeting; no route gives another's, a team or an overall figure; over 366 days refused; the card shows the figures and "No matched meetings in this period." — `tests/system/capture-rate.test.ts`, `tests/e2e/capture-rate.spec.ts` — FR-027, FS-CAP-10 — test: TS-36
-- [ ] T068 [US8] Build `capture-rate.ts` and `getMyCaptureRate` — `services/bff/src/capture/capture-rate.ts`, `services/bff/src/api/capture-doors.ts` — FR-027, FR-045 — test: T067, T013
-- [ ] T069 [US8] Build the rate card on the profile page — `apps/web/src/features/capture/CaptureRateCard.tsx`, `ProfilePage.tsx` — FR-027 — test: T067
+- [x] T067 [US8] Write the failing rate tests: figures equal the key; `rate: null` with no matched meeting; no route gives another's, a team or an overall figure; over 366 days refused; the card shows the figures and "No matched meetings in this period." — `tests/system/capture-rate.test.ts`, `tests/e2e/capture-rate.spec.ts` — FR-027, FS-CAP-10 — test: TS-36
+- [x] T068 [US8] Build `capture-rate.ts` and `getMyCaptureRate` — `services/bff/src/capture/capture-rate.ts`, `services/bff/src/api/capture-doors.ts` — FR-027, FR-045 — test: T067, T013
+- [x] T069 [US8] Build the rate card on the profile page — `apps/web/src/features/capture/CaptureRateCard.tsx`, `ProfilePage.tsx` — FR-027 — test: T067
 
 **Checkpoint**: Own figures match the key.
 

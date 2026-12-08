@@ -48,9 +48,6 @@ export interface CaptureDoorCall {
 /** A door behind the capture check: it is given the reader of a user who may use capture. */
 export type CaptureDoor = (services: CaptureDoorServices, call: CaptureDoorCall, reader: RegisterReader) => Promise<RegisterDoorOutcome>;
 
-/** A declared door its task has not built yet: the server answers 501. */
-export const NOT_BUILT: RegisterDoorOutcome = { kind: "not_built" };
-
 const NOT_YOUR_ROLE: RegisterDoorOutcome = {
   kind: "problem", problem: { kind: "not_allowed", field: "capture", detail: "Capture is not part of your role." },
 };

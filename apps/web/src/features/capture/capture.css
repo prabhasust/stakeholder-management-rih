@@ -195,7 +195,15 @@
 /* "Add notes": room to read what was pasted, with the buttons still in view. The area scrolls past that. */
 .capture-notes-box textarea {
   min-height: calc(var(--space-unit) * 24);
-  max-height: 45vh;
+  max-height: calc(var(--space-unit) * 40);
+}
+
+/* The two days of the capture rate sit side by side, and wrap on a narrow screen. */
+.capture-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 
 /* One column of settings cards that stays easy to read on a wide screen. */

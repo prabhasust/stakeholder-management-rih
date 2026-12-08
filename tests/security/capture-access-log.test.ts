@@ -82,7 +82,11 @@ describe("TS-29 each capture read door (CAP-C31)", () => {
    */
   const ownerId = (at: number) =>
     captureCase("CAP-C31-restricted-or-ring-fenced-items").users.filter((candidate) => candidate.itemExpected)[at].userId;
-  const owner = (door: string) => system.tokenFor(ownerId(door === "a matching run" ? 1 : 0));
+  /** The capture rate reads rate records, which CAP-C31's owners have none of: this user's are seeded ring-fenced. */
+  const rateOwnerId = () => captureCase("CAP-C34-capture-history-for-rate").users[0].userId;
+  const owner = (door: string) => system.tokenFor(
+    door === "the capture rate" ? rateOwnerId() : ownerId(door === "a matching run" ? 1 : 0),
+  );
 
   /** A run also moves its read point, which is logged as a change; every other door only reads. */
   const entriesOf = (door: string, requestId: string) => system.records.accessLogRows()

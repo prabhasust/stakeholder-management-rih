@@ -21,6 +21,7 @@ export type ConfirmResult = Schemas["ConfirmResult"];
 export type MatchingRun = Schemas["MatchingRun"];
 export type AttachmentStatusList = Schemas["AttachmentStatusList"];
 export type SaveResult = Schemas["SaveResult"];
+export type CaptureRate = Schemas["CaptureRate"];
 
 export interface CaptureClient {
   getSettings: () => Promise<CaptureSettings>;
@@ -32,6 +33,8 @@ export interface CaptureClient {
   getAttachmentStatus: (interactionId: string) => Promise<AttachmentStatusList>;
   /** Pasted or typed notes as one new item. */
   addNotes: (action: WriteAction, text: string) => Promise<SaveResult>;
+  /** The user's own figures; with no days, the usual period. */
+  getRate: (from?: string, to?: string) => Promise<CaptureRate>;
   listItems: (cursor?: string) => Promise<CaptureItemPage>;
   getCount: () => Promise<CaptureCount>;
   openItem: (id: string) => Promise<CaptureReviewView>;
@@ -57,6 +60,7 @@ export function createCaptureClient(signIn: BackendDoorOptions): CaptureClient {
     getAttachmentStatus: (interactionId) => get(`/interactions/${encodeURIComponent(interactionId)}/attachment-status`),
     addNotes: (action, text) =>
       send("/notes", { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey }, body: { text } }) as Promise<SaveResult>,
+    getRate: (from, to) => get(`/rate${queryText({ from, to })}`),
     listItems: (cursor) => get(`/items${queryText({ pageSize: 25, cursor })}`),
     getCount: () => get("/items/count"),
     openItem: (id) => post(itemPath(id, "review")),

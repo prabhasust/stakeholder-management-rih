@@ -4,15 +4,15 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { captureUserOn } from "../support/capture-calls";
-import { DAY, key, T, type Rate } from "../support/capture-pack-seeds";
+import { DAY, key, type Rate } from "../support/capture-pack-seeds";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
-const dateOf = (instant: number) => new Date(instant).toISOString().slice(0, 10);
-/** The key writes a day as "T" or "T-90d". */
-const dayOf = (written: string) => dateOf(T - Number(/^T-(\d+)d$/.exec(written)?.[1] ?? 0) * DAY);
+/** The key writes a day as "T" or "T-90d". The running mock moves the pack so that T is today (UTC). */
+const dayOf = (written: string) =>
+  new Date(Date.now() - Number(/^T-(\d+)d$/.exec(written)?.[1] ?? 0) * DAY).toISOString().slice(0, 10);
 const periodOf = (expected: Rate) => `from=${dayOf(expected.from)}&to=${dayOf(expected.to)}`;
 const someUser = () => captureUserOn(system, key().captureRates[0].userId);
 

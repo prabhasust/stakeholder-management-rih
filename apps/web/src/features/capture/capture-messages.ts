@@ -15,6 +15,21 @@ export const PROFILE_WORDS = {
   loadFailed: "The hub could not read your calendar matching setting.",
 } as const;
 
+/** "Your capture rate" on the profile page (FR-027). */
+export const RATE_WORDS = {
+  cardTitle: "Your capture rate",
+  explain: "Of the meetings calendar matching found for you, how many you confirmed. These figures are only about you.",
+  from: "From",
+  to: "To",
+  matched: "Matched",
+  confirmed: "Confirmed",
+  rate: "Capture rate",
+  none: "No matched meetings in this period.",
+  tooLong: "Choose a period of at most one year.",
+  backwards: "The first date must not be after the last.",
+  loadFailed: "The hub could not read your capture rate.",
+} as const;
+
 export const INBOX_WORDS = {
   loading: "Loading your capture inbox…",
   // There is no Outlook add-in yet (DEC-F018-13 open), so the empty inbox does not mention it.

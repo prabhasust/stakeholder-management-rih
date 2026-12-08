@@ -507,3 +507,17 @@ Edits to other features' files (T063 to T066), for review:
 - `shared/records/useMayCreate.tsx` answers no, not an error, with no records session (the More panel uses it).
 - `sign-in` has a new situation `teams_failed`; F-051's design screen list gained it.
 - `tests/e2e/shell-faults.spec.ts`: the "no call within a minute" test now waits for capture's own start-up calls before it listens (it failed on every run since the session tick was added).
+
+Progress, T067 to T069, 9 Dec (**Observed**):
+
+- T067: `capture-rate.test.ts` — first run, before the code, 7 failed, 3 passed. `capture-rate.spec.ts` was not run before the card existed, so its failing state was not seen.
+- T068: `capture-rate.test.ts` and `capture-access-log.test.ts` — 20 passed.
+- T069: `capture-rate.spec.ts` passed. Screenshots of the notes dialog, a note review, the rate card, the phone views and the Teams sign-in failure were looked at; nothing needed a change.
+
+Decisions taken by default (T067 to T069), **ASSUMPTION** each:
+
+- The usual period is today in Canberra and the 90 days before it. The 366-day limit counts both end days.
+- A "From" after "To" is refused as a bad request on the field `from`.
+- When no meeting was matched, the card shows only "No matched meetings in this period.", with no zeros.
+- `KpiStrip` (shared) now also takes a figure with its unit ("60%") and an optional test id.
+- The access-log test reads the rate as the CAP-C34 user: the CAP-C31 owners have no rate rows, so there was nothing to log.
