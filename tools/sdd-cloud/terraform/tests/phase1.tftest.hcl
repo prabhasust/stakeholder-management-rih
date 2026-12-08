@@ -125,3 +125,33 @@ run "jobs_can_be_left_out_until_the_secret_has_a_value" {
     error_message = "create_jobs = false must create no job (plan risk K9)."
   }
 }
+
+# The provider's default for a Cloud Run job is deletion_protection = true; the module states it so
+# that a provider change cannot quietly turn it off. Because of it, create_jobs = false never removes
+# an existing job: switching auth_mode follows the runbook instead (docs/runbook.md; tasks T069).
+run "the_step_job_keeps_deletion_protection" {
+  command = plan
+  assert {
+    condition     = google_cloud_run_v2_job.step[0].deletion_protection == true
+    error_message = "The step job must set deletion_protection = true explicitly."
+  }
+}
+
+# The owner's mode since 8 Dec 2026 (ADR-SDDC-08, changed): the subscription token from claude setup-token.
+run "the_oauth_token_mode_reads_the_subscription_token_secret" {
+  command = plan
+  variables {
+    auth_mode = "oauth_token"
+  }
+  assert {
+    condition     = google_secret_manager_secret.credential[0].secret_id == "sdd-claude-oauth-token"
+    error_message = "oauth_token mode keeps the token in the sdd-claude-oauth-token secret."
+  }
+  assert {
+    condition = anytrue([
+      for variable in google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].env :
+      variable.name == "CLAUDE_CODE_OAUTH_TOKEN" && variable.value_source[0].secret_key_ref[0].secret == "sdd-claude-oauth-token"
+    ])
+    error_message = "The job must read CLAUDE_CODE_OAUTH_TOKEN from the secret, never as a plain value."
+  }
+}
