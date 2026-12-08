@@ -31,7 +31,12 @@ const ROLES_BY_SCREEN: Record<string, ReadonlyArray<readonly [selector: string, 
     [".shell-header .breadcrumb span", BODY], [".shell-header .breadcrumb strong", BODY], [".header-search-key", META],
     [".button-primary", ON_NAVY], [".kpi dt", META], [".kpi dd", NUMBER], [".status-row > span", CHART],
     [".status-row > strong", CHART], ["[data-testid='footer-version']", META], [".home-help", META],
+    [".empty-note", META], [".count-total", META],
   ],
+  // Secondary lines are metadata wherever they are (FR-001, FR-003).
+  "shell-sign-in": [[".sign-in-purpose", META]],
+  "register-stakeholder-list": [["[data-testid='result-count']", META], ["[data-testid='list-showing']", META]],
+  "register-stakeholder-cards": [[".people-grid-line", META], [".people-grid-facts", META]],
   "register-stakeholder-panel": [
     [".list-table thead th", LABEL], ["[data-testid='stakeholder-organisation']", BODY], [".list-table tbody th a", ROW_TITLE],
     [".panel-name", ROW_TITLE], [".panel-facts dt", META], [".filter-pills-label", LABEL],
@@ -41,16 +46,21 @@ const ROLES_BY_SCREEN: Record<string, ReadonlyArray<readonly [selector: string, 
     [".record-tab[aria-selected='false']", LABEL], [".count-tile-number", NUMBER], [".count-tile-label", META],
     [".button-secondary:not([data-testid='header-ask'])", LABEL], [".button-primary", ON_NAVY], [".chip", CHIP],
     [".record-page-header > .avatar", role(20, 500)], ["[data-testid='owners'] h3", HEADING],
+    [".record-page-line", META], [".record-page-owner", META],
   ],
   "register-new-person-form": [
     [".form-section-title", HEADING], ["label.form-label", LABEL], ["form input:not([type='checkbox']):not([type='radio'])", BODY],
     ["form select", BODY], [".form-hint", META],
   ],
   "register-new-person-form-error": [[".form-error", role(12, 400, "--color-status-risk")]],
-  "framework-record": [[".record-header-name", TITLE]],
-  "style-guide": [[".header-band-who .avatar", role(20, 500)]],
-  "framework-list": [[".filter-select label", LABEL]],
-  "person-history": [[".timeline-filters label", LABEL]],
+  "framework-record": [[".record-header-name", TITLE], ["[data-testid='record-status-words']", META]],
+  "style-guide": [
+    [".header-band-who .avatar", role(20, 500)], [".header-band-line", META], [".card-metadata", META],
+    [".profile-card-line", META], [".conversation-preview", META], [".conversation-time", META], [".trust-strip", META],
+    [".style-guide-note", META],
+  ],
+  "framework-list": [[".filter-select label", LABEL], ["[data-testid='list-showing']", META]],
+  "person-history": [[".timeline-filters label", LABEL], [".timeline-type", META]],
 };
 
 /** The custom property's colour, read through an element that is given it. */
@@ -170,6 +180,17 @@ test.describe("at 1440", () => {
     await expect(page.locator(".risk-matrix-axis").first()).toHaveCSS("font-size", "11px");
     await expect(page.locator(".risk-matrix-count").first()).toHaveCSS("font-weight", "500");
     expect(await heavyText(page)).toEqual([]);
+  });
+
+  test("the lines of a hover card are metadata", async ({ page }) => {
+    await show(page, "register-stakeholder-list");
+    await page.getByTestId("stakeholder-list").getByRole("link").first().hover();
+    await expectRole(page, "register-stakeholder-list", ".preview-line", META);
+  });
+
+  test("a pager's buttons keep the button label role", async ({ page }) => {
+    await show(page, "framework-list");
+    await expectRole(page, "framework-list", "[data-testid='list-pager'] button", LABEL);
   });
 
   test("the labels of a risk page are metadata", async ({ page }) => {
