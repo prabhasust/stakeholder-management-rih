@@ -94,7 +94,8 @@
 .risk-cell {
   display: flex;
   flex-direction: column;
-  padding: var(--space-xs);
+  /* No side padding: on a phone a cell is only just wider than its band word. */
+  padding: var(--space-xs) 0;
   border: 1px solid var(--component-card-border);
   border-radius: var(--radius-small);
   text-align: center;
@@ -107,7 +108,7 @@
 }
 
 .risk-cell-band {
-  font-size: var(--component-type-label-size);
+  font-size: var(--component-type-chip-size);
 }
 
 /* The tints and inks of the register's matrix, which meet contrast in every value set. */

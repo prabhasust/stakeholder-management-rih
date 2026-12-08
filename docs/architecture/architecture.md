@@ -3703,8 +3703,9 @@ Web app
   features/risks/* (register table + matrix + matrix table twin, escalated list, risk page with highlights header,
                     form, and the escalate, clear, owner, close, archive and link dialogs); band-colours.ts (the one
                     band-colour mapping); screens composed from the shared parts of design/design-system.md
-  features/risks/risk-home-card.ts: Home "Open risks" card, registered in F-051's open-risks row; reads
-                    getRiskMatrix?status=open and getRiskSettings as the user (CR-F023-06: a 5 x 5 count grid)
+  features/risks/risk-home-card.ts + use-open-risks-card.tsx: Home "Open risks" card, registered in F-051's
+                    open-risks row when Home's cards are drawn; reads getRiskMatrix?status=open and getRiskSettings
+                    as the user (CR-F023-06: a 5 x 5 count grid)
   features/register/LinkedRecordsSection.tsx: + "Open risks only" (CR-F023-03)
   navigation item "risks": built (CR-F023-04)
 Backend-for-frontend

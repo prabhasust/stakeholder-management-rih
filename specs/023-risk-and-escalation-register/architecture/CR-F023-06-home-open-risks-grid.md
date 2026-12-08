@@ -12,6 +12,8 @@ asked for trust facts, which a reply of counts does not have.
   the hub and notes. No trust facts.
 - `apps/web/src/features/shell/components/pages/HomeRowCards.tsx` and `home.css`: draw the 5 × 5 grid, its link and
   notes, with tokens only.
+- `HomeBoard.tsx` calls F-023's `useOpenRisksCard()`, which registers the card there rather than at the shell's start,
+  so the first load stays inside F-010's size budget.
 - F-051's `data-model.md` §2.2 and `contracts/families-ui.md` say the same.
 
 ## Reviewer note

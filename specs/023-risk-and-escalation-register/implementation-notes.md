@@ -155,8 +155,9 @@ Read in this order. Each step is small enough to read on its own.
    `OwnerPicker`'s `onName`, `RecordActions` and `useMayCreate` taken out for reuse, and the request code moved to
    `shared/records/backend-door.ts`.
 9. **Home card**: `features/risks/risk-home-card.ts` turns the matrix reply into 25 cells;
-   `risk-registrations.tsx` registers it; `shared/records/home-card-registry.ts` says what may be drawn and
-   `shell/components/pages/HomeRowCards.tsx` draws it.
+   `use-open-risks-card.tsx` registers it when Home's cards are drawn (`HomeBoard.tsx`), not at start, because a
+   registration at start put the first load 472 bytes over F-010's size budget;
+   `shared/records/home-card-registry.ts` says what may be drawn and `shell/components/pages/HomeRowCards.tsx` draws it.
 10. **Test data**: `data/synthetic/config/risk-plan.json` says every case in plain rows; `risk-layout.ts` turns it into
    records and `risk-answer-key.ts` into what each user should see.
 

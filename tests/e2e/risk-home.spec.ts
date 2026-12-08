@@ -32,6 +32,19 @@ for (const profile of ["lead", "retailEngager"]) {
   });
 }
 
+test("fr_030 on a phone no band word is broken across two lines", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHome(page, "lead");
+  await expect(card(page).getByRole("listitem")).toHaveCount(25);
+  // One box for each line the word is drawn on.
+  const lines = await card(page).locator(".risk-cell-band").evaluateAll((words) => words.map((word) => {
+    const text = document.createRange();
+    text.selectNodeContents(word);
+    return text.getClientRects().length;
+  }));
+  expect(lines).toEqual(lines.map(() => 1));
+});
+
 test("fr_031 the card links to the register", async ({ page }) => {
   await openHome(page, "lead");
   await card(page).getByRole("link", { name: "Open the risk register" }).click();

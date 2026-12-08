@@ -1,10 +1,9 @@
 // F-023 T101 (FR-031, FR-019; UI-02): what Home's "Open risks" card draws. It asks the register's own matrix door for
 // the open risks, as the signed-in user, so the counts are taken after access filtering exactly as the register's are.
-// Loaded when Home asks for it, so the first load of the app does not carry it.
-import type { BackendDoorOptions } from "../../shared/records/backend-door";
+// Plain TypeScript, so the system test can run it; use-open-risks-card.tsx puts it on Home.
 import type { HomeRiskGrid } from "../../shared/records/home-card-registry";
 import { gridCellOf } from "./band-colours";
-import { createRiskClient, type RiskClient } from "./risk-client";
+import type { RiskClient } from "./risk-client";
 import { RISK_WORDS } from "./risk-messages";
 import { RISKS_PATH } from "./risk-paths";
 
@@ -17,5 +16,3 @@ export async function loadOpenRisks(client: Pick<RiskClient, "getRiskMatrix" | "
   if (noBands && (await client.getRiskSettings()).matrix === null) notes.push(RISK_WORDS.matrixNotSetUp);
   return { cells: matrix.cells.map(gridCellOf), href: RISKS_PATH, notes };
 }
-
-export const loadOpenRisksFor = (signIn: BackendDoorOptions) => loadOpenRisks(createRiskClient(signIn));
