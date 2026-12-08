@@ -215,6 +215,34 @@ Choices:
 - **Not done, open for the owner:** the build's source archives under `build/source/` in the
   state bucket have no lifecycle rule of their own; they are kept until deleted by hand.
 
+### T071, T072: the laptop picture check at the pr gate
+
+- **No new library (the builder's choice, 9 Dec 2026).** T072 offered Pillow with an ADR (spec Q9)
+  or a comparison with no new library. The owner asked, through the coordinator, that phase 2's
+  builder tasks go on without stopping to ask ("do not ask me for permission like allow once, I
+  give permissions to continue through what is needed for phase 2 completion", 8 Dec), and an ADR
+  needs the owner's signature, so the builder chose the option that needs none. `png.py` reads and
+  writes PNG with Python's own `zlib`: 8 bits per channel, grey, RGB or with alpha, no interlace.
+  Playwright's screenshots are that form (Observed: two phase 1 pictures are 8-bit RGB, not
+  interlaced, and use all five row filters). A larger picture takes about 3 s to read on this
+  laptop (Observed, 1280x3157 under load), so a check of a few dozen pictures takes minutes.
+- **Which pictures:** the PNG files the feature's commits added or changed since it left the base
+  branch. Those are the cloud's pictures; they are compared with what the laptop's run writes to
+  the same paths. The same rule decides "a feature that changes a screen" for the `pull` reminder.
+- **Which scripts:** every package.json script named `test:e2e:shots-*` (the owner screenshot
+  scripts, spec R18), or only those given with `--script`.
+- **The comparison** follows T020 part B: a pixel differs beyond noise when a colour channel
+  differs by more than 32; an area only one picture has counts as changed; the box is the area
+  holding the differences beyond noise. A sheet (laptop | cloud | differences in red) is written
+  only for a pair that differs beyond noise or in size.
+- **Where:** the table `.sdd/review/<feature>/pictures-check.md` and the sheets under
+  `.sdd/review/<feature>/pictures-check/`, beside the pr gate's pack. `.sdd/` is not in git, so
+  the worktree is unchanged. The driver's pack does not link the table (the driver is not this
+  module's to change); the person reads both.
+- **The worktree must be clean first** (paths in `snapshot_exclude` aside), so it can be put back
+  exactly: afterwards changed files are checked out again and new untracked files removed. Files
+  git ignores (for example `node_modules/`, `test-results/`) are left alone.
+
 ## Phase 1
 
 ### How the checks run on this laptop
