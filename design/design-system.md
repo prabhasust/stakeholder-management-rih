@@ -7,8 +7,9 @@ design reference for every feature that changes a screen.
 this theme for F-051"). It replaces the theme of version 1 (teal sidebar, amber header line, round title badges, kind strips).
 
 **Version 3 (8 Dec 2026, about 14:20):** the product owner supplied a third reference and a typography and colour brief,
-and decided that **every screen follows this theme**. Section 0 records it. Where section 0 differs from sections 1, 5 or
-6, section 0 wins. Feature F-052 applies it (see section 0.4).
+and decided that **every screen follows this theme**. Section 0 records it. Where section 0 differs from **any** other
+section (including the serif titles, amber buttons, mint and deep green in sections 4, 8, 9, 12 and 13, and the version 2
+target in section 1), section 0 wins. Feature F-052 applies it (see section 0.4) and brings those sections to version 3.
 
 **Owner of the decisions:** the product owner. The coordinator agent drafted this file from the owner's brief and
 references.
@@ -22,7 +23,7 @@ references.
   layout patterns, never its name, logo or wording (F-051 FR-027 still applies).
 - **What it shows:**
   - a light, barely blue sidebar with outline icons and a pale blue selected item;
-  - a white canvas and white cards with thin cool-grey borders;
+  - a very light blue-grey canvas (sampled `#F2F6FC`) and white cards with thin cool-grey borders;
   - a **sans-serif** page title (no serif display face);
   - a **navy** primary button with white text, and white outlined secondary controls;
   - pill role filters;
