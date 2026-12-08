@@ -76,11 +76,18 @@ describe("TS-29 each capture read door (CAP-C31)", () => {
   beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true }); }, 120_000);
   afterAll(async () => { await system?.stop(); }, 60_000);
 
-  /** The seeded owner of restricted or ring-fenced capture records. */
-  async function owner() {
-    const user = captureCase("CAP-C31-restricted-or-ring-fenced-items").users.find((candidate) => candidate.itemExpected)!;
-    return system.tokenFor(user.userId);
+  /**
+   * The seeded owner of restricted or ring-fenced capture records. A matching run reads only for an opted-in user, which
+   * the case's second owner is and its first is not.
+   */
+  async function owner(door: string) {
+    const owners = captureCase("CAP-C31-restricted-or-ring-fenced-items").users.filter((candidate) => candidate.itemExpected);
+    return system.tokenFor(owners[door === "a matching run" ? 1 : 0].userId);
   }
+
+  /** A run also moves its read point, which is logged as a change; every other door only reads. */
+  const entriesOf = (door: string, requestId: string) => system.records.accessLogRows()
+    .filter((row) => row.srih_requestid === requestId && (door !== "a matching run" || row.srih_action === "read"));
 
   const DOORS: ReadonlyArray<[string, string, (itemId: string) => string]> = [
     ["the inbox", "GET", () => "/items"],
@@ -91,13 +98,13 @@ describe("TS-29 each capture read door (CAP-C31)", () => {
     ["the attachment status", "GET", () => `/interactions/${randomUUID()}/attachment-status`],
   ];
 
-  it.each(DOORS)("fr_045 %s writes one entry, and answers 503 with nothing when it cannot", async (_name, method, path) => {
-    const token = await owner();
+  it.each(DOORS)("fr_045 %s writes one entry, and answers 503 with nothing when it cannot", async (name, method, path) => {
+    const token = await owner(name);
     const items = await callBackend(system, token, "GET", "/api/v1/capture/items");
     const itemId = String(items.body?.items?.[0]?.id);
     const reply = await callBackend(system, token, method, `/api/v1/capture${path(itemId)}`);
     expect(reply.status).toBe(200);
-    expect(system.records.accessLogRows().filter((row) => row.srih_requestid === reply.requestId)).toHaveLength(1);
+    expect(entriesOf(name, reply.requestId)).toHaveLength(1);
     system.records.setAccessLogWritable(false);
     const refused = await callBackend(system, token, method, `/api/v1/capture${path(itemId)}`);
     system.records.setAccessLogWritable(true);

@@ -26,7 +26,8 @@ describe("CR-F018-06 capture user actions", () => {
   it.each(["save-to-hub", "capture-session-tick"])("%s is a known action that goes to the hub", (action) => {
     expect(findUserAction(action)).toMatchObject({ route: "proxy" });
     expect(resolveAction("user.action", action)).toBe(action);
-    expect(targetFor("user.action", action, "local")).toBe("srih-hub");
+    // No mock system receives it, and F-043's run report allows no other name.
+    expect(targetFor("user.action", action, "local")).toBe("none");
     expect(routeFor({ ...tick, action }, "local")).toEqual({ kind: "hub" });
   });
 

@@ -18,7 +18,12 @@ const TWO_SCOPES = "0e5a1000-0000-5000-8000-01f3f46eb9ad";
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
-beforeEach(() => { system.records.reset(); });
+// The calendar mock's log is not reset between tests, so each path counts from where it began.
+let readsBefore = 0;
+beforeEach(() => {
+  system.records.reset();
+  readsBefore = calendarRequests(system).length;
+});
 
 /** One user whose access a test changes; every call is made with the access they hold at that moment. */
 function userOnTheMove(userId: string) {
@@ -37,7 +42,7 @@ function userOnTheMove(userId: string) {
 
 async function expectOffWithNoRead(user: ReturnType<typeof userOnTheMove>, userId: string) {
   expect(await user.run()).toMatchObject({ kind: "ran", state: "off", offered: 0 });
-  expect(calendarRequests(system)).toEqual([]);
+  expect(calendarRequests(system)).toHaveLength(readsBefore);
   expect(liveRows(optInRows(system, userId))).toHaveLength(1);
   await user.set("on");
   expect(await user.decision()).toMatchObject({ status: "success", value: { state: "on" } });
