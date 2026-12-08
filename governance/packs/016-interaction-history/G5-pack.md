@@ -146,7 +146,7 @@ Observed on 8 Dec, simulated mode. Mock results are early warning, never proof.
 | browser: F-016's specs, register accessibility, smoke set | 111 passed, 17 skipped (15 are the picture runs) |
 | browser, after the Home fix: Home, shell, sign-in, route guard, F-016's design checks | 58 passed |
 | pictures (`npm run test:e2e:shots-timeline`) | 16 of 16 |
-| `vitest run --changed chore/sdd-factory-setup`, 3 workers | RESULT-CHANGED |
+| `vitest run --changed chore/sdd-factory-setup`, 3 workers | 571 files, 5350 passed, 17 skipped, 4 todo |
 | full `npm run test:e2e` (once, before the Home fix) | 1210 passed, 7 failed, 329 skipped. 5 were the Home fault (fixed, pass); 2 date failures passed alone (the run crossed midnight UTC) |
 | full `npm test`, 3 workers, after the last code change | RESULT-FULL |
 | performance | not run (WVR-PERF-01) |
