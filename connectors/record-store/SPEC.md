@@ -78,3 +78,10 @@ Contract overlay: `specs/016-interaction-history/contracts/record-store-hidden-l
 - `listRecords` option `expandTopics`, interactions only: `$expand=srih_interaction_topic($select=...)`; each row then holds `topics`, so no call is made for each interaction.
 - `listRecords` option `textSkips`: fields the keyword search leaves out because the hub's own setting hides them from the caller. F-006's read step sets it. The store cannot know this setting.
 - `createRecord(context, table, fields, callerId?)`: the caller may choose the new row's id, so that a repeated send cannot create a second record.
+
+## F-018 changes (CR-F018-01, as built)
+
+- Four tables: `calendar-opt-in`, `calendar-read-point`, `capture-rate`, `waiting-attachment` (`CAPTURE_TABLE_NAMES`). `capture-item` gains `interaction`, `sharedIdentity` and `noteText` (class `opinion`, secured); `interaction` gains `sharedIdentity`.
+- Relationship `documents` (`srih_interaction_document`), served by `associate`, `disassociate`, `listRelated` and change sets. `listRelated` follows at most 10 pages, so 250 documents fit.
+- The five capture tables belong to one user each: the store answers anyone else as for a missing row, and refuses a change to a closed capture item or an opt-in row (`bad_data`, RS-21). The connector adds no rule of its own (CF-04).
+- Not built here: the real store's user-owned tables and User-depth privileges (data-model §8; a person sets and checks them, OI-10).

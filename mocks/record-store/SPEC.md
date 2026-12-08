@@ -51,6 +51,13 @@ A refusal of a write is a 400 (or 403 for an access rule) whose message starts `
 
 **F-016 PR gate (CR-F016-09, accepted with conditions, DEC-F016-CR09).** `GET /srih_interactions({id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()` answers `{HasHiddenLinks}` for an interaction the caller may open (404 otherwise): true when a link in use is one the caller may not read (`hidden-links.ts`). An interaction list takes `$expand=srih_interaction_topic($select=...)` and puts each row's topics on it (`operations.ts`). Early warning only; the real store's rule waits for the security lead's review (OI-F016-21, closed with conditions).
 
+**F-018 (CR-F018-01, as built).**
+
+- **RS-21 (F-018), owner-only** (`capture-owner-rule.ts`): the tables with `x-owner-column` in the contract (`srih_captureitems`, `srih_calendaroptins`, `srih_calendarreadpoints`, `srih_capturerates`, `srih_waitingattachments`). A row is read, listed, created, changed and archived only by the hub user it names; anyone else gets 404, before scope and level are judged. A create that names nobody gets the caller. A confirmed or dismissed capture item takes no change (400 `SRIH:RS-21:srih_status`); an opt-in row takes archiving only (400); no row is given to another user or has its scope changed (400); no row is deleted (403). RS-17 counts them as 0. A copy of CR-F018-02 part A: early warning only (NFR-INT-11). F-023's row above also carries the id RS-21; they are two rules.
+- New columns: `srih_captureitems` has `srih_interaction`, `srih_sharedidentity`, `srih_notetext` (secured, hidden with `captureItem.noteText`); `srih_interactions` has `srih_sharedidentity`. The waiting attachment's interaction is the column `srih_interactionref`.
+- The relationship `srih_interaction_document` is served as the topics one is: associate, disassociate and list.
+- `RULES` in `description.ts` is not changed (a unit test holds it to RS-01 to RS-14). The contract version stays 1.4.0 (the change only adds).
+
 **The RS-14 id clash.** F-006's overlay contract names the bound action RS-14 and its refusals `SRIH:RS-14:<column>`. F-008's merged mock already uses RS-14 for its table privileges. Both are built under that id, and neither is renamed until CR-F006-02 is decided (`specs/006-access-model/change-requests.md`; the agent's proposal is that F-006's ids move).
 
 **Not carried:** a Document's `moveStatus`. The overlay contract has no column for it, so a Document read does not say it is held (contract gap; F-006 T074, T075 open).

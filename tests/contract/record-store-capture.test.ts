@@ -44,6 +44,9 @@ describe("TS-24 the capture tables through the connector", () => {
     expect(await read(asTable(table), id, fieldNamesOf(fields))).toMatchObject(fields);
     const listed = ok(await harness.connector.listRecords(harness.as(LEAD), asTable(table), { where: { user: ME }, pageSize: 100 }));
     expect(listed.records.map((record) => record.id)).toContain(id);
+    // capture-records.ts asks for one row by its id and its user together.
+    const one = ok(await harness.connector.listRecords(harness.as(LEAD), asTable(table), { where: { id, user: ME }, pageSize: 1 }));
+    expect(one.records.map((record) => record.id)).toEqual([id]);
   });
 
   it("fr_019 a capture item holds its interaction, shared identity and note text, and empties each with null", async () => {

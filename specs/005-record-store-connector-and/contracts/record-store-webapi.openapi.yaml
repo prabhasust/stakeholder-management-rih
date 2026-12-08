@@ -1210,14 +1210,14 @@ components:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
-      x-required-on-create: [srih_interaction, srih_messageref, srih_attachmentstate, srih_attempts, srih_countedfailures, srih_nextattemptat, srih_delayalerted, srih_labelalerted, srih_scope, srih_sensitivity]
+      x-required-on-create: [srih_interactionref, srih_messageref,srih_attachmentstate, srih_attempts, srih_countedfailures, srih_nextattemptat, srih_delayalerted, srih_labelalerted, srih_scope, srih_sensitivity]
       x-scope-rule: no-parent
       x-owner-column: _srih_user_value
       properties:
         srih_waitingattachmentid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
         _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
         "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
-        srih_interaction: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: interaction}
+        srih_interactionref: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: interaction}
         srih_messageref: {type: string, maxLength: 512, x-data-class: general, x-canonical: messageRef}
         srih_attachmentref: {type: string, maxLength: 512, x-data-class: general, x-canonical: attachmentRef}
         srih_attachmentname: {type: string, maxLength: 255, x-data-class: sensitive, x-canonical: attachmentName}

@@ -8,6 +8,8 @@
 - T005, 8 Dec 22:08: `npm test -- tests/unit/capture-access.test.ts tests/security/capture-owner-only.test.ts` — first run (**Observed**) both files failed: `Cannot find module '../../services/bff/src/capture/capture-access'`; security file 13 failed, 2 passed, 40 skipped (set-up failed: no table).
 - T006, 8 Dec 22:11: `npm test -- tests/contract/calendar-port-1-1.test.ts tests/contract/capture-parity.test.ts` — first run (**Observed**) 9 failed (for example `expected undefined to be 'synthetic-uid-parity'`), 14 passed of 23 (the 14 check what 1.0.0 already does; planted fault runs under T009).
 
+- T007, 8 Dec 22:20: `npm test -- record-store records- canonical-model classification capture-schema capture-owner connector-spec` — 1 failed (CAP-C36, waits for T020), all others passed (**Observed**; count in "Test evidence"). Planted fault for the "no email body column" refusal: with a column `srih_emailbody` added to the contract the test failed (`expected false to be 'bad_data'`); plant removed.
+
 ## Facts recorded by tasks
 
 - T001 (**Observed** 8 Dec): the base `data/synthetic/config/pack.json` is at `packVersion` **2.14.0**, not the 2.12.0 the plan recorded (other features merged since). By DEC-F018-09 (next minor) **F-018 takes pack 2.15.0**. Wherever the plan documents say "2.13.0" for this feature's pack, read 2.15.0.
