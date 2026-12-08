@@ -4,7 +4,7 @@
 //
 // Until the person has accepted the privacy notice on this browser, none of the hub is shown: only the status strip, the
 // notice, and after Escape a panel that reopens it (FR-022, decision I4).
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
@@ -22,6 +22,7 @@ import { decideRoute, type RouteDecision } from "../../../shared/shell/route-dec
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
 import { AskPaneProvider, useOptionalAskPane, type AskBff } from "../../ask/AskPaneProvider";
+import { useCommandPaletteShortcut } from "../hooks/useCommandPaletteShortcut";
 import { useCurrentPath } from "../hooks/useCurrentPath";
 import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
 import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
@@ -29,7 +30,6 @@ import type { ShellSession } from "../hooks/useShellSession";
 import { BottomBar } from "./BottomBar";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
-import { MorePanel } from "./MorePanel";
 import { Navigation } from "./Navigation";
 import { PageArea } from "./PageArea";
 import { PageErrorBoundary } from "./PageErrorBoundary";
@@ -97,7 +97,10 @@ export function pageFor(decision: RouteDecision, path: string, home: HomeFacts =
 }
 
 const AskPane = lazy(() => import("../../ask/components/AskPane"));
-// Fetched once the shell is drawn, so it does not add to the first load (F-010's budget).
+// Only a phone opens it, so it is fetched on the first press of More and does not add to the first load (F-010's
+// budget). Whether it is open is held here, so a press before it has arrived is not lost.
+const MorePanel = lazy(async () => ({ default: (await import("./MorePanel")).MorePanel }));
+// The command palette is fetched on the first Ctrl+K or press of the search box, for the same reason.
 const CommandPalette = lazy(async () => ({ default: (await import("./CommandPalette")).CommandPalette }));
 
 export function Shell({ settings, session, onSignOut, status, askBff }: ShellProps) {
@@ -164,6 +167,15 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
+  // Stays true after the first press, so the panel stays in the page for the dialog to close and open.
+  const [moreWanted, setMoreWanted] = useState(false);
+  const openMore = () => {
+    setMoreWanted(true);
+    setMoreOpen(true);
+  };
+  // The palette keeps its own state once it is there; until then the first request is remembered here.
+  const [paletteWanted, setPaletteWanted] = useState(false);
+  useCommandPaletteShortcut(useCallback(() => setPaletteWanted(true), []));
   // F-028: signing out first aborts any question in flight and empties the pane, so nothing arrives later (T-MEM-02).
   const ask = useOptionalAskPane();
   const signOut = () => {
@@ -201,16 +213,20 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
       </PageArea>
       {/* The pane's code is fetched when it is first opened, so it does not add to the first load (F-010's budget). */}
       {ask?.isOpen && <Suspense fallback={null}><AskPane /></Suspense>}
-      <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
-      <MorePanel
-        open={moreOpen}
-        allowedKeys={session.allowedItemKeys}
-        currentPath={path}
-        onClose={() => setMoreOpen(false)}
-        returnFocusTo={moreButton}
-      />
+      <BottomBar onOpenMore={openMore} moreRef={moreButton} />
+      {moreWanted && (
+        <Suspense fallback={null}>
+          <MorePanel
+            open={moreOpen}
+            allowedKeys={session.allowedItemKeys}
+            currentPath={path}
+            onClose={() => setMoreOpen(false)}
+            returnFocusTo={moreButton}
+          />
+        </Suspense>
+      )}
       <Footer shell={settings.shell} buildVersion={settings.buildVersion} onOpenPrivacyNotice={onOpenPrivacyNotice} />
-      <Suspense fallback={null}><CommandPalette allowedKeys={session.allowedItemKeys} /></Suspense>
+      {paletteWanted && <Suspense fallback={null}><CommandPalette allowedKeys={session.allowedItemKeys} openAtStart /></Suspense>}
       {/* F-018: the session tick and the inbox count, for capture users only. */}
       <CaptureShellParts />
     </div>

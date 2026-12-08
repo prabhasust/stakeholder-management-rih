@@ -222,10 +222,10 @@ such as `data-model.md` and `contracts/…` are under `specs/018-capture/`.
 
 **Independent test**: Tab mode at 390×844 with the identity mock; inspect the package output.
 
-- [ ] T063 [US7] Write the failing package, sign-in and phone tests: manifest as `contracts/capture-ports.md` §7, no secret or application permission, hub host only; **no add-in file or office.js address in any build output**; tab signs in the named user with no sign-in page; failure shows the message and no data; wrong audience is 401; bottom bar "Capture", "Log an interaction" first, F-016 draft saved — `tests/unit/capture-packages.test.ts`, `tests/e2e/capture-teams-sign-in.spec.ts`, `tests/e2e/capture-phone.spec.ts` — FR-026, FR-039, FS-CAP-08, NFR-SEC-A07, NFR-UX-06 — test: TS-34, TS-35
-- [ ] T064 [US7] Build nested app sign-in beside F-004's, with the existing MSAL library — `apps/web/src/features/sign-in/nested-app-sign-in.ts`, `apps/web/src/features/sign-in/sign-in-deps.ts` — FR-026 — test: T063
-- [ ] T065 [US7] Build the Teams package and its script; nothing is installed or deployed — `apps/teams-app/manifest.template.json`, `scripts/teams-app/package-teams-app.ts`, `scripts/teams-app/make-icons.ts`, `package.json` — FR-026 — test: T063
-- [ ] T066 [US7] Fill the bottom bar's `capture` place and put the quick log first on phones (CR-F018-05) — `apps/web/src/features/shell/components/BottomBar.tsx`, `MorePanel.tsx`, `apps/web/src/features/capture/capture-registrations.tsx` — FR-026, NFR-UX-06 — test: T063
+- [x] T063 [US7] Write the failing package, sign-in and phone tests: manifest as `contracts/capture-ports.md` §7, no secret or application permission, hub host only; **no add-in file or office.js address in any build output**; tab signs in the named user with no sign-in page; failure shows the message and no data; wrong audience is 401; bottom bar "Capture", "Log an interaction" first, F-016 draft saved — `tests/unit/capture-packages.test.ts`, `tests/e2e/capture-teams-sign-in.spec.ts`, `tests/e2e/capture-phone.spec.ts` — FR-026, FR-039, FS-CAP-08, NFR-SEC-A07, NFR-UX-06 — test: TS-34, TS-35
+- [x] T064 [US7] Build nested app sign-in beside F-004's, with the existing MSAL library — `apps/web/src/features/sign-in/nested-app-sign-in.ts`, `apps/web/src/features/sign-in/sign-in-deps.ts` — FR-026 — test: T063
+- [x] T065 [US7] Build the Teams package and its script; nothing is installed or deployed — `apps/teams-app/manifest.template.json`, `scripts/teams-app/package-teams-app.ts`, `scripts/teams-app/make-icons.ts`, `package.json` — FR-026 — test: T063
+- [x] T066 [US7] Fill the bottom bar's `capture` place and put the quick log first on phones (CR-F018-05) — `apps/web/src/features/shell/components/BottomBar.tsx`, `MorePanel.tsx`, `apps/web/src/features/capture/capture-registrations.tsx` — FR-026, NFR-UX-06 — test: T063
 
 **Checkpoint**: The phone view captures and logs; the package is built.
 

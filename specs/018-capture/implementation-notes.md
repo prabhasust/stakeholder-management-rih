@@ -489,3 +489,21 @@ Decisions taken by default (T060 to T062), **ASSUMPTION** each:
 - Text of spaces only is refused.
 - "Add notes" is offered to every capture user of the web; the backend says "Your role cannot add notes.". The browser cases for the refusal and the masked note change the reply, because the roles without the profile have no capture screens.
 - Shared edit: none beyond capture's own files.
+
+Progress, T063 to T066, 9 Dec (**Observed**):
+
+- T063: `capture-packages.test.ts` failed (no packaging script); `capture-teams-sign-in.spec.ts` 3 failed; `capture-phone.spec.ts` 2 failed (no "Capture", nothing in More). "First action on Home" already passed: F-051's primary button.
+- T064 to T066: both browser specs 7 passed; the package test passed; `npm run package:teams-app` wrote `dist/teams-app/`.
+
+Decisions taken by default (T063 to T066), **ASSUMPTION** each:
+
+- The environment profile has no hub web address (a new field is a schema change). The package script reads `SRIH_HUB_ADDRESS`, and without it names the placeholder `https://hub.hub-sim.example`. The Teams app id is the hub's web client id. Manifest version 1.17 and the icons' letter "S" are for the sandbox check ([Confirm]).
+- When Teams cannot sign the user in, "Sign in" asks Teams again with its own prompt (a redirect cannot run inside the tab). A tab that offers no single sign-on uses F-004's sign-in.
+- The add-in is not built (DEC-F018-13 open): the test holds that no add-in file or office.js address is in the web build or the Teams package.
+
+Edits to other features' files (T063 to T066), for review:
+
+- MSAL's nested sign-in code is in the same module as the standard one, so it joins the first load although only Teams uses it (about 3.2 KB over F-010's budget). Nothing was changed in the budget. Instead, parts that are only needed on demand now load on demand: the hover preview card (new `PreviewPopover.tsx`, moved out of `PreviewLink.tsx`, behaviour unchanged), the card's data mapping (`register/preview-data.ts`), the command palette (first Ctrl+K; `openAtStart`), the phone's More panel, and the Teams sign-in itself. `vite.config.ts` drops the modulepreload polyfill. `PreviewCard.test.tsx` imports the popover so it arrives under fake timers.
+- `shared/records/useMayCreate.tsx` answers no, not an error, with no records session (the More panel uses it).
+- `sign-in` has a new situation `teams_failed`; F-051's design screen list gained it.
+- `tests/e2e/shell-faults.spec.ts`: the "no call within a minute" test now waits for capture's own start-up calls before it listens (it failed on every run since the session tick was added).

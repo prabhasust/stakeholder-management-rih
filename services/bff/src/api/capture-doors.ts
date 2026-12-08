@@ -1,9 +1,9 @@
 // The capture routes and the doors that read (contracts/capture-bff.openapi.yaml; FR-040). The server asks
-// `captureRouteOf` which door a request is, and `serveCaptureDoor` runs it. The work behind each door is built by its
-// own task; until then the door answers 501.
+// `captureRouteOf` which door a request is, and `serveCaptureDoor` runs it.
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import { currentDecision } from "../capture/calendar-matching";
 import { asOneCaptureRead } from "../capture/capture-logging";
+import { endsBeforeItStarts, isTooLong, periodAsked, rateOf } from "../capture/capture-rate";
 import { sessionTickMinutes } from "../capture/capture-settings";
 import { countNewItems, readInboxPage } from "../capture/inbox-list";
 import { attachmentStatusOf, documentsOf } from "../capture/interaction-attachments";
@@ -13,14 +13,14 @@ import { isRemoved } from "../interactions/interaction-view";
 import { createRegisterReader, type RegisterReader } from "../register/register-reads";
 import { TimelineReadFailure } from "../timeline/entry-kinds";
 import {
-  asCaptureUser, NOT_BUILT, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices, type CaptureOperation,
+  asCaptureUser, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices, type CaptureOperation,
   type CaptureRoute,
 } from "./capture-door-call";
 import {
   addNotesToCaptureInboxDoor, confirmCaptureItemDoor, dismissCaptureItemDoor, retryWaitingAttachmentsDoor,
   matchingContextOf, replyOfDecision, runCalendarMatchingDoor, saveContextOf, saveToCaptureInboxDoor, setCalendarMatchingDoor,
 } from "./capture-write-doors";
-import { ITEM_CLOSED } from "./capture-refusals";
+import { ITEM_CLOSED, RANGE_TOO_LONG } from "./capture-refusals";
 import { issueCursor, readCursor } from "./record-cursor";
 import type { RegisterDoorOutcome } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
@@ -89,12 +89,20 @@ const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.i
 
 const idProblem = (call: CaptureDoorCall) => (UUID.test(call.route.id ?? "") ? undefined : refused("id"));
 
-const getMyCaptureRateDoor: CaptureDoor = async (_services, call) =>
-  queryProblem(call.query, { from: isDate, to: isDate }) ?? NOT_BUILT;
-
 /** The reply to a failed read; a settings store that failed is the cause even when the read says otherwise. */
 const problemOfRead = (reader: RegisterReader, failure: ConnectorFailureResult): RegisterDoorOutcome =>
   ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, "one") });
+
+/** The user's own figures. The query takes the two days and nothing else, so no one else can be asked about. */
+const getMyCaptureRateDoor: CaptureDoor = async (services, call, reader) => {
+  const badQuery = queryProblem(call.query, { from: isDate, to: isDate });
+  if (badQuery) return badQuery;
+  const period = periodAsked(call.query.get("from"), call.query.get("to"), services.now?.() ?? new Date());
+  if (endsBeforeItStarts(period)) return refused("from");
+  if (isTooLong(period)) return RANGE_TOO_LONG;
+  const rate = await rateOf(reader, period);
+  return rate.status === "failure" ? problemOfRead(reader, rate) : { kind: "ok", body: rate.value };
+};
 
 /** One page of the inbox. The cursor handed out is bound to this user and page size, so no one else can follow it. */
 const listCaptureItemsDoor: CaptureDoor = async (services, call, reader) => {

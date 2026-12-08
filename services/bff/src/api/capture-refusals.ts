@@ -7,6 +7,7 @@ const refusal = (kind: ProblemKind, field: string, detail: string): RegisterDoor
   ({ kind: "problem", problem: { kind, field, detail } });
 
 export const ITEM_CLOSED = refusal("conflict", "item_closed", "This item is no longer waiting. Open your capture inbox again.");
+export const RANGE_TOO_LONG = refusal("bad_request", "range_too_long", "Choose a period of at most one year.");
 export const NOTES_NOT_ALLOWED = refusal("not_allowed", "notes_not_allowed", "Your role cannot add notes.");
 export const NOTE_MASKED =refusal("not_allowed", "note_masked", "Your role cannot see these notes, so this item can only be dismissed.");
 export const SOURCE_GONE = refusal(
