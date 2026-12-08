@@ -34,8 +34,9 @@ describe("T-OPS-01 what the connector can do", () => {
     const connector = createSaasProductConnector(simulatedSaasSettings(), secrets);
 
     expect(connector.capabilities()).toEqual(["sendRecord", "readChangedRecords", "health", "capabilities"]);
-    const operations = Object.keys(connector).filter((name) => name !== "gate");
-    expect(operations.filter((name) => !connector.capabilities().includes(name))).toEqual([]);
+    // Every member by name, so any new one fails here. `gate` and `circuitState` are checks the hub reads, and
+    // neither reaches the product.
+    expect(Object.keys(connector).sort()).toEqual(["capabilities", "circuitState", "gate", "health", "readChangedRecords", "sendRecord"]);
   });
 });
 

@@ -21,8 +21,8 @@ function fixture() {
       title: "Invented title",
       date: "2026-12-01",
       linkedStakeholderRef: "GOV-001",
-      customFields: [{ name: "colour", value: "green" }, { name: "secret", value: "hidden" }],
-      fieldClasses: { colour: "general", secret: "opinion" },
+      customFields: [{ name: "colour", value: "green" }, { name: "view", value: "hidden" }],
+      fieldClasses: { colour: "general", view: "opinion" },
       source: { itemRef: "COM-001", scope: "network", sensitivity: "general", dataClass: "general" },
     } as OutboundRecord | "not_found",
   };
@@ -47,7 +47,7 @@ function fixture() {
       return structuredClone(state.record);
     },
   };
-  return { state, deps: { gate, sources, requests, sender }, requests };
+  return { state, deps: { gate, sources, requests, sender, retryLimit: 2 }, requests };
 }
 
 async function pendingRequest(test: ReturnType<typeof fixture>): Promise<SendRequest> {

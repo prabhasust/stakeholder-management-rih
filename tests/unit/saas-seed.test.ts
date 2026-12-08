@@ -1,5 +1,5 @@
-// F-041 T006, T-SEED-03, 05, 07, 08 and 09 (FR-021, FR-022, FR-024; SYN-SEED-01, SYN-SEED-03, SYN-SEED-05, SYN-EXT-01
-// to SYN-EXT-04, SYN-CHK-15, SYN-CHK-17, SYN-CHK-18, SYN-CHK-19, SYN-SAF-09, SIM-DAT-01, SIM-DAT-03, SIM-DAT-10,
+// F-041 T006, T-SEED-03, 05, 07, 08 and 09 (FR-021, FR-022, FR-024; SYN-SEED-01, SYN-SEED-03, SYN-SEED-05, SYN-EXT-01,
+// SYN-EXT-02, SYN-EXT-03, SYN-EXT-04, SYN-CHK-15, SYN-CHK-17, SYN-CHK-18, SYN-CHK-19, SYN-SAF-09, SIM-DAT-01, SIM-DAT-03, SIM-DAT-10,
 // SIM-PRN-01, SIM-PRN-07, SIM-PRN-08, NFR-SEC-D07): what the SaaS seed holds.
 // Out of scope here: SYN-SEED-06 (the assistant mock only) and SYN-EXT-05 (applies when a product is named).
 import { readFileSync } from "node:fs";

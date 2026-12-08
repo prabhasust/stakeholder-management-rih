@@ -5,7 +5,8 @@ import type { SecretStore } from "../shared/secret-store";
 import type { SaasSettings } from "./settings";
 import { replyNotContract, saasFailure } from "./vendor-errors";
 
-const SERVICE_KEY_SECRET = "saas-service-key";
+/** The name the key is stored under; never the key itself. */
+const SERVICE_KEY_NAME = "saas-service-key";
 /** A full page of the largest records is far below this; a longer reply is cut off, so none can fill the memory. */
 const MAX_REPLY_BYTES = 256 * 1024;
 
@@ -45,7 +46,7 @@ export function sendSaasRequest(settings: SaasSettings, secrets: SecretStore, re
   const headers: Record<string, string | number> = {
     accept: "application/json",
     // Read for each call, so a rotated key is used at once and the connector never keeps it.
-    "x-api-key": secrets.getSecret(SERVICE_KEY_SECRET),
+    "x-api-key": secrets.getSecret(SERVICE_KEY_NAME),
     "x-request-id": request.requestIdentifier,
     ...(request.idempotencyKey ? { "idempotency-key": request.idempotencyKey } : {}),
     ...(body ? { "content-type": "application/json", "content-length": body.length } : {}),

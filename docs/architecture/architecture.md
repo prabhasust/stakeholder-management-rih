@@ -3678,9 +3678,9 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 | `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
 
-## 15. F-041 SaaS product connector (Proposal, plan stage)
+## 15. F-041 SaaS product connector (built in simulated mode; awaiting G5)
 
-**Source:** F-041 spec (G2 approved 2026-12-05, `f7b43612dfbd`; G2 conditions applied, `4a54f5d4722f`) and plan (`specs/041-saas-product-connector/plan.md`), ADR-F041-01 to ADR-F041-04, CR-F041-01 to CR-F041-04. **Status:** Proposal for G3 (revised after plan feedback 1). Labels as in the plan.
+**Source:** F-041 spec (G2 approved 2026-12-05, `f7b43612dfbd`; G2 conditions applied, `4a54f5d4722f`) and plan (`specs/041-saas-product-connector/plan.md`), ADR-F041-01 to ADR-F041-04, CR-F041-01 to CR-F041-04. **Status:** G3 approved; checked against the code at F-041 T047. Labels as in the plan.
 
 ### 15.1 Context (delta)
 
@@ -3707,7 +3707,7 @@ No direct call from the web app (NFR-INT-06, FR-018). With SYS-017's approved li
 
 ### 15.2 Containers of the started system (delta)
 
-`scripts/local-system/system-definition.ts`: `... outlook-calendar -> saas-product-mock -> {together: [...], mock-SYS-* without SYS-009 and SYS-017} -> backend -> background ...`. The started system creates one in-memory `saas-domain` store of each kind and passes it to both the backend and the background service. The webhook door's address goes in `mocks/simulation-settings/sim-local.json`.
+`scripts/local-system/system-definition.ts`: `... outlook-calendar -> saas-product-mock -> {together: [...], mock-SYS-* without SYS-009 and SYS-017} -> backend -> background ...`. The started system creates one in-memory `saas-domain` store of each kind and passes it to both the backend and the background service. The probe takes the webhook door's address from its plan file (`--webhook-door`); the address in `mocks/simulation-settings/sim-local.json` stays empty, because F-043's guard accepts plain-HTTP loopback addresses only.
 
 ### 15.3 Trust boundaries and data flows
 
@@ -3783,7 +3783,7 @@ More than 20 product pages -> bad_data too_many_pages -> 502; unreadable cursor 
 
 ```text
 Mock (control deliver signed) -> BFF: POST /webhooks/saas, SRIH-Signature t,v1
-BFF -> BFF: rate limit, content type, size, parse, |now - t| <= 300 s, HMAC (constant time), contract
+BFF -> BFF: rate limit, content type, size, signature header, |now - t| <= 300 s, HMAC (constant time), body contract
 BFF -> saas-domain inbox: putOnce(eventId) -> stored
 BFF --> Mock: 202 {status: accepted}
 F-012 runner -> saas-webhook-readback: item saas-webhook-readback:<eventId>
@@ -3813,6 +3813,7 @@ BFF --> Sender: problem urn:srih:problem:throttled | unsupported_media_type | pa
 Failure paths:
 Security event path down -> F-008 outbox holds the event (unchanged F-008 behaviour); the reply is unchanged
 Many 429s from one address -> first sent at once, the rest counted into one event at the window's end or at stop
+Webhook secret unreadable while running -> 503, logged as webhook_secret_unavailable; nothing accepted
 ```
 
 **S6 — repeat and out of order**
@@ -3834,7 +3835,7 @@ CON-23, the BFF routes, `saas-domain` and the jobs run where the BFF and backgro
 
 ### 15.6 Rollback (F-041)
 
-Revert the F-041 merge; the generic `mock-SYS-017` part returns; pack 2.10.0 and its seeds return in the same revert; the additive F-012 members and `job-events.schema.json` 1.1.0 go with it; in-memory stores vanish on stop. No data migration.
+Revert the F-041 merge; the generic `mock-SYS-017` part returns; the earlier pack version and its seeds return in the same revert; the additive F-012 members and `job-events.schema.json` 1.1.0 go with it; in-memory stores vanish on stop. No data migration.
 
 ### 15.7 Sources
 

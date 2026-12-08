@@ -2,7 +2,7 @@
 // The order matters: who is asking, then the input, then any reply kept for the Idempotency-Key, then the work. The
 // kept replies neither compare bodies nor make a repeat wait, so this route does both.
 import { requestSend } from "../../../../packages/saas-domain/send-requests";
-import type { SendRefusalDetail } from "../../../../packages/saas-domain/types";
+import type { RequestRefusalDetail } from "../../../../packages/saas-domain/types";
 import { hasOnlyProperties } from "../api/access-request-validation";
 import { createIdempotentReplies } from "../api/idempotent-replies";
 import type { ProblemKind } from "../api/problem";
@@ -15,7 +15,7 @@ const REPLY_ROUTE = "POST /api/v1/saas/send-requests";
 export type SendRouteOutcome =
   | { kind: "accepted"; body: { sendRequestId: string; state: "pending" } }
   /** `logReason` goes to the log only: the caller is not told why nothing was sent. */
-  | { kind: "problem"; problem: ProblemKind; field?: string; logReason?: SendRefusalDetail };
+  | { kind: "problem"; problem: ProblemKind; field?: string; logReason?: RequestRefusalDetail };
 
 interface KeptSend {
   sourceItemRef: string;

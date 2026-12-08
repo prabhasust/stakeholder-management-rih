@@ -59,7 +59,7 @@ describe("T-ID-02 only the service key is accepted", () => {
     harness = await startSaasMock();
     const refusedCredentials: Array<Record<string, string>> = [
       {},
-      { "x-api-key": "wrong" },
+      { "x-api-key": "test-only-wrong-key" },
       { authorization: "Bearer test-only-user-token" },
       { authorization: "Bearer test-only-user-token", "x-api-key": TEST_SERVICE_KEY },
       { authorization: `Bearer ${issueMockCredential("MOCK-TEST-PERSONA", harness.runId).credential}` },

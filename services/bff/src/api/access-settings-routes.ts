@@ -260,7 +260,7 @@ async function saveRow(
 
 /** Sends a route's JSON reply. Settings and totals change with every saved change, so nothing may keep them. */
 // F-014: `status` 201 is the register's create doors' reply (contracts/register-bff.openapi.yaml); every other route 200.
-export function sendJson(response: ServerResponse, body: unknown, requestId: string, status: 200 | 201 = 200): void {
+export function sendJson(response: ServerResponse, body: unknown, requestId: string, status: 200 | 201 | 202 = 200): void {
   response.statusCode = status;
   response.setHeader("content-type", "application/json");
   response.setHeader("x-request-id", requestId);

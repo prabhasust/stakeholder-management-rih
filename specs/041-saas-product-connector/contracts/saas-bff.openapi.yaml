@@ -123,7 +123,8 @@ components:
       name: X-Request-Id
       in: header
       required: false
-      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+      description: A UUID version 4, as every backend route requires; another value is 400 and is not echoed.
+      schema: { type: string, format: uuid }
   responses:
     Problem:
       description: >-

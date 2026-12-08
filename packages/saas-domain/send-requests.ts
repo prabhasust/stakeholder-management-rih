@@ -2,10 +2,11 @@
 // request ever creates a send. Between asking and delivering, anything may have changed, so everything is checked
 // again and nothing is sent in part.
 import { randomUUID } from "node:crypto";
+import { NOTHING_TO_REPORT, outcomeOfFailure, type SaasItemOutcome } from "./item-outcomes";
 import type { OutboundGate, SaasSender, SaasSendRequestStore, SendableRecord, SourceRecordReader } from "./ports";
 import {
   CLASS_RAISE_ORDER,
-  type DataClass, type FilteredFields, type OutboundRecord, type SendRefusalDetail, type SendRequest, type SendSource,
+  type DataClass, type FilteredFields, type OutboundRecord, type RequestRefusalDetail, type SendRefusalDetail,type SendRequest, type SendSource,
 } from "./types";
 
 export interface RequestSendDeps {
@@ -16,19 +17,17 @@ export interface RequestSendDeps {
 
 export interface DeliverDeps extends RequestSendDeps {
   sender: SaasSender;
+  /** How many later runs a failing send gets before it is held aside (CON23_RETRY_LIMIT). */
+  retryLimit: number;
 }
 
 export type RequestSendAnswer =
   | "not_found"
-  | { state: "refused"; sendRequestId: string; refusalDetail: SendRefusalDetail }
+  | { state: "refused"; sendRequestId: string; refusalDetail: RequestRefusalDetail }
   | { state: "pending"; sendRequestId: string };
 
-/** F-012's `ItemOutcome`, declared here so this module imports no service. */
-export type SaasItemOutcome =
-  | { status: "done"; result: unknown; retries: number; omittedFieldNames: string[]; refusedRecipientCount: number }
-  | { status: "waiting"; retries: number; omittedFieldNames: string[]; refusedRecipientCount: number };
-
-const NOTHING_TO_REPORT = { omittedFieldNames: [], refusedRecipientCount: 0 };
+/** The connector's own refusals to send: as final as the hub's, and nothing for a person to send back. */
+const CONNECTOR_REFUSALS: readonly string[] = ["no_class_approved", "location_not_approved", "no_field_passes"];
 
 const sendSourceOf = (record: OutboundRecord): SendSource => ({
   ...record.source,
@@ -51,7 +50,7 @@ export async function requestSend(
     source: { itemRef: input.sourceItemRef },
     state: "pending",
   };
-  const refuse = async (refusalDetail: SendRefusalDetail): Promise<RequestSendAnswer> => {
+  const refuse = async (refusalDetail: RequestRefusalDetail): Promise<RequestSendAnswer> => {
     await deps.requests.put({ ...request, state: "refused", refusalDetail });
     return { state: "refused", sendRequestId: request.sendRequestId, refusalDetail };
   };
@@ -107,21 +106,39 @@ async function recheck(deps: DeliverDeps, request: SendRequest): Promise<SendRef
   return { ...request.filteredFields, fieldClasses: current.fieldClasses, source: current.source };
 }
 
-export async function deliverPendingSend(deps: DeliverDeps, request: SendRequest, attempts: number): Promise<SaasItemOutcome> {
-  // The retry limit that uses the attempt count is applied with the held-aside rules (data-model §4.3).
-  void attempts;
+/** `notSent` tells the job that nothing will ever be sent for this request, so support must hear of it. */
+export type DeliveryOutcome = SaasItemOutcome & { notSent?: true };
+
+export async function deliverPendingSend(deps: DeliverDeps, request: SendRequest, attempts: number): Promise<DeliveryOutcome> {
+  const giveUp = async (refusalDetail: SendRefusalDetail): Promise<DeliveryOutcome> => {
+    await deps.requests.put({ ...request, state: "not_sent", refusalDetail });
+    return { status: "done", result: { state: "not_sent", refusalDetail }, retries: 0, ...NOTHING_TO_REPORT, notSent: true };
+  };
+
   const checked = await recheck(deps, request);
-  if (typeof checked === "string") {
-    await deps.requests.put({ ...request, state: "not_sent", refusalDetail: checked });
-    return { status: "done", result: { state: "not_sent", refusalDetail: checked }, retries: 0, ...NOTHING_TO_REPORT };
-  }
+  if (typeof checked === "string") return giveUp(checked);
+
   // The user's request identifier, not the run's, so the product's log traces the send to that request.
   const context = { requestContext: { requestIdentifier: request.requestIdentifier }, actingAs: "service" as const };
   const sent = await deps.sender.sendRecord(context, { sendRequestId: request.sendRequestId, record: checked });
-  if (sent.status === "failure") return { status: "waiting", retries: sent.retryCount, ...NOTHING_TO_REPORT };
+  if (sent.status === "failure") {
+    const { ruleId } = sent.error;
+    if (ruleId !== undefined && CONNECTOR_REFUSALS.includes(ruleId)) return giveUp(ruleId as SendRefusalDetail);
+    const outcome = outcomeOfFailure(sent, attempts, deps.retryLimit);
+    if (outcome.status === "failed") await deps.requests.put({ ...request, state: "held_aside" });
+    return outcome;
+  }
 
   await deps.requests.put({ ...request, state: "delivered", productId: sent.value.productId });
   return {
     status: "done", result: { state: "delivered", productId: sent.value.productId }, retries: sent.retryCount, ...NOTHING_TO_REPORT,
   };
+}
+
+/** Moves a held-aside request after a hub administrator's send-back or discard. */
+export async function moveHeldRequest(
+  requests: SaasSendRequestStore, sendRequestId: string, state: "pending" | "discarded",
+): Promise<void> {
+  const request = await requests.get(sendRequestId);
+  if (request?.state === "held_aside") await requests.put({ ...request, state });
 }

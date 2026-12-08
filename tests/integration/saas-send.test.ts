@@ -26,12 +26,17 @@ beforeEach(() => {
 });
 
 describe("T-SEND-03 the hub never sends on its own", () => {
-  it("runs the send job twice with nothing asked for and offers the product nothing", async () => {
-    const first = await system.saas.runJob("saas-send");
-    const second = await system.saas.runJob("saas-send");
+  it("runs both jobs, a delivery included, with nothing asked for and offers the product nothing", async () => {
+    await system.saas.mock.deliver(system.saas.runId, { variant: "signed", eventId: "SAAS-EVT-003" });
 
-    expect([first, second].map((run) => [run.jobId, run.outcome, run.itemsHandled])).toEqual([
-      ["saas-send", "succeeded", 0], ["saas-send", "succeeded", 0],
+    const runs = [
+      await system.saas.runJob("saas-send"),
+      await system.saas.runJob("saas-webhook-readback"),
+      await system.saas.runJob("saas-send"),
+    ];
+
+    expect(runs.map((run) => [run.jobId, run.outcome, run.itemsHandled])).toEqual([
+      ["saas-send", "succeeded", 0], ["saas-webhook-readback", "succeeded", 1], ["saas-send", "succeeded", 0],
     ]);
     expect(offersAtMock(system)).toEqual([]);
   }, 60_000);
@@ -40,7 +45,7 @@ describe("T-SEND-03 the hub never sends on its own", () => {
 describe("T-SEND-01 with the catalogue's empty list", () => {
   it("answers 422 not_sent, records who asked and calls the product for nothing", async () => {
     approved = [];
-    const requestId = `send-${randomUUID()}`;
+    const requestId = randomUUID();
 
     const reply = await saasCalls(system).send(token, "COM-001", { requestId });
 
@@ -62,7 +67,7 @@ describe("T-SEND-01 with the catalogue's empty list", () => {
 
 describe("T-SEND-02 a send traces to the user's request", () => {
   it("holds it pending, then delivers it under the request's identifier and the send request id", async () => {
-    const requestId = `send-${randomUUID()}`;
+    const requestId = randomUUID();
 
     const reply = await saasCalls(system).send(token, "COM-002", { requestId });
 

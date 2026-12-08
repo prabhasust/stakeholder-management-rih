@@ -45,6 +45,55 @@ export function simulatedSaasSettings(overrides: Partial<SaasSettings> = {}): Sa
   };
 }
 
+/** The numeric settings and the variable each is set by (data-model §7). */
+const LIMIT_VARIABLES = {
+  attemptTimeoutMilliseconds: "CON23_ATTEMPT_TIMEOUT_MILLISECONDS",
+  totalBudgetMilliseconds: "CON23_TOTAL_BUDGET_MILLISECONDS",
+  retryLimit: "CON23_RETRY_LIMIT",
+  backOffMilliseconds: "CON23_BACK_OFF_MILLISECONDS",
+  breakerFailures: "CON23_BREAKER_FAILURES",
+  breakerOpenMilliseconds: "CON23_BREAKER_OPEN_MILLISECONDS",
+  requestsPerSecond: "CON23_RATE_LIMIT",
+  pageSize: "CON23_PAGE_SIZE",
+} as const;
+
+type LimitName = keyof typeof LIMIT_VARIABLES;
+const LIMIT_NAMES = Object.keys(LIMIT_VARIABLES) as LimitName[];
+
+function modeOf(text: string | undefined): ConnectorMode {
+  if (text === "simulated" || text === "sandbox" || text === "live") return text;
+  throw new Error(`CON23_MODE must be simulated, sandbox or live; it was "${text ?? ""}".`);
+}
+
+/**
+ * The settings from the `CON23_*` variables. Only simulated mode has default values: elsewhere a value not set stays
+ * missing, which disables the connector, and the processing location is the catalogue's recorded residency.
+ */
+export function saasSettingsFromVariables(
+  variables: Record<string, string | undefined>,
+  environment: ConnectorEnvironment,
+): SaasSettings {
+  const mode = modeOf(variables.CON23_MODE);
+  const simulated = mode === "simulated";
+  const defaults = simulatedSaasSettings();
+  const limits = Object.fromEntries(LIMIT_NAMES.map((name) => {
+    const text = variables[LIMIT_VARIABLES[name]];
+    return [name, text ? Number(text) : simulated ? defaults[name] : Number.NaN];
+  })) as Record<LimitName, number>;
+  return {
+    mode,
+    environment,
+    baseUrl: variables.CON23_BASE_URL || (simulated ? defaults.baseUrl : undefined),
+    processingLocation: simulated ? variables.CON23_PROCESSING_LOCATION || defaults.processingLocation : catalogueResidency(),
+    ...limits,
+  };
+}
+
+/** An address, and every limit a whole number that is not negative. */
+export function hasRequiredSettings(settings: SaasSettings): boolean {
+  return Boolean(settings.baseUrl) && LIMIT_NAMES.every((name) => Number.isInteger(settings[name]) && settings[name] >= 0);
+}
+
 interface CatalogueSystem {
   id: string;
   data_classes?: string[];

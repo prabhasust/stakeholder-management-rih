@@ -120,7 +120,7 @@ describe("T-MCK-06 every call is in the received-fields record", () => {
     harness = await startSaasMock();
     const plantTitle = harness.mock.protectedTitles(harness.runId)[0]!;
     await harness.offer({ subject: "Invented subject", customFields: [{ name: "colour", value: "teal" }] });
-    await harness.call("/saas/records", { method: "POST", headers: { "x-api-key": "wrong", "content-type": "application/json" }, body: { subject: "Refused one" } });
+    await harness.call("/saas/records", { method: "POST", headers: { "x-api-key": "test-only-wrong-key", "content-type": "application/json" }, body: { subject: "Refused one" } });
     const forbidden = await harness.offer({ subject: plantTitle });
 
     const calls = harness.mock.receivedCalls(harness.runId);

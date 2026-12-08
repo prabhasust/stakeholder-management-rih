@@ -46,9 +46,11 @@ export interface FilteredFields {
 
 export type SendRequestState = "refused" | "pending" | "delivered" | "not_sent" | "held_aside" | "discarded";
 
+/** Why a send is refused when it is asked for. */
+export type RequestRefusalDetail = "no_class_approved" | "location_not_approved" | "no_field_passes";
+
 /** `source_missing` and `source_changed` arise only at delivery. */
-export type SendRefusalDetail =
-  | "no_class_approved" | "location_not_approved" | "no_field_passes" | "source_missing" | "source_changed";
+export type SendRefusalDetail = RequestRefusalDetail | "source_missing" | "source_changed";
 
 /** The classification at request time, compared again at delivery. Only `itemRef` when refused before the read. */
 export interface SendSource {

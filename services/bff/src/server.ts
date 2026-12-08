@@ -60,8 +60,10 @@ import {
 } from "./assistant/ai-controls-routes";
 import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
 import { readSaasChanges } from "./saas/changes-route";
+import { readSaasHealth } from "./saas/health-route";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
 import type { SaasBackendServices } from "./saas/settings";
+import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
 
 const MAX_AUTHORIZATION_CHARACTERS = 8192;
 
@@ -204,13 +206,15 @@ const AI_FIELD_MODE_PATH = /^\/api\/v1\/ai\/field-modes\/([^/]+)\/([^/]+)$/;
 type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write" | "assistant-ask" | "suggested-questions"
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
-  | "saas-send" | "saas-changes";
+  | "saas-send" | "saas-changes" | "saas-health";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
 const SAAS_CHANGES_PATH = "/api/v1/saas/changes";
+const SAAS_HEALTH_PATH = "/api/v1/saas/health";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  if (method === "GET" && path === SAAS_HEALTH_PATH) return "saas-health";
   if (method === "POST" && path === SAAS_SEND_PATH) return "saas-send";
   if (method === "GET" && path === SAAS_CHANGES_PATH) return "saas-changes";
   if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
@@ -316,6 +320,13 @@ export function createBackendServer(options: BackendOptions): Server {
   const whoCanSee = whoCanSeeResolverOf(profile);
   const cursorKey = options.cursorKey ?? (profile.mode === "simulated" ? createCursorKey() : undefined);
   const accessDiagnostics = createAccessDiagnostics();
+  // F-041's webhook entry point. Every refusal must reach the security tools, so it does not start without an outbox.
+  if (options.saas && !options.securityEvents) throw new Error("The SaaS webhook entry point needs the security event outbox.");
+  const saasWebhook = options.saas
+    ? createWebhookEntryPoint(options.saas.webhook, {
+      authLog, mode: profile.mode, securityEvents: options.securityEvents!, clock: options.membership.clock,
+    })
+    : undefined;
 
   /** Ends the request with a problem reply and writes the one log line for it. */
   function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string, retryAfterSeconds?: number, field?: string): void {
@@ -398,10 +409,15 @@ export function createBackendServer(options: BackendOptions): Server {
     if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
     if (!access) return sendProblem(response, "unavailable", requestId);
 
-    if (apiRoute === "saas-send" || apiRoute === "saas-changes") {
+    if (apiRoute === "saas-send" || apiRoute === "saas-changes" || apiRoute === "saas-health") {
       if (!options.saas) return sendProblem(response, "unavailable", requestId);
       const check = { access, settingsReader };
       const caller = { claims: outcome.claims, requestId };
+      if (apiRoute === "saas-health") {
+        const health = await readSaasHealth(check, options.saas, caller);
+        if (health.kind === "reply") return sendJson(response, health.body, requestId);
+        return sendProblem(response, health.problem, requestId);
+      }
       if (apiRoute === "saas-changes") {
         const read = await readSaasChanges(check, options.saas, caller, url.searchParams);
         if (read.kind === "reply") return sendJson(response, read.body, requestId);
@@ -556,7 +572,12 @@ export function createBackendServer(options: BackendOptions): Server {
 
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "https://localhost");
-    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return handleApi(request, response, url);
+    // Before /api and any user token: the SaaS product has neither, only its signature.
+    if (request.method === "POST" && url.pathname === SAAS_WEBHOOK_PATH) {
+      if (!saasWebhook) return sendProblem(response, "unavailable", resolveRequestId(undefined).requestId);
+      return saasWebhook.handle(request, response);
+    }
+    if (url.pathname === "/api"|| url.pathname.startsWith("/api/")) return handleApi(request, response, url);
     if (url.pathname.startsWith(`${ELEVATION_BASE}/`)) return handleElevation(request, response, url);
     if (request.method === "GET" && url.pathname === "/health/live") return sendLiveness(response);
     if (request.method === "GET" && url.pathname === "/health/ready") return sendReadiness(response, verifier);
@@ -564,11 +585,14 @@ export function createBackendServer(options: BackendOptions): Server {
     response.end();
   }
 
-  return createServer({ cert: options.tls.cert, key: options.tls.key, minVersion: "TLSv1.2" }, (request, response) => {
+  const server = createServer({ cert: options.tls.cert, key: options.tls.key, minVersion: "TLSv1.2" }, (request, response) => {
     route(request, response).catch(() => {
       // An unexpected failure must not leak detail and must not leave the caller with access.
       if (!response.headersSent) response.statusCode = 500;
       response.end();
     });
   });
+  // Throttled calls still being counted are reported before the process goes away.
+  if (saasWebhook) server.once("close", () => void saasWebhook.flush());
+  return server;
 }

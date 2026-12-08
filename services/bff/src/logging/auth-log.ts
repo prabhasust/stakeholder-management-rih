@@ -7,7 +7,10 @@ export type AuthEventType = "sign_in.succeeded" | "request.refused";
 /** Refusals that are not about the token have their own reasons. */
 export type LogReason = RefusalReason | "bad_request" | "throttled" | "identity_unavailable"
   // F-041: why a send sent nothing. The caller is only told that it was not sent.
-  | "no_class_approved" | "location_not_approved" | "no_field_passes";
+  | "no_class_approved" | "location_not_approved" | "no_field_passes"
+  // F-041: why the webhook entry point refused a delivery (its other reasons are above).
+  | "signature_missing" | "signature_malformed" | "signature_mismatch" | "sending_time_outside_window"
+  | "unsupported_media_type" | "body_too_large" | "inbox_unavailable" | "webhook_secret_unavailable";
 
 export interface AuthLogEntry {
   eventType: AuthEventType;

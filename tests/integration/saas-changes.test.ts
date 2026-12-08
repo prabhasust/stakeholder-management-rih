@@ -109,7 +109,7 @@ describe("when the product does not answer well", () => {
 describe("T-RID-01 one request identifier all the way", () => {
   it("is in the backend log, the connector's diagnostic and the product's request log", async () => {
     const written = vi.spyOn(process.stdout, "write");
-    const requestId = "rid-f041-changes-1";
+    const requestId = "0f041000-0000-4000-8000-000000000001";
 
     await saasCalls(system).changes(token, "changedSince=2026-01-01T00:00:00Z", { "x-request-id": requestId });
 

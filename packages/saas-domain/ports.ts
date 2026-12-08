@@ -2,6 +2,7 @@
 // the outbound gate and the sender are implemented by CON-23. The domain imports no connector.
 import type { RequestContext } from "../../connectors/shared/request-context";
 import type { ConnectorResult } from "../../connectors/shared/result";
+import type { ConnectorMode } from "../../connectors/shared/types";
 import type {
   AcceptedDelivery, DataClass, FilteredFields, OutboundRecord, SaasRecord, SendRequest, WebhookOutcome,
 } from "./types";
@@ -59,6 +60,19 @@ export interface SaasSendReceipt {
   productId: string;
   /** True when the product had already seen this idempotency key. */
   repeated: boolean;
+}
+
+export interface SaasHealth {
+  /** `unknown` when it could not be told; it is never shown as `available`. */
+  state: "available" | "unavailable" | "unknown";
+  mode: ConnectorMode | "disabled";
+  /** Both functions unless the state is `available` (FR-014). */
+  affectedFunctions: string[];
+}
+
+export interface SaasHealthCheck {
+  /** Never fails. */
+  health(context: SaasCallContext): Promise<SaasHealth>;
 }
 
 export interface SaasSender {

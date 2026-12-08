@@ -7,9 +7,11 @@ import type { SecretStore } from "../shared/secret-store";
 import type { OutboundGate, SaasCallContext, SaasSendReceipt, SendableRecord } from "../../packages/saas-domain/ports";
 import type { SaasRecord } from "../../packages/saas-domain/types";
 import { toRecordOffer, toSaasRecord, type ProductRecord } from "./mapping";
-import { SAAS_OPERATIONS, type SaasProductPort } from "./port";
+import { AFFECTED_FUNCTIONS, SAAS_OPERATIONS, type SaasHealth, type SaasProductPort } from "./port";
+import type { SaasOperationRun, SaasResilience } from "./resilience";
 import { sendSaasRequest, type SaasReply, type SaasRequest } from "./saas-client";
 import type { SaasSettings } from "./settings";
+import { reportSaasCall, type SaasTelemetry } from "./telemetry";
 import { asSaasFailure, failureForStatus, replyNotContract, saasFailure } from "./vendor-errors";
 
 const CONTRACT_PATH = "specs/041-saas-product-connector/contracts/saas-product.openapi.yaml";
@@ -21,6 +23,8 @@ export interface SaasConnectorParts {
   secrets: SecretStore;
   gate: OutboundGate;
   diagnostics: (line: ConnectorDiagnostic) => void;
+  resilience: SaasResilience;
+  telemetry: SaasTelemetry;
 }
 
 interface RecordPage {
@@ -28,7 +32,8 @@ interface RecordPage {
   nextCursor: string | null;
 }
 
-export function createSaasOperations({ settings, secrets, gate, diagnostics }: SaasConnectorParts): SaasProductPort {
+export function createSaasOperations(parts: SaasConnectorParts): SaasProductPort {
+  const { settings, secrets, gate, diagnostics, resilience, telemetry } = parts;
   let contract: OpenApiContract | undefined;
 
   const problemsWith = (schemaName: string, value: unknown) => {
@@ -36,28 +41,59 @@ export function createSaasOperations({ settings, secrets, gate, diagnostics }: S
     return contract.validateDetailed(schemaName, value);
   };
 
-  /** One call to the product; returns the body only when the status and the contract both allow it. */
-  async function exchange<T>(request: SaasRequest, schemaName: string, accepted: readonly number[]): Promise<{ reply: SaasReply; body: T }> {
+  /** One attempt; returns the body only when the status and the contract both allow it. */
+  async function attempt<T>(
+    request: SaasRequest, schemaName: string, accepted: readonly number[],
+  ): Promise<{ reply: SaasReply; body: T }> {
     const reply = await sendSaasRequest(settings, secrets, request);
     if (!accepted.includes(reply.status)) throw failureForStatus(reply.status, reply.retryAfter);
     if (problemsWith(schemaName, reply.body).length > 0) throw replyNotContract();
     return { reply, body: reply.body as T };
   }
 
-  async function resultOf<T>(operation: string, context: SaasCallContext, work: () => Promise<T>): Promise<ConnectorResult<T>> {
+  /** One request to the product, retried within the operation's time. */
+  const exchange = <T>(run: SaasOperationRun, request: SaasRequest, schemaName: string, accepted: readonly number[]) =>
+    run.request(() => attempt<T>(request, schemaName, accepted));
+
+  /** The payload-free trace of one call: a diagnostic line, a span and the metrics. */
+  function report(operation: string, context: SaasCallContext, outcome: string, durationMilliseconds: number, retryCount: number) {
+    const { requestIdentifier } = context.requestContext;
+    diagnostics(createPayloadFreeDiagnostic({ target: "CON-23", operation, outcome, durationMilliseconds, retryCount, requestIdentifier }));
+    reportSaasCall(telemetry, { operation, outcome, durationMilliseconds, retryCount, requestIdentifier });
+  }
+
+  async function resultOf<T>(
+    operation: string, context: SaasCallContext, work: (run: SaasOperationRun) => Promise<T>,
+  ): Promise<ConnectorResult<T>> {
     const startedAt = Date.now();
+    const run = resilience.startOperation();
     let result: ConnectorResult<T>;
     try {
-      result = createSuccessResult({ operation, value: await work(), durationMilliseconds: Date.now() - startedAt });
+      const value = await work(run);
+      result = createSuccessResult({ operation, value, durationMilliseconds: Date.now() - startedAt, retryCount: run.retries() });
     } catch (error) {
-      result = createFailureResult({ operation, ...asSaasFailure(error), durationMilliseconds: Date.now() - startedAt, retryCount: 0 });
+      result = createFailureResult({ operation, ...asSaasFailure(error), durationMilliseconds: Date.now() - startedAt, retryCount: run.retries() });
     }
-    diagnostics(createPayloadFreeDiagnostic({
-      target: "CON-23", operation, outcome: result.status === "success" ? "success" : result.error.category,
-      durationMilliseconds: result.durationMilliseconds, retryCount: result.retryCount,
-      requestIdentifier: context.requestContext.requestIdentifier,
-    }));
+    const outcome = result.status === "success" ? "success" : result.error.category;
+    report(operation, context, outcome, result.durationMilliseconds, result.retryCount);
     return result;
+  }
+
+  /** How the product answers one small read now (contracts/saas-ports.md "How `health` finds the state"). */
+  async function health(context: SaasCallContext): Promise<SaasHealth> {
+    const startedAt = Date.now();
+    const query = { changedSince: new Date(startedAt).toISOString(), pageSize: "1" };
+    const request: SaasRequest = { method: "GET", query, requestIdentifier: context.requestContext.requestIdentifier };
+    let state: SaasHealth["state"] = "available";
+    let outcome = "success";
+    try {
+      await resilience.probe(() => attempt(request, "RecordPage", [200]));
+    } catch (error) {
+      outcome = asSaasFailure(error).category;
+      state = outcome === "timeout" || outcome === "unavailable" ? "unavailable" : "unknown";
+    }
+    report("health", context, outcome, Date.now() - startedAt, 0);
+    return { state, mode: settings.mode, affectedFunctions: state === "available" ? [] : [...AFFECTED_FUNCTIONS] };
   }
 
   async function filteredOffer(record: SendableRecord): Promise<Record<string, unknown>> {
@@ -72,14 +108,14 @@ export function createSaasOperations({ settings, secrets, gate, diagnostics }: S
     return offer;
   }
 
-  async function readAllPages(context: SaasCallContext, changedSince: string): Promise<SaasRecord[]> {
+  async function readAllPages(run: SaasOperationRun, context: SaasCallContext, changedSince: string): Promise<SaasRecord[]> {
     // By product id, so a record the product repeats is returned once.
     const records = new Map<string, SaasRecord>();
     let cursor: string | null = null;
     for (let page = 0; page < MAXIMUM_PAGES; page += 1) {
       const query: Record<string, string> = { changedSince, pageSize: String(settings.pageSize), ...(cursor ? { cursor } : {}) };
       const { body } = await exchange<RecordPage>(
-        { method: "GET", query, requestIdentifier: context.requestContext.requestIdentifier }, "RecordPage", [200],
+        run, { method: "GET",query, requestIdentifier: context.requestContext.requestIdentifier }, "RecordPage", [200],
       );
       for (const record of body.records) records.set(record.id, toSaasRecord(record));
       cursor = body.nextCursor;
@@ -89,15 +125,18 @@ export function createSaasOperations({ settings, secrets, gate, diagnostics }: S
   }
 
   return {
-    sendRecord: (context, input) => resultOf<SaasSendReceipt>("sendRecord", context, async () => {
+    sendRecord: (context, input) => resultOf<SaasSendReceipt>("sendRecord", context, async (run) => {
       const offer = await filteredOffer(input.record);
-      const { reply, body } = await exchange<{ id: string }>({
+      // Every attempt carries the same key, so a retry after a lost reply makes no second record.
+      const { reply, body } = await exchange<{ id: string }>(run, {
         method: "POST", body: offer, idempotencyKey: input.sendRequestId,
         requestIdentifier: context.requestContext.requestIdentifier,
       }, "RecordCreated", [200, 201]);
       return { productId: body.id, repeated: reply.status === 200 };
     }),
-    readChangedRecords: (context, input) => resultOf("readChangedRecords", context, () => readAllPages(context, input.changedSince)),
+    readChangedRecords: (context, input) =>
+      resultOf("readChangedRecords", context, (run) => readAllPages(run, context, input.changedSince)),
+    health,
     capabilities: () => [...SAAS_OPERATIONS],
   };
 }

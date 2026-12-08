@@ -19,16 +19,89 @@
 | T002 | 15:30 | `saas-contracts`, `served-contracts`: 9 pass. Spectral: `not run` (not installed) |
 | T003 | 15:30 | `saas-contracts`: 5 pass |
 | T006, T007 | 15:36 | `generate`, `validate`, `reconcile` pass; only `sys-017.json` changed among the seeds; seed, routing and pack tests pass |
-| T008 to T011 | 16:00 | mock, fault and webhook tests: 25 pass (all 4 files failed to load first) |
-| T012, T013 | 16:15 | start, secrets, deployment and local start tests pass; `type-check` pass |
-| T014, T015 | 16:30 | answer-key, reconcile and routing tests: 243 pass; T-KEY-02 mutation file failed the scan, then removed |
-| T016, T017 | 16:50 | `saas-outbound-filter`: 19 pass |
-| T018, T019 | 17:15 | `saas-connector`, `saas-connector-read`, `saas-data-class-filter`, `saas-outbound-filter`: 39 pass |
-| T020, T021 | 17:30 | `saas-send-requests` with the connector tests: 54 pass; `type-check` pass |
+| T008 to T011 | not noted | mock, fault and webhook tests: 25 pass (all 4 files failed to load first) |
+| T012, T013 | not noted | start, secrets, deployment and local start tests pass; `type-check` pass |
+| T014, T015 | not noted | answer-key, reconcile and routing tests: 243 pass; T-KEY-02 mutation file failed the scan, then removed |
+| T016, T017 | not noted | `saas-outbound-filter`: 19 pass |
+| T018, T019 | not noted | `saas-connector`, `saas-connector-read`, `saas-data-class-filter`, `saas-outbound-filter`: 39 pass |
+| T020, T021 | not noted | `saas-send-requests` with the connector tests: 54 pass; `type-check` pass |
+| T022 to T025 | not noted | SaaS, background, local start, door inventory and served contract tests: 47 files pass; `type-check`, `lint` pass. T-SEND-03 mutation (the job asks for its own send) failed, then reverted |
+| T026 to T029 | 15:57 | `saas-webhook*`, `saas-tls`, `door-inventory`, `served-contracts`, record door tests: all pass after one correction to my own new test (a reason that is also the public problem type cannot be absent from the reply); `type-check`, `lint` pass |
+| T030, T031 | 16:00 | `saas-outcomes`, `saas-webhook-processing`, `saas-send`: 27 pass; `type-check`, `lint` pass |
+| T032, T033 | 16:06 | `saas-probe` with the existing probe and environment guard tests: 9 files, 50 pass; `type-check`, `lint` pass |
+| T034 | 16:08 | `saas-web-isolation`: 3 pass, one of them the planted mutation |
+| T035, T036 | 16:09 | `npm test -- saas- background`: 286 pass and T-OPS-01 failed on the new `circuitState` member; the test now names every member exactly, and passes; `type-check`, `lint` pass |
+| T037, T038 | 16:11 | `npm test -- background held-aside job-identity job-control contract-files-parse`: 24 files, 100 pass; `type-check` pass |
+| T039, T040 | 16:14 | `npm test -- saas- background held-aside`: 50 files, 316 pass; `type-check`, `lint` pass |
+| T041 to T044 | 16:23 | `npm test -- saas- door-inventory served-contracts record-door`: 325 pass, 2 of my own expectations corrected and re-run (connector member list now has `health`; one mode case needed an Australian location to reach the missing limit); `saas-modes saas-disabled saas-health saas-telemetry saas-tls` pass; `type-check`, `lint` pass. T-MODE-01 mutation (variable `CON23_BASE_URL` ignored) failed, then reverted |
+| T045 | not done | see "Stop note: T045" |
+| T046 | 16:25 | `npm test -- saas-offline`: 2 pass; `check_residency.py`, `check_graph_scopes.py` pass; gitleaks `not run` |
+| T047 | 16:25 | `npm test -- saas-contracts saas-connector saas-mock`: 45 pass |
+| T048 | 16:28 | documents only; the run book's send back (`202`, delivered once) and discard (`200`, never sent) match T-HLD-03 |
+| T049 | 16:50 | `npm test -- --maxWorkers=3`: 855 files pass, 2 fail (7390 tests pass, 2 fail, 19 skipped, 4 todo); both fixed and only those files re-run, pass. `build`, `lint`, `type-check`, `generate`, `validate`, `reconcile` pass after the fixes. Browser smoke set: 55 pass, 2 skipped. Run before T045, so the full suite runs again after it |
+| T045 (continuation run) | 16:55 | still blocked: base `1ca4c2e8` holds pack `2.12.0`, branch holds `2.11.0`, base not merged. Re-run: `build`, `lint`, `type-check` pass; `npm test -- saas- tests/security/foundation-scan.test.ts background-item-alerts served-contracts door-inventory`: 43 files, 295 pass; residency, Graph scope and traceability checks pass |
+
+**What the full run found** (both from this feature, neither seen by the filtered runs):
+- `foundation-scan`: names that read like a secret being assigned (`SERVICE_KEY_SECRET`, a wrong key `"wrong"`, a custom field called `secret`). Renamed, or marked `test-only-`; the scan is unchanged. No secret value was involved.
+- `reconciliation`: with a commitment pointing at an unknown interaction, the SaaS seed comparison threw, so reconciliation stopped instead of naming the broken value. The comparison now answers "does not match" (`data/synthetic/derive-seeds.ts`).
+
+The browser run removed the tracked `test-results/contrast-report.json` and `themed-performance.json`; both were written back from the last commit and show no difference.
+
+In T-HLD-02, "the source was removed" and "the user may no longer see it" are one test case, because the source reader answers `not_found` for both.
 
 `local-start-simulation.test.ts` maps seed `sys-017` to its own part, as it does for the Outlook and assistant seeds. `local-environment.ts` now returns its backend router, so the SaaS mock can mount its controls after mock control has started.
 
 `seed-routing.json` needed no change: events are routed on the item itself. Two existing tests gained a SYS-017 case: `seed-routing.test.ts` compares SaaS records with the SaaS derivation, and `framework-pack-items.test.ts` expects the events appended last.
+
+## Stop note: T045, the pack version (G01)
+
+**Blocked.** T045 is not done and not ticked. Every other task is finished without it. Nothing of T045 was started, so the branch stays in a state that builds and starts.
+
+- **What blocks it** (Observed 8 December 2026): the base branch `chore/sdd-factory-setup` (at `1ca4c2e8`, 112 commits ahead of this branch) already uses pack `2.12.0` (F-016) and the review ids `GEN-018` and `GEN-009-R8`. The next version is `2.13.0`, and it must be generated **after** the base is merged in, or the new review ids collide with the base's. The merge is a commit, which this stage may not make.
+- **Also**: generating `2.13.0` changes the two directory seeds, and the system then refuses to start until a person writes the review records. An agent never writes them.
+- **Steps for a person**, in this order:
+  1. Commit the F-041 work on `sdd/F-041` first: it is not committed, and the base also changed some of the same files (`server.ts`, `access-settings-routes.ts`, `system-definition.ts`, `served-contracts.ts`, `started-system.ts`, `architecture.md`). Then merge `chore/sdd-factory-setup` into `sdd/F-041`. The base changes the access model, so run the full suite after the merge.
+  2. Run T045: set `BASE_PACK_VERSION` to `2.12.0` (or what the base holds then) and see T-SEED-06 fail; set `packVersion`; run `npm run generate`, `validate`, `reconcile`; update the version notes in the F-009 scenario.
+  3. Write the two review records for the new generation ids in `data/synthetic/directory/generation-log.json`: `governance/approvals/004-sign-in-with-entra/directory-review-<new GEN id>.yaml` (expected `GEN-019`) and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-<new id>.yaml` (expected `GEN-009-R9`).
+  4. Run `npm run generate` again and the full suite.
+- **Seed hashes**: not known yet. They are those of the seeds generated in step 2, and `generation-log.json` lists each beside its id. The hashes on this branch today (`2.11.0`: `GEN-017` `ab9720790a71…`, `GEN-009-R7` `ea9cad343665…`) will not be the ones to review.
+- **Who decides**: the repository owner.
+
+## Security evidence (T046)
+
+**Observed** 8 December 2026, simulated mode, before T045 (the order in tasks.md puts T045 first; nothing here depends on the pack version, and the full suite runs again after it).
+
+- `saas-offline` (T-OFF-01): the F-041 suites pass with only loopback; the planted outside connection fails the run.
+- `check_residency.py`: passed, 0 region problems (12 warnings for other features' unrecorded locations). `check_graph_scopes.py`: passed.
+- gitleaks: **`not run`**. It is installed, but this run is not permitted to start it. A person runs `gitleaks dir . --config .gitleaks.toml --redact`.
+
+Every row of `threat-model.md` has a passing test. File names are under `tests/`.
+
+| Row | Test | File |
+|---|---|---|
+| S-01, I-03 | T-WH-02, T-WH-03 | `integration/saas-webhook`, `security/saas-webhook-refusals` |
+| S-02 | T-ID-02 | `saas-mock-security` |
+| S-03 | T-AUTH-01 to 03 | `saas-send-auth`, `saas-changes-auth`, `integration/saas-health` |
+| T-01 | T-WH-04, T-WH-05 | `saas-webhook`, `saas-webhook-processing` |
+| T-02 | T-FLT-06, T-SEND-04 | `integration/saas-resilience`, `integration/saas-send` |
+| T-03 | T-WH-07, T-FLT-04, T-INJ-01 | `saas-webhook` tests, `saas-connector-read` |
+| T-04 | T-HLD-02 | `integration/saas-held-aside` |
+| T-05 | T-DCF-04 | `unit/saas-outbound-filter` |
+| R-01 | T-WH-02, T-WH-07, T-WH-09, T-SEND-02 | `saas-webhook-refusals`, `saas-send` |
+| I-01, P-L1, P-I1, P-D1 | T-SEND-01, T-DCF-01, T-DCF-02 | `saas-send`, `integration/saas-data-class-filter` |
+| I-02 | T-SEC-02, T-WEB-01 | `saas-secrets`, `security/saas-web-isolation` (the gitleaks part is `not run`) |
+| I-04 | T-CTR-01 | `saas-send`, `saas-changes`, `integration/saas-health` |
+| D-01 | T-WH-09 | `saas-webhook-refusals` |
+| D-02 | T-FLT-02, T-FLT-03, T-HLD-01, T-HLD-03 | `saas-resilience`, `integration/saas-health`, `saas-held-aside` |
+| D-03 | T-READ-03 | `saas-connector-read` |
+| EP-01 | T-WEB-01, and T-WH-12 for the secret clause | `saas-web-isolation`, `saas-webhook` tests |
+| EP-02 | T-DCF-03 | `saas-outbound-filter` and connector tests |
+| EP-03 | T-MODE-02, T-MODE-03 | `unit/saas-modes`, `integration/saas-disabled` |
+| EP-04 | T-SEC-01 | `saas-deployment` |
+| EP-05 | T-RFP-02 (a plain start has no state route), T-SEC-01 | `integration/saas-probe`, `security/saas-deployment` |
+| P-U1 | T-WH-01, and the exact outcome members | `saas-webhook-processing`, `unit/saas-outcomes` |
+| P-N1 | T-TEL-01 | `integration/saas-telemetry` |
+| P-D2 | T-HLD-02, T-HLD-03 | `saas-held-aside` |
 
 ## First failing run
 
@@ -42,8 +115,65 @@
 | `saas-outbound-filter` | T016 | written in the same step as the filter, so not seen failing before it; with `connectors/saas-product/index.ts` moved aside afterwards the file fails to load |
 | `saas-connector`, `saas-connector-read`, `saas-data-class-filter` | T018 | 20 of 20 fail: the factory had no operations |
 | `saas-send-requests` | T020 | file fails to load: no `packages/saas-domain/send-requests` |
+| `saas-send`, `saas-send-auth`, `saas-changes`, `saas-changes-auth` | T022, T023 | written in the same step as the routes; with the two routes switched off afterwards, 28 of 36 fail |
+| `saas-webhook-signature`, `saas-webhook`, `saas-webhook-refusals` | T026, T028 | 22 of 24 fail with no route. The 2 that passed are the TLS tests (regression guard: the server already required TLS 1.2) |
+| `saas-outcomes`, `saas-webhook-processing`, `saas-send` (T-SEND-03 extended) | T030, T031 | 3 files fail with no read-back job: 7 of 16 tests fail and the unit file does not load |
+| `saas-probe` | T032 | written with the adapter; with the `--webhook-door` option switched off, 5 of 6 fail (the sixth is the no-plan case) |
+| `saas-resilience`, `saas-rate-limit` | T035 | 5 of 6 fail: one attempt, no breaker, no limit. They use real time with the real limits, not fake timers (only the breaker's 30 s uses a fake clock) |
+| `background-item-alerts` | T037 | 4 of 5 fail (the passing one is the refused caller) |
+| `saas-held-aside` | T039 | 12 of 12 fail before the result table (every failure only waited, no alert, no state moved) |
+| `saas-health` (both files), `saas-modes`, `saas-telemetry` | T041, T043 | 25 of 32 fail with the TLS file included: no `health`, no disabled connector, no telemetry |
+| `saas-tls` (mock and client) | T043 | regression guard; its two mutation cases connect with TLS 1.1, so the checks would catch a lowered minimum |
+| `saas-disabled` | T043 | written after the disabled connector; not seen failing |
 | `answer-key-isolation` (T-KEY-02) | T014 | regression guard; mutation `packages/saas-domain/zz-mutation.ts` importing the key failed it |
 | `saas-seed` T-SEED-08, `saas-deployment` T-SEC-01, `saas-contracts` T-CTR-00 | T002, T006, T012 | regression guard: each file holds the mutation case, which fails the check as intended |
+
+## How to read this change
+
+Read in this order. Each file starts with a comment saying what it is for.
+
+1. **The rules, with no network**: `packages/saas-domain/`. Start with `types.ts` and `ports.ts`, then `send-requests.ts` (asking for a send, and checking everything again at delivery), `outcomes.ts` (one change notice), `item-outcomes.ts` (wait or hold aside).
+2. **What may leave**: `connectors/saas-product/outbound-filter.ts`. This is the most important file for safety.
+3. **The connector**: `index.ts` (factory, and when it is disabled), `saas-product-connector.ts` (operations), `resilience.ts` (retries, breaker, rate limit), `saas-client.ts` (one HTTPS request).
+4. **The backend**: `services/bff/src/saas/`. `administrator-only.ts` guards the three routes. For the entry point read `webhook-route.ts`; the order of its checks matters.
+5. **The jobs**: `services/background/src/jobs/saas-send.ts` and `saas-webhook-readback.ts`, then the small additions to `job.ts`, `job-runner.ts` and `held-aside.ts`.
+6. **The mock and the test wiring**: `mocks/saas-product/`, `scripts/simulated-saas-services.ts`.
+
+Two ideas explain most of the code:
+- **Nothing is sent today.** The catalogue approves no data class. Tests that need a send to arrive pass a test-only list, which the factory refuses outside a test.
+- **One connector instance** serves the backend and the jobs, so a breaker opened by a job also stops the backend calling.
+
+## NFR results (T049)
+
+| NFR | Result (simulated, Observed 8 December 2026) |
+|---|---|
+| NFR-001 (TLS 1.2 or higher) | Met: T-TLS-01 for the mock, the client and the entry point |
+| NFR-002 (own limiter, headroom) | **Partial**, as at G3: T-RATE-01 passes with the test-only limit; the headroom sum needs a named product (F-036; owner: architect) |
+| NFR-003 (no tenant) | Met locally: T-OFF-01. A CI run is the person's, at the pull request |
+| NFR-004 (entry point in the threat model) | Met: element E-01; every row mapped above |
+| NFR-INT-03 (nothing lost or doubled) | Met within one process: T-HLD-01, T-HLD-03, T-FLT-06, T-SEND-04, T-WH-05. Not across a restart: the stores are in memory |
+| NFR-AVL-11 (hub keeps working, support told) | Met: T-HLD-01, T-HLD-03, T-FLT-03, T-HLT-01, T-HLT-02. Showing it on a screen is F-047 |
+| SIM-MCK-14 (mock ready in 5 minutes) | Met: the started system is ready in seconds |
+| Q7 time limits | Met: T-FLT-02 |
+| NFR-AI-11, NFR-AI-12 | Not triggered: nothing here is written or decided by AI |
+| NFR-LIC-02 | No licence charge: no new package or service |
+
+**Quickstart**: steps 1, 7 and 9 were run as commands (`generate`, `validate`, `reconcile` pass with no tracked file changed; `probe` says `webhookDoor=not-run`; build, lint, type check and residency pass). Steps 2 to 6 were not typed by hand; the tests that start the whole system show the same outcomes (`saas-start`, `saas-send`, `saas-changes`, `saas-webhook-processing`, `saas-health`, `saas-probe`).
+
+**Decision records**: DEC-F041-OI01, OI02, REG and DC02 are on this branch (checked again at T049); none contradicts what was built.
+
+**Traceability**: `check_traceability.py --feature 041 --stage implement` passed. Five ids were written as ranges in test headers and are now named. For SIM-SBX-01 to 03 the tests show only the refusal and the secret store; the rest waits for a product.
+
+## Hand-offs
+
+| Hand-off | Who |
+|---|---|
+| T045: merge the base, raise the pack version, write two review records (stop note above) | Repository owner |
+| gitleaks scan; Spectral lint of the three contracts (not installed) | A person |
+| The data class approval (DC-02) must name `customFields` | Compliance owner |
+| Durable stores before any hosted run; a reader of hub records for the send | Architect |
+| The webhook address of DEC-F041-14 (plan defect, below) | Architect |
+| Sandbox proof, once a product is named (`sandbox-handoff.md`) | A person |
 
 ## Plan documents updated
 
@@ -56,12 +186,47 @@ G3 shows as stale for these; that is expected, and a person re-approves them at 
 | `contracts/saas-ports.md` | T003, T005 | one shared connector instance; `has(eventId)` on the outcome store |
 | `data-model.md` | T003, T015 | §3 step 4 (sensitive and unreadable cases); §7.2 probe plan file; §9 field `saasTests` |
 | `mock-specifications/saas-mock.md` | T010, T013 | SM-04 start settings; the control routes; offers are not returned by a read |
+| `connector-specifications/CON-23.md` | T047 | error row (any 5xx, 408, breaker open); where the settings come from and what disables the connector |
+| `docs/architecture/architecture.md` §15 | T047 | status; the probe takes the webhook address from its plan file; webhook check order; secret unreadable path; rollback wording |
+
+Also changed: `contracts/saas-bff.openapi.yaml` (T023: `X-Request-Id` is a UUID version 4, as every backend route requires); `contracts/saas-ports.md` (T021: `SendableRecord`).
+
+**For G5, another feature's file**: `specs/006-access-model/contracts/access-bff.openapi.yaml` gained the three problem types of CR-F041-03 (T024). F-006's list is the shared one every backend problem type must be on (an existing test), and F-019 and F-051 added theirs the same way.
+
+**For G5, another feature's file**: `specs/012-background-service-and-scheduled/contracts/job-events.schema.json` is 1.1.0 (T038): `SupportAlert` gained the optional `itemRef` (CR-F041-04, DEC-F041-17).
 
 **For G5**: the data class approval for this feature (DC-02) must name `customFields`.
 
 ## Decisions taken by default
 
+- ASSUMPTION: in `sandbox` and `live`, a limit with no `CON23_*` value is a missing setting and disables the connector; only simulated mode has default values (fail closed; data-model §7 records no other values).
+- ASSUMPTION: the connector uses F-002's `TargetRateLimiter` directly, not `createTargetRateLimiter`, which refuses an empty approved data class list, as SYS-017 has.
+- ASSUMPTION: the breaker counts failed requests (each with its retries) of category `timeout`, `unavailable` or `throttled`; any other reply shows the product is answering and resets the count.
+- ASSUMPTION: the background service takes a new optional `jobCircuits` setting (`services/background/src/main.ts`, additive), because it reported only CON-09's circuit.
+
+- ASSUMPTION (**plan defect, for G5**): DEC-F041-14 sets the webhook door's address in `mocks/simulation-settings/sim-local.json` to `https://127.0.0.1:4443/webhooks/saas`. F-043's environment guard accepts plain-HTTP loopback addresses only, and its test says an `https` one must be refused. The guard is not widened and the setting stays `null`: the probe takes the address from the plan file (`--webhook-door`), so without a plan the door is "not tested" and never a pass.
+
+- ASSUMPTION: if the webhook secret becomes unreadable while the backend runs, a delivery is refused with 503 and the log reason `webhook_secret_unavailable` (fail closed; the plan covers only start-up).
+
 - ASSUMPTION: `data-model.md` §3 names `ConnectorError.detail`, which F-002's `ConnectorError` does not have. The detail code is carried in the existing `ruleId` field ("the rule that refused the call"), so F-002's interface does not change.
 - ASSUMPTION: `SaasWebhookOutcomeStore` has one operation more than `saas-ports.md` lists, `has(eventId)`, because `listUnprocessed` must know which deliveries have an outcome.
 - ASSUMPTION: `sendRecord` and `filter` take a `SendableRecord` (an `OutboundRecord` whose title and date may be absent), so a delivery can pass the held fields only and nothing that was not held.
 - ASSUMPTION: `SendRequest` keeps `heldDataClass`, because the F-012 work item needs the highest class of the held fields (§4.4) and the job has no outbound gate to work it out again.
+
+## Verification failure, 8 December 2026 (fix-failures, no code changed)
+
+**Observed**: the full run in `.sdd-verify/verify.log` gave 852 files passed and 5 failed (7383 tests passed, 5 failed). No code or test was changed: the evidence points to this Mac, not to F-041, and nothing in the repository should be weakened for it.
+
+| Failed file | Cause seen | Re-run on its own |
+|---|---|---|
+| `tests/system/start-command.test.ts` (2 tests) | port 3000 already in use | **still fails**, same cause |
+| `tests/integration/tls-web-dev-server.test.ts` (suite) | port 5173 already in use | **still fails**, same cause |
+| `tests/integration/records-offline.test.ts` | one inner test failed: first a 5 s timeout, on the re-run `timeout` instead of `throttled` | **still fails**; both inner tests pass when run directly |
+| `tests/integration/register-offline.test.ts` | one inner test hit the 5 s timeout | passes |
+| `tests/unit/shell/use-shell-session.test.tsx` (1 test) | one call more than expected | passes |
+
+The inner tests `records-mock-access-decision`, `record-store-fault-throttled` and `register-archive` pass when run directly (22 of 22).
+
+**Inferred**: another program on this Mac holds ports 3000 and 5173 (these are the local start's fixed ports, so probably a started copy of the app); the other failures depend on timing under load. F-041 changes none of the web app, the record store connector or these tests. Which program holds the ports was **not** checked: this run may not list processes.
+
+**A person does**: stop whatever is listening on ports 3000 and 5173, then run `npm test -- tests/system/start-command.test.ts tests/integration/tls-web-dev-server.test.ts tests/integration/records-offline.test.ts --maxWorkers=1`.

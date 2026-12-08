@@ -5,7 +5,7 @@ import { DOCUMENTS_TARGET, deriveDocumentsSeedItems, type DocumentsSeedContext }
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type OutlookSeedContext } from "./mail-calendar-forms";
-import { SAAS_TARGET, saasSeedForms } from "./saas-items";
+import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -107,6 +107,16 @@ export function deriveMockSeed(
   return targetSysId === FLOWS_TARGET
     ? { ...seed, flows: FLOW_DEFINITIONS.map((flow) => ({ ...flow })), records: withFixtures }
     : { ...seed, records: withFixtures };
+}
+
+// A broken pack may not give the product's forms at all. Its seed then does not match, so reconciliation still runs
+// and names the broken value. Building a seed from such a pack still throws.
+function saasFormsIfDerivable(item: PackItem, items: readonly PackItem[]): SaasForms | undefined {
+  try {
+    return saasSeedForms(item, items);
+  } catch {
+    return undefined;
+  }
 }
 
 // The SaaS product (SYS-017) holds records in its own field names and sends events about them (F-041, saas-items.ts).
@@ -262,8 +272,8 @@ export function reconcileSeedWithPack(
     const record = byId.get(item.itemId);
     // The records seed holds the item as a table row and the SaaS seed in the product's terms, so each is compared with that.
     const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext)
-      : seed.targetSysId === SAAS_TARGET ? saasSeedForms(item, pack.items) : item;
-    return record !== undefined
+      : seed.targetSysId === SAAS_TARGET ? saasFormsIfDerivable(item, pack.items) : item;
+    return record !== undefined && expected !== undefined
       && record.scope === item.scope
       && record.sensitivity === item.sensitivity
       // Canonical, so the row built here matches the one read back from a file whose keys were sorted when written.
