@@ -17,6 +17,13 @@ const sets: ValueSet[] = round === "phase1" ? ["light"] : ["light", "dark", "con
 
 test.skip(round !== "phase1" && round !== "after", "Set THEME_V3_SHOTS=phase1 or after to take the pictures.");
 
+// The screens a full set of pictures must cover, for `npm run evidence:names`.
+test.beforeAll(() => {
+  if (round !== "after") return;
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(`${folder}/screens.json`, `${JSON.stringify(DESIGN_SCREENS.map((screen) => screen.id))}\n`);
+});
+
 async function takePicture(page: Page, screen: DesignScreen, set: ValueSet, width: number): Promise<void> {
   // The ordinary browser frame carries the sidebar brand; the other sets are chosen through the Teams frame.
   if (set === "light") await showInBrowser(page, screen);

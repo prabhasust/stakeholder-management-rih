@@ -138,6 +138,70 @@ T027 read the test diff against `0f299759`: no assertion about behaviour, data, 
 | T030 | `scripts/check-evidence-names.ts`, `tests/unit/check-evidence-names.test.ts`, `theme-v3-screenshots.spec.ts`, `package.json`, `evidence/after/` |
 | T032 | `docs/architecture/architecture.md`, `docs/runbook-f052.md`, `docs/release-notes/f052.md` |
 
+## Phase 2 results (8 Dec 2026, observed)
+
+| Check | Result |
+|---|---|
+| `npm run build`, `type-check`, `lint` (token-use 0 findings) | pass, on the final code |
+| `npm run tokens:contrast`, package and second brand | exit 0 |
+| `npm test -- --maxWorkers=3` | 903 of 904 files passed; `mock-boundary.test.ts` failed (below) |
+| `mock-boundary`, `check-evidence-names`, `foundation-scan`, `design-system-scans` (no font file), `bundle-size` | after the fix, 35 passed |
+| `npm run test:e2e` (whole suite, once) | 1715 passed, 4 failed, 1184 skipped (gated and per-project skips) |
+| The 4 failures, run again | 3 phone theme checks passed alone (load); the 200% zoom check was a test fault, fixed, then 81 passed |
+| `npm run test:e2e:second-brand` | 279 passed |
+| `npm run evidence:names` | 80 screens, 0 problems |
+| `gitleaks` | not run: a person runs it |
+| `test:perf:*` | not run, by decision (WVR-PERF-01) |
+
+- `mock-boundary.test.ts`: the new name script imported the screen list from `tests/`, which brought a cycle between two
+  existing test helpers into the boundary scan. The screenshot run now writes `evidence/after/screens.json` and the
+  script reads that. The scan and its settings are unchanged.
+- The zoom check opened screens 450 px tall, so reaching the card-view button scrolled the "Simulated data" tag away.
+  It now opens them 900 px tall and then shortens the window.
+
+## NFR verification (`nfr-verification-plan.md`)
+
+| NFR | Result |
+|---|---|
+| NFR-UX-01 | Pass: axe, keyboard, focus and reflow in `design-accessibility.spec.ts`, every screen of this branch |
+| NFR-UX-02 | Pass for 16 px phone inputs (V3-G); the device matrix stays deferred to F-036 |
+| NFR-UX-03 | Pass: contrast reports, no failing row |
+| NFR-UX-04 | Pass: `shell-colour-signals.spec.ts`, forced-colours checks |
+| NFR-UX-05, NFR-UX-06 | Pass: keyboard walk, 200% zoom, 320 px |
+| NFR-UX-07 | Pass: second-brand run, token-use check |
+| NFR-PERF-02, NFR-PERF-11 | Not measured, by decision (WVR-PERF-01, owner 8 Dec 2026) |
+| FE-33 | Pass: `bundle-size.test.ts` |
+| NFR-SEC-D07, NFR-INT-09, NFR-INT-10 | Pass: cast check, `data/` unchanged, simulated mode only |
+
+None of these covers the F-023 and F-041 changes on the base.
+
+## Threats and the test that passed
+
+| Threat | Test |
+|---|---|
+| T-52-01 | `theme-v3-contracts.test.ts`, `apply-tokens.test.ts` (bad value in each new colour) |
+| T-52-02 | `environment-profile-tokens.test.ts`, `apply-tokens.test.ts` |
+| T-52-03 | `contrast.test.ts` and `apply-tokens.test.ts` (one `resolveColour`); sidebar focus ring in `design-accessibility.spec.ts` |
+| T-52-04 | V3-E in `design-theme-checks.spec.ts`; contrast report |
+| T-52-05 | `shell-colour-signals.spec.ts`; forced colours in `design-accessibility.spec.ts` |
+| T-52-06, T-52-08, L-52-03 | merged behaviour, masking and access suites, assertions unchanged |
+| T-52-07 | contrast report; reflow and zoom checks |
+| T-52-09 | `design-system-scans.test.ts` (no font file) |
+| T-52-10, L-52-01 | `npm run evidence:names` and `check-evidence-names.test.ts` |
+| T-52-11 | `version-2-values.test.ts`, `compare-layout.test.ts`; the comparison script's rules are unchanged in phase 2 |
+| L-52-02 | every picture is taken by `theme-v3-screenshots.spec.ts` from the started system |
+
+## G5 evidence list
+
+- Contrast reports: `test-results/contrast-report.json`, `contrast-report-e2e-profile.json`.
+- `evidence/layout/compare.md` with `triage.md`.
+- `evidence/phase1/review.md`.
+- `evidence/after/side-by-side.md` and the pictures beside it.
+- No dedicated speed run or load test was made, and no existing test was skipped (WVR-PERF-01; owner's decision of
+  8 Dec 2026).
+- Open: OI-F052-01 (baseline change note, G7); OI-F052-03 (screens added at the base).
+- At G5 the product owner opens the working app (SC-005).
+
 ## How to read this change
 
 Read in this order. Nothing here changes what a screen does or says; it changes type and colour.

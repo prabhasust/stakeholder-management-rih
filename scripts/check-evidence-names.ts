@@ -71,17 +71,18 @@ export function targetProblems(html: string, cast: ReadonlySet<string>): string[
 }
 
 /** Checks the "after" pictures of every screen of the list, and the target. Returns the exit code. */
-async function run(): Promise<number> {
-  // Loaded only here: the list pulls in the browser test tools, which the unit test has no need of.
-  const { DESIGN_SCREENS } = await import("../tests/e2e/design-screens.js");
+function run(): number {
+  const pictures = `${FEATURE}/evidence/after`;
+  // The screenshot run writes the screen list here, so this script needs nothing from the browser tests.
+  const screens = JSON.parse(readFileSync(`${pictures}/screens.json`, "utf8")) as string[];
   const cast = readCast();
   const problems = [
     ...targetProblems(readFileSync(`${FEATURE}/design/target.html`, "utf8"), cast),
-    ...pictureProblems(`${FEATURE}/evidence/after`, DESIGN_SCREENS.map((screen) => screen.id), cast),
+    ...pictureProblems(pictures, screens, cast),
   ];
   for (const problem of problems) process.stdout.write(`evidence-names: ${problem}\n`);
-  process.stdout.write(`evidence-names: ${DESIGN_SCREENS.length} screens, ${problems.length} problems\n`);
+  process.stdout.write(`evidence-names: ${screens.length} screens, ${problems.length} problems\n`);
   return problems.length > 0 ? 1 : 0;
 }
 
-if (process.argv[1]?.endsWith("check-evidence-names.ts")) void run().then((code) => process.exit(code));
+if (process.argv[1]?.endsWith("check-evidence-names.ts")) process.exit(run());

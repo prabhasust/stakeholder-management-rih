@@ -190,38 +190,38 @@ Fix every defect that review lists first, each as part of T019 to T022; note any
 
 ### 2A. Standing look checks on every screen
 
-- [ ] T019 [US1] [FR-002, FR-005, FR-006, FR-008, FR-021, FR-022, FR-026, FR-057, SIM-PRN-08] Write the V3 look checks V3-A to V3-G with their planted failures — `tests/e2e/design-theme-checks.spec.ts` — test: TS-08
+- [X] T019 [US1] [FR-002, FR-005, FR-006, FR-008, FR-021, FR-022, FR-026, FR-057, SIM-PRN-08] Write the V3 look checks V3-A to V3-G with their planted failures — `tests/e2e/design-theme-checks.spec.ts` — test: TS-08
   - Exactly `theme-v3-ui.md` §6, over every entry of the screen list; V3-A at 1440 and 390; V3-G at 390. F-051's checks stay (no capitals by style; no colour, size or radius outside the tokens; at least one card; card titles with no badge, now weight 500).
   - Each plant (serif title, wrong sidebar, dark label, hidden pill, secondary line on a tint, 12 px field) makes its check fail and name the route. V3-F also fails on error text on a tint.
   - Record the clean run's real failures by route; T020 to T022 fix them.
-- [ ] T020 [US1] [FR-002, FR-005, FR-006, FR-013, FR-021, FR-022, FR-026] Fix what the V3 checks find on the shell pages and sign-in states — `apps/web/src/shared/shell/shell.css`, `apps/web/src/features/shell/components/**`, `apps/web/src/features/sign-in/components/sign-in.css` — test: TS-08
+- [X] T020 [US1] [FR-002, FR-005, FR-006, FR-013, FR-021, FR-022, FR-026] Fix what the V3 checks find on the shell pages and sign-in states — `apps/web/src/shared/shell/shell.css`, `apps/web/src/features/shell/components/**`, `apps/web/src/features/sign-in/components/sign-in.css` — test: TS-08
   - Fix in the shared component or stylesheet; never loosen a check.
-- [ ] T021 [US1] [FR-013, FR-014] Fix what the V3 checks find on register lists, organisation screens, forms and dialogs — `apps/web/src/features/register/register.css`, `apps/web/src/shared/theme-components/**`, `apps/web/src/shared/records/records.css` — test: TS-08
-- [ ] T022 [US1] [FR-013, FR-014] Fix what the V3 checks find on interactions, the Ask pane, the style guide and the proving pages — `apps/web/src/features/interactions/interactions.css`, `apps/web/src/features/ask/ask-pane.css`, `apps/web/src/features/style-guide/style-guide.css`, `apps/web/src/shared/timeline/timeline.css` — test: TS-08
+- [X] T021 [US1] [FR-013, FR-014] Fix what the V3 checks find on register lists, organisation screens, forms and dialogs — `apps/web/src/features/register/register.css`, `apps/web/src/shared/theme-components/**`, `apps/web/src/shared/records/records.css` — test: TS-08
+- [X] T022 [US1] [FR-013, FR-014] Fix what the V3 checks find on interactions, the Ask pane, the style guide and the proving pages — `apps/web/src/features/interactions/interactions.css`, `apps/web/src/features/ask/ask-pane.css`, `apps/web/src/features/style-guide/style-guide.css`, `apps/web/src/shared/timeline/timeline.css` — test: TS-08
   - A screen that composes no shared component is listed in `implementation-notes.md` and brought onto the shared components, not styled on its own. After this task the whole V3 spec passes.
 
 ### 2B. Token use, accessibility, brand and merged suites
 
-- [ ] T023 [P] [US5] [FR-014] Write the failing token-use tests for weight and font family literals — `scripts/check-token-use.test.ts` — test: TS-13
+- [X] T023 [P] [US5] [FR-014] Write the failing token-use tests for weight and font family literals — `scripts/check-token-use.test.ts` — test: TS-13
   - Fail mode reports a planted `font-weight: 600`, `font-weight: bold` and `font-family: Georgia` outside `packages/design-tokens/` and `apps/web/src/shared/theme/`, naming file and line; token references pass.
-- [ ] T024 [US5] [FR-014, NFR-UX-07] Extend the token-use check and remove any literal left — `scripts/check-token-use.ts`, `apps/web/src/**/*.css` — test: TS-13
+- [X] T024 [US5] [FR-014, NFR-UX-07] Extend the token-use check and remove any literal left — `scripts/check-token-use.ts`, `apps/web/src/**/*.css` — test: TS-13
   - `npm run lint` finds 0 colour, size, radius, weight or font literals.
-- [ ] T025 [US4] [FR-019, NFR-001, NFR-UX-01, NFR-UX-05, NFR-UX-06] Extend the accessibility checks to every route and fix what they find — `tests/e2e/design-accessibility.spec.ts`, `apps/web/src/shared/**` — test: TS-11
+- [X] T025 [US4] [FR-019, NFR-001, NFR-UX-01, NFR-UX-05, NFR-UX-06] Extend the accessibility checks to every route and fix what they find — `tests/e2e/design-accessibility.spec.ts`, `apps/web/src/shared/**` — test: TS-11
   - On every screen-list entry: axe WCAG 2.1 AA with 0 violations; keyboard walk-through; names and announcements; visible focus; reduced motion; 200% zoom and 320 CSS px with no loss and no sideways scroll for reading; forced colours (current item, selected row and status pills still readable).
   - Add only the checks this spec does not already make. A failure is fixed in the shared component.
   - The sidebar focus-ring line was changed in T015: confirm every control, sidebar included, expects `--color-focus-ring`, in all three sets.
-- [ ] T026 [US5] [FR-015, BI-02] Prove the brand switch with the second-brand profile — `tests/e2e/design-brand-switch.spec.ts`, `tests/e2e/design-shell-theme.spec.ts`, `package.json` — test: TS-12
+- [X] T026 [US5] [FR-015, BI-02] Prove the brand switch with the second-brand profile — `tests/e2e/design-brand-switch.spec.ts`, `tests/e2e/design-shell-theme.spec.ts`, `package.json` — test: TS-12
   - First add `design-theme-checks.spec.ts` to the `test:e2e:second-brand` script, so the V3 checks also pass with the second brand's resolved values (TS-12).
   - `npm run test:e2e:second-brand`: primary button, links, focus ring (sidebar included) and bar take the second brand; headings stay `color.text.heading`; the mark stays the placeholder; no code change.
   - The "no package placeholder is still drawn" assertion leaves out only a value that a role the profile does not override also holds; assert sidebar text, current text and tile icon positively (TS-12).
-- [ ] T027 [US4] [FR-017, FR-023, FR-043] Finish the merged-suite look updates and prove no behaviour assertion or skip changed — `tests/**`, `specs/052-theme-version-3-light/implementation-notes.md` — test: TS-14
+- [X] T027 [US4] [FR-017, FR-023, FR-043] Finish the merged-suite look updates and prove no behaviour assertion or skip changed — `tests/**`, `specs/052-theme-version-3-light/implementation-notes.md` — test: TS-14
   - Guard task, no new behaviour. `npm test` and `npm run test:e2e` pass.
   - Read the whole test diff against `0f299759`: each changed assertion is in the list with its CR-F052-01 D row; none is about behaviour, data, access rules or words (masked "Hidden" and access assertions unchanged, T-52-06, T-52-08).
   - No new `.skip`, `.fixme` or `.only` in an existing test. The two new gated specs are named as new, not skipped.
 
 ### 2C. Design document and G5 evidence
 
-- [ ] T028 [P] [US5] [FR-016] Bring `design/design-system.md` to version 3, test first — `tests/unit/theme-v3-design-document.test.ts`, `design/design-system.md` — test: TS-17
+- [X] T028 [P] [US5] [FR-016] Bring `design/design-system.md` to version 3, test first — `tests/unit/theme-v3-design-document.test.ts`, `design/design-system.md` — test: TS-17
   - Failing test first: in sections 1 to 13 there is no "serif" (the word "sans-serif" is allowed), "amber", "mint" or "deep green"; section 1 names `specs/052-theme-version-3-light/design/target.html`; section 4 states the breakpoints 768 and 1200 px; no section from 1 to 13 names another breakpoint. A breakpoint is a width in "at N px and over", "under N px" or "N to M px"; only 768 and 1200 are allowed, with 767 and 1199 as the top of a range (fails today on 1280 and 1279).
   - Then edit sections 1, 3, 4, 5, 6, 8, 9, 10, 12 and 13 (research R-13). Section 0 is the owner's record: do not edit it. In section 12 change only the look; keep the owner's screen patterns for later features.
 - [ ] T029 [US2] [FR-004, FR-011, FR-012, FR-021] Capture `after.json`, compare, and fix every failing difference — `specs/052-theme-version-3-light/evidence/layout/after.json`, `specs/052-theme-version-3-light/evidence/layout/compare.md`, `apps/web/src/shared/**/*.css` — test: TS-06
@@ -240,7 +240,7 @@ Fix every defect that review lists first, each as part of T019 to T022; note any
   - `npm run build`; `npm test -- --maxWorkers=3`; `npm run lint`; `npm run type-check`; `npm test -- tests/security/foundation-scan.test.ts`; `npm test -- tests/performance/bundle-size.test.ts`; `npm run tokens:contrast` (default and second brand); `npm run test:e2e`; `npm run test:e2e:second-brand`.
   - The no-font-file check passes (T-52-09). `data/` is unchanged. No `test:perf:*` run.
   - Record each result as Observed or not run. `gitleaks` is run by a person: list it as not run.
-- [ ] T032 [FR-014, FR-027] Update the architecture view as built, write the run book and the release note — `docs/architecture/architecture.md`, `docs/runbook-f052.md`, `docs/release-notes/f052.md` — test: none (documents)
+- [X] T032 [FR-014, FR-027] Update the architecture view as built, write the run book and the release note — `docs/architecture/architecture.md`, `docs/runbook-f052.md`, `docs/release-notes/f052.md` — test: none (documents)
   - Architecture §16: from proposal to as built, with both text sequences and their failure paths.
   - Run book: how to check the theme, the profile refusal of `font.size.body` (a client profile that sets it must drop it), monitoring (nothing new), and rollback (revert the merge; contracts return to 2.1.0 and 1.1.0; no data migration).
 - [ ] T033 [FR-017, FR-023, NFR-PERF-02, NFR-PERF-11] Write the implementation notes and the G5 evidence list — `specs/052-theme-version-3-light/implementation-notes.md` — test: TS-14
