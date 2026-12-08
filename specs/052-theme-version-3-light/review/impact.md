@@ -45,3 +45,18 @@ Only T016 and T017 change. Still 33 tasks; trace ids and order are unchanged.
 | `analysis.md` | Re-checked: it still holds, with no edit |
 | G4 pack | New `tasks.md` hash and a line for this change |
 | `reviews/tasks-review.md` | Pass 2 is answered; the file is left as written |
+
+## Impact of convergence feedback 1 (8 Dec 2026)
+
+T019 to T033 are built. No approved document changes. These differ from what is written, or wait for a person:
+
+| Where | What differs or waits |
+|---|---|
+| T029, T030, T031, T033 (not ticked) | `chore/sdd-factory-setup` holds F-023 (risk screens, Home card) and F-041. It is not merged: the merge needs a person's approval. `risks.css` uses `--font-weight-strong`, which must become medium at the merge |
+| T029 ("0 differences"), `evidence/layout/triage.md` | 230 failing differences are left; the coordinator decides on each group. The comparison script is unchanged |
+| `contracts/theme-v3-ui.md` §3.3 (G3 approved, not edited) | It names `color.text.heading` for the current item of the bottom bar. The build uses the current item's own text colour, the same value in light and dark and black on the contrast set's yellow, so the checked contrast pair holds |
+| `contracts/theme-v3-ui.md` §6 (V3-B) | The sidebar's current item is required only where the sidebar has a link to the page shown (a refused page has none) |
+| `design/design-system.md` | The app also changes the detail panel at 1279 px (`register.css`). T028 allows the document to name only 768 and 1200, so the panel is described without a number |
+| `data-model.md` §3 (G3 approved, not edited) | It does not list `--size-privacy-notice` and `--size-remove-confirm`, added to keep two widths |
+| Phone top bar and command palette | Two layout matters as before F-052, left as follow-ups (`evidence/after/side-by-side.md` B and C) |
+| One task per commit | Not kept: the workflow takes snapshot commits and `prompts/apply-feedback.md` says not to commit. `implementation-notes.md` lists the files of each task |
