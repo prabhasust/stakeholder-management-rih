@@ -3925,3 +3925,240 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 | `specs/051-design-system-families-for/plan.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
+
+## 16. F-018 capture (proposal, plan stage)
+
+**Proposal (G3).** Source: `specs/018-capture/plan.md`, ADR-F018-01 to ADR-F018-06, `architecture/change-requests.md`
+(CR-F018-01 to CR-F018-07). Names as in `specs/018-capture/data-model.md` and `contracts/`. Every call that reaches
+Outlook, SharePoint or Dataverse is made as the signed-in user; no service identity, stored token, subscription or
+background read is used (Q2).
+
+### 16.1 Context (delta)
+
+```mermaid
+flowchart LR
+  user([Engager]) -->|Save to Hub| addin[Outlook add-in pane]
+  user -->|browser or Teams tab| web[Web app: capture inbox, review, profile]
+  addin -->|item reference + hub token| bff[Backend-for-frontend: capture doors]
+  web -->|hub token| bff
+  bff -->|CON-02 as user| mail[(SYS-002 Outlook mail)]
+  bff -->|CON-03 1.1.0 as user| cal[(SYS-021 Outlook calendar)]
+  bff -->|CON-05 as user| sp[(SYS-004 SharePoint)]
+  bff -->|CON-08 as user| dv[(SYS-006 Dataverse)]
+  bff -->|record.change, flow.failed| f008[F-008 audit and security events]
+  teams[SYS-003 Teams client] -. hosts .-> web
+  entra[SYS-001 Entra ID] -. sign-in, nested app auth .-> web
+  entra -. sign-in .-> addin
+  officejs[Microsoft office.js host] -. static script only .-> addin
+```
+
+New: the Outlook add-in pane, the Teams app package, the capture doors, four owner-only tables. No new backend system.
+
+### 16.2 Containers and trust boundaries
+
+| Container | Trust boundary | What crosses it | Control |
+|---|---|---|---|
+| Browser (web app, `apps/web/src/features/capture/`) | TB-A user device ↔ backend | hub token; capture items, own counts, own rate; source shown, never kept | F-004 token checks; owner-only reads |
+| Outlook add-in pane (`apps/outlook-add-in/`) | TB-B Outlook client ↔ backend | one item reference, hub token | `ReadItem` only; CSP allows the hub and office.js host only (DEC-F018-13) |
+| Teams tab (SYS-003) | TB-C Teams client ↔ web app | address host values; token via nested app auth | no data sent to Teams; failed sign-in shows no data |
+| Backend capture doors (`services/bff/src/api/capture-*doors.ts`, `capture/`) | TB-D backend ↔ connectors | user token per call | F-006 decisions; capture right; per-user run lock; identity lock |
+| Records store (Dataverse / records mock) with **RS-21** | TB-E backend ↔ store | capture records, interactions, documents rows | owner-only for five tables (`x-owner-column: user`), service identity refused, RS-17 count excludes them |
+| Outlook mail and calendar (CON-02, CON-03) | TB-F backend ↔ Microsoft 365 | `/me` reads only | delegated token; opt-in state; privacy skip |
+| SharePoint (CON-05 through F-007's gateway) | TB-F | file content in transit only | folder by scope and level; label by CON-05 |
+| F-008 | internal | events with ids only, no content | payload-free |
+| Scenario engine (F-043) | test only | `user.action` as the named user | never deployed |
+
+### 16.3 Data flows
+
+| Flow | From → to | Data | Kept? |
+|---|---|---|---|
+| Save | add-in → backend → CON-02/CON-03 → Dataverse | reference; header, people, attachment list | item with references and people only (no body, no content) |
+| Match | web tick → backend → CON-03 → Dataverse | ended events since the read point | items, rate records, read point |
+| Review | web → backend → Dataverse; source via CON-02/CON-03 | item; live original | original not kept |
+| Confirm | web → backend → Dataverse (one change set) | interaction, links, topics, item, rate, waiting refs | yes (records) |
+| Store attachment | backend → CON-02 → CON-05 → Dataverse | file content in transit | file in SharePoint; document row; no content in the hub |
+| Alerts | backend → F-008 | `flow.failed` with flow and reason | event only |
+
+### 16.4 Text sequences (each with its failure path)
+
+**S1 — Save an email from Outlook**
+
+```text
+User -> Add-in: Save to Hub (open email)
+Add-in -> Entra (nested app auth): hub token for the user
+Add-in -> Backend: POST /api/v1/capture/saves {sourceType: email, reference} (token, Idempotency-Key)
+Backend: capture right (FR-040); captureAccessOf(user)
+Backend -> CON-02: readSavedMessage(reference) as the user (/me)
+Backend -> CON-08: own items where sourceReference = reference (user eq me)
+Backend -> CON-08: create capture item (new; people, fields, attachment list, sharedIdentity) as the user
+Backend -> F-008: audit + record.change (ids only)
+Backend --> Add-in: 201 {outcome: created} -> "Saved to your capture inbox."
+
+Failure paths:
+Another user's or missing message -> CON-02 not_found -> 404 source_not_found (one body), no item
+Already new / confirmed -> 200 already_saved / already_confirmed, nothing created
+Mail throttled after retries -> 503 source_throttled, Retry-After -> "Your email was not saved yet. Try again in a minute."
+Mail down or slow -> 503 unavailable, no item; record store down -> 503, no item
+No capture role or no team scope -> 403 capture, no read
+```
+
+**S2 — Save a meeting**
+
+```text
+Add-in -> Backend: POST /api/v1/capture/saves {sourceType: calendar-event, reference}
+Backend -> CON-08: current opt-in decision (R1)
+opted in:     Backend -> CON-03: readEvent(eventRef, opted_in) as the user
+not opted in: Backend -> CON-03: readChosenEvent(eventRef) as the user   [only if DEC-F018-05 approves]
+Backend: end <= now? not cancelled? -> create item (calendar-event, sharedIdentity from iCalUId)
+Backend --> Add-in: 201 created
+
+Failure paths:
+Private / confidential / personal or unreadable -> not_found -> 404 meeting_not_saved; nothing stored
+Not ended -> 409 meeting_not_ended; cancelled -> 409 meeting_cancelled
+Not opted in and DEC-F018-05 not approved -> 409 calendar_matching_off, no calendar read
+Item already new or confirmed (also from matching) -> 200 already_saved / already_confirmed
+```
+
+**S3 — Opt in and out (R1)**
+
+```text
+Web -> Backend: GET /api/v1/capture/calendar-matching
+Backend -> CON-08: newest readable opt-in row (user eq me)
+  none readable -> create {decision: off, recordedBy: no_readable_record} -> answer off
+Web -> Backend: PUT {state: on}
+Backend -> CON-08: change set [opt-in row on; read point {optIn, readUpTo: null}]; audit
+Web -> Backend: PUT {state: off}
+Backend -> CON-08: change set [opt-in row off; read point readUpTo null + archived]; audit
+
+Failure paths:
+Store down -> 503; the setting is unchanged and the screen says so; nothing is read
+Older "on" row becomes readable again -> newer "off" wins -> no calendar read (TS-14)
+```
+
+**S4 — Matching run from the session tick**
+
+```text
+Web (sign-in, then every 10 min) -> Backend: POST /api/v1/capture/calendar-matching/runs (user's token)
+Backend: per-user run lock (second request -> running)
+Backend -> CON-08: current decision (R1); off -> answer off, no read
+Backend -> CON-08: read point for the current opt-in
+loop windows <= 31 days from max(optIn, readUpTo) to now, <= 20 pages of 100
+  Backend -> CON-03: listEvents(window, opted_in) as the user
+  Backend: select ended, not cancelled, not declined by user, a non-declined external match the user may open
+  for each selected event
+    Backend -> CON-08: current decision again; off -> stop
+    Backend -> CON-08: own item for this event? (any status) -> skip / add rate record
+    Backend -> CON-08: change set [capture item; rate record]; F-008 audit + record.change
+  end
+  Backend -> CON-08: read point readUpTo = window end (If-Match)
+end
+Backend -> CON-03: re-read own new matched items ended in last 7 days (<= 20); cancelled -> mark meeting_cancelled
+Backend --> Web: 200 {state: ran | partly_read, offered}
+
+Failure paths:
+Calendar down / slow / throttled -> run stops, read point not moved past the last full window; retried next tick
+3 failed runs in a row -> F-008 flow.failed (capture-matching, calendar_unavailable), no content
+Opt-out during the run -> no further item created
+Record store down -> 503; nothing half written (change sets)
+```
+
+**S5 — Open an item and "Already recorded"**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/review
+Backend -> CON-08: own item (user eq me); 404 if not own
+Backend: match people over people the user may open (name on the day)
+Backend -> CON-08: interactions where sharedIdentity = item's, as the user (F-006)
+  found + links every matched person -> change set [item confirmed, pointer, values emptied; rate confirmed]; audit -> kind closed
+  found, not every person -> alreadyRecorded needs_owner (owner name), canConfirm false
+  not found (or not openable) -> ordinary review
+Backend: access-log entry if restricted or ring-fenced; note text only with the column profile (logged)
+Backend --> Web: 200 CaptureReview
+
+Failure paths:
+Access log down for a logged read -> 503 log_unavailable, nothing returned
+Store down -> 503; the inbox stays as it was
+```
+
+**S6 — Confirm with attachments**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/confirm (If-Match, Idempotency-Key, ConfirmRequest)
+Backend: own new item; note item without profile -> 403 note_masked
+Backend: withIdentityLock(sharedIdentity)
+  Backend: Already-recorded check again -> found -> 409 already_recorded, nothing saved
+  Backend: source check (email: CON-02 read as the user; meeting: reference = item's own, no read; note: none)
+  Backend: F-016 confirm rules
+  Backend -> CON-08: change set [interaction confirmed; links; topics; item confirmed+emptied; rate; waiting refs]
+end lock
+Backend -> F-008: audit + record.change
+for each waiting ref: CON-02 readAttachment -> F-007 gateway storeDocument (scope, level now)
+  stored with label -> create srih_document; associate srih_interaction_document; archive ref
+Backend --> Web: 201 {interactionId, attachments[state]}
+
+Failure paths:
+Rule not met -> 400 with F-016's words, nothing saved; edits kept on screen
+Email gone -> 409 source_gone; mail down -> 503 source_unavailable; nothing saved
+Store down or timeout after send -> 503 / outcome_unknown; change set all or nothing; item stays new
+Documents down -> interaction saved; attachment "Not stored yet" (owner only)
+Label not applied -> "Stored, label not applied"; no document row; flow.failed alert at the first result
+```
+
+**S7 — Waiting attachment retry**
+
+```text
+Web (tick) -> Backend: POST /api/v1/capture/waiting-attachments/retries
+Backend -> CON-08: own waiting refs due now (<= 10)
+for each: Backend -> CON-08: interaction readable by the user?
+          Backend -> CON-02: readAttachment as the user
+          Backend -> F-007 gateway: storeDocument(same hubDocumentId; folder for scope and level now)
+          stored with label -> document row + associate; archive ref
+Backend --> Web: 200 {stored, stillWaiting, failed}
+
+Failure paths:
+Email deleted -> email_gone; the user is told on the interaction
+8th failed attempt -> retries_used_up; flow.failed alert (no content)
+Interaction no longer openable -> not stored; alert
+Reference no longer readable by its owner -> never read, never retried (known limit)
+User signed out -> no request, so no attempt is used
+```
+
+**S8 — Teams tab sign-in**
+
+```text
+Teams -> Web: tab address ?host=teams&theme=...&page=home (F-010 R-09)
+Web -> MSAL nested app authentication: hub token for the Teams user (no second sign-in)
+Web -> Backend: GET /me (F-004); shell loads; session tick starts for a capture user
+
+Failure paths:
+Nested app auth unavailable or fails, or identity down -> "We couldn't sign you in through Teams. Sign in to continue."
+  with "Sign in" (F-004 page); no record or count is shown
+```
+
+### 16.5 Processing locations added by F-018
+
+| Component | Region | In Australia? |
+|---|---|---|
+| Capture doors and domain | existing backend (F-011 Australian region when hosted) | Yes |
+| Capture records (5 tables) | Dataverse, Australia geography | Yes |
+| Stored attachments | SharePoint per catalogue | Yes |
+| Outlook add-in page | served with the web app | Yes |
+| office.js | Microsoft's script host [Confirm] | Not applicable: receives no hub data (DEC-F018-13) |
+| Teams client | user's device | Not applicable: no data sent |
+
+### 16.6 Rollback (F-018)
+
+Revert the F-018 merge commits, then `npm run generate` to rebuild pack 2.12.0. The new columns are optional and the
+tables are new, so nothing is migrated; F-016's write path returns to its door; CON-03 returns to 1.0.0. Packages under
+`dist/` are build output, never deployed. A person removes any add-in, Teams app or app-registration change made in the
+sandbox.
+
+### 16.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/018-capture/spec.md` | G2-approved | `b7c507508356` |
+| `specs/018-capture/plan.md` | plan stage | see G3 pack |
+| `specs/018-capture/data-model.md` | plan stage | see G3 pack |
+| `specs/018-capture/contracts/capture-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/018-capture/contracts/capture-ports.md` | plan stage | see G3 pack |

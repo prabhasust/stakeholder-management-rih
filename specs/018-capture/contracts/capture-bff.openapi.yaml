@@ -385,7 +385,7 @@ paths:
         of the last window read in full. Then the user's new matched items whose meeting ended in the last 7 days (at
         most 20) are read again and marked meeting_cancelled when cancelled. At most 20 pages of 100 events per run; the
         rest is read on the next request (DEC-F018-03). A second request while one runs answers state running. Retries
-        run out (a calendar failure on 3 requests in a row) raise one support alert with no content (FR-030, IT-77).
+        run out (3 failed runs in a row) raise one support alert with no content (FR-030, IT-77).
       x-srih-door-kind: write
       x-srih-access-probe: capture
       parameters:
@@ -603,7 +603,7 @@ components:
         sourceType: {$ref: '#/components/schemas/CaptureSourceType'}
         title: {type: string, maxLength: 200, description: 'For a note, "Notes added {date}"; never the note text.', x-data-class: restricted}
         date: {type: string, format: date-time, x-data-class: general}
-        marks: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/ReviewMark'}}
+        marks: {type: array, maxItems: 2, description: 'Only marks known without matching people: automatic_reply and meeting_cancelled. The rest appear on the review.', items: {$ref: '#/components/schemas/ReviewMark'}}
     CaptureItemPage:
       type: object
       additionalProperties: false
@@ -661,7 +661,7 @@ components:
         interactionType: {oneOf: [{$ref: '#/components/schemas/TypeCode'}, {type: 'null'}]}
         occurredAt: {type: string, format: date-time, x-data-class: general}
         endsAt: {type: [string, 'null'], format: date-time, x-data-class: general}
-        people: {type: array, maxItems: 41, items: {$ref: '#/components/schemas/ProposedPerson'}}
+        people: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/ProposedPerson'}}
         notListedCount: {type: integer, minimum: 0, x-data-class: general}
         attachments: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/ProposedAttachment'}}
         noteText: {type: [string, 'null'], maxLength: 4000, description: Only with the column profile; null otherwise (FR-042)., x-data-class: opinion}
@@ -699,7 +699,7 @@ components:
         occurredAt: {type: string, format: date-time, x-data-class: general}
         subject: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
         fields: {$ref: '#/components/schemas/InteractionFields'}
-        people: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/LinkInput'}}
+        people: {type: array, maxItems: 40, description: One entry per link; a person with two roles is sent as two entries (the role is on the link, D2)., items: {$ref: '#/components/schemas/LinkInput'}}
         topics: {type: array, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/Uuid'}}
         scope: {$ref: '#/components/schemas/TeamScope'}
         sensitivity: {$ref: '#/components/schemas/Sensitivity'}
