@@ -1,9 +1,9 @@
 # sdd-cloud: tasks
 
-**Needs input.** Ordered, small, test-first tasks for the module in [`spec.md`](spec.md) and
-[`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. Nothing here starts until
-the owner has signed ADR-SDDC-16 (01 to 15 are accepted; see [`adr/`](adr/README.md)) and said to
-start. Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
+**In progress: phase 1.** Ordered, small, test-first tasks for the module in [`spec.md`](spec.md)
+and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. Every ADR in
+[`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
+phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
 **Size:** 62 tasks in six phases. T059 to T062 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020) proves one real stage round trip and ends
@@ -37,12 +37,11 @@ that is not a ticked box in `implementation-notes.md`.
 
 The owner answered spec Q1 to Q14 on 8 December 2026 (spec section 9). State of phase 0:
 
-- **Done:** ADR-SDDC-01 to 15 accepted by the owner on 8 Dec 2026 (text at `1715b684`). The Google
-  Cloud project and billing are ready (owner, 8 Dec 2026: "project is ready"); their IDs stay in the
-  owner's own variables file, not in this repository (Q3). Q14 is decided (Playwright's Chromium,
-  D16).
-- **Before T001:** the owner signs ADR-SDDC-16 (Q14, written after the others were signed), and
-  says to start.
+- **Done:** ADR-SDDC-01 to 15 accepted by the owner on 8 Dec 2026 (text at `1715b684`), and
+  ADR-SDDC-16 the same day (text at `127d935d`). The Google Cloud project and billing are ready
+  (owner, 8 Dec 2026: "project is ready"); their IDs stay in the owner's own variables file, not in
+  this repository (Q3). Q14 is decided (Playwright's Chromium, D16). The owner said to start phase 1
+  ("Yes, start phase 1").
 - **The owner's to manage, not a blocker:** the $25 budget alert (Q3; "do not worry about budget
   yet, I will manage"). Note: nothing is spent before T020, when the owner first applies the
   Terraform, so the owner may want the alert in place by then. The owner decides.

@@ -1,9 +1,9 @@
 # sdd-cloud decision records
 
-**Needs input.** ADR-SDDC-01 to 15 were accepted by Prabha Periasamy, product owner, on
-8 December 2026 ("I sign ADR-SDDC-01 to 15", typed in the sdd-cloud review session). The
-signature covers their text at commit `1715b684`; none of them has changed since. ADR-SDDC-16 is
-proposed and waits for the owner's signature before phase 1 (spec Q9).
+**Accepted.** Every record is signed by Prabha Periasamy, product owner, on 8 December 2026, in
+the sdd-cloud review session: ADR-SDDC-01 to 15 ("I sign ADR-SDDC-01 to 15"), covering their text
+at commit `1715b684`, and ADR-SDDC-16 ("I sign ADR-SDDC-16"), covering its text at `127d935d`.
+None has changed since its signature.
 
 Sixteen ADRs in all, signed before phase 1 (spec Q9, answered 8 December 2026). They turn decisions D1 to D14 of [`plan.md`](../plan.md) section 18 into
 records. ADR-SDDC-15 adds the platform choice, because `AGENTS.md` asks for an ADR for every new
@@ -47,7 +47,7 @@ carried over to new text.
 | [ADR-SDDC-13](ADR-SDDC-13-one-audit-file-per-execution.md) | One audit file per execution, merged when read | D13 | | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-14](ADR-SDDC-14-per-worktree-commit-guard.md) | A per-worktree hooks path refuses commits on a feature the cloud holds | D14 | | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-15](ADR-SDDC-15-google-cloud-run-in-australia.md) | Stage jobs run on Google Cloud Run in Australia; Claude through the Anthropic API | D15 | Q4, Q5 | Accepted 8 Dec 2026 (`1715b684`) |
-| [ADR-SDDC-16](ADR-SDDC-16-playwright-chromium-in-the-image.md) | The browser tests in the image run in Playwright's bundled Chromium | D16 | Q14 | Proposed |
+| [ADR-SDDC-16](ADR-SDDC-16-playwright-chromium-in-the-image.md) | The browser tests in the image run in Playwright's bundled Chromium | D16 | Q14 | Accepted 8 Dec 2026 (`127d935d`) |
 
 ## Sources used
 

@@ -1,7 +1,7 @@
 # sdd-cloud: specification
 
-**Needs input.** The owner answered the open questions on 8 December 2026 (section 9). Phase 1
-starts when the owner has signed the ADRs in [`adr/`](adr/README.md). Q13 is decided at the end of
+**Ready for review.** The owner answered the open questions on 8 December 2026 (section 9), signed
+every ADR in [`adr/`](adr/README.md), and said to start phase 1. Q13 is decided at the end of
 phase 1, from the screenshot comparison.
 
 | | |
@@ -356,7 +356,7 @@ for the owner to sign before phase 1 (Q9).
 | Q6 | Notifications | **None.** The owner follows progress in the Claude Code chat, where the coordinator agent uses `status` and `watch` | No notification channel, alert policy or Pub/Sub topic (FR-07, FR-39, FR-44); ADR-SDDC-09 |
 | Q7 | Keep WVR-E2E-01 and DEC-TEST-LOAD-01 for cloud runs? | **Keep both** until three features have run in the cloud, then decide | NFR-14 unchanged; the owner decides again after T047 |
 | Q8 | May the coordinator job approve delegated gates in the cloud? | **Yes**, within DLG-001. The owner extends DLG-001 to the end of 11 Dec 2026 (`governance/decisions/agent-delegation.yaml` is human-owned: the owner makes that edit) | Delegated mode is in scope (US-09.3, FR-50, T051, T052). It falls back to a draft whenever DLG-001 has expired or does not cover the feature or gate |
-| Q9 | Decision record for new services and dependencies | **ADRs that the owner signs before phase 1** | [`adr/`](adr/README.md): ADR-SDDC-01 to 15 accepted on 8 Dec 2026 (text at `1715b684`); ADR-SDDC-16 (Q14) proposed, to sign before T001 |
+| Q9 | Decision record for new services and dependencies | **ADRs that the owner signs before phase 1** | [`adr/`](adr/README.md): ADR-SDDC-01 to 15 accepted on 8 Dec 2026 (text at `1715b684`); ADR-SDDC-16 (Q14) accepted the same day (text at `127d935d`) |
 | Q10 | Who runs what | **As recommended:** the owner runs `terraform apply`, image builds and secret values; the coordinator agent may run `run`, `pull`, `status`, `logs`, `watch` and `decide` within FR-47 | As written |
 | Q11 | Slots and sizes | **As proposed:** 3 slots in total, 2 heavy; heavy jobs 8 vCPU, 16 GiB and 24 hours; light jobs 2 vCPU, 4 GiB and 6 hours | plan sections 3 and 10.2 |
 | Q12 | Nightly time | **01:00 Australia/Sydney** | plan section 3 |

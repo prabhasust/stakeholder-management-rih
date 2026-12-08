@@ -1,6 +1,6 @@
 # ADR-SDDC-16 — The browser tests in the image run in Playwright's bundled Chromium
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9). The owner chose option A for spec Q14 on 8 Dec 2026 ("accept Chromium for the browser", relayed by the sdd-cloud review session).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-16" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `127d935d`. The owner chose option A for spec Q14 on 8 Dec 2026 ("accept Chromium for the browser", relayed by the sdd-cloud review session).
 - **Plan decision:** D16
 - **Requirements driving it:** FR-01, FR-09, FR-57; NFR-14
 - **Context:** `browserChannel()` in `tests/e2e/playwright.config.ts` uses `SRIH_BROWSER_CHANNEL` if set, else installed Google Chrome on macOS, else Playwright's bundled browser. The performance test configurations use the same fallback. On the owner's Mac the tests therefore run in installed Chrome; in the Linux image there is no Chrome (spec R17). The setup must give the same result every time it is built (FR-09).

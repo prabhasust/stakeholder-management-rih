@@ -1,8 +1,8 @@
 # sdd-cloud: plan
 
-**Needs input.** How the module described in [`spec.md`](spec.md) is built, with the owner's answers
-of 8 December 2026 (spec section 9). Phase 1 starts when the owner has signed the ADRs in
-[`adr/`](adr/README.md). Spec Q13 is decided at the end of phase 1, from the screenshot comparison.
+**Ready for review.** How the module described in [`spec.md`](spec.md) is built, with the owner's
+answers of 8 December 2026 (spec section 9). Every ADR in [`adr/`](adr/README.md) is signed, and
+the owner said to start phase 1. Spec Q13 is decided at the end of phase 1, from the screenshot comparison.
 
 | | |
 |---|---|
@@ -634,7 +634,7 @@ No new lint tool is added; Python is checked with `python3 -m compileall` and th
 
 | Phase | Goal | Exit criterion |
 |---|---|---|
-| 0 | Owner decisions (answered 8 Dec 2026, spec section 9; Q13 decided at the phase 1 stop). Done: project and billing ready; ADR-SDDC-01 to 15 accepted. Open: ADR-SDDC-16 signature. The owner's to manage: the $25 budget alert. Needed only before phase 4b: DLG-001 extended (Q8). The build folder the path guard accepts is done (risk K1) | ADR-SDDC-16 signed and the owner says to start |
+| 0 | Owner decisions (answered 8 Dec 2026, spec section 9; Q13 decided at the phase 1 stop). Done: project and billing ready; ADR-SDDC-01 to 16 accepted; the owner said to start phase 1. The owner's to manage: the $25 budget alert. Needed only before phase 4b: DLG-001 extended (Q8). The build folder the path guard accepts is done (risk K1) | Done, 8 Dec 2026 |
 | 1 | **One real stage round trip** on a probe feature: minimal image, minimal Terraform (registry, bucket, `sdd-agent`, one secret, `sdd-step`), `run` and `pull` with lease and manifests, the entrypoint steps 1 to 5, 8, 11 and 13 to 15, the driver adapter | Spec SC-01 shown twice: the spec stage, a local decision, then the plan stage. One owner screenshot script run in a job and on the laptop, compared, with the browser of each recorded (spec Q13, Q14). The probe runs in a separate clone of the repository with `SDD_HOME` and `SDD_MANIFEST` pointing at it and one probe feature (`F-900`), so no real feature, branch or `.sdd/` folder is touched |
 | 2 | Safe for real features: outcomes and run environment, exit-code contract, stage retry, usage limit, merge refs, `decide`, `records`, commit guard, laptop-only scripts, redaction and scan, light job, audit merge, lease break, regional logs | One real feature chosen by the owner (not running locally, and one that changes a screen) goes from spec to the pr gate in the cloud; its screenshot scripts run on the laptop after each `pull` (spec FR-58), or, if the owner accepted cloud pictures at phase 1 (spec Q13), its cloud pictures are compared once with laptop pictures of the same commit |
 | 3 | Scheduling and monitoring: queue, dispatcher, `run --ready`, Scheduler, events, `status`, `logs`, `watch`, `peek`, progress, nightly | Three features run overnight with the laptop asleep; the nightly result is in `.sdd/coordinator/nightly/` |
