@@ -1,6 +1,6 @@
 # ADR-SDDC-09 — No push notifications: `status` and `watch` in the Claude Code chat
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9). The owner chose option C for spec Q6 on 8 Dec 2026 ("will use Claude Code chat interface").
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`. The owner chose option C for spec Q6 on 8 Dec 2026 ("will use Claude Code chat interface").
 - **Plan decision:** D9 (changed from option A in draft 1)
 - **Requirements driving it:** FR-38, FR-39, FR-41 to FR-44; SC-10; US-03
 - **Context:** The owner must learn when a feature reaches a gate, fails, hits a usage limit or has a secret found. Draft 1 proposed email alerts. The owner follows the build in the Claude Code chat, where the coordinator agent already runs commands.

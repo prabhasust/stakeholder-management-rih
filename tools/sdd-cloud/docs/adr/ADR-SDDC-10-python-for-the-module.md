@@ -1,6 +1,6 @@
 # ADR-SDDC-10 — The module is written in Python
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D10
 - **Requirements driving it:** NFR-12; FR-51
 - **Context:** The pair developer must read, explain and change every line (`AGENTS.md`, code readability standard). The SDD driver is a Python `uv` script.

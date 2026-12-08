@@ -1,6 +1,6 @@
 # ADR-SDDC-07 — The image carries the tools; the driver and prompts come from the restored commit
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D7
 - **Requirements driving it:** FR-01, FR-02, FR-05; NFR-14
 - **Context:** The driver (`tools/sdd.py`), workflows, prompts, `.specify/` and `.claude/` change often on the base branch. A stage must run with the same copies the branch was built with, as on the laptop.

@@ -1,7 +1,11 @@
 # sdd-cloud decision records
 
-**Needs input.** Sixteen proposed ADRs for the product owner to sign before phase 1 (spec Q9,
-answered 8 December 2026). They turn decisions D1 to D14 of [`plan.md`](../plan.md) section 18 into
+**Needs input.** ADR-SDDC-01 to 15 were accepted by Prabha Periasamy, product owner, on
+8 December 2026 ("I sign ADR-SDDC-01 to 15", typed in the sdd-cloud review session). The
+signature covers their text at commit `1715b684`; none of them has changed since. ADR-SDDC-16 is
+proposed and waits for the owner's signature before phase 1 (spec Q9).
+
+Sixteen ADRs in all, signed before phase 1 (spec Q9, answered 8 December 2026). They turn decisions D1 to D14 of [`plan.md`](../plan.md) section 18 into
 records. ADR-SDDC-15 adds the platform choice, because `AGENTS.md` asks for an ADR for every new
 external service and dependency, and D1 to D14 do not cover Google Cloud itself. ADR-SDDC-16
 records the browser decision (spec Q14), made after the first fifteen were written.
@@ -20,25 +24,29 @@ Read each record. Then either:
 For an ADR you do not accept, name the option you want instead. The spec, plan and tasks then
 change to match before phase 1 starts.
 
+A signature covers the text at the commit it names. If an accepted ADR's text changes later, its
+Status line says "changed since signing" and the owner signs it again; the old signature is never
+carried over to new text.
+
 ## Index
 
 | ADR | Decision | Plan | Owner question | Status |
 |---|---|---|---|---|
-| [ADR-SDDC-01](ADR-SDDC-01-git-bundles-in-an-australian-bucket.md) | Work travels as git bundles and a state archive in a private bucket in Australia | D1 | Q1 | Proposed |
-| [ADR-SDDC-02](ADR-SDDC-02-wip-commit-carries-a-stage.md) | A stage's uncommitted work travels as a `wip` commit on the feature branch | D2 | | Proposed |
-| [ADR-SDDC-03](ADR-SDDC-03-lease-object-with-generation-checks.md) | The lease is a bucket object changed only with generation checks | D3 | | Proposed |
-| [ADR-SDDC-04](ADR-SDDC-04-cli-and-scheduler-start-queued-runs.md) | Queued runs start from the CLI and a Cloud Scheduler interval | D4 | | Proposed |
-| [ADR-SDDC-05](ADR-SDDC-05-google-client-libraries-in-one-file.md) | Google's pinned Python client libraries, imported in one file | D5 | | Proposed |
-| [ADR-SDDC-06](ADR-SDDC-06-heavy-and-light-step-jobs.md) | Two step jobs, heavy and light, from one image | D6 | Q11 | Proposed |
-| [ADR-SDDC-07](ADR-SDDC-07-driver-from-the-restored-commit.md) | The image carries the tools; the driver and prompts come from the restored commit | D7 | | Proposed |
-| [ADR-SDDC-08](ADR-SDDC-08-anthropic-api-key-from-secret-manager.md) | The Claude credential is an Anthropic API key from Secret Manager | D8 | Q2 | Proposed |
-| [ADR-SDDC-09](ADR-SDDC-09-no-push-notifications.md) | No push notifications: `status` and `watch` in the Claude Code chat | D9 | Q6 | Proposed |
-| [ADR-SDDC-10](ADR-SDDC-10-python-for-the-module.md) | The module is written in Python | D10 | | Proposed |
-| [ADR-SDDC-11](ADR-SDDC-11-terraform-state-in-an-australian-bucket.md) | Terraform state in a Cloud Storage backend in Australia | D11 | | Proposed |
-| [ADR-SDDC-12](ADR-SDDC-12-settings-in-sdd-cloud-yaml.md) | Repository settings live in `sdd-cloud.yaml` at the repository root | D12 | | Proposed |
-| [ADR-SDDC-13](ADR-SDDC-13-one-audit-file-per-execution.md) | One audit file per execution, merged when read | D13 | | Proposed |
-| [ADR-SDDC-14](ADR-SDDC-14-per-worktree-commit-guard.md) | A per-worktree hooks path refuses commits on a feature the cloud holds | D14 | | Proposed |
-| [ADR-SDDC-15](ADR-SDDC-15-google-cloud-run-in-australia.md) | Stage jobs run on Google Cloud Run in Australia; Claude through the Anthropic API | D15 | Q4, Q5 | Proposed |
+| [ADR-SDDC-01](ADR-SDDC-01-git-bundles-in-an-australian-bucket.md) | Work travels as git bundles and a state archive in a private bucket in Australia | D1 | Q1 | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-02](ADR-SDDC-02-wip-commit-carries-a-stage.md) | A stage's uncommitted work travels as a `wip` commit on the feature branch | D2 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-03](ADR-SDDC-03-lease-object-with-generation-checks.md) | The lease is a bucket object changed only with generation checks | D3 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-04](ADR-SDDC-04-cli-and-scheduler-start-queued-runs.md) | Queued runs start from the CLI and a Cloud Scheduler interval | D4 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-05](ADR-SDDC-05-google-client-libraries-in-one-file.md) | Google's pinned Python client libraries, imported in one file | D5 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-06](ADR-SDDC-06-heavy-and-light-step-jobs.md) | Two step jobs, heavy and light, from one image | D6 | Q11 | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-07](ADR-SDDC-07-driver-from-the-restored-commit.md) | The image carries the tools; the driver and prompts come from the restored commit | D7 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-08](ADR-SDDC-08-anthropic-api-key-from-secret-manager.md) | The Claude credential is an Anthropic API key from Secret Manager | D8 | Q2 | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-09](ADR-SDDC-09-no-push-notifications.md) | No push notifications: `status` and `watch` in the Claude Code chat | D9 | Q6 | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-10](ADR-SDDC-10-python-for-the-module.md) | The module is written in Python | D10 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-11](ADR-SDDC-11-terraform-state-in-an-australian-bucket.md) | Terraform state in a Cloud Storage backend in Australia | D11 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-12](ADR-SDDC-12-settings-in-sdd-cloud-yaml.md) | Repository settings live in `sdd-cloud.yaml` at the repository root | D12 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-13](ADR-SDDC-13-one-audit-file-per-execution.md) | One audit file per execution, merged when read | D13 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-14](ADR-SDDC-14-per-worktree-commit-guard.md) | A per-worktree hooks path refuses commits on a feature the cloud holds | D14 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-15](ADR-SDDC-15-google-cloud-run-in-australia.md) | Stage jobs run on Google Cloud Run in Australia; Claude through the Anthropic API | D15 | Q4, Q5 | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-16](ADR-SDDC-16-playwright-chromium-in-the-image.md) | The browser tests in the image run in Playwright's bundled Chromium | D16 | Q14 | Proposed |
 
 ## Sources used

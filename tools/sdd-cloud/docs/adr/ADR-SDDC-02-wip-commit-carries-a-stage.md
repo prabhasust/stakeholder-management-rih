@@ -1,6 +1,6 @@
 # ADR-SDDC-02 — A stage's uncommitted work travels as a `wip` commit on the feature branch
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D2
 - **Requirements driving it:** FR-14, FR-18, FR-19; SC-01
 - **Context:** The builder never commits (`prompts/implement-guardrails.md`: "Do not commit"); the workflow commits only at `finish`. A git bundle carries commits only, so a stage's edits must become a commit to travel. The laptop's `snapshot-all.sh` already makes `wip` commits for the same reason.

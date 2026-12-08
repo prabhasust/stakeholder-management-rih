@@ -1,6 +1,6 @@
 # ADR-SDDC-13 — One audit file per execution, merged when read
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D13
 - **Requirements driving it:** FR-21; SC-04
 - **Context:** The driver appends audit events to `.sdd/audit.jsonl` under a lock that works only inside one process. Jobs run in other processes on other machines, and a Cloud Storage object cannot be appended to safely.

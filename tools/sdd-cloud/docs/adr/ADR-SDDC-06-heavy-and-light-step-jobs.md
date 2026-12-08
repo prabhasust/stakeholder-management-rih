@@ -1,6 +1,6 @@
 # ADR-SDDC-06 — Two step jobs, heavy and light, from one image
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9). The owner accepted the sizes for spec Q11 on 8 Dec 2026.
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`. The owner accepted the sizes for spec Q11 on 8 Dec 2026.
 - **Plan decision:** D6
 - **Requirements driving it:** FR-07, FR-36; NFR-10
 - **Context:** Implement and convergence rounds build and test the product and need CPU and memory. Spec, plan and tasks stages mostly wait for Claude. **Source** (Cloud Run "Execute jobs" page): a single execution can override arguments, environment variables, task count and timeout, but not CPU or memory.

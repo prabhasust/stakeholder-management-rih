@@ -1,6 +1,6 @@
 # ADR-SDDC-01 — Work travels as git bundles and a state archive in a private bucket in Australia
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9). The owner chose option A for spec Q1 on 8 Dec 2026.
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`. The owner chose option A for spec Q1 on 8 Dec 2026.
 - **Plan decision:** D1
 - **Requirements driving it:** FR-13 to FR-22; SC-01, SC-05; NFR-05, NFR-07
 - **Context:** Each stage runs in a cloud job and its result must come back to the laptop, which stays the single source of truth. The builder never commits, and several files the driver needs are git-ignored (spec R1). Agents may not push (`AGENTS.md`; DLG-001 "not delegated").

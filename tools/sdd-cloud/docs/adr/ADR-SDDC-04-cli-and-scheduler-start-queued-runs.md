@@ -1,6 +1,6 @@
 # ADR-SDDC-04 — Queued runs start from the CLI and a Cloud Scheduler interval
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D4
 - **Requirements driving it:** FR-36 to FR-38; NFR-02, NFR-08; US-04
 - **Context:** Queued work must start when a slot frees, even with the laptop asleep. Agent jobs must not hold the right to start jobs (least privilege, NFR-02).

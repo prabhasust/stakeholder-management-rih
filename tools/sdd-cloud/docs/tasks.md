@@ -2,8 +2,8 @@
 
 **Needs input.** Ordered, small, test-first tasks for the module in [`spec.md`](spec.md) and
 [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. Nothing here starts until
-the owner has signed the ADRs in [`adr/`](adr/README.md). Spec Q13 is decided at the phase 1 stop,
-from the T020 screenshot comparison.
+the owner has signed ADR-SDDC-16 (01 to 15 are accepted; see [`adr/`](adr/README.md)) and said to
+start. Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
 **Size:** 62 tasks in six phases. T059 to T062 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020) proves one real stage round trip and ends
@@ -35,12 +35,23 @@ that is not a ticked box in `implementation-notes.md`.
 
 ## Phase 0: owner decisions (no code)
 
-The owner answered spec Q1 to Q13 on 8 December 2026 (spec section 9). Before T001 the owner:
-signs ADR-SDDC-01 to 16 (Q9); creates the project and
-billing with the $25 budget alert (Q3); and extends DLG-001 in the human-owned
-`governance/decisions/agent-delegation.yaml` (Q8). Q14 is decided (Playwright's Chromium, D16).
-Q13 keeps its default (screenshot scripts on the laptop) until the phase 1 stop. These are not
-tasks for the builder. The build
+The owner answered spec Q1 to Q14 on 8 December 2026 (spec section 9). State of phase 0:
+
+- **Done:** ADR-SDDC-01 to 15 accepted by the owner on 8 Dec 2026 (text at `1715b684`). The Google
+  Cloud project and billing are ready (owner, 8 Dec 2026: "project is ready"); their IDs stay in the
+  owner's own variables file, not in this repository (Q3). Q14 is decided (Playwright's Chromium,
+  D16).
+- **Before T001:** the owner signs ADR-SDDC-16 (Q14, written after the others were signed), and
+  says to start.
+- **The owner's to manage, not a blocker:** the $25 budget alert (Q3; "do not worry about budget
+  yet, I will manage"). Note: nothing is spent before T020, when the owner first applies the
+  Terraform, so the owner may want the alert in place by then. The owner decides.
+- **Before T051 (phase 4b) only:** the owner extends DLG-001 in the human-owned
+  `governance/decisions/agent-delegation.yaml` (Q8).
+- **At the phase 1 stop:** Q13, decided from the T020 screenshot comparison; until then the
+  screenshot scripts run on the laptop.
+
+None of these are tasks for the builder. The build
 folder the path guard accepts is done: the worktree `../srih-sdd-cloud` on branch `chore/sdd-cloud`
 (plan risk K1).
 

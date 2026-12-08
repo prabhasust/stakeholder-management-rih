@@ -1,6 +1,6 @@
 # ADR-SDDC-14 — A per-worktree hooks path refuses commits on a feature the cloud holds
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D14
 - **Requirements driving it:** FR-25; SC-05
 - **Context:** While the cloud holds a feature, a commit in its laptop worktree (by a person or by `snapshot-all.sh`) would fork the branch (plan risks K7 and K8).

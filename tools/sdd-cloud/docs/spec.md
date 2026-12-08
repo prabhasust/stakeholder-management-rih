@@ -296,7 +296,7 @@ the result back, as if it had run on the laptop.
 | NFR-07 | Reliability | Every upload is checked by SHA-256. A run and a pull can each be repeated safely: the second attempt finds the first one's result and does not duplicate it. |
 | NFR-08 | Reliability | A job that dies without a result is found by the dispatcher within one scheduler interval and reported. |
 | NFR-09 | Observability | Every execution writes structured log lines with the feature, run ID, execution, attempt, stage and step. Logs are kept for a set retention period in an Australian log bucket. |
-| NFR-10 | Cost | Light stages run on a small job size and heavy stages on a large one. Slot limits cap parallel spend. A budget alert ($25) is set by the owner on the billing account (Q3); it reports spend and does not stop jobs. |
+| NFR-10 | Cost | Light stages run on a small job size and heavy stages on a large one. Slot limits cap parallel spend. A budget alert ($25) is the owner's to set on the billing account, when the owner chooses (Q3); it reports spend and does not stop jobs. |
 | NFR-11 | Governance | No change to a human-owned file. `tools/sdd.py` changes are limited to the adapter in `plan.md` section 9. Merges into the base stay local and need the human code-owner review (G5). |
 | NFR-12 | Readability | Code follows `governance/standards/code-readability-standard.md`: plain Python, glossary names, comments that say why, one task per commit. |
 | NFR-13 | Portability | The cloud-specific layer stays thin (FR-54), so an Azure adapter is a new file, not a rewrite. |
@@ -350,13 +350,13 @@ for the owner to sign before phase 1 (Q9).
 |---|---|---|---|
 | Q1 | How work travels: bucket bundles or GitHub branches | **Git bundles and a state archive in a private bucket in Australia** | As written (FR-13 to FR-22); ADR-SDDC-01 |
 | Q2 | Claude credential | **Anthropic API key** (`auth_mode = api_key`) | FR-04, US-11; ADR-SDDC-08 |
-| Q3 | Project, billing account and budget alert | **Given.** The project ID and billing account stay in the owner's own variables file and billing settings, not in this repository. Budget alert: $25, set by the owner on the billing account | NFR-10; T014 keeps variables files out of git; T020 |
+| Q3 | Project, billing account and budget alert | **Given, and ready.** The project and billing are set up (owner, 8 Dec 2026: "project is ready"). The project ID and billing account stay in the owner's own variables file and billing settings, not in this repository. Budget alert: $25, set and timed by the owner on the billing account ("do not worry about budget yet, I will manage"); it is not a builder task and does not block T001. Nothing is spent before T020, the owner's first `terraform apply` | NFR-10; T014 keeps variables files out of git; T020 |
 | Q4 | Does UST policy allow Google Cloud for build tooling and this repository's content? | **Yes.** The bucket will hold the baseline, which names the real client | Build may start once the ADRs are signed; ADR-SDDC-15 |
 | Q5 | Where Claude processes prompts | **Anthropic API, outside Australia, as today** | SC-08, NFR-06; ADR-SDDC-15 |
 | Q6 | Notifications | **None.** The owner follows progress in the Claude Code chat, where the coordinator agent uses `status` and `watch` | No notification channel, alert policy or Pub/Sub topic (FR-07, FR-39, FR-44); ADR-SDDC-09 |
 | Q7 | Keep WVR-E2E-01 and DEC-TEST-LOAD-01 for cloud runs? | **Keep both** until three features have run in the cloud, then decide | NFR-14 unchanged; the owner decides again after T047 |
 | Q8 | May the coordinator job approve delegated gates in the cloud? | **Yes**, within DLG-001. The owner extends DLG-001 to the end of 11 Dec 2026 (`governance/decisions/agent-delegation.yaml` is human-owned: the owner makes that edit) | Delegated mode is in scope (US-09.3, FR-50, T051, T052). It falls back to a draft whenever DLG-001 has expired or does not cover the feature or gate |
-| Q9 | Decision record for new services and dependencies | **ADRs that the owner signs before phase 1** | [`adr/`](adr/README.md), ADR-SDDC-01 to 16 |
+| Q9 | Decision record for new services and dependencies | **ADRs that the owner signs before phase 1** | [`adr/`](adr/README.md): ADR-SDDC-01 to 15 accepted on 8 Dec 2026 (text at `1715b684`); ADR-SDDC-16 (Q14) proposed, to sign before T001 |
 | Q10 | Who runs what | **As recommended:** the owner runs `terraform apply`, image builds and secret values; the coordinator agent may run `run`, `pull`, `status`, `logs`, `watch` and `decide` within FR-47 | As written |
 | Q11 | Slots and sizes | **As proposed:** 3 slots in total, 2 heavy; heavy jobs 8 vCPU, 16 GiB and 24 hours; light jobs 2 vCPU, 4 GiB and 6 hours | plan sections 3 and 10.2 |
 | Q12 | Nightly time | **01:00 Australia/Sydney** | plan section 3 |

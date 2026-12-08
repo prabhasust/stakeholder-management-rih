@@ -1,6 +1,6 @@
 # ADR-SDDC-05 — Google's pinned Python client libraries, imported in one file
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D5
 - **Requirements driving it:** FR-54; NFR-12, NFR-13
 - **Context:** The CLI, the dispatcher and the job call Cloud Storage, Cloud Run and Cloud Logging. New dependencies need a record (`AGENTS.md`). The cloud layer must stay thin so an Azure adapter can be added later (FR-54).

@@ -1,6 +1,6 @@
 # ADR-SDDC-11 — Terraform state in a Cloud Storage backend in Australia
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D11
 - **Requirements driving it:** FR-06, FR-09, FR-12; SC-06; NFR-05
 - **Context:** Terraform keeps a record of what it created. A lost laptop must not lose that record. The state must hold no secret value.

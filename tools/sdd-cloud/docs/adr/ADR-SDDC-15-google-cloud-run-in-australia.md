@@ -1,6 +1,6 @@
 # ADR-SDDC-15 — Stage jobs run on Google Cloud Run in Australia; Claude through the Anthropic API
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9). The owner confirmed on 8 Dec 2026 that UST policy allows Google Cloud for build tooling and this repository's content (spec Q4), and chose the Anthropic API (spec Q5).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`. The owner confirmed on 8 Dec 2026 that UST policy allows Google Cloud for build tooling and this repository's content (spec Q4), and chose the Anthropic API (spec Q5).
 - **Plan decision:** D15 (added for this record; `AGENTS.md` needs an ADR for every new external service)
 - **Requirements driving it:** SC-02, SC-03, SC-08; NFR-05, NFR-06, NFR-10
 - **Context:** One 8-core, 16 GB laptop runs up to three features at once; it reached a load of 14, full test runs time out, and features take too long (spec section 1). This is build tooling: the product itself is hosted on Azure (product ADR-001) and does not change.

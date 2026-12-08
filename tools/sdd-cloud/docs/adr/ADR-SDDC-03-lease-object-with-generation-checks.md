@@ -1,6 +1,6 @@
 # ADR-SDDC-03 — The lease is a bucket object changed only with generation checks
 
-- **Status:** Proposed, 8 Dec 2026. Not yet accepted; the product owner signs it (spec Q9).
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`.
 - **Plan decision:** D3
 - **Requirements driving it:** FR-23 to FR-26; SC-05
 - **Context:** A feature must have one writer at a time: the laptop or the cloud. Two writers would fork the branch (plan risk K7). The lease must be atomic to create and safe to change.
