@@ -37,6 +37,24 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   The test that attempt 2 writes under its own number after a crash passed before T024: phase 1
   already did that (T017), and the test now guards it.
 
+### T025, T026: merging refs before the stage
+
+- **A ref is a local branch** of the laptop repository. `run` puts it in the bundle, so the job
+  merges `origin/<ref>` with `--no-ff`. A remote-only name or a commit ID is refused, because the
+  bundle carries branches.
+- **The feature must have started**: before `sdd start` there is no feature branch to merge into.
+- **`stop` (the default):** on a conflict the merge is aborted, no stage runs, the feature goes
+  back as it arrived, and the result is `merge-conflict` with the conflicting files listed.
+- **`builder`** needs a rejected gate (the revise round is what resolves the conflict) and one ref
+  (one merge can be in progress at a time). The job adds the conflicting files to the rejection's
+  comment in `.sdd/approvals/<feature>/<gate>.json`, which the driver already writes into the
+  feedback file the revise step reads, so `tools/sdd.py` is not changed. After the stage, the merge
+  is committed only if no file still has a conflict marker; otherwise the feature goes back as it
+  arrived and the result is `merge-conflict`.
+- **Conflict markers** are lines starting with seven `<` or seven `>` and a space. A bare `=======`
+  is not counted: it is also a Markdown heading underline, and a real conflict always has the
+  other two.
+
 ## Phase 1
 
 ### How the checks run on this laptop
