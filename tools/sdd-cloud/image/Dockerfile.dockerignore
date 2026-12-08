@@ -8,6 +8,7 @@
 !tools/sdd_governed.py
 !tools/agent_stage.py
 !tools/sdd-cloud/sdd_cloud
+!tools/sdd-cloud/job
 !tools/sdd-cloud/image/self-test.sh
 !workflows
 !prompts

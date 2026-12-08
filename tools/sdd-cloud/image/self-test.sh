@@ -29,6 +29,11 @@ python_version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3
 printf '%-12s %s\n' python3 "$python_version"
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || fail "tools/sdd.py needs Python 3.10 or later"
 
+echo "== The job's own Python environment (ADR-SDDC-05)"
+/opt/sdd-cloud/venv/bin/python -c 'import yaml, google.cloud.storage, google.cloud.run_v2; print("job venv     pyyaml", yaml.__version__, "| storage", google.cloud.storage.__version__)' \
+  || fail "the job's Python environment lacks its pinned libraries"
+[[ ":$PATH:" != *":/opt/sdd-cloud/venv/bin:"* ]] || fail "the job's Python environment is on the agent's PATH"
+
 echo "== Browser: Playwright's Chromium, never Google Chrome (spec Q14, D16)"
 chromium="$(find "$PLAYWRIGHT_BROWSERS_PATH" -path '*chromium-*' -name chrome -type f | head -n 1)"
 [[ -n "$chromium" ]] || fail "Playwright's Chromium is not in $PLAYWRIGHT_BROWSERS_PATH"

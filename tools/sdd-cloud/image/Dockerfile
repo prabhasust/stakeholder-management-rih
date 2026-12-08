@@ -78,9 +78,17 @@ RUN cd /opt/npm-warm \
  && ./node_modules/.bin/playwright install --with-deps chromium \
  && rm -rf /opt/npm-warm/node_modules /var/lib/apt/lists/*
 
+# sdd-cloud's own Python environment, with the same pins as tools/sdd-cloud/sdd-cloud.py (keep the
+# two in step; ADR-SDDC-05). It is not on the agent's PATH: only the job's command uses it, and the
+# driver runs with it because it has PyYAML.
+RUN uv venv /opt/sdd-cloud/venv --python /usr/bin/python3 \
+ && uv pip install --python /opt/sdd-cloud/venv/bin/python \
+      pyyaml==6.0.4 google-cloud-storage==3.17.3 google-cloud-run==0.16.3
+
 # The sdd-cloud code, and a pinned copy of the SDD package for the self-test and for a repository
 # that lacks one (FR-02).
 COPY tools/sdd-cloud/sdd_cloud /opt/sdd-cloud/sdd_cloud
+COPY tools/sdd-cloud/job /opt/sdd-cloud/job
 COPY tools/sdd-cloud/image/self-test.sh /opt/sdd-cloud/image/self-test.sh
 COPY tools/sdd.py tools/sdd_governed.py tools/agent_stage.py /opt/sdd-cloud/sdd-package/tools/
 COPY workflows /opt/sdd-cloud/sdd-package/workflows
@@ -110,3 +118,6 @@ ENV DISABLE_UPDATES=1 \
 USER sdd
 WORKDIR /work
 RUN /opt/sdd-cloud/image/self-test.sh
+
+# The job's command (plan section 6). Cloud Run passes the run and feature as overrides.
+CMD ["/opt/sdd-cloud/venv/bin/python", "/opt/sdd-cloud/job/entrypoint.py"]
