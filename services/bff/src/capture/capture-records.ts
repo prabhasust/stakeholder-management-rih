@@ -29,8 +29,8 @@ export function ownItems(request: AccessRequest, query?: OwnRowsQuery): OwnRows 
 }
 
 /** One capture item by id. Another user's item and a made-up id get the same `not_found`. */
-export async function ownItem(request: AccessRequest, id: string): Promise<ConnectorResult<StoredRecord>> {
-  const found = await firstOwnRow(request, "capture-item", { where: { id } });
+export async function ownItem(request: AccessRequest, id: string, fields?: string[]): Promise<ConnectorResult<StoredRecord>> {
+  const found = await firstOwnRow(request, "capture-item", { where: { id }, fields });
   if (found.status === "failure") return found;
   return found.value ? { ...found, value: found.value } : failure("read", "not_found");
 }

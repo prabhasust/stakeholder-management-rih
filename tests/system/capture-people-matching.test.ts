@@ -1,7 +1,8 @@
 // Opening a capture item proposes only people the user may open, worked out at that moment (TS-07; FR-004, FR-011,
 // FR-044, BRU-13, FS-ACC-09). Hidden and unknown addresses answer in one shape, and a shared address is never matched.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { matchOf } from "../../services/bff/src/capture/people-matching";
+import { matchOf, proposePeople } from "../../services/bff/src/capture/people-matching";
+import type { RegisterReader } from "../../services/bff/src/register/register-reads";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { captureUserOn, firstOf, storedItemsOf } from "../support/capture-calls";
 import { caseOf, eventsOf } from "../support/capture-pack-seeds";
@@ -9,7 +10,11 @@ import { caseOf, eventsOf } from "../support/capture-pack-seeds";
 type Person = { displayName: string; address: string; part: string; match: string; personId?: string; organisationName?: string | null };
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true }); }, 120_000);
+// A colleague has a person record only once F-014's internal-people sync has run.
+beforeAll(async () => {
+  system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true });
+  await system.runInternalPeopleSync();
+}, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 /** Saves the case's source as its first user and opens it. */
@@ -68,6 +73,7 @@ describe("TS-07 who the review proposes", () => {
     system.records.removeRow("contacts", stakeholder.personId!);
     const again = (await user.open(review.body.id)).body.people as Person[];
     system.records.reset();
+    await system.runInternalPeopleSync();
     expect(known(again)).toEqual([]);
     expect(again.find((person) => person.address === stakeholder.address)).toMatchObject({ match: "not_known" });
   });
@@ -107,6 +113,21 @@ describe("TS-07 a meeting under review (Story 2 scenario 10)", () => {
     expect(people.find((person) => person.part === "organiser")).toMatchObject({ match: "internal_colleague" });
     expect(people.find((person) => person.address === "gov-006@gov-sim.example")).toMatchObject({ match: "not_known" });
     expect(review.text).not.toContain("Please bring the revised feeder constraint map");
+  });
+});
+
+describe("FR-004 the organisation is named as on the date of the source", () => {
+  // No organisation of a capture case was renamed, so a stand-in reader gives one that was.
+  const rows: Record<string, unknown[]> = {
+    person: [{ id: "person-1", version: "1", fullName: "Synthetic Person", personType: "external", workEmail: "a@gov-sim.example", organisation: "org-1" }],
+    organisation: [{ id: "org-1", version: "1", name: "New Office", earlierName: "Old Office", nameChangedOn: "2026-06-01" }],
+  };
+  const reader = { listIn: async (table: string) => ({ ok: true, value: rows[table] }) } as unknown as RegisterReader;
+  const writer = { name: "A", workEmail: "A@gov-sim.example", part: "sender" as const, declined: false };
+
+  it.each([["2026-05-31T00:00:00Z", "Old Office"], ["2026-06-02T00:00:00Z", "New Office"]])("fr_004 on %s it is %s", async (date, name) => {
+    const proposed = await proposePeople(reader, [writer], Date.parse(date));
+    expect(proposed).toMatchObject({ ok: true, value: [{ match: "known_stakeholder", organisationName: name }] });
   });
 });
 

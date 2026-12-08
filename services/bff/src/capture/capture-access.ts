@@ -28,6 +28,12 @@ export function captureAccessOf(user: UserAccess): CaptureAccess {
   return { scope, sensitivity: LEVELS[lowest] };
 }
 
+/** The levels a confirm may choose from: every level up to the highest the user is cleared for in any team scope. */
+export function sensitivityChoicesOf(user: UserAccess): Sensitivity[] {
+  const highest = Math.max(-1, ...teamScopesOf(user).map((scope) => LEVELS.indexOf(user.clearance[scope] as Sensitivity)));
+  return LEVELS.slice(0, highest + 1);
+}
+
 /** Capture is for a user who has a team scope and may create an interaction there, because confirming does that. */
 export function mayUseCapture(user: UserAccess): boolean {
   if (teamScopesOf(user).length === 0) return false;

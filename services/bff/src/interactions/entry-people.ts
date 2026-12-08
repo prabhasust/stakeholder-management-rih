@@ -32,7 +32,7 @@ function readOrThrow<T>(read: { ok: true; value: T } | { ok: false; failure: Con
  * The name an organisation had on a date: its earlier name before a rename, its current name after (F-014's rename
  * keeps `earlierName` and the day it changed, `nameChangedOn`).
  */
-function nameOnDate(organisation: StoredRecord, occurredAt: number): string {
+export function nameOnDate(organisation: StoredRecord, occurredAt: number): string {
   const changed = textOf(organisation.nameChangedOn);
   const earlier = textOf(organisation.earlierName);
   if (changed !== null && earlier !== null && occurredAt < Date.parse(changed)) return earlier;

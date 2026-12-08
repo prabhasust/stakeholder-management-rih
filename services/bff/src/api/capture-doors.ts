@@ -1,8 +1,11 @@
 // The capture routes and the doors that read (contracts/capture-bff.openapi.yaml; FR-040). The server asks
 // `captureRouteOf` which door a request is, and `serveCaptureDoor` runs it. The work behind each door is built by its
 // own task; until then the door answers 501.
+import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import { openItem } from "../capture/item-review";
 import { isRemoved } from "../interactions/interaction-view";
-import { createRegisterReader } from "../register/register-reads";
+import { createRegisterReader, type RegisterReader } from "../register/register-reads";
+import { TimelineReadFailure } from "../timeline/entry-kinds";
 import {
   asCaptureUser, NOT_BUILT, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices, type CaptureOperation,
   type CaptureRoute,
@@ -87,6 +90,23 @@ const listCaptureItemsDoor: CaptureDoor = async (_services, call) =>
 const getMyCaptureRateDoor: CaptureDoor = async (_services, call) =>
   queryProblem(call.query, { from: isDate, to: isDate }) ?? NOT_BUILT;
 
+/** The reply to a failed read; a settings store that failed is the cause even when the read says otherwise. */
+const problemOfRead = (reader: RegisterReader, failure: ConnectorFailureResult): RegisterDoorOutcome =>
+  ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, "one") });
+
+const openCaptureItemDoor: CaptureDoor = async (_services, call, reader) => {
+  const badId = idProblem(call);
+  if (badId) return badId;
+  try {
+    const review = await openItem(reader, call.route.id!.toLowerCase());
+    return review.ok ? { kind: "ok", body: review.value } : problemOfRead(reader, review.failure);
+  } catch (error) {
+    // The interaction types are read by F-016's code, which throws on a failed store read.
+    if (error instanceof TimelineReadFailure) return problemOfRead(reader, error.failure);
+    throw error;
+  }
+};
+
 /**
  * The documents of one interaction. This door follows the interaction's own rule, not the capture right: the
  * interaction is read as the user first, and a hidden, missing or removed one is the same 404.
@@ -97,7 +117,7 @@ async function listInteractionDocumentsDoor(services: CaptureDoorServices, call:
   const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
   if (!reader) return unavailable;
   const read = await reader.readOne("interaction", call.route.id!.toLowerCase(), ["status", "state", "removal", "responsiblePerson"]);
-  if (!read.ok) return { kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? read.failure, "one") };
+  if (!read.ok) return problemOfRead(reader, read.failure);
   if (read.value === undefined || isRemoved(read.value)) return { kind: "problem", problem: { kind: "not_found" } };
   return NOT_BUILT;
 }
@@ -109,7 +129,7 @@ const CAPTURE_DOORS: Record<Exclude<CaptureOperation, "listInteractionDocuments"
   addNotesToCaptureInbox: addNotesToCaptureInboxDoor,
   listCaptureItems: listCaptureItemsDoor,
   getCaptureCount: noInput,
-  openCaptureItem: byId,
+  openCaptureItem: openCaptureItemDoor,
   getCaptureItemSource: byId,
   confirmCaptureItem: confirmCaptureItemDoor,
   dismissCaptureItem: dismissCaptureItemDoor,
