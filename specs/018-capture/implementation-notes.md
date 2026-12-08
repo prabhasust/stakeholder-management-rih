@@ -60,6 +60,57 @@
 - **ASSUMPTION** (T027): the review is built in `capture/item-review.ts`, a file the task did not name, so `capture-doors.ts` stays a route table and thin doors.
 - A colleague is matched only where F-014's internal-people sync has made their person record; tests that expect `internal_colleague` call `system.runInternalPeopleSync()`. **The confirm tasks (T045) need the same** for F-016's "an internal person" rule.
 
+## User Story 2 backend (T028 to T034): calendar opt-in and matching, built and shipped OFF
+
+`CALENDAR_MATCHING_SWITCHED_ON` is still `false`. No pack change. No new dependency.
+
+- T028 to T031, 9 Dec: `npm test --` the nine new files `--maxWorkers=3` — first run (**Observed**), before any product code: 9 of 9 files failed (missing `runMatching`, `capture-settings`, `registerHubBackend`; the doors answered 501). Two guards of the shipped default passed already (the seeded `on` row exists; no calendar call and no row written).
+- T032 to T034, 9 Dec: the nine new files and `event-catalogue.test.ts` — 71 passed, 3 failed, each waiting for a later task (below) (**Observed**).
+- Planted faults, 9 Dec (**Observed**): the doors ignoring the switch, `currentDecision` ignoring the access a decision was made under, and offering declined or cancelled meetings, together failed 10 tests (TS-48, TS-14, TS-15); removed again. This also showed that TS-14 counted calendar reads across paths; each path now counts from its own start.
+
+### Still failing after US2, by the task that turns it green
+
+| Test | Task |
+|---|---|
+| `capture-opt-out` and `capture-matching-not-switched-on`: the original of a matched item answers `matching_off` | T042 |
+| `capture-it07`: each tick step is `played` (the retries door answers 501, so the step reads `target-not-present`) | T056 |
+| `capture-audit`: a matching run (reads the new item through `GET /items`) | T041 |
+
+Green since T033: `capture-no-body-stored` after a matching run, and `capture-access-log` "a matching run".
+
+### How to read this change
+
+1. `capture/calendar-matching.ts` — the decision (`currentDecision`, `setDecision`) and `runMatching`, from top to bottom.
+2. `capture/matching-run.ts` — what a run carries, and the three ways it stops early (opted out, calendar failed, store failed).
+3. `capture/meeting-windows.ts` (31-day windows, 20 pages), `meeting-offer.ts` (who is offered, once), `cancelled-meetings.ts`, `read-point.ts` (progress and the third-failure alert).
+4. `capture/inbox-items.ts` — moved out of `save-to-inbox.ts` so a save and a run create items the same way, under the same lock.
+5. `api/capture-write-doors.ts`, `capture-doors.ts` — the four doors.
+6. `mocks/scenario-engine/user-actions.ts` — `save-to-hub` and `capture-session-tick`.
+
+### Decisions taken by default in T028 to T034
+
+- **ASSUMPTION** (T033): a meeting already saved by hand (or whose rate record a failed run missed) gets its one rate record when matching sees it.
+- **ASSUMPTION** (T033): a run looks for cancellations first and then for new meetings, so a meeting offered in a run is not read again in the same run.
+- **ASSUMPTION** (T033): marking a meeting cancelled is a change of the item: audit entry and a `record.change` event with `step=marked_cancelled`.
+- **ASSUMPTION** (T033): the failed-run alert is raised on the third failure in a row, once for each such streak (`raiseCaptureAlert` takes an `occurrence`). A run for which no calendar is configured answers 503 and is not counted.
+- **Known limit** (T033): the read point moves only past a window read to its end. One 31-day window holding more than 2,000 meetings (20 pages of 100) would stay `partly_read`.
+- **ASSUMPTION** (T032): the tick setting `capture.sessionTickMinutes` is not seeded; anything that is not a whole number gives 10, and a number is held to 5 to 15.
+- **ASSUMPTION** (T029): TS-14 path B ("the user does nothing") has one session tick while the scope is lost. With no request at all the change is not seen: the recorded limit R-08.
+- **ASSUMPTION** (T029, T030): a run is held mid-way by a test wrapper around the real calendar connector, not by the mock's 10-second slow mode, so the tests are exact and quick. "The read point survives a restart" is shown by a run holding nothing in memory but the stored row; no process is restarted.
+- **ASSUMPTION** (T031): the scenario cast holds no pack hub user, so `capture-it07` maps `sim.engager01` to EVO-007 and `sim.engager02` to EVO-002. The "within 30 minutes" proof is a run at a set time, because the engine's clock is not the backend's.
+- **ASSUMPTION** (T034): the run report allows no target name for the hub, so both actions are logged with target `none`. `save-to-hub` takes a pack item id, and the registered hub says which email or meeting it stands for (`sourceOf`).
+- `capture-scenarios.test.ts` (all six files) is not written yet; `capture-it07.test.ts` plays the three that exist.
+
+### Edits to other features' files in T028 to T034
+
+| File | What and why | Tests |
+|---|---|---|
+| `mocks/scenario-engine/user-actions.ts`, `target-map.ts`, `event-catalogue.ts`, `run-controller.ts` (F-043) | CR-F018-06: the two capture actions and the `hub` route | scenario, simulation and catalogue tests |
+| F-043 `contracts/scenario.schema.json` | The two actions added to `x-fields-by-event` | `event-catalogue.test.ts` |
+| `tests/unit/event-catalogue.test.ts` (F-043) | The two actions added to its list; nothing removed | itself |
+| `tests/helpers/started-system.ts` | `changeCalendarEvent`, as `copyMailMessage` does for mail | TS-15 |
+| `tests/security/capture-access-log.test.ts` (this feature, T013) | The matching-run door now uses the case's opted-in owner (its first owner has no opt-in, so no run can read) and counts the read entry apart from the read-point change entry. **A reviewer should check this** | itself |
+
 ## T020 waits for a person
 
 **Blocked.** Pack 2.15.0 makes a new generation of the identity seed (GEN-021) and of its change records. The identity mock refuses to start until a person has written the two review records, `governance/approvals/004-sign-in-with-entra/directory-review-GEN-021.yaml` and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R11.yaml` (FR-033, F-004). The agent may not write them. Until then every test that starts the whole system fails on the 2.15.0 seeds. After the records are written: `npm run generate` (it picks up the record's hash), then `npm test -- --maxWorkers=3`, then tick T020.
