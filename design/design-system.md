@@ -6,8 +6,66 @@ design reference for every feature that changes a screen.
 **Version 2 (about 08:30, 7 Dec 2026):** the product owner supplied a second reference and decided it is the theme ("take
 this theme for F-051"). It replaces the theme of version 1 (teal sidebar, amber header line, round title badges, kind strips).
 
+**Version 3 (8 Dec 2026, about 14:20):** the product owner supplied a third reference and a typography and colour brief,
+and decided that **every screen follows this theme**. Section 0 records it. Where section 0 differs from sections 1, 5 or
+6, section 0 wins. Feature F-052 applies it (see section 0.4).
+
 **Owner of the decisions:** the product owner. The coordinator agent drafted this file from the owner's brief and
 references.
+
+## 0. Theme version 3 (owner, 8 Dec 2026)
+
+### 0.1 Reference
+
+- A concept screen, "Relationship overview", supplied by the product owner.
+- **Held outside the repository**, because it shows a real organisation's name and logo. We take only its theme and
+  layout patterns, never its name, logo or wording (F-051 FR-027 still applies).
+- **What it shows:**
+  - a light, barely blue sidebar with outline icons and a pale blue selected item;
+  - a white canvas and white cards with thin cool-grey borders;
+  - a **sans-serif** page title (no serif display face);
+  - a **navy** primary button with white text, and white outlined secondary controls;
+  - pill role filters;
+  - a KPI strip in one card, divided by hairlines;
+  - quiet grey role chips, and pale amber status pills;
+  - a table with a pale grey header row;
+  - green, amber and grey progress bars for status counts.
+
+### 0.2 The owner's values (exact)
+
+| Text | Size | Weight | Colour |
+|---|---:|---:|---|
+| Page title | 18px | 500 | `#465469` |
+| Section headings | 13px | 500 | `#465469` |
+| Body, navigation and tables | 12px | 400 | `#596779` |
+| Supporting details (metadata) | 11px | 400 | `#667085` |
+| KPI numbers | 20px | 500 | `#465469` |
+
+| Surface | Value |
+|---|---|
+| Sidebar background | `#F1F6FB` |
+| Selected menu item background | `#E3ECF7` |
+| Primary button | navy fill, white label |
+
+### 0.3 The owner's rules (exact intent)
+
+- **Typography-only refinement of the existing layout.**
+  - Keep card dimensions, column widths, sidebar width, row heights, padding, margins, button dimensions and icon sizes.
+  - Do not shrink containers, tighten spacing, reduce row heights or scale the whole interface.
+  - The smaller text gives more breathing room **within** the existing panels.
+- **Muted slate text:** `#465469` for headings, `#596779` for body and `#667085` for secondary text.
+- **White labels on navy buttons.**
+- **All screens** follow this theme, including the shell, Home and every merged feature's screens.
+- **No speed test** is run for this change until the end-to-end pass (owner, 8 Dec 2026; WVR-PERF-01).
+
+### 0.4 What F-052 settles (not given by the owner)
+
+- **Values the owner did not give:** the exact navy value, the canvas and border values, and the dark and contrast sets.
+  - Each is sampled from the reference or derived from it, and shown to the owner in the spec.
+  - Each is proved by the contrast report: AA for 11px and 12px text, and for white on navy.
+- **Line heights:** keep each text's row height. Line-height tokens change only where a smaller size needs it to hold
+  the same row height.
+- **Brand:** the brand setting may still change the brand and accent colours. The product mark stays the placeholder.
 
 ## 1. Visual references
 
