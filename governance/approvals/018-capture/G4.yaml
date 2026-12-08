@@ -1,0 +1,12 @@
+gate: G4
+feature: 018-capture
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/018-capture/tasks.md
+    sha256: "85b22e059c353b3ebb9169fde8e3d6700c1d523065bbf895020b471236318c31"
+notes: "G4 approved under DLG-001 (F-018 is named in features_named). Tasks review pass 2: 0 blocking; the four pass 1 blocking findings are fixed.\n\nSize: 82 tasks, over the 40 guide. Accepted as one feature, as at F-050, F-023 and F-041: the extra tasks are tests the review asked for, and splitting would separate tests from the doors they cover.\n\nThe coordinator merged the base at 132973d1 (F-023, F-041, the owner's DEC-F018 rows c5998198 and constitution 1.6.0).\n\nConditions for the build:\n1. Security lead decisions (DEC-F018-27, -05, -13, -OI02, -OI10, 8 Dec): build exactly the interim the tasks describe. Calendar matching ships not switched on; no readChosenEvent; no Outlook add-in, office.js or CSP exception; owner-only rule for the four new records. Nothing in \"Held for open decisions\" is built.\n2. Constitution 1.6.0 P10: every test that checks seeded records takes its expected results from the answer key (SYN-KEY-06), counts the answer-key cases it ran and fails when the count is zero. Note in implementation-notes.md which tests this covers.\n3. Architecture: F-018 is now section 17 of docs/architecture/architecture.md. T079 reads \"section 16\" as section 17.\n4. One commit per task. No speed runs (WVR-PERF-01). Full suite with --maxWorkers=3; a file that fails only under load counts under DEC-TEST-LOAD-01.\n\nThe four small points in the pass 2 review are settled during the build in implementation-notes.md, with no further tasks round."
