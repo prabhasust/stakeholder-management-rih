@@ -1,0 +1,12 @@
+gate: G4
+feature: 041-saas-product-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/041-saas-product-connector/tasks.md
+    sha256: "95a1d97565c2c80561c27bc477db21920f1426b56750a534cbd235e3f6f3b6fb"
+notes: "G4 approved for F-041 by the product owner (also security lead and compliance owner under WVR-001), 8 Dec 2026. Tasks review pass 2: 0 blocking; the three pass 1 blocking findings are fixed.\n\nThe coordinator committed the tasks files (731690f) and merged the base (d29c070). DEC-F041-OI01, -OI02, -REG and -DC02, WVR-E2E-01 and WVR-PERF-01 are now on this branch, so T001 compares the four records with the plan (analysis M9).\n\nConfirmed:\n- A missing or empty webhook secret fails start-up (T-WH-12, the stricter option).\n- Defaults A-04, A-05 and A-06 stay as approved.\n\nSettle the two worth-fixing items in implementation-notes.md and the tests during the build, with no further tasks round:\n- T028, T029 and T-WH-12: only a start given the SaaS services fails when the secret is missing or empty. A start without them serves no webhook delivery and answers 503, as start-backend.ts does for an absent service. Add start-backend.ts and system-definition.ts to T029's files.\n- T031 and T-SEND-03: run saas-send again after the delivery and the read-back job, so a request they leave pending is caught.\n\nRecorded for G4:\n- M1: SC-011 means every probe run with a plan file.\n- M2: with CON23_RETRY_LIMIT 2, an outage longer than three job runs holds the send aside, and support sends it back using T048's run book.\n- M6: the IT-47 web-app hop is Partial, carried to F-047.\n- M7: GET /api/v1/saas/changes is not a door that returns records. It is for the hub administrator only and returns product ids and change times. T-AUTH-02 tests its 401 and 403, and T-CTR-01 refuses any other property.\n- M8: run the contract lint (P5) at G5 with npx --yes @stoplight/spectral-cli@6.17.1 and .spectral.yaml; the vendor-rule exception is pending a person's decision.\n\nTests follow WVR-E2E-01."
