@@ -1,5 +1,5 @@
-"""What a stage's result was, and where it ran (plan section 6, steps 5, 10 and 15; spec FR-29,
-FR-30, FR-57; tasks T021, T022).
+"""What a stage's result was, where it ran, and what is left for the laptop (plan section 6, steps
+5, 10 and 15; spec FR-29, FR-30, FR-57, FR-58; tasks T021, T022, T062).
 
 The job classifies a stage from three things it leaves: the feature's row of `sdd status --json`,
 the driver's log for this execution, and any stop note the agent added under `governance/stops/`.
@@ -7,6 +7,8 @@ the driver's log for this execution, and any stop note the agent added under `go
 """
 from __future__ import annotations
 
+import fnmatch
+import json
 import platform
 import re
 import shutil
@@ -67,6 +69,18 @@ def classify(status_row: dict, log_text: str, new_stop_notes: list[str]) -> Outc
         return Outcome("failed", detail)
     said = f"{status} {detail}".strip()
     return Outcome("infrastructure-error", f"sdd status says '{said}' after the stage: neither a gate nor a failed step")
+
+
+def laptop_steps(patterns: list, worktree: Path) -> list[str]:
+    """Spec FR-58: the commands for the feature's package.json scripts that match a `laptop_only`
+    pattern, to run on the laptop before the gate is decided. A pattern that matches no script adds
+    nothing: there is nothing to run."""
+    package = Path(worktree) / "package.json"
+    if not patterns or not package.is_file():
+        return []
+    scripts = json.loads(package.read_text()).get("scripts", {})
+    return [f"npm run {name}" for name in sorted(scripts)
+            if any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)]
 
 
 def stop_notes(folder: Path) -> set[str]:

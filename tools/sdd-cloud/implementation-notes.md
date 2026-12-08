@@ -132,6 +132,11 @@ Choices:
   that matches no script adds nothing: there is nothing to run.
 - **Every outcome lists them**, whatever the stage: spec FR-58 does not narrow it to stages that
   change screens.
+- **Not run: T062's check in the built image** that an agent's call to a listed script is refused.
+  Only Claude Code itself applies the deny rule, and it needs a credential to start a session, which
+  the builder does not have. The tests show the rule is written where the pages above say it
+  applies. With the list empty since 8 Dec 2026 (Q13) the rule is not used; whoever lists a script
+  again should check it once in a job.
 
 ## Phase 1
 

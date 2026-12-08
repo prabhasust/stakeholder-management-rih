@@ -186,6 +186,9 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     ]
     if outputs.get("conflicting_files"):
         lines.append(f"conflicting files: {', '.join(outputs['conflicting_files'])}")
+    if outputs.get("laptop_steps_pending"):   # spec FR-58
+        lines.append("laptop steps pending (run these on the laptop before deciding the gate):")
+        lines += [f"  {command}" for command in outputs["laptop_steps_pending"]]
     return "\n".join(lines)
 
 

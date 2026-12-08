@@ -37,7 +37,7 @@ from sdd_cloud.lease import move_lease, read_lease                              
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
                                   merge_in_progress, merge_ref)
-from sdd_cloud.outcome import Outcome, classify, run_environment, stop_notes             # noqa: E402
+from sdd_cloud.outcome import Outcome, classify, laptop_steps, run_environment, stop_notes  # noqa: E402
 from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
                               scan_archive, scan_commits, scan_config)
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
@@ -132,7 +132,9 @@ def job_environment(repo: Path, inputs: dict, execution: str) -> dict:
 def deny_laptop_only_scripts(patterns: list) -> None:
     """Step 5, spec FR-58: refuse the laptop-only scripts to the agent, in the job user's own Claude
     Code settings. Never in the repository's .claude/settings.json, and not through an environment
-    variable, which the driver's agent.env could override."""
+    variable, which the driver's agent.env could override. An empty list leaves the settings alone."""
+    if not patterns:
+        return
     settings_file = Path.home() / ".claude" / "settings.json"
     settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
     deny = settings.setdefault("permissions", {}).setdefault("deny", [])
@@ -301,6 +303,7 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
             "result": outcome.result, "detail": outcome.detail, "result_text": outcome.text(),
             "stop_note": outcome.stop_note, "conflicting_files": list(outcome.conflicting_files),
             "findings": [finding.as_dict() for finding in findings],
+            "laptop_steps_pending": laptop_steps(inputs["settings"]["laptop_only"], feature.worktree),
             "stage_retry_used": retry_used, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),
             "tree_hash": tree_hash(feature.worktree, inputs["settings"]["snapshot_exclude"]),
             "driver": str(driver), "driver_sha256": sha256_file(driver),
