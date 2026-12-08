@@ -1142,5 +1142,19 @@ those faults and after the fix, so they were **not** seen to fail.
 6. `apps/web/src/shared/records/RecordPage.tsx` (`keepMounted`).
 7. `tests/e2e/timeline-design.spec.ts`: a browser check for each fix.
 
+8. `apps/web/src/features/shell/components/pages/HomePage.tsx` and `HomeTiles.tsx`: Home's way in to logging.
+
+### Found by the full browser suite (Observed)
+
+The first full run on this branch: 1210 passed, 7 failed, 329 skipped.
+
+- 5 `design-home` failures were real and older than this round. Building the Interactions pages switched on Home's
+  "Log an interaction" tile and button. They opened `/interactions`, which shows most roles "not ready yet", and were
+  offered to roles that may not log. They now open the log form and are shown only to a user who may create (F-051
+  FR-040). F-051's answer-key generator counts Interactions as built and applies the same rule; the key was
+  regenerated. The unit test `interaction-home-tile.test.tsx` failed before each half of the fix.
+- 2 `register-list-and-pages` failures showed dates one day early and passed alone (7 of 7). The run crossed midnight
+  UTC (Inferred cause).
+
 Plan documents updated: `contracts/timeline-building-block.md`, `contracts/interaction-screens-ui.md`.
 `spec.md` lines that now differ are listed in `review/impact.md`.

@@ -179,6 +179,13 @@ test("interactions home and the removed list, empty and with one", async ({ page
   await page.getByRole("button", { name: "Restore" }).first().click();
 });
 
+test("Home, with the ways in to logging that the Interactions pages switch on", async ({ page }) => {
+  await signIn(page, userWithRole("engager"));
+  await moveTo(page, "/");
+  await expect(page.getByTestId("home-tile-log-an-interaction")).toBeVisible();
+  await shoot(page, "home");
+});
+
 test("interactions home for a user with no restore list", async ({ page }) => {
   await signIn(page, userWithRole("engager"));
   await moveTo(page, "/interactions");

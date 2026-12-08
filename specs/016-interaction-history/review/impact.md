@@ -122,5 +122,8 @@ checklists were not edited.
 | Shared icon set | Edited | "phone" and "workshop" added |
 | F-014 / F-050 person and organisation pages | Edited | "Interactions" tab; "Log interaction" in the header; person "Last contact" from the history |
 | F-014 `register-accessibility.spec.ts` | Test changed | Counts only shown controls, and F-050's focusable role chip; also checks the Interactions tab |
+| F-051 Home (`HomePage.tsx`, `HomeTiles.tsx`) | Edited | The log tile and button open the form and need the right to create. F-051 owner reviews |
+| F-051 `data-model.md` 2.3 (tile rule) | **Invalid, not edited** | It gives the log tile to any role with the menu item; FR-040 asks for the action to exist for the role |
+| F-051 answer-key generator and generated key; `home-answer-key.test.tsx` | Edited | Interactions counts as built; the log tile needs the right to create |
 | F-050 card door (`register-views.ts:174`) | Not edited | Always sends no last contact. **Follow-up change request** |
 | F-019 `source-check.ts` | Not edited | Change request: a busy or unavailable store is reported as `denied` (open before sandbox) |

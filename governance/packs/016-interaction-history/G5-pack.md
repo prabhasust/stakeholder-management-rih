@@ -56,11 +56,15 @@ This round (screens only; no door, contract of a door or access rule changed):
   (`register-views.ts:174`).
 - **Shared code touched:** F-013's record tabs (a tab may stay drawn while hidden), its record header (type icon), two
   icons. This is why the full browser suite was run, though feedback 6 expected none.
+- **Found by that suite and fixed (older than this round, please look):** the Interactions pages had switched on Home's
+  "Log an interaction" tile and button. They opened a page that says "not ready yet" to most roles, and were offered to
+  roles that may not log. They now open the form, only for a user who may create (F-051 FR-040). This changes F-051's
+  Home, its answer-key generator and key; its `data-model.md` 2.3 still states the old rule (F-051 owner).
 
 **Pictures:** `specs/016-interaction-history/evidence/`, 1440×900 and 390×844, light; person history and interaction
 page also dark and contrast. Person and organisation history, empty, no match, error; interaction page, not found,
 remove confirm; source panel, opened and unavailable; log form, its errors, its foot, refused; edit form with an
-error; removed list and empty; `/interactions` as S&E Lead and as Engager. They were taken from the system the browser
+error; removed list and empty; `/interactions` as S&E Lead and as Engager; Home. They were taken from the system the browser
 tests start, which uses the same definition as `npm run start:local`. Whole-page pictures use a window as tall as the
 page.
 
@@ -138,10 +142,12 @@ Observed on 8 Dec, simulated mode. Mock results are early warning, never proof.
 |---|---|
 | build, lint (token-use 0 findings), type check | passed |
 | residency (12 processing locations unrecorded), Graph scopes, traceability | passed |
+| `generate`, `validate`, `reconcile` | passed |
 | browser: F-016's specs, register accessibility, smoke set | 111 passed, 17 skipped (15 are the picture runs) |
-| pictures (`npm run test:e2e:shots-timeline`) | 15 of 15 |
+| browser, after the Home fix: Home, shell, sign-in, route guard, F-016's design checks | 58 passed |
+| pictures (`npm run test:e2e:shots-timeline`) | 16 of 16 |
 | `vitest run --changed chore/sdd-factory-setup`, 3 workers | RESULT-CHANGED |
-| full `npm run test:e2e` | RESULT-E2E |
+| full `npm run test:e2e` (once, before the Home fix) | 1210 passed, 7 failed, 329 skipped. 5 were the Home fault (fixed, pass); 2 date failures passed alone (the run crossed midnight UTC) |
 | full `npm test`, 3 workers, after the last code change | RESULT-FULL |
 | performance | not run (WVR-PERF-01) |
 | secret scan | **Observed by the coordinator**, not by this agent: gitleaks 8.30.1 with `.gitleaks.toml`, 91 commits, no leaks, at bf20aee, 10:20 local. **This round's later changes are not scanned** |
