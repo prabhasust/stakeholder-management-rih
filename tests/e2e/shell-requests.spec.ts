@@ -32,6 +32,9 @@ test("every shell page, by navigation and by a full load, calls only the web ori
     if (path === "/stakeholders") await waitForStakeholders(page);
     // The same for Home's charts, which load on demand and then ask for the counts.
     if (path === "/") await expect(page.getByRole("region", { name: "Organisations by type" })).toContainText("Total");
+    // And for Home's open risks card and the risk register (F-023), which read after they are drawn.
+    if (path === "/") await expect(page.getByRole("region", { name: "Open risks" }).getByRole("link", { name: "Open the risk register" })).toBeVisible();
+    if (path === "/risks") await expect(page.getByTestId("risk-table")).toBeVisible();
   }
   // Moving by the navigation, the user menu and the command palette.
   await page.getByTestId("nav-item-interactions").click();
@@ -43,10 +46,12 @@ test("every shell page, by navigation and by a full load, calls only the web ori
 
   expect([...origins].filter((origin) => origin !== webOrigin && origin !== identityOrigin)).toEqual([]);
   // Shell pages call GET /api/me only. The Stakeholders page (F-014) also reads the user's access and the register's
-  // list and its role list, and Home (F-051 FR-064) reads the counts by organisation type. All GET; nothing else may
-  // be called, and no call changes anything.
+  // list and its role list, Home reads the counts by organisation type (F-051 FR-064) and the open risks' matrix
+  // (F-023 FR-031), and the risk register its list and settings. All GET; nothing else may be called, and no call
+  // changes anything.
   expect([...backendCalls].sort()).toEqual([
     "GET /api/me", "GET /api/v1/me/access", "GET /api/v1/register/reference-values/role", "GET /api/v1/register/stakeholders",
     "GET /api/v1/register/summary/by-organisation-type",
+    "GET /api/v1/risks", "GET /api/v1/risks/matrix", "GET /api/v1/risks/settings",
   ]);
 });

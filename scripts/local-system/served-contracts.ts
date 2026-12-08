@@ -36,10 +36,16 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml", servedBy: "backend", feature: "F-014" },
   // F-016: the timeline reads and the interaction doors.
   { path: "specs/016-interaction-history/contracts/interaction-bff.openapi.yaml", servedBy: "backend", feature: "F-016" },
+  // F-023 T032: the risk register's doors.
+  { path: "specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml", servedBy: "backend", feature: "F-023" },
   // F-019 T022: the ask route; the AI control routes join it at T029.
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
   // F-028 T013 (CR-F028-07): the Ask pane's one new route, the suggested questions.
   { path: "specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml", servedBy: "backend", feature: "F-028" },
+  // F-041 T042: the three administrator routes of the SaaS product connector.
+  { path: "specs/041-saas-product-connector/contracts/saas-bff.openapi.yaml", servedBy: "backend", feature: "F-041" },
+  // F-041 T029: the signed entry point the SaaS product calls.
+  { path: "specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml", servedBy: "backend", feature: "F-041" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other
@@ -61,6 +67,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/017-outlook-mail-and-calendar/contracts/outlook-mail-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph mail slice that the mail connector calls." },
   { path: "specs/017-outlook-mail-and-calendar/contracts/outlook-calendar-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph calendar slice that the calendar connector calls." },
   { path: "specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml", reason: "Definition file: the TrustFacts schema and the view=card parameter that F-013's and F-014's own contracts reference (CR-F050-02, CR-F050-03). The two register paths it shows are served from register-bff.openapi.yaml." },
+  { path: "specs/041-saas-product-connector/contracts/saas-product.openapi.yaml", reason: "Vendor interface: the generic SaaS product slice that the CON-23 connector calls; the SaaS mock copies it." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/direct-call-proxy.openapi.yaml", reason: "Simulation part: the direct-call proxy used in simulated mode only, not a hub door." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml", reason: "Mock contract: F-043's extensions to the mock control interface." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml", reason: "Simulation part: the scenario engine that plays test scenarios, not a hub door." },

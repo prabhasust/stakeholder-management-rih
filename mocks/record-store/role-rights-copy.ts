@@ -24,6 +24,10 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_positionversions: "business",
   srih_commitments: "business",
   srih_risks: "business",
+  // F-023: without these the role step would be skipped on a risk's history, events and relations.
+  srih_riskescalations: "business",
+  srih_escalationevents: "business",
+  srih_riskrelations: "business",
   srih_documents: "business",
   srih_assessments: "business",
   // F-014 (T014): the register's owner assignments, which the records seed now holds.

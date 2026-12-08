@@ -3926,14 +3926,399 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 | `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
 
-## 16. F-018 capture (proposal, plan stage)
+## 15. F-023 risk and escalation register (as built, simulated mode)
+
+**Source**: `specs/023-risk-and-escalation-register/plan.md`, ADR-F023-01 to ADR-F023-05, CR-F023-01 to CR-F023-06,
+contracts `risk-bff.openapi.yaml` (19 operations) and `escalation-event.md`. **Status**: Built for review at G5, in
+simulated mode only.
+
+### 15.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                                                           |
+                                         F-032 (later; reads escalation-event rows) <------+
+```
+
+New for F-023: the risk doors (6 read, 13 write), three new Dataverse tables, one F-006 grant. No new external system,
+no new service identity, no direct call from the browser. Teams and mail (SYS-003, SYS-002) are **not** reached by
+F-023; F-032 delivers escalation notices from the event rows.
+
+### 15.2 Containers (delta)
+
+```text
+Web app
+  features/risks/* (register table + matrix + matrix table twin, escalated list, risk page with highlights header,
+                    form, and the escalate, clear, owner, close, archive and link dialogs); band-colours.ts (the one
+                    band-colour mapping); screens composed from the shared parts of design/design-system.md
+  features/risks/risk-home-card.ts + use-open-risks-card.tsx: Home "Open risks" card, registered in F-051's
+                    open-risks row when Home's cards are drawn; reads getRiskMatrix?status=open and getRiskSettings
+                    as the user (CR-F023-06: a 5 x 5 count grid)
+  features/register/LinkedRecordsSection.tsx: + "Open risks only" (CR-F023-03)
+  navigation item "risks": built (CR-F023-04)
+Backend-for-frontend
+  api/risk-doors.ts, risk-write-doors.ts, risk-escalation-doors.ts, risk-link-doors.ts, risk-settings-doors.ts,
+    risk-door-registry.ts, risk-door-call.ts, risk-write-call.ts, risk-list-query.ts, risk-problems.ts
+    --> risks/* (rating-bands, risk-lists, risk-page, risk-owner, escalation, escalation-recipients, escalation-ids,
+                 risk-relations, risk-reference, risk-write-input) --> F-006 access-reads / access-changes --> CON-08
+  The sequences below are as built; the tests that walk them are tests/system/risk-*.
+  register/reference-values.ts: category list leaves out risk categories (CR-F023-05)
+Connectors
+  CON-08: risk escalatedTo becomes a level (elt | board), + escalatedBy; tables srih_riskescalation,
+          srih_escalationevent, srih_riskrelation (CR-F023-01)
+Mocks
+  records mock: + RS-20 (rating = likelihood x consequence, read-only), + RS-21 (history and event rows: create and
+                read only), the three tables
+packages/access-model: + approve grant "risk-escalation" for SRIH S&E Lead; table classes for the three tables
+                       (CR-F023-02)
+Settings rows: risks.matrix, risks.escalationContacts.elt, risks.escalationContacts.board
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08
+as the signed-in user (store row and column security; mock applies its copy), for every read and write including the
+escalation event. No new boundary. The event table is a hand-off inside SYS-006: F-032 crosses its own boundary later
+and re-decides recipients at delivery (`escalation-event.md`).
+
+### 15.3 Data flows
+
+1. Register and matrix: user → B1 → `listRisks` / `getRiskMatrix` → at most 1,000 risks read as the user (B2) → order,
+   filters, the title match and the 25 cell counts worked out over returned rows only; the role filter reads links as
+   the user for those risk ids, 100 a call; bands from `risks.matrix` (`rating-bands.ts`).
+2. Risk page: risk + links + relations + history as the user; each list filtered to records the user may open;
+   `counts` are list lengths; the clearing note is masked whenever the description is hidden.
+3. Writes: F-006 decide → change log → CON-08 as the user; rating worked out by the store (RS-20). Links and
+   relations are decided by `edit` on the risk alone.
+4. Escalate: one `applyChangeSet` (risk flag + history `set` row + event row) on the risk's version; recipients only
+   contacts who may open the risk (F-014 `accessOfNamedUser` + `mayOpen`). Clear: risk flag + history `clear` row.
+5. Settings: matrix and contacts written by the hub administrator only (F-006 `edit` on configuration).
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — Open the register (table view)**
+
+```text
+Web app -> Backend: GET /api/v1/risks?status=open (token, X-Request-Id)
+Backend -> F-006: decide view
+Backend -> CON-08: read setting risks.matrix (as the user)
+Backend -> CON-08: list risks (as the user; up to 10 pages, 1,000 rows)
+Backend: with q, keep the risks whose title holds every word (no search call)
+Backend -> CON-08: with role, list links (role, artefact in visible risk ids, 100 a call) as the user
+Backend -> CON-08: hub user names whereIn owners and flaggers of the page shown
+Backend: escalated first, then rating high to low, then title; total over returned rows
+Backend --> Web app: 200 RiskPage
+
+Failure paths:
+Matrix setting missing -> every row band=null -> "The risk matrix is not set up yet..." (M-20)
+More than 1,000 risks, or a role's link read cut off -> complete=false -> M-14
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Filter names a hidden or unknown id -> 200 with no rows (never a different status)
+```
+
+**S2 — Open the matrix**
+
+```text
+Web app -> Backend: GET /api/v1/risks/matrix?status=open
+Backend -> F-006: decide view; read risks.matrix and risks as the user (as S1)
+Backend: 25 cells, each count over returned rows only; band and colour level per cell
+Backend --> Web app: 200 RiskMatrixView (cells[25], complete)
+
+Failure paths:
+Matrix setting missing -> every cell band=null with its count -> M-20; one cell unset -> "No band set" (M-19)
+Store failure -> as S1 (503 / 429), matrix not drawn, table twin not drawn
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+```
+
+**S3 — Escalate a risk (two saves at once, or a retry)**
+
+```text
+Web app A -> Backend: PUT /api/v1/risks/{id}/escalation {level: board}, If-Match v4, Idempotency-Key kA
+Web app B -> Backend: PUT /api/v1/risks/{id}/escalation {level: board}, If-Match v4, Idempotency-Key kB
+Backend -> F-006: decide edit (as each caller); escalation.ts: owner, or approve "risk-escalation"
+Backend -> CON-08: read risk as the user (v4; open; not escalated)
+Backend -> CON-08: read risks.escalationContacts.board
+Backend: recipients = contacts for whom mayOpen(accessOfNamedUser(contact), risk); others counted
+Backend: event id = UUID v5 (risk id, v4)
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: applyChangeSet A [update risk escalated=true, escalatedTo=board, escalatedBy, escalatedOn If-Match v4;
+                                      create risk-escalation set row; create escalation-event row If-None-Match *]
+CON-08 --> Backend: applied (v5)
+Backend -> CON-08: applyChangeSet B [... If-Match v4 ...]
+CON-08 --> Backend: conflict (412); nothing of B written
+Backend --> Web app A: 200 EscalationResult (changed=true, notified n, notNotifiedCount m) -> M-07 / M-08 / M-09
+Backend --> Web app B: 412 conflict -> "Someone changed this first. Nothing was changed." + Reload
+Retry of A with kA -> F-006 decides again -> kept reply; no second event
+
+Failure paths:
+Caller neither owner nor S&E Lead -> 403 not_allowed (escalation_not_allowed) -> M-05
+Stale version -> 412 (checked before closed, archived or same level) -> M-16
+Risk closed or archived -> 400 field=level (closed_cannot_escalate) -> M-06
+Same level again, current version -> 200 changed=false, notified 0, notNotifiedCount 0, noContactsSet false -> M-10
+No contact set for the level -> 200 noContactsSet=true, recipients [] -> M-09
+Store times out after the change set was sent -> 503 outcome_unknown -> "The hub could not confirm the change." + "Open the record again..."
+Store down before sending -> 503 unavailable -> nothing written; input kept
+Any write in the set refused -> none applied (no flag without event, no event without flag)
+```
+
+**S4 — Clear an escalation, or close an escalated risk**
+
+```text
+Web app -> Backend: POST /api/v1/risks/{id}/escalation/clear {note}, If-Match v5, Idempotency-Key k
+Backend -> F-006: decide edit; escalation.ts: owner or approve "risk-escalation"
+Backend -> CON-08: read risk as the user (escalated)
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [update risk escalated=false, escalatedTo/By/On cleared If-Match v5;
+                                    create risk-escalation clear row with note]   (no event)
+Backend --> Web app: 200 RiskRecordView (history shows the clear)
+
+Failure paths:
+Empty note -> 400 field=note (note_required) -> M-11
+Not escalated -> 400 field=escalated (not_escalated)
+Close or archive while escalated -> 400 (escalated_cannot_close / escalated_cannot_archive) -> M-12
+Stale version -> 412 -> M-16
+Store failure -> 503 unavailable / outcome_unknown -> M-17, input kept
+```
+
+**S5 — Change the risk matrix (hub administrator)**
+
+```text
+Web app -> Backend: PUT /api/v1/risks/settings/matrix {bands, cells[25]}, If-Match (setting version or "new")
+Backend -> F-006: decide edit on the configuration row (hub administrator only)
+Backend: rating-bands.ts checks: every band has one of three colour levels; exactly 25 distinct cells; known bands
+Backend -> F-006: change log entry
+Backend -> CON-08: create or update setting risks.matrix (as the user)
+Backend --> Web app: 200 RiskSettingsView; every later read uses the new bands
+
+Failure paths:
+Not a hub administrator -> 403 not_allowed
+Band without a colour level, unknown band, not 25 cells -> 400 matrix_invalid, field named; earlier matrix kept
+Stale setting version -> 412 conflict
+Store failure -> 503; earlier matrix kept
+```
+
+**S6 — Add or end a person link or a relation**
+
+```text
+Web app -> Backend: POST /api/v1/risks/{id}/people {person, role}   (or /related {table, record}), Idempotency-Key k
+Backend -> CON-08: read risk as the user; F-006: decide edit on the risk (nothing else is asked)
+Backend -> CON-08: read the person, issue or interaction as the user
+Backend -> F-006: change log entry
+Backend -> CON-08: create the link or relation row (as the user)
+Backend --> Web app: 201 RiskRecordView
+
+Web app -> Backend: POST /api/v1/risks/{id}/people/{linkId}/end   (or /related/{relationId}/end), If-Match
+Backend -> CON-08: read risk as the user; F-006: decide edit on the risk
+Backend -> CON-08: read the link or relation as the user; its artefact (or risk) must be {id}
+Backend -> F-006: change log entry
+Backend -> CON-08: archive the row
+Backend --> Web app: 200 RiskRecordView
+
+Failure paths:
+No edit on the risk -> 403 not_allowed; risk hidden or missing -> 404
+Risk archived -> 400 risk_archived -> M-22
+Person or record hidden or unknown -> 400 record_not_found (one body) -> M-13
+Link or relation missing, hidden, already ended or on another record -> 404 (one body), nothing changed -> M-26
+Stale row version -> 412 -> M-16
+Store failure -> 503 unavailable / outcome_unknown -> M-17, input kept
+```
+
+### 15.5 Processing locations added by F-023
+
+None new. Risk screens are part of the web app and risk doors run in the backend-for-frontend (both hosted by F-011).
+The three tables are in SYS-006 (Dataverse, Australia per the catalogue). Locally everything runs on loopback.
+
+### 15.6 Rollback (F-023)
+
+Revert the F-023 merge commits (CR-F023-01 to CR-F023-05 with them); run `npm run generate` to rebuild the pack
+version that preceded F-023's. No data migration: the new tables hold only F-023 rows and no stored risk is escalated before F-023. If F-032 has merged,
+revert its event reader first.
+
+### 15.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/023-risk-and-escalation-register/plan.md` | plan stage | see G3 pack |
+| `specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml` | plan stage | see G3 pack |
+| `specs/023-risk-and-escalation-register/contracts/escalation-event.md` | plan stage | see G3 pack |
+
+## 16. F-041 SaaS product connector (built in simulated mode; awaiting G5)
+
+**Source:** F-041 spec (G2 approved 2026-12-05, `f7b43612dfbd`; G2 conditions applied, `4a54f5d4722f`) and plan (`specs/041-saas-product-connector/plan.md`), ADR-F041-01 to ADR-F041-04, CR-F041-01 to CR-F041-04. **Status:** G3 approved; checked against the code at F-041 T047. Labels as in the plan.
+
+### 16.1 Context (delta)
+
+```text
+ Hub administrator (browser) --HTTPS--> Backend-for-frontend (services/bff :4443)
+                                          /api/v1/saas/send-requests | /changes | /health   (hub administrator only)
+                                          /webhooks/saas  <-- signed deliveries -- SaaS product (SYS-017) / SaaS mock
+                                                |                                       ^
+                                   packages/saas-domain (send requests, inbox, outcomes; in memory in simulated mode)
+                                                |                                       |
+                          Background service (F-012): jobs saas-send, saas-webhook-readback
+                                                |  acting as the service (X-Api-Key)    |
+                                                v                                       |
+                                   CON-23 connectors/saas-product  --HTTPS-->  simulated: SaaS mock 127.0.0.1:3448
+                                                                               sandbox: none exists (SIM Q11)
+                                                                               live: refused
+ Refused deliveries --> F-008 security event path --> CON-13 --> SYS-011
+ Held-aside or not-sent item --> F-012 support alert (item ref, no content) --> CON-13 --> SYS-011
+ F-043 probe (--webhook-door plan) --unsigned delivery--> /webhooks/saas (webhook-entry-point door)
+                                   --counts before and after--> /api/test/saas/webhook-state (test harness only)
+```
+
+No direct call from the web app (NFR-INT-06, FR-018). With SYS-017's approved list empty, nothing is sent (Q1 option C).
+
+### 16.2 Containers of the started system (delta)
+
+`scripts/local-system/system-definition.ts`: `... outlook-calendar -> saas-product-mock -> {together: [...], mock-SYS-* without SYS-009 and SYS-017} -> backend -> background ...`. The started system creates one in-memory `saas-domain` store of each kind and passes it to both the backend and the background service. The probe takes the webhook door's address from its plan file (`--webhook-door`); the address in `mocks/simulation-settings/sim-local.json` stays empty, because F-043's guard accepts plain-HTTP loopback addresses only.
+
+### 16.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 SaaS product → BFF webhook | `eventId`, `recordId`, `changedAt`, `eventType`, `SRIH-Signature` | 60/min; content type; 4,096 bytes; HMAC over `t.body`; 300 s; contract; one `401`; every refusal logged and counted in a security event |
+| B2 Browser → BFF SaaS routes | `sourceItemRef`, `Idempotency-Key`, `changedSince`, `cursor`, `pageSize` | F-004 token; hub administrator; F-006 validation; no content returned |
+| B3 Background job → CON-23 → product | filtered `subject`, `occursOn`, `customFields`; `Idempotency-Key`; `X-Request-Id`; `X-Api-Key` | Empty list refuses all; source read again; hard deny; never-sent set; location; TLS ≥ 1.2 |
+| B4 Product → CON-23 (replies) | records (`id`, `subject`, `occursOn`, `contactRef`, `modifiedAt`) | Contract; text as data; ≤ 20 pages |
+| B5 Tests / engine → mock control | `deliver` requests | Loopback; mock-only secret |
+
+Flows: (S1) send refused; (S2) send held and delivered after recovery; (S3) change read; (S4) webhook accepted and read back; (S5) webhook refused; (S6) repeat and out-of-order. One request id travels BFF → domain → job → connector → mock log (IA-15).
+
+### 16.4 Text sequences (each with its failure path)
+
+**S1 — send refused (this build)**
+
+```text
+Hub administrator -> BFF: POST /api/v1/saas/send-requests {sourceItemRef}, Idempotency-Key
+BFF -> BFF: steps 1-5 (request id, rate limit, input, token, hub administrator)
+BFF -> saas-domain: requestSend(requestedBy=oid, requestIdentifier, sourceItemRef)
+saas-domain -> OutboundGate.checkTarget (CON-23): location, then approved list = [] -> refused no_class_approved
+saas-domain -> store: SendRequest{state: refused, refusalDetail: no_class_approved, requestedBy, requestIdentifier}
+BFF --> Hub administrator: 422 not_sent (reason in the log only)
+
+Failure paths:
+No or bad token -> 401 not_signed_in; not a hub administrator -> 403 not_allowed, access.denied
+Same Idempotency-Key again -> the first reply; with another body -> 409 conflict
+Send-request store failing -> 503; nothing recorded, nothing sent
+Location not Australia -> refused location_not_approved (checked before the list)
+```
+
+**S2 — send held and delivered after recovery (test-only approved list)**
+
+```text
+Test (named seeded user) -> saas-domain: requestSend(...) with the seed-backed SourceRecordReader
+saas-domain -> outbound filter: effective classes; keep title, date; drop linkedStakeholderRef (logged name+class)
+saas-domain -> store: SendRequest{state: pending, filteredFields}
+F-012 runner -> saas-send.collectItems: listPending -> item saas-send:<sendRequestId>
+saas-send.handleItem -> location + list (current settings) -> SourceRecordReader.read as requestedBy
+  -> filter again, reading access.ringFencedScopes from the record store as requestedBy (unreadable -> nothing sent)
+  -> CON-23.sendRecord(Idempotency-Key=sendRequestId, X-Request-Id=SendRequest.requestIdentifier)
+CON-23 -> Mock: POST /saas/records -> 201 {id}
+saas-send -> store: state delivered, productId
+
+Failure paths:
+Mock down -> unavailable, attempts < 2 -> ItemOutcome waiting -> pending; next run after recovery delivers once
+Breaker open -> job not called, no attempt counted
+429 Retry-After -> wait while it fits 9,000 ms, else throttled -> as unavailable
+Still failing at the retry limit -> holdAside + support alert with item ref -> held_aside
+Time-out after the mock stored it -> retry with the same Idempotency-Key -> 200, one record
+Source missing, hidden or changed, or filter/location no longer passes -> not_sent (final), alert with item ref
+401/403/400/404/409, a 5xx other than 502/503/504, or a reply off the contract
+  -> holdAside at once + alert with item ref -> held_aside
+No slot inside the hub's own rate limit -> throttled, no call; the breaker's count is not moved
+Support sends back -> pending (one more try); support discards -> discarded
+```
+
+**S3 — change read**
+
+```text
+Hub administrator -> BFF: GET /api/v1/saas/changes?changedSince=T1 (X-Request-Id R)
+BFF -> CON-23: readChangedRecords(T1), context R, acting as the service
+CON-23 -> Mock: GET /saas/records?changedSince=T1&pageSize=50 (X-Request-Id R) -> page 1 {nextCursor}
+CON-23 -> Mock: ... until nextCursor null (<= 20 pages)
+CON-23 -> CON-23: validate; map; one copy of each productId, the latest changedAt
+BFF --> Hub administrator: 200 {changes: [{productId, changedAt}], nextCursor}  (pageSize 1-100)
+
+Failure paths:
+Reply fails the contract -> bad_data -> 502; slow -> timeout -> 504; down -> unavailable -> 503
+Product throttling -> 429; key refused -> 503
+More than 20 product pages -> bad_data too_many_pages -> 502; unreadable cursor -> 400
+```
+
+**S4 — webhook accepted and read back**
+
+```text
+Mock (control deliver signed) -> BFF: POST /webhooks/saas, SRIH-Signature t,v1
+BFF -> BFF: rate limit, content type, size, signature header, |now - t| <= 300 s, HMAC (constant time), body contract
+BFF -> saas-domain inbox: putOnce(eventId) -> stored
+BFF --> Mock: 202 {status: accepted}
+F-012 runner -> saas-webhook-readback: item saas-webhook-readback:<eventId>
+job -> outcome store: latestFor(recordId), processed outcomes only -> none or older
+job -> CON-23: readChangedRecords(changedSince = changedAt) -> record found
+job -> outcome store: record {eventId, recordId, changedAt, result: processed}
+
+Failure paths:
+Record absent from the read-back -> result not found
+Read-back reply fails the contract -> result rejected
+Read-back unavailable / timeout / throttled -> no outcome; item waits up to the retry limit,
+  then held aside with a support alert (item ref); a discarded read-back records no outcome
+Other connector errors -> held aside at once, alert with item ref
+Inbox store failing -> 503, logged and sent as an event; the product sends again
+```
+
+**S5 — webhook refused**
+
+```text
+Sender -> BFF: POST /webhooks/saas (flood, wrong type, too large, bad signature or bad body)
+BFF -> BFF: checks in order: rate limit (429) -> content type (415) -> size (413) -> signature (401) -> body (400)
+BFF -> log: request.refused with request id and reason (no body)
+BFF -> F-008 security event path: access.denied (door=webhook-entry-point, request id, rows=n, no body) -> CON-13 -> SYS-011
+BFF --> Sender: problem urn:srih:problem:throttled | unsupported_media_type | payload_too_large |
+                not_signed_in (one body for every signature reason) | bad_request
+
+Failure paths:
+Security event path down -> F-008 outbox holds the event (unchanged F-008 behaviour); the reply is unchanged
+Many 429s from one address -> first sent at once, the rest counted into one event at the window's end or at stop
+Webhook secret unreadable while running -> 503, logged as webhook_secret_unavailable; nothing accepted
+```
+
+**S6 — repeat and out of order**
+
+```text
+Mock -> BFF: same signed eventId again -> signature checked again -> putOnce -> already_stored -> 202, nothing else
+Mock -> BFF: newer event E2 (changedAt t2) then older E1 (t1 < t2), both signed -> both 202
+Job: E2 -> processed (read back once); E1 -> latestFor(record) = t2 >= t1 -> superseded, no read-back
+
+Failure paths:
+Repeat signed with a replaced secret -> 401 and logged like a first call
+Equal changedAt to a processed change, different eventId -> the later one superseded (DEC-F041-08)
+E2 ended not found or rejected -> it supersedes nothing; E1 is read back
+```
+
+### 16.5 Processing locations added by F-041
+
+CON-23, the BFF routes, `saas-domain` and the jobs run where the BFF and background service run (workstation/CI; UST Azure Australian region when hosted). SYS-017's location is not recorded (OI-02): sandbox and live are refused. The SaaS mock runs on loopback.
+
+### 16.6 Rollback (F-041)
+
+Revert the F-041 merge; the generic `mock-SYS-017` part returns; the earlier pack version and its seeds return in the same revert; the additive F-012 members and `job-events.schema.json` 1.1.0 go with it; in-memory stores vanish on stop. No data migration.
+
+### 16.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/041-saas-product-connector/plan.md` | plan stage | see G3 pack |
+| `specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
+
+## 17. F-018 capture (proposal, plan stage)
 
 **Proposal (G3).** Source: `specs/018-capture/plan.md`, ADR-F018-01 to ADR-F018-06, `architecture/change-requests.md`
 (CR-F018-01 to CR-F018-07). Names as in `specs/018-capture/data-model.md` and `contracts/`. Every call that reaches
 Outlook, SharePoint or Dataverse is made as the signed-in user; no service identity, stored token, subscription or
 background read is used (Q2).
 
-### 16.1 Context (delta)
+### 17.1 Context (delta)
 
 ```mermaid
 flowchart LR
@@ -3955,7 +4340,7 @@ flowchart LR
 New: the Outlook add-in pane (only if DEC-F018-13 is approved), the Teams app package, the capture doors, four
 owner-only tables. No new backend system.
 
-### 16.2 Containers and trust boundaries
+### 17.2 Containers and trust boundaries
 
 ```mermaid
 flowchart TB
@@ -4003,7 +4388,7 @@ flowchart TB
 | F-008 | internal | events with ids only, no content | payload-free |
 | Scenario engine (F-043) | test only | `user.action` as the named user | never deployed |
 
-### 16.3 Data flows
+### 17.3 Data flows
 
 | Flow | From → to | Data | Kept? |
 |---|---|---|---|
@@ -4014,7 +4399,7 @@ flowchart TB
 | Store attachment | backend → CON-02 → CON-05 → Dataverse | file content in transit | file in SharePoint; document row; no content in the hub |
 | Alerts | backend → F-008 | `flow.failed` with flow and reason | event only |
 
-### 16.4 Text sequences (each with its failure path)
+### 17.4 Text sequences (each with its failure path)
 
 **S1 — Save an email from Outlook**
 
@@ -4185,7 +4570,7 @@ Nested app auth unavailable or fails, or identity down -> "We couldn't sign you 
   with "Sign in" (F-004 page); no record or count is shown
 ```
 
-### 16.5 Processing locations added by F-018
+### 17.5 Processing locations added by F-018
 
 | Component | Region | In Australia? |
 |---|---|---|
@@ -4196,14 +4581,14 @@ Nested app auth unavailable or fails, or identity down -> "We couldn't sign you 
 | office.js | Microsoft's script host [Confirm] | Not applicable: receives no hub data (DEC-F018-13) |
 | Teams client | user's device | Not applicable: no data sent |
 
-### 16.6 Rollback (F-018)
+### 17.6 Rollback (F-018)
 
 Revert the F-018 merge commits, then `npm run generate` to rebuild pack 2.12.0. The new columns are optional and the
 tables are new, so nothing is migrated; F-016's write path returns to its door; CON-03 returns to 1.0.0. Packages under
 `dist/` are build output, never deployed. A person removes any add-in, Teams app or app-registration change made in the
 sandbox.
 
-### 16.7 Sources
+### 17.7 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

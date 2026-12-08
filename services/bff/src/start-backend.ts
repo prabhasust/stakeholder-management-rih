@@ -58,6 +58,8 @@ export interface StartBackendOptions {
   elevationStore?: ElevationRecordStore;
   /** F-019 (T022): CON-11 and the user's assistant token, built by the caller. Absent, the ask route answers 503. */
   assistant?: BackendOptions["assistant"];
+  /** F-041: CON-23 and the SaaS stores, built by the caller. Absent, every SaaS route answers 503. */
+  saas?: BackendOptions["saas"];
 }
 
 export interface StartedBackend {
@@ -116,6 +118,7 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     // F-019 (T022): the outbox this start already holds now reaches the server, for the assistant's `ai.query` events.
     assistant: options.assistant,
     securityEvents: options.securityEvents,
+    saas: options.saas,
     membership: { record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });
   await new Promise<void>((resolve, reject) => {

@@ -20,6 +20,8 @@ import { TestOnlyTarget } from "./test-only-target";
 export interface SimulationEnvironment {
   mockControlUrl: string;
   manager: MockRunManager;
+  /** Where a mock that starts later mounts its own controls (F-041: the SaaS mock). */
+  backendRouter: BackendRouter;
   testOnlyTarget: TestOnlyTarget;
   /** The jobs a `tick` can trigger in the `local` profile; F-012 registers the background service's jobs here. */
   localJobs: JobTriggerRegistry;
@@ -88,6 +90,7 @@ export async function startSimulationEnvironment(options: EnvironmentOptions = {
   return {
     mockControlUrl: `http://127.0.0.1:${port}`,
     manager,
+    backendRouter,
     testOnlyTarget,
     localJobs: options.localJobs ?? sharedJobTriggers,
     settings,

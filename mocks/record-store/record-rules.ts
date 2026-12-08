@@ -29,6 +29,10 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_relationshipassignments: "srih_stakeholder@odata.bind",
   srih_assessments: "srih_stakeholder@odata.bind",
   srih_aisuggestions: "srih_targetrecord",
+  // F-023: without these a child row is saved with no scope, and the scope change does not move it with its risk.
+  srih_riskescalations: "srih_risk@odata.bind",
+  srih_escalationevents: "srih_risk@odata.bind",
+  srih_riskrelations: "srih_risk@odata.bind",
 };
 
 export interface RuleOutcome {
@@ -114,6 +118,20 @@ function checkShape(entitySet: string, body: ColumnValues): Reply | undefined {
   if (undeclared) return ruleRefusal("RS-08", undeclared.property, "The table has no such column.");
   const wrongValue = problems[0];
   return wrongValue ? ruleRefusal("RS-06", wrongValue.property, `The value is not accepted (${wrongValue.keyword}).`) : undefined;
+}
+
+// ----- RS-20: the risk rating (F-023) -----
+
+/**
+ * RS-20: the store works out a risk's rating from the likelihood and consequence the row will hold after the save, as
+ * the real store's calculated column does. A written rating is already refused by RS-08.
+ */
+export function withRiskRating(entitySet: string, body: ColumnValues, stored: ColumnValues = {}): ColumnValues {
+  if (entitySet !== "srih_risks" || !("srih_likelihood" in body || "srih_consequence" in body)) return body;
+  const likelihood = body.srih_likelihood ?? stored.srih_likelihood;
+  const consequence = body.srih_consequence ?? stored.srih_consequence;
+  const rating = typeof likelihood === "number" && typeof consequence === "number" ? likelihood * consequence : null;
+  return { ...body, srih_rating: rating };
 }
 
 // ----- RS-01, RS-02, RS-03: scope and sensitivity at creation -----
@@ -322,7 +340,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
     const cannotConfirm = checkCanConfirm(context, id, filled.srih_interactiontype);
     if (cannotConfirm) return { refusal: cannotConfirm, body };
   }
-  return { body: { ...filled, _ownerid_value: owningTeamOf(filled) } };
+  return { body: { ...withRiskRating(entitySet, filled), _ownerid_value: owningTeamOf(filled) } };
 }
 
 /** The rules that judge a change to an existing record, in the order they apply. */

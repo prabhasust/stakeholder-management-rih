@@ -87,6 +87,10 @@ const KIND_CODES = {
   category: { prefix: "CAT", guid: "0010" },
   // F-016 (T012): the interaction topics.
   topic: { prefix: "TOP", guid: "0011" },
+  // F-023 (T017): a risk's escalation history, its escalation events and its related records.
+  "risk-escalation": { prefix: "RES", guid: "0012" },
+  "escalation-event": { prefix: "REV", guid: "0013" },
+  "risk-relation": { prefix: "RRL", guid: "0014" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -97,6 +101,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "position-version": "srih_positionversions", risk: "srih_risks", assessment: "srih_assessments",
   role: "srih_roles", setting: "srih_settings", "stakeholder-group": "srih_stakeholdergroups", document: "srih_documents",
   "relationship-assignment": "srih_relationshipassignments", category: "srih_categories", topic: "srih_topics",
+  "risk-escalation": "srih_riskescalations", "escalation-event": "srih_escalationevents", "risk-relation": "srih_riskrelations",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -105,6 +110,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "position-version": "srih_positionversionid", risk: "srih_riskid", assessment: "srih_assessmentid",
   role: "srih_roleid", setting: "srih_settingid", "stakeholder-group": "srih_stakeholdergroupid", document: "srih_documentid",
   "relationship-assignment": "srih_relationshipassignmentid", category: "srih_categoryid", topic: "srih_topicid",
+  "risk-escalation": "srih_riskescalationid", "escalation-event": "srih_escalationeventid", "risk-relation": "srih_riskrelationid",
 };
 
 function rowId(kind: HubKind, number: number): string {

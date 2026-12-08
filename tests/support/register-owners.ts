@@ -103,7 +103,7 @@ export function userContextOf(system: StartedSystem, hubUserId: string): CallCon
  * The change history of one record read as the audit call context (CON-08, RS-19): who, when and the earlier and new
  * values. Test-only: it takes the records run's `records-audit` token, which no door can reach (DEC-F014-13).
  */
-export async function auditedHistoryOf(system: StartedSystem, table: "person" | "organisation" | "interaction" | "link", id: string): Promise<AuditedChangeHistoryEntry[]> {
+export async function auditedHistoryOf(system: StartedSystem, table: "person" | "organisation" | "interaction" | "link" | "risk", id: string): Promise<AuditedChangeHistoryEntry[]> {
   const context = createAuditCallContext("records-audit", runOf(system).auditToken, createRequestContext());
   const history = await connectorOf(system).readChangeHistory(context, table, id);
   if (history.status !== "success") throw new Error(`The audited history could not be read: ${history.error.category}.`);

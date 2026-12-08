@@ -21,9 +21,15 @@ export interface HomeCardItem {
   trust: TrustFacts;
 }
 
-export type RiskLevel = "low" | "medium" | "high";
-export interface HomeRiskCell { likelihood: RiskLevel; consequence: RiskLevel; band: RiskLevel; count: number }
-export interface HomeRiskGrid { cells: HomeRiskCell[]; trust: TrustFacts }
+/** The colour of a band, named as the design tokens' status colours; `card` is a cell with no band. */
+export type RiskTone = "good" | "cooling" | "risk" | "card";
+/** One cell of the 5 x 5 matrix, with the words and colour the risk feature gives its band (F-023 FR-031). */
+export interface HomeRiskCell { likelihood: number; consequence: number; count: number; bandWord: string; tone: RiskTone }
+/**
+ * The open risks counted by cell. It holds counts and no record, so unlike a row item it carries no trust facts
+ * (F-023 CR-F023-06). `notes` are sentences about the counts, for example that they may be short.
+ */
+export interface HomeRiskGrid { cells: HomeRiskCell[]; href: string; notes: string[] }
 
 export type HomeCardRegistration =
   | { row: HomeItemRow; id: string; load: () => Promise<HomeCardItem[]> }
@@ -73,13 +79,15 @@ export async function loadHomeRow(cards: ReadonlyArray<{ load: () => Promise<Hom
   return problem === undefined ? { items } : { items, problem };
 }
 
-const LEVELS: readonly RiskLevel[] = ["low", "medium", "high"];
+/** The 1 to 5 values of likelihood and of consequence. */
+export const RISK_SCALE: readonly number[] = [1, 2, 3, 4, 5];
 
 /**
- * A grid is drawn only when its reply has trust facts, as a row item must, and each of the nine pairs of likelihood and
- * consequence is there once.
+ * A grid is drawn only when each of the 25 cells is there once, its link stays in the hub, and it counts at least one
+ * risk: a user who may open none sees the empty state and no number (F-023 FR-031).
  */
-export function isCompleteRiskGrid(grid: HomeRiskGrid): boolean {
-  return grid.trust !== undefined && grid.cells.length === 9 && LEVELS.every((likelihood) =>
-    LEVELS.every((consequence) => grid.cells.some((cell) => cell.likelihood === likelihood && cell.consequence === consequence)));
+export function isDrawableRiskGrid(grid: HomeRiskGrid): boolean {
+  const complete = grid.cells.length === 25 && RISK_SCALE.every((likelihood) =>
+    RISK_SCALE.every((consequence) => grid.cells.some((cell) => cell.likelihood === likelihood && cell.consequence === consequence)));
+  return complete && isHubPath(grid.href) && grid.cells.some((cell) => cell.count > 0);
 }

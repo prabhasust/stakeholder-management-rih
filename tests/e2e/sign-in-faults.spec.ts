@@ -1,7 +1,7 @@
 // FR-008, NFR-UX-09 (SC-003, threat T-15): in each of the five fault modes the page shows the message for that situation
 // and no hub content. A slow sign-in shows a notice at 3 seconds and ends at 8, and acts on no later reply.
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { hubUser, signInAs, signInButtonName } from "./support";
+import { hubUser, signInAs, signInButtonName, webOrigin } from "./support";
 
 type Fault = "none" | "down" | "slow" | "throttled" | "bad_data" | "duplicate";
 
@@ -45,7 +45,7 @@ test("slow: the notice shows at 3 seconds, the time-limit message at 8, and no l
   expect(Date.now() - started).toBeGreaterThanOrEqual(7500);
   // The identity service answers at 10 seconds. The page must stay where it is, signed out.
   await page.waitForTimeout(4000);
-  expect(new URL(page.url()).origin).toBe("https://127.0.0.1:5173");
+  expect(new URL(page.url()).origin).toBe(webOrigin);
   await expect(page.getByText("We could not sign you in in time. Please try again.")).toBeVisible();
   await expect(page.getByTestId("hub-content")).toHaveCount(0);
 });
@@ -54,7 +54,7 @@ test("a fault that starts after the sign-in page has been passed still ends with
   // The identity service goes down at the one step after the user has signed in: the sign-in code is redeemed.
   await page.route("**/oauth2/v2.0/token*", (route) => route.fulfill({
     status: 503,
-    headers: { "access-control-allow-origin": "https://127.0.0.1:5173", "content-type": "application/json" },
+    headers: { "access-control-allow-origin": webOrigin, "content-type": "application/json" },
     body: JSON.stringify({ error: "temporarily_unavailable" }),
   }));
   await page.goto("/");

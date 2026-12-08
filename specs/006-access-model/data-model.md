@@ -40,7 +40,7 @@ Rights are held in `packages/access-model/role-rights.ts` as a table, one row pe
 |---|---|---|---|---|---|---|
 | `engager` | business in scope; configuration | business, own (the new record's `responsiblePerson` is the user) | business, own | | business, own | |
 | `relationship_owner` | business in scope; configuration | business in scope | Organisation and Person where `responsiblePerson` is the user ("owned stakeholders", **Proposal**) | | business in scope | |
-| `se_lead` | business in scope; configuration | business in scope | business in scope | | business in scope | business in scope (archive) |
+| `se_lead` | business in scope; configuration | business in scope | business in scope | Risk only: escalate or clear a risk one does not own (F-023 CR-F023-02) | business in scope | business in scope (archive) |
 | `approver` | business in scope; configuration | | Position and Position Version whose `status` is `in-review` (**Proposal**, DEC-F006-14) | Position Version, not own draft | business in scope | |
 | `data_steward` | business in scope; configuration | business in scope | business in scope | | business in scope | business in scope (archive) |
 | `executive` | business in scope; configuration | | | | business in scope | |

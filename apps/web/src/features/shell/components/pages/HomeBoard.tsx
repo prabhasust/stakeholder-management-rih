@@ -3,6 +3,7 @@
 // drawn, so the first load every page pays stays inside its size budget.
 import type { ReactNode } from "react";
 import { useOptionalRegisterClient } from "../../../register/register-session";
+import { useOpenRisksCard } from "../../../risks/use-open-risks-card";
 import { Card } from "../../../../shared/theme-components/Card";
 import { EmptyNote } from "../../../../shared/theme-components/EmptyNote";
 import { HomeStats, TypeCountCard, useOrganisationTypeCounts } from "./HomeCounts";
@@ -11,6 +12,7 @@ import { HomeRiskCard, HomeRowCard } from "./HomeRowCards";
 /** `children` sit between the stat strip and the two columns: the shortcut tiles. */
 export default function HomeBoard({ children }: { children: ReactNode }) {
   const counts = useOrganisationTypeCounts(useOptionalRegisterClient());
+  useOpenRisksCard();
   return (
     <>
       <HomeStats state={counts} />

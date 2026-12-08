@@ -81,34 +81,54 @@
   font-size: var(--component-type-chip-size);
 }
 
+/* The 5 x 5 matrix of open risks (F-023 FR-031). The five columns share the card's width, so a long band name wraps. */
 .risk-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-1);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .risk-cell {
-  padding: var(--space-2);
-  color: var(--color-brand-onPrimary);
+  display: flex;
+  flex-direction: column;
+  /* No side padding: on a phone a cell is only just wider than its band word. */
+  padding: var(--space-xs) 0;
+  border: 1px solid var(--component-card-border);
   border-radius: var(--radius-small);
-  font-size: var(--font-size-title-1);
-  font-weight: var(--font-weight-strong);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
-.risk-band-low {
-  background: var(--color-status-good);
+.risk-cell-count {
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--font-weight-strong);
 }
 
-.risk-band-medium {
-  background: var(--color-status-cooling);
+.risk-cell-band {
+  font-size: var(--component-type-chip-size);
 }
 
-.risk-band-high {
-  background: var(--color-status-risk);
+/* The tints and inks of the register's matrix, which meet contrast in every value set. */
+.home-tone-good {
+  color: var(--component-chip-ink-good);
+  background: var(--component-chip-tint-good);
+}
+
+.home-tone-cooling {
+  color: var(--component-chip-ink-warn);
+  background: var(--component-chip-tint-warn);
+}
+
+.home-tone-risk {
+  color: var(--component-chip-ink-bad);
+  background: var(--component-chip-tint-bad);
+}
+
+.home-tone-card {
+  background: var(--component-card-background);
 }
 
 .home-caption,
