@@ -7,6 +7,13 @@
 
     tools/sdd-cloud/sdd-cloud.py run F-NNN     send the feature's next stage to the cloud
     tools/sdd-cloud/sdd-cloud.py pull F-NNN    bring the finished stage back
+    tools/sdd-cloud/sdd-cloud.py decide F-NNN approve|reject <gate> [-m ...] [--by ...] [--no-run]
+                                               record a gate decision, then send the next stage
+    tools/sdd-cloud/sdd-cloud.py records F-NNN <files>   commit the owner's records in the worktree
+    tools/sdd-cloud/sdd-cloud.py audit [F-NNN]           the driver's and the jobs' audit events
+    tools/sdd-cloud/sdd-cloud.py lease break F-NNN       give a stuck feature back (asks first)
+    tools/sdd-cloud/sdd-cloud.py hold|release|cancel F-NNN
+                                               stop or allow automatic next runs; cancel a run
     tools/sdd-cloud/sdd-cloud.py image build   build the job image in Cloud Build and run
                                                terraform plan; you apply (--dry-run to preview)
 
