@@ -28,6 +28,37 @@
 
 - T021 to T023, 9 Dec: `npm test --` the nine files of the three tasks `--maxWorkers=3` — first run (**Observed**) 9 files failed; 24 tests failed, 1 passed (the seeded bodies hold the searched sentences); three files failed `Cannot find module` (`fit-to-column`, `save-to-inbox`, `people-matching`).
 - T024, 9 Dec: `npm test -- tests/unit/capture-fit-to-column.test.ts` — 10 passed (**Observed**).
+- T025 and T026, 9 Dec: the four save test files — 21 passed, 1 failed (`already_confirmed`, green at T045) (**Observed**).
+- T021, 9 Dec: a copied email and meeting body was planted once in `save-to-inbox.ts`; `capture-no-body-stored` "after a save" failed naming `srih_captureitems`, and passed with the plant removed (**Observed**).
+- T027, 9 Dec: the matching, marks, attachments and fit-to-column files — 28 passed, 3 failed (T045, T046, T055) (**Observed**). The probe's `capture-item` door: 86 attempts, all `refused`.
+
+### Still failing after US1, by the task that turns it green
+
+| Test | Task |
+|---|---|
+| `capture-no-body-stored`: after a matching run | T033 |
+| `capture-no-body-stored`: after a confirm | T045 |
+| `capture-save-email`: `already_confirmed` | T045 |
+| `capture-review-marks`: confirm refused with no known person | T045 |
+| `capture-review-marks`: dismiss | T046 |
+| `capture-attachments-not-saved`: only a kept file is stored | T055 |
+| "Add person" by role (no test written here) | T049 |
+| `capture-access-log` "the review" and `capture-ring-fence` "the access plant reaches its owner": both find the item through `GET /items` | T041 |
+
+### Decisions taken by default in T021 to T027
+
+- **ASSUMPTION** (T025): the user is recognised among a source's people by the token's `preferred_username`.
+- **ASSUMPTION** (T025): Outlook throttling is a new problem kind `source_throttled` (status 503, contract type `throttled`). It is not kept as the reply of an idempotency key, so a retry with the same key tries again. Other refusals (for example `meeting_not_ended`) are kept, as F-014 keeps its refusals.
+- **ASSUMPTION** (T025): among a source's items, a new one wins over a confirmed one; a dismissed one is ignored, so saving again makes a new item.
+- **ASSUMPTION** (T026): `calendarFor` is added to the backend access services (F-016 reads no calendar). The calendar connector requires a notification address; the simulated start gives an unused loopback one.
+- **ASSUMPTION** (T026): a throttled meeting save uses the contract's one fixed sentence, which says "Your email was not saved yet". **For the product owner:** a meeting needs its own words.
+- **ASSUMPTION** (T026): a meeting time that is not UTC is `source_unavailable`. The pack holds no meeting still to come, so "not ended" is tested on the save itself with its clock set before the end of the CAP-C14 meeting.
+- **ASSUMPTION** (T027): an address nobody the user may open holds is `not_known`. TS-07 expects `shared_address` for CAP-C07, but no record holds that address, so it cannot be told from an unknown one; `shared_address` is given when two or more openable people hold the address (tested without the system). **For the code gate:** TS-07's wording.
+- **ASSUMPTION** (T027): a person who declined is `not_known` (FR-008).
+- **ASSUMPTION** (T027): opening a confirmed or dismissed item is 404 until T051 gives the closed answer.
+- **ASSUMPTION** (T027): `automatic_reply` is for emails only. `note_masked` and the note text are T061, `alreadyRecorded` is T051, `source_gone` is learned when the source is read.
+- **ASSUMPTION** (T027): the review is built in `capture/item-review.ts`, a file the task did not name, so `capture-doors.ts` stays a route table and thin doors.
+- A colleague is matched only where F-014's internal-people sync has made their person record; tests that expect `internal_colleague` call `system.runInternalPeopleSync()`. **The confirm tasks (T045) need the same** for F-016's "an internal person" rule.
 
 ## T020 waits for a person
 
@@ -135,6 +166,15 @@ From T007 to T009:
 
 | `tests/unit/register-pack-items.test.ts` (F-014), `interaction-pack-items.test.ts` (F-016), new `tests/support/capture-pack-change.ts` | Both compare today's seed with an earlier pack. The one setting row `access.hiddenFields` now differs by `captureItem.noteText`; only that entry is taken out before comparing (as F-019 did for its planted marker). **A reviewer should check this exception** | both files, 37 passed |
 
+Added by T021 to T027:
+
+| File | What and why |
+|---|---|
+| `services/bff/src/api/problem.ts` (F-006), `register-write-doors.ts` (F-014) | The `source_throttled` kind, and it is not a final (kept) reply |
+| `tests/unit/outcome-unknown-problem.test.ts` (F-013) | The new kind added to its list of every kind, which the type check requires |
+| `services/bff/src/api/me-access-route.ts` (F-006), `scripts/simulated-access-services.ts`, `scripts/local-system/system-definition.ts` | The user's own calendar for capture in the simulated start |
+| `services/bff/src/interactions/entry-people.ts` (F-016) | `nameOnDate` exported and reused; no change in behaviour |
+
 ## Follow-ups found (not changed)
 
 - `npm run probe` does not run the capture doors: `probeCaptureDoors` is run by `capture-ring-fence.test.ts` only. Wiring it into the command (`mocks/ring-fence-probe/probe.ts`) needs the seeded items of T020; TS-03 names the command.
@@ -173,6 +213,14 @@ Not run: `tests/performance`, browser (e2e) tests, a security scan (gitleaks nee
 
 
 ## How to read this change
+
+**T021 to T027** (save an email or meeting, open it), in reading order:
+
+1. `services/bff/src/capture/source-people.ts` and `fit-to-column.ts` — what is kept from a source, and how it is made to fit its two columns. No body is ever passed in.
+2. `services/bff/src/capture/save-to-inbox.ts` — read `saveEmail` and `saveMeeting` from the bottom up to `createUnlessThere` (one item per source, under the lock).
+3. `services/bff/src/api/capture-write-doors.ts` — each refusal's words, and the kept reply.
+4. `services/bff/src/capture/item-review.ts` — opening an item; then `people-matching.ts` (`matchOf` is the whole rule) and `review-marks.ts`.
+5. `tests/support/capture-calls.ts` — how the tests save, open and confirm.
 
 **T018 to T020** (the pack), in reading order:
 
