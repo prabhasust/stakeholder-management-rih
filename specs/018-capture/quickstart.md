@@ -24,14 +24,14 @@ Node.js 24.18.0 and npm 11.16.0; a checkout of `sdd/F-018`; no network needed af
 | 10 Pictures | `npm run test:e2e:shots-capture` | pictures CAP-01 to CAP-17 in `specs/018-capture/evidence/pictures/`; compare with design-system §12.3 in `comparison.md` |
 | 11 Quick speed | `npm run test:perf:capture` | inbox p95 < 3 s over 20 loads |
 | 12 Bundle budget | `npx vitest run tests/performance/bundle-size.test.ts` | within F-010's budget |
-| 13 Packages | `npm run package:outlook-add-in`, `npm run package:teams-app` | `dist/outlook-add-in/manifest.xml` and `dist/teams-app/` written; nothing deployed |
+| 13 Packages | `npm run package:teams-app`; `npm run package:outlook-add-in` (only if DEC-F018-13 is approved) | `dist/teams-app/` (and `dist/outlook-add-in/manifest.xml`) written; nothing deployed |
 
 ## Try it by hand (simulated)
 
 1. Sign in as a seeded engager; open Profile ("Your profile"), turn on calendar matching (notice shown).
 2. Play IT-07 (step 5); the header count rises; open the capture inbox; review the meeting; give each person a role;
    choose who can see it and the sensitivity; "Confirm and save".
-3. Add notes from "Add notes"; dismiss the item; it leaves the inbox.
+3. Add notes from "Add notes"; the type is empty for you to choose; dismiss the item; it leaves the inbox.
 4. Sign in as an Executive: no capture inbox, and every capture door answers 403.
 
 ## Sandbox (a person)

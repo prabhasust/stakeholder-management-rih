@@ -30,8 +30,11 @@ architect, tech lead, security lead and compliance owner roles until 2027-03-31)
 - **E** records mock rule **RS-21** (`mocks/record-store/capture-owner-rule.ts`, beside `draft-rule.ts`): for a table
   with `x-owner-column`, a row is seen and changed only by the hub user named there (read, list, search, count, create,
   update, archive); every other caller and the service identity get the missing-row answer; RS-17 leaves the tables
-  out; a `confirmed` or `dismissed` capture item and any opt-in row refuse every change (`ruleRefusal("RS-21", …)`).
-  A copy of CR-F018-02 part A: early warning only (NFR-INT-11).
+  out; a `confirmed` or `dismissed` capture item refuses every change, and an opt-in row every change except
+  archiving (`ruleRefusal("RS-21", …)`). A copy of CR-F018-02 part A: early warning only (NFR-INT-11).
+- **F** In the real store the five tables are user-owned with security-role privileges at User depth only (data-model
+  §8; a departure from MS-17 for these tables; security lead with OI-10). No change to the 60-write change-set limit and
+  no wider column.
 - **Why**: FR-019, FR-020, FR-021, FR-024, FR-025, FR-027, FR-041. **Rollback**: the columns are optional and the tables
   new, so reverting removes them with no migration.
 
@@ -81,10 +84,11 @@ architect, tech lead, security lead and compliance owner roles until 2027-03-31)
 - Scenario files `tests/scenarios/capture/it-07-meeting-ends.yaml`, `it-08-private-events.yaml`,
   `it-09-two-attendees.yaml`, `it-10-dismiss.yaml`, `it-114-signed-out-gap.yaml`, `it-122-documents-down.yaml`.
 - Probe door ids under a new door kind `capture`: `capture-items`, `capture-item`, `capture-count`,
-  `capture-source`, `calendar-matching`, `attachment-status`, `capture-rate`. The door `interaction-documents` is an
+  `capture-source`, `calendar-matching`, `attachment-status`, `capture-rate`, `capture-settings`. The door `interaction-documents` is an
   interaction-record door and goes under the existing kind `records-interface` (as F-016's read doors).
 
 ## CR-F018-07 — F-003 synthetic data pack
 
 - `capture-items.ts`, `capture-answer-key.ts`, `config/capture-plan.json` (new); `sys-002`, `sys-021`, `sys-006` seeds
-  extended; pack `2.12.0` → `2.13.0`; every seed re-derived; the access plant (another user's capture item).
+  extended; pack `2.12.0` → `2.13.0`; every seed re-derived; the access plant (another user's capture item). Seeded
+  opt-in rows carry `decidedUnderAccess`, seeded items their `origin`. The interaction types are not changed.

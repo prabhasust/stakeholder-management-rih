@@ -43,7 +43,9 @@ Domain modules import no vendor name (BE-03). Each is one job, named for it (P2)
 |---|---|---|
 | `capture-access.ts` | `mayUseCapture(user)`, `captureAccessOf(user) → {scope, sensitivity}` (data-model §8), `mayAddNotes(user)` | FR-040, FR-041, FR-025 |
 | `capture-records.ts` | `ownItems`, `ownItem`, `ownOptInDecision`, `ownReadPoint`, `ownRateRecords`, `ownWaitingAttachments`: every read with `user eq me` | FR-041 |
-| `source-people.ts` | `sourcePeopleOfMessage`, `sourcePeopleOfEvent` (≤ 40, user left out) | FR-004, FR-011 |
+| `source-people.ts` | `sourcePeopleOfMessage`, `sourcePeopleOfEvent` (the user kept in; listed by data-model §2.1) | FR-004, FR-011, FR-020 |
+| `fit-to-column.ts` | `fitSourcePeople`, `fitProposedFields`, `attachmentKeyOf(ref)`: the caps and cutting rules that keep both columns within 4,000 (data-model §2.1, §2.2) | FR-019 |
+| `capture-locks.ts` | `withSourceLock(user, identity, work)` (save **and** matching), `withAttachmentLock(user, work)` (confirm and retries), `withRunLock(user, work)`; in memory, one process (data-model §9.1) | FR-003, FR-012, FR-024 |
 | `people-matching.ts` | `matchPeople(sourcePeople, onDate, reader) → ProposedPerson[]` over people the user may open; shared addresses never matched | FR-004, FR-044 |
 | `review-marks.ts` | `marksOf(item, matches, settings)`; automatic reply by subject prefix (setting `capture.automaticReplyPrefixes`, DEC-F018-10) | FR-005, FR-008 |
 | `save-to-inbox.ts` | email and meeting save (dedupe, create, audit, event) | FR-001 to FR-003, FR-038 |
@@ -51,7 +53,7 @@ Domain modules import no vendor name (BE-03). Each is one job, named for it (P2)
 | `already-recorded.ts` | `findRecorded(sharedIdentity, matchedPeople, reader)` → `closed` \| `needs_owner` \| `none`; `withIdentityLock(identity, work)` | FR-020; ADR-F018-06 |
 | `confirm-capture.ts` | the confirm sequence and its change set (data-model §9) through F-016's `writeConfirmedInteraction` (CR-F018-04 part B) | FR-016, FR-018, FR-021 |
 | `dismiss-capture.ts` | dismissal (emptying in one update) | FR-017 |
-| `calendar-matching.ts` | `currentDecision` (R1), `setDecision`, `runMatching` (windows, selection, dedupe, re-check, read point), per-user run lock | FR-006 to FR-012 |
+| `calendar-matching.ts` | `currentDecision` (R1 and the access test, data-model §3), `setDecision`, `runMatching` (windows, selection, dedupe, re-check, read point, failed-run count) | FR-006 to FR-012 |
 | `waiting-attachments.ts` | `tryStore(reference)`, `retryDue(user)`, state changes, support alerts | FR-021, FR-024 |
 | `capture-rate.ts` | `rateOf(user, from, to)` | FR-027 |
 | `capture-logging.ts` | access-log entries for restricted or ring-fenced capture reads (F-006 `logged-read`), audit and `record.change` (F-008) | FR-043, FR-045 |
@@ -79,22 +81,26 @@ that the reference equals the reference of the confirming user's own `new` item.
 ## 4. Support alerts
 
 Capture raises an alert by sending F-008's security event `flow.failed` with `{flow: "capture-attachment" |
-"capture-matching", reason: "label_not_applied" | "retries_used_up" | "interaction_closed" | "calendar_unavailable",
+"capture-matching", reason: "label_not_applied" | "still_waiting" | "retries_used_up" | "interaction_closed" |
+"calendar_unavailable",
 occurredAt}`, no user content, no file name and no address (D20, BRU-12). F-008's "Flow failure" rule turns it into the
 UST support alert, as F-007's documents gateway already does for held moves (**Observed**
 `services/bff/src/documents/documents-gateway.ts:206-235`). DEC-F018-07.
 
 ## 5. Web session tick (`apps/web/src/features/capture/capture-session-tick.ts`)
 
-On sign-in (after the shell has the user's access) and then every `capture.sessionTickMinutes` (setting; default 10,
-allowed 5 to 15; DEC-F018-02) while the app is open, for a capture user only: `POST
+On sign-in (after the shell has the user's access) the app reads `getCaptureSettings`, ticks once, and then ticks every
+`sessionTickMinutes` (setting `capture.sessionTickMinutes`; default 10, allowed 5 to 15; DEC-F018-02) while the app is
+open, for a capture user only. A tick is: `POST
 /api/v1/capture/calendar-matching/runs`, then `POST /api/v1/capture/waiting-attachments/retries`, then refresh the count.
 A failed tick is silent and tried at the next interval; it never shows data. Ten minutes plus one run stays inside the
 30 minutes of FR-009 for a signed-in user. Teams tabs and the browser use the same code.
 
 ## 6. Outlook add-in package (`apps/outlook-add-in/`)
 
-**Source**: FR-039; ADR-F018-05.
+**Source**: FR-039; ADR-F018-05. **Built only if the security lead approves DEC-F018-13 at G3.** The interim is the
+most restrictive: no manifest, no add-in page, no office.js and no content-security-policy exception are built, and
+FR-039 and the one action in Outlook (FS-CAP-01) are not met. `saveToCaptureInbox` is built and tested either way.
 
 | Part | Content |
 |---|---|

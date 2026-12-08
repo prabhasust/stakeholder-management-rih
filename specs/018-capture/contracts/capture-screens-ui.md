@@ -36,11 +36,16 @@ appears (FR-031). Every status and sensitivity has a word or icon as well as col
    summary; notes and stakeholder views (masked without the profile); decisions; outcomes; topics as removable chips;
    "Who can see this" (team choice, pre-selected only with one team) and "Sensitivity" (no pre-selection);
    "Attachments to keep" (tick boxes, inline images unticked, unstorable ones listed "Not saved" with the reason).
+   For a note the type select starts empty and the user chooses it. When the item leaves people out, the people
+   section says "{n} more people are not listed. Add them with Add someone."; when it leaves files out, the
+   attachments section says "{n} more files are not listed and will not be stored. Keep them in Outlook."
    No "AI-generated" chip and no follow-up callout.
 5. **Action bar**, fixed at the foot: "Nothing is saved until you confirm", "Review source", "Discard" (secondary,
    asks "Discard this item? Nothing from it will be kept.") and "Confirm and save" (primary, amber).
 
 Edits are kept in the page only; they are never saved to the item (FR-015). A failed confirm keeps them (FR-030).
+While DEC-F018-13 is not approved there is no add-in, so the empty inbox says "Nothing to confirm. Add notes, or wait
+for calendar matching." and the timeline place says "Saving from Outlook is not switched on yet."
 
 ## 3. States and their words
 
@@ -85,4 +90,4 @@ AI-01 and TM-01 in real Outlook and Teams are taken by the person running the sa
 
 Tab order follows the reading order; the list is a listbox (arrow keys move, Enter opens); every action is a button
 or link with a visible focus ring; the fixed action bar never hides the focused field (scroll margin); the stepper is
-text with `aria-current="step"`. axe checks run on CAP-02, CAP-03, CAP-06 and CAP-15 (TS-33).
+text with `aria-current="step"`. axe checks run on CAP-02, CAP-03, CAP-06 and CAP-15 (TS-40).

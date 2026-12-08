@@ -1,4 +1,14 @@
-# Impact of spec gate feedback 1 and 2
+# Impact of plan gate feedback 1 (8 Dec 2026)
+
+- `spec.md` is unchanged. No `tasks.md` or `analysis.md` exists, so nothing later is out of date.
+- The G3 pack, `docs/architecture/architecture.md` §16, the threat model, privacy, ring-fencing, connector, cost and NFR
+  documents were updated with the plan. `reviews/plan-review.md` (pass 1) reviewed the files before these changes.
+- **For tasks**: TS-47 is new; 16 operations; the Outlook add-in tasks depend on the DEC-F018-13 answer, and
+  `readChosenEvent` on DEC-F018-05, both due at G3.
+- **For the next spec edit** (no re-approval asked now): FR-041 and Story 3 sc. 17 (opt-in labels, if DEC-F018-27 is
+  approved) and the narrowed opt-in rule; the caps of DEC-F018-15 against FR-004, FR-011 and FR-021.
+
+# Impact of spec gate feedback 1 and 2 (history)
 
 ## Files in this feature
 

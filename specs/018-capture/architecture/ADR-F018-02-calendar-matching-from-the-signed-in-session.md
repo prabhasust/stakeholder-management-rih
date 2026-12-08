@@ -15,8 +15,8 @@ decision win. CON-03 1.0.0 offers `listEvents`, `readEvent` and `readChanges` wi
 
 1. The web app calls `runCalendarMatching` at sign-in and every `capture.sessionTickMinutes` (10; 5 to 15) while it is
    open. The backend uses that request's token only, and keeps no token.
-2. The current decision is the newest readable opt-in record (R1); none readable writes `off` first. Off → nothing is
-   read.
+2. The current decision is the newest opt-in record (R1). It is `on` only if it was written under the access the user
+   holds now; otherwise, or with no record, an `off` row is written first (data-model §3). Off → nothing is read.
 3. On → `listEvents` from the later of the current opt-in and the read point up to now, in windows of at most 31 days,
    at most 20 pages of 100 per run; the read point moves to the end of the last window read in full.
 4. A meeting is offered when it ended in that span, is not cancelled, was not declined by the user, and one
@@ -25,7 +25,9 @@ decision win. CON-03 1.0.0 offers `listEvents`, `readEvent` and `readChanges` wi
 5. The decision is read again before each create; off stops the run (a run under way creates nothing more).
 6. New matched items whose meeting ended in the last 7 days (at most 20) are read again and marked
    `meeting_cancelled` when cancelled.
-7. One run per user at a time (in-process lock); a second request answers `running`.
+7. One run per user at a time (in-process lock); a second request answers `running`. Each look-then-create also takes
+   the per-user source lock that a save from Outlook takes (data-model §9.1), so the two never make two items. Both
+   locks hold in one backend process only (DEC-F018-08).
 8. The background service plays no part. No subscription is made, so F-017's notification route is not built (Q2).
 
 ## Options considered

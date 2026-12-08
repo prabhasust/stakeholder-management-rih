@@ -17,12 +17,15 @@ held; time signed out uses no retries. F-007 Q3: CON-05 keeps no queue. **Observ
 1. At confirm, one waiting reference per kept storable attachment, in the confirm change set (no content).
 2. After commit, one attempt each: `readAttachment` (CON-02) → `storeDocument` (CON-05) with the reference's
    `hubDocumentId`, target = the interaction's scope and sensitivity read now.
-3. Retries on `retryWaitingAttachments` (session tick): at most 10 per request, 8 attempts per reference, at least
-   10 minutes apart (DEC-F018-06).
+3. Retries on `retryWaitingAttachments` (session tick), at most 10 per request (DEC-F018-06). A service that is
+   unavailable, slow or throttling never ends them: 10 minutes apart, then one support alert at the 8th attempt and
+   hourly after it. Any other failure is counted, and the 8th is final. The attempt at confirm and a tick's retry take
+   the same per-user lock.
 4. "Label not applied" → shown so to the owner, retried by repeating `storeDocument`; support alerted at the first
-   such result (G2 carried item) and when retries run out; no content in any alert.
-5. The `srih_document` row is created and associated with the interaction only when the label is applied; until then
-   the owner alone sees the file through their waiting reference.
+   such result (G2 carried item); no content in any alert.
+5. The `srih_document` row (id = `hubDocumentId`) is created, associated with the interaction and the reference
+   archived in one change set, only when the label is applied; until then the owner alone sees the file through their
+   waiting reference.
 6. Email gone → `email_gone`, the user told on the interaction. An interaction the user can no longer open → not stored,
    support alerted (P-18). A reference the user can no longer read is never retried (known limit, P-19).
 

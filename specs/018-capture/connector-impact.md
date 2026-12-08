@@ -53,8 +53,9 @@ Capture never calls CON-12 (ADR-F018-04). Tests TS-31, TS-33, TS-37.
   `x-owner-column: user`; `TableName` gains them.
 - New relationship `srih_interaction_document` through the existing `associate` and `listRelated`.
 - Records mock rule **RS-21** (`mocks/record-store/capture-owner-rule.ts`): owner-only reads and writes, service identity
-  refused, RS-17 count leaves the tables out; a confirmed or dismissed item and any opt-in row refuse every change. A
-  copy of the F-006 rule (CR-F018-02 A), early warning only.
+  refused, RS-17 count leaves the tables out; a confirmed or dismissed item refuses every change, and an opt-in row
+  every change except archiving. A copy of the F-006 rule (CR-F018-02 A), early warning only.
+- Change sets stay within the existing 60 writes (data-model §9). Real store: user-owned tables at User depth (§8).
 - Operations used: `createRecord`, `readRecord`, `listRecords`, `updateRecord`, `archiveRecord`, `applyChangeSet`,
   `associate`, `listRelated`. Tests TS-24, TS-25, TS-37.
 

@@ -19,13 +19,20 @@ code and contracts, as F-016 already spells it (**Observed** `source-reference.t
 
 1. **Binding condition R1, an amendment to FR-006, FR-007 and FR-041 (DEC-F018-01, Decided by the coordinator at G2;
    designed here):**
-   - The **newest** opt-in decision wins. An older "on" record never turns matching back on (data-model §3: opt-in
-     records are append-only; the current decision is the newest readable row).
+   - The **newest** opt-in decision wins. An older "on" record never turns matching back on (data-model §3: rows are
+     never edited; a new decision archives the older ones).
    - When a request from a capture user finds **no opt-in record the user can read**, the hub records "off" under the
-     user's current access (`recordedBy: no_readable_record`) before answering. This newer record still wins after the
-     old access returns.
-   - **Scenario and test TS-14**: the user loses a scope; then opts out, or does nothing; then regains the scope. The
-     calendar mock's request log shows no calendar read in either path.
+     user's current access (`recordedBy: no_readable_record`) before answering.
+   - **Narrowed by plan feedback 1, B1** (coordinator under DLG-001): each row records the team scopes and levels it was
+     written under. An "on" counts only while they are unchanged; otherwise the hub records "off".
+   - **Scenario and test TS-14**: the G2 scenario and the three paths of plan review B1. The calendar mock's request log
+     shows no calendar read in any of them.
+
+   **Reviewer note (B1, for the approver and the security lead).** The rule as given in the feedback does not by itself
+   pass the second path (move to another scope and back): under FR-041's labels the "off" written in the other scope is
+   unreadable after the return, and the old "on" matches the access again. The plan therefore also labels opt-in rows
+   `hub-wide` and `general`, still owner-only (DEC-F018-27). That departs from FR-041 and Story 3 scenario 17 for this
+   one table. It is not covered by "needs no new approval", so it is the security lead's decision at this gate.
 2. **Carried "worth fixing" item 1 (FS-ACC-07, F-007 FR-035)**: a file already stored with "label not applied" whose
    waiting reference becomes unreadable is a case of the second "none lost" exception and is covered by the same design
    (it is never retried; nobody can be told). UST support is alerted (no content) **at the first "label not applied"
@@ -42,9 +49,10 @@ code and contracts, as F-016 already spells it (**Observed** `source-reference.t
 
 **Source**: FR-001 to FR-045, NFR-001 to NFR-003, SC-001 to SC-013; Q1 to Q5, N1 to N3, R1.
 
-1. **Save from Outlook** (Q1): an Outlook add-in sends one chosen item's reference to `saveToCaptureInbox`; the backend
-   reads that one item as the user (CON-02, CON-03) and creates one capture item with references and people only.
-2. **Calendar matching** (ADR-F018-02): opt-in on the profile page (append-only decisions, R1); the web app's session
+1. **Save from Outlook** (Q1): an Outlook add-in (built only if DEC-F018-13 is approved) sends one chosen item's
+   reference to `saveToCaptureInbox`; the backend reads that one item as the user (CON-02, CON-03) and creates one
+   capture item with references and people only.
+2. **Calendar matching** (ADR-F018-02): opt-in on the profile page (R1; an "on" lapses when access changes); the web app's session
    tick (sign-in, then every 10 minutes) calls `runCalendarMatching`, which lists the user's own ended meetings since a
    read point with that request's token. No background read, no subscription, no stored token (Q2).
 3. **Capture inbox and review** (§12.3 without AI, Q4): own items only; people matched at open over people the user may
@@ -78,7 +86,7 @@ Seven change requests on merged features (`architecture/change-requests.md`), al
 | Project type | Backend doors and domain modules, web screens, two client packages (Outlook add-in, Teams app), connector and mock change, access-model change, generator extension |
 | Performance goals | capture inbox page ≤ 3 s at the 95th percentile (NFR-PERF-02, quick check only, WVR-PERF-01); item within 30 minutes of a meeting's end for a signed-in user (NFR-PERF-07, simulated time) |
 | Constraints | Simulated only; live refused; delegated user token on every Outlook, SharePoint and Dataverse call; no service identity towards Outlook; no secret, key or application permission in any package; no direct call from browser to a Microsoft service except office.js loading; Australia only; WCAG 2.1 AA |
-| Scale and scope | 15 backend operations; 2 screens and 1 dialog plus 6 places in other screens; 2 packages; 4 new tables; 36 pack cases; 43 seeded hub users (**Observed** `seeded-hub-users.json` `accountCounts.seeded`) |
+| Scale and scope | 16 backend operations; 2 screens and 1 dialog plus 6 places in other screens; 2 packages; 4 new tables; 36 pack cases; 43 seeded hub users (**Observed** `seeded-hub-users.json` `accountCounts.seeded`) |
 
 No `NEEDS CLARIFICATION` remains: research R-01 to R-16 resolve every unknown; the Microsoft interface facts are
 **[Confirm]** items for the sandbox (DEC-F018-19).
@@ -121,9 +129,9 @@ decision closes it; it is not marked passed.
 | P2 Readable by the human pair | GTE-READ-01 | Pass (plan); confirmed at G5 | One module per job (`capture-ports.md` §2), spec words for states and marks, one spelling across documents | Project structure; data-model §1 |
 | P3 Simplest approved solution | No catalogue control (E06) | Pass (plan) | **Reused**: F-016 write path (extracted, not copied), confirm rules, timeline place; F-013/F-014 conventions; F-006 decisions and logged reads; F-008 events; F-007 gateway; F-017 ports; F-043 engine; F-051 registries. **First definitions** named for later features: `services/bff/src/capture/`, `SharedIdentity`, RS-21 owner-only rule, `srih_interaction_document`, `capture-session-tick.ts`. No new package, service or background job | "Simplicity check"; `change-requests.md` |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Pass | Browser and add-in → backend-for-frontend only; backend → CON-02, CON-03, CON-05, CON-08 as the user; office.js is loaded, not called with hub data | "Integration decisions"; architecture §16 |
-| P5 Contracts before implementation | GTE-ARCH-03 | **Open** (first task) | `capture-bff.openapi.yaml`, `capture-ports.md`, `capture-screens-ui.md`, `capture-answer-key.schema.json` written before code. The answer-key schema passed `jq empty` (**Observed**). **The OpenAPI file has not been machine-parsed**: the parser needed a permission this run did not have. **TS-01 is the first task**: it parses the contract, resolves every cross-file `$ref` and fixes any finding before other work. Spectral lint is not installed (as F-017): owner tech lead, by G5 | `contracts/*`; TS-01 |
-| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | Pass (plan); **Conditions** OI-01, OI-02, DEC-F018-13 | Every read and write as the signed-in user; **no service identity is used towards Outlook, SharePoint or capture records** (only F-006's access log and F-008's events use theirs, unchanged); no secret in either package; no new Graph scope | `threat-model.md`; TS-05, TS-10, TS-25, TS-34 |
-| P7 One access rule on every surface | GTE-RF-01 | Pass (early warning only); **Open** OI-10 | Owner-only rule in F-006 + RS-21; capture surfaces in the ring-fencing pack, probe and canary sweep with an access plant; people matched only over people the user may open; access log on restricted or ring-fenced capture reads, fail closed | `ring-fencing-residency.md`; TS-03, TS-07, TS-25, TS-29 |
+| P5 Contracts before implementation | GTE-ARCH-03 | **Open** (coordinator run; first task) | `capture-bff.openapi.yaml`, `capture-ports.md`, `capture-screens-ui.md`, `capture-answer-key.schema.json` written before code. The answer-key schema passed `jq empty` (**Observed**). **The OpenAPI file has not been machine-parsed**: `npx --yes @stoplight/spectral-cli@6.17.1 lint specs/018-capture/contracts/capture-bff.openapi.yaml --ruleset .spectral.yaml` was refused permission in the feedback run; the coordinator runs it (plan feedback 1). **TS-01 is the first task**: it parses the contract, resolves every cross-file `$ref` and fixes any finding before other work | `contracts/*`; TS-01 |
+| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | Pass (plan); **Conditions** OI-01, OI-02, DEC-F018-13, DEC-F018-27 | Every read and write as the signed-in user; **no service identity is used towards Outlook, SharePoint or capture records** (only F-006's access log and F-008's events use theirs, unchanged); no secret in either package; no new Graph scope | `threat-model.md`; TS-05, TS-10, TS-25, TS-34 |
+| P7 One access rule on every surface | GTE-RF-01 | **Open** OI-10, DEC-F018-27 (simulated evidence is early warning only) | Owner-only rule in F-006 + RS-21; capture surfaces in the ring-fencing pack, probe and canary sweep with an access plant; people matched only over people the user may open; access log on restricted or ring-fenced capture reads, fail closed | `ring-fencing-residency.md`; TS-03, TS-07, TS-25, TS-29 |
 | P8 Privacy and accountable AI | GTE-PRV-01 | Pass for G3 evidence; compliance owner decides | Only chosen items and opted-in calendars; own figures only; no body or content kept; no AI runs (Q4); pack text under WVR-002 | `privacy-assessment.md` |
 | P9 Data stays in Australia | GTE-RES-01 | Pass (local); **Condition** SYS-002/SYS-021 residency not recorded (F-017 OI-03, REG-002) | Every component's location recorded; office.js is static code that receives no hub data | "Processing location" |
 | P10 Test first, synthetic data, served when started | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Pass (plan); GTE-TEST-01 parity job `not_built` | Every test fails first; pack by script; every door and screen through `startSystem()`; read doors probed | `test-strategy.md`; TS-02, TS-03, TS-42 |
@@ -142,9 +150,9 @@ decision closes it; it is not marked passed.
 Additional controls: **GTE-SEC-03** (`threat-model.md`), **GTE-AGT-01** (approved tools only; no web access used),
 **GTE-AGT-02** (no human-owned file edited; the agent-context update step is skipped as `AGENTS.md` requires).
 
-**Post-design re-check**: no breach, no waiver needed (no F13). Open and not marked passed: P5 (first task), P7 (OI-10),
-conditions on P6, P9, P12, P15; decisions DEC-F018-05, -08, -13, -14, -19 and the change-request decisions DEC-F018-20 to
--25 ("Decisions and waivers").
+**Post-design re-check**: no breach, no waiver needed (no F13). Open and not marked passed: P5 (parse), P7 (OI-10,
+DEC-F018-27), conditions on P6, P9, P12, P15; decisions DEC-F018-05, -08, -13, -14, -19, -27 and the change-request
+decisions DEC-F018-20 to -25 ("Decisions and waivers").
 
 ## Cross-feature dependencies
 
@@ -184,7 +192,7 @@ specs/018-capture/
 ├── spec.md                         # G2-approved, unchanged
 ├── plan.md  research.md  data-model.md  quickstart.md
 ├── contracts/
-│   ├── capture-bff.openapi.yaml    # 15 doors
+│   ├── capture-bff.openapi.yaml    # 16 doors
 │   ├── capture-ports.md            # CalendarPort 1.1.0, capture modules, F-016 write path, packages, session tick
 │   ├── capture-screens-ui.md       # places, states, words, pictures
 │   └── capture-answer-key.schema.json
@@ -211,7 +219,7 @@ services/bff/src/
 ├── capture/                           # capture-access, capture-records, source-people, people-matching, review-marks,
 │                                      # save-to-inbox, notes-to-inbox, already-recorded, confirm-capture,
 │                                      # dismiss-capture, calendar-matching, waiting-attachments, capture-rate,
-│                                      # capture-logging   (contracts/capture-ports.md §2)
+│                                      # capture-logging, fit-to-column, capture-locks   (contracts/capture-ports.md §2)
 └── interactions/confirmed-write.ts    # extracted from interaction-write-doors.ts (CR-F018-04 B)
 packages/canonical-model/schemas/      # capture-item, interaction (+ columns); calendar-opt-in, calendar-read-point,
                                        # capture-rate, waiting-attachment (new)  (CR-F018-01)
@@ -256,20 +264,20 @@ Test ids are defined in `test-strategy.md`.
 | FR-003 | dedupe over readable items; `SaveResult.outcome`; throttle path | TS-04, TS-06, TS-17 |
 | FR-004 | `source-people.ts`, `people-matching.ts` (visible people, name on the day) | TS-07 |
 | FR-005 | `review-marks.ts` (DEC-F018-10) | TS-08 |
-| FR-006 | `getCalendarMatching`, `setCalendarMatching`; append-only opt-in; R1 (DEC-F018-01); notice text | TS-11, TS-14 |
+| FR-006 | `getCalendarMatching`, `setCalendarMatching`; opt-in rows; R1 and the access test (DEC-F018-01, -27); notice text | TS-11, TS-14 |
 | FR-007 | `calendar-matching.ts` (decision before each call and create; read point discarded; matched source not read while off) | TS-13, TS-14 |
 | FR-008 | selection rules (ADR-F018-02 decision 4); cancellation re-check | TS-15 |
-| FR-009 | session tick (DEC-F018-02); windows ≤ 31 days; read point; no subscription | TS-12, TS-16 |
+| FR-009 | session tick (DEC-F018-02), `getCaptureSettings`; windows ≤ 31 days; read point; no subscription | TS-12, TS-16, TS-47 |
 | FR-010 | CON-03 privacy skip (unchanged) on every route | TS-15, TS-09 |
 | FR-011 | `sourcePeopleOfEvent`; no body stored | TS-07, TS-24 |
-| FR-012 | dedupe per event; per-user run lock | TS-17 |
+| FR-012 | dedupe per event; per-user run lock; per-user source lock shared with save | TS-17 |
 | FR-013 | `listCaptureItems`, `getCaptureCount`; header control; Home card; timeline place | TS-18 |
 | FR-014 | `CaptureReview.tsx` (§12.3 without AI) | TS-19, TS-41 |
 | FR-015 | `ReviewForm.tsx`; `scopeChoices`/`sensitivityChoices`; masked opinion fields | TS-20 |
 | FR-016 | `confirm-capture.ts`; `confirmedInteractionWrites` (CR-F018-04 B) | TS-21 |
 | FR-017 | `dismiss-capture.ts` | TS-22 |
 | FR-018 | nothing written before confirm; RS-21 hides items from every other surface | TS-23 |
-| FR-019 | data-model §2; CR-F018-01 A | TS-24 |
+| FR-019 | data-model §2; `fit-to-column.ts`; CR-F018-01 A | TS-24 |
 | FR-020 | `already-recorded.ts` (ADR-F018-06) | TS-30 |
 | FR-021 | `waiting-attachments.ts`; documents gateway; `srih_interaction_document` | TS-31, TS-33 |
 | FR-022 | `ProposedAttachment.notSavedReason` | TS-32 |
@@ -300,7 +308,7 @@ Test ids are defined in `test-strategy.md`.
 | NFR-002 | processing location; residency script | TS-44 |
 | NFR-003 | quick speed checks; simulated 30 minutes | TS-45, TS-12 |
 | SC-001 | | TS-04, TS-05, TS-06, TS-09, TS-17 |
-| SC-002 | | TS-12 |
+| SC-002 | | TS-12, TS-47 |
 | SC-003 | | TS-15 |
 | SC-004 | | TS-13, TS-14 |
 | SC-005 | | TS-22, TS-23 |
@@ -315,7 +323,7 @@ Test ids are defined in `test-strategy.md`.
 
 ## Architecture views
 
-`docs/architecture/architecture.md` §16 "F-018 capture" (updated in this step): context and container deltas, trust
+`docs/architecture/architecture.md` §16 "F-018 capture" (updated in this step): context and container diagrams, trust
 boundaries (browser, add-in pane in Outlook, Teams tab, backend, Microsoft 365 services, store), data flows and eight
 text sequences, each with its failure path: S1 save an email from Outlook; S2 save a meeting; S3 opt in and out (R1);
 S4 a matching run from the session tick; S5 open and "Already recorded"; S6 confirm with attachments; S7 waiting
@@ -403,7 +411,7 @@ office.js from Microsoft's host (DEC-F018-13).
 |---|---|---|
 | NFR-PERF-02 inbox ≤ 3 s (95%) | One list call (own rows, page 25) and one count; no source read on the list | TS-45 (quick check: 20 loads; WVR-PERF-01) |
 | NFR-PERF-07 / FR-009 30 minutes | Tick 10 minutes + one run | TS-12 (simulated time) |
-| NFR-PERF-10 calls | One `listEvents` page set per opted-in user per tick (≤ 20 pages); ≤ 20 re-reads; ≤ 10 attachment attempts per tick | counted in TS-12, TS-33; headroom F-036 |
+| NFR-PERF-10 calls | One `listEvents` page set per opted-in user per tick (≤ 20 pages); ≤ 20 re-reads; ≤ 10 attachment attempts per tick, hourly per file in a long outage | counted in TS-12, TS-33; headroom F-036 |
 | NFR-INT-09 start < 5 min | No new part; seeds grow by the FR-035 cases only | TS-02 |
 
 | Dependency down | What still works | What the user is told |
@@ -444,25 +452,26 @@ named owner, with the most restrictive interim applied.
 | DEC-F018-01 | R1: newest decision wins; no readable record → record off (amends FR-006, FR-007, FR-041) | Coordinator (G2 condition) | G2 | **Decided**, designed (data-model §3; TS-14) |
 | ADR-F018-01 to -06 | As listed in `architecture/` | Architect (security lead for -01 rule, -05 office.js) | G3 | Proposed |
 | DEC-F018-02 | Session tick at sign-in and every 10 minutes (setting 5 to 15) | Product owner | G3 | **Proposal** |
-| DEC-F018-03 | Matching limits: windows ≤ 31 days, ≤ 20 pages of 100 per run, re-check ≤ 20 items ended in the last 7 days, one run per user at a time, alert after 3 failed runs in a row | Architect | G3 | **Proposal** |
+| DEC-F018-03 | Matching limits: windows ≤ 31 days, ≤ 20 pages of 100 per run, re-check ≤ 20 items ended in the last 7 days, one run per user at a time, alert after 3 failed runs in a row (counted on the read point) | Architect | G3 | **Proposal** |
 | DEC-F018-04 | Note limit 4,000 characters (the interaction `notes` column) | Product owner | G3 | **Proposal** |
 | DEC-F018-05 | CR-F018-03 part B `readChosenEvent` (save and review one chosen meeting without opt-in; OI-09). If not approved at G3: the interim, most restrictive — a not-opted-in user's meeting save answers `calendar_matching_off`; a hand-saved meeting's source is read only while opted in; Story 1 sc. 8 is then Partial | Security lead (with OI-11, privacy and compliance owner) | G3 | **Open** |
-| DEC-F018-06 | Waiting attachments: 8 attempts, ≥ 10 minutes apart, ≤ 10 per request, only on session requests; support alerted at the first "label not applied" and when retries run out | Architect; product owner | G3 | **Proposal** (the first-alert part **Decided**, G2 carried item) |
+| DEC-F018-06 | Waiting attachments, ≤ 10 per request, only on session requests. Unavailable, slow or throttled never ends the retries: 10 minutes apart, alert at the 8th, then hourly. Other failures: the 8th is final. Alert at the first "label not applied" | Architect; product owner | G3 | **Decided** (plan feedback 1 B6; G2 carried item); the hourly rate is a **Proposal** |
 | DEC-F018-07 | Support alerts through F-008 `flow.failed` (no content) | Security lead | G3 | **Proposal** |
-| DEC-F018-08 | One-interaction guard is an in-process lock; a store-level guard is needed before F-011 runs more than one backend instance | Architect | Before hosting (F-011 plan) | **Open** |
+| DEC-F018-08 | The one-interaction, one-item-per-source (save and matching) and attachment locks are in one process; store-level guards are needed before F-011 runs more than one backend instance | Architect | Before hosting (F-011 plan) | **Open** |
 | DEC-F018-09 | Pack 2.12.0 → 2.13.0; T001 re-reads the base, takes the next minor if another feature merged first | Synthetic-data owner (product owner role) | Before implement | **Proposal** |
 | DEC-F018-10 | Automatic reply by subject prefixes (setting `capture.automaticReplyPrefixes`) | Product owner | G3 | **Proposal** |
 | DEC-F018-11 | Inbox page size 25 (max 50); count shown up to 999, then "999+" | Product owner | G3 | **Proposal** |
 | DEC-F018-12 | Scope and sensitivity rule mapping (data-model §8): combined scope `network-and-retail-facing`; lowest clearance across scopes | Security lead | G3 | **Proposal** (the rule is FR-041) |
-| DEC-F018-13 | The add-in page loads office.js from Microsoft's script host (the only outside script; CSP on that page only) | Security lead | G3 | **Open** |
+| DEC-F018-13 | The add-in page loads office.js from Microsoft's script host (the only outside script; CSP on that page only). **Interim, most restrictive: no add-in is built**; FR-039, Story 1 sc. 11 and the Outlook action of FS-CAP-01 are then not met | Security lead | G3 | **Open** |
 | DEC-F018-14 | Sign-in in Teams and the add-in by MSAL nested app authentication, no Teams library; if the sandbox shows the Teams library is needed, a new ADR and CR | Architect; security lead | G3; confirmed in the sandbox | **Proposal** |
-| DEC-F018-15 | Source people capped at 40 per item, the rest counted (`notListed`); attachments listed ≤ 20 | Product owner | G3 | **Proposal** |
+| DEC-F018-15 | ≤ 25 people and ≤ 20 attachments listed, cut to fit 4,000 characters a column; ≤ 27 links at confirm, so the change set is ≤ 60 writes. People left out are added by hand (after saving, up to F-016's 40). **Files beyond 20 are not stored by the hub** and the review says so | Product owner | G3 | **Decided** (cap and cut, plan feedback 1 B2, B3); the numbers are a **Proposal** |
 | DEC-F018-16 | Opening an item (`openCaptureItem`) is a POST because it may close the item as "Already recorded" | Architect | G3 | **Proposal** |
 | DEC-F018-17 | Capture rate range ≤ 366 days, default the last 90 days, whole per cent | Product owner | G3 | **Proposal** |
-| DEC-F018-18 | `interaction.types` must hold active codes `email`, `meeting`, `note`; if one is missing, the form's type starts empty (no setting change by F-018) | Product owner | G3 | **Proposal** |
+| DEC-F018-18 | The form pre-fills `email` or `meeting` (both active in the pack); for pasted notes the user chooses the type; a missing code leaves it empty. No setting or pack-plan change | Coordinator under DLG-001 | G3 | **Decided** (plan feedback 1 W3) |
 | DEC-F018-19 | **[Confirm]** facts (research R-05, R-11, R-12): `iCalUId` per attendee and per occurrence; manifest schema; `ReadItem`; item-id conversion; nested app authentication in Teams and Outlook; browsers keep the 10-minute tick in a hidden tab (the Assumption below) | Architect (a person confirms in the sandbox) | Before the first sandbox run | **Open** |
 | DEC-F018-20 to -25 | Approve CR-F018-01, -02, -03 part A, -04, -05, -06 | As `change-requests.md` | G3 | **Open** |
 | DEC-F018-26 | Whether the outside people named in captured mail and meetings need a collection notice (privacy assessment) | Privacy and compliance owner | Before G7 | **Open** |
+| DEC-F018-27 | Opt-in rows are `hub-wide` and `general`, owner-only (data-model §3): needed for B1's second path; departs from FR-041's labelling and Story 3 sc. 17 for that table. A: approve. B: FR-041 labels, and accept that a move away and back reads the calendar again. C: no calendar matching | Security lead | G3 | **Open**; built as A (the option under which no calendar is read) unless the lead says otherwise |
 | OI-F018-01 | Move the Key Entities sentence at the next spec edit (G2 carried item) | Product owner | Next spec edit | **Open** |
 | OI-01 to OI-11 | Spec open items, unchanged | As spec | As spec | **Open** |
 | WVR-001 | Single approver | — | — | In force to 2027-03-31 |
@@ -481,7 +490,8 @@ No new waiver is requested.
 
 | Addition | Needed by (ID) | Simpler option considered |
 |---|---|---|
-| 15 capture doors | FR-001 to FR-045 | Reusing generic record doors: no owner-only reads, no source reads (ADR-F018-01) |
+| 16 capture doors | FR-001 to FR-045 | Reusing generic record doors: no owner-only reads, no source reads (ADR-F018-01) |
+| Per-source and attachment locks, `fit-to-column.ts` | FR-003, FR-012, FR-019, FR-024 | No lock (two items); wider columns (a larger schema change) |
 | Four new tables | FR-006, FR-007, FR-024, FR-027, FR-041 | Columns on the capture item (forbidden by FR-019); settings (not owner-only) |
 | RS-21 + F-006 owner rule | FR-041 | Doors-only check (other surfaces leak) |
 | `SharedIdentity` + lock | FR-020 | Store key (wrong answer and reveal, ADR-F018-06) |
@@ -513,6 +523,8 @@ No constitution violation; nothing to justify.
 | `specs/018-capture/review/spec-feedback-1.md` | Feedback 1 | `8f9d7296db4d` |
 | `specs/018-capture/review/spec-feedback-2.md` | Feedback 2 | `51342f45d872` |
 | `specs/018-capture/clarifications-pending.md` | 2026-12-08 | `187ddae71e9a` |
+| `specs/018-capture/reviews/plan-review.md` | Pass 1 | `6bc0f0892df4` |
+| `specs/018-capture/review/plan-feedback-1.md` | Feedback 1 | `eaffec4fa441` |
 | `.specify/memory/constitution.md` | 1.5.0 | `78ee5719561f` |
 | `docs/architecture/architecture.md` | before this change | `a973dedd96a9` |
 | `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `11ac1faacfb9` |

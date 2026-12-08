@@ -20,7 +20,8 @@ below, CR-F018-06) and the canary sweep with an access plant (another user's cap
 | Attachment status | `getMyAttachmentStatus` | Own waiting files of one interaction | Interaction readable first; owner-only waiting rows; others get an empty list | Waiting row by `captureAccessOf` | Yes, as above | `attachment-status` | TS-33 |
 | Interaction documents | `listInteractionDocuments` | Labelled documents of the interaction | F-006 per document; hidden absent, not counted | Document = interaction's scope and level | Yes for restricted or ring-fenced | `interaction-documents` | TS-31 |
 | Capture rate | `getMyCaptureRate` | Own counts and rate | Owner-only; no door for others or teams (DC-05) | Rate record by `captureAccessOf` | Yes, as above | `capture-rate` | TS-36 |
-| Opt-in | `getCalendarMatching`, `setCalendarMatching` | Own on/off and time | Owner-only; append-only; R1 | Opt-in row by `captureAccessOf` | Yes, as above | `calendar-matching` | TS-11, TS-14 |
+| Opt-in | `getCalendarMatching`, `setCalendarMatching` | Own on/off and time | Owner-only; rows never edited; R1 and the access test | Opt-in row `hub-wide`, `general` (DEC-F018-27) | No (not restricted or ring-fenced) | `calendar-matching` | TS-11, TS-14, TS-25 |
+| Tick settings | `getCaptureSettings` | The interval only; no record | Capture right | — | No | `capture-settings` | TS-47 |
 | Matching run | `runCalendarMatching` | Counts only | Owner-only; own calendar; decision re-read | — | Yes, as above | — (write door) | TS-12, TS-25 |
 | Outlook add-in pane | `saveToCaptureInbox` | Outcome line only | Capture right; own mailbox | Item by `captureAccessOf` | No record returned | — (write door) | TS-04, TS-05, TS-34 |
 | Teams tab | the web app | As the browser; nothing without a hub token | F-004 sign-in; same doors | — | As each door | — | TS-34 |
@@ -58,7 +59,9 @@ Matches `plan.md` "Processing location".
 
 - **OI-10**: the security lead approves the owner-only access-rule change (CR-F018-02) at G3.
 - **F-017 OI-03 / REG-002**: SYS-002 and SYS-021 residency is not recorded; blocks sandbox use, not simulated.
-- **DEC-F018-13**: office.js host, security lead.
+- **DEC-F018-13**: office.js host, security lead. Until approved, no add-in is built.
+- **DEC-F018-27**: opt-in rows labelled `hub-wide` and `general`, a departure from FR-041's labelling; security lead.
+- **OI-10 also covers** the Dataverse ownership and role depth of the five tables (data-model §8).
 
 ## Sources used
 

@@ -12,7 +12,7 @@ calendar matching and capture as NFR-PRV-01 asks; the privacy review is signed b
 | Message body, meeting body | Shown beside the review only | **No** (read live as the user) | FR-019, P20 |
 | Attachment content | Stored as a document of the confirmed interaction | Only in SharePoint after confirm; references while waiting | FR-021, FR-024 |
 | Pasted notes | Turned into an interaction by the user | Yes, `noteText`, opinion, column-secured | FR-025, FR-042, DC-08 |
-| Opt-in decisions | Know whether the calendar may be read | Yes, append-only, owner-only | FR-006, R1 |
+| Opt-in decisions, with the team scopes and levels held at the time | Know whether the calendar may be read | Yes, never edited (older ones archived), owner-only | FR-006, R1; DEC-F018-27 |
 | Read point | Not miss or repeat a meeting | Yes, discarded at opt-out | FR-007, FR-009 |
 | Rate records | Show the user their own capture rate | Yes, owner-only, nothing about the meeting | FR-027 |
 
@@ -20,7 +20,9 @@ calendar matching and capture as NFR-PRV-01 asks; the privacy review is signed b
 
 - References, not content: the hub keeps message and event ids only (P20; Source: FR-019).
 - No body of any email or meeting is kept (Source: FR-011, FR-019).
-- At most 40 people per item; the rest only counted (DEC-F018-15). The user's own address is left out.
+- At most 25 people per item; the rest only counted (DEC-F018-15). The user is listed like any other participant,
+  because they are proposed on the interaction (FR-004).
+- An attachment is named on the item by a short hash of its reference and a cut name; no content.
 - Matches to register people are worked out at each open, never stored (Source: FR-004).
 - The shared identity is a SHA-256 hash, so no sender domain or address is kept on the record (ADR-F018-06).
 - Dismissal empties every value except status, source type, source reference, user, time, scope and sensitivity
@@ -32,6 +34,7 @@ calendar matching and capture as NFR-PRV-01 asks; the privacy review is signed b
 - Calendar matching is **off** until the user turns it on (Source: FS-CAP-02; P-02). One action turns it on or off.
 - **R1 (Decided, G2)**: the newest decision wins; an older "on" never turns matching back on; when no readable record
   exists, the hub records "off" first. Opt-out stops reads at once and discards the read point (Source: NFR-PRV-03).
+  An "on" also stops counting when the user's access has changed since they gave it (data-model §3).
 - Notice shown before opting in (exact text, `contracts/capture-screens-ui.md` §3): "Calendar matching reads your own
   calendar's meetings: the subject, times, and attendees' names and work emails. It offers meetings with known
   stakeholders in your capture inbox after they end. Private meetings are never read. You can turn it off at any time."
@@ -89,7 +92,7 @@ BRU-02, FR-018). The build-time writing of pack text by the coding agent is synt
 | Accept the two "none lost" exceptions | Privacy and compliance owner | G5 |
 | REG-004 for the capture rate; OI-08 | Compliance owner; product owner | F-031 |
 | Retention of waiting items (OI-04) | Compliance owner | Before G7 |
-| Notice to external people in captured mail and meetings | Compliance owner | G5 |
+| Notice to external people in captured mail and meetings (DEC-F018-26) | Privacy and compliance owner | Before G7 |
 | One-event read without opt-in (DEC-F018-05, OI-09, OI-11) | Security lead; privacy and compliance owner | G3 |
 
 ## Sources used

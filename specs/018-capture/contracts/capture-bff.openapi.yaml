@@ -30,7 +30,9 @@ info:
     calendar_matching_off: 409 conflict. "To save meetings, turn on calendar matching on your profile page." (only while DEC-F018-05 is not approved)
     notes_too_long: 400 bad_request. "Notes can be up to 4,000 characters."
     item_closed: 409 conflict. "This item is no longer waiting. Open your capture inbox again."
-    already_recorded: 409 conflict. Body carries AlreadyRecorded; nothing was saved (FR-020).
+    already_recorded: 409 conflict. "This is already recorded as an interaction. Open the item again to see it." A plain Problem; nothing was saved (FR-020). openCaptureItem then gives the AlreadyRecorded outcome.
+    too_many_links: 400 bad_request, field people. "You can link up to 27 people here. Add the others on the interaction after saving."
+    attachment_not_listed: 400 bad_request, field attachments. "The list of attachments does not match this item. Open it again."
     note_masked: 403 not_allowed. "Your role cannot see these notes, so this item can only be dismissed."
     source_gone: 409 conflict. "The email is no longer in your mailbox, so this item cannot be confirmed. You can dismiss it."
     source_unavailable: 503 unavailable. "The original can't be opened right now. Try again later."
@@ -45,8 +47,33 @@ x-srih-rate-limit: >
   Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
   F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. runCalendarMatching and
   retryWaitingAttachments also run at most once at a time per user: a second request while one runs answers 200 with
-  state running and does nothing (DEC-F018-03).
+  state running and does nothing (DEC-F018-03). 429 is only the backend's own limit or the record store's throttle; a
+  throttle by Outlook is 503 (source_throttled).
 paths:
+  /api/v1/capture/settings:
+    get:
+      operationId: getCaptureSettings
+      summary: What the web app needs to run its session tick (FR-009)
+      description: >
+        The setting capture.sessionTickMinutes (default 10, allowed 5 to 15; DEC-F018-02). Returns no record. Read by the
+        web app at sign-in, before the first tick.
+      x-srih-door-kind: read
+      x-srih-access-probe: capture
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The tick interval.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CaptureSettings'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/capture/saves:
     post:
       operationId: saveToCaptureInbox
@@ -63,7 +90,9 @@ paths:
         (status new; scope and sensitivity by data-model section 8) with the source's people, title, times and
         attachment list, no body and no attachment content (FR-019), and an audit entry and a record.change event are
         written (FR-043). Throttled after the connector's retries gives source_throttled and nothing is created
-        (FR-003). A retry with the same Idempotency-Key returns the first reply.
+        (FR-003). "Look for an item, then create" runs inside the per-user source lock that matching also takes, so two
+        saves at once, or a save during a matching run, give one item (data-model section 9.1). The item's origin is
+        saved. A retry with the same Idempotency-Key returns the first reply.
       x-srih-door-kind: write
       x-srih-access-probe: capture
       parameters:
@@ -211,6 +240,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CaptureReview'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -221,9 +251,10 @@ paths:
       operationId: getCaptureItemSource
       summary: Read the original email or meeting live, as the user, to show beside the review (FR-014)
       description: >
-        Email - CON-02 readSavedMessage as the user (header, body text, attachment list). Meeting - CON-03 readEvent with
-        the current opt-in for a matched item; for a hand-saved item readChosenEvent (only if DEC-F018-05 approves it).
-        A matched item of a user who is opted out is not read: outcome matching_off (FR-007). Nothing read here is kept.
+        Only for a new item (else item_closed). Email - CON-02 readSavedMessage as the user (header, body text,
+        attachment list). Meeting - CON-03 readEvent with the current opt-in, when the user is opted in; when not, an item
+        of origin saved is read with readChosenEvent (only if DEC-F018-05 approves it) and an item of origin matched is
+        never read: outcome matching_off (FR-007). Nothing read here is kept.
         A cancelled meeting stores the mark meeting_cancelled on the item (FR-008). An email that has left the mailbox
         gives outcome source_gone. Down, slow (8,000 ms), throttled or bad data gives outcome unavailable, and the review
         still works on the stored values (FR-030). A note item has no source (outcome no_source).
@@ -241,9 +272,11 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CaptureSource'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/capture/items/{id}/confirm:
@@ -253,13 +286,17 @@ paths:
       description: >
         The item must be the user's and new (else 404 or item_closed). A note item without the column profile gives
         note_masked. Under the per-identity lock (ADR-F018-06) the Already-recorded check runs again: if it finds an
-        interaction the user may open, nothing is created and 409 already_recorded carries the outcome (FR-020). The
+        interaction the user may open, nothing is created and the answer is 409 already_recorded (FR-020). Every
+        attachment of the item that can be stored is named exactly once in attachments, with keep true or false, and no
+        other key is accepted (attachment_not_listed). The
         source is checked: email through F-016's check (CON-02 read as the user; source_gone when it left the mailbox,
         source_unavailable while the mail cannot be read); meeting by comparing the reference with the item's own, with
         no calendar read (CR-F018-04 part B); note has none. F-016's confirm rules apply (role per person, an internal
-        person, an external person unless the type is internal only). Then one change set (data-model section 9):
-        interaction confirmed, links, topics, item confirmed and emptied, rate record confirmed, one waiting attachment
-        reference per kept storable attachment. Then each attachment is tried once (CON-02 read, CON-05 store); a failure
+        person, an external person unless the type is internal only). Then one change set of at most 60 writes
+        (data-model section 9): interaction confirmed, at most 27 links, topics, item confirmed and emptied, rate record
+        confirmed, one waiting attachment reference per kept storable attachment (the full reference found by its key
+        in the message read now). Then each attachment is tried once under the user's attachment lock (CON-02 read,
+        CON-05 store); a failure
         there never undoes the interaction, and the reply lists each attachment's state. Audit entry and record.change
         event (FR-043). Outside simulated mode refused wherever F-016's confirm is (DEC-F016-CR09). A retry with the same
         Idempotency-Key returns the first reply.
@@ -309,6 +346,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -319,10 +357,11 @@ paths:
   /api/v1/capture/calendar-matching:
     get:
       operationId: getCalendarMatching
-      summary: Whether calendar matching is on for the user, by the newest readable opt-in record (FR-006, R1)
+      summary: Whether calendar matching is on for the user, by their newest opt-in record (FR-006, R1)
       description: >
-        No readable record answers off and, for a capture user, first writes an off record under the user's current
-        access (G2 condition R1, DEC-F018-01). Never reads a calendar.
+        On only when the newest record is on and was written under the access the user holds now. An on record written
+        under other access, or no record at all, answers off and first writes an off record under the current access
+        (G2 condition R1, DEC-F018-01; data-model section 3). Never reads a calendar.
       x-srih-door-kind: read
       x-srih-access-probe: capture
       parameters:
@@ -344,8 +383,9 @@ paths:
       operationId: setCalendarMatching
       summary: Turn calendar matching on or off for the signed-in user only (FR-006, FR-007)
       description: >
-        Appends a new opt-in record (never changes an old one). On - also creates the read point for this opt-in (empty),
-        in one change set. Off - also discards the user's read point in the same change set, so no further matching call
+        Writes a new opt-in record with the user's current access (an old record is never edited) and archives the older
+        ones in the same change set. On - also creates the read point for this opt-in (empty).
+        Off - also discards the user's read point in the same change set, so no further matching call
         is made and a run under way creates no further item (it re-reads the decision before each create). Audit entry
         with who, what and when (FR-006). Sending the current state again changes nothing and answers 200.
       x-srih-door-kind: write
@@ -381,11 +421,12 @@ paths:
         cancelled, was not declined by the user, and has an organiser or attendee (not declined) whose work email matches
         an external person the user may open; one capture item and one rate record per meeting per user (an item the
         user can read for the same event - new, confirmed or dismissed - is not offered again; a hand-saved one gets its
-        rate record). Before each create the decision is read again; off stops the run. The read point moves to the end
-        of the last window read in full. Then the user's new matched items whose meeting ended in the last 7 days (at
-        most 20) are read again and marked meeting_cancelled when cancelled. At most 20 pages of 100 events per run; the
-        rest is read on the next request (DEC-F018-03). A second request while one runs answers state running. Retries
-        run out (3 failed runs in a row) raise one support alert with no content (FR-030, IT-77).
+        rate record). Each look-then-create runs inside the per-user source lock that save also takes. Before each create
+        the decision is read again; off stops the run. The read point moves to the end of the last window read in full.
+        Then the user's new items of origin matched whose meeting ended in the last 7 days (at most 20) are read again
+        and marked meeting_cancelled when cancelled. At most 20 pages of 100 events per run; the rest is read on the next
+        request (DEC-F018-03). A second request while one runs answers state running. The read point counts failed runs
+        in a row; at 3, one support alert with no content (FR-030, IT-77).
       x-srih-door-kind: write
       x-srih-access-probe: capture
       parameters:
@@ -409,10 +450,12 @@ paths:
         Own waiting references only, due now (nextAttemptAt passed), at most 10 per request. For each - read the
         attachment again from the user's own mailbox (CON-02, as the user), then store it through CON-05 in the folder
         for the interaction's scope and sensitivity read now, repeating the same hubDocumentId so it is stored once and
-        a missing label is applied again; capture makes no label call. Stored with label - the document record is
-        created and associated with the interaction, the reference archived. Label not applied - shown so, and support
-        alerted once (no content). Email gone - email_gone. The 8th failed attempt - retries_used_up, support alerted.
-        An interaction the user can no longer open - not stored, support alerted (P-18).
+        a missing label is applied again; capture makes no label call. Stored with label - one change set creates the
+        document record (id = hubDocumentId), associates it with the interaction and archives the reference. Label not
+        applied - shown so, and support alerted once (no content). Email gone - email_gone. A service unavailable, slow
+        or throttling never ends the retries: one alert at the 8th attempt, then hourly. Any other failure - the 8th
+        gives retries_used_up, support alerted. An interaction the user can no longer open - interaction_closed, not
+        stored, support alerted once (P-18).
       x-srih-door-kind: write
       x-srih-access-probe: capture
       parameters:
@@ -449,6 +492,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AttachmentStatusList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -510,6 +554,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InteractionDocumentList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -571,8 +616,19 @@ components:
       x-data-class: general
     AttachmentState:
       type: string
-      enum: [waiting, label_not_applied, stored, email_gone, retries_used_up]
+      enum: [waiting, label_not_applied, stored, email_gone, retries_used_up, interaction_closed]
       x-data-class: general
+    AttachmentKey:
+      description: The first 16 hex characters of SHA-256 of the attachment's reference (data-model section 2.2).
+      type: string
+      pattern: '^[0-9a-f]{16}$'
+      x-data-class: general
+    CaptureSettings:
+      type: object
+      additionalProperties: false
+      required: [sessionTickMinutes]
+      properties:
+        sessionTickMinutes: {type: integer, minimum: 5, maximum: 15, x-data-class: general}
     SaveRequest:
       type: object
       additionalProperties: false
@@ -621,10 +677,11 @@ components:
     ProposedPerson:
       type: object
       additionalProperties: false
-      required: [displayName, address, match]
+      required: [displayName, address, part, match]
       properties:
-        displayName: {type: string, maxLength: 200, x-data-class: general-personal}
-        address: {type: string, maxLength: 320, x-data-class: general-personal}
+        displayName: {type: string, maxLength: 80, x-data-class: general-personal}
+        address: {type: string, maxLength: 254, x-data-class: general-personal}
+        part: {type: string, enum: [sender, recipient, organiser, attendee], description: 'How the person took part; gives "Email from {sender}" when the original cannot be read.', x-data-class: general}
         match: {type: string, enum: [known_stakeholder, not_known, shared_address, internal_colleague], x-data-class: general}
         personId: {$ref: '#/components/schemas/Uuid'}
         organisationName: {type: [string, 'null'], maxLength: 200, description: The organisation as on the source's date (F-014 name on the day)., x-data-class: general}
@@ -632,10 +689,10 @@ components:
     ProposedAttachment:
       type: object
       additionalProperties: false
-      required: [attachmentRef, name, sizeBytes, storable, tickedByDefault]
+      required: [attachmentKey, name, sizeBytes, storable, tickedByDefault]
       properties:
-        attachmentRef: {type: string, maxLength: 512, x-data-class: general}
-        name: {type: string, maxLength: 255, x-data-class: sensitive}
+        attachmentKey: {$ref: '#/components/schemas/AttachmentKey'}
+        name: {type: string, maxLength: 80, x-data-class: sensitive}
         sizeBytes: {type: integer, minimum: 0, x-data-class: general}
         storable: {type: boolean, x-data-class: general}
         notSavedReason: {type: [string, 'null'], enum: [attached_item, link, too_large, null], x-data-class: general}
@@ -661,9 +718,10 @@ components:
         interactionType: {oneOf: [{$ref: '#/components/schemas/TypeCode'}, {type: 'null'}]}
         occurredAt: {type: string, format: date-time, x-data-class: general}
         endsAt: {type: [string, 'null'], format: date-time, x-data-class: general}
-        people: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/ProposedPerson'}}
+        people: {type: array, maxItems: 25, items: {$ref: '#/components/schemas/ProposedPerson'}}
         notListedCount: {type: integer, minimum: 0, x-data-class: general}
         attachments: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/ProposedAttachment'}}
+        filesNotListedCount: {type: integer, minimum: 0, x-data-class: general}
         noteText: {type: [string, 'null'], maxLength: 4000, description: Only with the column profile; null otherwise (FR-042)., x-data-class: opinion}
         marks: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/ReviewMark'}}
         alreadyRecorded: {$ref: '#/components/schemas/AlreadyRecorded'}
@@ -686,9 +744,9 @@ components:
     ConfirmAttachmentChoice:
       type: object
       additionalProperties: false
-      required: [attachmentRef, keep]
+      required: [attachmentKey, keep]
       properties:
-        attachmentRef: {type: string, maxLength: 512, x-data-class: general}
+        attachmentKey: {$ref: '#/components/schemas/AttachmentKey'}
         keep: {type: boolean, x-data-class: general}
     ConfirmRequest:
       type: object
@@ -699,7 +757,7 @@ components:
         occurredAt: {type: string, format: date-time, x-data-class: general}
         subject: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
         fields: {$ref: '#/components/schemas/InteractionFields'}
-        people: {type: array, maxItems: 40, description: One entry per link; a person with two roles is sent as two entries (the role is on the link, D2)., items: {$ref: '#/components/schemas/LinkInput'}}
+        people: {type: array, maxItems: 27, description: One entry per link; a person with two roles is sent as two entries (the role is on the link, D2). 27 keeps the change set within 60 writes., items: {$ref: '#/components/schemas/LinkInput'}}
         topics: {type: array, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/Uuid'}}
         scope: {$ref: '#/components/schemas/TeamScope'}
         sensitivity: {$ref: '#/components/schemas/Sensitivity'}
@@ -782,7 +840,7 @@ components:
         documents: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/InteractionDocument'}}
   responses:
     BadRequest:
-      description: Input outside its limits or an undeclared property (field named), notes_too_long, range_too_long, or a confirm rule (F-016 words). Type urn:srih:problem:bad_request.
+      description: Input outside its limits or an undeclared property (field named), notes_too_long, range_too_long, too_many_links, attachment_not_listed, or a confirm rule (F-016 words). Type urn:srih:problem:bad_request.
       headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
       content:
         application/problem+json:
@@ -818,7 +876,7 @@ components:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
     Throttled:
-      description: The backend's limit, or a store or Outlook throttle after the connector's retries (source_throttled). Type urn:srih:problem:throttled.
+      description: The backend's limit, or a record-store throttle after the connector's retries. A throttle by Outlook is 503 (source_throttled). Type urn:srih:problem:throttled.
       headers:
         X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
         Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
@@ -826,8 +884,10 @@ components:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
     Unavailable:
-      description: urn:srih:problem:unavailable (a store, mail, calendar or document service down, slow or bad data; source_unavailable), log_unavailable, or identity_unavailable. Nothing partial is returned.
-      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      description: urn:srih:problem:unavailable (a store, mail, calendar or document service down, slow or bad data; source_unavailable), urn:srih:problem:throttled for an Outlook throttle after the connector's retries (source_throttled, with Retry-After), log_unavailable, or identity_unavailable. Nothing partial is returned.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}

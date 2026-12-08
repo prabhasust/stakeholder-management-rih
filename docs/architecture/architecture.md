@@ -3952,9 +3952,44 @@ flowchart LR
   officejs[Microsoft office.js host] -. static script only .-> addin
 ```
 
-New: the Outlook add-in pane, the Teams app package, the capture doors, four owner-only tables. No new backend system.
+New: the Outlook add-in pane (only if DEC-F018-13 is approved), the Teams app package, the capture doors, four
+owner-only tables. No new backend system.
 
 ### 16.2 Containers and trust boundaries
+
+```mermaid
+flowchart TB
+  subgraph device[User device]
+    web[Web app: capture screens and session tick]
+    pane[Outlook add-in page]
+    tab[Teams tab: the same web app]
+  end
+  subgraph backend[Backend-for-frontend, one process]
+    doors[Capture doors]
+    domain[Capture domain: access, fit-to-column, matching, attachments]
+    locks[In-memory locks: source, identity, run, attachment]
+    f016[F-016 confirmed write]
+    gateways[Outlook and documents gateways]
+  end
+  subgraph m365[Microsoft 365, as the signed-in user]
+    dv[(Dataverse: capture item, four owner-only tables, interaction)]
+    mail[(Outlook mail and calendar)]
+    sp[(SharePoint)]
+  end
+  f008[F-008 audit and security events]
+  web -->|HTTPS, hub token| doors
+  pane -->|HTTPS, hub token, item reference| doors
+  tab -->|HTTPS, hub token| doors
+  doors --> domain
+  domain --> locks
+  domain --> f016
+  domain --> gateways
+  domain -->|CON-08| dv
+  f016 -->|CON-08| dv
+  gateways -->|CON-02, CON-03| mail
+  gateways -->|CON-05| sp
+  domain -->|ids and reasons only| f008
+```
 
 | Container | Trust boundary | What crosses it | Control |
 |---|---|---|---|
@@ -3989,8 +4024,9 @@ Add-in -> Entra (nested app auth): hub token for the user
 Add-in -> Backend: POST /api/v1/capture/saves {sourceType: email, reference} (token, Idempotency-Key)
 Backend: capture right (FR-040); captureAccessOf(user)
 Backend -> CON-02: readSavedMessage(reference) as the user (/me)
-Backend -> CON-08: own items where sourceReference = reference (user eq me)
-Backend -> CON-08: create capture item (new; people, fields, attachment list, sharedIdentity) as the user
+Backend: per-user source lock (the same one matching takes)
+Backend -> CON-08: own items for this source (user eq me)
+Backend -> CON-08: create capture item (new; origin saved; people, fields, attachment keys, sharedIdentity) as the user
 Backend -> F-008: audit + record.change (ids only)
 Backend --> Add-in: 201 {outcome: created} -> "Saved to your capture inbox."
 
@@ -4023,16 +4059,17 @@ Item already new or confirmed (also from matching) -> 200 already_saved / alread
 
 ```text
 Web -> Backend: GET /api/v1/capture/calendar-matching
-Backend -> CON-08: newest readable opt-in row (user eq me)
-  none readable -> create {decision: off, recordedBy: no_readable_record} -> answer off
+Backend -> CON-08: newest opt-in row not archived (user eq me; rows are hub-wide, DEC-F018-27)
+  none -> create {decision: off, recordedBy: no_readable_record} -> answer off
+  on, written under other access -> change set [row off access_changed; archive older rows] -> answer off
 Web -> Backend: PUT {state: on}
-Backend -> CON-08: change set [opt-in row on; read point {optIn, readUpTo: null}]; audit
+Backend -> CON-08: change set [row on + access; archive older rows; read point {optIn, readUpTo: null}]; audit
 Web -> Backend: PUT {state: off}
-Backend -> CON-08: change set [opt-in row off; read point readUpTo null + archived]; audit
+Backend -> CON-08: change set [row off + access; archive older rows; read point discarded]; audit
 
 Failure paths:
 Store down -> 503; the setting is unchanged and the screen says so; nothing is read
-Older "on" row becomes readable again -> newer "off" wins -> no calendar read (TS-14)
+Access changed and changed back, with a request in between -> the "off" row wins -> no calendar read (TS-14)
 ```
 
 **S4 — Matching run from the session tick**
@@ -4047,8 +4084,9 @@ loop windows <= 31 days from max(optIn, readUpTo) to now, <= 20 pages of 100
   Backend: select ended, not cancelled, not declined by user, a non-declined external match the user may open
   for each selected event
     Backend -> CON-08: current decision again; off -> stop
+    Backend: per-user source lock (the same one save takes)
     Backend -> CON-08: own item for this event? (any status) -> skip / add rate record
-    Backend -> CON-08: change set [capture item; rate record]; F-008 audit + record.change
+    Backend -> CON-08: change set [capture item, origin matched; rate record]; F-008 audit + record.change
   end
   Backend -> CON-08: read point readUpTo = window end (If-Match)
 end
@@ -4057,7 +4095,7 @@ Backend --> Web: 200 {state: ran | partly_read, offered}
 
 Failure paths:
 Calendar down / slow / throttled -> run stops, read point not moved past the last full window; retried next tick
-3 failed runs in a row -> F-008 flow.failed (capture-matching, calendar_unavailable), no content
+3 failed runs in a row (counted on the read point) -> F-008 flow.failed (capture-matching, calendar_unavailable), once
 Opt-out during the run -> no further item created
 Record store down -> 503; nothing half written (change sets)
 ```
@@ -4092,8 +4130,8 @@ Backend: withIdentityLock(sharedIdentity)
   Backend -> CON-08: change set [interaction confirmed; links; topics; item confirmed+emptied; rate; waiting refs]
 end lock
 Backend -> F-008: audit + record.change
-for each waiting ref: CON-02 readAttachment -> F-007 gateway storeDocument (scope, level now)
-  stored with label -> create srih_document; associate srih_interaction_document; archive ref
+under the user's attachment lock, for each waiting ref: CON-02 readAttachment -> F-007 gateway storeDocument
+  stored with label -> change set [create srih_document (id = hubDocumentId); associate; archive ref]
 Backend --> Web: 201 {interactionId, attachments[state]}
 
 Failure paths:
@@ -4117,8 +4155,9 @@ Backend --> Web: 200 {stored, stillWaiting, failed}
 
 Failure paths:
 Email deleted -> email_gone; the user is told on the interaction
-8th failed attempt -> retries_used_up; flow.failed alert (no content)
-Interaction no longer openable -> not stored; alert
+Service unavailable, slow or throttling -> stays waiting; one alert at the 8th attempt, then hourly
+Any other failure, 8th time -> retries_used_up; flow.failed alert (no content)
+Interaction no longer openable -> interaction_closed; not stored; one alert
 Reference no longer readable by its owner -> never read, never retried (known limit)
 User signed out -> no request, so no attempt is used
 ```
@@ -4128,7 +4167,8 @@ User signed out -> no request, so no attempt is used
 ```text
 Teams -> Web: tab address ?host=teams&theme=...&page=home (F-010 R-09)
 Web -> MSAL nested app authentication: hub token for the Teams user (no second sign-in)
-Web -> Backend: GET /me (F-004); shell loads; session tick starts for a capture user
+Web -> Backend: GET /me (F-004); shell loads
+Web -> Backend: GET /api/v1/capture/settings; session tick starts for a capture user
 
 Failure paths:
 Nested app auth unavailable or fails, or identity down -> "We couldn't sign you in through Teams. Sign in to continue."

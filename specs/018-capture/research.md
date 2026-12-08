@@ -20,11 +20,11 @@ documentation is not cited as a source, as F-017 Decision Q8), **Proposal**, **A
 - **Decision**: four new tables (`srih_calendaroptin`, `srih_calendarreadpoint`, `srih_capturerate`,
   `srih_waitingattachment`), three new capture-item columns (`interaction`, `sharedIdentity`, `noteText`), one
   interaction column (`sharedIdentity`) and one relationship (`srih_interaction_document`) (CR-F018-01).
-- **Rationale**: the spec names four per-user records with their own life (append-only decisions; a discarded read
+- **Rationale**: the spec names four per-user records with their own life (decisions that are never edited; a discarded read
   point; a counted date that outlives a dismissed item; retry state). Folding them into the capture item would add
   columns FR-019 forbids. **Observed**: no table exists for any of them; `srih_readcursor` is a `security` table for
   F-008's feeds and cannot hold user records.
-- **Alternatives**: one "capture user state" table holding opt-in, read point and rates (mixes an append-only history
+- **Alternatives**: one "capture user state" table holding opt-in, read point and rates (mixes a decision history
   with mutable state; harder for the pair to read); keeping the opt-in in a setting (settings are not per-user records
   and are not owner-only).
 
@@ -86,13 +86,34 @@ documentation is not cited as a source, as F-017 Decision Q8), **Proposal**, **A
 
 - **Decision**: after the confirm change set, try each kept attachment: `MailPort.readAttachment` as the user, then the
   documents gateway `storeDocument` with a `hubDocumentId` made at confirm. A failure leaves a waiting reference
-  (references only); retries run on the owner's session tick, at most 8, at least 10 minutes apart (DEC-F018-06).
+  (references only); retries run on the owner's session tick. An unavailable or throttling service never ends them
+  (10 minutes apart, then hourly after the 8th, with one alert); other failures end at the 8th (DEC-F018-06). Eight
+  attempts alone would be used up in about 80 minutes of an ordinary outage, against SC-008.
   "Label not applied" is retried by repeating `storeDocument` with the same id, which finds the same file and applies
   the label again; capture never calls the label connector (ADR-F018-04).
 - **Observed**: `storeDocument` stores once by the file-name prefix and applies the label on every call
   (`connectors/document-store/document-store-connector.ts:374-393`); it returns `stored_label_not_applied` with the
   failure category. CON-05 needs no change.
 - **Alternatives**: a queue holding content (forbidden: P20, Q5, F-007 Q3); a background retry (no user token, Q2).
+
+## R-17 Fitting the item's two 4,000-character columns and the 60-write change set
+
+- **Decision**: cap and cut, with no wider column and no higher limit (plan feedback 1, B2 and B3): 25 people filled
+  while the written JSON stays within 4,000; 20 attachments held as a 16-hex key and a cut name; 27 links, 10 topics and
+  20 waiting references, so the largest confirm is 60 writes (data-model §2.1, §2.2, §9).
+- **Rationale**: full attachment references (up to 512 characters each) cannot fit; the message is read again at
+  confirm anyway, so a key is enough to find them. **Observed**: CON-02 puts no limit on a message's attachment count
+  (`connectors/outlook-mail/port.ts`), so a limit has to be stated and shown to the user.
+- **Alternatives**: wider columns (a larger schema change); waiting references created after the change set (a crash
+  between the two could lose one).
+
+## R-18 Where an opt-in row can always be read (G2 R1; plan feedback 1, B1)
+
+- **Decision**: opt-in rows are `hub-wide` and `general`, owner-only, and record the access they were written under
+  (data-model §3; DEC-F018-27).
+- **Rationale**: with the FR-041 labels, a user who moves scope and back returns to an old "on" row that matches their
+  access again, and the "off" written in between is unreadable to them.
+- **Alternatives**: FR-041 labels with the access test only (fails that path); no calendar matching.
 
 ## R-09 Where "the interaction's documents" are listed
 

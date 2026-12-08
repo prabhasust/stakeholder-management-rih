@@ -17,7 +17,8 @@ under DC-02 here before any model, contract or screen uses it.
 | `status` (capture item) | `new`, `confirmed`, `dismissed` | "New", "Confirmed", "Dismissed" | **Observed** existing enum, `capture-item.schema.json` |
 | `matchingState` (calendar matching) | `on`, `off` | "On", "Off" | FS-CAP-02 |
 | `reviewMark` (computed, never stored except `meeting_cancelled`) | `automatic_reply`, `no_known_stakeholder`, `meeting_cancelled`, `source_gone`, `already_recorded_needs_owner`, `note_masked` | "Automatic reply", "No known stakeholder", "Meeting cancelled", "The email is no longer in your mailbox", "Already recorded", "Notes hidden" | FR-005, FR-008, FR-020, FR-042; F-016 FR-024 |
-| `attachmentState` (waiting attachment reference) | `waiting`, `label_not_applied`, `stored`, `email_gone`, `retries_used_up` | "Not stored yet", "Stored, label not applied", (not listed: shown as a document), "Could not be stored: the email has left your mailbox", "Could not be stored" | FR-021, FR-024 |
+| `attachmentState` (waiting attachment reference) | `waiting`, `label_not_applied`, `stored`, `email_gone`, `retries_used_up`, `interaction_closed` | "Not stored yet", "Stored, label not applied", (not listed: shown as a document), "Could not be stored: the email has left your mailbox", "Could not be stored", (not shown: the user cannot open the interaction) | FR-021, FR-024; P-18 |
+| `origin` (capture item, while `new`) | `saved` (the user saved or added it by hand), `matched` (calendar matching made it) | (not shown) | FR-007, FR-008, FR-038 |
 | `notSavedReason` (attachment that is never stored) | `attached_item`, `link`, `too_large`, `not_ticked` | "An attached message is not saved", "A link to a file kept elsewhere is not saved", "Larger than 4 MB, not saved", (unticked: no reason shown) | FR-022; F-017 Decision Q6; DEC-F017-19 |
 | `outcome` of a save | `created`, `already_saved`, `already_confirmed` | (201) / "Already in your capture inbox" / "Already recorded as an interaction" | FR-003 |
 | `alreadyRecorded.kind` (review) | `closed`, `needs_owner` | "Already recorded" (closed) / "Already recorded. Ask {owner} to add you." | FR-020 |
@@ -34,7 +35,7 @@ the common columns).
 | `sourceType` | enum above | general | existing (values `note` added) | Where the item came from |
 | `sourceReference` | ≤ 2,000; `messageRef` or `eventRef` (`[A-Za-z0-9=+/_-]`, 1 to 512); empty for `note` | general | existing | The one item the user chose or matching found |
 | `proposedMatches` | ≤ 4,000; JSON `SourcePeople` (§2.1) | general-personal | existing | The source's people as the source gives them (name, work email, part). **Not** the register matches: those are worked out each time the item is opened (FR-004) |
-| `proposedSummaryAndFields` | ≤ 4,000; JSON `ProposedFields` (§2.2) | restricted | existing | Title, type, times, attachment list, stored marks |
+| `proposedSummaryAndFields` | ≤ 4,000; JSON `ProposedFields` (§2.2) | restricted | existing | Origin, title, type, times, attachment list, stored marks |
 | `status` | `new` \| `confirmed` \| `dismissed` | general | existing | |
 | `user` | uuid of the hub user | general-personal | existing | The owner; the only reader and writer (RS-21) |
 | `interaction` | uuid, lookup to `srih_interaction`, nullable | general | **new** | Set when confirmed or closed as "Already recorded" (FR-016, FR-020) |
@@ -49,27 +50,59 @@ note must fit (a test, TS-27). A longer note is refused with "Notes can be up to
 ### 2.1 `SourcePeople` (in `proposedMatches`)
 
 ```json
-{"people": [{"name": "string ≤ 200", "workEmail": "string ≤ 320", "part": "sender|recipient|organiser|attendee", "declined": false}],
+{"people": [{"name": "≤ 80", "workEmail": "≤ 254", "part": "sender|recipient|organiser|attendee", "declined": false}],
  "notListed": 0}
 ```
 
-At most 40 people (**Proposal**, DEC-F018-15); `notListed` counts the rest (the review says "and {n} more people not
-listed"). A person who declined a meeting is kept with `declined: true` and never matched (FR-008). The user's own
-address is left out. Nothing here names a register person: matching happens at open, over people the user may open now.
+A person who declined a meeting is kept with `declined: true` and never matched (FR-008). **The user is kept in the
+list** like anyone else, so they are proposed (as an internal person) and counted in the "Already recorded" comparison
+(FR-004, FR-011, FR-016, FR-020). Nothing here names a register person: matching happens at open, over people the user
+may open now.
+
+**What is listed** (**Proposal**, DEC-F018-15; one function, `fit-to-column.ts`):
+1. Order: the user; the sender or organiser; people outside the user's own mail domain who did not decline; everyone
+   else. Source order inside each group.
+2. A person is added while fewer than **25** are listed **and** the JSON, measured as written
+   (`JSON.stringify(…).length`), stays within 4,000. Names are first cut to 80 characters as written. An address longer
+   than 254 is not listed (a cut address could not be matched).
+3. `notListed` counts everyone left out. The review says "{n} more people are not listed. Add them with Add someone."
+
+With ordinary values (name 20, address 35, about 120 characters a person) 25 people take about 3,000. At the largest
+values one entry is at most 400, so the user's own entry always fits and the rule stops before 4,000. Calendar
+matching's own test for a known stakeholder (FR-008) runs over **every** attendee of the event, not over this list.
+**Limit**: a person who is not listed is neither proposed nor compared for "Already recorded".
 
 ### 2.2 `ProposedFields` (in `proposedSummaryAndFields`)
 
 ```json
-{"title": "string ≤ 200", "interactionType": "email|meeting|note", "occurredAt": "date-time", "endsAt": "date-time|null",
- "attachments": [{"attachmentRef": "string ≤ 512", "name": "string ≤ 255", "kind": "file|attached_item|link",
-                  "sizeBytes": 0, "isInline": false, "notSavedReason": "attached_item|link|too_large|null"}],
- "storedMarks": ["meeting_cancelled"], "countedOn": "date|null"}
+{"origin": "saved|matched", "title": "≤ 200", "interactionType": "email|meeting|null", "occurredAt": "date-time",
+ "endsAt": "date-time|null",
+ "attachments": [{"key": "16 hex", "name": "≤ 80", "size": 0, "inline": false, "not": "attached_item|link|too_large|null"}],
+ "filesNotListed": 0, "storedMarks": ["meeting_cancelled"]}
 ```
 
-`interactionType` uses the interaction type codes of the setting `interaction.types` (F-016 ADR-F016-03); `email`,
-`meeting` and `note` must be active codes there (**Assumption**, checked by TS-27; a missing code leaves the type empty
-on the form). At most 20 attachments listed (**Proposal**). After dismissal, confirmation or "Already recorded" closing,
-`proposedMatches`, `proposedSummaryAndFields`, `noteText` and `sharedIdentity` are all emptied (FR-017, FR-020).
+**`origin`** is set when the item is created and never changes: `saved` for a save from Outlook or for notes, `matched`
+for calendar matching. A hand-saved meeting that matching also finds stays `saved` and gets its rate record; a matched
+meeting that the user then saves stays `matched` (the stricter reading of FR-007). Only `new` items use it (the source
+read while opted out, `readChosenEvent`, the cancellation re-check, the DEC-F018-05 interim), so it is emptied with the
+other values (FR-017 allows no more to remain).
+
+**`interactionType`** is `email` or `meeting` (codes of the setting `interaction.types`, F-016 ADR-F016-03; **Observed**
+both active in `data/synthetic/config/interaction-plan.json`). A note item has `null`: **the user chooses the type**
+(DEC-F018-18). A code that is missing or retired also leaves the type empty.
+
+**Attachments** (DEC-F018-15): `key` is the first 16 hex characters of SHA-256 of the attachment's reference. The full
+reference is not kept on the item; confirm reads the message again and finds it by its key. At most **20** are listed:
+files that are not inline first, then those never saved, then inline images. `filesNotListed` counts the rest, and the
+review says "{n} more files are not listed and will not be stored. Keep them in Outlook." `name` is cut to 80 characters
+as written, keeping the extension; the stored document takes the full name from the message.
+
+**It fits 4,000**: the other members, with a 200-character title, take at most 420; one attachment entry takes at most
+170; 420 + 20 × 170 = 3,820. TS-24 builds the largest case (every text at its limit, every character one that JSON must
+escape) for both columns.
+
+After dismissal, confirmation or "Already recorded" closing, `proposedMatches`, `proposedSummaryAndFields`, `noteText`
+and `sharedIdentity` are all emptied (FR-017, FR-020).
 
 ### 2.3 States
 
@@ -93,28 +126,44 @@ status is `new`).
 
 ## 3. Calendar matching opt-in (`srih_calendaroptin`, **new**)
 
-**Source**: FS-CAP-02; FR-006, FR-007, FR-041; **G2 binding condition R1** (DEC-F018-01).
+**Source**: FS-CAP-02; FR-006, FR-007, FR-041; **G2 binding condition R1** (DEC-F018-01); plan feedback 1 B1
+(coordinator under DLG-001, 8 Dec 2026).
 
 | Column | Type | Data class | Meaning |
 |---|---|---|---|
 | `user` | uuid | general-personal | The owner |
 | `decision` | `on` \| `off` | general-personal | |
 | `decidedAt` | date-time (UTC) | general-personal | When the user decided (or when the hub recorded `off`, below) |
-| `recordedBy` | `user` \| `no_readable_record` | general | `no_readable_record`: the hub wrote `off` because the user could read no opt-in record (R1) |
-| common columns | scope, sensitivity by §8 | general | |
+| `recordedBy` | `user` \| `access_changed` \| `no_readable_record` | general | Who wrote the row, and why when it was the hub |
+| `decidedUnderAccess` | ≤ 100; the team scopes held when the row was written, in name order, each with the clearance in it, e.g. `network:restricted,retail-facing:sensitive` | general-personal | The access the decision was made under |
+| common columns | `scope: hub-wide`, `sensitivity: general` (**not** §8; DEC-F018-27) | general | |
 
-**Append only.** A change is a new row; no row is ever updated or archived (RS-21 refuses both).
+**A row is never edited.** A new decision (the user's or the hub's) is a new row, and the same change set archives the
+user's older rows. RS-21 allows an opt-in row that one change only: archiving.
 
-**The current decision** (R1, the restrictive rule): read as the user, own rows only, newest `decidedAt` first, one row.
-- The newest readable row is `on` → matching is on, and the **current opt-in** is that row (`decidedAt` is the opt-in
-  time). An older `on` row never turns matching back on.
-- The newest readable row is `off` → off.
-- No readable row → **off**, and on a request from a capture user (FR-040) the hub writes a row `{decision: off,
-  recordedBy: no_readable_record}` under the user's current access before answering. This newer row still wins after
-  the old access returns.
+**The current decision** (`currentDecision`, the one function every caller uses): read as the user, own rows that are
+not archived, newest `decidedAt` first, one row.
+- `on`, and `decidedUnderAccess` equals the user's access now → matching is on; this row is the **current opt-in**
+  (`decidedAt` is the opt-in time).
+- `on`, but the access differs → **off**. The hub writes `{decision: off, recordedBy: access_changed}` under the access
+  now, and archives the older rows, before answering.
+- `off` → off.
+- No row → **off**, and the hub writes `{decision: off, recordedBy: no_readable_record}` before answering (R1).
 
-Test TS-14 plays the R1 scenario: the user loses a scope; then opts out, or does nothing; then regains the scope. The
-calendar mock's request log shows no read.
+The hub writes only on a request from a capture user (FR-040); for anyone else matching is refused and nothing is read.
+
+**Why the rows are `hub-wide` and `general`** (**Proposal**, DEC-F018-27, security lead, G3). Under the §8 scope, a user
+who moves from `network` to `retail-facing` cannot read the `network` "on" row, and the "off" row written there cannot
+be read after they move back. The old "on" row would then match their access again and the calendar would be read. No
+rule over rows labelled that way can see the move. Labelled `hub-wide` and `general`, the newest row is always readable
+by its owner, so the rule above sees every change. Owner-only (§8) still applies: **nobody else can read the row at any
+scope**. The row holds on or off, a time and the user's own scope names and levels. This departs from FR-041's labelling
+rule, and from Story 3 scenario 17, for this one table.
+
+**Limit**: a change of access that starts and ends with no capture request from the user (for example while signed out)
+is not seen, and the decision stands. No calendar is read during the change, because nothing asks.
+
+TS-14 plays the G2 R1 scenario and the three paths of plan review B1. The calendar mock's request log shows no read.
 
 ## 4. Calendar read point (`srih_calendarreadpoint`, **new**)
 
@@ -123,11 +172,12 @@ calendar mock's request log shows no read.
 | `user` | uuid | general-personal | Owner |
 | `optIn` | uuid of the `srih_calendaroptin` row it belongs to | general | A read point counts only for the current opt-in |
 | `readUpTo` | date-time (UTC), nullable | general | Every meeting that ended at or before this was looked at |
-| common columns | | general | |
+| `failedRuns` | integer, 0 or more | general | Matching runs in a row that failed because the calendar could not be read; set to 0 by a run that succeeds. Support is alerted once, when it reaches 3 (DEC-F018-03) |
+| common columns | scope, sensitivity by §8 | general | |
 
-Created with `readUpTo: null` in the same change set as an `on` row. At opt-out it is **discarded**: `readUpTo` set to
-`null` and the row archived, in the same change set as the `off` row (FR-007). A read point whose `optIn` is not the
-current opt-in is never used. Survives a restart (P-16): it is a store record.
+Created with `readUpTo: null` and `failedRuns: 0` in the same change set as an `on` row. At any `off` row it is
+**discarded**: `readUpTo` set to `null` and the row archived, in the same change set (FR-007). A read point whose
+`optIn` is not the current opt-in is never used. Survives a restart (P-16): it is a store record.
 
 ## 5. Capture rate record (`srih_capturerate`, **new**)
 
@@ -141,7 +191,7 @@ current opt-in is never used. Survives a restart (P-16): it is a store record.
 | `confirmed` | boolean | general-personal | `true` once the item is confirmed or closed as "Already recorded" |
 | common columns | | general | |
 
-One per item (a second create for the same `captureItem` is refused by the BFF's check and the change-set order, §9).
+One per item: the BFF looks, then creates, inside the per-user source lock (§9.1).
 Nothing about the meeting or its people. Figures (§10) are computed from the user's readable rows only.
 
 ## 6. Waiting attachment reference (`srih_waitingattachment`, **new**)
@@ -156,13 +206,16 @@ Nothing about the meeting or its people. Figures (§10) are computed from the us
 | `attachmentRef` | 1 to 512 | general | The attachment |
 | `attachmentName` | ≤ 255 | sensitive | Shown to the owner only ("letter.pdf: Not stored yet") |
 | `hubDocumentId` | uuid | general | Made at confirm; CON-05 stores once by this prefix (DEC-F007-06) |
-| `attachmentState` | `waiting` \| `label_not_applied` \| `stored` \| `email_gone` \| `retries_used_up` | general | |
-| `attempts` | integer 0 to 8 | general | Only requests from the user's signed-in app count (FR-024) |
-| `nextAttemptAt` | date-time | general | At least 10 minutes after the last attempt (DEC-F018-06) |
-| `alerted` | `none` \| `label_not_applied` \| `retries_used_up` | general | Which support alert was raised (no content) |
+| `attachmentState` | `waiting` \| `label_not_applied` \| `stored` \| `email_gone` \| `retries_used_up` \| `interaction_closed` | general | |
+| `attempts` | integer, 0 or more | general | Every attempt, all made inside requests from the user's signed-in app (FR-024) |
+| `countedFailures` | integer 0 to 8 | general | Attempts that failed for a reason other than a service being unavailable or throttling (§11) |
+| `nextAttemptAt` | date-time | general | Set at creation to the confirm time + 10 minutes; after each attempt, §11 |
+| `delayAlerted` | boolean | general | The "still waiting after 8 attempts" alert was raised |
+| `labelAlerted` | boolean | general | The "label not applied" alert was raised |
 | common columns | scope, sensitivity by §8 | general | |
 
-No content, ever (P20). A row in `stored` is archived. A row the owner can no longer read is never retried (the second
+No content, ever (P20). A row in `stored` is archived. `email_gone`, `retries_used_up` and `interaction_closed` are
+final: no further attempt and no further alert. A row the owner can no longer read is never retried (the second
 exception to "none lost", FR-024).
 
 ## 7. Shared identity (`SharedIdentity`)
@@ -188,14 +241,28 @@ A note has none.
    Example: cleared `restricted` in `network` and `sensitive` in `retail-facing` → `network-and-retail-facing`,
    `sensitive` (Story 3 sc. 17).
 
-Applied to the capture item, the opt-in row, the read point, the rate record and the waiting attachment reference at
-creation, and never pre-filled onto the interaction (FR-015, FR-041).
+Applied to the capture item, the read point, the rate record and the waiting attachment reference at creation, and
+never pre-filled onto the interaction (FR-015, FR-041). Opt-in rows are the one exception (§3; DEC-F018-27).
 
 **Owner-only (RS-21, CR-F018-01 part E; F-006 rule CR-F018-02 part A)**: for the five tables above, a row is read,
 listed, counted, created, changed or archived only by the hub user named in its `user` column, and only within the usual
 scope and sensitivity rule (RS-09). Every other caller, every role and the backend service identity get the answer for
 a missing row. The five tables are left out of RS-17's count by scope. Every BFF read asks with `user eq <me>`; the
 hub never reads wider and filters afterwards.
+
+**In the real store (Dataverse)** (**Proposal**, with OI-10, security lead; **[Confirm]** in the sandbox; MS-16):
+
+| Setting | Value | Why |
+|---|---|---|
+| Table ownership, all five tables | **User or team owned**; each row's owner is the hub user named in `user`, never a team | MS-17's owning team per scope and level would let team colleagues read each other's rows |
+| Security-role depth for the capture roles | Create, Read, Write, Append, Append To at **User** depth only; no Delete, Share or Assign | Only the owner's own rows are visible |
+| Every other hub role and the service identity | No privilege on the five tables | Owner-only |
+| `noteText` | Column security with the existing column profile | FR-042 |
+
+This departs from MS-17 for these five tables. User depth does **not** apply the scope and level test to the owner: the
+backend adds the user's own scopes and levels to every query's filter, so the hub never reads such a row, but a user
+querying Dataverse directly could still see their own old rows. A Dataverse System Administrator cannot be shut out by
+a security role. Both are residuals for the security lead (threat model R-07).
 
 ## 9. What one confirm writes (one change set, all or nothing)
 
@@ -209,24 +276,66 @@ hub never reads wider and filters afterwards.
 4. Update the rate record, when one exists: `confirmed: true`.
 5. Create one `srih_waitingattachment` per kept storable attachment, `attachmentState: waiting`.
 
-At most 40 links and 10 topics (DEC-F016-08) plus 20 attachments keep the set under 60 writes. After the set is
-committed, the BFF tries each waiting attachment once (§11); a failure there never undoes the interaction (FR-024).
+**Caps** (**Proposal**, DEC-F018-15; the store's limit of 60 writes is unchanged, **Observed**
+`connectors/record-store/record-store-connector.ts:49`):
+
+| Write | At most |
+|---|---|
+| Interaction | 1 |
+| Links (one per person and role) | **27** (capture's cap; F-016's own forms allow 40) |
+| Topic associations | 10 |
+| Capture item | 1 |
+| Rate record | 1 |
+| Waiting attachment references | 20 |
+| **Total** | **60** |
+
+A 28th link is refused (400, "You can link up to 27 people here. Add the others on the interaction after saving.") and
+nothing is saved; F-016's edit then takes the interaction to 40. Every kept storable attachment gets its reference in
+this one set, so none can be lost between the interaction and its reference. TS-21 builds the 60-write case.
+
+After the set is committed, the BFF tries each waiting attachment once (§11), holding the user's attachment lock so a
+tick cannot try the same one; a failure there never undoes the interaction (FR-024).
+
+### 9.1 Locks (one backend process; DEC-F018-08)
+
+| Lock | Key | Covers |
+|---|---|---|
+| Source lock | user + shared identity (else the source reference) | "Look for an item or rate record, then create", in **both** save and matching |
+| Identity lock | shared identity | "Already recorded" check and the confirm change set (ADR-F018-06) |
+| Run lock | user | One matching run at a time |
+| Attachment lock | user | The attempts at confirm and the tick's retries never overlap |
+
+An item is for the same source when its source reference **or** its shared identity matches. All four are in memory. A second backend process would not see them, which is why F-011 must settle DEC-F018-08 first.
 
 ## 10. Capture rate figures (`CaptureRate`)
 
 `matched` = the user's readable rate records with `countedOn` in the range; `confirmed` = those with `confirmed: true`;
 `rate` = `confirmed / matched` rounded to a whole per cent, or `null` when `matched` is 0 (FR-027; P-07). Range: at most
-366 days; default the last 90 days ending today (**Proposal**, DEC-F018-18).
+366 days; default the last 90 days ending today (**Proposal**, DEC-F018-17).
 
 ## 11. Waiting attachment life
 
 ```text
- confirm ─▶ waiting ──store ok──────────────────────────────▶ stored  (srih_document created and associated; row archived)
+ confirm ─▶ waiting ──store ok──────────────────────────────▶ stored  (one change set, below)
               │  └──store ok, label not applied ─▶ label_not_applied ─(repeat store, same hubDocumentId)─▶ stored
               │                                       │ alert support at first entry (no content)
               ├──CON-02 not_found ─▶ email_gone (user told on the interaction)
-              └──8 attempts used ─▶ retries_used_up (user told; support alerted, no content)
+              ├──the user can no longer open the interaction ─▶ interaction_closed (support alerted once)
+              └──8th counted failure ─▶ retries_used_up (user told; support alerted once, no content)
 ```
+
+**What an attempt that fails does next** (DEC-F018-06):
+
+| Failure from mail, documents or records | Counted? | Next attempt | Alert |
+|---|---|---|---|
+| `unavailable`, `timeout`, `throttled` | **No**: it never ends the retries | + 10 minutes while `attempts` < 8, then + 60 minutes (or the service's later retry time) | Once, when `attempts` reaches 8 (`delayAlerted`) |
+| any other category | Yes (`countedFailures`) | + 10 minutes | Once, at the 8th, with `retries_used_up` |
+
+A label failure follows the same table by its category; the file stays `label_not_applied` while it waits.
+
+**Storing, once**: the change set [create `srih_document` with **id = `hubDocumentId`**; associate it with the
+interaction; set the reference `stored` and archived]. If its outcome is unknown, the next attempt finds the same file
+(CON-05) and the same document id, so no second file or row can be made.
 
 An attempt runs only inside a request from the owner's signed-in app (confirm, or `retryWaitingAttachments` on the
 session tick). It re-reads the attachment from the user's own mailbox through CON-02 and stores it through CON-05 in
@@ -253,8 +362,9 @@ re-reads the base and takes the next minor if another feature merged first.
 - `data/synthetic/capture-items.ts` (**new**, named for later features): builds every FR-035 case by script from
   `config/capture-plan.json` (**new**; WVR-002 text, screened under manifest decision 5).
 - Seeds touched: `sys-002.json` (mail cases), `sys-021.json` (calendar cases), `sys-006.json` (capture items, opt-in
-  rows, rate records, the access plant), `seeded-hub-users.json` (unchanged shape; `calendarOptIn` marks read as the
-  seeded opt-in rows). Every seed records `2.13.0`.
+  rows with `decidedUnderAccess` taken from each seeded user's access, rate records, items with their `origin`, the
+  access plant), `seeded-hub-users.json` (unchanged shape; `calendarOptIn` marks read as the seeded opt-in rows). Every
+  seed records `2.13.0`.
 - `data/synthetic/capture-answer-key.ts` → `answer-key/capture-answer-key.json`, validated by
   `contracts/capture-answer-key.schema.json`. Each entry is written **before** its item's text is generated (SYN-KEY-04).
 - Classes: mail items ≤ `sensitive`, calendar items ≤ `general-personal` (Q3).
@@ -265,9 +375,12 @@ re-reads the base and takes the next minor if another feature merged first.
 |---|---|---|
 | `specs/018-capture/spec.md` | G2-approved | `b7c507508356` |
 | `packages/canonical-model/schemas/capture-item.schema.json` | F-005 | `1be08e8f42bd` |
-| `packages/canonical-model/schemas/interaction.schema.json` | F-016 | observed in this session |
-| `packages/canonical-model/schemas/common.schema.json` | F-005 | observed in this session |
+| `packages/canonical-model/schemas/interaction.schema.json` | F-016 | `e5b9f09e61a3` |
+| `packages/canonical-model/schemas/common.schema.json` | F-005 | `6d40fc0d0083` |
+| `connectors/record-store/record-store-connector.ts` | F-016 | `562e96f5abd5` |
+| `governance/standards/m365-power-platform-guardrails.md` | 2.7.0 | `8e4df2fc3e55` |
+| `specs/018-capture/review/plan-feedback-1.md` | Feedback 1 | see `plan.md` "Sources used" |
 | `connectors/outlook-calendar/port.ts` | CalendarPort 1.0.0 | `9f73c7b74493` |
 | `connectors/outlook-mail/port.ts` | MailPort 1.0.0 | `ea0574dd86a6` |
-| `connectors/document-store/document-store-connector.ts` | F-007 | observed lines 362-395 |
-| `data/synthetic/config/pack.json` | 2.12.0 | observed |
+| `connectors/document-store/document-store-connector.ts` | F-007 | `a1239fd3e6a1` |
+| `data/synthetic/config/pack.json` | 2.12.0 | `9babb7cfb30a` |

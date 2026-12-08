@@ -13,7 +13,8 @@ values from the tab address and left single sign-on to F-018.
 
 ## Decision
 
-1. Outlook add-in: add-in-only XML manifest **[Confirm]**, `ReadItem`, one "Save to Hub" command on read messages and
+1. Outlook add-in (**built only if DEC-F018-13 is approved**; until then nothing of it is built, the most restrictive
+   interim): add-in-only XML manifest **[Confirm]**, `ReadItem`, one "Save to Hub" command on read messages and
    appointments; a page served by the hub's web build that loads office.js from Microsoft's address (the only outside
    script, allowed by the add-in page's CSP alone), sends the item's reference to `saveToCaptureInbox` with the user's
    hub token, and reads nothing else.
@@ -36,4 +37,4 @@ values from the tab address and left single sign-on to F-018.
 
 - The hub's Entra app registration gains the Teams and Outlook client ids allowed to request a token (OI-02; a person
   changes it in the UST tenant; no Graph scope added).
-- The add-in page's CSP differs from the web app's (one extra script host), tested by TS-35.
+- The add-in page's CSP differs from the web app's (one extra script host), tested by TS-34.

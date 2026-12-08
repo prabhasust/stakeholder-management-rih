@@ -35,7 +35,8 @@ Engineering effort only (the pair and the coding agent), within the feature's pl
 
 - Session tick every 10 minutes (setting 5 to 15; DEC-F018-02).
 - At most 20 pages of 100 events and 20 re-reads per matching run (DEC-F018-03).
-- At most 10 attachment attempts per request; 8 per attachment, ≥ 10 minutes apart (DEC-F018-06).
+- At most 10 attachment attempts per request, ≥ 10 minutes apart per file; hourly after 8 while a service is
+  unavailable; other failures stop at 8 (DEC-F018-06).
 
 ## What would change cost
 
