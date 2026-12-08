@@ -27,7 +27,6 @@ import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
 import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
 import type { ShellSession } from "../hooks/useShellSession";
 import { BottomBar } from "./BottomBar";
-import { CommandPalette } from "./CommandPalette";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { MorePanel } from "./MorePanel";
@@ -98,6 +97,8 @@ export function pageFor(decision: RouteDecision, path: string, home: HomeFacts =
 }
 
 const AskPane = lazy(() => import("../../ask/components/AskPane"));
+// Fetched once the shell is drawn, so it does not add to the first load (F-010's budget).
+const CommandPalette = lazy(async () => ({ default: (await import("./CommandPalette")).CommandPalette }));
 
 export function Shell({ settings, session, onSignOut, status, askBff }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
@@ -209,7 +210,7 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
         returnFocusTo={moreButton}
       />
       <Footer shell={settings.shell} buildVersion={settings.buildVersion} onOpenPrivacyNotice={onOpenPrivacyNotice} />
-      <CommandPalette allowedKeys={session.allowedItemKeys} />
+      <Suspense fallback={null}><CommandPalette allowedKeys={session.allowedItemKeys} /></Suspense>
       {/* F-018: the session tick and the inbox count, for capture users only. */}
       <CaptureShellParts />
     </div>

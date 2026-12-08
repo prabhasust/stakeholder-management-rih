@@ -4,9 +4,8 @@
 // for what a screen shows about them (the create form's read-only primary owner, FR-014); the server never takes them
 // from the screen.
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { PreviewLoaderProvider, type PreviewData, type PreviewLoader } from "../../shared/components/preview-context";
-import { PERSON_STATUS_TONES } from "../../shared/components/status-tones";
-import type { RegisterClient, StakeholderCardView } from "./register-client";
+import { PreviewLoaderProvider, type PreviewLoader } from "../../shared/components/preview-context";
+import type { RegisterClient } from "./register-client";
 
 /** The signed-in user as the register's screens show them. */
 export interface RegisterUser {
@@ -21,33 +20,13 @@ interface RegisterSession {
 
 const RegisterSessionContext = createContext<RegisterSession | undefined>(undefined);
 
-/** The card view as the preview card shows it: a status in words, and the masked fields named, never their values. */
-function previewDataOf(card: StakeholderCardView): PreviewData {
-  const status = card.personStatus !== undefined
-    ? PERSON_STATUS_TONES[card.personStatus] ?? { tone: "steady" as const, word: card.personStatus }
-    : card.organisationStatus !== undefined && card.organisationStatus !== null
-      ? { tone: "steady" as const, word: card.organisationStatus.name }
-      : undefined;
-  return {
-    kind: card.kind,
-    id: card.id,
-    name: card.displayName,
-    positionTitle: card.positionTitle,
-    organisationName: card.kind === "person" ? card.organisation?.name : undefined,
-    organisationType: card.organisationType?.name,
-    parentName: card.kind === "organisation" ? card.organisation?.name : undefined,
-    status,
-    ownerName: card.primaryOwner?.displayName,
-    sensitivity: card.sensitivity,
-    trust: card.trust,
-    maskedFields: card.maskedFields,
-  };
-}
-
 export function RegisterSessionProvider({ client, user, children }: { client: RegisterClient; user: RegisterUser; children: ReactNode }) {
   // One loader for the session: every name link under it can open a preview card, each asking for `view=card` only.
   const loadPreview = useMemo<PreviewLoader>(
-    () => async (kind, id) => previewDataOf(kind === "person" ? await client.getPersonCard(id) : await client.getOrganisationCard(id)),
+    () => async (kind, id) => {
+      const card = kind === "person" ? await client.getPersonCard(id) : await client.getOrganisationCard(id);
+      return (await import("./preview-data")).previewDataOf(card);
+    },
     [client],
   );
   return (

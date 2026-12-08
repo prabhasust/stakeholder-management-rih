@@ -133,7 +133,7 @@ const F050_ENTRIES: readonly DesignScreen[] = [
 /** One entry for each sign-in message; `duplicate` and `guest_account` show the same words as their neighbour. */
 const SIGN_IN_MESSAGES: ReadonlyArray<readonly [Situation, ...Situation[]]> = [
   ["cancelled"], ["not_signed_in"], ["not_allowed", "guest_account"], ["down"], ["identity_unavailable"], ["throttled"],
-  ["bad_data", "duplicate"], ["slow_notice"], ["time_limit"], ["session_timeout"],
+  ["bad_data", "duplicate"], ["slow_notice"], ["time_limit"], ["session_timeout"], ["teams_failed"],
 ];
 
 const SIGN_IN_ENTRIES: readonly DesignScreen[] = [

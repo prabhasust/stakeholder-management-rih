@@ -466,3 +466,26 @@ Test limits (what TS-33 and TS-49 ask that was done differently):
 - Retries at later times are sent to the door below HTTP with a chosen clock; the scenario engine cannot move the backend's clock, so IT-122 shows the ticks being answered and the store is made by a later retry.
 - The 250 files are put on the seeded email in the mail mock, not in a test mail port. The pack has 6 active topics, not 10, so through the door the sets are 60, 60, 60, 60, 50; the 60, 60, 60, 60, 54 case stays in `capture-confirm-writes.test.ts`.
 - "Restart" is not run as a restart: nothing about a waiting file is held outside its row, and each retry in these tests uses a new backend instance.
+
+## CAP-C16 after the internal-people sync (settled 9 Dec)
+
+- The code is right: FR-020 with data-model §2.1 counts the signed-in user in the comparison, and TS-30 asks `needs_owner` when the first leaves the second engager out (proved on CAP-C08).
+- The pack was wrong: the key says only GOV-021 is matched on both copies, but after the sync EVO-001's own directory address matched too. The seeded interaction cannot link them: the sync gives their record a random id, and a third seeded internal person would break F-014's fixed set of two.
+- Fix, in `capture-plan.json`: EVO-001 attends CAP-CAL-C16 under an address the register does not hold, as EVO-005 already does. `npm run generate`; pack stays 2.14.0; **Observed** `git diff 2f8e11e4` empty for `sys-001.json`, `sys-001-changes.json`, `directory/generation-log.json`.
+- Test: "CAP-C16 after the sync" now expects `closed` (**Observed** failing `needs_owner` before the pack change). It replaces the earlier test that recorded the gap. **A reviewer should check this.** This replaces the "pack gap" note under User Story 4.
+
+## User Stories 6 to 8 (T060 to T069)
+
+Progress, 9 Dec (**Observed**):
+
+- T060: `npm test -- tests/system/capture-notes.test.ts tests/security/capture-note-text.test.ts` — first run 20 failed, 1 passed (the pack's note is 500 words); `capture-notes.spec.ts` failed (no "Add notes").
+- T061: the two files and `capture-audit.test.ts` — 31 passed.
+- T062: `npm run test:e2e -- capture-notes.spec.ts` — 4 passed.
+
+Decisions taken by default (T060 to T062), **ASSUMPTION** each:
+
+- A new note's title is "Pasted notes" (the list still says "Notes added {date}"). The review's Title box starts empty, so the user names the record.
+- The Notes box starts with the note text. Confirm keeps the user's edit; if no notes are sent, the note text is kept (FR-042 "carries it").
+- Text of spaces only is refused.
+- "Add notes" is offered to every capture user of the web; the backend says "Your role cannot add notes.". The browser cases for the refusal and the masked note change the reply, because the roles without the profile have no capture screens.
+- Shared edit: none beyond capture's own files.

@@ -648,6 +648,11 @@ dialog {
   margin-top: 0;
 }
 
+/* F-018: "Log an interaction" fills the top of the panel. */
+.more-panel-log {
+  display: grid;
+}
+
 .more-panel ul {
   padding: 0;
   list-style: none;

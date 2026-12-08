@@ -87,11 +87,30 @@ const CAUSE: Record<Situation, (page: Page) => Promise<unknown>> = {
     await holdIdentityService(page);
   },
   session_timeout: (page) => retime(page, waits().idleLimit, 500),
+  // F-018: a Teams tab whose host says no to every token. The message shows as soon as the tab opens.
+  teams_failed: (page) => page.addInitScript(() => {
+    let listener: (message: string) => void = () => {};
+    (window as { nestedAppAuthBridge?: unknown }).nestedAppAuthBridge = {
+      addEventListener: (_name: string, added: (message: string) => void) => { listener = added; },
+      removeEventListener: () => {},
+      postMessage: (text: string) => {
+        const { method, requestId } = JSON.parse(text) as { method: string; requestId: string };
+        listener(JSON.stringify(method === "GetInitContext"
+          ? { requestId, success: true, initContext: { sdkName: "teams-sim", sdkVersion: "1" } }
+          : { requestId, success: false, error: { status: "PERSISTENT_ERROR" } }));
+      },
+    };
+  }),
 };
 
 /** The sign-in page showing the message of one situation. */
 export async function openSignInMessage(page: Page, situation: Situation): Promise<void> {
   await CAUSE[situation](page);
+  if (situation === "teams_failed") {
+    await page.goto("/?host=teams");
+    await expect(page.getByText(messageFor(situation), { exact: true })).toBeVisible();
+    return;
+  }
   const start = BUTTON_ONLY.includes(situation)
     ? () => page.getByRole("button", { name: signInButtonName }).click({ noWaitAfter: true })
     : () => signInAs(page, hubUser);

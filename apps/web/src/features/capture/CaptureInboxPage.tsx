@@ -1,6 +1,6 @@
-// The capture inbox (F-018 FR-013, FR-014; UI contract section 1). From 1024 px the list is on the left and the review
-// of the selected item on the right. Below that the list is the page, and an item opens as its own page
-// (`/capture-inbox/<id>`) with a link back.
+// The capture inbox (F-018 FR-013, FR-014, FR-025; UI contract section 1). From 1024 px the list is on the left and the
+// review of the selected item on the right. Below that the list is the page, and an item opens as its own page
+// (`/capture-inbox/<id>`) with a link back. "Add notes" sits in the page header.
 import { useMemo, useState } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { InAppLink } from "../../shared/components/InAppLink";
@@ -10,8 +10,10 @@ import { navigate } from "../../shared/shell/routing";
 import { EmptyNote } from "../../shared/theme-components/EmptyNote";
 import { Page } from "../../shared/theme-components/Page";
 import { useMediaQuery } from "../../shared/theme-components/useMediaQuery";
+import { AddNotesDialog } from "./AddNotesDialog";
 import { createCaptureClient } from "./capture-client";
-import { INBOX_WORDS } from "./capture-messages";
+import { announceInboxChanged } from "./capture-events";
+import { INBOX_WORDS, NOTES_WORDS } from "./capture-messages";
 import { CAPTURE_INBOX_PATH } from "./capture-paths";
 import { useCaptureSignIn } from "./capture-sign-in";
 import { CaptureItemList } from "./CaptureItemList";
@@ -37,6 +39,7 @@ function Inbox({ signIn, itemId }: { signIn: NonNullable<ReturnType<typeof useCa
   const inbox = useInbox(client);
   const sideBySide = useMediaQuery(SIDE_BY_SIDE);
   const [chosen, setChosen] = useState<string | undefined>(itemId);
+  const [addingNotes, setAddingNotes] = useState(false);
   // Discarded here and perhaps still in the list that was read before the discard.
   const [discarded, setDiscarded] = useState<readonly string[]>([]);
   const items = inbox.items.filter((item) => !discarded.includes(item.id));
@@ -54,6 +57,13 @@ function Inbox({ signIn, itemId }: { signIn: NonNullable<ReturnType<typeof useCa
     setChosen(undefined);
   }
 
+  /** The new note is read into the list and the header count, and opened for review. */
+  function afterAdding(id: string) {
+    setAddingNotes(false);
+    announceInboxChanged();
+    open(id);
+  }
+
   const review = chosen === undefined ? null : (
     <CaptureReview key={chosen} client={client} itemId={chosen} matchingSwitchedOn={inbox.matchingSwitchedOn} onDiscarded={afterDiscard} />
   );
@@ -68,22 +78,21 @@ function Inbox({ signIn, itemId }: { signIn: NonNullable<ReturnType<typeof useCa
   }
   if (inbox.status === "loading") return <Page description={INBOX_WORDS.loading}><Skeleton shape="list" rows={4} /></Page>;
   if (inbox.status === "failed") return <Page><ErrorState message={INBOX_WORDS.loadFailed} onTryAgain={inbox.reload} /></Page>;
-  if (items.length === 0 && chosen === undefined) {
-    return (
-      <Page>
-        <EmptyNote icon="inbox" text={inbox.matchingSwitchedOn ? INBOX_WORDS.emptyWithMatching : INBOX_WORDS.emptyWithoutMatching} />
-      </Page>
-    );
-  }
+  const isEmpty = items.length === 0 && chosen === undefined;
   return (
-    <Page>
-      <div className="capture-columns">
-        <div className="capture-list">
-          {items.length > 0 && <CaptureItemList items={items} selectedId={chosen} onOpen={open} />}
-          {inbox.hasMore && <SecondaryButton label={INBOX_WORDS.more} onClick={inbox.showMore} />}
+    <Page actions={<SecondaryButton label={NOTES_WORDS.title} onClick={() => setAddingNotes(true)} />}>
+      {isEmpty ? (
+        <EmptyNote icon="inbox" text={inbox.matchingSwitchedOn ? INBOX_WORDS.emptyWithMatching : INBOX_WORDS.emptyWithoutMatching} />
+      ) : (
+        <div className="capture-columns">
+          <div className="capture-list">
+            {items.length > 0 && <CaptureItemList items={items} selectedId={chosen} onOpen={open} />}
+            {inbox.hasMore && <SecondaryButton label={INBOX_WORDS.more} onClick={inbox.showMore} />}
+          </div>
+          {sideBySide && review}
         </div>
-        {sideBySide && review}
-      </div>
+      )}
+      {addingNotes && <AddNotesDialog client={client} onAdded={afterAdding} onClose={() => setAddingNotes(false)} />}
     </Page>
   );
 }
