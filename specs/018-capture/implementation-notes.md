@@ -55,8 +55,11 @@ Each fails with "`capture-answer-key.json` does not exist yet" (`tests/support/c
 
 | `tests/support/outlook-mock-client.ts`, `tests/unit/outlook-calendar-mapping.test.ts`, `tests/integration/outlook-calendar-read.test.ts` (F-017) | T009 expected F-017's suites to pass unchanged, which cannot be: they hold the `$select` text and the exact list of `CalendarEvent` fields, and CR-F018-03 adds one to each. Only `iCalUId` / `sharedIdentity` added; no assertion removed | Outlook suites, under T009 |
 
+| `tests/unit/register-pack-items.test.ts` (F-014), `interaction-pack-items.test.ts` (F-016), new `tests/support/capture-pack-change.ts` | Both compare today's seed with an earlier pack. The one setting row `access.hiddenFields` now differs by `captureItem.noteText`; only that entry is taken out before comparing (as F-019 did for its planted marker). **A reviewer should check this exception** | both files, 37 passed |
+
 ## Follow-ups found (not changed)
 
+- `tests/contract/served-contracts.test.ts` fails: `specs/018-capture/contracts/capture-bff.openapi.yaml` is in no served or excluded list yet. It has failed since the contract was written; the task that serves the capture doors lists it.
 - `services/bff/src/api/access-settings-routes.ts` counts every business table for the impact preview as the service identity, capture tables included. The mock answers 0; in the real store that identity holds no privilege on them (data-model §8), so a person should check the preview in the sandbox, or a later change leaves the owner-only tables out.
 - The mock's rule id RS-21 is now used by F-023 (append-only) and F-018 (owner-only).
 
@@ -64,3 +67,12 @@ Each fails with "`capture-answer-key.json` does not exist yet" (`tests/support/c
 
 
 ## How to read this change
+
+**T004 to T009** (the store, access and calendar groundwork), in reading order:
+
+1. `packages/canonical-model/schemas/` — the new columns and the four new tables. `x-owner-column` marks a table whose rows belong to one user.
+2. `mocks/record-store/capture-owner-rule.ts` — the store's side of "one user only".
+3. `packages/access-model/visibility.ts` (`isAnotherUsersRow`) and `decide-action.ts` — the hub's side of the same rule, asked before scope and level.
+4. `services/bff/src/capture/capture-access.ts` — who may use capture, and the scope and level of their rows.
+5. `services/bff/src/capture/capture-records.ts` — every capture read, always `user eq me`.
+6. `connectors/outlook-calendar/mapping.ts` — `sharedIdentity` from `iCalUId`.

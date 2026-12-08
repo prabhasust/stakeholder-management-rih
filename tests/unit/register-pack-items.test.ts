@@ -15,6 +15,7 @@ import {
   recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf,
 } from "../support/register-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutCaptureNoteField } from "../support/capture-pack-change";
 
 /** The FR-030 cases, by item, as the spec lists them. The plan must name each one, and the seed must hold it. */
 const REQUIRED_CASES: Record<number, readonly string[]> = {
@@ -221,7 +222,8 @@ describe("TS-37 the register's people and organisations come from the reference 
     const withF019Marker = (form: Record<string, unknown>) => ({ ...form, [FILTER_013.field]: `${String(form[FILTER_013.field] ?? "")} ${FILTER_013.marker}`.trim() });
     const changed = earlier.records
       .filter((record) => {
-        const unchanged = JSON.stringify(now.get(record.itemId)) === JSON.stringify(record.mockSeedForm);
+        // F-018 adds one hidden field to one setting (capture-pack-change.ts); it is taken out before comparing.
+        const unchanged = JSON.stringify(withoutCaptureNoteField(now.get(record.itemId))) === JSON.stringify(record.mockSeedForm);
         const markerOnly = JSON.stringify(now.get(record.itemId)) === JSON.stringify(withF019Marker(record.mockSeedForm));
         return !unchanged && !markerOnly;
       })
