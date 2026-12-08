@@ -12,6 +12,7 @@ import type { AccessSettingsReader } from "../access/access-settings-reader";
 import { logRefusal, type RefusalLogDependencies } from "../access/refusal-log";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { SourceGateways } from "../interactions/source-gateways";
+import type { UserCalendar } from "../outlook/calendar-gateway";
 import type { RecordsGateway } from "../records/records-gateway";
 
 /** The access services the server is given. Absent, every F-006 route replies 503 (fail closed). */
@@ -43,6 +44,11 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * Absent, those doors answer 503 (fail closed).
    */
   sources?: SourceGateways;
+  /**
+   * F-018: the signed-in user's own calendar, for capture only (F-016 reads no calendar, DEC-F016-09). Absent, capture
+   * reads no meeting (fail closed).
+   */
+  calendarFor?: (claims: VerifiedClaims, requestId: string) => UserCalendar;
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

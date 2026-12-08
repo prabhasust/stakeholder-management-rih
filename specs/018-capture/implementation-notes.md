@@ -26,9 +26,12 @@
 - T019, 9 Dec: `data/synthetic/config/capture-plan.json`, `capture-plan.ts`, `capture-answer-key.ts`; the key is written by `npm run generate`.
 - T020, 9 Dec (**built, not ticked**: see "T020 waits for a person"). `git log HEAD..main` and `git log HEAD..chore/sdd-factory-setup` were empty at the start, so nothing was merged.
 
+- T021 to T023, 9 Dec: `npm test --` the nine files of the three tasks `--maxWorkers=3` — first run (**Observed**) 9 files failed; 24 tests failed, 1 passed (the seeded bodies hold the searched sentences); three files failed `Cannot find module` (`fit-to-column`, `save-to-inbox`, `people-matching`).
+- T024, 9 Dec: `npm test -- tests/unit/capture-fit-to-column.test.ts` — 10 passed (**Observed**).
+
 ## T020 waits for a person
 
-**Blocked.** Pack 2.15.0 makes a new generation of the identity seed (GEN-021) and of its change records. The identity mock refuses to start until a person has written the two review records under `governance/approvals/` (FR-033, F-004). The agent may not write them. Until then every test that starts the whole system fails on the 2.15.0 seeds. After the records are written: `npm run generate` (it picks up the record's hash), then `npm test -- --maxWorkers=3`, then tick T020.
+**Blocked.** Pack 2.15.0 makes a new generation of the identity seed (GEN-021) and of its change records. The identity mock refuses to start until a person has written the two review records, `governance/approvals/004-sign-in-with-entra/directory-review-GEN-021.yaml` and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R11.yaml` (FR-033, F-004). The agent may not write them. Until then every test that starts the whole system fails on the 2.15.0 seeds. After the records are written: `npm run generate` (it picks up the record's hash), then `npm test -- --maxWorkers=3`, then tick T020.
 
 ## Facts recorded by tasks
 
@@ -198,3 +201,11 @@ Worth a second look: the F-017 seed-schema change for the large file, and the op
 4. `services/bff/src/capture/capture-access.ts` — who may use capture, and the scope and level of their rows.
 5. `services/bff/src/capture/capture-records.ts` — every capture read, always `user eq me`.
 6. `connectors/outlook-calendar/mapping.ts` — `sharedIdentity` from `iCalUId`.
+
+## Pack version held at 2.14.0 while building (coordinator, 9 Dec)
+
+- Pack 2.15.0 creates generations GEN-021 and GEN-009-R11, which need review records a person writes under `governance/approvals/`. Until then the system refuses to start at 2.15.0.
+- **ASSUMPTION**: tasks T021 onwards are built and tested with the version label held at 2.14.0. **Observed** `git diff 2f8e11e4` is empty for `seeds/sys-001.json`, `seeds/sys-001-changes.json` and `directory/generation-log.json`, so the two reviewed seeds load byte for byte as approved. The capture data is already in the other seeds. No review check is changed or bypassed.
+- Put back for this: `config/pack.json`, F-006 `access-answer-key.schema.json`, the two F-009 contract schemas, `tests/helpers/pack-version.ts`, `tests/scenarios/f009/every-change-kind.yaml`.
+- **Still to do for T020** (it stays unticked): raise those six to 2.15.0, `npm run generate`, a person writes the two review records, run the whole suite. `capture-pack.test.ts` "every seed records the new pack version" fails until then.
+- **Observed** 9 Dec: `tests/system/start-command.test.ts` fails 2 tests with `EADDRINUSE 127.0.0.1:3000` (another process on this computer holds the port).

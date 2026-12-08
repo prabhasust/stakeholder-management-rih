@@ -469,7 +469,7 @@ const backend: SystemPart = {
     // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
     // F-016: with the mail and documents mocks, the access services also hold the gateways "View source" reads through.
     const sourceMocks = context.outlook?.mail && context.documentsMock
-      ? { outlook: { mail: context.outlook.mail }, documents: context.documentsMock }
+      ? { outlook: { mail: context.outlook.mail, calendar: context.outlook.calendar }, documents: context.documentsMock }
       : undefined;
     const access = createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
       process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);

@@ -1,12 +1,18 @@
 // The capture doors that write (contracts/capture-bff.openapi.yaml; FR-040). Each runs behind the capture check of
-// capture-door-call.ts, then checks its headers and body against the contract. The work behind each door is built by
-// its own task; until then the door answers 501.
+// capture-door-call.ts, then checks its headers and body against the contract. The work behind a door is in
+// services/bff/src/capture/; a door not built by its task yet answers 501.
 //
-// A task that builds a door taking an Idempotency-Key decides access first, then calls `once()`. Checks that a first
-// success changes (the item is still new, If-Match) go inside `once()`, so an allowed repeat gets the kept reply.
-import { NOT_BUILT, undeclaredPropertyOf, UUID, type CaptureDoor, type CaptureDoorCall } from "./capture-door-call";
+// A door taking an Idempotency-Key decides access first, then calls `once()`. Checks that a first success changes (the
+// item is still new, If-Match) go inside `once()`, so an allowed repeat gets the kept reply.
+import { saveEmail, saveMeeting, type SaveContext, type SaveOutcome, type SaveRefusal } from "../capture/save-to-inbox";
+import {
+  NOT_BUILT, undeclaredPropertyOf, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices,
+} from "./capture-door-call";
+import type { ProblemKind } from "./problem";
 import type { RegisterDoorOutcome } from "./register-door-call";
-import { keyOf, refused, versionOf } from "./register-write-doors";
+import { problemOfStoreFailure } from "./register-problems";
+import { keyOf, once, problemOfWrite, refused, versionOf } from "./register-write-doors";
+import type { RegisterReader } from "../register/register-reads";
 
 const REFERENCE = /^[A-Za-z0-9=+/_-]{1,512}$/;
 const MAX_NOTE_CHARACTERS = 4_000;
@@ -60,8 +66,52 @@ function matchingBodyProblem(body: unknown): RegisterDoorOutcome | undefined {
   return state === "on" || state === "off" ? undefined : refused("state");
 }
 
-export const saveToCaptureInboxDoor: CaptureDoor = async (_services, call) =>
-  headerProblem(call, false) ?? saveBodyProblem(call.body) ?? NOT_BUILT;
+/** Each reason a save is refused with, and the contract's problem and words for it. */
+const SAVE_REFUSALS: Record<SaveRefusal, { kind: ProblemKind; detail: string }> = {
+  source_not_found: { kind: "not_found", detail: "This email could not be found in your mailbox." },
+  meeting_not_saved: { kind: "not_found", detail: "This meeting could not be saved from your calendar. Private meetings are never saved." },
+  meeting_not_ended: { kind: "conflict", detail: "This meeting has not ended yet. Save it after it ends." },
+  meeting_cancelled: { kind: "conflict", detail: "This meeting was cancelled, so it was not saved." },
+  calendar_matching_off: { kind: "conflict", detail: "To save meetings, turn on calendar matching on your profile page." },
+  meeting_save_not_available: { kind: "conflict", detail: "Saving meetings is not switched on yet." },
+  source_unavailable: { kind: "unavailable", detail: "The original can't be opened right now. Try again later." },
+  source_throttled: { kind: "source_throttled", detail: "Your email was not saved yet. Try again in a minute." },
+};
+
+/** 201 for a new item, 200 for one that was already there, or the refusal under its reason code. */
+function replyOfSave(reader: RegisterReader, outcome: SaveOutcome): RegisterDoorOutcome {
+  if (outcome.kind === "failed") return problemOfWrite(reader, outcome.failure);
+  if (outcome.kind === "saved") {
+    return { kind: "ok", body: outcome.result, status: outcome.result.outcome === "created" ? 201 : undefined };
+  }
+  const { kind, detail } = SAVE_REFUSALS[outcome.reason];
+  const retryAfterSeconds = outcome.cause && problemOfStoreFailure(outcome.cause, "one").retryAfterSeconds;
+  return { kind: "problem", problem: { kind, field: outcome.reason, detail, retryAfterSeconds } };
+}
+
+/** The user's own mailbox and calendar for this request, and what else a save is made with. */
+function saveContextOf(services: CaptureDoorServices, call: CaptureDoorCall, reader: RegisterReader): SaveContext {
+  return {
+    reader,
+    securityEvents: services.securityEvents,
+    now: (services.now ?? (() => new Date()))(),
+    userAddress: call.claims.preferred_username,
+    mail: services.access.sources?.mailFor(call.claims, call.requestId),
+    calendar: services.access.calendarFor?.(call.claims, call.requestId),
+    matchingSwitchedOn: services.calendarMatchingSwitchedOn,
+  };
+}
+
+/** POST /capture/saves. The capture right was decided before this door, so a kept reply never skips it (P7). */
+export const saveToCaptureInboxDoor: CaptureDoor = async (services, call, reader) => {
+  const invalid = headerProblem(call, false) ?? saveBodyProblem(call.body);
+  if (invalid) return invalid;
+  const { sourceType, reference } = call.body as { sourceType: "email" | "calendar-event"; reference: string };
+  return once(services, call, call.headers.idempotencyKey!, async () => {
+    const save = sourceType === "email" ? saveEmail : saveMeeting;
+    return replyOfSave(reader, await save(saveContextOf(services, call, reader), reference));
+  });
+};
 
 export const addNotesToCaptureInboxDoor: CaptureDoor = async (_services, call) =>
   headerProblem(call, false) ?? notesBodyProblem(call.body) ?? NOT_BUILT;

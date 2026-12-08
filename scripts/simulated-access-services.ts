@@ -6,6 +6,7 @@
 // sandbox token source, the on-behalf-of exchange, is not built here (implementation-notes round 4 item 9).
 import { randomUUID } from "node:crypto";
 import { createDocumentStoreConnector, type DocumentLabelsPort } from "../connectors/document-store";
+import { createOutlookCalendarConnector } from "../connectors/outlook-calendar";
 import { createOutlookMailConnector } from "../connectors/outlook-mail";
 import { createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
@@ -22,6 +23,7 @@ import type { BackendAccessServices } from "../services/bff/src/api/me-access-ro
 import type { EnvironmentProfile } from "../services/bff/src/config/environment-profile";
 import { createDocumentsGateway } from "../services/bff/src/documents/documents-gateway";
 import type { SourceGateways } from "../services/bff/src/interactions/source-gateways";
+import { createCalendarGateway } from "../services/bff/src/outlook/calendar-gateway";
 import { createMailGateway } from "../services/bff/src/outlook/mail-gateway";
 import { createRecordsGateway } from "../services/bff/src/records/records-gateway";
 import { createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
@@ -60,7 +62,8 @@ export interface StartedOutlookMocks {
 
 /** The mocks "View source" reads through; both are needed or the source doors answer 503. */
 export interface StartedSourceMocks {
-  outlook: Pick<StartedOutlookMocks, "mail">;
+  /** F-018: with the calendar mock too, capture can read a meeting; without it, it reads none. */
+  outlook: Pick<StartedOutlookMocks, "mail"> & Partial<Pick<StartedOutlookMocks, "calendar">>;
   /** The one documents mock the start made, whose run holds a token per seeded hub user. */
   documents: StartedDocumentsMock;
 }
@@ -136,6 +139,22 @@ function createSimulatedSourceGateways(mocks: StartedSourceMocks, access: Pick<B
 }
 
 /**
+ * F-018: the signed-in user's own calendar on the calendar mock, with the user's own run token. A user with no token
+ * gets an empty one, which the connector refuses before any request. Capture sets up no subscription, so the
+ * notification address the connector requires is never used.
+ */
+function createSimulatedCalendar(mock: StartedOutlookMocks["calendar"]): NonNullable<BackendAccessServices["calendarFor"]> {
+  const calendar = createCalendarGateway(
+    createOutlookCalendarConnector({
+      environment: "developer", mode: "simulated", simulatedUrl: mock.baseUrl, processingLocation: "Australia",
+      caCertificatePem: mock.certificatePem, notificationAddress: "https://127.0.0.1/no-notifications",
+    }),
+    (claims) => (Object.hasOwn(mock.tokens, claims.oid) ? mock.tokens[claims.oid] : undefined),
+  );
+  return (claims, requestId) => calendar.forUser({ reference: claims.oid, token: "" }, requestId);
+}
+
+/**
  * Builds the backend's access services over the records mock. Returns undefined for any mode other than
  * `simulated`, so nothing that holds a mock token can reach a sandbox or client backend.
  */
@@ -174,5 +193,6 @@ export function createSimulatedAccessServices(
     // F-014: the hierarchy queries and change sets, as the signed-in user (CR-F014-01).
     registerStore: connector,
     ...(sourceMocks === undefined ? {} : { sources: createSimulatedSourceGateways(sourceMocks, { gateway }, records.run.tokens) }),
+    ...(sourceMocks?.outlook.calendar === undefined ? {} : { calendarFor: createSimulatedCalendar(sourceMocks.outlook.calendar) }),
   };
 }
