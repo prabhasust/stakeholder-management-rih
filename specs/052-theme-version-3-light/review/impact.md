@@ -33,3 +33,15 @@ Still 33 tasks. No task is added, removed or reordered.
 | `research.md` R-06, `data-model.md` §6 (G3 approved, not edited) | They describe a comfortable-density capture only. T003 and T029 also capture the list, record and form screens in compact, and each record names its `density` |
 | `analysis.md`, its pack copy, the G4 pack | Findings C1 and C2 are closed; hashes updated |
 | `reviews/tasks-review.md` | Pass 1 is answered; the file is left as written |
+
+## Impact of tasks feedback 2 (8 Dec 2026)
+
+Only T016 and T017 change. Still 33 tasks; trace ids and order are unchanged.
+
+| Where | What differs |
+|---|---|
+| `contracts/theme-v3-ui.md` §2 (G3 approved, not edited) | The risk grid row names `--line-box-number`. The tasks use `--line-box-risk-count`, as the note under that table allows |
+| `data-model.md` §3 (G3 approved, not edited) | It does not list `--line-box-risk-count` |
+| `analysis.md` | Re-checked: it still holds, with no edit |
+| G4 pack | New `tasks.md` hash and a line for this change |
+| `reviews/tasks-review.md` | Pass 2 is answered; the file is left as written |

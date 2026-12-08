@@ -1,44 +1,35 @@
 # Independent review: tasks gate
 
-Pass: 2
+Pass: 3
 
-Blocking findings: 1
+Blocking findings: 0
 
-Verdict (E05): Not ready. All pass 1 findings are fixed. One fix brought in a wrong line height for the risk grid; two lines in T016 and T017 correct it.
+Verdict (E05): Ready for human decision. The one blocking finding of pass 2 is fixed, and the fix breaks nothing I found.
 
-`check_gate.py --feature 052 --gate G3` passed (WVR-001 note). The hashes of `tasks.md`, `analysis.md`, `traceability.md` and CR-F052-01 match the G4 pack.
+`check_gate.py --feature 052 --gate G3` passed (WVR-001 note). The hashes of `tasks.md`, `analysis.md` (and its pack copy) and `traceability.md` match the G4 pack.
 
 ## Blocking
 
-- **N1. `tasks.md` T016 ("Risk grid") and T017 (`home.css`): the risk count is given the wrong line box, so each cell gets about 20 px shorter** (FR-004, FR-011).
-  - Both tasks, as revised for B1, set the count to `--line-box-number`. That is the KPI number's measure, expected 38.4 px (data model §3).
-  - `.risk-cell` (`home.css` lines 93 to 100) sets 40 px text and no line height, so it inherits 1.47 from `body` (`base.css` line 14). Its base line box is about 58.8 px (calculated, not measured).
-  - FR-004 says every line box keeps its base height. `theme-v3-ui.md` §2 names `--line-box-number` as the "usual measure", and says under the table that an element whose base height differs keeps its own.
-  - No check would catch it. T016 would assert the shorter value, and `before.json` has no risk grid, so T029 cannot compare it. It would first show when F-023 fills the grid.
-  - Fix: T017 adds a named measure in `layout.css` (for example `--line-box-risk-count`) holding the base value. T016 reads that value from the planted grid on unchanged styles and asserts it, in place of `--line-box-number`.
+- None.
 
 ## Worth fixing
 
 - None.
 
-## Earlier findings (pass 1)
+## Earlier findings
 
 | Finding | State |
 |---|---|
-| B1: new band ink and track colours not drawn | Fixed (T011, T016, T017). See N1 for the line box |
-| B2: FR-003 rows untested, colours not built | Fixed (T014, T016, T017) |
-| Sidebar focus-ring assertion | Fixed (T015, T025, CR-F052-01 D) |
-| V3 checks under the second brand | Fixed (T026) |
-| Apply-step refusal for the five new colours | Fixed (T010) |
-| Compact density in the layout comparison | Fixed (T003, T029). Research R-06 and data model §6 still say comfortable only; `review/impact.md` records this |
-| Cast check over `target.html` | Fixed (T030) |
-| Secondary button | Fixed (T016) |
-| Other breakpoints in the design document | Fixed (T028) |
+| Pass 2, N1: the risk count was given the KPI number's line box | Fixed (T016, T017) |
+| Pass 1, B1, B2 and the seven smaller points | Fixed (confirmed in pass 2; this revision does not touch their text, apart from the N1 lines) |
 
 ## For the approver
 
+- **Two G3-approved texts now differ from the tasks.** `contracts/theme-v3-ui.md` §2 (risk grid row) names `--line-box-number`, and `data-model.md` §3 does not list `--line-box-risk-count`. The note under the §2 table allows an element to keep its own base height. `review/impact.md` records both.
+- **Research R-06 and data model §6** still describe a comfortable-density capture only. T003 and T029 also capture compact (`review/impact.md`).
 - **Analysis I1 (More panel, 3 pictures instead of 6).** The G3-approved plan already states this. Record it at G4 so SC-004 does not read as failed.
 - **Analysis G1.** `test-strategy.md`, the two ADRs and the two CRs are not pinned by G3. Pin them at G4. CR-F052-01 D gained two test files after G3 (`design-accessibility.spec.ts`, `design-polish.spec.ts`). Both are look assertions.
+- **G4 pack §4** says no third review pass has been made. This file is that pass.
 - **Assumed defaults.**
 
 | Question | Default | State |
@@ -47,15 +38,15 @@ Verdict (E05): Not ready. All pass 1 findings are fixed. One fix brought in a wr
 
 ## Checked and found sound
 
-- Still 33 tasks in the same order, under the limit of 40 in the feedback.
-- The sidebar focus-ring test is changed before the override is removed, and T015 comes after the token change, so it can fail first.
-- The three compact-density screen ids exist in `design-screens.ts`, and `srih.density` is the app's own key.
-- The names `target.html` shows in the places T030 reads are in the synthetic seeds (spot check of Madhav Ishikawa and Adele Garrick).
-- The added `design-polish.spec.ts` line 83 does assert weight 700 today.
-- No revised task skips or deletes a test, writes a human-owned file or runs a speed test.
+- The uncommitted change to `tasks.md` is two lines, in T016 and T017. Task count, order and trace ids are unchanged.
+- The base values the reading depends on are right: at `0f299759`, `font.size.title.1` is 40px and `line.height.body` is 1.47 (`packages/design-tokens/tokens.ts` lines 88 and 92).
+- `.risk-cell` takes its size from `--font-size-title-1` (`home.css`), so setting that property on the planted grid restores the base size after T011 has changed the token.
+- No task before T016 changes the line height the risk cell inherits, so the reading is the base height.
+- The new assertion can fail first: on unchanged `home.css` with the new tokens, the line height is smaller than the base reading.
+- T017 puts the same reading into `--line-box-risk-count`, and the test holds it as a number, so a wrong measure in `layout.css` fails.
 
 ## Not run
 
-- Tests, build, lint, type check, the browser suites and the contrast report. No coverage report exists at this stage.
+- Tests, build, lint, type check, the browser suites, the contrast report and `check_traceability.py`. The 58.8 px figure is calculated, not measured. No coverage report exists at this stage.
 - The G4 gate check, as the review rules require.
 - Only this file was written.

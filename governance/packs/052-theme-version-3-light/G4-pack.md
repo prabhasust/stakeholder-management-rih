@@ -6,7 +6,7 @@ Ready for review
 
 | File | SHA-256 |
 |---|---|
-| `specs/052-theme-version-3-light/tasks.md` | `d45b8a0f1bf863d039acbca84d04825402ed6817eb63c178542cd141cd26c766` |
+| `specs/052-theme-version-3-light/tasks.md` | `85c7568a2002a219cc7d553008a750aed743c3d6471a9f4a249f9960f950e086` |
 | `specs/052-theme-version-3-light/traceability.md` | `84f386f065bf2ced2765d40dc495ceaab07d5c4b9796cc514da053eb9141797e` |
 | `specs/052-theme-version-3-light/analysis.md` (copy: `governance/packs/052-theme-version-3-light/analysis-report.md`) | `d7d79480f05a314079327ece7446a48ad63e0103f7350530df269e1fc8d84dc8` |
 
@@ -48,7 +48,7 @@ Two Medium findings need a decision at G4:
 
 The open Low findings (A1, F1 to F4, U1) can be handled during the build and recorded in `implementation-notes.md`.
 
-Independent review pass 1 (`reviews/tasks-review.md`) found 2 blocking and 7 smaller points. All are answered under tasks feedback 1 (§6). No second review pass has been made yet.
+Independent review pass 1 (`reviews/tasks-review.md`) found 2 blocking and 7 smaller points. All are answered under tasks feedback 1 (§6). Pass 2 confirmed those fixes and found 1 new blocking point (N1), answered under tasks feedback 2 (§6). No third review pass has been made yet.
 
 ## 5. Choices the task list adds to the plan, and open items
 
@@ -75,11 +75,17 @@ No G4 approval exists yet. Changes under tasks feedback 1 (8 Dec 2026), still 33
 - **Found at the author's self-check**: `design-polish.spec.ts` expects the current item at weight 700, and no task or CR row named it (T016, CR-F052-01 D). `design-shell-theme.spec.ts` expects a serif title, now named in T014.
 - **Differs from G3-approved text**: research R-06 and data model §6 describe a comfortable-only capture (`review/impact.md`).
 
+Change under tasks feedback 2 (8 Dec 2026), T016 and T017 only:
+
+- **N1**: the risk count keeps its own base line box, in a new measure `--line-box-risk-count`. T016 reads it from the planted grid, with the cell's base text size restored because T011 has already changed it, and asserts it.
+- **Differs from G3-approved text**: the risk grid row of `theme-v3-ui.md` §2 names `--line-box-number`, and data model §3 does not list the new measure (`review/impact.md`).
+
 ## 7. Agent self-check
 
 - G3 checked before and after writing: **GATE CHECK PASSED** (Observed). The before-tasks hook's check is that same command.
 - The tasks list of `prompts/author-self-check.md` was applied.
 - After tasks feedback 1: `check_traceability.py --feature 052 --stage tasks` **PASSED**, 33 tasks (Observed). The gate check was not re-run, as `prompts/apply-feedback.md` says.
+- After tasks feedback 2: `check_traceability.py --feature 052 --stage tasks` **PASSED** (Observed); `analysis.md` still holds.
 - `setup-tasks.sh` was not run (no permission); paths and templates were read by hand.
 - No human-owned file edited. No application code changed. No tests, build or lint run: this stage writes documents only.
 - No stop event. No injection suspect.
