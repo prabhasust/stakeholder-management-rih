@@ -1,12 +1,14 @@
 # Clarifications pending — F-018 Capture
 
-Raised at specify, 2026-12-08, with no person available. Each recommended default is the most restrictive option, the cheapest to reverse and the closest to the approved baseline (`prompts/clarify-headless.md` step 3). Q1, Q4 and Q5 are applied in `spec.md` and marked "(assumed - pending review)". **None of them is a person's decision**: the product owner confirms or changes each one at the spec gate (G2).
+Raised at specify, 2026-12-08. **All five were decided at spec gate feedback 1** (`review/spec-feedback-1.md`), each marked "(decided - coordinator under DLG-001, 8 Dec 2026)". These are the coordinator agent's decisions as product owner delegate, not the product owner's own; the product owner reviews them before any push and before G7. No question is pending and no `[NEEDS CLARIFICATION]` marker remains. The options below are kept as the record.
 
-Q2 and Q3 are left open, each with one `[NEEDS CLARIFICATION]` marker in `spec.md` (FR-009 and FR-023):
-- Q2 is a conflict between approved sources (A4 rule 4).
-- Q3 can only be settled by changing human-owned files.
-
-Each has an interim behaviour, applied and marked "(assumed - pending review)", so the plan can go ahead.
+| Question | Decision (decided - coordinator under DLG-001, 8 Dec 2026) | Still open for a person |
+|---|---|---|
+| Q1 | A: one chosen email or meeting, saved through the Outlook add-in; the mailbox is never watched | - |
+| Q2 | A, for this build: reads only on a request from the user's signed-in app; the 30 minutes holds only for signed-in users | Option B, a stored grant (OI-05) |
+| Q3 | C, for this build: attachments take the user's chosen sensitivity; IT-06 with a seeded restricted letter is not met | Option B, baseline change request (OI-06) |
+| Q4 | A: no AI in F-018 | - |
+| Q5 | A: references only; the attachment is lost if the email is deleted first | - |
 
 ## Q1 — Which Outlook capture option does FS-CAP-01 use? (FS open item O1; F-017 OI-04)
 
@@ -18,10 +20,10 @@ Each has an interim behaviour, applied and marked "(assumed - pending review)", 
 | B | A "Save to Hub" category, picked up by the mail connector (option (b)) | A change request to CON-02 adds a category read and mail change notifications (F-017 Q1, IT-114 for CON-02). The privacy assessment widens (a standing mailbox watch) |
 | C | Both | The cost of A and B together |
 
-**Recommended default: A** (assumed - pending review). Least access, matches the connector as built, and no standing mailbox read.
+**Decision: A** (decided - coordinator under DLG-001, 8 Dec 2026). Least access and no standing mailbox read. Meetings are saved the same way (FR-038).
 **If you pick B or C**: a change request to F-017 (CON-02 operations and mock), FR-001 rewritten, a new D12 privacy review, and more pack cases for category pick-up.
 
-## Q2 — May calendar matching read a user's calendar while that user is not signed in? (F-017 OI-08) — OPEN
+## Q2 — May calendar matching read a user's calendar while that user is not signed in? (F-017 OI-08)
 
 **Why it matters**: FS-CAP-03 and NFR-PERF-07 want a matched meeting in the inbox within 30 minutes of its end, and D18 puts matching in the background service. When the user is not signed in, there is no user token to read with. The approved sources conflict:
 
@@ -34,11 +36,11 @@ Each has an interim behaviour, applied and marked "(assumed - pending review)", 
 | B | A standing delegated grant per opted-in user (a stored refresh token), used by the background service | Meets 30 minutes for everyone. Needs MS-06 consent records, secure token storage, a threat-model update and the security lead's approval. Revocation must be proved at opt-out |
 | C | A service identity with application `Calendars.Read`, filtered to opted-in users | Contradicts NFR-SEC-A07 and the register (banned). Not acceptable without a baseline change |
 
-**Recommended interim: A** (assumed - pending review), applied in FR-009. It is the most restrictive and needs no change to any control.
-**Left open** because two approved sources conflict (A4 rule 4) and the security lead owns the answer.
-**If B is chosen**: FR-009 changes, an ADR and a G3 change request for token storage, the permission register gains consent records (human-owned), and new threat and privacy rows are added.
+**Decision: A, for this build** (decided - coordinator under DLG-001, 8 Dec 2026), applied in FR-009. The stricter source applies. Change notifications are not used.
+**Open item OI-05** (does not block G2): the security lead owns the source conflict and option B.
+**If B is chosen later**: FR-009 changes, an ADR and a G3 change request for token storage, the permission register gains consent records (human-owned), and new threat and privacy rows are added.
 
-## Q3 — How is IT-06 met while every mail item stays at or below `sensitive`? (F-017 OI-09) — OPEN
+## Q3 — How is IT-06 met while every mail item stays at or below `sensitive`? (F-017 OI-09)
 
 **Why it matters**: IT-06 @ SIM v1.5 expects "Email save with restricted letter … Document lands in the restricted folder with label". SIM v1.5 §5.5 "Correspondence" seeds "PDF letters attached to emails from Gov-Sim, with a restricted marking on some". F-017 Decision Q3 (confirmed by its feedback 3) keeps SYS-002 / `Mail.Read` at or below `sensitive`, so the pack cannot seed a restricted letter in the mail. F-017 OI-09 is due before this spec gate.
 
@@ -48,9 +50,8 @@ Each has an interim behaviour, applied and marked "(assumed - pending review)", 
 | B | Baseline change request: retire or reword IT-06 and the restricted part of the Correspondence row (for example, "the user marks the interaction restricted; the letter lands in the restricted folder") | Baseline change request (human-owned). FR-023's interim becomes the requirement |
 | C | Leave as is: IT-06 is recorded as not met for this build | A known gap in the end-to-end suite (F-036) |
 
-**Interim applied** (assumed - pending review) in FR-023 and User Story 5 scenario 2: attachments take the sensitivity the user gives the interaction. The restricted folder and label are proved with a user-chosen restricted level. IT-06 with a seeded restricted letter is not met.
-**Recommended choice for the owners: B**: no new class travels through mail, and the hub behaviour IT-06 aims at (the restricted folder with label) is still proved.
-**Left open** because both A and B change human-owned files.
+**Decision: C, for this build** (decided - coordinator under DLG-001, 8 Dec 2026), applied in FR-023 and User Story 5 scenario 2: attachments take the sensitivity the user gives the interaction. The restricted folder and label are proved with a user-chosen restricted level. IT-06 with a seeded restricted letter is not met. This settles F-017 OI-09 at this gate.
+**Open item OI-06**: option B, a baseline change request, is drafted later for the owners.
 
 ## Q4 — Does F-018 itself propose AI values, or structure pasted notes with AI? (FS-CAP-06, FS-CAP-07)
 
@@ -62,7 +63,7 @@ Each has an interim behaviour, applied and marked "(assumed - pending review)", 
 | B | F-018 calls the assistant (F-019) for summary and topics; F-020 adds the rest | Duplicates F-020's scope. Needs the AI Suggestion log (FS-AIC-03) here, and NFR-AI approvals |
 | C | F-018 builds all of FS-AIC | F-020 becomes empty, and its high-risk review moves here |
 
-**Recommended default: A** (assumed - pending review). Closest to the roadmap's dependency order, and the cheapest to reverse.
+**Decision: A** (decided - coordinator under DLG-001, 8 Dec 2026). Closest to the roadmap's dependency order, and the cheapest to reverse.
 **If you pick B or C**: FR-004, FR-011, FR-014 and FR-025 gain AI behaviour, the AI flag triggers NFR-AI-11 and NFR-AI-12, and F-020's brief shrinks (a roadmap change).
 
 ## Q5 — What happens to an attachment when the document store cannot take it at confirm? (IT-122)
@@ -75,7 +76,7 @@ Each has an interim behaviour, applied and marked "(assumed - pending review)", 
 | B | Hold the attachment content in the background service's hold-aside store until it is stored | Meets IT-122 even if the email is deleted. Needs DEC-F012-02 closed and a retention limit first |
 | C | Refuse the confirm until the document store is back | Nothing is half-saved, but it contradicts IT-122 ("The record is saved") |
 
-**Recommended default: A** (assumed - pending review). It meets IT-122's outcome without holding content, and keeps P20.
+**Decision: A** (decided - coordinator under DLG-001, 8 Dec 2026). It meets IT-122's outcome without holding content, and keeps P20. Exception to "none lost": a deleted email loses the attachment. Time signed out uses up no retry, and storing uses the interaction's scope and sensitivity at that time.
 **If you pick B**: FR-024 changes, it depends on DEC-F012-02, and a retention limit is needed. **If you pick C**: FR-024 changes and IT-122 is recorded as not met.
 
-assumed=3 open=2
+assumed=0 open=0

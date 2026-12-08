@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,12 +31,8 @@
 
 ## Notes
 
-- Validation run 2026-12-08. 15 of 16 items pass.
-- **Open item**: 2 `[NEEDS CLARIFICATION]` markers remain, in FR-009 (Q2) and FR-023 (Q3). Both are allowed under `prompts/clarify-headless.md` step 3:
-  - Q2 is a conflict between approved sources (D12, D19 and NFR-SEC-A11 against NFR-SEC-A07, the permission register and SIM §3.2).
-  - Q3 needs a change to human-owned files (the catalogue and register, or the baseline).
-  
-  Each has an interim behaviour marked "(assumed - pending review)", so planning is not blocked by them. A person settles both at G2.
-- Q1, Q4 and Q5 defaults are applied and marked "(assumed - pending review)". They are not a person's decisions.
+- Validation run 2026-12-08, after spec gate feedback 1. 16 of 16 items pass.
+- Q1 to Q5 and findings B1 to B10 are marked "(decided - coordinator under DLG-001, 8 Dec 2026)". They are the delegate's decisions, not the product owner's own.
+- Parts of the baseline recorded as not met: IT-06 (seeded restricted letter), "Add me" (FS workflow 8.2 step 5, IT-09), the 30 minutes for signed-out users, and "none lost" for a deleted email.
 - Catalogue names (`SYS-…`, `CON-…`) and the permission register's scope names are cited as identifiers of approved systems, not as design choices.
-- Every FR has at least one acceptance scenario or success criterion (checked FR-001 to FR-037 by hand).
+- Every FR has at least one acceptance scenario or success criterion (checked FR-001 to FR-044 by hand).
