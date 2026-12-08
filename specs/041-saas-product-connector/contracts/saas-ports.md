@@ -36,7 +36,7 @@
 | | `filter(record: OutboundRecord)` | `{ keptFields, effectiveClasses }`, or `no_field_passes` (steps 4 to 8) |
 | `SaasSender` (implemented by CON-23) | `sendRecord`, `readChangedRecords` | as `SaasProductPort` |
 
-`OutboundGate` is not an operation of `SaasProductPort`, whose list stays at four.
+`OutboundGate` is not an operation of `SaasProductPort`, whose list stays at four. `sendRecord` and `filter` take a `SendableRecord`, an `OutboundRecord` whose title and date may be absent, so a delivery passes the held fields only (added at implement).
 
 Domain functions (no HTTP, no connector import: they take these interfaces as arguments, like F-012's jobs):
 

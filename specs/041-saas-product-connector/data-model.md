@@ -250,7 +250,7 @@ Every item keeps `scope`, `sensitivity`, `responsiblePersonId`, `permittedViewer
 
 ## 9. Answer key — `data/synthetic/answer-key/answer-key.json` (CR-F041-01)
 
-Each SYS-017 item gains `seededInto: ["SYS-017"]` and `connectorTests: { "<testId>": expected }` with the test ids of `test-strategy.md`:
+Each SYS-017 item gains `seededInto: ["SYS-017"]` and `saasTests: { "<testId>": expected }` with the test ids of `test-strategy.md` (`saasTests`, not `connectorTests`: commitment entries already hold a `connectorTests` list for the records seed):
 
 | Item kind | Expected results recorded |
 |---|---|

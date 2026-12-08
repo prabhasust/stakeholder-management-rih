@@ -33,12 +33,22 @@ export interface SimulatedBackgroundOptions {
    * accepted here. Without it the service makes its own.
    */
   verifier?: MockTokenCallerVerifier;
+  /** F-041: CON-23 and its stores, shared with the backend. Without them the SaaS jobs are not registered. */
+  saas?: SimulatedSaasServices;
 }
 
 export interface SimulatedBackground {
   service: BackgroundService;
   /** A mock bearer for one caller kind, accepted only by this process (for tests and for trying the interface by hand). */
   issueBearer: MockTokenCallerVerifier["issueToken"];
+}
+
+/** F-041's jobs, every minute in simulation (contracts/saas-ports.md). */
+function saasJobs(saas: SimulatedSaasServices | undefined): Job[] {
+  if (!saas) return [];
+  const schedule = { anchor: new Date().toISOString(), everyMinutes: 1 };
+  const deps = { gate: saas.connector.gate, sender: saas.connector, sources: saas.sources, requests: saas.requests };
+  return [createSaasSendJob(deps, schedule)];
 }
 
 /** Starts the background service in simulated mode and prints nothing. */
@@ -63,6 +73,7 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
       CON09_BASE_URL: options.flowsUrl ?? env.CON09_BASE_URL,
     },
     port: options.port,
+    jobs: saasJobs(options.saas),
     con09: { limits, credentialSource: createLocalStoreCredentialSource(CON09_KEY_NAME, (name) => keyStore[name]) },
   });
   return { service, issueBearer: (callerKind, userId, groups) => verifier.issueToken(callerKind, userId, groups) };

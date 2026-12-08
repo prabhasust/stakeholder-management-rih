@@ -41,9 +41,12 @@ export type FilterOutcome =
   | { status: "filtered"; keptFields: FilteredFields; effectiveClasses: Record<string, DataClass> }
   | { status: "refused"; refusalDetail: "no_field_passes" };
 
+/** A record on its way out. A delivery gives only the held fields, so the title or date may be absent. */
+export type SendableRecord = Omit<OutboundRecord, "title" | "date"> & Partial<Pick<OutboundRecord, "title" | "date">>;
+
 export interface OutboundGate {
   checkTarget(): TargetCheck;
-  filter(record: OutboundRecord): Promise<FilterOutcome>;
+  filter(record: SendableRecord): Promise<FilterOutcome>;
 }
 
 /** SYS-017 acts as the hub's service: there is no user token to pass (FR-002). */
@@ -59,6 +62,6 @@ export interface SaasSendReceipt {
 }
 
 export interface SaasSender {
-  sendRecord(context: SaasCallContext, input: { sendRequestId: string; record: OutboundRecord }): Promise<ConnectorResult<SaasSendReceipt>>;
+  sendRecord(context: SaasCallContext, input: { sendRequestId: string; record: SendableRecord }): Promise<ConnectorResult<SaasSendReceipt>>;
   readChangedRecords(context: SaasCallContext, input: { changedSince: string }): Promise<ConnectorResult<SaasRecord[]>>;
 }

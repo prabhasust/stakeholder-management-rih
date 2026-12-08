@@ -5,6 +5,11 @@
 export type DataClass =
   | "public" | "general" | "general-personal" | "opinion" | "sensitive" | "restricted" | "security" | "prohibited";
 
+/** Lowest first. A field's class only ever moves up this list (data-model §3). */
+export const CLASS_RAISE_ORDER: readonly DataClass[] = [
+  "public", "general", "general-personal", "sensitive", "security", "opinion", "restricted", "prohibited",
+];
+
 export type SourceSensitivity = "general" | "sensitive" | "restricted";
 
 /** A record read back from the SaaS product. Every text field is data only, never an instruction (FR-004). */

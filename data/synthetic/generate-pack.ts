@@ -39,6 +39,7 @@ import {
 import { createHubRecordItems } from "./hub-records";
 import { createFrameworkItems } from "./framework-items";
 import { createSaasEventItems, isSaasEventItem } from "./saas-items";
+import { addSaasAnswerKey } from "./saas-answer-key";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
 import { buildDesignSystem } from "./design-system-items";
@@ -473,7 +474,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   return {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
-    answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    // F-041 adds each SaaS item's expected results to its entry.
+    answerKey: [...addSaasAnswerKey(addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), seeds), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     assistantAnswerKey: buildAssistantAnswerKey({
       packVersion: pack.packVersion, questionSet, users: access.loadedForm,
       assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,

@@ -26,6 +26,8 @@ import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } fro
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
+import type { SecretStore } from "../../connectors/shared/secret-store";
+import type { SaasProductMock } from "../../mocks/saas-product/server";
 
 /** The fixture profile whose hub groups are F-004's small test seed's (`writeMiniIdentitySeed`). */
 const TEST_SEED_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
@@ -69,6 +71,8 @@ export interface StartedSystem {
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
   assistant: AssistantMockControls;
+  /** F-041: the SaaS mock, its run and the stand-in vault that holds its made-up credentials. */
+  saas: SaasControls;
   /** F-019: the documents mock's run, and a delete as one of its users (T-SCK-06). */
   documents: DocumentsMockControls;
   /** The local certificate every HTTPS part uses. */
@@ -157,6 +161,14 @@ export interface DocumentsMockControls {
   runId: string;
   /** Sends `DELETE /v1.0/drives/{driveId}/items/{itemId}` with the user's run token; returns the status. */
   deleteItem(hubUserId: string, driveId: string, itemId: string): Promise<number>;
+}
+
+/** What a test may do with the SaaS mock's run (F-041). */
+export interface SaasControls {
+  url: string;
+  runId: string;
+  mock: SaasProductMock;
+  secrets: SecretStore;
 }
 
 /** The thrown error of a start that did not succeed: the reason, and the part when one failed. */
@@ -287,6 +299,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
+    saas: { ...(context.saasMock as NonNullable<typeof context.saasMock>), secrets: context.secrets as SecretStore },
     certificate: context.tls.cert,
     async hubSecurityEvents() {
       // Pending entries due by the end of time: every event not yet delivered (local delivery runs only on a tick).
