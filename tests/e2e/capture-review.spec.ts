@@ -76,9 +76,12 @@ test("TS-07 an unknown address offers Add person only to a role that may add peo
   await openSaved(page, UNKNOWN_SENDER);
   const people = page.getByRole("region", { name: "Review record" });
   await expect(people).toContainText("Not a known stakeholder");
-  // The list item of the unknown sender: the local start has no staff list, so the user's own address is unknown too.
   const sender = people.getByRole("listitem").filter({ hasText: "gov-006@gov-sim.example" });
   await expect(sender.getByRole("button", { name: "Add person" })).toBeVisible();
+  // The local start has no staff list, but the user's own address is never offered to be added as a person.
+  const own = people.getByRole("listitem").filter({ hasText: "@evo-sim.example" });
+  await expect(own).toHaveCount(1);
+  await expect(own.getByRole("button", { name: "Add person" })).toHaveCount(0);
   await expect(page.getByText("No known stakeholder", { exact: true }).first()).toBeVisible();
 
   await page.route("**/api/v1/me/access", (route) => route.fulfill({ json: { roles: [], actions: { business: ["view"] } } }));

@@ -143,3 +143,17 @@ describe("FR-044 an address that more than one person holds", () => {
     expect(matchOf({ ...source, declined: true }, [holder("one")])).toEqual({ match: "not_known" });
   });
 });
+
+// A local start has no staff list, so the register holds no record of the user until the internal-people sync has run.
+describe("FR-004 the user's own address when the register holds no record of them", () => {
+  it("fr_004 is a colleague, never an unknown stakeholder to be added", async () => {
+    system.records.reset();
+    const { userId, reference } = firstOf("CAP-C02");
+    const review = await (await captureUserOn(system, userId)).saveAndOpen(reference);
+    const people = review.body.people as Array<{ part: string; match: string; personId?: string }>;
+    const own = people.find((person) => person.part === "recipient")!;
+    expect(own.match, review.text).toBe("internal_colleague");
+    expect(own.personId).toBeUndefined();
+    expect(people.find((person) => person.part === "sender")!.match).toBe("not_known");
+  });
+});

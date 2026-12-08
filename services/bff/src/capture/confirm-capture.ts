@@ -4,11 +4,11 @@
 // this interaction is refused even for a repeat (P7). `confirmCapture` runs once for each Idempotency-Key: it checks
 // everything the body names, then writes the interaction, the emptied item, the rate record and the waiting files as one
 // change set, all or nothing.
-import type { StoredRecord } from "../../../../connectors/record-store/port";
+import type { ChangeSetResult, StoredRecord } from "../../../../connectors/record-store/port";
 import { decideAction, refusal } from "../../../../packages/access-model";
 import { withChangeLogged, withQuestionLogged } from "../access/access-logging-steps";
 import { factsOf, storeTableOf } from "../access/record-facts";
-import { ITEM_CLOSED, NOTE_MASKED } from "../api/capture-refusals";
+import { ALREADY_RECORDED, ITEM_CLOSED, NOTE_MASKED } from "../api/capture-refusals";
 import { confirmRuleProblem, linkedRowsOf, peopleProblem, topicsProblem, typeProblem } from "../api/interaction-references";
 import { idFromKey, noteSent, wasSent, type Send } from "../api/interaction-retries";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "../api/register-door-call";
@@ -18,7 +18,9 @@ import { CONFIRM_RULE_SENTENCES } from "../interactions/confirm-rules";
 import { proposedAccessOf, type InteractionInput } from "../interactions/interaction-write-input";
 import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
+import { recordedInteractions } from "./already-recorded";
 import { captureAccessOf, type CaptureAccess } from "./capture-access";
+import { withIdentityLock } from "./capture-locks";
 import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
 import { ownRateRecords, ownWaitingAttachments } from "./capture-records";
 import { confirmRequestOf, type ConfirmRequest } from "./confirm-request";
@@ -156,30 +158,56 @@ async function confirmedEarlier(reader: RegisterReader, interactionId: string): 
   return confirmed(reader, interactionId, files);
 }
 
-/** Writes the confirm change set, then the waiting rows that did not fit in it. */
-async function write(context: ConfirmContext, item: StoredRecord, sets: ConfirmChangeSets, interactionId: string) {
+/** The check at confirm: nothing is created when a colleague's interaction is found, or when it cannot be looked for. */
+async function recordedProblem(reader: RegisterReader, item: StoredRecord): Promise<RegisterDoorOutcome | undefined> {
+  if (!item.sharedIdentity) return undefined;
+  const found = await recordedInteractions(reader, String(item.sharedIdentity));
+  if (!found.ok) return problemOfWrite(reader, found.failure);
+  return found.value.length > 0 ? ALREADY_RECORDED : undefined;
+}
+
+/** What a written confirm change set leaves to do. */
+interface Saved {
+  sets: ConfirmChangeSets;
+  written: ChangeSetResult;
+  keptFiles: ConfirmedSource["keptFiles"];
+}
+
+/** Checks everything, then writes the confirm change set: all of it or none. */
+async function saveInteraction(
+  context: ConfirmContext, decided: DecidedConfirm, { send, services }: ConfirmSend,
+): Promise<Saved | Refused> {
   const { reader } = context;
+  const { item, request } = decided;
+  const refusedAsRecorded = await recordedProblem(reader, item);
+  if (refusedAsRecorded) return { refusal: refusedAsRecorded };
+  const source = await confirmedSourceOf(context.mail, item, request.attachments);
+  if ("refusal" in source) return source;
+  const refusedReference = await namedRecordsProblem(reader, request.input);
+  if (refusedReference) return { refusal: refusedReference };
+  const sets = await changeSetsFor(context, decided, source, send);
+  if ("refusal" in sets) return sets;
+
+  noteSent(services, send);
   const written = await withCaptureChangeRecorded(context, {
     step: "confirmed", action: "edit", itemId: item.id, scope: String(item.scope),
     sensitivity: item.sensitivity as CaptureAccess["sensitivity"],
     // The new interaction has its own entry in the access log, beside the item's.
     call: () => withChangeLogged(reader.request, {
       operation: OPERATION, action: "create", storeTable: storeTableOf("interaction"), id: undefined,
-      newIdOf: () => interactionId, call: () => reader.applyChangeSet(sets.confirm),
+      newIdOf: () => idFromKey(send, "interaction"), call: () => reader.applyChangeSet(sets.confirm),
     }),
   });
-  if (written.status === "success" && sets.remainderId) {
-    const remainder = written.value.written.find((row) => row.id === sets.remainderId)!;
-    await writeFollowUps(reader, remainder, sets.followUps);
-  }
-  return written;
+  if (written.status === "failure") return { refusal: problemOfWrite(reader, written) };
+  return { sets, written: written.value, keptFiles: source.keptFiles };
 }
 
 export async function confirmCapture(
-  context: ConfirmContext, decided: DecidedConfirm, { version, send, services }: ConfirmSend,
+  context: ConfirmContext, decided: DecidedConfirm, confirmSend: ConfirmSend,
 ): Promise<RegisterDoorOutcome> {
   const { reader } = context;
-  const { item, request } = decided;
+  const { item } = decided;
+  const { version, send, services } = confirmSend;
   if (item.status !== "new") {
     const isOwnRepeat = item.status === "confirmed" && wasSent(services, send);
     return isOwnRepeat ? confirmedEarlier(reader, String(item.interaction)) : ITEM_CLOSED;
@@ -189,16 +217,16 @@ export async function confirmCapture(
   const interactionId = idFromKey(send, "interaction");
   const closedHere = await confirmClosedHere(reader, interactionId);
   if (closedHere) return closedHere;
-  const source = await confirmedSourceOf(context.mail, item, request.attachments);
-  if ("refusal" in source) return source.refusal;
-  const refusedReference = await namedRecordsProblem(reader, request.input);
-  if (refusedReference) return refusedReference;
-  const sets = await changeSetsFor(context, decided, source, send);
-  if ("refusal" in sets) return sets.refusal;
+  // One at a time for one email or meeting, so two colleagues confirming at once give one interaction (FR-020).
+  const lockedOn = String(item.sharedIdentity || item.id);
+  const saved = await withIdentityLock(lockedOn, () => saveInteraction(context, decided, confirmSend));
+  if ("refusal" in saved) return saved.refusal;
 
-  noteSent(services, send);
-  const written = await write(context, item, sets, interactionId);
-  if (written.status === "failure") return problemOfWrite(reader, written);
-  const files = source.keptFiles.map((file) => ({ name: file.name.slice(0, MOST_NAME), state: "waiting" }));
+  const { sets, written, keptFiles } = saved;
+  if (sets.remainderId) {
+    const remainder = written.written.find((row) => row.id === sets.remainderId)!;
+    await writeFollowUps(reader, remainder, sets.followUps);
+  }
+  const files = keptFiles.map((file) => ({ name: file.name.slice(0, MOST_NAME), state: "waiting" }));
   return confirmed(reader, interactionId, files);
 }

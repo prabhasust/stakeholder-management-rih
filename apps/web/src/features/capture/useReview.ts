@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RecordsProblem } from "../../shared/records/records-client";
 import type { CaptureClient, CaptureReviewView, CaptureSourceView } from "./capture-client";
+import { announceInboxChanged } from "./capture-events";
 
 export type ReviewLoad =
   | { status: "loading" }
@@ -12,6 +13,13 @@ export type ReviewLoad =
   /** `source` is undefined while the original is still being opened. */
   | { status: "ready"; review: CaptureReviewView; source?: CaptureSourceView };
 
+/** Opening can close the item as "Already recorded" (FR-020); the list and the count are then read again. */
+async function openForReview(client: CaptureClient, itemId: string): Promise<CaptureReviewView> {
+  const review = await client.openItem(itemId);
+  if (review.status === "confirmed") announceInboxChanged();
+  return review;
+}
+
 export function useReview(client: CaptureClient, itemId: string) {
   const [load, setLoad] = useState<ReviewLoad>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -19,7 +27,7 @@ export function useReview(client: CaptureClient, itemId: string) {
   /** Reads the item again for its newest version and marks. What the user typed is held elsewhere and stays. */
   const readAgain = useCallback(async () => {
     try {
-      const review = await client.openItem(itemId);
+      const review = await openForReview(client, itemId);
       setLoad((held) => (held.status === "ready" ? { ...held, review } : held));
     } catch (error) {
       if (error instanceof RecordsProblem && error.kind === "not_found") setLoad({ status: "closed" });
@@ -33,7 +41,7 @@ export function useReview(client: CaptureClient, itemId: string) {
       setLoad({ status: "loading" });
       let review: CaptureReviewView;
       try {
-        review = await client.openItem(itemId);
+        review = await openForReview(client, itemId);
       } catch (error) {
         const gone = error instanceof RecordsProblem && error.kind === "not_found";
         if (current) setLoad({ status: gone ? "closed" : "failed" });
@@ -41,6 +49,8 @@ export function useReview(client: CaptureClient, itemId: string) {
       }
       if (!current) return;
       setLoad({ status: "ready", review });
+      // A closed item shows no original.
+      if (review.status === "confirmed") return;
       const source = await client.getSource(itemId).catch((): CaptureSourceView => ({ outcome: "unavailable" }));
       if (!current) return;
       setLoad({ status: "ready", review, source });

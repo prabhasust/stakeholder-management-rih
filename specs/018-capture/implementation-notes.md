@@ -34,6 +34,9 @@
 
 - T035, 9 Dec: `npm run test:e2e -- capture-session-tick.spec.ts capture-profile.spec.ts` — first run (**Observed**) 3 failed (no capture request at sign-in; no "Your profile"), 1 skipped (needs the switch), 2 passed (the two "nothing for an Executive" cases; planted fault under T037).
 - T036 and T037, 9 Dec: the same command — 5 passed, 1 skipped; `npm run test:e2e:capture-matching` — 5 passed, 1 skipped (the shipped-default case) (**Observed**). Planted fault (every user given capture's sign-in): both Executive cases failed; removed. `type-check` and `lint` passed. The web `generate:api-types` also rewrites four other features' type files (their contracts have moved on); those four were put back unchanged.
+- T047, 9 Dec: `npm run test:e2e -- capture-inbox.spec.ts capture-review.spec.ts capture-review-edit.spec.ts` — first run (**Observed**) 19 failed, 1 passed (the Executive absence case, same planted fault as T037).
+- T048 and T049, 9 Dec (**Observed**): the capture specs and the smoke set with the shell, Home, register-form and interaction-form specs — 119 passed, 3 skipped; `npm run test:e2e:capture-matching` — 25 passed, 1 skipped; `design-accessibility` and `design-theme-checks` for the two capture screens — 20 passed; `npm test -- apps/web tests/unit tests/performance/bundle-size.test.ts` — 4,806 passed, 1 failed (`capture-pack` pack version, held); `lint`, `type-check`, `build` passed. `npm run test:e2e` as a whole was not run.
+- The IT-10 scenario file is written and not yet played (T078).
 
 ### Still failing after US1, by the task that turns it green
 
@@ -380,3 +383,36 @@ Worth a second look: the F-017 seed-schema change for the large file, and the op
 - Put back for this: `config/pack.json`, F-006 `access-answer-key.schema.json`, the two F-009 contract schemas, `tests/helpers/pack-version.ts`, `tests/scenarios/f009/every-change-kind.yaml`.
 - **Still to do for T020** (it stays unticked): raise those six to 2.15.0, `npm run generate`, a person writes the two review records, run the whole suite. `capture-pack.test.ts` "every seed records the new pack version" fails until then.
 - **Observed** 9 Dec: `tests/system/start-command.test.ts` fails 2 tests with `EADDRINUSE 127.0.0.1:3000` (another process on this computer holds the port).
+
+## The web screens (T035 to T037, T047 to T049)
+
+### How to read this change
+
+All in `apps/web/src/features/capture/` unless named.
+
+1. `capture-registrations.tsx` — what capture adds to the shell, all loaded on demand; `CaptureSession.tsx` — the session tick, header count and timeline place.
+2. `CaptureInboxPage.tsx`, `CaptureItemList.tsx`, `useInbox.ts` — the inbox.
+3. `CaptureReview.tsx` (headline and which state), then `ReviewEditor.tsx` (confirm and discard), `ReviewForm.tsx`, `PeopleSection.tsx`, `AttachmentChoices.tsx`, `SourceCard.tsx`, `ReviewActionBar.tsx`.
+4. `review-values.tsx` — what the boxes start with and what confirm sends; `useReview.ts` — reading the item and its original.
+5. `capture-messages.ts` — every sentence; `capture-client.ts` — every call.
+
+### Decisions taken by default
+
+- **ASSUMPTION**: the web treats a user as a capture user when their navigation shows the capture inbox. A data steward has the backend right but no menu item, so gets no capture screens. **For the code gate.**
+- **ASSUMPTION**: "Your profile" and `/profile` exist only for capture users.
+- **ASSUMPTION**: words the contract does not give: "On since …", "Off", "Settings that apply only to you", "N items to confirm", the reasons a file is not saved, "This item changed. …", the load-failed lines, the source card's fact labels, and "Missing: names." after the role-missing sentence.
+- **ASSUMPTION**: "Dismiss" asks the same question as "Discard".
+- **ASSUMPTION**: "Add person" is offered for `not_known` only, not for a shared address or a colleague.
+- **ASSUMPTION**: the Home count is a hook (`use-capture-home-card.tsx`) and not a `registerHomeCard` item, because a count has no trust facts.
+- The plan's `ActionBar.tsx` is `ReviewActionBar.tsx`, so it is not confused with the shared `ActionBar`.
+- No "Add notes" button yet (T062), so the empty inbox's words have none. Note text arrives with T061.
+- **For the product owner**: in a local start with no staff list, the user's own address shows on a review as "Not a known stakeholder" with "Add person", which would add them as an external person.
+
+### Edits to other features' files
+
+- F-016 `PeopleGrid.tsx`: optional `title`, `searchLabel` and an organisation line for a row.
+- F-014 `PersonForm.tsx`, `useCreateRecord.tsx`: the form can be used inside a dialog.
+- F-051 shared components: new `Switch.tsx`, `Stepper.tsx`, `.select-list` and `.header-count` styles, `TextArea` takes `maxLength`. `design-system.md` section 8 is not edited (for a person).
+- F-010 and F-051 shell and Home: capture sign-in, "Your profile", the "To confirm" card; the capture inbox is a built navigation item.
+- Tests and lists that said the inbox was unbuilt: `navigation-catalogue.test.ts`, `design-home.spec.ts`, `design-shell-theme.spec.ts`, `shell-requests.spec.ts` (capture's reads and its two tick POSTs), `scripts/list-routes.ts` and `design-screens.ts` (capture screens in row 27, "any other screen").
+- `package.json`: capture types added to `generate:api-types`; new script `test:e2e:capture-matching`.

@@ -32,11 +32,14 @@ interface Holder {
 }
 
 type Match =
-  | { match: "not_known" | "shared_address" }
+  /** `internal_colleague` with no holder is the user themselves, when the register holds no record of them. */
+  | { match: "not_known" | "shared_address" | "internal_colleague" }
   | { match: "known_stakeholder" | "internal_colleague"; holder: Holder };
 
 /** What one source address stands for, given the openable people who hold it. */
-export function matchOf(person: SourcePerson, holders: readonly Holder[]): Match {
+export function matchOf(person: SourcePerson, holders: readonly Holder[], isUser = false): Match {
+  // The user is never an unknown person to be added to the register as someone outside (data-model §2.1).
+  if (isUser && (person.declined || holders.length === 0)) return { match: "internal_colleague" };
   // Someone who declined did not take part, so they are proposed as nobody (FR-008).
   if (person.declined || holders.length === 0) return { match: "not_known" };
   // A unit's address held by several people says nothing about which of them wrote (FR-044).
@@ -70,14 +73,15 @@ async function organisationNamesOn(reader: RegisterReader, ids: readonly string[
 
 /** Each source person with what the register knows about them, in the order the item lists them. */
 export async function proposePeople(
-  reader: RegisterReader, people: readonly SourcePerson[], onDate: number,
+  reader: RegisterReader, people: readonly SourcePerson[], onDate: number, userAddress = "",
 ): Promise<ReadResult<ProposedPerson[]>> {
   const addresses = people.map((person) => addressKey(person.workEmail));
   const found = await reader.listIn("person", "workEmail", addresses, { fields: PERSON_FIELDS });
   if (!found.ok) return found;
-  const matches = people.map((person) => ({
-    person, matched: matchOf(person, found.value.filter((row) => addressKey(row.workEmail) === addressKey(person.workEmail))),
-  }));
+  const matches = people.map((person) => {
+    const holders = found.value.filter((row) => addressKey(row.workEmail) === addressKey(person.workEmail));
+    return { person, matched: matchOf(person, holders, addressKey(person.workEmail) === addressKey(userAddress)) };
+  });
 
   const organisationIds = matches.flatMap(({ matched }) => ("holder" in matched ? organisationIdOf(matched.holder) ?? [] : []));
   const names = await organisationNamesOn(reader, organisationIds, onDate);

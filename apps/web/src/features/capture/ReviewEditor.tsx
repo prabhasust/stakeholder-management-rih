@@ -49,7 +49,10 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
     failure = changed ? ITEM_CHANGED : refusalWords(failed.kind, failed.field, failed.detail) ?? problemMessage(failed.kind, "save").lines.join(" ");
   }
 
-  /** Sends one change to the item. A "changed" answer (412) reads the item again, so the next try has its version. */
+  /**
+   * Sends one change to the item. A "changed" answer (412) reads the item again, so the next try has its version. An
+   * "already recorded" answer reads it again too, which shows who recorded it.
+   */
   async function sendChange(id: string, value: string, send: (idempotencyKey: string) => Promise<void>): Promise<void> {
     await save([{
       id, label: "Interaction", value,
@@ -57,7 +60,9 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
         try {
           await send(idempotencyKey);
         } catch (error) {
-          if (error instanceof RecordsProblem && error.kind === "conflict" && error.field === undefined) await readAgain();
+          const outOfDate = error instanceof RecordsProblem && error.kind === "conflict"
+            && (error.field === undefined || error.field === "already_recorded");
+          if (outOfDate) await readAgain();
           throw error;
         }
       },

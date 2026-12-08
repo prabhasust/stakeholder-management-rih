@@ -18,3 +18,6 @@ export const TOO_MANY_LINKS = refusal(
 export const ATTACHMENT_NOT_LISTED = refusal(
   "bad_request", "attachments", "The list of attachments does not match this item. Open it again.",
 );
+export const ALREADY_RECORDED = refusal(
+  "conflict", "already_recorded", "This is already recorded as an interaction. Open the item again to see it.",
+);

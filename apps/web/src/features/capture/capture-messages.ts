@@ -102,6 +102,7 @@ export const REVIEW_WORDS = {
 /** The refusals of confirm and dismiss, by the reason the problem's `field` names. */
 const REFUSALS: Record<string, string> = {
   item_closed: REVIEW_WORDS.closed,
+  already_recorded: "This is already recorded as an interaction. Open the item again to see it.",
   source_gone: REVIEW_WORDS.sourceGone,
   note_masked: REVIEW_WORDS.noteMasked,
   source_unavailable: "The original can't be opened right now. Try again later.",

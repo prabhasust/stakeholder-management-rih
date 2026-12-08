@@ -22,7 +22,15 @@ export function withSourceLock<T>(user: string, identity: string, work: () => Pr
   return withLock(JSON.stringify(["source", user, identity]), work);
 }
 
-const runKey = (user: string): string => JSON.stringify(["run", user]);
+/**
+ * One email or meeting, whoever holds it: the "Already recorded" check and the write that follows it, so two colleagues
+ * acting at once give one interaction (FR-020).
+ */
+export function withIdentityLock<T>(identity: string, work: () => Promise<T>): Promise<T> {
+  return withLock(JSON.stringify(["identity", identity]), work);
+}
+
+const runKey =(user: string): string => JSON.stringify(["run", user]);
 
 /** One user's calendar matching run. */
 export function withRunLock<T>(user: string, work: () => Promise<T>): Promise<T> {

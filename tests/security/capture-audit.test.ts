@@ -11,6 +11,7 @@ import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { captureCase } from "../support/capture-answer-key";
 import { captureUserOn } from "../support/capture-calls";
+import { itemsNamed } from "../support/capture-pack-seeds";
 import { engagerOf, readerAs } from "../support/capture-reader";
 import { captureSample } from "../support/capture-samples";
 import { createInMemorySecurityEventOutbox } from "../support/in-memory-elevation-store";
@@ -114,10 +115,13 @@ describe("TS-28 each way a capture item changes, through its door", () => {
     return { userId: user.userId, reference: found.sourceRefs?.[0], call };
   }
 
-  /** The one audit entry of the request that names the item, and the one record.change event of the item. */
+  /**
+   * The one audit entry of the change in this request that names the item, and the one record.change event of the item.
+   * A request that also returns a ring-fenced item has a "read" entry of its own (FR-045), counted apart.
+   */
   async function expectRecorded(requestId: string, itemId: string, userId: string) {
-    const naming = system.records.accessLogRows()
-      .filter((row) => row.srih_requestid === requestId && String(row.srih_recordids).includes(itemId));
+    const naming = system.records.accessLogRows().filter((row) =>
+      row.srih_requestid === requestId && row.srih_action !== "read" && String(row.srih_recordids).includes(itemId));
     expect(naming).toHaveLength(1);
     const events = (await system.hubSecurityEvents()).filter((event) => event.type === "record.change"
       && event.record.id === itemId && event.detail.includes(requestId));
@@ -170,9 +174,11 @@ describe("TS-28 each way a capture item changes, through its door", () => {
   it("fr_043 a close as Already recorded (CAP-C16)", async () => {
     const found = captureCase("CAP-C16-two-opted-in-first-links-everyone");
     const second = found.users.filter((user) => user.itemExpected)[1];
+    // The pack's case holds before the internal-people sync an earlier test ran (see TS-30).
+    system.records.reset();
     const token = await system.tokenFor(second.userId);
-    const items = await callBackend(system, token, "GET", "/api/v1/capture/items");
-    const itemId = items.body.items[0].id;
+    // The user's waiting item of this case's meeting, not whichever is listed first.
+    const itemId = String(itemsNamed("CAP-C16").find((row) => row.srih_status === "new")!.srih_captureitemid);
     const review = await callBackend(system, token, "POST", `/api/v1/capture/items/${itemId}/review`);
     expect(review.body.alreadyRecorded?.kind).toBe("closed");
     await expectRecorded(review.requestId, itemId, second.userId);

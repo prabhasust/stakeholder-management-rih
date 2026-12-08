@@ -120,11 +120,11 @@ const getCaptureCountDoor: CaptureDoor = async (_services, _call, reader) => {
   return count.status === "failure" ? problemOfRead(reader, count) : { kind: "ok", body: count.value };
 };
 
-const openCaptureItemDoor: CaptureDoor = async (_services, call, reader) => {
+const openCaptureItemDoor: CaptureDoor = async (services, call, reader) => {
   const badId = idProblem(call);
   if (badId) return badId;
   try {
-    const review = await openItem(reader, call.route.id!.toLowerCase());
+    const review = await openItem(saveContextOf(services, call, reader), call.route.id!.toLowerCase());
     return review.ok ? { kind: "ok", body: review.value } : problemOfRead(reader, review.failure);
   } catch (error) {
     // The interaction types are read by F-016's code, which throws on a failed store read.
