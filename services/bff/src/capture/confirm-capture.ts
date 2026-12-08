@@ -57,11 +57,10 @@ export async function decideConfirm(reader: RegisterReader, itemId: string, body
   const found = await readItemToChange(reader, OPERATION, itemId, ITEM_FIELDS);
   if ("refusal" in found) return found;
   const user = await reader.user();
-  const refuseAndLog = () => refusedAndLogged(reader, OPERATION, "create", "interaction", refusal("action_not_allowed"), itemId);
 
   // A note's text goes into the interaction's notes, which this user could not see (FR-042).
   if (found.item.sourceType === "note" && !user.holdsColumnProfile) {
-    const logged = await refuseAndLog();
+    const logged = await refusedAndLogged(reader, OPERATION, "create", "capture-item", refusal("action_not_allowed"), itemId);
     const logFailed = logged.kind === "problem" && logged.problem.kind === "log_unavailable";
     return { refusal: logFailed ? logged : NOTE_MASKED };
   }
@@ -70,7 +69,9 @@ export async function decideConfirm(reader: RegisterReader, itemId: string, body
   if (!decision.allowed) return { refusal: await refusedAndLogged(reader, OPERATION, "create", "interaction", decision) };
   const request = confirmRequestOf(body);
   if ("refusal" in request) return request;
-  if (writesHiddenText(user, request.input.texts)) return { refusal: await refuseAndLog() };
+  if (writesHiddenText(user, request.input.texts)) {
+    return { refusal: await refusedAndLogged(reader, OPERATION, "create", "interaction", refusal("action_not_allowed")) };
+  }
   return { item: found.item, request };
 }
 
