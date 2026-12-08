@@ -1,0 +1,35 @@
+"""Where things live: object keys in the bucket (plan section 5.1) and sdd-cloud's files on the laptop.
+
+One place for every name, so the laptop and the job never disagree about a path.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def run_folder(feature_id: str, run_id: str) -> str:
+    return f"features/{feature_id}/runs/{run_id}"
+
+
+def input_folder(feature_id: str, run_id: str) -> str:
+    """Written by `sdd-cloud run`: the bundle, the state archive and their manifest."""
+    return f"{run_folder(feature_id, run_id)}/input"
+
+
+def attempt_folder(feature_id: str, run_id: str, attempt: int) -> str:
+    """Written by one job attempt: its bundle, state archive, log, audit events and outcome."""
+    return f"{run_folder(feature_id, run_id)}/attempt-{attempt}"
+
+
+def result_key(feature_id: str, run_id: str) -> str:
+    """Create-only marker naming the attempt whose outputs are the run's result."""
+    return f"{run_folder(feature_id, run_id)}/result.json"
+
+
+def feature_branch(feature_id: str) -> str:
+    return f"sdd/{feature_id}"
+
+
+def local_lease_copy(root: Path, feature_id: str) -> Path:
+    """The laptop's copy of the lease. The driver reads it to show the feature as `cloud` (adapter A3)."""
+    return Path(root) / ".sdd" / "cloud" / "leases" / f"{feature_id}.json"

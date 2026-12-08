@@ -1,0 +1,184 @@
+"""The laptop side of sdd-cloud: `run` sends a feature's next stage to the cloud and `pull` brings
+the finished stage back (plan section 4; spec FR-13 to FR-20, FR-27).
+
+Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
+deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from sdd_cloud.actions import ActionRefused, choose_action, row_for
+from sdd_cloud.backends import open_store
+from sdd_cloud.config import CloudConfig, load_config
+from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
+                              tree_hash)
+from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, local_lease_copy, result_key
+from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
+from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
+from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
+
+SDD_CLOUD_VERSION = "0.1.0"
+
+
+class CliRefusal(Exception):
+    """The command cannot go ahead. The message says what to do instead."""
+
+
+def driver_status(repo: Path, config: CloudConfig, driver: Path) -> list[dict]:
+    """`sdd status --json` for this repository."""
+    env = {**os.environ, "SDD_HOME": str(repo), "SDD_MANIFEST": str(Path(repo) / config.manifest)}
+    done = subprocess.run([sys.executable, str(driver), "status", "--json"], cwd=repo, env=env,
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        raise CliRefusal(f"sdd status failed:\n{done.stderr}")
+    return json.loads(done.stdout)
+
+
+def new_run_id(feature_id: str) -> str:
+    """F-NNN-<UTC time>-<4 hex>. The hex only separates two runs started in the same second."""
+    return f"{feature_id}-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%S}-{secrets.token_hex(2)}"
+
+
+def refuse_dirty_driver_inputs(repo: Path, config: CloudConfig) -> None:
+    """Spec FR-15: the job runs the driver from the committed base, so an unsaved change to the
+    driver's inputs on the laptop would silently not travel."""
+    dirty = run_git(repo, "status", "--porcelain", "--", *config.driver_inputs)
+    if dirty:
+        raise CliRefusal(f"The main checkout has uncommitted changes under driver_inputs:\n{dirty}\n"
+                         "The job would not see them. Commit them on the base branch first.")
+
+
+def git_identity(repo: Path) -> list[str]:
+    """The laptop's git name and email, so the job's commits carry the same author."""
+    return [run_git(repo, "config", "user.name"), run_git(repo, "config", "user.email")]
+
+
+def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, started_by: str = "owner") -> str:
+    """Send the feature's next stage to the cloud. Returns the run ID."""
+    repo = Path(repo)
+    choice = choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
+    refuse_dirty_driver_inputs(repo, config)
+    if read_lease(store, feature_id):
+        raise CliRefusal(f"{feature_id} already has a lease: the cloud holds it.")
+
+    run_id = new_run_id(feature_id)
+    feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
+    branches = [config.base_branch]
+    feature_head = None
+    if feature.worktree.exists():
+        commit_wip(feature.worktree, f"wip({feature_id}): local changes before cloud run {run_id}",
+                   config.snapshot_exclude)
+        branches.append(feature_branch(feature_id))
+        feature_head = run_git(feature.worktree, "rev-parse", "HEAD")
+
+    with tempfile.TemporaryDirectory() as folder:
+        bundle, archive = Path(folder) / "repo.bundle", Path(folder) / "state.tar.gz"
+        create_bundle(repo, bundle, branches)
+        pack_state(feature, archive, TO_JOB)
+        upload_with_manifest(store, input_folder(feature_id, run_id), {"repo.bundle": bundle, "state.tar.gz": archive}, {
+            "run_id": run_id, "feature": feature_id, "action": choice.action, "stage": choice.stage,
+            "class": choice.stage_class, "base_branch": config.base_branch,
+            "base_commit": run_git(repo, "rev-parse", config.base_branch), "feature_head": feature_head,
+            "tree_hash": tree_hash(feature.worktree, config.snapshot_exclude) if feature_head else None,
+            "started_by": started_by, "git_identity": git_identity(repo), "sdd_cloud_version": SDD_CLOUD_VERSION,
+            "settings": {"driver": config.driver, "manifest": config.manifest,
+                         "snapshot_exclude": config.snapshot_exclude,
+                         "worktree_ignored_keep": config.worktree_ignored_keep,
+                         "laptop_only": config.laptop_only},
+        })
+
+    lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=None, started_by=started_by)
+    copy = local_lease_copy(repo, feature_id)
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(json.dumps(lease.data, indent=2))
+    return run_id
+
+
+def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) -> str:
+    """Bring a finished stage back: fast-forward the branch, restore the driver state, keep the log
+    and audit events, and give the feature back to the laptop. Returns a short report."""
+    repo = Path(repo)
+    copy = local_lease_copy(repo, feature_id)
+    lease = read_lease(store, feature_id)
+    if lease is None and not copy.exists():
+        return f"{feature_id}: already pulled. Nothing changed."
+    if lease is None:
+        raise CliRefusal(f"{feature_id}: the lease is gone from the bucket but {copy} is still here. "
+                         "Check sdd-cloud status before removing it.")
+    state, run_id = lease.data["state"], lease.data["run_id"]
+    if state != "held":
+        raise CliRefusal(f"{feature_id} is {state} in the cloud (run {run_id}). Pull it once it is held.")
+
+    attempt = json.loads(store.read(result_key(feature_id, run_id))[0])["attempt"]
+    feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        outputs = download_with_manifest(store, attempt_folder(feature_id, run_id, attempt), folder)
+        bring_back_branch(repo, feature, folder / "repo.bundle", config)
+        unpack_state(folder / "state.tar.gz", feature, TO_LAPTOP)
+        keep_log_and_audit(repo, feature_id, outputs, folder)
+
+    copy.unlink()
+    release_lease(store, lease)
+    row = row_for(driver_status(repo, config, driver), feature_id)
+    return "\n".join([
+        f"{feature_id}: {row['status']} {row['detail']}".strip(),
+        f"run environment: {outputs.get('run_environment', 'not recorded')}",
+    ])
+
+
+def main(argv: list[str]) -> int:
+    """`sdd-cloud run F-NNN` and `sdd-cloud pull F-NNN`, from anywhere in the repository."""
+    parser = argparse.ArgumentParser(prog="sdd-cloud", description="Run SDD feature stages as cloud jobs.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("run", help="send the feature's next stage to the cloud").add_argument("feature_id")
+    commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
+    args = parser.parse_args(argv)
+
+    repo = Path(run_git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    config = load_config(repo / "sdd-cloud.yaml")
+    try:
+        store = open_store()
+        if args.command == "run":
+            run_id = run(repo, args.feature_id, config, store, repo / config.driver)
+            print(f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}")
+        else:
+            print(pull(repo, args.feature_id, config, store, repo / config.driver))
+    except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError) as refusal:
+        print(f"sdd-cloud {args.command}: {refusal}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def bring_back_branch(repo: Path, feature: FeatureState, bundle: Path, config: CloudConfig) -> None:
+    """Fetch the cloud's feature branch and move the laptop's branch to it, only by fast-forward."""
+    branch = feature_branch(feature.feature_id)
+    cloud_ref = f"refs/remotes/cloud/{feature.feature_id}"
+    fetch_from_bundle(repo, bundle, branch, cloud_ref)
+    if feature.worktree.exists():
+        fast_forward(feature.worktree, cloud_ref, config.snapshot_exclude)
+    else:
+        run_git(repo, "worktree", "add", "-q", "-b", branch, str(feature.worktree), cloud_ref)
+
+
+def keep_log_and_audit(repo: Path, feature_id: str, outputs: dict, folder: Path) -> None:
+    """Append the job's driver log under a header naming the execution, and keep its audit events
+    as their own file, which the driver merges when it reads the trail (adapter A1)."""
+    execution = outputs["execution"]
+    logs = Path(repo) / ".sdd" / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    with open(logs / f"{feature_id}.log", "a") as log:
+        log.write(f"\n==== cloud execution {execution} (run {outputs['run_id']}, attempt {outputs['attempt']}) ====\n")
+        log.write((folder / "log.txt").read_text())
+    audit = Path(repo) / ".sdd" / "audit.d"
+    audit.mkdir(parents=True, exist_ok=True)
+    (audit / f"{execution}.jsonl").write_bytes((folder / "audit.jsonl").read_bytes())

@@ -14,6 +14,24 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 | lint, type check | `terraform fmt -check -recursive`, `terraform validate` in `tools/sdd-cloud/terraform` | From T013; nothing to check before it. |
 | security scan | `gitleaks dir tools/sdd-cloud` and `gitleaks git --log-opts="<task commit>^!"` | As tasks.md. |
 
+### T018: what the phase 1 round trip does and leaves for later
+
+- **Settings travel in the input manifest.** `run` reads `sdd-cloud.yaml` on the laptop and writes
+  the values the job needs (base branch, driver path, manifest, exclusions, kept files,
+  `laptop_only`) into the input manifest, so the job never reads a settings file from the
+  restored commit.
+- **Commit author.** The job's commits use the laptop's `git config user.name` and `user.email`,
+  carried in the input manifest. No new identity is invented.
+- **Driver interpreter.** The job runs the driver with its own Python (`sys.executable`). In the
+  image that Python must have PyYAML; T020's in-image run settles how (uv cache or package).
+- **Not in phase 1, by design:** finding a local `sdd` process on the feature (`run` relies on the
+  driver's status for now; plan step 1), the commit guard (T029, T030), the queue and dispatcher
+  (phase 2, so the lease's `priority` is empty), outcome classification (step 10), the secret scan
+  of outputs (step 12), progress and checkpoints (step 6) and merge refs (step 7).
+- **Driver copy.** A repository without `tools/sdd.py` uses the image's pinned copy
+  (`SDD_PACKAGE_DIR`, default `/opt/sdd-cloud/sdd-package`); the outcome records the path and its
+  SHA-256.
+
 ### T004: how the image installs its tools
 
 - **Claude Code install method:** the release binary for the image's platform, downloaded from

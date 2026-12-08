@@ -51,3 +51,15 @@ def upload_with_manifest(store, prefix: str, files: dict, fields: dict) -> dict:
         store.put_file(f"{prefix}/{name}", Path(path))
     store.put_bytes(f"{prefix}/{MANIFEST_NAME}", json.dumps(manifest, indent=2, sort_keys=True).encode())
     return manifest
+
+
+def download_with_manifest(store, prefix: str, folder: Path) -> dict:
+    """Download the manifest under `prefix` and every file it names into `folder`, and check each
+    file's size and hash. Returns the manifest. Raises ManifestError on any difference."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    manifest = json.loads(store.read(f"{prefix}/{MANIFEST_NAME}")[0])
+    for name in manifest["files"]:
+        store.get_file(f"{prefix}/{name}", folder / name)
+    check_files(manifest["files"], folder)
+    return manifest
