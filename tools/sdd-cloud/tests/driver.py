@@ -33,6 +33,9 @@ def make_sdd_home(root: Path) -> Path:
     git(home, "init", "-q", "-b", BASE_BRANCH)
     git(home, "config", "user.name", TEST_IDENTITY[0])
     git(home, "config", "user.email", TEST_IDENTITY[1])
+    # Per-worktree settings are on, as in the product repository (Observed; plan decision D14), so
+    # `sdd-cloud run` can set a feature worktree's commit guard (tasks T029).
+    git(home, "config", "extensions.worktreeConfig", "true")
     (home / "features.yml").write_text(PROBE_MANIFEST)
     (home / ".gitignore").write_text(".sdd/\n.specify/feature.json\n.specify/workflows/runs/\n.sdd-verify/\n")
     git(home, "add", "-A")
