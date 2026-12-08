@@ -3,7 +3,7 @@
 // interaction page in dark and contrast too. Run with `npm run test:e2e:shots-timeline`; without it every test here is
 // skipped, so a normal run writes nothing. Synthetic data only.
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { keyPersonTimelines, keyTimelines } from "../support/interaction-doors";
 import { keyRemovalCases, nonCreators, openedSourceCase } from "../support/interaction-writes";
 import { userWithRole } from "./design-screen-states";
@@ -32,15 +32,21 @@ async function signIn(page: Page, user: string, set: ValueSet = "light"): Promis
 }
 
 /** What is shown now, at both sizes: the whole page, once the loading bars have gone. */
-async function shoot(page: Page, name: string, options: { wholePage: boolean } = { wholePage: true }): Promise<void> {
+async function shoot(page: Page, name: string, options: { wholePage: boolean; show?: Locator } = { wholePage: true }): Promise<void> {
   for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height });
     await waitUntilLoaded(page);
     await page.waitForTimeout(500);
     await page.mouse.move(0, 0);
-    // From the top, or the sticky sidebar and panel are drawn where the last scroll left them.
-    if (options.wholePage) await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: `${folder}/${name}-${size.name}.png`, fullPage: options.wholePage, animations: "disabled" });
+    if (options.wholePage) {
+      // A window as tall as the page: what sticks to the window's foot or head is then drawn where the page ends.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.setViewportSize({ width: size.width, height: Math.max(height, size.height) });
+    }
+    // A picture of the window shows the part it is about, in its middle, clear of the bar at a phone's foot.
+    await options.show?.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: `${folder}/${name}-${size.name}.png`, animations: "disabled" });
   }
   await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
 }
@@ -106,14 +112,14 @@ test("source panel, opened", async ({ page }) => {
   await moveTo(page, `/interactions/${source.interaction}`);
   await page.getByRole("button", { name: "View source" }).click();
   await expect(page.getByTestId("source-panel").getByTestId("source-title")).not.toBeEmpty();
-  await shoot(page, "source-panel", { wholePage: false });
+  await shoot(page, "source-panel", { wholePage: false, show: page.getByTestId("source-panel") });
 
   await page.keyboard.press("Escape");
   await page.route("**/api/v1/interactions/*/source", (route) => route.fulfill({ status: 503, contentType: "application/problem+json", body: "{}" }));
   await page.getByRole("button", { name: "View source" }).click();
   await expect(page.getByTestId("source-panel")).toBeVisible();
   await page.waitForTimeout(800);
-  await shoot(page, "source-panel-error", { wholePage: false });
+  await shoot(page, "source-panel-error", { wholePage: false, show: page.getByTestId("source-panel") });
 });
 
 test("log form, with its errors, and the edit form with an error", async ({ page }) => {

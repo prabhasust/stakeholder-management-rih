@@ -1103,3 +1103,44 @@ Check it in sandbox.
   under load and passed alone (DEC-TEST-LOAD-01).
 - Browser: 670 passed, 17 failed, 6 skipped. `register-list-and-pages.spec.ts` "filters by organisation, owner and
   status" passed when run again (DEC-TEST-LOAD-01). The other 16 are the faults above; they pass now.
+
+## PR feedback 6 (8 Dec): the screens
+
+### What changed
+
+- The four fixes of P21: "Interactions" tab; two-line summaries; the type's icon on each node; one "Log interaction",
+  in the record header. With them, from design-system 12.1: the "Selected interaction" panel and the tinted entry.
+- Pictures showed more, fixed: the form had no titled sections and used check boxes for topics (12.4); its action bar
+  was not fixed, and then sat behind the phone's bottom bar; the edit form began with an empty ruled strip; the
+  interaction page showed two large titles, a small circle, "Edit" under the header and no participants table; the
+  `/interactions` card had no padding; the source panel kept the browser's indent.
+- "Last contact" on a person's page comes from the history the page already reads. The earlier note and comment
+  blamed F-014 and were wrong: the cause is F-050's card view (`register-views.ts:174` always sends none). That door
+  is unchanged. **Follow-up change request (F-050): the register card's last contact is always empty.**
+- Decision by default: when no entry on the first page is confirmed and more pages exist, "Last contact" is blank
+  rather than "None yet".
+- Decision by default: the history stays drawn while another tab is chosen, so it is read once.
+- Topics not yet chosen are buttons, not a drop-down: a drop-down that adds on change adds topics as the arrow keys
+  move through it.
+- Found, not changed: the removal confirm step reads "a S&E lead" (the words of UI-04).
+
+### Fail-first (Observed)
+
+The new unit tests failed before their code: `tests/unit/timeline-design.test.tsx` (21 tests with the tab and
+last-contact tests), the new cases in `interaction-topics.test.tsx` (7) and `interaction-record-page.test.tsx` (2).
+The browser checks for the phone action bar and the interaction page's header were written after the pictures showed
+those faults and after the fix, so they were **not** seen to fail.
+
+### How to read this change
+
+1. `specs/016-interaction-history/evidence/`: the pictures (name, size, theme).
+2. `apps/web/src/features/register/RecordHistory.tsx`, then `PersonRecordPage.tsx`: the tab.
+3. `apps/web/src/shared/timeline/Timeline.tsx`, `TimelineEntry.tsx`, `SelectedItemPanel.tsx`, `ParticipantsTable.tsx`.
+4. `apps/web/src/features/register/useLastContact.ts` and `shared/timeline/history-listener.ts`.
+5. `apps/web/src/features/interactions/`: `interaction-icon.ts`, `InteractionForm.tsx`, `TopicChooser.tsx`,
+   `InteractionRecordPage.tsx`, `interactions.css`.
+6. `apps/web/src/shared/records/RecordPage.tsx` (`keepMounted`).
+7. `tests/e2e/timeline-design.spec.ts`: a browser check for each fix.
+
+Plan documents updated: `contracts/timeline-building-block.md`, `contracts/interaction-screens-ui.md`.
+`spec.md` lines that now differ are listed in `review/impact.md`.

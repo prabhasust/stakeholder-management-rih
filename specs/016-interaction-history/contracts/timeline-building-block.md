@@ -35,31 +35,36 @@ export function registerTimelineEntryKind(kind: TimelineEntryKind): () => void;
 | File | Job |
 |---|---|
 | `Timeline.tsx` | Calls `getTimeline` through `timeline-client.ts`; shows the loading message, the two groups, "Show more", the empty state, the error state with "Try again" |
-| `TimelineEntry.tsx` | One entry: type icon + type word, date ("27 Nov 2026", time "9:00 am" Canberra where `hasTime`), subject, status pill (icon + word), people with F-013 `RoleChip` per role, source icon when `source`; expands in place (button, `aria-expanded`) to the summary (≤ 2 lines, `TruncatedText`) when not null, and an `InAppLink` to `path` |
+| `TimelineEntry.tsx` | One entry (design-system.md 12.1): date block ("27 Nov 2026"), the type's icon as the node on the line, subject as an `InAppLink` to `path`, status pill (icon + word), type word and time ("9:00 am" Canberra where `hasTime`), source icon when `source`, the summary when not null (always shown, at most 2 lines), people with F-013 `RoleChip` per role, a "Details" button (`aria-pressed`) that selects the entry, and the kind's own footer (interaction: "Open source"). The selected entry is tinted |
+| `SelectedItemPanel.tsx`, `ParticipantsTable.tsx` | "Selected <kind>" beside the history (below it under 1024 px, where selecting moves focus to it and "Back to the history" returns): date, type, subject, the "Participants and roles" table with "Roles apply to this interaction.", and "Open <kind>" |
+| `history-listener.ts` | Lets the page that holds the block hear the unfiltered entries it has read, so the person page works out "Last contact" with no second read |
 | `TimelineFilters.tsx` | Date range, type, role, topic, person, owner, keyword; choices from `getTimelineFilterChoices`; the active filters in words above the entries ("Showing meetings with Regulator, from 1 Jun 2026 to 30 Nov 2026"); "Clear all filters" |
-| `entry-kind-display.ts` | `registerEntryKindDisplay(kind, {icon, overdueWord?, systemEntryLook?})`: how a kind looks; a kind with no display uses the generic one. System entries use a distinct icon and the word "System" (never colour alone, Q3) |
-| `timeline-place.ts` | `registerTimelineQuickAction({key, label, kindClass, run})` for "Log an interaction" (F-016), "New commitment" (F-021), "Save an email" (F-018); shown only when registered and the user's role may create that class (FR-025; F-013 quick-create rule) |
+| `entry-kind-display.ts` | `registerEntryKindDisplay(kind, {icon, iconOfType?, overdueWord?, systemEntryLook?, footer?})`: how a kind looks (icons are names from the shared set); a kind with no display uses the generic one. System entries use a distinct icon and the word "System" (never colour alone, Q3) |
+| `timeline-place.ts` | `registerTimelineQuickAction({key, label, kindClass, run})`. Logging an interaction is registered under `LOG_INTERACTION_ACTION_KEY` and offered by the record header, never by the block; "New commitment" (F-021) and "Save an email" (F-018) are shown in the block. Each only when registered and the user's role may create that class (FR-025; F-013 quick-create rule) |
 
 Rules:
 - TB-W1 "Upcoming and overdue" heading first, "History" second; a group with no entries is not shown; both empty →
-  "No interactions yet." and the action "Log one" (FS 9.5 empty state; Story 1 sc. 6).
+  "No interactions yet.". The one action of the FS 9.5 empty state is the record header's "Log interaction" (pr
+  feedback 6; Story 1 sc. 6 says "Log one" and needs the product owner's amendment).
 - TB-W2 Overdue entries carry the overdue icon and the word "Overdue" (FS 9.2 `color.alert.overdue`, never colour
   alone; Story 8 sc. 4).
 - TB-W3 The block shows only what the door returned: no count of hidden people, no "+n", no placeholder (FR-010).
 - TB-W4 Paging: "Show more" sends the `nextCursor`; entries already shown stay; nothing repeats (FR-004).
   When the button goes away with the last page, focus moves to the last entry, never to the top of the page (WCAG 2.4.3).
 - TB-W5 Messages are UI-07 of `interaction-screens-ui.md`; the word "scope" never appears (FR-028).
-- TB-W6 Keyboard: every entry, its expand button, every filter and "Clear all filters" reachable with a visible focus;
+- TB-W6 Keyboard: every entry, its "Details" button, every filter and "Clear all filters" reachable with a visible focus;
   WCAG 2.1 AA (NFR-002). Filter and keyword state is held in memory only, never in the address or browser storage
   (F-013 rule; T-12).
 - TB-W7 Responsive: the block fills the column it is given; F-013/F-014 pages stack it below key details and above the
   assistant under 768 CSS pixels (FR-005).
 
-## TB-03 The record page column
+## TB-03 The record page's "Interactions" tab
 
 The block is shown through F-013's `registerRecordPageSlots(table, {timeline})`. F-016 registers it for `person`
-and `organisation`. F-014's person and organisation pages read the slot and render the Summary's timeline column
-(CR-F016-03 part A), so the slot is the single way any record page gets a timeline.
+and `organisation`. F-014's person and organisation pages read the slot and show it on an "Interactions" tab
+(design-system.md 12.1; pr feedback 6), so the slot is the single way any record page gets a timeline. The tab is
+drawn while another is chosen (`keepMounted`), so the history is read once, when the page opens. On that tab the
+history and the selected item take the page's two columns; the page's side cards return on the other tabs.
 
 ## TB-04 Test kind (Story 8)
 

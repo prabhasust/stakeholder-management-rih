@@ -1,7 +1,7 @@
 // An interaction's page (F-016 UI-01; FR-016, FR-018, FR-025): the type, date, subject, status word, owner and
-// sensitivity, the people with one chip for each role, the five text boxes, the topics and the source.
-// - It is laid out as F-013's record page is: F-013's record header, one bar of actions, then the content. The shell gives
-//   the page its one `main` and `h1`; the subject is the header's `h2` and each part below it an `h3`.
+// sensitivity, the participants and roles table, the five text boxes, the topics and the source.
+// - Its head is one card: F-013's record header with the actions at its right, then the content. The shell gives the page
+//   its one `main` and `h1` (kept for screen readers: the subject is the title shown); the subject is the header's `h2`.
 // - It does not use F-013's `RecordPage` itself, which reads the generic record door: that door has no people, roles or
 //   topics.
 // - A text box the user may not read says "Hidden", never nothing (FR-016); a box with no text says so.
@@ -14,7 +14,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { MaskedValue } from "../../shared/components/MaskedValue";
-import { RoleChip } from "../../shared/components/RoleChip";
+import { ParticipantsTable } from "../../shared/timeline/ParticipantsTable";
 import { SensitivityBadge, type SensitivityLevel } from "../../shared/components/SensitivityBadge";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton, SECONDARY_BUTTON_CLASS } from "../../shared/components/SecondaryButton";
@@ -74,20 +74,16 @@ function everyoneOn(view: InteractionView) {
 }
 
 function People({ view }: { view: InteractionView }) {
+  const people = everyoneOn(view).map((person) => ({
+    id: person.id, displayName: person.displayName, organisationName: person.organisationName,
+    roles: person.roles.flatMap((role) => (role === null ? [] : [{ id: role.id, name: withRetired(role) }])),
+  }));
   return (
     <section className="theme-card interaction-card">
       <h3>People</h3>
-      {everyoneOn(view).length === 0 && <p>{FORM_WORDS.noText}</p>}
-      <ul data-testid="interaction-people" className="interaction-list">
-        {everyoneOn(view).map((person) => (
-          <li key={person.id} className="interaction-row">
-            <strong>{person.displayName}</strong>
-            {person.organisationName !== null && <span>{person.organisationName}</span>}
-            {person.roles.map((role) => role !== null && <RoleChip key={role.id} roleName={withRetired(role)} />)}
-            {person.roles.length === 0 && <span>{FORM_WORDS.noRoleYet}</span>}
-          </li>
-        ))}
-      </ul>
+      <div data-testid="interaction-people">
+        {people.length === 0 ? <p>{FORM_WORDS.noText}</p> : <ParticipantsTable people={people} noRoleWords={FORM_WORDS.noRoleYet} />}
+      </div>
     </section>
   );
 }
@@ -194,11 +190,14 @@ function InteractionActions({ view, reload }: { view: InteractionView; reload: (
 function InteractionFacts({ view, reload }: { view: InteractionView; reload: () => void }) {
   return (
     <article data-testid="record-page" data-record-id={view.id} className="interaction-page">
-      <RecordHeader
-        record={headerRecordOf(view)} icon={<Icon name={interactionTypeIcon(view.type.code)} />} typeLabel={withRetired(view.type)} statusField="status" facts={HEADER_FACTS}
-        marks={view.sensitivity !== "general" && <span data-testid="sensitivity-badge"><SensitivityBadge level={view.sensitivity as SensitivityLevel} /></span>}
-      />
-      <InteractionActions view={view} reload={reload} />
+      {/* One card: who it is on the left and the page's actions at the top right (design-system.md 12.1). */}
+      <div className="interaction-head">
+        <RecordHeader
+          record={headerRecordOf(view)} icon={<Icon name={interactionTypeIcon(view.type.code)} />} typeLabel={withRetired(view.type)} statusField="status" facts={HEADER_FACTS}
+          marks={view.sensitivity !== "general" && <span data-testid="sensitivity-badge"><SensitivityBadge level={view.sensitivity as SensitivityLevel} /></span>}
+        />
+        <InteractionActions view={view} reload={reload} />
+      </div>
       <People view={view} />
       {view.topics.length > 0 && (
         <section className="theme-card interaction-card">

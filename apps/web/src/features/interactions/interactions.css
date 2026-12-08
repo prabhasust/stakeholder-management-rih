@@ -46,7 +46,14 @@
   background: var(--component-card-background);
 }
 .interaction-form :focus-visible {
-  scroll-margin-bottom: calc(var(--size-touch) * 2);
+  scroll-margin-bottom: calc(var(--size-touch) * 3);
+}
+
+/* The "changed while you were typing" notice is always there for screen readers; empty, it takes no room or rule. */
+.interaction-form > [role="status"]:empty { position: absolute; }
+.interaction-form > [role="status"]:empty + .form-section {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .interaction-row {
@@ -65,6 +72,63 @@
   padding: 0;
   list-style: none;
 }
+
+/*
+ * The interaction page's head (design-system.md 12.1). The subject is the one large title: the shell's "Interaction"
+ * heading stays for screen readers only, as on the person and organisation pages.
+ */
+.shell-page-area:has(.interaction-page) > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.interaction-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--density-pad);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+.interaction-head > .record-header {
+  flex: 1 1 calc(var(--space-unit) * 60);
+  padding: 0;
+  box-shadow: none;
+}
+.interaction-head > .interaction-row { justify-content: flex-end; }
+
+/* The header's circle is the large one of the record pages; a phone keeps the small one, as they do. */
+@media (min-width: 768px) {
+  .interaction-head .record-header > .avatar {
+    width: var(--size-avatar-large);
+    height: var(--size-avatar-large);
+  }
+  .interaction-head .record-header > .avatar .icon {
+    width: calc(var(--size-icon-large) * 2);
+    height: calc(var(--size-icon-large) * 2);
+    margin: 0;
+  }
+}
+
+/*
+ * On a phone the shell's own bar holds the foot of the window, so the form's action bar sits just above it
+ * (the same height the Ask pane leaves for it).
+ */
+@media (max-width: 767px) {
+  .interaction-form .action-bar { bottom: calc(var(--space-unit) * 7); }
+}
+
+/* A list that is its own card (the Interactions page) keeps the card's padding. */
+.theme-card.interaction-list { padding: var(--density-pad); }
+
+/* The source's details line up under their names, without the browser's own indent. */
+.interaction-card [data-testid="source-panel"] dd { margin: 0 0 var(--space-1); }
 
 .interaction-card h3 {
   margin: 0 0 var(--space-sm);

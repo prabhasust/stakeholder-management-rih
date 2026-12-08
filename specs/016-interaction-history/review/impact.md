@@ -105,3 +105,22 @@ Feedback: `review/pr-feedback-5.md` (the same text as 4). Details in `implementa
 | F-051 screen list | Edited | Interactions page is opened as an S&E Lead; its rows have now run in a browser |
 | F-014 person page "Last contact" | Not edited | Always "None yet"; needs a change request |
 | `docs/release-notes/F-016.md` | Edited | Two known issues added |
+
+# Impact of PR feedback 6 on other artefacts
+
+Feedback: `review/pr-feedback-6.md`. Details in `implementation-notes.md`. `spec.md`, `plan.md`, `tasks.md` and the
+checklists were not edited.
+
+| Artefact | State | Effect |
+|---|---|---|
+| `spec.md` Story 1 sc. 1 and 8, FR-005 ("Summary tab") | **Invalid, not edited** | The history is on the "Interactions" tab. Product owner amends |
+| `spec.md` Story 1 sc. 4, FR-002 ("expands in place"), NFR-002 ("expanding an entry") | **Invalid, not edited** | The summary is always shown; "Details" selects the entry. Product owner amends |
+| `spec.md` Story 1 sc. 6 ("Log one") | **Invalid, not edited** | The empty history's one action (FR-001, FS 9.5) is the header's "Log interaction". Product owner amends |
+| `contracts/timeline-building-block.md`, `contracts/interaction-screens-ui.md` | Edited | The screens as built; re-approve at G5 |
+| `checklists/`, `tasks.md`, `plan.md` | Not edited | No open item changes |
+| F-013 `RecordPage.tsx`, `RecordHeader.tsx` | Edited | A tab may stay drawn while hidden; the header takes a type icon. Framework owner reviews |
+| Shared icon set | Edited | "phone" and "workshop" added |
+| F-014 / F-050 person and organisation pages | Edited | "Interactions" tab; "Log interaction" in the header; person "Last contact" from the history |
+| F-014 `register-accessibility.spec.ts` | Test changed | Counts only shown controls, and F-050's focusable role chip; also checks the Interactions tab |
+| F-050 card door (`register-views.ts:174`) | Not edited | Always sends no last contact. **Follow-up change request** |
+| F-019 `source-check.ts` | Not edited | Change request: a busy or unavailable store is reported as `denied` (open before sandbox) |

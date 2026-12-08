@@ -11,9 +11,10 @@ Paths (F-010 navigation item `interactions`, `ownsSubPaths: true`, CR-F016-04): 
 
 ## UI-01 Interaction record page (FR-018)
 
-F-013 `RecordPage` for table `interaction`: header with the type icon, subject, type word, status pill (icon +
-word: "Draft" / "Confirmed"), key facts (date and time, owner, type) and the `SensitivityBadge` on a restricted
-record. Sections: **People** (each person once, a `RoleChip` per role, organisation name on the day); **Summary**,
+F-013's record header for table `interaction`, in one card with the actions at its right (design-system.md 12.1):
+the type icon, subject (the one large title), type word, status pill (icon + word: "Draft" / "Confirmed"), key facts
+(date and time, owner) and the `SensitivityBadge` on a restricted record. Sections: **People** (the "Participants and
+roles" table: each person once, organisation name on the day, a `RoleChip` per role); **Summary**,
 **Decisions**, **Outcomes**; **Notes** and **Stakeholder views** (`MaskedValue` "Hidden" when masked — never empty);
 **Topics** (retired ones still shown, with "(retired)"); **Source** ("View source" button, UI-06). Action bar:
 "Edit", "Confirm" (owner, draft), "Soft delete" or "Archive" (UI-04), "Restore" (removed, from UI-05), and the
@@ -24,11 +25,12 @@ follow-up places "Add commitment", "Add issue", "Add risk" (shown only when fill
 Fields: Type (active types only), Date and time (required), Subject (required), People grid (person search through
 F-014 `searchStakeholders`; for an external person only stakeholder-side roles, for an internal person only
 client-side roles; one row per person and role; a second role adds a row), Summary, Notes, Decisions, Outcomes,
-Stakeholder views (each its own box), Topics (active only), Source (choose from the documents you may open, newest
+Stakeholder views (each its own box), Topics (active only; a chosen one is a removable chip, design-system.md 12.4), Source (choose from the documents you may open, newest
 100, or paste a document link, or paste an Outlook link to an email or event), Team (shown as "Team", the user's teams only; FR-028) and Sensitivity
 (levels the user is cleared for). Next to Notes and Stakeholder views: "Keep this professional and factual. Write
 only what you would be happy for the person to read." (BRU-14, **Proposal**). Save → Draft. Each save sends one
-`Idempotency-Key` per action (F-013 form rules).
+`Idempotency-Key` per action (F-013 form rules). The fields sit in titled sections and the action bar stays at the
+foot of the window (design-system.md 12.3, 12.4).
 
 ## UI-03 Confirm (FR-021)
 
@@ -59,7 +61,7 @@ A panel on the record page. `opened`: title, date, from or organiser, document t
 |---|---|---|
 | M-01 | timeline loading | "Loading the history…" |
 | M-02 | timeline busy (429) or unavailable (503) | "The hub is busy right now and can't show this history. Try again in a minute." + "Try again" |
-| M-03 | timeline empty | "No interactions yet." + "Log one" |
+| M-03 | timeline empty | "No interactions yet." (logging is the record header's "Log interaction") |
 | M-04 | organisation roll-up incomplete | "This history covers the first 300 people in this organisation and its units." |
 | M-05 | confirm: link without a role | "Each person needs a role before you can confirm. Add the missing roles." |
 | M-06 | confirm: no internal person | "Add at least one person from your organisation before you confirm." |

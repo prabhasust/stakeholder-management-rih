@@ -50,7 +50,8 @@ export function TopicChooser({ active, held, selected, onChange }: TopicChooserP
   const chosen = options.filter((option) => selected.includes(option.value));
   const others = options.filter((option) => !selected.includes(option.value));
   return (
-    <div data-testid="topic-chooser" ref={block}>
+    // The wrapper draws the section's hairline: inside it the section is the first of its kind and draws none.
+    <div data-testid="topic-chooser" ref={block} className="interaction-group">
       <FormSection title="Topics">
         {chosen.length > 0 && (
           <ul aria-label="Chosen topics" className="interaction-row interaction-chips">

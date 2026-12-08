@@ -61,7 +61,7 @@ for (const recordType of ["person", "organisation"] as const) {
       await open(page, recordType, withEntries(recordType));
       await openInteractionsTab(page);
       await expect(page.getByTestId("header-band").getByRole("button", { name: "Log interaction" })).toBeVisible();
-      await expect(page.getByTestId("shell-main").or(page.locator("main")).getByRole("button", { name: /^log/i })).toHaveCount(1);
+      await expect(page.locator("main").getByRole("button", { name: /^log/i })).toHaveCount(1);
       const second = page.getByTestId("timeline-entry").nth(1);
       await second.getByTestId("entry-details").click();
       await expect(second).toHaveAttribute("data-selected", "true");
@@ -79,6 +79,30 @@ test("an empty history says there are no interactions yet, with logging only in 
   await openInteractionsTab(page);
   await expect(page.getByTestId("summary-column-timeline").getByText("No interactions yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^log/i })).toHaveText(["Log interaction"]);
+});
+
+test("on a phone the log form's Save stays in the window, above the shell's bottom bar (12.3, 12.4)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAsSeeded(page, withEntries("person").seededUser);
+  await moveTo(page, "/interactions/new");
+  await expect(page.getByLabel("Type (Required)")).toBeVisible();
+  const save = page.getByRole("button", { name: "Save" });
+  await expect(save).toBeInViewport();
+  const [button, bar] = [(await save.boundingBox())!, (await page.locator(".bottom-bar").boundingBox())!];
+  expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
+});
+
+test("the interaction page has one shown title, with its actions at the header's right (12.1)", async ({ page }) => {
+  const timeline = withEntries("person");
+  await signInAsSeeded(page, timeline.seededUser);
+  await moveTo(page, `/interactions/${timeline.entries[0].id}`);
+  const header = page.getByTestId("record-header");
+  await expect(header).toBeVisible();
+  // The shell's own heading is still there for screen readers, in one pixel.
+  expect((await page.getByRole("heading", { level: 1 }).boundingBox())!.width).toBeLessThanOrEqual(1);
+  const [heading, actions] = [(await header.boundingBox())!, (await page.getByTestId("record-actions").boundingBox())!];
+  expect(actions.x).toBeGreaterThanOrEqual(heading.x + heading.width - 1);
+  await expect(page.getByRole("table", { name: "Participants and roles" })).toBeVisible();
 });
 
 test("a person's Last contact is a date once they have a confirmed interaction", async ({ page }) => {
