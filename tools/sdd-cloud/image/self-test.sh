@@ -68,10 +68,18 @@ python3 /opt/sdd-cloud/image/run_hook_tests.py /opt/sdd-cloud/sdd-package "$allo
   || fail "governance/scripts/test_hooks.py"
 
 echo "== Secret scan of the image"
-# Every top-level folder except the kernel's virtual ones, which are not files in the image.
+# Every top-level folder except the kernel's virtual ones, which are not files in the image. The
+# config keeps gitleaks' default rules and allows only the vendor files the owner approved
+# (gitleaks-image.toml). A finding prints its rule and file, never the value.
+report=/tmp/self-test-gitleaks.json
 for folder in /*; do
   case "$folder" in /proc | /sys | /dev) continue ;; esac
-  gitleaks dir "$folder" --no-banner --redact --log-level error || fail "gitleaks found something in $folder"
+  if ! gitleaks dir "$folder" --config /opt/sdd-cloud/image/gitleaks-image.toml --no-banner --redact \
+       --log-level error --report-format json --report-path "$report"; then
+    jq -r '.[] | "finding      \(.RuleID) in \(.File):\(.StartLine)"' "$report"
+    fail "gitleaks found something in $folder"
+  fi
+  rm -f "$report"
 done
 echo "gitleaks     nothing found"
 

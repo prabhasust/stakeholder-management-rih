@@ -76,6 +76,20 @@ bucket with Cloud Storage's precondition rules every time, and against the owner
   owner restores the hook rule, the runner prints that the allowance can go; remove it from
   `self-test.sh` then. This changes T004's "passes `test_hooks.py`" check for the phase 1 image
   only. A person re-approves it at the code gate.
+- **Image secret scan allows named vendor files (owner decision, 8 Dec 2026).** With gitleaks'
+  default rules, `gitleaks dir` over the arm64 laptop image found 13 `generic-api-key` matches,
+  all in vendor files (Observed). Nine are in six C headers under `/usr/include` and
+  `/usr/local/include/node`. The others are in Perl's `CORE/cop.h`, Mercurial's `crecord.py`, and
+  (twice) the `key` in Chromium's `reading_mode_gdocs_helper_manifest.json`. That key is an RSA private
+  key (PKCS#8), and Chromium ships the same one in every build. None of the 13 is in sdd-cloud's
+  folders, `/home`, `/work` or `/etc`. The owner chose "allow those vendor paths":
+  `image/gitleaks-image.toml` keeps every default rule and turns off only `generic-api-key`, only
+  for those paths. `tests/test_image_gitleaks_config.py` shows that a key in an ordinary file, or
+  in another Chromium file, is still found. This changes T004's "`gitleaks dir /` finds nothing"
+  check to "finds nothing outside the allowed vendor files"; a person re-approves it at the code
+  gate. The amd64 image Cloud Build makes may match other vendor files; its self-test would then
+  fail and name them. While diagnosing this, a command printed the Chromium key's bytes into the
+  builder's session; the key is public vendor content and was not written anywhere.
 
 ### T014: choices in the phase 1 Terraform
 

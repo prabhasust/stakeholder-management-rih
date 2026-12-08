@@ -89,7 +89,7 @@ RUN uv venv /opt/sdd-cloud/venv --python /usr/bin/python3 \
 # that lacks one (FR-02).
 COPY tools/sdd-cloud/sdd_cloud /opt/sdd-cloud/sdd_cloud
 COPY tools/sdd-cloud/job /opt/sdd-cloud/job
-COPY tools/sdd-cloud/image/self-test.sh tools/sdd-cloud/image/run_hook_tests.py /opt/sdd-cloud/image/
+COPY tools/sdd-cloud/image/self-test.sh tools/sdd-cloud/image/run_hook_tests.py tools/sdd-cloud/image/gitleaks-image.toml /opt/sdd-cloud/image/
 COPY tools/sdd.py tools/sdd_governed.py tools/agent_stage.py /opt/sdd-cloud/sdd-package/tools/
 COPY workflows /opt/sdd-cloud/sdd-package/workflows
 COPY prompts /opt/sdd-cloud/sdd-package/prompts
