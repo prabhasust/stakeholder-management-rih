@@ -14,6 +14,28 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 | lint, type check | `terraform fmt -check -recursive`, `terraform validate` in `tools/sdd-cloud/terraform` | From T013; nothing to check before it. |
 | security scan | `gitleaks dir tools/sdd-cloud` and `gitleaks git --log-opts="<task commit>^!"` | As tasks.md. |
 
+### T004: how the image installs its tools
+
+- **Claude Code install method:** the release binary for the image's platform, downloaded from
+  `https://downloads.claude.ai/claude-code-releases/<version>/<platform>/claude` and checked against
+  the SHA-256 in that release's `manifest.json` (Observed for 2.1.334, `linux-x64` and
+  `linux-arm64`, 8 Dec 2026). The checksums are written in the Dockerfile, so a changed download
+  fails the build. No piped install script. Source: https://code.claude.com/docs/en/setup
+  (sections on installing a specific version and on binary integrity).
+- **Turning off updates and non-essential traffic:** `DISABLE_UPDATES=1` (blocks every update,
+  manual ones included; the page describes it for pinned builds) and
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` (also turns off telemetry and error reports).
+  `DISABLE_AUTOUPDATER=1` stops only background updates, so the image uses `DISABLE_UPDATES`.
+  Source: https://code.claude.com/docs/en/env-vars (read 8 Dec 2026 by the delegated research
+  agent; see `docs/verification-notes.md`).
+- **Other pins:** base `node:24.18.0-bookworm` and `ghcr.io/astral-sh/uv:0.9.18` by digest (Observed
+  with `docker buildx imagetools inspect`); gitleaks 8.30.1 checked against the release's
+  `gitleaks_8.30.1_checksums.txt`; Spec Kit from tag `v0.12.11` (Observed with `git ls-remote`).
+- **bicep** (`image_extra_tools`) is not in the phase 1 image: the plan names no version to pin.
+  `npm run test:infra` cannot run in a job until it is added.
+- **Platform:** Cloud Build builds amd64, the platform Cloud Run runs. A laptop build on Apple
+  silicon is arm64; the Dockerfile picks the checksum for the platform it builds.
+
 ### T014: choices in the phase 1 Terraform
 
 - **Provider pin:** `hashicorp/google` `8.12.0`, the newest release on the Terraform registry on

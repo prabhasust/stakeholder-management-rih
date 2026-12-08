@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Self-test of the sdd-cloud job image (tasks T004; spec FR-01 to FR-05, R15, R17, Q13, Q14).
+# The Dockerfile runs it as its last build step, and anyone can run it in a built image:
+#   docker run --rm sdd-cloud:local /opt/sdd-cloud/image/self-test.sh
+# It prints every pinned version and stops at the first check that does not hold. The expected
+# versions come from the SDD_PIN_* variables the Dockerfile sets from its own pins.
+set -euo pipefail
+
+fail() {
+  echo "SELF-TEST FAILED: $*" >&2
+  exit 1
+}
+
+# expect_version <name> <printed version> <pinned version>
+expect_version() {
+  printf '%-12s %s\n' "$1" "$2"
+  [[ "$2" == *"$3"* ]] || fail "$1 is '$2', pinned $3"
+}
+
+echo "== Pinned versions"
+expect_version node "$(node --version)" "v${SDD_PIN_NODE}"
+expect_version npm "$(npm --version)" "${SDD_PIN_NPM}"
+expect_version uv "$(uv --version)" "${SDD_PIN_UV}"
+expect_version specify "$(uv tool list | grep '^specify-cli')" "v${SDD_PIN_SPEC_KIT}"
+expect_version claude "$(claude --version)" "${SDD_PIN_CLAUDE_CODE}"
+expect_version gitleaks "$(gitleaks version)" "${SDD_PIN_GITLEAKS}"
+expect_version playwright "$(jq -r '.packages["node_modules/@playwright/test"].version' /opt/npm-warm/package-lock.json)" "${SDD_PIN_PLAYWRIGHT}"
+python_version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])')"
+printf '%-12s %s\n' python3 "$python_version"
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || fail "tools/sdd.py needs Python 3.10 or later"
+
+echo "== Browser: Playwright's Chromium, never Google Chrome (spec Q14, D16)"
+chromium="$(find "$PLAYWRIGHT_BROWSERS_PATH" -path '*chromium-*' -name chrome -type f | head -n 1)"
+[[ -n "$chromium" ]] || fail "Playwright's Chromium is not in $PLAYWRIGHT_BROWSERS_PATH"
+echo "chromium     $("$chromium" --version)"
+if command -v google-chrome >/dev/null || command -v google-chrome-stable >/dev/null || [[ -e /opt/google/chrome ]]; then
+  fail "Google Chrome is installed; the job must use Playwright's Chromium"
+fi
+[[ -z "${SRIH_BROWSER_CHANNEL+set}" ]] || fail "SRIH_BROWSER_CHANNEL is set; the tests must fall back to Playwright's Chromium"
+
+echo "== Font: Roboto is the default sans-serif (spec R15, Q13)"
+font="$(fc-match sans-serif)"
+echo "sans-serif   $font"
+[[ "$font" == *Roboto* ]] || fail "the default sans-serif font is not Roboto"
+
+echo "== User and credentials"
+echo "user         $(id)"
+[[ "$(id -u)" != "0" ]] || fail "the image runs as root"
+for name in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_BEDROCK; do
+  [[ -z "${!name+set}" ]] || fail "$name is set in the image; credentials arrive only at run time"
+done
+echo "credentials  none in the image"
+[[ "${DISABLE_UPDATES:-}" == "1" ]] || fail "DISABLE_UPDATES is not 1: Claude Code could update itself"
+[[ -n "${CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:-}" ]] || fail "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC is not set"
+echo "updates      off (DISABLE_UPDATES, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC)"
+
+echo "== Guardrail hooks of the pinned SDD package"
+(cd /opt/sdd-cloud/sdd-package && python3 governance/scripts/test_hooks.py) || fail "governance/scripts/test_hooks.py"
+
+echo "== Secret scan of the image"
+# Every top-level folder except the kernel's virtual ones, which are not files in the image.
+for folder in /*; do
+  case "$folder" in /proc | /sys | /dev) continue ;; esac
+  gitleaks dir "$folder" --no-banner --redact --log-level error || fail "gitleaks found something in $folder"
+done
+echo "gitleaks     nothing found"
+
+echo "SELF-TEST PASSED"
