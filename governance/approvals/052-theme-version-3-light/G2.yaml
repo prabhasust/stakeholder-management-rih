@@ -1,0 +1,12 @@
+gate: G2
+feature: 052-theme-version-3-light
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/052-theme-version-3-light/spec.md
+    sha256: "fef2170da7a6e5dd0fca1041914c6f1e9f744a86da8ee56105bab6b52e78370e"
+notes: "G2 (spec) approved for F-052 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-052 since dd7acc4e), 8 Dec 2026.\n\nReview pass 2: 0 blocking. All six pass 1 blocking findings are fixed.\n\nDecided in spec feedback 1:\n- real breakpoints;\n- declared sizes held at 0 px, with widths set by content following the text;\n- every colour role in version 3, with a no-version-2-value check;\n- profiles no longer set text sizes (ADR and change request);\n- navy is brand primary, and titles use the heading slate;\n- the contrast set stays high contrast (7:1 floor);\n- canvas #F2F6FC (OI-F052-01, owner-decided);\n- 16 px inputs on phones only;\n- no dedicated speed run.\n\nCarried to the plan: the review's \"Worth fixing\" points. List every new colour role, including the progress track and the ink on meaning bands, in the change request. The version 3 design target goes in the G3 pack for the owner to see."
