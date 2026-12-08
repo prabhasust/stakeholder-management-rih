@@ -339,8 +339,12 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   if (entitySet === "srih_interactions" && filled.srih_status === "confirmed") {
     const judge = () => checkCanConfirm(context, id, filled.srih_interactiontype);
     // In a change set the links follow the interaction, so RS-05 is judged when they are all in (F-018 data-model §9).
-    const cannotConfirm = context.atCommit ? void context.atCommit.push(judge) : judge();
-    if (cannotConfirm) return { refusal: cannotConfirm, body };
+    if (context.atCommit) {
+      context.atCommit.push(judge);
+    } else {
+      const cannotConfirm = judge();
+      if (cannotConfirm) return { refusal: cannotConfirm, body };
+    }
   }
   return { body: { ...withRiskRating(entitySet, filled), _ownerid_value: owningTeamOf(filled) } };
 }

@@ -113,6 +113,62 @@ Green since T033: `capture-no-body-stored` after a matching run, and `capture-ac
 | `tests/helpers/started-system.ts` | `changeCalendarEvent`, as `copyMailMessage` does for mail | TS-15 |
 | `tests/security/capture-access-log.test.ts` (this feature, T013) | The matching-run door now uses the case's opted-in owner (its first owner has no opt-in, so no run can read) and counts the read entry apart from the read-point change entry. **A reviewer should check this** | itself |
 
+## User Story 3 backend (T038 to T046): inbox, source, confirm, dismiss
+
+**Read first (a person must confirm this).** `data-model.md` section 9 creates the interaction already `confirmed`, in one change set with its links. **Observed**: the records mock refused that (RS-05 was judged when the interaction row was written, before its links). The mock now judges RS-05 for a confirmed create **at the end of the change set**; nothing of the set is kept if it fails, and a single confirmed create is still refused. **ASSUMPTION**: the real record store judges the rule the same way. If it cannot, the hub must create a draft and set `confirmed` as one more write of the set, which changes the TS-49 numbers. This needs a sandbox check and a decision at the code gate.
+
+- T038 to T040, 9 Dec: first run (**Observed**), before product code: inbox 6 of 6 failed, dismiss 10 of 10, confirm 28 of 29 (the one pass: F-016's create already refuses a calendar reference), source and confirm-writes failed `Cannot find module`.
+- TS-23 plant, 9 Dec (**Observed**): an interaction with the unconfirmed subject was created in the test's set-up; "for its owner" failed naming the interaction list and the interaction search; plant removed, 4 passed.
+- T041 and T042, 9 Dec: `npm test -- tests/system/capture-inbox.test.ts tests/system/capture-source.test.ts` — 17 passed (**Observed**).
+- T043, 9 Dec: F-016's suites, unchanged, after the extraction: `npm test -- tests/system/interaction tests/security/interaction tests/unit/interaction tests/integration/interaction tests/contract/interaction tests/system/record-door-interaction tests/integration/record-store-interactions --maxWorkers=3` — 58 files, 632 passed (**Observed**).
+- T044, 9 Dec: `tests/unit/capture-confirm-writes.test.ts` — 9 passed (**Observed**).
+- T045, 9 Dec: `tests/contract/record-store-confirmed-create.test.ts` first run 1 failed (RS-05), then 3 passed. `tests/system/capture-confirm.test.ts` — 32 passed, 1 failed (rate count, T068) (**Observed**).
+- T046, 9 Dec: `tests/system/capture-dismiss.test.ts` — 10 passed (**Observed**).
+
+### Still failing after US3 backend, by the task that turns it green
+
+| Test | Task |
+|---|---|
+| `capture-confirm`: the rate counts one more confirmed meeting; `capture-access-log` "the capture rate"; `capture-ring-fence` probe of `capture-rate` | T068 |
+| `capture-access-log` "the attachment status"; `capture-ring-fence` probe of `attachment-status`; `capture-doors-served` for status and retries; `capture-it07` tick steps | T056, T058 |
+| `capture-attachments-not-saved`: only a kept file is stored | T055 |
+| `capture-audit`: pasted notes; `capture-doors-served` for notes | T061 |
+| `capture-audit`: a close as "Already recorded" | T051 |
+| `capture-ring-fence` "every row names a test that exists", `capture-doors-served` "listed as served" | T078 |
+| `capture-pack`: every seed records the new pack version | T020 (pack held at 2.14.0) |
+
+### How to read this change
+
+1. `capture/inbox-list.ts`, `capture/item-source.ts` — the three read doors.
+2. `interactions/confirmed-write.ts` — how a new interaction is written, now shared with F-016's create.
+3. `capture/confirm-capture.ts` — `decideConfirm` (may you?) then `confirmCapture` (do it once). Its parts: `confirm-request.ts` (the body), `confirm-source.ts` (source and files), `confirm-writes.ts` (change sets), `waiting-attachments.ts` (follow-up sets).
+4. `capture/dismiss-capture.ts`, `item-to-change.ts`.
+5. `api/capture-doors.ts`, `capture-write-doors.ts` (thin doors), `capture-refusals.ts` (the words).
+6. `mocks/record-store/change-set.ts`, `record-rules.ts` — the RS-05 timing above.
+
+### Decisions taken by default in T038 to T046
+
+- **ASSUMPTION** (T042): a meeting that cannot be read, gone included, is `unavailable`; `source_gone`'s words are about an email. Neither source has a web address from its connector, so `openInOutlookUrl` is `null`.
+- **ASSUMPTION** (T043): `confirmedInteractionWrites` takes a fifth argument, `idOf`, so the new ids come from the Idempotency-Key as F-016's do. F-016's create uses the same builder with status `draft`.
+- **ASSUMPTION** (T045): the one mail read made at confirm is F-016's "can the user open this email" check; `checkSource` is not called a second time.
+- **ASSUMPTION** (T045): capture's confirm asks the store F-016's hidden-links question about the not yet existing interaction (logged as F-016 logs it), only so that confirm is closed wherever F-016's is (CR-F016-09).
+- **ASSUMPTION** (T045): "a person with no role" answers `confirm_rule_role_missing` with F-016's sentence, which names nobody; TS-21 says "naming the person". **For the code gate.**
+- **ASSUMPTION** (T045): `attachments` must name every storable file of the message exactly once. A message with more than 20 files lists only 20 in the review, so the screen takes the full list from the source door.
+- **ASSUMPTION** (T045, T046): the item read before a confirm or dismiss returns nothing to the caller, so it adds no `read` entry to the access log; the change and every refusal are logged.
+- **ASSUMPTION** (T045): a follow-up change set that fails leaves the remainder row with its keys; writing it again is T056. No file is stored yet (T055).
+- **ASSUMPTION** (T046): empty values are written as `""` for the two JSON columns and `null` for note text and shared identity.
+- Not in these tasks: "already recorded" and the identity lock (T051), so two users can each confirm the same source until then.
+
+### Edits to other features' files in T038 to T046
+
+| File | What and why | Tests |
+|---|---|---|
+| `api/interaction-write-doors.ts` (F-016) | CR-F018-04: the write builder, the source fields and the hidden-text check moved to `interactions/confirmed-write.ts`; behaviour unchanged | F-016 suites, 632 passed |
+| `interactions/source-reference.ts`, `source-view.ts` (F-016) | Comments only: the stored source type `note` | same |
+| `mocks/record-store/change-set.ts`, `record-rules.ts`, `operation-context.ts`, `SPEC.md` (F-005) | RS-05 for a confirmed create is judged at the end of its change set (see above) | `record-store-confirmed-create`, record-store contract tests |
+| `tests/helpers/started-system.ts` | `changeMailMessage` | TS-21, TS-23 |
+| This feature's earlier tests: `capture-audit` "a confirm", `capture-review-marks`, `capture-save-email`, `capture-no-body-stored` | Set-up only: each now runs the internal-people sync, and "a confirm" sends the review's own proposal (it sent a role that is not an id). No assertion weakened | themselves |
+
 ## T020 waits for a person
 
 **Blocked.** Pack 2.15.0 makes a new generation of the identity seed (GEN-021) and of its change records. The identity mock refuses to start until a person has written the two review records, `governance/approvals/004-sign-in-with-entra/directory-review-GEN-021.yaml` and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R11.yaml` (FR-033, F-004). The agent may not write them. Until then every test that starts the whole system fails on the 2.15.0 seeds. After the records are written: `npm run generate` (it picks up the record's hash), then `npm test -- --maxWorkers=3`, then tick T020.

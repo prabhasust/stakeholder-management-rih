@@ -9,7 +9,7 @@ import { noteSent, wasSent, type Send } from "../api/interaction-retries";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "../api/register-door-call";
 import { problem, problemOfWrite } from "../api/register-write-doors";
 import type { RegisterReader } from "../register/register-reads";
-import type { captureAccessOf } from "./capture-access";
+import type { CaptureAccess } from "./capture-access";
 import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
 import { EMPTIED_VALUES } from "./inbox-items";
 import { readItemToChange } from "./item-to-change";
@@ -32,7 +32,7 @@ export async function dismissCapture(
   noteSent(services, send);
   const written = await withCaptureChangeRecorded(recording, {
     step: "dismissed", action: "edit", itemId: item.id, scope: String(item.scope),
-    sensitivity: item.sensitivity as ReturnType<typeof captureAccessOf>["sensitivity"],
+    sensitivity: item.sensitivity as CaptureAccess["sensitivity"],
     call: () => reader.request.store.updateRecord("capture-item", item.id, version, { status: "dismissed", ...EMPTIED_VALUES }),
   });
   return written.status === "failure" ? problemOfWrite(reader, written) : dismissed(written.value.version);

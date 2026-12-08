@@ -18,7 +18,7 @@ import { CONFIRM_RULE_SENTENCES } from "../interactions/confirm-rules";
 import { proposedAccessOf, type InteractionInput } from "../interactions/interaction-write-input";
 import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
-import { captureAccessOf } from "./capture-access";
+import { captureAccessOf, type CaptureAccess } from "./capture-access";
 import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
 import { ownRateRecords, ownWaitingAttachments } from "./capture-records";
 import { confirmRequestOf, type ConfirmRequest } from "./confirm-request";
@@ -160,7 +160,7 @@ async function write(context: ConfirmContext, item: StoredRecord, sets: ConfirmC
   const { reader } = context;
   const written = await withCaptureChangeRecorded(context, {
     step: "confirmed", action: "edit", itemId: item.id, scope: String(item.scope),
-    sensitivity: item.sensitivity as ReturnType<typeof captureAccessOf>["sensitivity"],
+    sensitivity: item.sensitivity as CaptureAccess["sensitivity"],
     // The new interaction has its own entry in the access log, beside the item's.
     call: () => withChangeLogged(reader.request, {
       operation: OPERATION, action: "create", storeTable: storeTableOf("interaction"), id: undefined,
