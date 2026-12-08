@@ -1,0 +1,101 @@
+# Implementation notes: F-052 theme version 3
+
+## Decisions taken by default
+
+- ASSUMPTION: no commits are made by the builder. `tasks.md` says "one task per commit", but
+  `prompts/implement-guardrails.md` (named by the person who started this run) says the workflow commits. The guardrails
+  were followed.
+- ASSUMPTION: the "form refused" state of the screen list is a 403 on save, as `plan.md` "Screens" says, not the
+  "you may not log an interaction" page.
+- ASSUMPTION: the token schema is versioned in `specs/010-web-app-shell/contracts/` (the published copy the product
+  reads). The identical copy in the F-050 folder is left as that feature approved it, and the F-050 contract test now
+  points at the published one.
+- ASSUMPTION (gap in the plan, for the coordinator): `theme-v3-ui.md` §2 draws the product name in the heading colour,
+  but a profile may bring a dark sidebar (the second brand does), where that slate is about 2:1 and fails WCAG 1.4.3.
+  So `apply-tokens.ts` gives the name the heading colour on the package sidebar and the sidebar's own text colour when
+  the profile sets `color.sidebar.background`. Tested in `apply-tokens.test.ts`.
+- ASSUMPTION: the margin rules for the privacy notice and style guide headings sit in `theme/base.css`, because the
+  token-use check allows `--margin-*` only in the theme folder and the check was not changed.
+- ASSUMPTION: the current item's tint in the bottom bar and More panel is widened with a shadow, not padding, so no
+  item changes size (FR-011).
+- Risk count line box (T016): 58.8px, the base reading with `--font-size-title-1: 40px` on a planted grid.
+
+## Failing runs seen before the code (test first)
+
+| Task | Command | What failed |
+|---|---|---|
+| T001 | `npm test -- tests/unit/design-screen-list.test.ts` | 24 missing "row N: state" entries |
+| T003 | `npm test -- tests/unit/compare-layout.test.ts` | the module `scripts/compare-layout.ts` did not exist |
+| T008 | `npm test -- tests/contract tests/unit/environment-profile-tokens.test.ts` | schema titles, the five new colours, report 1.2.0 and the profile's refusal of `font.size.body` |
+| T010 | `npm test -- packages/design-tokens tests/unit/design-tokens apps/web/src/shared/theme` | version 3 values, new roles, re-points, `resolveColour`, version 2 values still present (87 failures) |
+| T004 | `npm test -- tests/unit/theme-v3-sizes.test.ts` | `11ch` in `theme-components.css` |
+| T012 | `npm test -- packages/design-tokens/contrast.test.ts tests/unit/design-tokens/contrast.test.ts` | 10 failures: new pairs, 7:1, `notChecked`, removed pairs |
+
+## Failures on the unchanged product (found by new screen entries)
+
+| Screen entry | Check | Fixed in |
+|---|---|---|
+| `register-stakeholder-loading` | `design-theme-checks.spec.ts` (b) "at least one card": the loading bars sit on the canvas | T021 |
+| `person-history`, `person-history-empty`, `organisation-history` | `design-accessibility.spec.ts` focus ring: one unnamed control in the history filters is outlined in the text colour | T021 |
+| `interaction-new-form-foot`, `interaction-source-panel`, `-error` | reflow test looked for the "Simulated data" tag while the page was scrolled to a lower part. A test fault, not a product one: the test now scrolls up first for these entries | T002 |
+
+The T002 browser run was `design-theme-checks.spec.ts` over every entry and `design-accessibility.spec.ts` in light over
+the 24 new entries, not the whole `npm run test:e2e`: only the specs that read the screen list see a new entry, and the
+whole run is made at T018. The other failures of that run were the sidebar focus ring, seen failing for T015.
+
+## Changed look assertions (FR-017)
+
+| File | Old assertion | New assertion | Task |
+|---|---|---|---|
+| `tests/unit/environment-profile-tokens.test.ts` | a profile may set `font.size.body` to 14 to 16 px | `font.size.body` is refused whatever its value | T008 |
+| `tests/unit/design-tokens/tokens.test.ts` | body text is 14 to 16 px | body text is 12px | T010 |
+| `tests/unit/design-tokens/apply-tokens.test.ts` | a text size outside 14 to 16 px is not applied | no profile text size is applied | T010 |
+| `packages/design-tokens/theme-tokens.test.ts` | version 2 values, serif display family | version 3 values in all three sets, interface stack for titles | T010 |
+| `tokens.test.ts` and the three contract tests | token document and schema 2.1.0, report 1.1.0 | 2.2.0 and 1.2.0 | T008, T010 |
+| `packages/design-tokens/theme-tokens.test.ts` | pairs for the amber button; white counts on bands at 3:1; `PAIRS_LEFT_OUT` | band ink pairs as text; the "not checked" list is asserted in `contrast.test.ts` | T012 |
+| `tests/unit/design-tokens/contrast.test.ts` | nine F-010 pairs first; text needs 4.5 in every set | eight (secondary text on `surface.alt` is no longer drawn); 7 in the contrast set | T012 |
+| `tests/e2e/design-shell-theme.spec.ts` | page title in a serif family | page title in the interface family | T014 |
+| `tests/e2e/shell-colour-signals.spec.ts` | current item weight 700 | weight 500, with `aria-current` and the bar still asserted | T014 |
+| `tests/e2e/design-theme.spec.ts` | title 40px serif 600 in brand green; amber button; green sidebar | 18px, interface family, 500, heading slate; navy button; pale sidebar | T016 |
+| `tests/e2e/design-register-theme.spec.ts`, `design-style-guide-theme.spec.ts`, `design-framework-record.spec.ts` | name or title in a serif family | the interface family (`^system-ui`, since "sans-serif" would match `/serif/`) | T016 |
+| `tests/e2e/design-polish.spec.ts`, `design-theme-checks.spec.ts` | current item 700; card titles 600 or more | 500; card titles exactly 500 | T016 |
+| `tests/e2e/design-accessibility.spec.ts` (CR-F052-01 D) | a sidebar control's focus ring is the sidebar text colour | `color.focus.ring`, like every other control | T015 |
+
+## How to read this change
+
+Read in this order. Nothing here changes what a screen does or says; it changes type and colour.
+
+1. `packages/design-tokens/base.ts` and `tokens.ts`: the version 3 values, the six new token names and
+   `resolveColour`, the one rule both the page and the contrast report use for a colour.
+2. `component-tokens.ts`: which role each part now takes (navy button, slate titles, warm bar).
+3. `token-pairs.ts` and `contrast.ts`: what is checked, and the new list of what is not and why.
+4. `apps/web/src/shared/theme/layout.css`: the line boxes and margins. Text got smaller, so each rule that sets a text
+   size also sets its old line height from here. That is why so many CSS files have a one-line change.
+5. `base.css`, then `shell.css` (current item, bottom bar, More panel), then the other style files (text roles only).
+6. The only changes outside styles and tokens: `BottomBar.tsx` marks Home as the current page, and `apply-tokens.ts`
+   chooses the product name's colour.
+
+## Plan documents updated
+
+- `specs/010-web-app-shell/contracts/design-tokens.schema.json`, `environment-profile.schema.json`,
+  `contrast-report.schema.json` (CR-F052-01 A to C, T009).
+- `specs/010-web-app-shell/contracts/shell-ui.md`, `specs/050-design-system-and-modern/contracts/design-system-ui.md`,
+  `specs/051-design-system-families-for/contracts/families-ui.md` (CR-F052-02, words only, T015).
+
+## Progress
+
+- T001, 8 Dec: `npm test -- tests/unit/design-screen-list.test.ts`, 6 passed.
+- T002, 8 Dec 16:50: screen list test and route check pass; accessibility on the 24 new entries, 53 passed, 19 failed
+  (listed above).
+- T004, T006, T014, T016, 8 Dec 16:40: failing-first browser run of the new theme specs on unchanged product code,
+  46 failed, 19 passed. The margin guards of T004 pass on the base, as meant.
+- T003, 8 Dec 16:07: `npm test -- tests/unit/compare-layout.test.ts`, 17 passed; `npm run test:e2e:layout-before`
+  measured 247 pages into `evidence/layout/before.json` (8.5 MB). Product code was the base commit's
+  (`git diff --stat 0f299759 HEAD -- apps packages services` empty; only test files differed in the working tree). One
+  page failed on a slow list reply in the full run and was measured again alone.
+- T008 to T013, 8 Dec 16:45: `npm test -- packages/design-tokens tests/unit/design-tokens apps/web/src/shared/theme
+  tests/contract ...`, 1304 passed; one planted-value test of this feature was wrong (it planted the light set's old
+  colour into the dark set) and was corrected to plant each set's own; one contract suite timed out in a hook under load
+  and passed alone. `npm run tokens:contrast`, package and second brand, exit 0 (no failing row). `npm run type-check`
+  passes. No value needed the FR-009 fallback.
+

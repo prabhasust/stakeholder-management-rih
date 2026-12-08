@@ -41,10 +41,10 @@ const cardCount = (page: Page, background: string, radius: string) => page.evalu
     return style.backgroundColor === colour && style.borderTopLeftRadius === corner && element.getBoundingClientRect().width >= 200;
   }).length, [background, radius] as const);
 
-/** (c) Card titles that are not plain bold text. */
+/** (c) Card titles that are not plain medium-weight text. */
 const badCardTitles = (page: Page) => page.evaluate(() =>
   [...document.querySelectorAll(".section-title-row")]
-    .filter((row) => row.querySelector(".title-badge") !== null || Number(getComputedStyle(row.querySelector(".section-title")!).fontWeight) < 600)
+    .filter((row) => row.querySelector(".title-badge") !== null || Number(getComputedStyle(row.querySelector(".section-title")!).fontWeight) !== 500)
     .map((row) => row.textContent ?? ""));
 
 /** (d) Buttons, tabs and menu items written in capitals by a style. */

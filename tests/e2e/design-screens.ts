@@ -47,6 +47,8 @@ export interface DesignScreen {
   nothingToFocus?: boolean;
   /** True when the screen is the wait itself: its loading bars never go, so no spec waits for them to. */
   staysLoading?: boolean;
+  /** Opening the screen drives the browser clock, so a caller must not fix the time first. */
+  ownClock?: boolean;
   /** What to do once the SIMULATED DATA tag has been seen, when the part to look at is further down the page. */
   thenScroll?: (page: Page) => Promise<void>;
 }
@@ -163,7 +165,7 @@ const shellState = (id: string, row: number, state: string, open: DesignScreen["
   ({ id, row, states: [state], feature: "F-010", user: REGISTER_USER, open, userMenuCovered: true });
 
 const SHELL_ENTRIES: readonly DesignScreen[] = [
-  shellState("shell-hub-unavailable", 7, "hub unavailable", openHubUnavailable),
+  { ...shellState("shell-hub-unavailable", 7, "hub unavailable", openHubUnavailable), ownClock: true },
   shellState("shell-privacy-notice", 8, "privacy notice", openPrivacyNotice),
   shellState("shell-more-panel", 9, "more panel", openMorePanel),
   shellState("shell-user-menu", 10, "user menu", openUserMenu),

@@ -16,7 +16,7 @@
   background: var(--component-card-background);
   border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
-  font-weight: var(--font-weight-strong);
+  font-weight: var(--font-weight-medium);
   text-decoration: none;
 }
 
@@ -79,6 +79,8 @@
   color: var(--component-toggle-selected-text);
   border-radius: var(--component-chip-radius);
   font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
 }
 
 .risk-grid {
@@ -92,10 +94,11 @@
 
 .risk-cell {
   padding: var(--space-2);
-  color: var(--color-brand-onPrimary);
+  color: var(--component-band-ink);
   border-radius: var(--radius-small);
-  font-size: var(--font-size-title-1);
-  font-weight: var(--font-weight-strong);
+  font-size: var(--component-type-number-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-risk-count);
   text-align: center;
 }
 
@@ -108,6 +111,7 @@
 }
 
 .risk-band-high {
+  color: var(--component-band-ink-risk);
   background: var(--color-status-risk);
 }
 
@@ -115,5 +119,6 @@
 .home-help {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
-  font-size: var(--component-type-label-size);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
 }

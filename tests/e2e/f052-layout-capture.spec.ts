@@ -10,7 +10,8 @@ import { DESIGN_SCREENS, showInBrowser, waitUntilLoaded, type DesignScreen } fro
 
 const side = process.env.F052_LAYOUT;
 const folder = "specs/052-theme-version-3-light/evidence/layout";
-const parts = `test-results/f052-layout-${side}`;
+/** One file per measured page. Outside test-results, which each run empties, so a failed page can be measured alone. */
+const parts = `node_modules/.cache/f052-layout-${side}`;
 
 const VIEWPORTS = [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 390, height: 844 }];
 /** FR-011 holds in either density; these three are the list, record and form screens. */
@@ -104,7 +105,8 @@ for (const { screen, width, height, density } of CASES) {
   test(`${side}: ${screen.id} at ${width} × ${height}, ${density}`, async ({ page }) => {
     mkdirSync(parts, { recursive: true });
     await page.setViewportSize({ width, height });
-    await page.clock.setFixedTime(NOW);
+    // A screen that drives the clock itself cannot also have it fixed; it shows no date.
+    if (!screen.ownClock) await page.clock.setFixedTime(NOW);
     if (density === "compact") await page.addInitScript(() => window.sessionStorage.setItem("srih.density", "compact"));
     await showInBrowser(page, screen);
     await waitUntilLoaded(page, screen);

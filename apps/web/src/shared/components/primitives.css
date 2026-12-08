@@ -25,7 +25,9 @@
   border-radius: var(--radius-pill);
   background: var(--component-avatar-brand-background);
   color: var(--component-avatar-brand-text);
-  font-weight: var(--font-weight-strong);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-body);
 }
 
 /* Initials drawn as generated content, for a button whose own name already says who it is. */
@@ -36,13 +38,17 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  /* Not on the text baseline: that moves with the text size, and the line around a chip would grow (F-052 FR-011). */
+  vertical-align: top;
   margin-right: var(--space-1);
   padding: calc(var(--space-unit) * 0.25) var(--space-sm);
   color: var(--component-chip-text);
   background: var(--color-surface);
   border: 1px solid var(--component-divider-border);
   border-radius: var(--component-chip-radius);
-  font-size: var(--font-size-small);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-small);
 }
 .chip-ai { margin-left: var(--space-1); border-color: var(--component-chip-border-ai); }
 /* A status is a tinted pill; its icon and word say the same as the colour. */
@@ -125,14 +131,14 @@
 .tabs-tab {
   min-height: var(--density-control);
   padding: 0 var(--space-2);
-  color: var(--color-text);
+  color: var(--component-title-text);
   background: transparent;
   border: 0;
   border-bottom: var(--space-unit) solid transparent;
   border-bottom-width: calc(var(--space-unit) * 0.375);
   text-transform: none;
 }
-.tabs-tab[aria-selected="true"] { border-bottom-color: var(--component-tabs-indicator); font-weight: var(--font-weight-strong); }
+.tabs-tab[aria-selected="true"] { border-bottom-color: var(--component-tabs-indicator); }
 .tabs-panel { padding-top: var(--space-2); }
 
 /* ----- skeleton: still blocks that reserve the content's height, no shimmer ----- */
@@ -162,17 +168,17 @@
 }
 .round-action .icon { margin-right: 0; }
 .profile-card-facts { margin: 0; }
-.profile-card-facts dt { color: var(--component-text-muted); font-size: var(--font-size-small); }
+.profile-card-facts dt { color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-small); }
 .profile-card-facts dd { margin: 0 0 var(--space-1); }
 .assistant-panel { padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
 .assistant-chips { display: flex; gap: var(--space-1); flex-wrap: wrap; margin: var(--space-1) 0; }
-.assistant-chips .chip { margin-right: 0; background: var(--color-surface); color: var(--component-chip-text); font: inherit; text-transform: none; }
+.assistant-chips .chip { margin-right: 0; background: var(--color-surface); color: var(--component-chip-text); font: inherit; font-size: var(--component-type-chip-size); font-weight: var(--font-weight-medium); line-height: var(--line-box-body); text-transform: none; }
 .assistant-answer { margin: var(--space-1) 0; padding: var(--space-2); background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
 .assistant-answer h4 { margin: 0 0 var(--space-1); }
 .conversation-list { margin: 0; padding: 0; list-style: none; background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
 .conversation-row { position: relative; display: flex; gap: var(--space-2); align-items: center; padding: var(--space-1) var(--space-2); min-height: var(--density-row); border-bottom: 1px solid var(--component-card-border); }
 .conversation-main { flex: 1; min-width: 0; }
-.conversation-name { margin: 0; font-weight: var(--font-weight-strong); }
+.conversation-name { margin: 0; color: var(--component-title-text); font-weight: var(--font-weight-medium); }
 .conversation-preview { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--component-text-muted); }
 .conversation-time { position: relative; color: var(--component-text-muted); white-space: nowrap; }
 .conversation-time:hover::after, .conversation-time:focus::after {
@@ -206,7 +212,7 @@
 /* The card drawn still, as the style guide shows it: in the flow of the page and not over it. */
 .preview-card-still { position: static; display: inline-block; min-width: 0; max-width: 100%; }
 .preview-who { display: flex; gap: var(--space-2); align-items: center; }
-.preview-name { margin: 0; font-weight: bold; }
+.preview-name { margin: 0; color: var(--component-title-text); font-weight: var(--font-weight-medium); }
 .preview-line { margin: 0; display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; color: var(--component-text-muted); }
 .preview-hidden { display: inline-flex; gap: var(--space-1); align-items: center; }
 
@@ -217,7 +223,7 @@
 .people-grid-card .avatar { width: var(--size-tile); height: var(--size-tile); }
 .people-grid-body { min-width: 0; flex: 1 1 calc(var(--space-unit) * 30); }
 .people-grid-line > [data-testid="stakeholder-title"] ~ [data-testid="stakeholder-organisation"]:not(:empty)::before { content: "·"; margin: 0 var(--space-1); }
-.people-grid-card .people-grid-name a { color: var(--color-text); font-weight: var(--font-weight-strong); text-decoration: none; }
+.people-grid-card .people-grid-name a { color: var(--component-title-text); font-weight: var(--font-weight-medium); text-decoration: none; }
 .people-grid-card .people-grid-name a:hover { text-decoration: underline; }
 .people-grid-aside { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; }
 .people-grid-line, .people-grid-name { margin: 0; }
@@ -227,6 +233,8 @@
 .people-grid-name a:focus { overflow: visible; white-space: normal; }
 .people-grid-line { color: var(--component-text-muted); }
 .people-grid-facts { margin: 0; color: var(--component-text-muted); }
+/* A selected card is tinted, so its secondary lines take the body colour (F-052 FR-008). */
+.people-grid-card[data-selected] :is(.people-grid-line, .people-grid-facts) { color: var(--color-text); }
 .people-grid-facts > div { display: flex; gap: var(--space-1); }
 .people-grid-facts dd { margin: 0; }
 .org-chart-area { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -239,6 +247,6 @@
 .org-chart > .org-root { padding-left: 0; border-left: 0; }
 .org-node { display: inline-flex; gap: var(--space-1); align-items: center; padding: var(--space-1); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
 .org-node-select, .org-node-toggle { font: inherit; color: var(--component-link-text); background: none; border: 0; cursor: pointer; }
-.org-node-selected { font-weight: bold; outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--component-focus-offset); }
+.org-node-selected { font-weight: var(--font-weight-medium);outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--component-focus-offset); }
 .org-list-item { padding: var(--space-1); padding-left: calc(var(--size-depth, 0) * var(--space-3) + var(--space-1)); }
 .dashboard-look { display: flex; flex-direction: column; gap: var(--space-2); }

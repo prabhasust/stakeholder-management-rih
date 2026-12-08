@@ -79,6 +79,19 @@ describe("the layout comparison", () => {
     expect(differences.every((difference) => !difference.failing)).toBe(true);
   });
 
+  // An inline box is as tall as its font, whatever its line box; the line box around it is compared on its own.
+  it("lists, without failing, the height of an inline element whose line box is unchanged", () => {
+    const differences = compareOne({ box: { width: 40, height: 18 } }, { inline: true, box: { width: 40, height: 15 } });
+    expect(differences.filter((difference) => difference.property === "height")).toMatchObject([{ failing: false }]);
+  });
+
+  it("lists, without failing, a table cell that follows its row when text elsewhere wraps less", () => {
+    const cell = (selector: string, lines: number, height: number) => element({ selector, text: "", lines, box: { width: 300, height } });
+    const before = capture(record([cell("td.name", 3, 100), cell("td.date", 1, 100)]));
+    const differences = compareLayout(before, capture(record([cell("td.name", 2, 78), cell("td.date", 1, 78)])));
+    expect(differences.every((difference) => !difference.failing)).toBe(true);
+  });
+
   it("fails when a compact record is on one side only", () => {
     const comfortable = record([element()]);
     const compact = record([element()], { density: "compact" });

@@ -24,7 +24,7 @@ async function walkWithKeyboard(page: Page, limit: number) {
       return {
         label: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? element.tagName,
         // The token as it applies where the control sits: the style guide's preview has its own value set.
-        ring: computed.getPropertyValue(element.closest(".shell-sidebar") === null ? "--color-focus-ring" : "--component-sidebar-text").trim(),
+        ring: computed.getPropertyValue("--color-focus-ring").trim(),
         outlineColor: computed.outlineColor,
         outlineWidth: computed.outlineWidth,
         outlineOffset: computed.outlineOffset,
@@ -52,8 +52,7 @@ for (const screen of DESIGN_SCREENS) {
         expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
       });
 
-      // F-051 theme version 2: the ring is 2px, and on the deep green sidebar it takes the sidebar's light text colour,
-      // because the brand colour would not show there.
+      // F-052 theme version 3: the sidebar is pale, so its controls take the same 2px ring as every other control.
       test("every focused control shows the focus ring: token colour, 2px wide, 2px offset", async ({ page }) => {
         await showScreen(page, screen, set);
         const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-focus-ring").trim());
@@ -83,6 +82,8 @@ for (const screen of DESIGN_SCREENS) {
           } else {
             await reshowScreen(page, screen, set);
           }
+          // The tag sits at the head of the page. A screen that scrolls to a lower part is taken back up first.
+          if (screen.thenScroll) await page.evaluate(() => window.scrollTo(0, 0));
           await expect(page.getByTestId("simulated-data-marker"), `${width}px`).toBeInViewport();
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow, `${width}px needs no sideways scroll`).toBeLessThanOrEqual(0);

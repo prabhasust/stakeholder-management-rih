@@ -1,5 +1,5 @@
 /* F-051 FR-037: the sign-in card, centred on the canvas. The mark sits on the card's white, so it is filled with the
-   sidebar's green here to keep the same look it has on the sidebar. */
+   sidebar's background here to keep the same look it has on the sidebar (F-052: its letter is the brand colour). */
 .sign-in-page {
   display: flex;
   justify-content: center;
@@ -18,7 +18,6 @@
 }
 
 .sign-in-page .product-mark {
-  color: var(--component-sidebar-text);
   background: var(--component-sidebar-background);
 }
 

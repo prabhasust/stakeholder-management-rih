@@ -67,7 +67,7 @@ test.describe("2 to 6. record and list polish at 1280 px", () => {
     expect(ring).toBe("solid");
   });
 
-  test("4. navigation items are full-width rows without underline; the current one has the bar and bold", async ({ page }) => {
+  test("4. navigation items are full-width rows without underline; the current one has the bar and medium weight", async ({ page }) => {
     await showScreen(page, screenById("register-stakeholder-list"), "light");
     const current = page.locator('[data-testid="shell-navigation"] a[aria-current="page"]');
     await expect(current).toHaveCount(1);
@@ -80,7 +80,7 @@ test.describe("2 to 6. record and list polish at 1280 px", () => {
       expect(style.decoration).toBe("none");
       expect(Math.round(style.width)).toBe(Math.round(style.parent));
     }
-    expect(await current.evaluate((element) => getComputedStyle(element).fontWeight)).toBe("700");
+    expect(await current.evaluate((element) => getComputedStyle(element).fontWeight)).toBe("500");
     await expect(current.getByTestId("nav-current-mark")).toBeVisible();
     // Hover changes the row's background, from a component token.
     const before = await other.evaluate((element) => getComputedStyle(element).backgroundColor);

@@ -9,7 +9,7 @@
   gap: var(--space-2);
 }
 
-/* A group of the form: a hairline above and a bold title (design-system.md 12.4). */
+/* A group of the form: a hairline above and a medium title (design-system.md 12.4). */
 .interaction-group {
   display: flex;
   flex-direction: column;
@@ -24,8 +24,10 @@
   float: left;
   width: 100%;
   padding: 0;
+  color: var(--component-title-text);
   font-size: var(--component-type-heading-size);
-  font-weight: var(--font-weight-strong);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-section-heading);
 }
 
 /* Topic chips and the buttons that add one, in a row with no list marks. */
@@ -133,6 +135,7 @@
 .interaction-card h3 {
   margin: 0 0 var(--space-sm);
   font-size: var(--component-type-heading-size);
+  line-height: var(--line-box-section-heading);
 }
 
 /* The date and title of one removed interaction, with its Restore button at the end. */

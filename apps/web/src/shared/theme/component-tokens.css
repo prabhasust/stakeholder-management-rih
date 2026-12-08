@@ -1,8 +1,16 @@
 /*
  * Rules that every component shares and that read component tokens only (F-050 FR-009, UI-C2).
  * The component tokens themselves are custom properties written by apply-tokens.ts, each holding the value of the
- * semantic token it refers to, so this file declares none of its own. The motion and density files (T019) come next.
+ * semantic token it refers to. The motion and density files (T019) come next.
  */
+
+/* The three tokens theme version 3 adds for the progress bar and the meaning-colour bands. They are named here so a
+   reader of the styles finds them; apply-tokens.ts writes the same references over these (F-052 FR-007). */
+:root {
+  --component-progress-track: var(--color-progress-track);
+  --component-band-ink: var(--color-band-ink);
+  --component-band-ink-risk: var(--color-band-ink-risk);
+}
 
 /* Every focusable element shows the one ring (UI-C2): colour, width and offset all from tokens. */
 :focus-visible {

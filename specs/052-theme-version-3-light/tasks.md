@@ -59,19 +59,19 @@ first, and tokens must come before any screen. Each task carries its story label
 
 ### 1A. Screen list and "before" measurement (no product code changes)
 
-- [ ] T001 [US4] [FR-013, FR-056] Write the failing screen-list completeness test for every FR-013 state — `tests/unit/design-screen-list.test.ts` — test: TS-10
+- [X] T001 [US4] [FR-013, FR-056] Write the failing screen-list completeness test for every FR-013 state — `tests/unit/design-screen-list.test.ts` — test: TS-10
   - Add to `NAMED_STATES` (rows are F-051's, `specs/051-design-system-families-for/plan.md` "Screens"), keeping every existing name:
     - row 12: `detail panel`, `card selected`, `loading`, `empty`, `no match`, `error`;
     - rows 16 and 17: `error`;
     - row 26: `engager view`, `form error`, `form refused`, `form foot`, `edit form`, `edit form error`, `remove confirmation`, `removed empty`, `source panel`, `source panel error`, `interaction not found`, `person history`, `person history empty`, `person history error`, `person history no match`, `organisation history`.
   - Expected failure: the test lists each missing "row N: state".
-- [ ] T002 [US4] [FR-013] Add the missing screen entries so the completeness test and the route check pass — `tests/e2e/design-screens.ts`, `tests/e2e/design-screen-states.ts`, `scripts/list-routes.ts` — test: TS-10
+- [X] T002 [US4] [FR-013] Add the missing screen entries so the completeness test and the route check pass — `tests/e2e/design-screens.ts`, `tests/e2e/design-screen-states.ts`, `scripts/list-routes.ts` — test: TS-10
   - Tests only: no file under `apps/` or `packages/` changes.
   - A state the running app cannot be asked for is forced with `page.route`, as F-051 does: held reply (loading), empty page (empty), aborted reply (error), 403 on save (refused).
   - Mark a loading entry with a new `DesignScreen` flag (for example `staysLoading`) so no spec waits for it to finish. The foot state scrolls after the "Simulated data" check.
   - Keep F-050's 12 entries first and in order.
   - Run `npm run test:e2e`. A new entry also runs in other specs; record any failure on the unchanged product in `implementation-notes.md` with the later task that fixes it. Never skip it.
-- [ ] T003 [US2] [FR-004, FR-011, FR-012, FR-021] Build the layout capture and comparison, test first, and capture `before.json` on unchanged product code — `tests/unit/compare-layout.test.ts`, `scripts/compare-layout.ts`, `tests/e2e/f052-layout-capture.spec.ts`, `package.json`, `specs/052-theme-version-3-light/evidence/layout/before.json` — test: TS-06
+- [X] T003 [US2] [FR-004, FR-011, FR-012, FR-021] Build the layout capture and comparison, test first, and capture `before.json` on unchanged product code — `tests/unit/compare-layout.test.ts`, `scripts/compare-layout.ts`, `tests/e2e/f052-layout-capture.spec.ts`, `package.json`, `specs/052-theme-version-3-light/evidence/layout/before.json` — test: TS-06
   - Failing test first, on small hand-made capture objects: the comparison **fails** on a 1 px change of any declared size of FR-011, on a changed line box, on changed element text, on changed document order and on a page zoom or scale other than 1; it **lists without failing** a content-sized width (button, chip, pill, tab, automatic table column) and a shorter card whose height follows its text.
   - The capture spec runs only when `F052_LAYOUT=before|after` (a new gated spec). Shape: `data-model.md` §6. Every entry of the screen list at 1440 × 900, 1024 × 768 and 390 × 844; one seeded user per entry; light set, comfortable density, clock fixed with `page.clock`.
   - Also capture `register-stakeholder-list`, `register-person-page` and `register-new-person-form` in **compact** density at the same three viewports (FR-011 "in either density"; set `srih.density` as `design-accessibility.spec.ts` does). Each record names its `density`. The comparison pairs records by route, viewport and density, and the failing test also fails when a compact record is missing on one side.
@@ -102,30 +102,30 @@ first, and tokens must come before any screen. Each task carries its story label
 
 ### 1C. Contracts, tokens and contrast report
 
-- [ ] T008 [P] [US1] [FR-007, FR-018, FR-027] Write the failing contract tests for CR-F052-01 — `tests/contract/theme-v3-contracts.test.ts`, `tests/unit/environment-profile-tokens.test.ts` — test: TS-01
+- [X] T008 [P] [US1] [FR-007, FR-018, FR-027] Write the failing contract tests for CR-F052-01 — `tests/contract/theme-v3-contracts.test.ts`, `tests/unit/environment-profile-tokens.test.ts` — test: TS-01
   - The three schemas compile with ajv. A profile with `font.size.body` (`14px` or `12px`) is **refused**. A profile with the five new colour roles in hex is **accepted**. `url(x)`, `;` or `}` in any of the five is **refused** (T-52-01).
   - A contrast report with `required: 7` and a `notChecked` list validates. An undeclared property is refused in each of the three documents.
   - The token document validates against 2.2.0 (stays red until T011; say so in the failing-run note).
   - Update the old "14 to 16 px is accepted" assertion.
-- [ ] T009 [US1] [FR-007, FR-018, FR-027] Apply CR-F052-01 parts A, B and C to the published schemas — `specs/010-web-app-shell/contracts/design-tokens.schema.json`, `specs/010-web-app-shell/contracts/environment-profile.schema.json`, `specs/010-web-app-shell/contracts/contrast-report.schema.json` — test: TS-01
+- [X] T009 [US1] [FR-007, FR-018, FR-027] Apply CR-F052-01 parts A, B and C to the published schemas — `specs/010-web-app-shell/contracts/design-tokens.schema.json`, `specs/010-web-app-shell/contracts/environment-profile.schema.json`, `specs/010-web-app-shell/contracts/contrast-report.schema.json` — test: TS-01
   - Exactly the tables of CR-F052-01. `schemaVersion` values of profiles do not change.
   - Update version assertions in `tests/contract/f010-contracts.test.ts`, `design-system-contracts.test.ts` and `families-contracts.test.ts` where they name 2.1.0 or 1.1.0.
-- [ ] T010 [US1] [FR-001, FR-002, FR-003, FR-006, FR-007, FR-010, FR-015, FR-027] Write the failing token tests: values, re-points, version 2 check, resolver and profile refusal — `packages/design-tokens/theme-tokens.test.ts`, `packages/design-tokens/tokens.test.ts`, `packages/design-tokens/version-2-values.test.ts`, `tests/unit/design-tokens/tokens.test.ts`, `tests/unit/design-tokens/apply-tokens.test.ts`, `apps/web/src/shared/theme/apply-tokens.test.ts` — test: TS-02, TS-03, TS-05
+- [X] T010 [US1] [FR-001, FR-002, FR-003, FR-006, FR-007, FR-010, FR-015, FR-027] Write the failing token tests: values, re-points, version 2 check, resolver and profile refusal — `packages/design-tokens/theme-tokens.test.ts`, `packages/design-tokens/tokens.test.ts`, `packages/design-tokens/version-2-values.test.ts`, `tests/unit/design-tokens/tokens.test.ts`, `tests/unit/design-tokens/apply-tokens.test.ts`, `apps/web/src/shared/theme/apply-tokens.test.ts` — test: TS-02, TS-03, TS-05
   - Every token of `data-model.md` §1 has its light and dark value; every contrast value of an existing token equals the base commit's; every type size has its `data-model.md` §1.6 value (`font.size.body` 12 px, `small` and `chip` 11, `title.3` 12, `title.2` 13, `title.1` 18, `number` 20, `input.touch` 16); `font.family.display` holds no serif family.
   - The component re-points of `data-model.md` §2 resolve as stated (primary button fill `#28375D`, hover `#1C2745`, label `#FFFFFF`; dark `#A9BCEB` with `#101A33`).
   - Version 2 check (`data-model.md` §5): lists (a) and (b). A planted version 2 value in each of the three sets fails and names the role and the set.
   - `resolveColour`: profile accent only → the bar is the accent; accent and bar → the bar override; neither → the package value. `font.size.body` in a profile is not applied.
   - Apply-step refusal (T-52-01, TS-05), for each of `color.text.heading`, `color.sidebar.current.bar`, `color.progress.track`, `color.band.ink` and `color.band.ink.risk`: a profile value of `url(x)`, or one holding `;` or `}`, is not applied and the property holds the package value; a hex value is applied.
-- [ ] T011 [US1] [FR-001, FR-002, FR-003, FR-006, FR-007, FR-010, FR-015, FR-027] Change the token values, add the new roles and `resolveColour` — `packages/design-tokens/base.ts`, `semantic-names.ts`, `tokens.ts`, `component-tokens.ts`, `apps/web/src/shared/theme/apply-tokens.ts`, `apps/web/src/shared/theme/component-tokens.css` — test: TS-01, TS-02, TS-03, TS-05
+- [X] T011 [US1] [FR-001, FR-002, FR-003, FR-006, FR-007, FR-010, FR-015, FR-027] Change the token values, add the new roles and `resolveColour` — `packages/design-tokens/base.ts`, `semantic-names.ts`, `tokens.ts`, `component-tokens.ts`, `apps/web/src/shared/theme/apply-tokens.ts`, `apps/web/src/shared/theme/component-tokens.css` — test: TS-01, TS-02, TS-03, TS-05
   - `data-model.md` §1 and §2; `tokenSetVersion` 2.2.0; `SAFE_VALUE` and the overridable list lose `font.size.body` (ADR-F052-02); `resolveColour(set, name, overrides)` in `tokens.ts`, called by the apply step.
   - `component-tokens.css` declares `--component-band-ink`, `--component-band-ink-risk` and `--component-progress-track`. T016 tests that the screens read them and T017 makes them do so.
   - TS-01 to TS-03 and TS-05 now pass. The existing contrast tests stay red until T013 changes the pair list; name them in the notes.
-- [ ] T012 [US3] [FR-008, FR-009, FR-010, FR-015, FR-018, NFR-UX-03] Write the failing contrast report tests — `packages/design-tokens/contrast.test.ts`, `tests/unit/design-tokens/contrast.test.ts` — test: TS-04, TS-05
+- [X] T012 [US3] [FR-008, FR-009, FR-010, FR-015, FR-018, NFR-UX-03] Write the failing contrast report tests — `packages/design-tokens/contrast.test.ts`, `tests/unit/design-tokens/contrast.test.ts` — test: TS-04, TS-05
   - Every pair of `data-model.md` §4 in 3 sets × 2 densities, with its ratio and threshold; every contrast-set text row requires 7; error text is a text pair on surface and canvas.
   - `notChecked` holds each pair of the §4 table with its reason, `color.status.risk` on `color.surface.alt` as not drawn (OI-F052-04 a), and the `set` field for the contrast-only bar pair. The removed pairs are absent.
   - The report and the apply step give the same bar colour for the same profile (T-52-03).
   - The second-brand profile passes; a planted failing pair makes the report command exit non-zero.
-- [ ] T013 [US3] [FR-008, FR-009, FR-010, FR-015, FR-018] Update the pair list and the report, and complete the second-brand profile — `packages/design-tokens/token-pairs.ts`, `packages/design-tokens/contrast.ts`, `packages/design-tokens/write-contrast-report.ts`, `tests/fixtures/environment-profiles/second-brand.json` — test: TS-04, TS-05
+- [X] T013 [US3] [FR-008, FR-009, FR-010, FR-015, FR-018] Update the pair list and the report, and complete the second-brand profile — `packages/design-tokens/token-pairs.ts`, `packages/design-tokens/contrast.ts`, `packages/design-tokens/write-contrast-report.ts`, `tests/fixtures/environment-profiles/second-brand.json` — test: TS-04, TS-05
   - Do this only after T007: the secondary-on-tint pairs are removed because no screen draws them any more.
   - Report 1.2.0; profile values from `data-model.md` §4 "Second-brand test profile".
   - If a value fails: move it to the nearest passing value of the same hue (FR-009), never an owner value of FR-001 or FR-005; add it to the "FR-009 list" row of `plan.md` and to `data-model.md` §1, and name both files in `implementation-notes.md` (G3 will read them as stale).

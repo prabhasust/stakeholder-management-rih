@@ -24,25 +24,26 @@
   margin: 0 0 var(--space-sm);
   color: var(--component-title-text);
   font-family: var(--component-type-display-family);
-  font-size: var(--font-size-title-2);
+  font-size: var(--component-type-heading-size);
+  line-height: var(--line-box-section-heading);
 }
 /* The groups inside the history card are not cards of their own. */
 .timeline-history section + section { margin-top: var(--space-2); }
-.timeline-selected-subject { margin: 0 0 var(--space-2); font-weight: var(--font-weight-strong); }
-.timeline-note { margin: 0 0 var(--space-sm); color: var(--component-text-muted); font-size: var(--font-size-small); }
+.timeline-selected-subject { margin: 0 0 var(--space-2); color: var(--component-title-text); font-weight: var(--font-weight-medium); }
+.timeline-note { margin: 0 0 var(--space-sm); color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-small); }
 
 /* "Participants and roles"; a long name wraps, and the table scrolls by itself before the page does. */
 .timeline-participants { overflow-x: auto; margin-bottom: var(--space-sm); }
-.timeline-participants table { width: 100%; border-collapse: collapse; font-size: var(--font-size-small); }
-.timeline-participants caption { margin-bottom: var(--space-xs); text-align: left; font-weight: var(--font-weight-strong); }
+.timeline-participants table { width: 100%; border-collapse: collapse; font-size: var(--component-type-body-size); line-height: var(--line-box-small); }
+.timeline-participants caption { margin-bottom: var(--space-xs); color: var(--component-title-text); text-align: left; font-weight: var(--font-weight-medium); }
 .timeline-participants th, .timeline-participants td {
   padding: var(--space-xs) var(--space-sm) var(--space-xs) 0;
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--component-card-border);
 }
-.timeline-participants thead th { background: var(--component-table-header); padding-left: var(--space-xs); }
-.timeline-participants tbody th { padding-left: var(--space-xs); font-weight: var(--font-weight-strong); }
+.timeline-participants thead th { color: var(--component-title-text); background: var(--component-table-header); padding-left: var(--space-xs); }
+.timeline-participants tbody th { padding-left: var(--space-xs); color: var(--component-title-text); }
 
 /* Only where the panel is below the history is there somewhere to go back to. */
 .timeline-layout .timeline-back { display: none; }
@@ -60,12 +61,13 @@
   border-radius: var(--component-card-radius);
 }
 /* The chosen entry is tinted; its "Details" button says the same with aria-pressed (never colour alone). */
-.timeline-entry[data-selected="true"] { background: var(--component-toggle-selected-background); color: var(--component-toggle-selected-text); }
+/* On the tint every line of the entry, its secondary ones included, takes the body colour (F-052 FR-008). */
+.timeline-entry[data-selected="true"] { background: var(--component-toggle-selected-background); color: var(--color-text); }
 .timeline-entry[data-selected="true"] .timeline-date,
-.timeline-entry[data-selected="true"] .timeline-type { color: var(--component-toggle-selected-text); }
-.timeline-entry [data-testid="entry-details"][aria-pressed="true"] { font-weight: var(--font-weight-strong); text-decoration: underline; }
+.timeline-entry[data-selected="true"] .timeline-type { color: var(--color-text); }
+.timeline-entry [data-testid="entry-details"][aria-pressed="true"] { text-decoration: underline; }
 
-.timeline-subject { font-weight: var(--font-weight-strong); }
+.timeline-subject, .timeline-subject a { color: var(--component-title-text); font-weight: var(--font-weight-medium); }
 /* At most two lines on the entry (FR-002); the whole summary is on the interaction's page. */
 .timeline-summary {
   display: -webkit-box;
@@ -82,12 +84,14 @@
   align-items: center;
   padding-top: var(--space-1);
   color: var(--component-text-muted);
-  font-size: var(--font-size-small);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
 }
 .timeline-date-day {
   color: var(--component-title-text);
-  font-size: var(--font-size-title-2);
-  font-weight: var(--font-weight-strong);
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-section-heading);
 }
 
 /* The line is the entry's left border; the node sits across it. */

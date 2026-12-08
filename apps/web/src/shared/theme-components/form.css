@@ -7,7 +7,8 @@
 }
 
 .form-label {
-  font-weight: var(--font-weight-strong);
+  color: var(--component-title-text);
+  font-weight: var(--component-type-label-weight);
 }
 
 .form-control {
@@ -50,6 +51,7 @@
 .form-section-title {
   margin: 0 0 var(--space-sm);
   font-size: var(--component-type-heading-size);
+  line-height: var(--line-box-section-heading);
 }
 
 .removable-chip {
@@ -61,6 +63,8 @@
   background: var(--component-toggle-selected-background);
   border-radius: var(--component-chip-radius);
   font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
 }
 
 .removable-chip-button {
