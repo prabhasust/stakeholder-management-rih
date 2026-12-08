@@ -7,7 +7,7 @@
 import type { IdentityMockServer } from "../mocks/identity/identity-mock-server";
 import { createAssistantMock, type AssistantMock } from "../mocks/assistant/server";
 import { identityOfIdentityMock, type AssistantIdentity, type AssistantTokenOptions } from "../mocks/assistant/tokens";
-import type { DocumentsRun } from "../mocks/document-store/server";
+import type { DocumentsMock, DocumentsRun } from "../mocks/document-store/server";
 import type { MockRunManager } from "../mocks/shared/run-manager";
 import { createAssistantConnector } from "../connectors/assistant";
 import type { AssistantVariables } from "../connectors/assistant/settings";
@@ -35,6 +35,8 @@ export interface StartedDocumentsMock {
   url: string;
   certificatePem: string;
   run: DocumentsRun;
+  /** The mock itself, for the test helper's request log (F-016). */
+  mock: DocumentsMock;
 }
 
 /**

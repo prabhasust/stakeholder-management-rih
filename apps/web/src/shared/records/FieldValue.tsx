@@ -11,7 +11,7 @@ export type FieldKind = "text" | "date";
 export const NOT_SET = "Not set";
 
 /** The value of `field` in `record` as the screen shows it. */
-export function FieldValue({ record, field, kind = "text" }: { record: RecordView; field: string; kind?: FieldKind }) {
+export function FieldValue({ record, field, kind = "text" }: { record: Pick<RecordView, "fields" | "maskedFields">; field: string; kind?: FieldKind }) {
   if (record.maskedFields.includes(field)) return <MaskedValue />;
   const value = record.fields[field];
   if (value === null || value === undefined || value === "") return <span>{NOT_SET}</span>;

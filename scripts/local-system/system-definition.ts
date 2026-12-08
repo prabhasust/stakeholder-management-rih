@@ -262,10 +262,10 @@ const documentStore: SystemPart = {
   name: "document-store",
   async start(context) {
     const mock = createDocumentsMock({ manager: needed(context.manager, "Mock control") });
-    // F-019 (T022): the run also holds a token per seeded hub user, so the backend reads a document as the user.
+    // F-019 (T022), F-016: the run also holds a token per seeded hub user, so the backend reads a document as the user.
     const run = mock.createRun("SEED-USER-004", { tokensForHubUsers: true });
     const listening = await mock.listen(context.ports.documents);
-    context.documentsMock = { url: listening.url, certificatePem: listening.certificatePem, run };
+    context.documentsMock = { url: listening.url, certificatePem: listening.certificatePem, run, mock };
     return {
       name: "document-store", url: listening.url, stop: listening.close,
       ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The documents mock has no seed loaded."); },
@@ -418,9 +418,13 @@ const backend: SystemPart = {
     const jobVerifier = createMockTokenCallerVerifier();
     // CON-08's diagnostics go to standard output beside the backend's own log lines, so one request id can be
     // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
+    // F-016: with the mail and documents mocks, the access services also hold the gateways "View source" reads through.
+    const sourceMocks = context.outlook?.mail && context.documentsMock
+      ? { outlook: { mail: context.outlook.mail }, documents: context.documentsMock }
+      : undefined;
     const access = createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
       process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
-    });
+    }, sourceMocks);
     const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       access,

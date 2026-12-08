@@ -1,0 +1,32 @@
+gate: G3
+feature: 016-interaction-history
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/016-interaction-history/cost-model.md
+    sha256: "ad14a202c8df85d491f925fa7ee4a002af64673773456634efdbbdc649f0c111"
+  - path: specs/016-interaction-history/data-model.md
+    sha256: "bcb85a320c3df095de9c168756b02e79a59a1793892598e00713d89af11e7414"
+  - path: specs/016-interaction-history/plan.md
+    sha256: "5e1481453895664c829c5f3ca6a01159b6b65106295bb8fa5de68f1c3e21c7e3"
+  - path: specs/016-interaction-history/quickstart.md
+    sha256: "db32fc204fd1a772fbdf03abc3d1343e92d9bb73e7bbc21e0b4c71393a74d690"
+  - path: specs/016-interaction-history/research.md
+    sha256: "6905e0848cf8fccf25ac46f732125639bd1e50fa283f3a0e52d57dabe0972d02"
+  - path: specs/016-interaction-history/threat-model.md
+    sha256: "43040751c157cabab72ce382fd5696040a9f9f6be6a73be5b8608e2bdd73beae"
+  - path: specs/016-interaction-history/contracts/interaction-answer-key.schema.json
+    sha256: "c8a2174bfa99b2cd9557d0d4020f766a4f496541de72aebfc4a8c72e1f7d9a37"
+  - path: specs/016-interaction-history/contracts/interaction-bff.openapi.yaml
+    sha256: "8b321ef30e59dfe7cf28c45da3838fd3793cabb063667159a99278600f503ca4"
+  - path: specs/016-interaction-history/contracts/interaction-screens-ui.md
+    sha256: "6e1b70bee5a69332c9f38196864dd0af417a643e1d61ff03ce0acded12e7ede1"
+  - path: specs/016-interaction-history/contracts/record-store-hidden-links.openapi.yaml
+    sha256: "61cd9190f74081a563f1c5b344021222baa1ec004c71c40dc032e2265413f2e7"
+  - path: specs/016-interaction-history/contracts/timeline-building-block.md
+    sha256: "be03fd2a134608422fce459fa5a778a02a93b6f51dc0a1fc6cbbc8eccbe555c0"
+notes: "Updated during implementation; re-approved at the code gate."

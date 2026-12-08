@@ -4,10 +4,11 @@
 // screen added here is photographed, scanned and brand-checked with no other change.
 // tests/unit/design-screen-list.test.ts fails when a row or a named state of the table has no entry.
 import { readFileSync } from "node:fs";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { Situation } from "../../apps/web/src/shared/situation";
 import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
 import { pageIds, userWithMostRecords } from "../helpers/framework-key";
+import { keyPersonTimelines } from "../support/interaction-doors";
 import {
   archiveDialog, confirmDialog, duplicateWarningDialog, moveDialog, openAccessRefused, openCommandPalette,
   openHubUnavailable, openMorePanel, openPrivacyNotice, openSignInMessage, openUserMenu, ownerPickerDialog, userWithRole,
@@ -31,7 +32,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-028" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-028" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */
@@ -200,14 +201,37 @@ const ASK_ENTRIES: readonly DesignScreen[] = [
   { id: "ask-pane-answer", row: 25, states: ["answer"], feature: "F-028", user: userWithRole("engager"), open: openAskAnswer, userMenuCovered: true },
 ];
 
+/** An interaction the answer key says its seeded user can open: the first entry of a person's history. */
+function openableInteraction(): { user: string; id: string } {
+  const timeline = keyPersonTimelines().find((candidate) => candidate.expect === "ok" && candidate.entries.length > 0)!;
+  return { user: timeline.seededUser, id: timeline.entries[0].id };
+}
+
+const INTERACTION = openableInteraction();
+
+const interactionScreen = (id: string, state: string, user: string, path: string, ready: (page: Page) => Locator): DesignScreen => ({
+  id, row: 26, states: [state], feature: "F-016", user,
+  open: async (page) => { await moveTo(page, path); await expect(ready(page)).toBeVisible(); },
+});
+
+// F-016's four addresses.
+const INTERACTION_ENTRIES: readonly DesignScreen[] = [
+  // An S&E Lead: the page holds only the restore links a user's rights allow (UI-05), and an Engager has none.
+  interactionScreen("interactions-home", "list", userWithRole("se_lead"), "/interactions", (page) => page.getByTestId("interactions-page")),
+  interactionScreen("interaction-new-form", "form", userWithRole("engager"), "/interactions/new", (page) => page.getByTestId("interaction-form")),
+  interactionScreen("interaction-page", "record", INTERACTION.user, `/interactions/${INTERACTION.id}`, (page) => page.getByTestId("record-page")),
+  interactionScreen("interaction-removed-list", "removed", userWithRole("data_steward"), "/interactions/removed?removal=archived",
+    (page) => page.getByTestId("removed-interactions").or(page.getByTestId("empty-state"))),
+];
+
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [
-  { row: 26, what: "F-016's interaction screens", sourceFolder: "apps/web/src/features/interactions" },
   { row: 27, what: "any other screen: scripts/list-routes.ts finds none" },
 ];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
+  ...INTERACTION_ENTRIES,
 ];
 
 /**

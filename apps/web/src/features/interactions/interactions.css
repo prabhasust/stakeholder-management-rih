@@ -1,0 +1,164 @@
+/*
+ * The interaction screens on the F-051 theme (design-system.md 12.1 and 12.4): cards, the form's groups and the action
+ * bar of the interaction page. Tokens only, so a second brand reaches them with no change here.
+ */
+.interaction-form,
+.interaction-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A group of the form: a hairline above and a bold title (design-system.md 12.4). */
+.interaction-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border: 0;
+  border-top: 1px solid var(--component-card-border);
+}
+.interaction-group > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--font-weight-strong);
+}
+
+/* Topic chips and the buttons that add one, in a row with no list marks. */
+.interaction-chips {
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * The log and edit forms are long, so their action bar stays at the foot of the window (design-system.md 12.3, 12.4).
+ * A control that takes focus is scrolled clear of it.
+ */
+.interaction-form .action-bar {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: var(--space-1);
+  background: var(--component-card-background);
+}
+.interaction-form :focus-visible {
+  scroll-margin-bottom: calc(var(--size-touch) * 3);
+}
+
+/* The "changed while you were typing" notice is always there for screen readers; empty, it takes no room or rule. */
+.interaction-form > [role="status"]:empty { position: absolute; }
+.interaction-form > [role="status"]:empty + .form-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.interaction-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.interaction-row-end { align-items: flex-end; }
+
+.interaction-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * The interaction page's head (design-system.md 12.1). The subject is the one large title: the shell's "Interaction"
+ * heading stays for screen readers only, as on the person and organisation pages.
+ */
+.shell-page-area:has(.interaction-page) > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.interaction-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--density-pad);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+.interaction-head > .record-header {
+  flex: 1 1 calc(var(--space-unit) * 60);
+  padding: 0;
+  box-shadow: none;
+}
+.interaction-head > .interaction-row { justify-content: flex-end; }
+
+/* The header's circle is the large one of the record pages; a phone keeps the small one, as they do. */
+@media (min-width: 768px) {
+  .interaction-head .record-header > .avatar {
+    width: var(--size-avatar-large);
+    height: var(--size-avatar-large);
+  }
+  .interaction-head .record-header > .avatar .icon {
+    width: calc(var(--size-icon-large) * 2);
+    height: calc(var(--size-icon-large) * 2);
+    margin: 0;
+  }
+}
+
+/*
+ * On a phone the shell's own bar holds the foot of the window, so the form's action bar sits just above it
+ * (the same height the Ask pane leaves for it).
+ */
+@media (max-width: 767px) {
+  .interaction-form .action-bar { bottom: calc(var(--space-unit) * 7); }
+}
+
+/* A list that is its own card (the Interactions page) keeps the card's padding. */
+.theme-card.interaction-list { padding: var(--density-pad); }
+
+/* The source's details line up under their names, without the browser's own indent. */
+.interaction-card [data-testid="source-panel"] dd { margin: 0 0 var(--space-1); }
+
+.interaction-card h3 {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--component-type-heading-size);
+}
+
+/* The date and title of one removed interaction, with its Restore button at the end. */
+.interaction-removed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--component-card-border);
+}
+.interaction-removed-title { flex-basis: 100%; }
+.interaction-removed-when { flex-grow: 1; }
+
+/*
+ * The date and time box. The browser moves focus into its own parts (day, month, the calendar button), where the
+ * shared :focus-visible ring never matches, so the ring is drawn whenever the box holds focus.
+ */
+.interaction-form input[type="datetime-local"]:focus-within {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}
+
+/* A link that is a secondary action (Edit opens a page, so it stays a link). */
+a.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}

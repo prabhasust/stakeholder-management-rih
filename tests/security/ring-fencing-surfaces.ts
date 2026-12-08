@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-019" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -97,6 +97,29 @@ export const DESIGN_SYSTEM_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The hover card asks the card view as the signed-in user: a record the user may not open shows the not-found words, and a masked field shows Hidden with a lock" },
   { id: "style-guide-route", builtBy: "F-050", checkedBy: "tests/e2e/style-guide.spec.ts (T031, not yet built)",
     roleRule: "The style guide reads only the synthetic sample, and calls no record door in any mode" },
+];
+
+/**
+ * F-016's interaction surfaces (FR-011, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; T008). In their own list,
+ * as F-014's are, so F-006's pack stays as F-006 built it.
+ */
+export const INTERACTION_SURFACES: readonly RingFencingSurface[] = [
+  { id: "interaction-timeline", builtBy: "F-016", checkedBy: "tests/system/interaction-timeline.test.ts",
+    roleRule: "A person's or organisation's timeline holds only interactions, links and people the user may open; another user's draft and a removed interaction never appear; no count, gap or name of anything hidden" },
+  { id: "interaction-filter-choices", builtBy: "F-016", checkedBy: "tests/system/interaction-filters.test.ts",
+    roleRule: "Choices come only from entries the user may open; the role and person filters never match through a hidden link; a hidden or unknown person is the same 400" },
+  { id: "interaction-page", builtBy: "F-016", checkedBy: "tests/system/interaction-record-page.test.ts",
+    roleRule: "One 404 for a missing, hidden, removed or another user's draft interaction; notes and stakeholder views are null without the column profile; every read is logged" },
+  { id: "interaction-people-search", builtBy: "F-016", checkedBy: "tests/system/interaction-links.test.ts",
+    roleRule: "People are found and linked only when the user may open them; a hidden person is the same 400 as an unknown id and nothing is written" },
+  { id: "interaction-view-source", builtBy: "F-016", checkedBy: "tests/system/interaction-source.test.ts",
+    roleRule: "The interaction is read as the user first; the source is opened as the user from their own mailbox or a folder they may open; another user's source gives the one not-yours answer" },
+  { id: "interaction-source-documents", builtBy: "F-016", checkedBy: "tests/system/interaction-source-choice.test.ts",
+    roleRule: "The form offers only documents in folders the user may open; a user with no role is refused" },
+  { id: "interaction-restore-list", builtBy: "F-016", checkedBy: "tests/security/interaction-restore-list.test.ts",
+    roleRule: "Only the holder of the removal kind's right sees removed interactions of that kind, in scope and level; drafts only for their owner; every other role gets nothing" },
+  { id: "interaction-type-list", builtBy: "F-016", checkedBy: "tests/system/interaction-type-list.test.ts",
+    roleRule: "Every role holder gets the active types; only a user who may change configuration gets the stored list and its version; a user with no role is refused; no hub record is read" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

@@ -15,8 +15,15 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  *   Only F-009's support step sets the mark; access worked out from the token's groups never has it.
  * - `unverified-stakeholder`: an Organisation or Person whose `verified` is `false` (F-014 CR-F014-06, FR-025). A
  *   record whose flag is not known counts as verified, so the grant fails closed.
+ * - `soft-delete`, `archive` (F-016 CR-F016-02 B): the kind of removal asked for, or held by the record being restored.
+ *   They decide an interaction only; on any other table they ask nothing more, as `any` did before F-016.
+ * - `owned-stakeholder-link` (F-016 CR-F016-02 C, Q6 option A): an interaction linked to a person the user owns, or to
+ *   that person's own organisation record. The linked owners are facts read as the user; a record whose facts do not
+ *   list them fails closed.
  */
-export type GrantCondition = "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder";
+export type GrantCondition =
+  | "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder"
+  | "soft-delete" | "archive" | "owned-stakeholder-link";
 
 export interface Grant {
   kindClass: KindClass;
@@ -40,7 +47,7 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
   relationship_owner: {
     view: [businessInScope, configuration],
     create: [businessInScope],
-    edit: [on("business", "owned-stakeholder")],
+    edit: [on("business", "owned-stakeholder"), on("business", "owned-stakeholder-link")],
     approve: [],
     export: [businessInScope],
     delete: [],
@@ -51,7 +58,8 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     edit: [businessInScope],
     approve: [],
     export: [businessInScope],
-    delete: [businessInScope],
+    // F-016 CR-F016-02 B: the S&E Lead soft-deletes an interaction; archiving one is the Data Steward's.
+    delete: [on("business", "soft-delete")],
   },
   approver: {
     view: [businessInScope, configuration],
@@ -69,7 +77,7 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     // also asks `edit`, so only a steward who may update the record confirms it.
     approve: [on("business", "unverified-stakeholder")],
     export: [businessInScope],
-    delete: [businessInScope],
+    delete: [on("business", "archive")],
   },
   executive: {
     view: [businessInScope, configuration],
@@ -118,8 +126,28 @@ export function grantHeld(grant: Grant, user: UserAccess): boolean {
   return grant.condition !== "while-elevated" || user.elevatedForSupport === true;
 }
 
+/**
+ * F-016 Q6: which interactions a Relationship Owner may change. Option A (the one built) adds the interactions linked to
+ * a stakeholder they own; option B is narrower and leaves only the interactions they are responsible for. A person
+ * decides the question; this switch lets a test show that the narrower answer is a one-line change of this setting.
+ */
+export type RelationshipOwnerInteractionRule = "linked-stakeholder" | "own-only";
+let interactionRule: RelationshipOwnerInteractionRule = "linked-stakeholder";
+
+/** Sets the rule and returns the function that puts the earlier rule back. */
+export function setRelationshipOwnerInteractionRule(rule: RelationshipOwnerInteractionRule): () => void {
+  const earlier = interactionRule;
+  interactionRule = rule;
+  return () => { interactionRule = earlier; };
+}
+
+/** Whether an interaction linked to a stakeholder the user owns may be changed by that owner (Q6 option A). */
+export const linkedStakeholderEditsAllowed = (): boolean => interactionRule === "linked-stakeholder";
+
 /** The tables of an Organisation and a Person, the "stakeholders" a relationship owner owns. */
 export const STAKEHOLDER_TABLES: readonly string[] = ["account", "contact"];
 /** The tables of a Position and a Position Version. */
 export const POSITION_TABLES: readonly string[] = ["srih_position", "srih_positionversion"];
 export const POSITION_VERSION_TABLE = "srih_positionversion";
+/** The table of an Interaction (F-016). */
+export const INTERACTION_TABLE = "srih_interaction";

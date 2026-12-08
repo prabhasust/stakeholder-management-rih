@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RECORD_DOORS, type RecordDoorTarget } from "../../mocks/ring-fence-probe/door-registry";
 import { runProbeCli, type RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { hiddenInteractionTargets } from "../support/hidden-interaction-targets";
 import { keyUsers, REGISTER_PROBE_DOORS, seedTable, sweepProfilePath, userMayOpen, type SeedRow } from "../support/register-doors";
 
 let system: StartedSystem;
@@ -34,7 +35,8 @@ async function writeRegisterPlan(): Promise<string> {
   for (const user of keyUsers()) {
     const people = unique(seedTable("contacts")).filter((row) => !userMayOpen(user, row)).slice(0, 2).map(personTarget);
     const organisations = unique(seedTable("accounts")).filter((row) => !userMayOpen(user, row)).slice(0, 2).map(organisationTarget);
-    const targets = [...people, ...organisations];
+    // F-016 T050: the two doors by interaction id are asked only for hidden interactions, so the plan names some.
+    const targets = [...people, ...organisations, ...hiddenInteractionTargets(user)];
     if (targets.length > 0) users.push({ user, token: await system.tokenFor(user), targets });
   }
   const plan: RecordDoorPlan = { backendUrl: system.addresses.backend, certificatePath: certificatePathOf(), users };

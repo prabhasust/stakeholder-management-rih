@@ -33,7 +33,7 @@ export function miniAccountObjectId(number: number): string {
   return `0e5a1000-0000-5000-8000-0000000001${String(number).padStart(2, "0")}`;
 }
 
-/** The pack version is read each time, so the fixture follows the pack when it moves to 1.1.0. */
+/** The pack version is read each time, so the fixture follows the pack. */
 function currentPackVersion(): string {
   const pack = JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")) as { packVersion: string };
   return pack.packVersion;

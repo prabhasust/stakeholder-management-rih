@@ -35,7 +35,9 @@ function recordFor(row: Row, user: SeededHubUserEntry) {
     scope: user.scopes[0] ?? "hub-wide",
     sensitivity: "general",
     responsiblePerson: row.qualifier === "own" || row.qualifier === "owned-stakeholder" ? user.hubUserId : OTHER_USER,
-    status: row.qualifier === "in-review" ? "in-review" : "draft",
+    // F-016 CR-F016-02 A: another user's draft interaction is missing to everyone, so the rows of an interaction, which
+    // are about the role's right, are shaped as a confirmed one. The draft rule is tested in access-interaction-drafts.
+    status: row.qualifier === "in-review" ? "in-review" : (row.kind === "srih_interactions" ? "confirmed" : "draft"),
     submittedBy: row.qualifier === "own-draft" ? user.hubUserId : OTHER_USER,
     // F-014 CR-F014-06: the data steward's confirm right is about an unverified stakeholder.
     ...(row.qualifier === "unverified-stakeholder" ? { verified: false } : {}),

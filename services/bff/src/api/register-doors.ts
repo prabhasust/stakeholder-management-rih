@@ -30,8 +30,9 @@ import { buildCardView, ownersSectionOf, organisationRecordViewOf, personNameOf,
 import { isReferenceList, referenceRefOf, tableOfList, valuesOfList, type ReferenceRow } from "../register/reference-values";
 import { peopleSeenInRole, rolesSeenOf, type RoleRow } from "../register/roles-seen";
 import {
-  cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, rollUpOf, visibleReferencesOf,
+  cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
+import { rollUpOf } from "../register/roll-up";
 import { organisationTreeOf, reattachBelowHiddenLevels } from "../register/organisation-tree";
 import { nearestVisible, requestedOrganisation, visibleAbove, type OrganisationRef } from "../register/visible-organisation";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor } from "./record-cursor";
@@ -646,7 +647,8 @@ export async function listReferenceValuesDoor(services: RegisterDoorServices, ca
     offset = Number(text);
   }
   const table = tableOfList(list);
-  const rows = await reader.listAll(table, { fields: table === "category" ? ["name", "parent", "active"] : ["name", "active"] });
+  const alsoRead = table === "category" ? ["parent"] : table === "role" ? ["side"] : [];
+  const rows = await reader.listAll(table, { fields: ["name", "active", ...alsoRead] });
   if (!rows.ok) return problemOf(reader, rows.failure, "many");
   const all = valuesOfList(list, rows.value.rows.map(referenceRowOf), includeRetired === true);
   const page = all.slice(offset, offset + pageSize);

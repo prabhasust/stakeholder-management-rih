@@ -1,1 +1,1 @@
-{"entries":[{"order":1,"sha256":"a378be1d59610598aac661f2273e5e465885321630a32d65a96df05537ffc144","step":"register-answer-key"},{"order":2,"sha256":"f26f49222001055ddc29b6d727f0a30967f9e24ccfe2e9a43b40ae96797cff8e","step":"register-items"}],"packVersion":"2.11.0"}
+{"entries":[{"order":1,"sha256":"729f92e37919412157efc3ba5a5408dd577ca5791d2a284941234cb3ad5709c1","step":"register-answer-key"},{"order":2,"sha256":"f26f49222001055ddc29b6d727f0a30967f9e24ccfe2e9a43b40ae96797cff8e","step":"register-items"}],"packVersion":"2.12.0"}

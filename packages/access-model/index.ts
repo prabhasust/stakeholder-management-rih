@@ -9,9 +9,14 @@ export {
 } from "./settings";
 export { accessOf, rolesOfGroups, type UserAccess } from "./user-access";
 export { canSee, linkScopeOf } from "./visibility";
-export { decideAction, refusal, type Decision, type RecordFacts } from "./decide-action";
+export { decideAction, isAnotherUsersDraft, refusal, type Decision, type RecordFacts } from "./decide-action";
+export {
+  checkInteractionTypes, INTERACTION_TYPES_KEY, MAX_INTERACTION_TYPES, type InteractionTypesCheck, type InteractionTypesProblem,
+} from "./interaction-types";
 export { JOB_ACTION_TARGET } from "./job-action-target";
-export { grantHeld, ROLE_RIGHTS, type Grant, type GrantCondition } from "./role-rights";
+export {
+  grantHeld, ROLE_RIGHTS, setRelationshipOwnerInteractionRule, type Grant, type GrantCondition, type RelationshipOwnerInteractionRule,
+} from "./role-rights";
 export { areasFor, BUSINESS_AREAS, type AllowedAreas } from "./areas";
 export { loggedReadOf, type LoggedRead, type ReturnedRow } from "./logged-read";
 export { previewSettingsImpact, type ImpactTotals, type RecordCountCell } from "./impact-preview";

@@ -85,6 +85,8 @@ const KIND_CODES = {
   // F-014 (T014): the register's owner assignments and its classification values.
   "relationship-assignment": { prefix: "ASG", guid: "000f" },
   category: { prefix: "CAT", guid: "0010" },
+  // F-016 (T012): the interaction topics.
+  topic: { prefix: "TOP", guid: "0011" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -94,7 +96,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   commitment: "srih_commitments", issue: "srih_issues", position: "srih_positions",
   "position-version": "srih_positionversions", risk: "srih_risks", assessment: "srih_assessments",
   role: "srih_roles", setting: "srih_settings", "stakeholder-group": "srih_stakeholdergroups", document: "srih_documents",
-  "relationship-assignment": "srih_relationshipassignments", category: "srih_categories",
+  "relationship-assignment": "srih_relationshipassignments", category: "srih_categories", topic: "srih_topics",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -102,7 +104,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   commitment: "srih_commitmentid", issue: "srih_issueid", position: "srih_positionid",
   "position-version": "srih_positionversionid", risk: "srih_riskid", assessment: "srih_assessmentid",
   role: "srih_roleid", setting: "srih_settingid", "stakeholder-group": "srih_stakeholdergroupid", document: "srih_documentid",
-  "relationship-assignment": "srih_relationshipassignmentid", category: "srih_categoryid",
+  "relationship-assignment": "srih_relationshipassignmentid", category: "srih_categoryid", topic: "srih_topicid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -491,6 +493,11 @@ const PACK_ROW_OFFSET = 100;
 
 function placementColumns(item: PackItem): Row {
   return { srih_scope: SCOPE_OPTION[item.scope], srih_sensitivity: SENSITIVITY_OPTION[item.sensitivity], statecode: 0 };
+}
+
+/** F-016 (T012): the row identifier a pack interaction (`INT-007`) has in the records seed, which its links point at. */
+export function packInteractionRowId(packItemId: string): string {
+  return rowId("interaction", PACK_ROW_OFFSET + numberOf(packItemId));
 }
 
 /** The table row for one of the pack's own items routed to SYS-006 (rules R1 and R5): an interaction, a commitment or the records access plant. */
