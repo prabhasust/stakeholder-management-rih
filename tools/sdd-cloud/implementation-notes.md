@@ -105,6 +105,34 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - `git commit --no-verify` skips any hook. The guard is for people and laptop scripts
   (`snapshot-all.sh`, K8); agents cannot commit at all (`git commit` is denied in `agent.env`).
 
+### T061, T062: laptop-only scripts
+
+**Does a deny rule in the job user's settings apply alongside the repository's settings?** Read on
+8 Dec 2026 (through a page-reading helper; quotes as it returned them):
+
+- **Source** (https://code.claude.com/docs/en/settings): the user scope's file is
+  `~/.claude/settings.json`, used "in every project on this machine"; for list keys such as
+  `permissions.deny`, "Claude Code combines the lists instead of picking one". So the job user's
+  deny list is added to the repository's `.claude/settings.json` lists, not replaced by them.
+- **Source** (https://code.claude.com/docs/en/permissions): "Rules are evaluated in order: deny,
+  then ask, then allow." and "An allow rule can't carve an exception out of a deny rule." So the
+  repository's allow rules, and `agent.env`'s `--allowedTools 'Bash(npm run *)'`, do not undo it.
+  **Inferred** for the command-line case: the page's verbatim text read does not name
+  `--allowedTools` against a user-level deny; the helper's summary of a later section says a tool
+  denied at any level cannot be allowed by another.
+- **Source** (same page): "A `*` can go anywhere in the rule", so `Bash(npm run test:e2e:shots-*)`
+  covers every script whose name starts `test:e2e:shots-`.
+
+Choices:
+
+- **An empty list leaves the user settings alone:** no file is written. Since 8 Dec 2026 the
+  product's list is empty (Q13), so this is the case that runs.
+- **Pending steps are the package.json scripts that match a pattern**, read from the feature
+  worktree after the stage, so each is a command the owner can run (`npm run <script>`). A pattern
+  that matches no script adds nothing: there is nothing to run.
+- **Every outcome lists them**, whatever the stage: spec FR-58 does not narrow it to stages that
+  change screens.
+
 ## Phase 1
 
 ### How the checks run on this laptop
