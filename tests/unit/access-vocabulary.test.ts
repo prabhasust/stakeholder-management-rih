@@ -10,6 +10,7 @@ import { TABLE_NAMES, type TableName } from "../../packages/canonical-model/type
 const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   organisation: "business", person: "business", interaction: "business", link: "business", issue: "business",
   position: "business", "position-version": "business", commitment: "business", risk: "business", document: "business",
+  "risk-escalation": "business", "escalation-event": "business", "risk-relation": "business",
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
   "migration-row": "business",

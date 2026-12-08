@@ -32,6 +32,12 @@ describe("T-MCK-01 the records mock describes F-006's rules (FR-026)", () => {
     expect(ruleText("RS-14")).toMatch(/F-008's four security tables/);
   });
 
+  it("fr_025 describes F-023's two rules, and no longer leaves the rating out", () => {
+    expect(ruleText("RS-20")).toMatch(/likelihood times consequence/);
+    expect(ruleText("RS-21")).toMatch(/srih_riskescalations and srih_escalationevents/);
+    expect(description.leftOut.join(" ")).not.toMatch(/rating/);
+  });
+
   it("no longer lists the role and action model as left out, and names the role-rights copy as sandbox evidence", () => {
     const leftOut = description.leftOut.join(" ");
     expect(leftOut).not.toMatch(/role and action model/);

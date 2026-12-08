@@ -2,6 +2,9 @@
 // one, shown outlined and in sentence case. Its look is the `button-secondary` class in primitives.css, from component tokens.
 import "./primitives.css";
 
+/** For a control that must stay its own element (a link, or a button that keeps a ref) but is a secondary action. */
+export const SECONDARY_BUTTON_CLASS = "button-secondary";
+
 interface SecondaryButtonProps {
   /** The action in sentence case, for example "Clear filters". Shown as given. */
   label: string;

@@ -45,6 +45,9 @@ const RULES: MockRule[] = [
   { ruleId: "RS-12", summary: "Archive sets the record to archived; default lists leave it out and search never returns it. An archived record is not restored." },
   { ruleId: "RS-13", summary: "A change to the scope or sensitivity of an existing record is refused from any writer; the record and its children keep their values." },
   { ruleId: "RS-14", summary: "On F-008's four security tables a change is refused with 403 unless the privilege allows it: the audit tables take create and read only, the outbox changes its four delivery columns, the cursor table changes cursor and updatedAt, and nothing is deleted." },
+  // F-023 CR-F023-01. RS-15 to RS-19 are recorded in SPEC.md only (CR-F006-02 is open), so the list jumps to RS-20.
+  { ruleId: "RS-20", summary: "A risk's rating is likelihood times consequence, worked out on every save that sets either; a written rating is refused by RS-08." },
+  { ruleId: "RS-21", summary: "Rows of srih_riskescalations and srih_escalationevents are created and read only: every change, archive and delete is refused with 403, for every user." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.
@@ -58,7 +61,7 @@ const LEFT_OUT: string[] = [
   "Real search ranking and fuzzy matching; results come in the order records were saved.",
   "The plug-in pipeline and the real placement of the record rules; the rules run in mock code only.",
   "Real service-protection limits and timings.",
-  "Calculated columns (rating, priorityScore); values stay as seeded.",
+  "The calculated column priorityScore; values stay as seeded.",
   "Audit retention and immutability.",
   "Change notifications.",
   "A change the caller abandoned during a slow reply: the mock does not apply it, and the real service may still commit it.",

@@ -12,6 +12,9 @@ const RECORDS_CONTRACT = "specs/013-record-screens-framework/contracts/records-b
 // F-014 T001 (TS-01): the register contract is read always too, served or not yet, so its doors are held to the
 // conventions from the first task, before any register door is built.
 const REGISTER_CONTRACT = "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml";
+// F-016 T001 (TS-01): the interaction contract is read always too, so its doors are held to the conventions before any
+// interaction door is built.
+const INTERACTION_CONTRACT = "specs/016-interaction-history/contracts/interaction-bff.openapi.yaml";
 const F006_FILE = /006-access-model\/contracts\/access-bff\.openapi\.yaml$/;
 
 interface Door {
@@ -26,10 +29,13 @@ function nameOf(door: Door): string {
   return `${door.method} ${door.path} (${String(door.operation.operationId)})`;
 }
 
-/** The contracts to check: every one the backend serves, and the records and register contracts always. */
+// F-023 T001 (TS-01): the risk contract likewise, from the first task.
+const RISK_CONTRACT = "specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml";
+
+/** The contracts to check: every one the backend serves, and the records, register, interaction and risk contracts always. */
 function contractsToCheck(): string[] {
   const served = SERVED_CONTRACTS.filter((contract) => contract.servedBy === "backend").map((contract) => contract.path);
-  return [...new Set([...served, RECORDS_CONTRACT, REGISTER_CONTRACT])];
+  return [...new Set([...served, RECORDS_CONTRACT, REGISTER_CONTRACT, INTERACTION_CONTRACT, RISK_CONTRACT])];
 }
 
 function recordDoorsOf(file: string): Door[] {
@@ -230,8 +236,25 @@ const RULES: Record<string, (door: Door) => string[]> = {
 /** The rules G3 item 1 applies to F-006's scope-change door. */
 const SCOPE_CHANGE_RULES = ["RDC-01", "RDC-03", "RDC-04", "RDC-05", "RDC-06", "RDC-07", "RDC-08", "RDC-09", "RDC-10", "RDC-12"];
 
+/**
+ * F-016's refuseHardDelete is a write door that writes nothing: it answers 403 to every signed-in user and reads no
+ * store (BRU-10), so it takes no Idempotency-Key, has no record to be 404 about and cannot be unavailable. The task
+ * that wrote it (F-016 T001) says a DELETE path declares no status but 400 and 403 (plus the shared 401 and 429).
+ * These three findings are the only ones set aside, and only for this one operation; every other rule still applies.
+ */
+const HARD_DELETE_SET_ASIDE = [/^RDC-04 /, /^RDC-08 /, /^RDC-09 declares no 503$/];
+
+function isSetAside(door: Door, ruleId: string, finding: string): boolean {
+  if (door.operation.operationId !== "refuseHardDelete") return false;
+  return HARD_DELETE_SET_ASIDE.some((pattern) => pattern.test(`${ruleId} ${finding}`));
+}
+
 function findingsFor(door: Door, ruleIds: string[] = Object.keys(RULES)): string[] {
-  return ruleIds.flatMap((ruleId) => RULES[ruleId](door).map((finding) => `${nameOf(door)}: ${ruleId} ${finding}`));
+  return ruleIds.flatMap((ruleId) =>
+    RULES[ruleId](door)
+      .filter((finding) => !isSetAside(door, ruleId, finding))
+      .map((finding) => `${nameOf(door)}: ${ruleId} ${finding}`),
+  );
 }
 
 describe("TS-22 record door conventions RDC-01 to RDC-12", () => {

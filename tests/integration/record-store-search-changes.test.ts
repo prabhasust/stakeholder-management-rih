@@ -1,5 +1,6 @@
 // Keyword search and changes since a point (T-OPS-03, T-OPS-09, T-OPS-04; FR-002, NFR-DAT-10, SIM-M365-03).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createConfirmedInteraction } from "../support/records-confirmed-interaction";
 import { sample, uniqueKeyword } from "../support/records-samples";
 import { startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
 
@@ -20,8 +21,9 @@ describe("T-OPS-03 a keyword planted in the seven searchable kinds", () => {
   it("returns a hit of every kind the user may see and none they may not", async () => {
     const executive = harness.as(EXECUTIVE);
     const keyword = uniqueKeyword();
+    // The interaction is planted confirmed (RS-20 hides a draft from other users), so it is made apart from the rest.
+    await createConfirmedInteraction(harness, executive, { subject: `${keyword} meeting` });
     const planted = {
-      interaction: sample.interaction({ subject: `${keyword} meeting` }),
       commitment: sample.commitment({ title: `${keyword} commitment` }),
       issue: sample.issue({ title: `${keyword} issue` }),
       risk: sample.risk({ title: `${keyword} risk` }),
@@ -71,8 +73,8 @@ describe("T-OPS-04 changes since a point", () => {
     const start = ok(await harness.connector.listChangesSince(executive, "interaction"));
     expect(start.nextChangeToken).toBeTruthy();
 
-    const visible = ok(await harness.connector.createRecord(executive, "interaction", sample.interaction({ subject: "Changed visible" })));
-    const toArchive = ok(await harness.connector.createRecord(executive, "interaction", sample.interaction({ subject: "To archive" })));
+    const visible = await createConfirmedInteraction(harness, executive, { subject: "Changed visible" });
+    const toArchive = await createConfirmedInteraction(harness, executive, { subject: "To archive" });
     ok(await harness.connector.createRecord(executive, "interaction", sample.interaction({ subject: "Hidden from network", scope: "retail-facing" })));
     ok(await harness.connector.archiveRecord(executive, "interaction", toArchive.id, toArchive.version));
 

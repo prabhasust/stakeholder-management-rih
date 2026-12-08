@@ -11,6 +11,8 @@ import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms";
+import { createInteractionItems } from "../../data/synthetic/interaction-items";
+import { createRiskItems } from "../../data/synthetic/risk-items";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -84,12 +86,16 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
     // F-017 appends its mail and calendar items after these, and F-019 one item after those, its `ai.enabled` setting
     // row (SYN-SEED-01: added last again); F-028 then adds a record with a trap in its summary and the
-    // `assistant.suggestedQuestions` setting row, again last. The framework items come right before the Outlook block.
-    // F-041 then appends its SaaS webhook events, last again.
+    // `assistant.suggestedQuestions` setting row, F-016 its interaction items and F-023 its risk register rows, each
+    // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
+    // before the Outlook block.
     const withEvents = builtLocalPack().pack.items;
     const events = withEvents.filter((item) => item.itemId.startsWith("SAAS-EVT-"));
     expect(withEvents.slice(-events.length)).toEqual(events);
-    const allItems = withEvents.slice(0, -events.length);
+    const everyItem = withEvents.slice(0, -events.length);
+    const addedLast = [...createInteractionItems(), ...createRiskItems()].map((item) => item.itemId);
+    const allItems = everyItem.slice(0, everyItem.length - addedLast.length);
+    expect(everyItem.slice(allItems.length).map((item) => item.itemId)).toEqual(addedLast);
     const [aiSwitch, recordTrap, suggestedQuestions] = allItems.slice(-3);
     expect(aiSwitch.realInterfaceForm.srih_key).toBe(AI_ENABLED_SETTING.key);
     expect(recordTrap.hubRecord?.table).toBe("interaction");

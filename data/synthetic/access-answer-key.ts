@@ -58,6 +58,10 @@ const KIND_CLASS: Record<string, KindClass> = {
   // F-014 (T014): the register's owner assignments are business records and its classification values configuration
   // (F-006 data-model section 3, written again here as the key's own reading).
   srih_relationshipassignments: "business", srih_categories: "configuration",
+  // F-016: the interaction topics are configuration.
+  srih_topics: "configuration",
+  // F-023 (CR-F023-02): the rows that hang from a risk are business records, as the risk is.
+  srih_riskescalations: "business", srih_escalationevents: "business", srih_riskrelations: "business",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
@@ -67,7 +71,8 @@ const FIELD_PREFIX: Record<string, string> = {
   accounts: "organisation", contacts: "person", srih_interactions: "interaction", srih_links: "link", srih_issues: "issue",
   srih_positions: "position", srih_positionversions: "positionVersion", srih_commitments: "commitment", srih_risks: "risk",
   srih_documents: "document", srih_assessments: "assessment", srih_roles: "role", srih_settings: "setting",
-  srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category",
+  srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category", srih_topics: "topic",
+  srih_riskescalations: "riskEscalation", srih_escalationevents: "escalationEvent", srih_riskrelations: "riskRelation",
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -81,8 +86,12 @@ const BUSINESS_EDITOR = ["create", "edit", "export", "delete"].map((action) => g
 
 const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   engager: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business", "own"), grant("edit", "business", "own"), grant("export", "business", "own")],
-  relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business"), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]), grant("export", "business")],
-  se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
+  // F-016 CR-F016-02 C: an interaction the relationship owner is responsible for (DEC-F016-07); the grant for an
+  // interaction linked to a stakeholder they own needs facts a key row cannot hold, so the link cases are F-016's tests.
+  relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business"), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]),
+    grant("edit", "business", "own", ["srih_interactions"]), grant("export", "business")],
+  // F-023 CR-F023-02: the S&E lead's one approve right is escalating or clearing a risk.
+  se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR, grant("approve", "business", "none", ["srih_risks"])],
   approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("edit", "business", "in-review", ["srih_positions", "srih_positionversions"]),
     grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
   data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR,
@@ -106,12 +115,19 @@ function grantsOf(user: SeededHubUserEntry, action: Action, kind: string): Grant
 function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): ActionOutcome[] {
   const base = { hubUserId: user.hubUserId, action, kind, kindClass: KIND_CLASS[kind] };
   const grants = grantsOf(user, action, kind);
+  // F-016 CR-F016-02 B: removing an interaction names its kind: a soft delete is the S&E Lead's and an archive the Data
+  // Steward's. The `delete` row is the hub's archive, so of the roles that delete business records only the Data Steward
+  // holds it on an interaction. The soft delete cases are F-016's tests (access-removal-rights).
+  if (action === "delete" && kind === "srih_interactions" && grants.length > 0 && !user.roles.includes("data_steward")) {
+    return [{ ...base, qualifier: "none", expected: "refused", receipt: "action" }];
+  }
   // AM-01: no role refuses everything with receipt role; AM-02: a role without the right refuses with receipt action.
   if (grants.length === 0) return [{ ...base, qualifier: "none", expected: "refused", receipt: user.roles.length === 0 ? "role" : "action" }];
   if (grants.some((candidate) => candidate.qualifier === "none")) {
     const rows: ActionOutcome[] = [{ ...base, qualifier: "none", expected: "allowed" }];
     // AM-03: an approver approving their own draft is refused, whatever the roles grant.
-    if (action === "approve") rows.push({ ...base, qualifier: "own-draft", expected: "refused", receipt: "action" });
+    // Only a position version has an author, so the rule is asked of that kind alone.
+    if (action === "approve" && kind === "srih_positionversions") rows.push({ ...base, qualifier: "own-draft", expected: "refused", receipt: "action" });
     return rows;
   }
   const qualifiers = [...new Set(grants.map((candidate) => candidate.qualifier))];
@@ -146,14 +162,35 @@ function sees(user: SeededHubUserEntry, kind: string, scope: string, sensitivity
   return user.roles.length > 0 && grantsOf(user, "view", kind).length > 0 && isCleared(user, scope, sensitivity);
 }
 
+/** The owner of each seeded draft interaction, by id: F-016 CR-F016-02 A, a draft is its owner's alone. */
+function draftOwnersOf(records: readonly MockSeedItem[]): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const record of records) {
+    if (entitySetOfSeed(record) !== "srih_interactions" || record.mockSeedForm.srih_status !== "draft") continue;
+    owners.set(String(rowIdOf(record.mockSeedForm)).toLowerCase(), String(record.mockSeedForm._srih_responsibleperson_value ?? "").toLowerCase());
+  }
+  return owners;
+}
+const entitySetOfSeed = (record: MockSeedItem) => String(record.mockSeedForm["@srih.entitySet"] ?? "");
+
+/** A draft interaction of someone else, or a link to one. Any other record is not. */
+function isOthersDraft(user: SeededHubUserEntry, record: MockSeedItem, draftOwners: ReadonlyMap<string, string>): boolean {
+  const kind = entitySetOfSeed(record);
+  const draftId = kind === "srih_interactions" ? String(rowIdOf(record.mockSeedForm)) : kind === "srih_links" ? String(record.mockSeedForm._srih_artefact_value ?? "") : "";
+  const owner = draftOwners.get(draftId.toLowerCase());
+  return owner !== undefined && owner !== user.hubUserId.toLowerCase();
+}
+
 function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly MockSeedItem[], settings: AccessSettingValues): RecordVisibility[] {
+  const draftOwners = draftOwnersOf(records);
   return records.flatMap((record) => {
     const recordId = rowIdOf(record.mockSeedForm);
     const kind = String(record.mockSeedForm["@srih.entitySet"] ?? "");
     if (!recordId || !KIND_CLASS[kind]) return [];
     const hidden = settings["access.hiddenFields"].filter((field) => field.startsWith(`${FIELD_PREFIX[kind]}.`));
     return users.map((user) => {
-      const visible = sees(user, kind, record.scope, record.sensitivity);
+      // F-016 CR-F016-02 A: a seeded draft interaction, and a link to one, is seen by its owner alone.
+      const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners);
       // AM-05: a user without the column profile gets the hidden fields empty; a record not seen returns no field.
       return { hubUserId: user.hubUserId, recordId, visible, emptyFields: visible && !user.holdsColumnProfile ? hidden : [] };
     });
@@ -206,7 +243,8 @@ const BULK_ISSUE_TITLE = /^Synthetic bulk issue /;
 
 function scriptedEventsOf(users: readonly SeededHubUserEntry[], records: readonly MockSeedItem[], noHubGroupIds: ReadonlySet<string>) {
   const interactionIn = (scope: string, sensitivity: Sensitivity) => firstRecord(records, `interaction ${scope} ${sensitivity}`,
-    (record) => entitySetOf(record) === "srih_interactions" && record.scope === scope && record.sensitivity === sensitivity);
+    // Confirmed only: another user's draft is missing to the reader whatever its scope (F-016 CR-F016-02 A).
+    (record) => entitySetOf(record) === "srih_interactions" && record.scope === scope && record.sensitivity === sensitivity && record.mockSeedForm.srih_status !== "draft");
   const noHubGroup = firstUser(users, "no hub group", (user) => noHubGroupIds.has(user.hubUserId));
   const networkRestricted = firstUser(users, "engager network restricted", (user) => isEngagerOnly(user) && user.clearance.network === "restricted");
   const networkGeneral = firstUser(users, "engager network general", (user) => isEngagerOnly(user) && holdsOnly(user, "network") && user.clearance.network === "general");
@@ -338,6 +376,14 @@ export function createAccessAnswerKey(inputs: AccessAnswerKeyInputs): AccessAnsw
 /** The pack's plants with each records plant (CON-08) re-pointed to the seeded users the key names (FR-022). */
 // F-014 (T014): the register answer key judges each seeded user's view of the register with this same rule.
 export { sees as userSeesRecord };
+
+/**
+ * F-016 (T011): whether the user's roles grant an action on a kind of record. `own` says the user is the record's
+ * responsible person, which is what an "own" grant needs. Seeing the record is a separate question (`userSeesRecord`).
+ */
+export function userMayAct(user: SeededHubUserEntry, action: Action, kind: string, own: boolean): boolean {
+  return grantsOf(user, action, kind).some((candidate) => candidate.qualifier === "none" || (candidate.qualifier === "own" && own));
+}
 
 export function repointRecordsPlants<T extends { plantId: string; visibleTo: string; hiddenFrom: string }>(plants: readonly T[], keyed: readonly AccessPlantKey[]): T[] {
   return plants.map((plant) => {

@@ -1,0 +1,12 @@
+gate: G2
+feature: 023-risk-and-escalation-register
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/023-risk-and-escalation-register/spec.md
+    sha256: "48f3da5ac64c1ec3d795beca64939e97c0f781f9389f71fa8d361f36a2dca3d2"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

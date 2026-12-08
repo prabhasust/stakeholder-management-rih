@@ -1,7 +1,10 @@
 // Starts the whole system once for the end-to-end run through the shared helper (F-013 FR-004, T015), which starts what
-// `npm run start:local` starts, the web app included, on the command's settings ports (the specs use
-// https://127.0.0.1:5173 and the identity mock on 3101). It gives the specs the mock-control address and credential so
-// they can switch a fault mode on. Done in this process because the run's credential is made fresh at each start and is
+// `npm run start:local` starts, the web app included. It starts on free ports, so two checkouts on one computer can run
+// their browser tests at the same time without waiting for each other. The specs read the web app's and the identity
+// mock's addresses from SRIH_E2E_WEB_ORIGIN and SRIH_E2E_IDENTITY_ORIGIN, set here (tests/e2e/support.ts). A config
+// that must use the settings ports (5173 and 3101), such as the shell speed test whose preview server takes 5173, sets
+// SRIH_E2E_PORTS=settings. It also gives the specs the mock-control address and credential so they can switch a fault
+// mode on. Done in this process because the run's credential is made fresh at each start and is
 // only known here. It is a credential for a mock run on this computer, kept in memory and in the environment of this run.
 //
 // T042: the run uses the generated, reviewed identity seed (no --identity-seed option), so the specs sign in as the
@@ -34,9 +37,14 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-013 T031: the test-only proving write door, so the form specs can save through the real backend (GAP-F013-01).
   // F-028: a shorter attempt limit for CON-11, so the `slow` fault shows MSG-TIMED-OUT in seconds (T-FLT-01 uses the same).
   const system = await startSystem({
-    ports: "settings", profilePath: writeE2eBackendProfile(), provingWriteDoor: true,
+    ports: process.env.SRIH_E2E_PORTS === "settings" ? "settings" : "free", profilePath: writeE2eBackendProfile(), provingWriteDoor: true,
     assistantHarness: { connectorVariables: { CON11_ATTEMPT_TIMEOUT_MS: "8000" } },
   });
+  // F-023: the local start runs F-014's internal-people sync only after a later directory pick-up, so until then most
+  // hub users have no name. The risk review pictures must name them, so that run alone syncs first.
+  if (process.env.RISK_SHOTS === "take") await system.runInternalPeopleSync();
+  process.env.SRIH_E2E_WEB_ORIGIN = system.addresses["web-app"];
+  process.env.SRIH_E2E_IDENTITY_ORIGIN = system.addresses["identity-mock"];
   process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];
   process.env.SRIH_E2E_CONTROL_CREDENTIAL = system.controlCredential;
   // F-013: the records mock's run, so the framework specs can set its fault modes (TS-10, TS-25).

@@ -1,0 +1,938 @@
+openapi: 3.1.0
+info:
+  title: SRIH interaction and timeline doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-016 FR-001 to FR-035. The doors the timeline building block, the interaction record page and the interaction
+    form use: one page of a record's timeline, its filter choices, one interaction, the list of removed interactions
+    a role may restore, "View source", the documents a source may be chosen from, and the writes (create, update,
+    confirm, remove by archive or soft delete, restore). There is no hard delete: DELETE on an interaction is always
+    refused (BRU-10). Served by services/bff (ADR-F016-01). Every door follows F-013's record-door conventions RDC-01
+    to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not copied. Every
+    request is decided by F-006's access decision against the current settings, including the draft rule of
+    CR-F016-02 part A (a draft is decided only for its owner, for every role; for anyone else it is answered exactly
+    as a missing record). Reads run F-006's read sequence and writes F-006's change sequence (decide, log, store call
+    as the signed-in user), failing closed with log_unavailable. A record the user may not open is 404, the same as a
+    missing one (FS-ACC-04). No person, link, organisation or interaction the user may not open is returned, named or
+    counted anywhere, and nothing shows that one exists (no count, "+n" or gap; FR-010, FR-011). Opinion fields
+    (notes, stakeholderViews) are null for a user without the column profile and appear in no entry, filter choice,
+    message or log (FR-016). Scope is never returned (FS 9.6). Identity and roles come only from the validated token
+    (BE-08, BE-09). Problem replies, the request identifier, the idempotency key and the security scheme are F-006's
+    definitions; If-Match, HubUserRef, ReferenceValueRef and WriteResult are F-014's; PageSize and Cursor are
+    F-013's (constitution P3). F-016 adds no problem type. Reference values (interaction types are the setting
+    interaction.types, changed through F-006's setting-change door; topics are F-014's reference-value list "topic",
+    CR-F016-03 part B) and the people search for the form (F-014 searchStakeholders) are other features' doors, reused.
+  x-srih-feature: F-016
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data.
+paths:
+  /api/v1/timeline/query:
+    post:
+      operationId: getTimeline
+      summary: One page of the timeline of one person or organisation (FR-001 to FR-012)
+      description: >
+        POST keeps the keyword and filters out of the address and logs (FE-17, BE-20); changes nothing; takes no
+        Idempotency-Key. Entries come from every registered entry kind (FR-003); F-016 registers "interaction". The
+        first page starts with the "Upcoming and overdue" group (overdue oldest due first, then upcoming soonest
+        first), then "History" newest first; ties by subject, then record id (data-model §3). Keyset paging: no entry
+        repeats or goes missing across pages (FR-004). A person's timeline holds every interaction linked to the
+        person on a link the user may open; an organisation's holds every interaction linked to a person of the
+        organisation or of any unit below it, as F-014 FR-020 shows the hierarchy to the user, each once (FR-008).
+        The record itself must be one the user may open (else 404). Another user's draft never appears; the user's own
+        drafts appear with status Draft (FR-007). Removed interactions never appear (FR-035). Outside simulated mode,
+        until OI-F014-01 is confirmed, an organisation's timeline answers 503 with the standard body (F-014's one
+        hierarchy fallback); a person's timeline is not affected. A read that returns a restricted record or a record
+        of a ring-fenced scope writes one access-log entry for the request and is refused 503 log_unavailable if it
+        cannot be written (FR-011).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        description: At most 4,000 characters of JSON (the backend's body limit, F-006).
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TimelineQuery'}
+      responses:
+        '200':
+          description: One page of entries.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimelinePage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/timeline/filter-choices:
+    post:
+      operationId: getTimelineFilterChoices
+      summary: The values the timeline's filters may offer, from entries the user may open only (FR-012)
+      description: >
+        Worked out over the entries of this timeline the user may open (no draft of another user, no removed
+        interaction), at most 1,000 entries; complete is false when more exist. Roles come only from links the user may
+        open; people only from people the user may open. Nothing reveals a record the user may not open (Story 5
+        sc. 4). Changes nothing; no Idempotency-Key.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TimelineSubject'}
+      responses:
+        '200':
+          description: The filter choices.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TimelineFilterChoices'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/interactions:
+    post:
+      operationId: createInteraction
+      summary: Log an interaction as a Draft owned by the signed-in user, with its people and topics (FR-013 to FR-017)
+      description: >
+        Decided as F-006 create on class business with the proposed scope and sensitivity (one the user holds, a level
+        they are cleared for). The interaction, its links and its topics are written in one change set, all or nothing
+        (CR-F016-01 part F). status is always draft and responsiblePerson the signed-in user; neither is accepted in the
+        body. Every person id is first read as the user: unknown and not-openable give one body, 400 naming people
+        (person_not_found). Each link's role must be on the person's side (role_side_mismatch) and active
+        (retired_value). type must be an active code of the setting interaction.types; topics active topic ids. A
+        source, when given, is read once as the user through its connector and must open (400 naming source,
+        source_not_openable). A retry with the same Idempotency-Key returns the first reply and creates nothing more.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        description: At most 4,000 characters of JSON per field and the backend's body limit for the whole request (CR-F016-05 raises it to 32,000 characters for this door only).
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InteractionCreate'}
+      responses:
+        '201':
+          description: Created as a Draft.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/interactions/removed:
+    get:
+      operationId: listRemovedInteractions
+      summary: The interactions of one removal kind in the user's scope, for the role that may restore them (FR-035)
+      description: >
+        The one exception to "a removed interaction leaves every list" (FR-035 Proposal). Offered only to a user who
+        holds the right of that kind (F-006 delete with condition soft-delete or archive); anyone else gets 403
+        not_allowed. Only interactions in a scope and level the user holds; a draft only when the user is its owner.
+        Order: removedOn descending, then id. A new ring-fence surface (G2 condition 1): in the ring-fencing test pack,
+        the access probe and the canary sweep.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - name: removal
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/Removal'}
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RemovedInteractionPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/interactions/source-documents:
+    get:
+      operationId: listSourceDocuments
+      summary: Documents in the hub's document store that the signed-in user may open, to choose a source from (FR-024)
+      description: >
+        Through the documents gateway (CON-05) as the signed-in user: listFolders (the folders of the scopes and levels
+        the user may open; F-006 canSee on the confirmed groups, as the gateway already checks), then listDocuments per
+        folder. Newest first, at most 100 documents; complete is false when more exist (the form then asks the user to
+        paste the document's link instead). A folder or document the user may not open is never listed. Header fields
+        only; no content. Changes nothing.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The documents.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SourceDocumentPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/interactions/types:
+    get:
+      operationId: listInteractionTypes
+      summary: The interaction types a user may pick, and for the hub administrator the stored list (FR-026; CR-F016-07)
+      description: >
+        types holds every active type of the setting interaction.types, so a type the administrator adds is listed on
+        the next call and a retired one is not. F-006 view on a setting is needed (else 403, logged). A user who may
+        change configuration (F-006 edit on a setting: the hub administrator) also gets setting, the whole stored list
+        and its version, to send back through F-006's setting-change door; setting is absent for everyone else, and when
+        no usable list is stored. Reads no hub record. Changes nothing.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The types.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InteractionTypeList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/interactions/{id}:
+    get:
+      operationId: getInteraction
+      summary: One interaction as the signed-in user may see it (FR-016, FR-018)
+      description: >
+        404 for a missing, hidden, removed, or another user's draft interaction (one body). People: only those the user
+        may open, on links the user may open (FR-010). notes and stakeholderViews are null and listed in maskedFields for
+        a user without the column profile; an opened opinion field writes an access-log entry, fail closed (FR-011).
+        interactionActions are hints for the screen; every write door decides again.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The interaction.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InteractionView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updateInteraction
+      summary: Change an interaction (FR-014, FR-017, FR-019)
+      description: >
+        A draft: its owner only (anyone else gets 404, as missing). A confirmed interaction: F-006 edit (SRIH Engager
+        own; SRIH Relationship Owner own or a linked stakeholder they own, grant owned-stakeholder-link, Q6; SRIH S&E
+        Lead and SRIH Data Steward in scope). A confirmed interaction stays confirmed and must still meet FR-021 after
+        the change, else 400 naming people (confirm_rule_*). people, when given, is the whole new list: links to add are
+        created, links to drop are archived, never deleted; topics likewise (associate, disassociate). One change set on
+        the interaction's version (If-Match); a stale version is 412 and nothing changes. status, owner, scope and
+        sensitivity cannot be changed here.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InteractionChange'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+    delete:
+      operationId: refuseHardDelete
+      summary: Always refused. Interactions are never deleted (BRU-10; FR-014, FR-035)
+      description: >
+        No role may hard delete an interaction. The door decides nothing and changes nothing; it answers 403
+        not_allowed (reason never_deleted) for any signed-in user, 400 when the id is not a uuid (the shared id check runs first), and 401 without a token. The refusal is logged like
+        every refusal (AM-13). Archive and soft delete are removeInteraction.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/v1/interactions/{id}/confirm:
+    post:
+      operationId: confirmInteraction
+      summary: The owner confirms a draft in one action (FR-021)
+      description: >
+        Only the draft's owner (anyone else: 404, as missing). Refused 400 naming people, with the rule in words, unless
+        every link has a role (confirm_rule_role_missing), there is at least one internal-person link
+        (confirm_rule_no_internal), and at least one external-person link or the type is internal only
+        (confirm_rule_no_external). The owner check comes before the state check: the owner confirming a confirmed
+        interaction gets 400 (already confirmed); anyone else gets 403 not_allowed (not_owner) and learns nothing about
+        its status (G3 item 4; data-model §6). On success the status is
+        confirmed and the interaction appears to every user who may open it.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Confirmed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/interactions/{id}/removal:
+    post:
+      operationId: removeInteraction
+      summary: Archive (SRIH Data Steward) or soft delete (SRIH S&E Lead) an interaction in scope (FR-035)
+      description: >
+        Decided as F-006 delete with grant condition archive or soft-delete for the removal asked (CR-F016-02 part B;
+        no F-016 code tests a role name). A draft: only its owner, and only if the owner holds that kind's right; anyone
+        else 404 as missing. Out of the user's scope or level: 404. A user without the kind's right: 403 not_allowed,
+        nothing changed. Sets state archived and removal to the kind in one write; audited (F-006 change log; store
+        history). The interaction then leaves every timeline, list, search, filter value, total, "last contact" and
+        Roles seen, and its direct link opens nothing.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RemovalRequest'}
+      responses:
+        '200':
+          description: Removed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/interactions/{id}/restore:
+    post:
+      operationId: restoreInteraction
+      summary: Bring back a removed interaction, by a current holder of the right that removed it (FR-035)
+      description: >
+        The interaction is read with its removal (as the user, removed rows included, in scope and level only; else
+        404). Decided as F-006 delete with the grant condition equal to its removal (soft-deleted needs soft-delete,
+        archived needs archive). A user holding only the other kind's right gets 403 not_allowed, nothing changed
+        (Story 11 sc. 4). A person who no longer holds the role cannot restore; any current holder in scope can (G2
+        condition 2). A removed draft: its owner only. Sets state active and removal null in one write (CON-08
+        restoreRecord, interaction only); links, fields, topics and history are as before; audited.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - name: If-Match
+          in: header
+          required: false
+          description: >
+            Optional here only: a removed interaction has no page to read a version from, so the door uses the version it
+            reads when none is sent.
+          schema: {type: string, maxLength: 100}
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Restored.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/interactions/{id}/source:
+    get:
+      operationId: getInteractionSource
+      summary: Open the email, calendar event or document an interaction was made from, as the signed-in user (FR-023)
+      description: >
+        The interaction is read as the user first (404 if not openable). Then the source is read through its gateway as
+        the signed-in user: CON-02 from the user's own mailbox, CON-03 from the user's own calendar (readEventOpenedByUser,
+        CR-F016-06; until DEC-F016-09 approves it, every event source answers source_unavailable), CON-05 for a document
+        in a folder the user may open. The reply is a header only: no body, attachment or file content, and nothing is
+        kept (FR-023, D12). Outcomes are 200 replies (data-model §6): opened; source_not_yours (any user who is not the
+        interaction's owner, when the mail or calendar connector answers not_found, whether or not the item exists; a
+        document a user who is not the owner cannot read; ownerName names who to ask); source_gone (the owner, when the
+        email or document can no longer be read); source_unavailable (the connector is down, slow, throttled or answers bad data; nothing else on the
+        page changes); no_source. sourceLink is never returned.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The outcome, and the source's header when opened.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SourceView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Action:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Action'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    ReferenceValueRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/ReferenceValueRef'
+    Date:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/Date'
+    Uuid:
+      type: string
+      format: uuid
+      x-data-class: general
+    TypeCode:
+      description: A code of the setting interaction.types (ADR-F016-03).
+      type: string
+      pattern: '^[a-z][a-z0-9-]{0,49}$'
+      x-data-class: general
+    TypeRef:
+      type: object
+      additionalProperties: false
+      required: [code, name, retired]
+      properties:
+        code: {$ref: '#/components/schemas/TypeCode'}
+        name: {type: string, maxLength: 60, x-data-class: general}
+        retired: {type: boolean, x-data-class: general}
+    InteractionTypeList:
+      type: object
+      additionalProperties: false
+      required: [types, creationChoices, hiddenFields]
+      properties:
+        types:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, name]
+            properties:
+              code: {$ref: '#/components/schemas/TypeCode'}
+              name: {type: string, maxLength: 60, x-data-class: general}
+        creationChoices:
+          description: The signed-in user's own teams and the levels they may create an interaction at (CR-F016-08). Empty when they may not create.
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [team, sensitivities]
+            properties:
+              team: {type: string, enum: [network, retail-facing], x-data-class: general}
+              sensitivities:
+                type: array
+                minItems: 1
+                maxItems: 3
+                items: {type: string, enum: [general, sensitive, restricted], x-data-class: general}
+        hiddenFields:
+          description: The text fields hidden from the signed-in user; the form does not offer them and a write naming one is refused.
+          type: array
+          maxItems: 5
+          items: {type: string, enum: [summary, notes, decisions, outcomes, stakeholderViews], x-data-class: general}
+        setting:
+          description: Only for a user who may change configuration.
+          type: object
+          additionalProperties: false
+          required: [version, types]
+          properties:
+            version: {type: string, maxLength: 100, x-data-class: general}
+            types:
+              type: array
+              maxItems: 40
+              items:
+                type: object
+                additionalProperties: false
+                required: [code, name, internalOnly, active]
+                properties:
+                  code: {$ref: '#/components/schemas/TypeCode'}
+                  name: {type: string, maxLength: 60, x-data-class: general}
+                  internalOnly: {type: boolean, x-data-class: general}
+                  active: {type: boolean, x-data-class: general}
+    PersonType:
+      description: Whether the person is one of our staff; it decides which side's roles are offered (FR-015).
+      type: string
+      enum: [external, internal]
+      x-data-class: general
+    Status:
+      type: string
+      enum: [draft, confirmed]
+      x-data-class: general
+    Removal:
+      type: string
+      enum: [archived, soft-deleted]
+      x-data-class: general
+    SourceType:
+      type: string
+      enum: [email, calendar-event, document]
+      x-data-class: general
+    RecordType:
+      description: The record types that have a timeline. Later features may add values (FR-003) by a contract minor version.
+      type: string
+      enum: [person, organisation]
+      x-data-class: general
+    TimelineSubject:
+      type: object
+      additionalProperties: false
+      required: [recordType, recordId]
+      properties:
+        recordType: {$ref: '#/components/schemas/RecordType'}
+        recordId: {$ref: '#/components/schemas/Uuid'}
+    TimelineFilters:
+      description: Every chosen filter must be met (data-model §4). Choosing filters never changes what the user may open.
+      type: object
+      additionalProperties: false
+      properties:
+        from: {$ref: '#/components/schemas/Date'}
+        to: {$ref: '#/components/schemas/Date'}
+        type: {$ref: '#/components/schemas/TypeCode'}
+        role: {$ref: '#/components/schemas/Uuid'}
+        topic: {$ref: '#/components/schemas/Uuid'}
+        person: {$ref: '#/components/schemas/Uuid'}
+        owner: {type: string, format: uuid, x-data-class: general-personal}
+        q: {type: string, minLength: 1, maxLength: 100, description: Case-insensitive text in subject or summary., x-data-class: general}
+    TimelineQuery:
+      type: object
+      additionalProperties: false
+      required: [recordType, recordId]
+      properties:
+        recordType: {$ref: '#/components/schemas/RecordType'}
+        recordId: {$ref: '#/components/schemas/Uuid'}
+        filters: {$ref: '#/components/schemas/TimelineFilters'}
+        pageSize: {type: integer, minimum: 1, maximum: 100, description: Default from the setting records.listPageSize (25)., x-data-class: general}
+        cursor: {$ref: '#/components/schemas/Cursor'}
+    EntryPerson:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, organisationName, roles]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+        organisationName: {type: [string, 'null'], maxLength: 200, description: The nearest organisation the user may open, by its name on the entry's date (R-05)., x-data-class: public}
+        roles:
+          type: array
+          minItems: 0
+          maxItems: 40
+          items: {$ref: '#/components/schemas/ReferenceValueRef'}
+          description: >
+            Empty only for a person a draft holds with no role yet. Saving a confirmed interaction needs a role for
+            every person (FR-021).
+    EntryStatus:
+      type: object
+      additionalProperties: false
+      required: [word, tone]
+      properties:
+        word: {type: string, maxLength: 30, x-data-class: general}
+        tone: {type: string, enum: [good, steady, cooling, risk, overdue], description: F-013 StatusChip tones; Draft and Confirmed use steady (the word and icon carry the meaning)., x-data-class: general}
+    TimelineEntry:
+      type: object
+      additionalProperties: false
+      required: [kind, id, group, systemEntry, date, hasTime, subject, status, people, summary, source, path]
+      properties:
+        kind: {type: string, pattern: '^[a-z][a-z-]{0,29}$', description: Entry kind id (interaction; later kinds add theirs)., x-data-class: general}
+        id: {$ref: '#/components/schemas/Uuid'}
+        group: {type: string, enum: [overdue, upcoming, history], x-data-class: general}
+        systemEntry: {type: boolean, x-data-class: general}
+        date: {type: string, format: date-time, x-data-class: general}
+        hasTime: {type: boolean, x-data-class: general}
+        type: {$ref: '#/components/schemas/TypeRef'}
+        subject: {type: string, maxLength: 200, x-data-class: general}
+        status: {$ref: '#/components/schemas/EntryStatus'}
+        people: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/EntryPerson'}}
+        summary: {type: [string, 'null'], maxLength: 4000, description: Null when masked or outside the user's clearance; the screen shows at most two lines., x-data-class: sensitive}
+        source:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [sourceType]
+          properties:
+            sourceType: {$ref: '#/components/schemas/SourceType'}
+        path: {type: string, maxLength: 200, pattern: '^/[a-z0-9/-]+$', x-data-class: general}
+    TimelinePage:
+      type: object
+      additionalProperties: false
+      required: [entries, pageSize, rollUpComplete]
+      properties:
+        entries: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/TimelineEntry'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+        rollUpComplete: {type: boolean, description: False only for an organisation with more than 300 visible people (R-04)., x-data-class: general}
+    PersonRef:
+      type: object
+      additionalProperties: false
+      required: [id, displayName]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+    TimelineFilterChoices:
+      type: object
+      additionalProperties: false
+      required: [types, roles, topics, people, owners, complete]
+      properties:
+        types: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/TypeRef'}}
+        roles: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/ReferenceValueRef'}}
+        topics: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/ReferenceValueRef'}}
+        people: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/PersonRef'}}
+        owners: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/HubUserRef'}}
+        complete: {type: boolean, x-data-class: general}
+    LinkInput:
+      type: object
+      additionalProperties: false
+      required: [person, role]
+      properties:
+        person: {$ref: '#/components/schemas/Uuid'}
+        role: {$ref: '#/components/schemas/Uuid'}
+    SourceInput:
+      type: object
+      additionalProperties: false
+      required: [sourceType, reference]
+      properties:
+        sourceType: {$ref: '#/components/schemas/SourceType'}
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          pattern: '^(?:[A-Za-z0-9_=-]{1,1000}|[A-Za-z0-9!_=-]{1,200}/[A-Za-z0-9!_=-]{1,200}|https://outlook\.(?:office|office365)\.com/(?:mail|calendar)/[A-Za-z0-9/_=%-]{1,1500})$'
+          description: >
+            Three accepted forms, nothing else: a message or event id (letters, digits, underscore, equals, hyphen); an
+            Outlook web link on outlook.office.com or outlook.office365.com under /mail or /calendar, which the backend
+            parses to an id; or, for a document, a sourceLink from listSourceDocuments (driveId/itemId). Any other value is
+            refused 400 source_not_openable. The gateway builds its request from the parsed id only, under /me, so a
+            reference never names a mailbox, a path or another host (G3 item 1).
+          x-data-class: general
+    InteractionFields:
+      type: object
+      additionalProperties: false
+      properties:
+        summary: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
+        notes: {type: [string, 'null'], maxLength: 4000, x-data-class: opinion}
+        decisions: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
+        outcomes: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
+        stakeholderViews: {type: [string, 'null'], maxLength: 4000, x-data-class: opinion}
+    InteractionCreate:
+      type: object
+      additionalProperties: false
+      required: [type, occurredAt, subject, people, scope, sensitivity]
+      properties:
+        type: {$ref: '#/components/schemas/TypeCode'}
+        occurredAt: {type: string, format: date-time, x-data-class: general}
+        subject: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
+        fields: {$ref: '#/components/schemas/InteractionFields'}
+        people: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/LinkInput'}}
+        topics: {type: array, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/Uuid'}}
+        source: {$ref: '#/components/schemas/SourceInput'}
+        scope: {type: string, enum: [network, retail-facing], description: One the user belongs to (never shown with the word scope; the form offers the user's teams)., x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    InteractionChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        type: {$ref: '#/components/schemas/TypeCode'}
+        occurredAt: {type: string, format: date-time, x-data-class: general}
+        subject: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
+        fields: {$ref: '#/components/schemas/InteractionFields'}
+        people: {type: array, maxItems: 40, description: The whole new list., items: {$ref: '#/components/schemas/LinkInput'}}
+        topics: {type: array, maxItems: 10, uniqueItems: true, description: The whole new list., items: {$ref: '#/components/schemas/Uuid'}}
+        source: {oneOf: [{$ref: '#/components/schemas/SourceInput'}, {type: 'null'}]}
+    InteractionActions:
+      type: object
+      additionalProperties: false
+      required: [mayEdit, mayConfirm, maySoftDelete, mayArchive, mayRestore, followUpPlaces]
+      properties:
+        mayEdit: {type: boolean, x-data-class: general}
+        mayConfirm: {type: boolean, x-data-class: general}
+        maySoftDelete: {type: boolean, x-data-class: general}
+        mayArchive: {type: boolean, x-data-class: general}
+        mayRestore: {type: boolean, x-data-class: general}
+        followUpPlaces: {type: array, maxItems: 3, items: {type: string, enum: [add-commitment, add-issue, add-risk], x-data-class: general}}
+    InteractionView:
+      type: object
+      additionalProperties: false
+      required: [id, version, type, occurredAt, subject, status, owner, sensitivity, removal, fields, maskedFields, topics, people, source, allowedActions, interactionActions]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        type: {$ref: '#/components/schemas/TypeRef'}
+        occurredAt: {type: string, format: date-time, x-data-class: general}
+        subject: {type: string, maxLength: 200, x-data-class: general}
+        status: {$ref: '#/components/schemas/Status'}
+        owner: {$ref: '#/components/schemas/HubUserRef'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        removal: {oneOf: [{$ref: '#/components/schemas/Removal'}, {type: 'null'}]}
+        fields: {$ref: '#/components/schemas/InteractionFields'}
+        maskedFields: {type: array, maxItems: 5, items: {type: string, enum: [summary, notes, decisions, outcomes, stakeholderViews], x-data-class: general}}
+        topics: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/ReferenceValueRef'}}
+        people:
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, displayName, organisationName, roles, links]
+            properties:
+              id: {$ref: '#/components/schemas/Uuid'}
+              displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+              organisationName: {type: [string, 'null'], maxLength: 200, x-data-class: public}
+              roles: {type: array, minItems: 1, maxItems: 40, items: {$ref: '#/components/schemas/ReferenceValueRef'}}
+              links:
+                type: array
+                minItems: 1
+                maxItems: 40
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [linkId, roleId]
+                  properties:
+                    linkId: {$ref: '#/components/schemas/Uuid'}
+                    roleId: {$ref: '#/components/schemas/Uuid'}
+              personType: {$ref: '#/components/schemas/PersonType'}
+        peopleWithoutRole:
+          description: >
+            The people the user may open who are on a link with no role yet. Only a draft holds such a link: saving a
+            confirmed interaction needs a role for every person (FR-021; CR-F016-07).
+          type: array
+          maxItems: 40
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, displayName, organisationName, personType]
+            properties:
+              id: {$ref: '#/components/schemas/Uuid'}
+              displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+              organisationName: {type: [string, 'null'], maxLength: 200, x-data-class: public}
+              personType: {$ref: '#/components/schemas/PersonType'}
+        source:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [sourceType]
+          properties:
+            sourceType: {$ref: '#/components/schemas/SourceType'}
+        allowedActions: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
+        interactionActions: {$ref: '#/components/schemas/InteractionActions'}
+    RemovalRequest:
+      type: object
+      additionalProperties: false
+      required: [removal]
+      properties:
+        removal: {$ref: '#/components/schemas/Removal'}
+    RemovedInteraction:
+      type: object
+      additionalProperties: false
+      required: [id, subject, occurredAt, type, removal, removedOn]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        subject: {type: string, maxLength: 200, x-data-class: general}
+        occurredAt: {type: string, format: date-time, x-data-class: general}
+        type: {$ref: '#/components/schemas/TypeRef'}
+        removal: {$ref: '#/components/schemas/Removal'}
+        removedOn: {type: string, format: date-time, x-data-class: general}
+    RemovedInteractionPage:
+      type: object
+      additionalProperties: false
+      required: [items, pageSize, complete]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/RemovedInteraction'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        complete:
+          type: boolean
+          x-data-class: general
+          description: False when there are more removed interactions than one list reads (5,000); the screen then says so.
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    SourceView:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome: {type: string, enum: [opened, source_not_yours, source_gone, source_unavailable, no_source], x-data-class: general}
+        sourceType: {$ref: '#/components/schemas/SourceType'}
+        title: {type: string, maxLength: 255, x-data-class: general}
+        date: {type: string, format: date-time, x-data-class: general}
+        fromName: {type: string, maxLength: 200, x-data-class: general-personal}
+        organiserName: {type: string, maxLength: 200, x-data-class: general-personal}
+        documentType: {type: string, maxLength: 100, x-data-class: general}
+        openUrl: {type: [string, 'null'], maxLength: 2000, format: uri, pattern: '^https://', description: The source system's own link, https only (G3 item 2); null in simulated mode when the mock gives none., x-data-class: general}
+        ownerName: {type: string, maxLength: 200, description: source_not_yours only., x-data-class: general-personal}
+    SourceDocument:
+      type: object
+      additionalProperties: false
+      required: [sourceLink, fileName, documentType, date]
+      properties:
+        sourceLink: {type: string, maxLength: 2000, description: Opaque document reference to send back as SourceInput.reference., x-data-class: general}
+        fileName: {type: string, maxLength: 255, x-data-class: general}
+        documentType: {type: string, maxLength: 100, x-data-class: general}
+        date: {type: string, format: date-time, x-data-class: general}
+    SourceDocumentPage:
+      type: object
+      additionalProperties: false
+      required: [documents, complete]
+      properties:
+        documents: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SourceDocument'}}
+        complete: {type: boolean, x-data-class: general}
+  responses:
+    BadRequest:
+      description: >
+        Input outside its limits, an unknown field, a required field empty (required), a value outside its list
+        (not_on_list) or retired (retired_value), a role on the wrong side (role_side_mismatch), a person unknown or not
+        openable (person_not_found, one body), a source that cannot be opened now (source_not_openable), a confirmation
+        rule not met (confirm_rule_role_missing, confirm_rule_no_internal, confirm_rule_no_external), remove twice or
+        restore an active record. `field` names the field, never its value. Type urn:srih:problem:bad_request.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No token, or one that fails F-004's checks. Type urn:srih:problem:not_signed_in.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >
+        The role or action is not allowed by F-006 (create, edit, or delete with the archive or soft-delete condition),
+        a confirm by a non-owner of a confirmed-visible record (this wins over "already confirmed", which only the owner
+        is told, 400), a restore with the other kind's right, a hard delete
+        (never_deleted). Logged like every refusal (AM-13). Type urn:srih:problem:not_allowed. A record the user may not
+        open, including another user's draft, is never 403: it is 404.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: One body for a missing record, one the user may not open, another user's draft and a removed interaction (FS-ACC-04). Type urn:srih:problem:not_found.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: The interaction changed since it was read (If-Match stale; RS-11). Nothing was written. Type urn:srih:problem:conflict (sent as 412).
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: The backend's limit, or the store throttled and the connector's retries ran out. Type urn:srih:problem:throttled.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: urn:srih:problem:unavailable (store down, timed out, bad data, or the organisation hierarchy fallback), log_unavailable, or identity_unavailable. Nothing partial is returned; a partial timeline is never sent as complete (FR-006).
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: >
+        As Unavailable, plus urn:srih:problem:outcome_unknown when the store timed out after the change set was sent
+        (the change may have been made; the screen asks the user to open the record again, F-013 Story 4 sc. 5). A change
+        set is all or nothing, so no interaction is ever saved without its links.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-019" | "F-023" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -97,6 +97,61 @@ export const DESIGN_SYSTEM_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The hover card asks the card view as the signed-in user: a record the user may not open shows the not-found words, and a masked field shows Hidden with a lock" },
   { id: "style-guide-route", builtBy: "F-050", checkedBy: "tests/e2e/style-guide.spec.ts (T031, not yet built)",
     roleRule: "The style guide reads only the synthetic sample, and calls no record door in any mode" },
+];
+
+/**
+ * F-023's risk surfaces (FR-019; CR-F023-02 part C), as `ring-fencing-residency.md` lists them. Kept in their own list
+ * for the same reason as F-014's. The matrix surface is both the register's matrix and Home's "Open risks" card, which
+ * reads the same door; the card's counts are also checked by `tests/system/risk-home-card.test.ts`.
+ */
+export const RISK_SURFACES: readonly RingFencingSurface[] = [
+  { id: "risk-list", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",
+    roleRule: "Only risks the user may open are listed, and the total counts those rows only" },
+  { id: "risk-search", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",
+    roleRule: "A keyword matches the titles of risks already read as the user; the keyword is never logged" },
+  { id: "risk-matrix", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",
+    roleRule: "Cell counts cover only risks the user may open; a user who sees none gets zeros" },
+  { id: "risk-page", builtBy: "F-023", checkedBy: "tests/system/risk-read.test.ts",
+    roleRule: "A risk the user may not open is the same 404 as a missing id; each list is filtered; a restricted read is logged" },
+  { id: "risk-escalated-list", builtBy: "F-023", checkedBy: "tests/system/risk-escalation-once.test.ts",
+    roleRule: "Only escalated risks the user may open are listed" },
+  { id: "risk-role-filter", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",
+    roleRule: "Links are read as the user, only for risks already visible, and a cut read says so" },
+  { id: "risk-link-requests", builtBy: "F-023", checkedBy: "tests/system/risk-links.test.ts",
+    roleRule: "Needs edit on the risk; a hidden person, issue or interaction gets the reply of an unknown one" },
+  { id: "risk-link-ends", builtBy: "F-023", checkedBy: "tests/system/risk-links.test.ts",
+    roleRule: "Needs edit on the risk; the link or relation must be on that risk, else the one 404" },
+  { id: "risk-clearing-note", builtBy: "F-023", checkedBy: "tests/system/risk-read.test.ts",
+    roleRule: "A clearing note is null whenever the risk's description is hidden from the user" },
+  { id: "risk-escalation-event", builtBy: "F-023", checkedBy: "tests/security/risk-event-not-exposed.test.ts",
+    roleRule: "Recipients are only users who may open the risk; no door returns an event" },
+  { id: "risk-settings", builtBy: "F-023", checkedBy: "tests/system/risk-settings.test.ts",
+    roleRule: "Every role holder reads the matrix and categories; only the hub administrator reads or changes contacts" },
+  { id: "person-and-organisation-risks", builtBy: "F-023", checkedBy: "tests/e2e/risk-person-pages.spec.ts",
+    roleRule: "The person and organisation pages list only risks the user may open, with no rating" },
+];
+
+/**
+ * F-016's interaction surfaces (FR-011, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; T008). In their own list,
+ * as F-014's are, so F-006's pack stays as F-006 built it.
+ */
+export const INTERACTION_SURFACES: readonly RingFencingSurface[] = [
+  { id: "interaction-timeline", builtBy: "F-016", checkedBy: "tests/system/interaction-timeline.test.ts",
+    roleRule: "A person's or organisation's timeline holds only interactions, links and people the user may open; another user's draft and a removed interaction never appear; no count, gap or name of anything hidden" },
+  { id: "interaction-filter-choices", builtBy: "F-016", checkedBy: "tests/system/interaction-filters.test.ts",
+    roleRule: "Choices come only from entries the user may open; the role and person filters never match through a hidden link; a hidden or unknown person is the same 400" },
+  { id: "interaction-page", builtBy: "F-016", checkedBy: "tests/system/interaction-record-page.test.ts",
+    roleRule: "One 404 for a missing, hidden, removed or another user's draft interaction; notes and stakeholder views are null without the column profile; every read is logged" },
+  { id: "interaction-people-search", builtBy: "F-016", checkedBy: "tests/system/interaction-links.test.ts",
+    roleRule: "People are found and linked only when the user may open them; a hidden person is the same 400 as an unknown id and nothing is written" },
+  { id: "interaction-view-source", builtBy: "F-016", checkedBy: "tests/system/interaction-source.test.ts",
+    roleRule: "The interaction is read as the user first; the source is opened as the user from their own mailbox or a folder they may open; another user's source gives the one not-yours answer" },
+  { id: "interaction-source-documents", builtBy: "F-016", checkedBy: "tests/system/interaction-source-choice.test.ts",
+    roleRule: "The form offers only documents in folders the user may open; a user with no role is refused" },
+  { id: "interaction-restore-list", builtBy: "F-016", checkedBy: "tests/security/interaction-restore-list.test.ts",
+    roleRule: "Only the holder of the removal kind's right sees removed interactions of that kind, in scope and level; drafts only for their owner; every other role gets nothing" },
+  { id: "interaction-type-list", builtBy: "F-016", checkedBy: "tests/system/interaction-type-list.test.ts",
+    roleRule: "Every role holder gets the active types; only a user who may change configuration gets the stored list and its version; a user with no role is refused; no hub record is read" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

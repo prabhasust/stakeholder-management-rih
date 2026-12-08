@@ -726,7 +726,7 @@ components:
       name: list
       in: path
       required: true
-      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status], x-data-class: general}
+      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic], x-data-class: general}
     PersonTypeFilter:
       name: personType
       in: query
@@ -1142,10 +1142,11 @@ components:
       required: [id, list, name, active, version]
       properties:
         id: {type: string, format: uuid, x-data-class: general}
-        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status], x-data-class: general}
+        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic], x-data-class: general}
         name: {type: string, maxLength: 200, x-data-class: general}
         active: {type: boolean, x-data-class: general}
         version: {type: string, maxLength: 100, x-data-class: general}
+        side: {type: string, enum: [stakeholder, client], description: The role list only (F-005 role.side; F-016 CR-F016-07)., x-data-class: general}
     ReferenceValuePage:
       type: object
       additionalProperties: false

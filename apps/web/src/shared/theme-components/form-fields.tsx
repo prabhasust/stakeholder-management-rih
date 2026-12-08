@@ -9,6 +9,8 @@ export interface FieldProps {
   label: string;
   required?: boolean;
   error?: string;
+  /** True when the error arrives on its own, such as a refusal from the hub: a screen reader then says it at once. */
+  announceError?: boolean;
   hint?: string;
   value: string;
   onChange: (value: string) => void;
@@ -17,16 +19,16 @@ export interface FieldProps {
 }
 
 /** What a control needs so that its label, error and hint belong to it. */
-interface ControlProps {
+export interface ControlProps {
   id: string;
   "aria-invalid": true | undefined;
   "aria-describedby": string | undefined;
 }
 
-type FormFieldProps = Pick<FieldProps, "label" | "required" | "error" | "hint"> & { control: (props: ControlProps) => ReactNode };
+type FormFieldProps = Pick<FieldProps, "label" | "required" | "error" | "announceError" | "hint"> & { control: (props: ControlProps) => ReactNode };
 
 /** The label, error and hint around one control. */
-export function FormField({ label, required, error, hint, control }: FormFieldProps) {
+export function FormField({ label, required, error, announceError, hint, control }: FormFieldProps) {
   const baseId = useId();
   const errorId = `${baseId}-error`;
   const hintId = `${baseId}-hint`;
@@ -38,7 +40,7 @@ export function FormField({ label, required, error, hint, control }: FormFieldPr
       </label>
       {control({ id: `${baseId}-control`, "aria-invalid": error ? true : undefined, "aria-describedby": describedBy || undefined })}
       {error && (
-        <p id={errorId} className="form-error" data-testid="field-error">
+        <p id={errorId} role={announceError ? "alert" : undefined} className="form-error" data-testid="field-error">
           <Icon name="error" />
           {error}
         </p>
@@ -48,7 +50,7 @@ export function FormField({ label, required, error, hint, control }: FormFieldPr
   );
 }
 
-export function TextInput(props: FieldProps & { type?: "text" | "email" | "tel" }) {
+export function TextInput(props: FieldProps & { type?: "text" | "email" | "tel" | "datetime-local" }) {
   const { value, onChange, controlRef, type = "text" } = props;
   return (
     <FormField {...props} control={(control) => (
@@ -70,11 +72,11 @@ export function DateField(props: FieldProps) {
 }
 
 /** Longer text; it grows with what is typed. */
-export function TextArea(props: Omit<FieldProps, "controlRef">) {
-  const { value, onChange } = props;
+export function TextArea(props: Omit<FieldProps, "controlRef"> & { controlRef?: (element: HTMLTextAreaElement | null) => void }) {
+  const { value, onChange, controlRef } = props;
   return (
     <FormField {...props} control={(control) => (
-      <textarea {...control} className="form-control form-text-area" rows={3} value={value}
+      <textarea {...control} className="form-control form-text-area" ref={controlRef} rows={3} value={value}
         onChange={(event) => onChange(event.target.value)} />
     )} />
   );

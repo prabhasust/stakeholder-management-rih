@@ -41,13 +41,14 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // A lookup points at a row in another table. Most lookups always point at the same table.
 const USER_LOOKUPS = [
   "responsiblePerson", "steward", "hubUser", "approver", "submittedBy", "approvedBy", "assessedBy",
-  "escalatedTo", "facilitator", "generatedBy", "internalUser", "user", "participant",
+  "escalatedBy", "actedBy", "flaggedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
   organisation: "accounts", person: "contacts", role: "srih_roles", category: "srih_categories",
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
+  risk: "srih_risks",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
@@ -128,7 +129,7 @@ function fieldMappingOf(table: TableName, field: string): FieldMapping {
   return mapping;
 }
 
-/** Whether the name is one of the 29 tables the port knows: the 25 of FS section 5.2 and F-008's four. */
+/** Whether the name is one of the 32 tables the port knows: the 25 of FS section 5.2, F-023's three and F-008's four. */
 export function isTableName(name: unknown): name is TableName {
   return typeof name === "string" && (ALL_TABLE_NAMES as readonly string[]).includes(name);
 }
@@ -392,6 +393,14 @@ export function archiveBody(table: TableName): Json {
   return toWriteBody(table, { state: "archived" });
 }
 
+/**
+ * The value a write sets to restore a removed interaction (F-016 CR-F016-01 part B): active again, with `removal`
+ * cleared in the same update. Any other table is sent the state alone, and the store refuses it (RS-12).
+ */
+export function restoreBody(table: TableName): Json {
+  return toWriteBody(table, table === "interaction" ? { state: "active", removal: null } : { state: "active" });
+}
+
 /** The canonical field a column belongs to, for a refusal that names a column (`SRIH:<rule>:<column>`). */
 export function fieldOfColumn(table: TableName, column: string): string | undefined {
   const base = column.replace(BIND_SUFFIX, "");
@@ -415,6 +424,13 @@ export function associationOf(table: TableName, relationship: string, targetId: 
   const association = ASSOCIATIONS[relationship];
   if (!association || association.table !== table) return undefined;
   return { navigation: association.navigation, targetPath: `/${association.targetSet}(${targetId})` };
+}
+
+/** The address word of a relationship and the table it leads to (an interaction's topics lead to `topic`), or nothing if the table lacks it. */
+export function relatedOf(table: TableName, relationship: string): { navigation: string; relatedTable: TableName } | undefined {
+  const association = ASSOCIATIONS[relationship];
+  if (!association || association.table !== table) return undefined;
+  return { navigation: association.navigation, relatedTable: tableOfEntitySet(association.targetSet) };
 }
 
 // ----- change history (the audit rows) -----

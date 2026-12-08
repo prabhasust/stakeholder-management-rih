@@ -10,6 +10,7 @@ import type { AssistantDoorPlan, RecordDoorPlan } from "../../mocks/ring-fence-p
 import { seededUsersPerScope } from "../security/ring-fencing-surfaces";
 import { seededUsersWithGroups } from "../support/seeded-access-settings";
 import { frameworkKey } from "./framework-key";
+import { hiddenInteractionTargets } from "../support/hidden-interaction-targets";
 import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
@@ -23,6 +24,7 @@ import type { WebhookDoorPlan } from "../../mocks/ring-fence-probe/webhook-door-
 import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
 import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
+import type { MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
@@ -89,7 +91,7 @@ export interface StartedSystem {
   assistant: AssistantMockControls;
   /** F-041: the SaaS mock, its run and the stand-in vault that holds its made-up credentials. */
   saas: SaasControls;
-  /** F-019: the documents mock's run, and a delete as one of its users (T-SCK-06). */
+  /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
   documents: DocumentsMockControls;
   /** The local certificate every HTTPS part uses. */
   certificate: Buffer;
@@ -118,10 +120,21 @@ export interface StartedSystem {
    * this are the same sync; this one waits for the run and shows its result.
    */
   runInternalPeopleSync(): Promise<SyncRunResult>;
+  /**
+   * Stops the scheduled directory pick-up. It reads on clock slots (each quarter hour) and each read starts the
+   * internal-people sync, so a test that compares internal people with the seed alone must stop it.
+   */
+  stopScheduledPickup(): void;
   /** F-014 (T030): sets a hub user's job title in the identity mock's default run, as a directory change. `resetMocks()` undoes it. */
   changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
   setMockFault(runId: string, mode: FaultMode): void;
+  /**
+   * F-016 (DEC-F016-10): puts a copy of one message, under the same id, in another seeded user's mailbox on the mail
+   * mock. Real mailboxes give each copy its own id, so this builds the one case where a user who is not an interaction's
+   * owner holds the message the interaction names. `resetMocks()` undoes it.
+   */
+  copyMailMessage(fromUserId: string, toUserId: string, messageId: string): void;
   readySeconds: number;
   stop(): Promise<void>;
 }
@@ -144,8 +157,12 @@ export interface RecordsMockControls {
   requestLog(): MockRequestLogEntry[];
   /** One row as stored, bypassing access rules. */
   readRow(entitySet: string, id: string): ColumnValues | undefined;
-  /** F-019: every row of one entity set as stored, bypassing access rules (to show an ask changed no record). */
+  /** The version one row is at, as `If-Match` text. */
+  readVersion(entitySet: string, id: string): string | undefined;
+  /** Every row of one entity set as stored, bypassing access rules (F-016: an interaction's links; F-019: no change). */
   readRows(entitySet: string): ColumnValues[];
+  /** F-023: removes one stored row, to show a store without it; `reset()` puts it back. */
+  removeRow(entitySet: string, id: string): void;
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -177,6 +194,8 @@ export interface AssistantMockControls {
 export interface DocumentsMockControls {
   url: string;
   runId: string;
+  /** The run's request log: what was asked of it, under which request id. */
+  requestLog(): ReturnType<StartedDocumentsMock["mock"]["requestLog"]>;
   /** Sends `DELETE /v1.0/drives/{driveId}/items/{itemId}` with the user's run token; returns the status. */
   deleteItem(hubUserId: string, driveId: string, itemId: string): Promise<number>;
 }
@@ -251,7 +270,9 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
+    readVersion: (entitySet, id) => mock.readVersion(runId, entitySet, id),
     readRows: (entitySet) => mock.readRows(runId, entitySet),
+    removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
@@ -281,6 +302,7 @@ function documentsControls(started: StartedDocumentsMock): DocumentsMockControls
   return {
     url: started.url,
     runId: started.run.runId,
+    requestLog: () => started.mock.requestLog(started.run.runId),
     async deleteItem(hubUserId, driveId, itemId) {
       const token = started.run.tokens[hubUserId];
       if (token === undefined) throw new Error(`The documents run has no token for ${hubUserId}.`);
@@ -372,6 +394,13 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
+    copyMailMessage(fromUserId, toUserId, messageId) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const store = manager.getBackendState<MailboxStore>(outlook.mail.runId);
+      const message = store?.find(fromUserId, messageId);
+      if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${fromUserId}.`);
+      store.add(toUserId, structuredClone(message), "scenario-engine");
+    },
 
     tokenFor,
 
@@ -379,6 +408,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const sync = context.hub?.internalPeopleSync;
       if (sync === undefined) throw new Error("The system started no internal-people sync.");
       return sync.runNow();
+    },
+    stopScheduledPickup() {
+      const pickup = context.hub?.directoryPickup;
+      if (pickup === undefined) throw new Error("The system started no directory pick-up.");
+      pickup.stop();
     },
     changeDirectoryJobTitle(hubUserId, jobTitle) {
       const user = context.hub?.identityRun().findUserById(hubUserId);
@@ -394,7 +428,8 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
           const title = String(recordStore.mock.readRow(recordStore.runId, "srih_issues", id)?.srih_title ?? "");
           return { table: "issue", id, phrases: [id, title], searchTerm: title.slice(0, 40), nameField: "title" };
         });
-        users.push({ user: entry.user, token: await tokenFor(entry.user), targets });
+        // F-016 T050: hidden interactions too, which the two doors by interaction id are asked for.
+        users.push({ user: entry.user, token: await tokenFor(entry.user), targets: [...targets, ...hiddenInteractionTargets(entry.user)] });
       }
       const plan: RecordDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
       const path = join(mkdtempSync(join(tmpdir(), "srih-record-door-plan-")), "record-door-plan.json");
