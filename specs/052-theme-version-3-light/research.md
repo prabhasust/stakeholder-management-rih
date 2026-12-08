@@ -168,8 +168,9 @@ settle them.
   `tests/e2e/design-screens.ts`: (a) page title or record name: 18 px, 500, `color.text.heading`, a sans-serif family; (b)
   sidebar `#F1F6FB` (resolved through the token, so the second brand still passes), current item `#E3ECF7` with
   `aria-current`, weight 500 and the bar; at 390 the bottom bar and its Home item on Home; (c) primary button fill
-  `color.brand.primary` with a white label (light); (d) no element with a serif computed family. Each check has a planted bad
-  example (serif title, wrong sidebar, dark label) that must make it fail and name the route (Story 1 sc. 11).
+  `color.brand.primary` with a white label (light); (d) no element with a serif computed family; (e) the "Simulated data" pill
+  visible with its name (FR-022). These are checks V3-A to V3-E of `contracts/theme-v3-ui.md` §6. Each has a planted bad
+  example (serif title, wrong sidebar, dark label, hidden pill) that must make it fail and name the route (Story 1 sc. 11).
 - **Route list**: `design-screens.ts` gains the F-016 interaction screens and the sign-in message states of FR-013 where they
   are missing; `scripts/list-routes.ts` keeps failing when a route is missing from the list (F-051).
 
