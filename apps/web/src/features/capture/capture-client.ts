@@ -20,6 +20,7 @@ export type ConfirmRequest = Schemas["ConfirmRequest"];
 export type ConfirmResult = Schemas["ConfirmResult"];
 export type MatchingRun = Schemas["MatchingRun"];
 export type AttachmentStatusList = Schemas["AttachmentStatusList"];
+export type SaveResult = Schemas["SaveResult"];
 
 export interface CaptureClient {
   getSettings: () => Promise<CaptureSettings>;
@@ -29,6 +30,8 @@ export interface CaptureClient {
   retryWaitingAttachments: () => Promise<unknown>;
   /** The user's own files of one interaction that are not stored. */
   getAttachmentStatus: (interactionId: string) => Promise<AttachmentStatusList>;
+  /** Pasted or typed notes as one new item. */
+  addNotes: (action: WriteAction, text: string) => Promise<SaveResult>;
   listItems: (cursor?: string) => Promise<CaptureItemPage>;
   getCount: () => Promise<CaptureCount>;
   openItem: (id: string) => Promise<CaptureReviewView>;
@@ -52,6 +55,8 @@ export function createCaptureClient(signIn: BackendDoorOptions): CaptureClient {
     runMatching: () => post("/calendar-matching/runs"),
     retryWaitingAttachments: () => post("/waiting-attachments/retries"),
     getAttachmentStatus: (interactionId) => get(`/interactions/${encodeURIComponent(interactionId)}/attachment-status`),
+    addNotes: (action, text) =>
+      send("/notes", { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey }, body: { text } }) as Promise<SaveResult>,
     listItems: (cursor) => get(`/items${queryText({ pageSize: 25, cursor })}`),
     getCount: () => get("/items/count"),
     openItem: (id) => post(itemPath(id, "review")),

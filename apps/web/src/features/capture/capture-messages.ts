@@ -32,6 +32,14 @@ export const INBOX_WORDS = {
   saveAnEmailOff: "Saving from Outlook is not switched on yet.",
 } as const;
 
+export const NOTES_WORDS = {
+  title: "Add notes",
+  fieldLabel: "Notes",
+  add: "Add to capture inbox",
+  count: (typed: string, most: string) => `${typed} of ${most}`,
+  tooLong: "Notes can be up to 4,000 characters.",
+} as const;
+
 export const SOURCE_WORDS = {
   email: "Original email",
   "calendar-event": "Original meeting",
@@ -113,8 +121,10 @@ export const DOCUMENT_WORDS = {
   moreFailed: (count: number) => `${count} more files could not be stored.`,
 } as const;
 
-/** The refusals of confirm and dismiss, by the reason the problem's `field` names. */
+/** The refusals of "Add notes", confirm and dismiss, by the reason the problem's `field` names. */
 const REFUSALS: Record<string, string> = {
+  notes_not_allowed: "Your role cannot add notes.",
+  notes_too_long: NOTES_WORDS.tooLong,
   item_closed: REVIEW_WORDS.closed,
   already_recorded: "This is already recorded as an interaction. Open the item again to see it.",
   source_gone: REVIEW_WORDS.sourceGone,

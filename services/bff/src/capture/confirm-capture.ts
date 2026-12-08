@@ -32,7 +32,10 @@ import { readItemToChange } from "./item-to-change";
 import { storeAtConfirm } from "./waiting-attachments";
 
 const OPERATION = "confirmCaptureItem";
-const ITEM_FIELDS = ["sourceType", "status", "sourceReference", "sharedIdentity", "interaction", "scope", "sensitivity"];
+// The note text is hidden by the access layer from a user without the column profile.
+const ITEM_FIELDS = [
+  "sourceType", "status", "sourceReference", "sharedIdentity", "interaction", "scope", "sensitivity", "noteText",
+];
 const MOST_NAME = 255;
 
 export interface ConfirmContext extends CaptureRecording {
@@ -75,6 +78,10 @@ export async function decideConfirm(reader: RegisterReader, itemId: string, body
   if ("refusal" in request) return request;
   if (writesHiddenText(user, request.input.texts)) {
     return { refusal: await refusedAndLogged(reader, OPERATION, "create", "interaction", refusal("action_not_allowed")) };
+  }
+  // A note's text becomes the interaction's notes, unless the user sent their own edit of it (FR-042).
+  if (found.item.sourceType === "note" && found.item.noteText) {
+    request.input.texts.notes ??= String(found.item.noteText);
   }
   return { item: found.item, request };
 }

@@ -106,6 +106,15 @@ describe("TS-30 the first linked everyone: the second's item closes", () => {
     expect(again.body.alreadyRecorded).toEqual(first.body.alreadyRecorded);
   });
 
+  // The key says only the government officer is matched on both copies of this meeting. That must stay true once the
+  // register knows the hub's own staff, or the seeded interaction would no longer "link everyone".
+  it("fr_020 CAP-C16 still closes after the internal-people sync", async () => {
+    await system.runInternalPeopleSync();
+    const { itemId, userId } = secondItemOf("CAP-C16");
+    const reply = await (await captureUserOn(system, userId)).open(itemId);
+    expect(reply.body.alreadyRecorded, reply.text).toMatchObject({ kind: "closed" });
+  });
+
   it("fr_020 CAP-C08 an email: both saved it, the first linked everyone", async () => {
     const { first, second } = await twoSavedTheSameEmail();
     const confirmed = await first.user.confirm(first.review);
@@ -116,15 +125,6 @@ describe("TS-30 the first linked everyone: the second's item closes", () => {
 });
 
 describe("TS-30 the first left someone out: ask the owner", () => {
-  // The pack's seeded interaction of CAP-C16 links no record of the second engager (they have none until the sync), so
-  // once the register knows them they are someone it does not link.
-  it("fr_020 CAP-C16 after the internal-people sync: the second engager themselves is not linked", async () => {
-    await system.runInternalPeopleSync();
-    const { itemId, userId } = secondItemOf("CAP-C16");
-    const reply = await (await captureUserOn(system, userId)).open(itemId);
-    expect(reply.body.alreadyRecorded, reply.text).toMatchObject({ kind: "needs_owner" });
-  });
-
   it("fr_020 CAP-C17 stays waiting, names the owner and offers no confirm", async () => {
     const { itemId, userId } = secondItemOf("CAP-C17");
     const reply = await (await captureUserOn(system, userId)).open(itemId);

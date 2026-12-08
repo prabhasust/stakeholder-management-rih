@@ -4,14 +4,14 @@
 // attempts become hourly. Any other failure is counted, and the 8th ends the retries. Every change to a row is made with
 // the version just read, so two requests cannot both write it.
 import type { ChangeSetWrite, StoredRecord } from "../../../../connectors/record-store/port";
-import type { ConnectorError, ConnectorResult } from "../../../../connectors/shared/result";
+import type { ConnectorError } from "../../../../connectors/shared/result";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { storeTableOf } from "../access/record-facts";
+import type { UserDocuments } from "../documents/documents-gateway";
 import { isRemoved } from "../interactions/interaction-view";
 import type { UserMail } from "../outlook/mail-gateway";
-import { raiseCaptureAlert, type CaptureRecording } from "./capture-logging";
 import type { CaptureAccess } from "./capture-access";
-import type { UserDocuments } from "../documents/documents-gateway";
+import { raiseCaptureAlert, type CaptureRecording } from "./capture-logging";
 
 /** What an attempt is made with: the signed-in user's own mailbox and documents. */
 export interface AttachmentContext extends CaptureRecording {
@@ -118,7 +118,7 @@ export async function openInteractionOf(
   const read = await context.reader.readOne(
     "interaction", String(row.interaction), ["status", "state", "removal", "responsiblePerson", "scope", "sensitivity"],
   );
-  if (!read.ok) return { failure: (read.failure as Extract<ConnectorResult<never>, { status: "failure" }>).error };
+  if (!read.ok) return { failure: read.failure.error };
   const interaction = read.value === undefined || isRemoved(read.value) ? undefined : read.value;
   return { interaction };
 }

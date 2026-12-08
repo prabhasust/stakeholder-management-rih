@@ -431,3 +431,38 @@ Decisions taken by default:
 - **ASSUMPTION** (T051): an item with no matched person closes (FR-020 "every person matched" holds with none).
 - **For the code gate (pack gap)**: CAP-C16 "first links everyone" holds only before the internal-people sync. After it the second engager has a register record the seeded interaction PACK-INT-8001 does not link, so the answer is `needs_owner` (tested). Fixing it needs a pack change, not made (version held).
 - `capture-audit.test.ts` (this feature, T013): "a close" now resets the records first, opens CAP-C16's own item (not the first listed), and its entry count leaves out the FR-045 "read" entry of the ring-fenced item. **A reviewer should check this.**
+
+## User Story 5 (T052 to T059): attachments
+
+Progress, 9 Dec (**Observed**):
+
+- T052 to T054: `npm test -- tests/integration/capture-attachments.test.ts tests/integration/capture-waiting-attachments.test.ts tests/integration/capture-many-attachments.test.ts` — first run 25 failed (nothing stored; the retry door answered 501).
+- T055, T056: the three files pass but for the two status-door and list-door cases, which went green at T058.
+- T057: `tests/e2e/capture-interaction-documents.spec.ts` — 3 failed, 1 passed (the "no section" case) before T059.
+- T058, T059: the e2e spec 4 passed. `npm test -- capture --maxWorkers=3`: 583 passed, 10 failed, all waiting for later tasks (pack version T020; pasted notes T061; capture rate T068, which includes the ring-fence probe's 30 `capture-rate` attempts; served-list and surface rows T078). F-016 and F-007 suites: 870 passed. Boundary, scan, bundle-size and start-command files: 98 passed. E2e: capture and interaction specs 46 passed, 1 skipped; the smoke set 55 passed, 2 skipped. `type-check`, `lint`, `build`, residency and Graph-scope checks passed. `gitleaks` not run (needs a person).
+
+Changes outside capture's own files:
+
+- **Local start only** (`scripts/simulated-access-services.ts`, `scripts/local-system/system-definition.ts`): the local backend had no working labels port, so every store would have ended "label not applied". It now has a SYS-010 mock run and CON-12 behind CON-05, in a second documents gateway (`documentStoreFor`) used by capture only; "View source" is unchanged. The labels mock knows one credential per run, so the run's credential stands in for the user's token (**ASSUMPTION**, simulated mode only). Nothing is built for sandbox or live: there `documentStoreFor` is absent and files stay waiting (fail closed). **A reviewer should check this.**
+- `me-access-route.ts` (`documentStoreFor`), `interaction-client.ts` (`listInteractionDocuments`), `record-page-slots.ts` (a `documents` slot), `InteractionRecordPage.tsx` (draws it).
+- Test support: `started-system.ts` (labels run, a second backend's parts for calls below HTTP, deleting a mail message) and `mocks/outlook-mail/mailbox-store.ts` (`remove`).
+
+Existing tests changed (**a reviewer should check these**):
+
+- `capture-confirm.test.ts` CAP-C01: the kept letter is now `stored`, not `waiting`.
+- `capture-attachments-not-saved.test.ts`: runs the internal-people sync, without which CAP-C10 cannot be confirmed.
+- `capture-access-log.test.ts`: the attachment status is asked about an interaction the owner may open (it asked about a random id, which the contract answers 404).
+
+Decisions taken by default (**ASSUMPTION** each):
+
+- F-007 takes only its own document types, so a file is sent to it as `formal-letter`; the hub's document record says "Correspondence" (data-model §12). The date is the email's received date in Canberra. Characters a library refuses become "-" in the file name.
+- A mail `not_found` for the message or the file is `email_gone`. A label failure counts or not by its category (§11).
+- The retry's counts are of the files it tried. A retry sent while the confirm is still storing answers `running`.
+- A remainder row waits 10 minutes like the files the confirm tries, so a failed follow-up is finished by the first retry after that.
+- An interaction with no document and nothing waiting has no "Documents" card.
+
+Test limits (what TS-33 and TS-49 ask that was done differently):
+
+- Retries at later times are sent to the door below HTTP with a chosen clock; the scenario engine cannot move the backend's clock, so IT-122 shows the ticks being answered and the store is made by a later retry.
+- The 250 files are put on the seeded email in the mail mock, not in a test mail port. The pack has 6 active topics, not 10, so through the door the sets are 60, 60, 60, 60, 50; the 60, 60, 60, 60, 54 case stays in `capture-confirm-writes.test.ts`.
+- "Restart" is not run as a restart: nothing about a waiting file is held outside its row, and each retry in these tests uses a new backend instance.

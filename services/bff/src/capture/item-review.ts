@@ -19,7 +19,7 @@ import type { ListedFile, ListedPeople, ProposedFields } from "./fit-to-column";
 import { proposePeople, type ProposedPerson } from "./people-matching";
 import { automaticReplyPrefixes, marksOf, type ReviewMark } from "./review-marks";
 
-/** Only these are asked for, so the note text is not read here. */
+/** The note text is not among them: it is read on its own, only for a user who holds the column profile. */
 const ITEM_FIELDS = [
   "sourceType", "status", "proposedMatches", "proposedSummaryAndFields", "sharedIdentity", "interaction", "scope", "sensitivity",
 ];
@@ -50,6 +50,20 @@ async function offeredType(reader: RegisterReader, code: string | null): Promise
   if (code === null) return null;
   const type = (await interactionTypesOf(reader)).get(code);
   return type && !type.retired ? code : null;
+}
+
+/**
+ * The review of a pasted note adds its text. Reading it opens an opinion field, so it is part of the request's one
+ * access-log entry (FR-042). Without the column profile the text is not read at all, and the item can only be dismissed.
+ */
+async function withNote(reader: RegisterReader, review: Review): Promise<ReadResult<Review>> {
+  const user = await reader.user();
+  if (!user.holdsColumnProfile) {
+    return { ok: true, value: { ...review, canConfirm: false, marks: [...review.marks, "note_masked"] } };
+  }
+  const read = await ownItem(reader.request, String(review.id), ["noteText"]);
+  if (read.status === "failure") return { ok: false, failure: read };
+  return { ok: true, value: { ...review, noteText: read.value.noteText ?? null } };
 }
 
 async function reviewOf({ reader, userAddress }: ReviewContext, item: StoredRecord): Promise<ReadResult<Review>> {
@@ -83,7 +97,9 @@ const alreadyRecordedOf = ({ kind, interaction, owner }: Recorded) => ({ kind, i
 /** A waiting item's review, closed or held back when a colleague has already recorded its email or meeting. */
 async function openWaiting(context: ReviewContext, item: StoredRecord): Promise<ReadResult<Record<string, unknown>>> {
   const review = await reviewOf(context, item);
-  if (!review.ok || !item.sharedIdentity) return review;
+  if (!review.ok) return review;
+  if (item.sourceType === "note") return withNote(context.reader, review.value);
+  if (!item.sharedIdentity) return review;
   const matched = review.value.people.flatMap((person) => person.personId ?? []);
   const found = await findRecorded(context.reader, String(item.sharedIdentity), matched);
   if (!found.ok) return found;

@@ -1,24 +1,28 @@
 // The capture doors that write (contracts/capture-bff.openapi.yaml; FR-040). Each runs behind the capture check of
 // capture-door-call.ts, then checks its headers and body against the contract. The work behind a door is in
-// services/bff/src/capture/; a door not built by its task yet answers 501.
+// services/bff/src/capture/.
 //
 // A door taking an Idempotency-Key decides access first, then calls `once()`. Checks that a first success changes (the
 // item is still new, If-Match) go inside `once()`, so an allowed repeat gets the kept reply.
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import { refusal } from "../../../../packages/access-model";
 import {
   currentDecision, runMatching, setDecision, type MatchingContext, type MatchingDecision,
 } from "../capture/calendar-matching";
+import { mayAddNotes } from "../capture/capture-access";
 import { confirmCapture, decideConfirm } from "../capture/confirm-capture";
 import { retryDue } from "../capture/waiting-attachments";
 import { dismissCapture, readItemToDismiss } from "../capture/dismiss-capture";
+import { addNotes } from "../capture/notes-to-inbox";
 import { saveEmail, saveMeeting, type SaveContext, type SaveOutcome, type SaveRefusal } from "../capture/save-to-inbox";
 import {
-  NOT_BUILT, undeclaredPropertyOf, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices,
+  undeclaredPropertyOf, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices,
 } from "./capture-door-call";
+import { NOTES_NOT_ALLOWED } from "./capture-refusals";
 import type { ProblemKind } from "./problem";
 import type { RegisterDoorOutcome } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
-import { keyOf, once, problemOfWrite, refused, versionOf } from "./register-write-doors";
+import { keyOf, once, problemOfWrite, refused, refusedAndLogged, versionOf } from "./register-write-doors";
 import type { RegisterReader } from "../register/register-reads";
 
 const REFERENCE = /^[A-Za-z0-9=+/_-]{1,512}$/;
@@ -54,7 +58,7 @@ function notesBodyProblem(body: unknown): RegisterDoorOutcome | undefined {
   const undeclared = undeclaredPropertyOf(body, ["text"]);
   if (undeclared !== undefined) return refused(undeclared);
   const { text } = body as { text?: unknown };
-  if (typeof text !== "string" || text.length === 0) return refused("text");
+  if (typeof text !== "string" || text.trim().length === 0) return refused("text");
   return text.length > MAX_NOTE_CHARACTERS ? NOTES_TOO_LONG : undefined;
 }
 
@@ -120,8 +124,26 @@ export const saveToCaptureInboxDoor: CaptureDoor = async (services, call, reader
   });
 };
 
-export const addNotesToCaptureInboxDoor: CaptureDoor = async (_services, call) =>
-  headerProblem(call, false) ?? notesBodyProblem(call.body) ?? NOT_BUILT;
+/**
+ * POST /capture/notes. The capture right was decided before this door and the column profile is decided here, both
+ * before `once()`, so a kept reply never reaches a user who has since lost either (P7).
+ */
+export const addNotesToCaptureInboxDoor: CaptureDoor = async (services, call, reader) => {
+  if (!mayAddNotes(await reader.user())) {
+    const logged = await refusedAndLogged(reader, call.route.operation, "create", "capture-item", refusal("action_not_allowed"));
+    const logFailed = logged.kind === "problem" && logged.problem.kind === "log_unavailable";
+    return logFailed ? logged : NOTES_NOT_ALLOWED;
+  }
+  const invalid = headerProblem(call, false) ?? notesBodyProblem(call.body);
+  if (invalid) return invalid;
+  const { text } = call.body as { text: string };
+  return once(services, call, call.headers.idempotencyKey!, async () => {
+    const { securityEvents, now } = saveContextOf(services, call, reader);
+    const added = await addNotes({ reader, securityEvents, now }, text);
+    if (added.status === "failure") return problemOfWrite(reader, added);
+    return { kind: "ok", status: 201, body: { outcome: "created", itemId: added.value } };
+  });
+};
 
 /** POST /capture/items/{id}/confirm. Access is decided before `once()`; the item's state and version inside it. */
 export const confirmCaptureItemDoor: CaptureDoor = async (services, call, reader) => {

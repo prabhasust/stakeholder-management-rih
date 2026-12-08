@@ -192,6 +192,12 @@
   }
 }
 
+/* "Add notes": room to read what was pasted, with the buttons still in view. The area scrolls past that. */
+.capture-notes-box textarea {
+  min-height: calc(var(--space-unit) * 24);
+  max-height: 45vh;
+}
+
 /* One column of settings cards that stays easy to read on a wide screen. */
 .capture-profile {
   display: flex;

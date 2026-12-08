@@ -32,7 +32,8 @@ const REQUIRED_LABELS: Record<RequiredField, string> = {
 
 /**
  * What the review starts with: what was proposed. A team is chosen only when the user has just one, and a sensitivity
- * is never chosen for them (FR-015).
+ * is never chosen for them (FR-015). A pasted note has no subject, so the user gives it one, and its text starts the
+ * Notes box (FR-042).
  */
 export function initialValuesOf(review: CaptureReviewView): ReviewValues {
   const matched = review.people.flatMap((person) => (person.personId === undefined ? [] : [{
@@ -40,12 +41,12 @@ export function initialValuesOf(review: CaptureReviewView): ReviewValues {
     roleId: "", organisationName: person.organisationName ?? undefined,
   }]));
   return {
-    title: review.title,
+    title: review.sourceType === "note" ? "" : review.title,
     type: review.interactionType ?? "",
     occurredAt: canberraBoxValueOf(review.occurredAt),
     team: review.scopeChoices.length === 1 ? review.scopeChoices[0] : "",
     sensitivity: "",
-    texts: { summary: "", notes: "", decisions: "", outcomes: "", stakeholderViews: "" },
+    texts: { summary: "", notes: review.noteText ?? "", decisions: "", outcomes: "", stakeholderViews: "" },
     rows: matched,
     topics: [],
     keep: {},
