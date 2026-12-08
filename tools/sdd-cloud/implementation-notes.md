@@ -1,0 +1,462 @@
+# sdd-cloud implementation notes
+
+Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
+(tasks.md, "Rules for every task"). Newest phase first.
+
+## Phase 2
+
+### T021, T022: how a result is classified
+
+- **Limit messages:** only the ones seen or found, never guessed. "Credit balance is too low" was
+  seen in the phase 1 probe; "usage limit reached", "usage credit limit reached", "spend limit
+  reached", "you have reached your weekly usage limit" and the API's `rate_limit_error` are in the
+  pinned Claude Code 2.1.334 binary (`strings /usr/local/bin/claude` in the image, 8 Dec 2026).
+- **A limit message counts only when the stage did not reach a gate.** A spec, plan or pack can
+  talk about limits; the stage still finished.
+- **A stop note comes before a usage limit**, because it asks a person to decide, while a limit
+  alone could simply be run again later.
+- **A driver that ends at neither a gate nor a failed step** (for example still `approved spec`)
+  is an infrastructure error: the stage did not run, so nothing is uploaded and Cloud Run's one
+  retry starts again from the same inputs (FR-30).
+- **The stub Spec Kit now passes the manual gates** to `sdd gate`, as the real workflow does (the
+  probe's log shows them). Without them its plan pack approved itself.
+
+### T023, T024: when the stage is retried
+
+- **[NEEDS CLARIFICATION, answered by a PROPOSAL]** Plan section 6, step 9 retries "if at least the
+  class's minimum time remains", but no minimum is defined anywhere (spec FR-31 says "enough of its
+  time"). PROPOSAL, adding no new number: retry only when the time left in the task is at least the
+  time the first try took, since `sdd retry` repeats at most that work. The owner may set a fixed
+  minimum instead; it would be one setting per class in `sdd-cloud.yaml`.
+- **Only `failed at <step>` is retried.** `stopped` waits for a person, and a usage limit would hit
+  the same limit.
+- **Cloud Run does not tell a task its timeout**, so Terraform passes the job's own timeout as
+  `SDD_TASK_TIMEOUT` (Cloud Run's form, for example `86400s`). Without it the job never retries.
+- **FR-32, second attempt:** if attempt 1 already wrote the run's result and died before moving the
+  lease, attempt 2 does not run the stage again; it moves the lease to `held`, naming attempt 1.
+  The test that attempt 2 writes under its own number after a crash passed before T024: phase 1
+  already did that (T017), and the test now guards it.
+
+### T025, T026: merging refs before the stage
+
+- **A ref is a local branch** of the laptop repository. `run` puts it in the bundle, so the job
+  merges `origin/<ref>` with `--no-ff`. A remote-only name or a commit ID is refused, because the
+  bundle carries branches.
+- **The feature must have started**: before `sdd start` there is no feature branch to merge into.
+- **`stop` (the default):** on a conflict the merge is aborted, no stage runs, the feature goes
+  back as it arrived, and the result is `merge-conflict` with the conflicting files listed.
+- **`builder`** needs a rejected gate (the revise round is what resolves the conflict) and one ref
+  (one merge can be in progress at a time). The job adds the conflicting files to the rejection's
+  comment in `.sdd/approvals/<feature>/<gate>.json`, which the driver already writes into the
+  feedback file the revise step reads, so `tools/sdd.py` is not changed. After the stage, the merge
+  is committed only if no file still has a conflict marker; otherwise the feature goes back as it
+  arrived and the result is `merge-conflict`.
+- **Conflict markers** are lines starting with seven `<` or seven `>` and a space. A bare `=======`
+  is not counted: it is also a Markdown heading underline, and a real conflict always has the
+  other two.
+
+### T027, T028: keeping secrets out of the outputs
+
+- **What is removed:** the value of `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (the modes
+  that read a secret; Vertex has none) is replaced by `[redacted: <name>]` in `log.txt`,
+  `audit.jsonl` and every text field of the outcome (`manifest.json`). The plan's "outcome file"
+  is the attempt's `manifest.json`: phase 1 put the outcome's fields there.
+- **What is scanned:** the commits since the input head (the base commit when the feature had not
+  started), taken from the bundle about to be uploaded, and the files inside the state archive
+  (`gitleaks dir --max-archive-depth 1`; Observed with gitleaks 8.30.1 that it reads a `.tar.gz`'s
+  members, and that without the flag it does not).
+- **PROPOSAL (beyond the plan's wording):** the commits and the archive are also searched for the
+  credential's own value, recorded as rule `claude-credential`. They cannot be redacted, and
+  gitleaks has no rule for every credential's shape, so without this an OAuth token committed by
+  the agent could reach the bucket. Spec FR-34 asks that the value be in no uploaded file.
+- **The stage cannot turn the scan off:** the config comes from the base commit's `.gitleaks.toml`
+  (gitleaks' default rules if there is none), the commits are scanned in a bare clone of the bundle
+  (no work tree, so no `.gitleaks.toml` or `.gitleaksignore` the stage wrote is read),
+  `--ignore-gitleaks-allow` drops inline allow comments, and `--gitleaks-ignore-path` points at the
+  job's own empty folder.
+- **A finding:** all five outputs go to `quarantine/<run-id>/attempt-<n>/` instead of the attempt
+  folder, the result is `secret-found`, its detail says where the stage itself got to and names each
+  finding (rule, file, commit; never the secret), `result.json` names the result and the folder, and
+  the lease is `held`. `pull` then refuses and changes nothing on the laptop. Giving the feature
+  back without its outputs is T033/T034's lease commands; `status` listing it first is T042/T043.
+- **A scan that cannot run** (no gitleaks, an unreadable bundle) is an infrastructure error:
+  nothing unscanned is uploaded, and Cloud Run's one retry starts again.
+- **`result.json` now also records** `result` and `outputs` (the folder). `pull` still reads only
+  `attempt` for any other result, so results written by the phase 1 image still pull.
+
+### T029, T030: the commit guard
+
+- **The hooks path is absolute**, to the `hooks` folder of the module that ran `run`. The plan's
+  relative `tools/sdd-cloud/hooks` is read from inside the feature worktree, which has that folder
+  only if the feature branched after the module was merged into the base branch. Without it git
+  runs no hook and says nothing, so the guard would silently be off.
+- **The hook asks the lease copy** (`.sdd/cloud/leases/<feature>.json` in the main checkout), not
+  just the hooks path, so a hooks path left behind never blocks a feature the laptop owns again.
+  It uses the driver's own refusal text ("held by the cloud. Bring it back first: sdd-cloud pull").
+- **Per-worktree settings must be on.** Observed on git 2.50.1: `git config --worktree` is refused
+  without `extensions.worktreeConfig`, and works with it on a format-0 repository. The product
+  repository has it on (plan D14). `run` refuses, before committing or uploading, when it is off,
+  and names the one command that turns it on; it does not change the repository's settings
+  itself. **Note for the owner:** a fresh `git clone` does not copy this setting, so a probe clone
+  like phase 1's needs that command once before `run` on a feature that has started.
+- **Before `start`** the laptop has no worktree, so `run` sets no guard; `pull` creates the
+  worktree without one. `pull` removes the guard only after the branch and state are back; a
+  `secret-found` refusal leaves it on, since the cloud still holds the feature.
+- `git commit --no-verify` skips any hook. The guard is for people and laptop scripts
+  (`snapshot-all.sh`, K8); agents cannot commit at all (`git commit` is denied in `agent.env`).
+
+### T061, T062: laptop-only scripts
+
+**Does a deny rule in the job user's settings apply alongside the repository's settings?** Read on
+8 Dec 2026 (through a page-reading helper; quotes as it returned them):
+
+- **Source** (https://code.claude.com/docs/en/settings): the user scope's file is
+  `~/.claude/settings.json`, used "in every project on this machine"; for list keys such as
+  `permissions.deny`, "Claude Code combines the lists instead of picking one". So the job user's
+  deny list is added to the repository's `.claude/settings.json` lists, not replaced by them.
+- **Source** (https://code.claude.com/docs/en/permissions): "Rules are evaluated in order: deny,
+  then ask, then allow." and "An allow rule can't carve an exception out of a deny rule." So the
+  repository's allow rules, and `agent.env`'s `--allowedTools 'Bash(npm run *)'`, do not undo it.
+  **Inferred** for the command-line case: the page's verbatim text read does not name
+  `--allowedTools` against a user-level deny; the helper's summary of a later section says a tool
+  denied at any level cannot be allowed by another.
+- **Source** (same page): "A `*` can go anywhere in the rule", so `Bash(npm run test:e2e:shots-*)`
+  covers every script whose name starts `test:e2e:shots-`.
+
+Choices:
+
+- **An empty list leaves the user settings alone:** no file is written. Since 8 Dec 2026 the
+  product's list is empty (Q13), so this is the case that runs.
+- **Pending steps are the package.json scripts that match a pattern**, read from the feature
+  worktree after the stage, so each is a command the owner can run (`npm run <script>`). A pattern
+  that matches no script adds nothing: there is nothing to run.
+- **Every outcome lists them**, whatever the stage: spec FR-58 does not narrow it to stages that
+  change screens.
+- **Not run: T062's check in the built image** that an agent's call to a listed script is refused.
+  Only Claude Code itself applies the deny rule, and it needs a credential to start a session, which
+  the builder does not have. The tests show the rule is written where the pages above say it
+  applies. With the list empty since 8 Dec 2026 (Q13) the rule is not used; whoever lists a script
+  again should check it once in a job.
+
+### T031, T032: `decide`, `records` and the agent session
+
+- **Source** (https://code.claude.com/docs/en/env-vars, read 8 Dec 2026 through a page-reading
+  helper): `CLAUDECODE` is "Set to `1` in subprocesses Claude Code spawns", listing the Bash and
+  PowerShell tools, tmux sessions, hook commands, status line commands and stdio MCP server
+  subprocesses. `agent_context.py` treats `CLAUDECODE=1` as an agent session.
+- **What `decide` checks in an agent session** (FR-47): `--by claude-coordinator`; DLG-001 names
+  that login and has not expired (`sdd_governed.delegated_agent`, loaded from beside the driver);
+  DLG-001's `features_named` holds the feature; the gate is not the constitution's (DLG-001:
+  "Constitution amendments" are not delegated). All are checked before anything is pulled.
+  **Not checked by the command:** the other kinds of change DLG-001 does not delegate (security
+  controls, data handling, residency, cost). A command cannot tell them from a gate name; the
+  coordinator must leave those decisions to the owner (phase 4's prompt says so, T048).
+- **`decide` passes `--by` and `-m` to the driver unchanged** and leaves the identity rules to
+  `sdd approve` (for example a governed repository asks a person for their login). The next stage
+  is queued with `run`, recorded as started by the `--by` login.
+- **`records`** uses the laptop's git identity (the worktree's), commits only the record files
+  (other uncommitted edits in the worktree are left as they are), and refuses before copying if
+  any file matches no destination or a destination leaves the worktree. Each file goes by the
+  first `records` rule whose `match` fits its name. The product's `records` list is still empty:
+  the owner names the folders (plan section 3).
+
+### T033, T034: `audit` and the lease commands
+
+- **`audit`** reads `.sdd/audit.jsonl` and every `.sdd/audit.d/*.jsonl` and prints one JSON line per
+  event, by time, for every feature or one. The driver, the job and the lease commands all write
+  `at` in UTC in the same form, so the text sorts as time. A line that is not JSON is named (file
+  and line) rather than skipped, so the trail never silently loses an event.
+- **The owner's lease commands log to `.sdd/audit.d/laptop.jsonl`** (who, from the laptop's git
+  identity; the run; the state), so the driver's own `audit.jsonl` is never written by sdd-cloud.
+- **`lease break`** (PROPOSAL for which states, since plan section 5.2 shows only `failed`):
+  `held` and `failed` leases can be broken; `running` only once Cloud Run says the execution has
+  ended (the lease moves to `failed`, then is deleted); `queued` is refused with "cancel it
+  first", since a job may still start it. Without a terminal to ask (an agent, a script) the
+  answer is no: there is no `--yes`. A held run that found a secret (T028) is given back this way.
+- **The job records its Cloud Run job's name** (`CLOUD_RUN_JOB`, which Cloud Run sets in every
+  task; verification-notes.md T018/T019) in the lease beside the execution name, so the laptop
+  knows which job to ask. Without it, `lease break` and `cancel` refuse rather than guess.
+- **`cancel`**: a queued run moves to `held` with nothing sent to Cloud Run; a running run's
+  execution is cancelled by its full name, then the lease moves to `held`. `pull` of a held run
+  with no result gives the feature back with "nothing came back". If a job starts after its run
+  was cancelled, it finds the lease `held`, not `queued`, and stops with an infrastructure error.
+- **`hold`** is the object `features/<feature>/hold.json` in the bucket, so the dispatcher (phase
+  3, `run --ready`) and the coordinator job (phase 4b) can read it too. In phase 2 only `decide`
+  queues a next stage by itself, so it is the one command that honours the hold: it records the
+  decision and queues nothing. A plain `run` by the owner still runs.
+
+### T035: the light job and regional logs
+
+- **One job definition for both classes.** `google_cloud_run_v2_job.step` now has one instance per
+  class (`heavy`, `light`), so the two jobs cannot drift apart (ADR-SDDC-06's drawback). A `moved`
+  block keeps phase 1's job (`step[0]`) as `step["heavy"]`. **For the owner's next plan:** it should
+  show `sdd-step` as moved, `sdd-step-light` and the three logging resources to add, and nothing
+  to destroy (Inferred: the mock provider cannot test a move against real state). The output
+  `step_job` became `step_jobs` (by class); nothing read the old one.
+- **New required variable `log_retention_days`**, like the other retention numbers: the plan sets
+  none. The owner adds it to `owner.tfvars` before the next plan (the example file has it).
+- **Sources** for logging.tf (read 9 Dec 2026 through a page-reading helper):
+  - a project exclusion applies to the `_Default` sink only: "Manages a logging exclusion in a
+    project's _Default log sink"
+    (https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/logging_project_exclusion.html.markdown);
+  - a sink to a log bucket in the same project needs no grant: "When the destination is a log
+    bucket in the same project as the sink, the sink is automatically authorized."
+    (https://docs.cloud.google.com/logging/docs/export/configure_export_v2);
+  - the resource types are `cloud_run_job` and `build`
+    (https://docs.cloud.google.com/logging/docs/api/v2/resource-list).
+- **The filter takes every Cloud Run job and every build in the project**, not only names starting
+  `sdd-`: the project is sdd-cloud's own, and more logs kept in Australia is the safe side. The
+  exclusion waits for the sink (`depends_on`), so no log is dropped in between.
+- **No `build.tf` in T035.** The Cloud Build settings from T008 that keep staging and logs in
+  Australia are a regional build and a staging folder in the state bucket (the owner's
+  `sdd-cloud image build`, T064) and logs to Cloud Logging only (`image/cloudbuild.yaml`, T004);
+  phase 1 has them. What was missing is that build logs still landed in the global `_Default`
+  bucket; the sink and exclusion above now take them. `build.tf` comes with T055's optional trigger.
+- **Not done, open for the owner:** the build's source archives under `build/source/` in the
+  state bucket have no lifecycle rule of their own; they are kept until deleted by hand.
+
+### T071, T072: the laptop picture check at the pr gate
+
+- **No new library (the builder's choice, 9 Dec 2026).** T072 offered Pillow with an ADR (spec Q9)
+  or a comparison with no new library. The owner asked, through the coordinator, that phase 2's
+  builder tasks go on without stopping to ask ("do not ask me for permission like allow once, I
+  give permissions to continue through what is needed for phase 2 completion", 8 Dec), and an ADR
+  needs the owner's signature, so the builder chose the option that needs none. `png.py` reads and
+  writes PNG with Python's own `zlib`: 8 bits per channel, grey, RGB or with alpha, no interlace.
+  Playwright's screenshots are that form (Observed: two phase 1 pictures are 8-bit RGB, not
+  interlaced, and use all five row filters). A larger picture takes about 3 s to read on this
+  laptop (Observed, 1280x3157 under load), so a check of a few dozen pictures takes minutes.
+- **Which pictures:** the PNG files the feature's commits added or changed since it left the base
+  branch. Those are the cloud's pictures; they are compared with what the laptop's run writes to
+  the same paths. The same rule decides "a feature that changes a screen" for the `pull` reminder.
+- **Which scripts:** every package.json script named `test:e2e:shots-*` (the owner screenshot
+  scripts, spec R18), or only those given with `--script`.
+- **The comparison** follows T020 part B: a pixel differs beyond noise when a colour channel
+  differs by more than 32; an area only one picture has counts as changed; the box is the area
+  holding the differences beyond noise. A sheet (laptop | cloud | differences in red) is written
+  only for a pair that differs beyond noise or in size.
+- **Where:** the table `.sdd/review/<feature>/pictures-check.md` and the sheets under
+  `.sdd/review/<feature>/pictures-check/`, beside the pr gate's pack. `.sdd/` is not in git, so
+  the worktree is unchanged. The driver's pack does not link the table (the driver is not this
+  module's to change); the person reads both.
+- **The worktree must be clean first** (paths in `snapshot_exclude` aside), so it can be put back
+  exactly: afterwards changed files are checked out again and new untracked files removed. Files
+  git ignores (for example `node_modules/`, `test-results/`) are left alone.
+- **Checked against phase 1's numbers (Observed, 9 Dec 2026):** on the phase 1 pair
+  `register-duplicate-warning.dark.png` this module gives 78.54% changed, 3.29% beyond noise and box
+  (27, 34, 1236, 1049), the same as the Pillow comparison. Where the sizes differ it counts the rows
+  only one picture has as beyond noise, so `register-stakeholder-list.light.png` (1280x3201 against
+  1280x3157) gives 7.85% beyond noise and a box down to row 3201, where phase 1 gave 6.55%: a size
+  difference is a real difference. One pair took 2.5 to 6 seconds to read and compare.
+
+## Phase 1
+
+### How the checks run on this laptop
+
+| Check | Command | Why it differs from tasks.md |
+|---|---|---|
+| build | `uv run --python 3.11 python -m compileall -q tools/sdd-cloud` | The laptop's `python3` is 3.9; the module needs 3.10 or later, like `tools/sdd.py`. |
+| test | `uv run --python 3.11 --with pytest --with pyyaml --with google-cloud-storage==3.17.3 --with google-cloud-run==0.16.3 pytest tools/sdd-cloud/tests -q` | The settings file is YAML, read with PyYAML, which the driver already uses. The Google libraries are the launcher's pins (T019). |
+| lint, type check | `terraform fmt -check -recursive`, `terraform validate` in `tools/sdd-cloud/terraform` | From T013; nothing to check before it. |
+| security scan | `gitleaks dir tools/sdd-cloud` and `gitleaks git --log-opts="<task commit>^!"` | As tasks.md. |
+
+### T019: the Google Cloud libraries (ADR-SDDC-05)
+
+| Package | Version | Licence | Used for |
+|---|---|---|---|
+| `google-cloud-storage` | 3.17.3 | Apache-2.0 | the object store, with generation preconditions |
+| `google-cloud-run` | 0.16.3 | Apache-2.0 | executing jobs with overrides, listing and cancelling executions |
+
+Versions and licences read from PyPI on 8 Dec 2026 (Observed). They are pinned in
+`sdd-cloud.py`'s inline metadata and imported only in `sdd_cloud/backends/gcp.py`. The project and
+bucket come from `SDD_CLOUD_PROJECT` and `SDD_CLOUD_BUCKET`. The contract suite runs against a fake
+bucket with Cloud Storage's precondition rules every time, and against the owner's bucket only when
+`SDD_CLOUD_TEST_BUCKET` is set (T020).
+
+### T018: what the phase 1 round trip does and leaves for later
+
+- **Settings travel in the input manifest.** `run` reads `sdd-cloud.yaml` on the laptop and writes
+  the values the job needs (base branch, driver path, manifest, exclusions, kept files,
+  `laptop_only`) into the input manifest, so the job never reads a settings file from the
+  restored commit.
+- **Commit author.** The job's commits use the laptop's `git config user.name` and `user.email`,
+  carried in the input manifest. No new identity is invented.
+- **Driver interpreter.** The job runs the driver with its own Python (`sys.executable`). In the
+  image that Python must have PyYAML; T020's in-image run settles how (uv cache or package).
+- **Not in phase 1, by design:** finding a local `sdd` process on the feature (`run` relies on the
+  driver's status for now; plan step 1), the commit guard (T029, T030), the queue and dispatcher
+  (phase 2, so the lease's `priority` is empty), outcome classification (step 10), the secret scan
+  of outputs (step 12), progress and checkpoints (step 6) and merge refs (step 7).
+- **Driver copy.** A repository without `tools/sdd.py` uses the image's pinned copy
+  (`SDD_PACKAGE_DIR`, default `/opt/sdd-cloud/sdd-package`); the outcome records the path and its
+  SHA-256.
+
+### T004: how the image installs its tools
+
+- **Claude Code install method:** the release binary for the image's platform, downloaded from
+  `https://downloads.claude.ai/claude-code-releases/<version>/<platform>/claude` and checked against
+  the SHA-256 in that release's `manifest.json` (Observed for 2.1.334, `linux-x64` and
+  `linux-arm64`, 8 Dec 2026). The checksums are written in the Dockerfile, so a changed download
+  fails the build. No piped install script. Source: https://code.claude.com/docs/en/setup
+  (sections on installing a specific version and on binary integrity).
+- **Turning off updates and non-essential traffic:** `DISABLE_UPDATES=1` (blocks every update,
+  manual ones included; the page describes it for pinned builds) and
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` (also turns off telemetry and error reports).
+  `DISABLE_AUTOUPDATER=1` stops only background updates, so the image uses `DISABLE_UPDATES`.
+  Source: https://code.claude.com/docs/en/env-vars (read 8 Dec 2026 by the delegated research
+  agent; see `docs/verification-notes.md`).
+- **Other pins:** base `node:24.18.0-bookworm` and `ghcr.io/astral-sh/uv:0.9.18` by digest (Observed
+  with `docker buildx imagetools inspect`); gitleaks 8.30.1 checked against the release's
+  `gitleaks_8.30.1_checksums.txt`; Spec Kit from tag `v0.12.11` (Observed with `git ls-remote`).
+- **bicep** (`image_extra_tools`) is not in the phase 1 image: the plan names no version to pin.
+  `npm run test:infra` cannot run in a job until it is added.
+- **Platform:** Cloud Build builds amd64, the platform Cloud Run runs. A laptop build on Apple
+  silicon is arm64; the Dockerfile picks the checksum for the platform it builds.
+- **One hook test may fail (owner decision, 8 Dec 2026).** `governance/scripts/test_hooks.py`
+  `GuardBashTests.test_an_agent_cannot_record_a_gate_decision` fails on the laptop and in the image
+  (Observed). It expects the hook to block `sdd approve`, `reject` and `merge`. The owner relaxed
+  `.claude/hooks/guard_bash.py` for the overnight catch-up (218a15d6) and DLG-001 (12f6da40), and
+  the test was not changed. Both files are human-owned. The owner chose "allow that one test": the
+  self-test runs `image/run_hook_tests.py`, where every other hook test must pass and this one may
+  fail with a warning. The runner also refuses an allowed name that matches no test. When the
+  owner restores the hook rule, the runner prints that the allowance can go; remove it from
+  `self-test.sh` then. This changes T004's "passes `test_hooks.py`" check for the phase 1 image
+  only. A person re-approves it at the code gate.
+- **Image secret scan allows named vendor files (owner decision, 8 Dec 2026).** With gitleaks'
+  default rules, `gitleaks dir` over the arm64 laptop image found 13 `generic-api-key` matches,
+  all in vendor files (Observed). Nine are in six C headers under `/usr/include` and
+  `/usr/local/include/node`. The others are in Perl's `CORE/cop.h`, Mercurial's `crecord.py`, and
+  (twice) the `key` in Chromium's `reading_mode_gdocs_helper_manifest.json`. That key is an RSA private
+  key (PKCS#8), and Chromium ships the same one in every build. None of the 13 is in sdd-cloud's
+  folders, `/home`, `/work` or `/etc`. The owner chose "allow those vendor paths":
+  `image/gitleaks-image.toml` keeps every default rule and turns off only `generic-api-key`, only
+  for those paths. `tests/test_image_gitleaks_config.py` shows that a key in an ordinary file, or
+  in another Chromium file, is still found. This changes T004's "`gitleaks dir /` finds nothing"
+  check to "finds nothing outside the allowed vendor files"; a person re-approves it at the code
+  gate. The amd64 image Cloud Build makes may match other vendor files; its self-test would then
+  fail and name them. While diagnosing this, a command printed the Chromium key's bytes into the
+  builder's session; the key is public vendor content and was not written anywhere.
+
+### T063, T064: the owner's image build command
+
+- **Asked by the owner, 8 Dec 2026:** "can you add these commands all into one executable CI
+  pipeline file so I can repeat the build when there are changes to image in future?", then "One
+  command I run (Recommended)" and "Pipeline plans, I apply (Recommended)". So there is no GitHub
+  Actions workflow and no build trigger (T055 stays in phase 5), and the command never applies.
+- **Project and bucket** come only from `SDD_CLOUD_PROJECT` and `SDD_CLOUD_BUCKET`, as for `run`
+  and `pull`. `sdd-cloud.yaml` holds no project or bucket (spec Q3), only the region.
+- **How the digest is read:** `gcloud builds submit --async` prints only the build ID; `gcloud
+  builds log --stream` shows the build; `gcloud builds describe` gives the result as JSON. Parsing
+  the synchronous submit instead would mix the build log with the result. If the log cannot be
+  followed, the command reads the build every 15 seconds until it finishes (at most 2 hours 10
+  minutes, the build's own timeout plus 10 minutes).
+- **Printed commands are shell-quoted** (`'--format=value(id)'`), so the owner can paste them from
+  `--dry-run`.
+- **`.gcloudignore`:** gcloud reads the root `.gitignore` it includes but never the `.gitignore`
+  files in subfolders, so the Terraform entries are repeated. `gcloud meta list-files-for-upload .`
+  (local, read-only) listed 4,637 files on 8 Dec 2026 with `.terraform/` present, none of them
+  under `.terraform/` or ending in `.tfvars` or `.tfstate` (Observed).
+- **Also changed:** `sdd-cloud.yaml` errors (for example a region outside Australia) now print as a
+  refusal for every command instead of a Python traceback.
+
+### T067, T068: the repository's Claude Code settings in the job
+
+- **Found by the phase 1 probe** (part C, 8 Dec 2026): both stages logged "Ignoring 17
+  permissions.allow entries from .claude/settings.json: this workspace has not been trusted", and
+  the specify agent then did by hand what `create-new-feature.sh` would have done.
+- **Observed in the image** (Claude Code 2.1.334, no credential): the warning prints before
+  "Not logged in", so the check costs nothing. Started in a git worktree, Claude Code names the
+  main repository's path. Trusting that exact path in `~/.claude.json` removes the warning;
+  trusting only the worktree, or the parent folder `/work`, does not.
+- **Observed on the laptop:** `~/.claude.json` has `hasTrustDialogAccepted: true` for the main
+  checkout. So the job doing the same for the repository it restored is FR-05 as written ("apply
+  inside it exactly as on the laptop"). It changes no requirement and no ADR.
+- **What the job does** (entrypoint step 5, `sdd_cloud/claude_settings.py`): it trusts exactly
+  the restored repository in the job user's own `~/.claude.json`, keeping what the file already
+  holds. Then it starts Claude Code once with every credential removed, and stops with an
+  infrastructure error if the warning appears. It adds no allow entry and uses no bypass mode.
+- **The image's self-test** runs the same check with the pinned Claude Code, in a throwaway home:
+  untrusted must warn (so a new Claude Code that words the warning differently fails the build
+  rather than passing the check silently), and trusted must not. Observed passing on 8 Dec 2026
+  with the new code mounted into the T004 image. The cloud image needs a rebuild: the owner runs
+  `sdd-cloud image build` and applies.
+
+### T073, T074: what the agent's python3 can import
+
+- **Found by the phase 1 rerun** (part C, 8 Dec 2026): the plan stage logged "PyYAML isn't
+  installed here" and could not run the residency and Graph-scope checks.
+- **Observed:** the agent's `python3` in the image is Debian's `/usr/bin/python3` 3.11.2, with no
+  PyYAML; only sdd-cloud's own environment has it, and that stays off the agent's `PATH`
+  (ADR-SDDC-05). The laptop's `python3` (`/usr/bin/python3`, 3.9.6, also what a login shell finds)
+  has PyYAML 6.0.3 and no `jsonschema`; Homebrew's `python3` has neither.
+- **Which imports matter:** outside the standard library, the governance scripts import `yaml`
+  (five scripts; `check_gate.py` inside a `try`, with its own reader as a fallback) and `jsonschema`
+  (`check_registers.py` only). The Claude Code hooks import nothing outside it. So the image gets
+  `python3-yaml` and not `python3-jsonschema`: the job then runs these checks as the laptop does,
+  and `check_registers.py` fails in both places. That laptop gap belongs to the product
+  repository, not to sdd-cloud.
+- **Why a general check, not only `import yaml`:** the defect is "a check that runs on the laptop
+  fails in a job because a module is missing". `image/check_agent_python.py` reads every import in
+  the image's copy of `governance/scripts/` and `.claude/hooks/` and asks the agent's `python3`
+  to find each one, so a module a later script adds fails the image build instead of a stage. An
+  import inside a `try` still counts, because the laptop has the module.
+- **Red, then green:** the check, mounted into the image built at `f39c88d2`, reported
+  `missing: yaml` and exited 1 (Observed). The rebuilt image's self-test result is in
+  phase1-evidence.md.
+- **Decision record:** `python3-yaml` is a new image dependency (spec Q9), so ADR-SDDC-07 records
+  the change and is marked for signing again; plan section 11 lists the package.
+
+### T014: choices in the phase 1 Terraform
+
+- **Provider pin:** `hashicorp/google` `8.12.0`, the newest release on the Terraform registry on
+  8 Dec 2026 (Observed). **PROPOSAL** for the owner to confirm at the phase 1 review; the plan asks
+  for a pin but names no version. The lock file holds the laptop's checksum and the registry's
+  checksums for every platform.
+- **Image name:** `<region>-docker.pkg.dev/<project>/sdd/sdd-cloud@<digest>`. The plan names the
+  repository `sdd` but not the image; T004's build pushes the same name.
+- **Retention:** the plan gives no numbers for `noncurrent_days`, `run_retention_days`,
+  `event_retention_days` or `image_keep`, so they are required variables. The example file's zeros
+  are refused by the checks until the owner chooses. **Owner decision, 8 Dec 2026:** "7 / 30 / 30 /
+  5 (Recommended)", that is `noncurrent_days = 7`, `run_retention_days = 30`,
+  `event_retention_days = 30` and `image_keep = 5`. The owner set them in `owner.tfvars`. They are
+  policy values, not project values, so they may be written in the repository.
+- **Run retention rule:** Cloud Storage lifecycle rules take no wildcards, so "delete
+  `features/*/runs/` after `run_retention_days`" (plan section 10.1) is a rule on the prefix
+  `features/` and the file names a run writes (plan section 5.1). A new file name in a run folder
+  must be added to `run_file_names` in `storage.tf`.
+- **Phase 1 only:** one job (`sdd-step`) and one identity (`sdd-agent`), as T014 lists. The light,
+  coordinate, dispatch and nightly jobs, the launcher role, Scheduler and the log routing come in
+  later tasks.
+- **Deletion protection:** Cloud Run jobs keep the provider's default (protected), so
+  `terraform destroy` needs `deletion_protection = false` set first.
+- **Mock identity in the tests:** the mock provider invents a random `member` for the service
+  account, which the provider's IAM resources refuse, so the test file sets a synthetic one.
+
+### T016: which stage an action runs
+
+`stage_classes` in `sdd-cloud.yaml` names stages, but `sdd status` gives a status and a gate or
+step. `actions.py` joins them:
+
+- `ready` runs `specify`. An approved gate runs the stage after it, in the order of the steps in
+  the workflows (Observed in `workflows/sdd-feature-governed.yml`, `sdd-constitution.yml` and
+  `sdd-replan.yml`): spec → `plan`, plan → `tasks`, tasks → `implement`, pr, constitution and
+  replan → `finish`. After the convergence gate comes the second build round
+  (`round2`), which the file names `convergence`. **ASSUMPTION:** that is what `convergence`
+  in the heavy class means.
+- A rejected gate runs `revise:<gate>`. A failed step runs `retry:<step>`.
+- A stage in neither class is refused with a message that says to add it to the file. Nothing is
+  guessed. With today's file that refuses `revise:convergence`, `revise:constitution`,
+  `revise:replan`, and a retry of any step other than implement, verify, fix and converge (for
+  example `reverify` or the round-two steps `implement-2` to `converge-2`).
+  **PROPOSAL for the owner:** add `revise:convergence` and the round-two retries to `heavy`, and
+  `retry:reverify` to `heavy`, if those should run in the cloud. The file is the plan's (section
+  3), so the builder has not changed it.
+
+### T001: the "region-free file" in the task
+
+The plan's `sdd-cloud.yaml` (plan section 3) has no region key, but T001 asks that "a
+region-free file" be refused. Read as: the settings file names the region, and the module refuses
+a file with no region or with a region outside Australia (spec NFR-05: the module checks Google
+regions itself). `region` is therefore a required key in `sdd-cloud.yaml`. The project ID and the
+bucket name are not in it: they are the owner's values (spec Q3) and reach the command line from
+the environment (T019).
