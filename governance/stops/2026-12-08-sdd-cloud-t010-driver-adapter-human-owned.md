@@ -119,3 +119,19 @@ above. Both are human-owned, so aligning them is the owner's decision.
 ## Who decides
 
 The product owner (option A, B or C). Nothing else in phase 1 moves until then.
+
+## Decision (G10), 8 December 2026
+
+The product owner answered both questions in the sdd-cloud review session, and the coordinator
+session relayed the answers:
+
+1. Route: "A: I apply a patch (Recommended)". The builder writes the edits as a patch file under
+   `tools/sdd-cloud/patches/`. The owner checks it, runs `git apply`, runs the tests and commits
+   `tools/sdd.py` as T010. The path guard stays as it is.
+2. Meanwhile: "Yes, carry on (Recommended)". T004 (check the load before the docker build), T008,
+   T013 and T014 (no `terraform apply`), and T015 and T016 go ahead. T011, T012 and T017 to T020
+   wait for T010.
+
+The patch is `tools/sdd-cloud/patches/T010-driver-adapter.patch`. `git apply --check` passed
+(Observed). The tests have not run against it; the owner runs them after applying it. The mismatch
+between `AGENTS.md` and the hook stays as it is for the owner to align later.
