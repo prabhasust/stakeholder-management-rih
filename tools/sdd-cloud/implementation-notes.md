@@ -135,6 +135,31 @@ bucket with Cloud Storage's precondition rules every time, and against the owner
   with the new code mounted into the T004 image. The cloud image needs a rebuild: the owner runs
   `sdd-cloud image build` and applies.
 
+### T073, T074: what the agent's python3 can import
+
+- **Found by the phase 1 rerun** (part C, 8 Dec 2026): the plan stage logged "PyYAML isn't
+  installed here" and could not run the residency and Graph-scope checks.
+- **Observed:** the agent's `python3` in the image is Debian's `/usr/bin/python3` 3.11.2, with no
+  PyYAML; only sdd-cloud's own environment has it, and that stays off the agent's `PATH`
+  (ADR-SDDC-05). The laptop's `python3` (`/usr/bin/python3`, 3.9.6, also what a login shell finds)
+  has PyYAML 6.0.3 and no `jsonschema`; Homebrew's `python3` has neither.
+- **Which imports matter:** outside the standard library, the governance scripts import `yaml`
+  (five scripts; `check_gate.py` inside a `try`, with its own reader as a fallback) and `jsonschema`
+  (`check_registers.py` only). The Claude Code hooks import nothing outside it. So the image gets
+  `python3-yaml` and not `python3-jsonschema`: the job then runs these checks as the laptop does,
+  and `check_registers.py` fails in both places. That laptop gap belongs to the product
+  repository, not to sdd-cloud.
+- **Why a general check, not only `import yaml`:** the defect is "a check that runs on the laptop
+  fails in a job because a module is missing". `image/check_agent_python.py` reads every import in
+  the image's copy of `governance/scripts/` and `.claude/hooks/` and asks the agent's `python3`
+  to find each one, so a module a later script adds fails the image build instead of a stage. An
+  import inside a `try` still counts, because the laptop has the module.
+- **Red, then green:** the check, mounted into the image built at `f39c88d2`, reported
+  `missing: yaml` and exited 1 (Observed). The rebuilt image's self-test result is in
+  phase1-evidence.md.
+- **Decision record:** `python3-yaml` is a new image dependency (spec Q9), so ADR-SDDC-07 records
+  the change and is marked for signing again; plan section 11 lists the package.
+
 ### T014: choices in the phase 1 Terraform
 
 - **Provider pin:** `hashicorp/google` `8.12.0`, the newest release on the Terraform registry on

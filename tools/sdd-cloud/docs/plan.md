@@ -503,6 +503,7 @@ PROPOSAL for pins, each read from the repository or the laptop on 8 Dec 2026:
 | npm | 11.16.0 | `package.json` engines |
 | Playwright browsers | 1.65.1: Playwright's bundled Chromium with its system libraries. Google Chrome is not installed and the job does not set `SRIH_BROWSER_CHANNEL`, so `browserChannel()` falls back to it (spec R17, Q14; D16) | `package-lock.json`, `tests/e2e/playwright.config.ts` |
 | Python | the Debian release's Python 3 (3.10 or later is required by `tools/sdd.py`) | `tools/sdd.py` header |
+| PyYAML for the agent's `python3` | Debian package `python3-yaml` (added 8 Dec 2026, T074; ADR-SDDC-07 changed) | the governance scripts import it and the laptop's `python3` has it (**Observed**; phase1-evidence.md, defect 3) |
 | uv | 0.9.18 | laptop (**Observed**) |
 | Spec Kit CLI `specify` | 0.12.11 | `.specify/init-options.json`, laptop |
 | Claude Code CLI | 2.1.334 | laptop (**Observed**) |

@@ -21,8 +21,10 @@ ARG GITLEAKS_SHA256_AMD64=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca
 ARG GITLEAKS_SHA256_ARM64=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
 
 # System packages. Roboto is the default sans-serif font for owner screen pictures (spec R15, Q13).
+# python3-yaml: the agent runs the governance scripts with this python3, and they import PyYAML, as
+# the laptop's python3 has it (phase1-evidence.md, defect 3; ADR-SDDC-07).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl fontconfig fonts-roboto git jq openssl python3 \
+ && apt-get install -y --no-install-recommends ca-certificates curl fontconfig fonts-roboto git jq openssl python3 python3-yaml \
  && rm -rf /var/lib/apt/lists/*
 COPY <<EOF /etc/fonts/local.conf
 <?xml version="1.0"?>
@@ -89,7 +91,7 @@ RUN uv venv /opt/sdd-cloud/venv --python /usr/bin/python3 \
 # that lacks one (FR-02).
 COPY tools/sdd-cloud/sdd_cloud /opt/sdd-cloud/sdd_cloud
 COPY tools/sdd-cloud/job /opt/sdd-cloud/job
-COPY tools/sdd-cloud/image/self-test.sh tools/sdd-cloud/image/run_hook_tests.py tools/sdd-cloud/image/gitleaks-image.toml /opt/sdd-cloud/image/
+COPY tools/sdd-cloud/image/self-test.sh tools/sdd-cloud/image/run_hook_tests.py tools/sdd-cloud/image/check_agent_python.py tools/sdd-cloud/image/gitleaks-image.toml /opt/sdd-cloud/image/
 COPY tools/sdd.py tools/sdd_governed.py tools/agent_stage.py /opt/sdd-cloud/sdd-package/tools/
 COPY workflows /opt/sdd-cloud/sdd-package/workflows
 COPY prompts /opt/sdd-cloud/sdd-package/prompts

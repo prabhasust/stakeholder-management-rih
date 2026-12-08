@@ -29,6 +29,16 @@ python_version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3
 printf '%-12s %s\n' python3 "$python_version"
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || fail "tools/sdd.py needs Python 3.10 or later"
 
+echo "== The agent's python3 has what the governance scripts and hooks import (spec FR-05, SC-01)"
+# The agent runs governance/scripts/check_*.py and the hooks with this python3, as the laptop does
+# with its own; the laptop's has PyYAML (phase1-evidence.md, defect 3). jsonschema is allowed: only
+# check_registers.py imports it, and the laptop's python3 lacks it too. Remove the allowance when
+# the laptop has it.
+python3 /opt/sdd-cloud/image/check_agent_python.py --allow jsonschema \
+  /opt/sdd-cloud/sdd-package/governance/scripts /opt/sdd-cloud/sdd-package/.claude/hooks \
+  || fail "the agent's python3 cannot import a module the governance scripts or hooks need"
+echo "pyyaml       $(python3 -c 'import yaml; print(yaml.__version__)') (the agent's python3)"
+
 echo "== The job's own Python environment (ADR-SDDC-05)"
 /opt/sdd-cloud/venv/bin/python -c 'import yaml, google.cloud.storage, google.cloud.run_v2; print("job venv     pyyaml", yaml.__version__, "| storage", google.cloud.storage.__version__)' \
   || fail "the job's Python environment lacks its pinned libraries"

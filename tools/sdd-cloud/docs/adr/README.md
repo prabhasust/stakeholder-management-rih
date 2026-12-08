@@ -3,7 +3,9 @@
 **Accepted.** Every record is signed by Prabha Periasamy, product owner, on 8 December 2026, in
 the sdd-cloud review session: ADR-SDDC-01 to 15 ("I sign ADR-SDDC-01 to 15"), covering their text
 at commit `1715b684`, and ADR-SDDC-16 ("I sign ADR-SDDC-16"), covering its text at `127d935d`.
-None has changed since its signature.
+Two have changed since their signature, both on 8 Dec 2026: ADR-SDDC-08 (the owner moved to the
+subscription token) and ADR-SDDC-07 (the image adds `python3-yaml`). A person signs those two again
+at the code gate.
 
 Sixteen ADRs in all, signed before phase 1 (spec Q9, answered 8 December 2026). They turn decisions D1 to D14 of [`plan.md`](../plan.md) section 18 into
 records. ADR-SDDC-15 adds the platform choice, because `AGENTS.md` asks for an ADR for every new
@@ -38,7 +40,7 @@ carried over to new text.
 | [ADR-SDDC-04](ADR-SDDC-04-cli-and-scheduler-start-queued-runs.md) | Queued runs start from the CLI and a Cloud Scheduler interval | D4 | | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-05](ADR-SDDC-05-google-client-libraries-in-one-file.md) | Google's pinned Python client libraries, imported in one file | D5 | | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-06](ADR-SDDC-06-heavy-and-light-step-jobs.md) | Two step jobs, heavy and light, from one image | D6 | Q11 | Accepted 8 Dec 2026 (`1715b684`) |
-| [ADR-SDDC-07](ADR-SDDC-07-driver-from-the-restored-commit.md) | The image carries the tools; the driver and prompts come from the restored commit | D7 | | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-07](ADR-SDDC-07-driver-from-the-restored-commit.md) | The image carries the tools; the driver and prompts come from the restored commit | D7 | | Accepted 8 Dec 2026 (`1715b684`); changed 8 Dec 2026 (the image adds `python3-yaml`), to be signed again |
 | [ADR-SDDC-08](ADR-SDDC-08-anthropic-api-key-from-secret-manager.md) | The Claude credential comes from Secret Manager (first an Anthropic API key, now a subscription token) | D8 | Q2 | Accepted 8 Dec 2026 (`1715b684`); changed by the owner to option B on 8 Dec 2026 |
 | [ADR-SDDC-09](ADR-SDDC-09-no-push-notifications.md) | No push notifications: `status` and `watch` in the Claude Code chat | D9 | Q6 | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-10](ADR-SDDC-10-python-for-the-module.md) | The module is written in Python | D10 | | Accepted 8 Dec 2026 (`1715b684`) |
