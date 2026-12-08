@@ -30,11 +30,12 @@ STOPS_FOLDER = "governance/stops"
 
 @dataclass(frozen=True)
 class Outcome:
-    """A stage's result. `detail` is the gate for `awaiting` and the step for `failed`,
-    `stopped` and `usage-limit`."""
+    """A stage's result. `detail` is the gate for `awaiting`, the step for `failed`, `stopped` and
+    `usage-limit`, and the ref for `merge-conflict`, whose files are in `conflicting_files`."""
     result: str
     detail: str = ""
     stop_note: str | None = None
+    conflicting_files: tuple[str, ...] = ()
 
     def text(self) -> str:
         """As `sdd status` and the wip commit say it: "awaiting plan", "failed at implement"."""

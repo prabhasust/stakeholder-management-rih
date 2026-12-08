@@ -26,6 +26,7 @@ from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, local
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
+from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
 
 SDD_CLOUD_VERSION = "0.1.0"
@@ -64,16 +65,43 @@ def git_identity(repo: Path) -> list[str]:
     return [run_git(repo, "config", "user.name"), run_git(repo, "config", "user.email")]
 
 
-def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, started_by: str = "owner") -> str:
-    """Send the feature's next stage to the cloud. Returns the run ID."""
+def refuse_merge_settings(repo: Path, feature: FeatureState, choice, merge_refs: list, on_conflict: str) -> None:
+    """Spec FR-33, US-06: each ref is a local branch the bundle can carry, the feature has a branch
+    to merge into, and builder mode, which hands a conflict to the revise round, needs a rejected
+    gate and one ref (one merge can be in progress at a time)."""
+    if on_conflict not in MERGE_MODES:
+        raise CliRefusal(f"--on-conflict is {' or '.join(MERGE_MODES)}, not {on_conflict}.")
+    if not merge_refs:
+        return
+    if not feature.worktree.exists():
+        raise CliRefusal(f"{feature.feature_id} has not started: there is no feature branch to merge into yet.")
+    for ref in merge_refs:
+        known = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/heads/{ref}"], cwd=repo,
+                               capture_output=True, text=True)
+        if known.returncode != 0:
+            raise CliRefusal(f"{ref} is not a local branch. Name a branch of this repository to merge.")
+    if on_conflict == "builder":
+        if choice.action != "advance" or not choice.stage.startswith("revise:"):
+            raise CliRefusal("--on-conflict builder needs a rejected gate: the revise round resolves the conflict. "
+                             f"{feature.feature_id}'s next stage is {choice.stage}.")
+        if len(merge_refs) > 1:
+            raise CliRefusal("--on-conflict builder takes one ref: one merge can be in progress at a time.")
+
+
+def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, started_by: str = "owner",
+        merge_refs: list | tuple = (), on_conflict: str = "stop") -> str:
+    """Send the feature's next stage to the cloud, first merging `merge_refs` into its branch in
+    the job (spec FR-33). Returns the run ID."""
     repo = Path(repo)
+    merge_refs = list(merge_refs)
     choice = choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
+    feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
+    refuse_merge_settings(repo, feature, choice, merge_refs, on_conflict)
     refuse_dirty_driver_inputs(repo, config)
     if read_lease(store, feature_id):
         raise CliRefusal(f"{feature_id} already has a lease: the cloud holds it.")
 
     run_id = new_run_id(feature_id)
-    feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
     branches = [config.base_branch]
     feature_head = None
     if feature.worktree.exists():
@@ -81,6 +109,8 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
                    config.snapshot_exclude)
         branches.append(feature_branch(feature_id))
         feature_head = run_git(feature.worktree, "rev-parse", "HEAD")
+
+    branches += [ref for ref in merge_refs if ref not in branches]   # the job merges them from the bundle
 
     with tempfile.TemporaryDirectory() as folder:
         bundle, archive = Path(folder) / "repo.bundle", Path(folder) / "state.tar.gz"
@@ -91,6 +121,7 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
             "class": choice.stage_class, "base_branch": config.base_branch,
             "base_commit": run_git(repo, "rev-parse", config.base_branch), "feature_head": feature_head,
             "tree_hash": tree_hash(feature.worktree, config.snapshot_exclude) if feature_head else None,
+            "merge_refs": merge_refs, "merge_on_conflict": on_conflict,
             "started_by": started_by, "git_identity": git_identity(repo), "sdd_cloud_version": SDD_CLOUD_VERSION,
             "settings": {"driver": config.driver, "manifest": config.manifest,
                          "snapshot_exclude": config.snapshot_exclude,
@@ -134,11 +165,14 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     row = row_for(driver_status(repo, config, driver), feature_id)
     # Printed only: the review pack already states the environment, and pull never edits a pack (R17).
     environment = outputs.get("run_environment", {})
-    return "\n".join([
+    lines = [
         f"{feature_id}: {row['status']} {row['detail']}".strip(),
         f"result: {outputs.get('result_text', 'not recorded')}",
         f"run environment: {environment.get('summary', 'not recorded')}",
-    ])
+    ]
+    if outputs.get("conflicting_files"):
+        lines.append(f"conflicting files: {', '.join(outputs['conflicting_files'])}")
+    return "\n".join(lines)
 
 
 def main(argv: list[str]) -> int:
@@ -146,7 +180,13 @@ def main(argv: list[str]) -> int:
     the repository."""
     parser = argparse.ArgumentParser(prog="sdd-cloud", description="Run SDD feature stages as cloud jobs.")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("run", help="send the feature's next stage to the cloud").add_argument("feature_id")
+    run_command = commands.add_parser("run", help="send the feature's next stage to the cloud")
+    run_command.add_argument("feature_id")
+    run_command.add_argument("--merge", action="append", default=[], metavar="BRANCH", dest="merge_refs",
+                             help="merge this branch into the feature branch before the stage (repeatable)")
+    run_command.add_argument("--on-conflict", choices=MERGE_MODES, default="stop",
+                             help="stop (default): run no stage; builder: at a rejected gate, the revise round "
+                                  "resolves the conflict")
     commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
     image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
     build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
@@ -162,7 +202,8 @@ def main(argv: list[str]) -> int:
             return build_image(repo, config, os.environ, dry_run=args.dry_run)
         store = open_store()
         if args.command == "run":
-            run_id = run(repo, args.feature_id, config, store, repo / config.driver)
+            run_id = run(repo, args.feature_id, config, store, repo / config.driver,
+                         merge_refs=args.merge_refs, on_conflict=args.on_conflict)
             print(f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}")
         else:
             print(pull(repo, args.feature_id, config, store, repo / config.driver))

@@ -2,7 +2,8 @@
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
 put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30).
 
-It has steps 1 to 5, 8 to 11 and 13 to 15 of plan section 6. Step 10 classifies the stage's
+It has steps 1 to 5, 7 to 11 and 13 to 15 of plan section 6. Step 7 merges the refs the owner
+named before the stage (merge_refs.py, FR-33). Step 10 classifies the stage's
 result (outcome.py, FR-29), and step 9 retries a failed step once when time allows (FR-31). The
 job exits 0 for every classified result and 1 only for an infrastructure fault, so Cloud Run's
 single retry is used only for those (FR-30). That second attempt never replaces a finished result
@@ -31,6 +32,8 @@ from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash      
 from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, result_key  # noqa: E402
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
+from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
+                                  merge_in_progress, merge_ref)
 from sdd_cloud.outcome import Outcome, classify, run_environment, stop_notes             # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 
@@ -62,12 +65,8 @@ def main() -> int:
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
-        notes_before = stop_notes_now(repo, inputs)
         driver = driver_path(repo, inputs)
-        outcome, stage_seconds = run_and_classify(repo, inputs, env, driver, inputs["action"], notes_before)
-        retry_used = stage_retry_allowed(outcome, stage_seconds, seconds_left(started, os.environ, time.monotonic()))
-        if retry_used:   # step 9
-            outcome, _ = run_and_classify(repo, inputs, env, driver, "retry", notes_before)
+        outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
     except InfrastructureError as error:
         print(f"sdd-cloud job: infrastructure-error: {error}", file=sys.stderr)
@@ -166,6 +165,70 @@ def stop_notes_now(repo: Path, inputs: dict) -> set[str]:
     return stop_notes(feature.worktree if feature.worktree.exists() else repo)
 
 
+def merge_run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, downloads: Path,
+                           started: float) -> tuple[Outcome, bool]:
+    """Steps 7 to 10: merge the refs the owner named, run the action, retry a failed step once if
+    time allows, and classify. Returns the outcome and whether the stage retry was used."""
+    notes_before = stop_notes_now(repo, inputs)
+    conflict = merge_refs_first(repo, inputs)
+    if conflict and inputs.get("merge_on_conflict", "stop") == "stop":
+        put_back_as_it_arrived(repo, inputs, downloads)
+        return Outcome("merge-conflict", conflict.ref, conflicting_files=conflict.files), False
+    outcome, stage_seconds = run_and_classify(repo, inputs, env, driver, inputs["action"], notes_before)
+    retry_used = stage_retry_allowed(outcome, stage_seconds, seconds_left(started, os.environ, time.monotonic()))
+    if retry_used:
+        outcome, _ = run_and_classify(repo, inputs, env, driver, "retry", notes_before)
+    if conflict:
+        outcome = finish_builder_merge(repo, inputs, downloads, conflict, outcome)
+    return outcome, retry_used
+
+
+def merge_refs_first(repo: Path, inputs: dict) -> Conflict | None:
+    """Step 7, spec FR-33: merge each ref the owner named into the feature branch. Stops at the
+    first conflict. In builder mode the conflict goes to the revise round through the rejection's
+    feedback; `run` allows builder mode only at a rejected gate and with one ref."""
+    refs = inputs.get("merge_refs") or []
+    if not refs:
+        return None
+    feature = FeatureState(repo, inputs["feature"], inputs["settings"]["worktree_ignored_keep"])
+    builder = inputs.get("merge_on_conflict", "stop") == "builder"
+    if not feature.worktree.exists() or (builder and not inputs["stage"].startswith("revise:")):
+        raise InfrastructureError("merge settings that sdd-cloud run refuses: no feature branch, or "
+                                  "builder mode without a rejected gate")
+    for ref in refs:
+        conflict = merge_ref(feature.worktree, ref, tuple(inputs["git_identity"]))
+        if conflict:
+            if builder:
+                gate = inputs["stage"][len("revise:"):]
+                add_conflict_to_feedback(feature.sdd / "approvals" / inputs["feature"] / f"{gate}.json", conflict)
+            return conflict
+    return None
+
+
+def finish_builder_merge(repo: Path, inputs: dict, downloads: Path, conflict: Conflict, outcome: Outcome) -> Outcome:
+    """After the revise round in builder mode: commit the merge only if no conflict marker is left.
+    If one is, keep nothing from the stage, so the laptop gets the feature back as it left."""
+    feature = FeatureState(repo, inputs["feature"], inputs["settings"]["worktree_ignored_keep"])
+    left = files_with_markers(feature.worktree, conflict.files)
+    if left:
+        put_back_as_it_arrived(repo, inputs, downloads)
+        return Outcome("merge-conflict", conflict.ref, conflicting_files=tuple(left))
+    if merge_in_progress(feature.worktree):
+        commit_wip(feature.worktree, f"merge {conflict.ref} into {feature_branch(inputs['feature'])}: "
+                   "conflicts resolved by the revise round", inputs["settings"]["snapshot_exclude"],
+                   identity=tuple(inputs["git_identity"]))
+    return outcome
+
+
+def put_back_as_it_arrived(repo: Path, inputs: dict, downloads: Path) -> None:
+    """The feature branch at the head the laptop sent, with no merge in progress, and the driver
+    state from the input archive. A stage that ran leaves nothing behind."""
+    feature = FeatureState(repo, inputs["feature"], inputs["settings"]["worktree_ignored_keep"])
+    run_git(feature.worktree, "reset", "-q", "--hard", inputs["feature_head"])   # also ends the merge
+    run_git(feature.worktree, "clean", "-q", "-fd")
+    unpack_state(downloads / "state.tar.gz", feature, TO_JOB)
+
+
 def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str) -> None:
     """Step 8 (and step 9's `retry`): one driver action. Its own log goes to .sdd/logs/<F-NNN>.log
     as on the laptop."""
@@ -231,7 +294,8 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
             "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
             "action": inputs["action"], "stage": inputs["stage"],
             "result": outcome.result, "detail": outcome.detail, "result_text": outcome.text(),
-            "stop_note": outcome.stop_note, "stage_retry_used": retry_used, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),
+            "stop_note": outcome.stop_note, "conflicting_files": list(outcome.conflicting_files),
+            "stage_retry_used": retry_used, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),
             "tree_hash": tree_hash(feature.worktree, inputs["settings"]["snapshot_exclude"]),
             "driver": str(driver), "driver_sha256": sha256_file(driver),
             "run_environment": run_environment(execution, os.environ),   # the values the stage saw
