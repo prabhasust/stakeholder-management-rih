@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { DESIGN_TOKENS } from "../../packages/design-tokens";
 import { HUB_ROLE_IDS, HUB_ROLE_LABELS, NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
 import { singleRoleUser, type ShellUser } from "../helpers/shell-users";
-import { expectSignedInAs, openSignedIn, signInAs, signInToShell } from "./support";
+import { expectSignedInAs, HOME_GREETING, openSignedIn, signInAs, signInToShell } from "./support";
 
 const engager = singleRoleUser("engager");
 
@@ -88,6 +88,7 @@ for (const role of HUB_ROLE_IDS) {
     const target = NAVIGATION_CATALOGUE.find((item) => item.itemKey === user.navigationItems[user.navigationItems.length - 1])!;
     await palette.getByRole("option", { name: target.title, exact: true }).click();
     await expect(palette).toHaveCount(0);
-    await expect(page.getByTestId("page-title")).toHaveText(target.title);
+    // F-051 FR-039: where Home is the target, its h1 is the greeting.
+    await expect(page.getByTestId("page-title")).toHaveText(target.itemKey === "home" ? HOME_GREETING : target.title);
   });
 }

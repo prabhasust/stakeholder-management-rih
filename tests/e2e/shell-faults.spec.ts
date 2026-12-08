@@ -86,6 +86,8 @@ for (const [fault, handler, words] of [["answers 503", backendDown, CANNOT_CONFI
 test("a focus less than a minute after the last answer makes no call, so a down backend is not yet seen", async ({ page }) => {
   await page.clock.install();
   await signInToShell(page, engager);
+  // F-051: Home's charts read their counts after the shell shows; start listening once they have.
+  await expect(page.getByRole("region", { name: "Organisations by type" })).toContainText("Total");
   const calls = recordBackendCalls(page);
   await page.route("**/api/me", backendDown);
   await page.clock.fastForward(30_000);

@@ -8,6 +8,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { OwnerPicker } from "../../../apps/web/src/features/register/OwnerPicker";
 import type { RegisterClient, StakeholderQuery } from "../../../apps/web/src/features/register/register-client";
 import { RegisterSessionProvider } from "../../../apps/web/src/features/register/register-session";
+import { installDialogStandIn } from "../../helpers/dialog-stand-in";
+
+// F-051: the picker is now a native modal dialog, which jsdom cannot open by itself.
+installDialogStandIn();
 
 afterEach(cleanup);
 

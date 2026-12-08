@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "families-answer-key.schema.json",
+  "title": "SRIH theme answer key (F-051 FR-030)",
+  "description": "Expected results for every F-051 FR-029 case and each test-user profile that tests it. Test material only: never loaded into the hub, the web bundle or a mock (FR-030; TS-20 build scan). Produced by the pack generator. The `kind` of an entry fixes the shape of its `expected` (allOf below): an entry of one kind with another kind's shape is refused. Entries for the moved-out families are not here (review/moved-out.md). TS-01 compiles this schema with ajv and checks one good and one bad example per kind.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "simulated", "referenceDate", "entries"],
+  "properties": {
+    "packVersion": {"type": "string", "pattern": "^2\\.(1[0-9]|[0-9])\\.[0-9]+$"},
+    "simulated": {"const": true},
+    "referenceDate": {"const": "2026-12-01"},
+    "entries": {"type": "array", "minItems": 1, "maxItems": 2000, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "words": {"type": "string", "minLength": 1, "maxLength": 200},
+    "profile": {"enum": ["se-lead", "engager-network", "engager-retail", "executive", "no-register", "register-no-records"]},
+    "testId": {"type": "string", "pattern": "^TS-[0-9]{2}$"},
+    "tileKey": {"enum": ["log-an-interaction", "prepare-a-briefing", "check-commitments", "find-a-stakeholder"]},
+    "homeRow": {"enum": ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks"]},
+    "countBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "groups"],
+      "properties": {
+        "total": {"type": "integer", "minimum": 0, "maximum": 1000000},
+        "groups": {"type": "array", "maxItems": 50, "items": {
+          "type": "object", "additionalProperties": false, "required": ["typeName", "count"],
+          "properties": {
+            "typeName": {"$ref": "#/$defs/words", "description": "The organisation type's name, or exactly 'No type set'"},
+            "count": {"type": "integer", "minimum": 0, "maximum": 1000000}}}}
+      }
+    },
+    "homeTilesExpected": {
+      "type": "object", "additionalProperties": false, "required": ["registrations", "shown", "absent", "hero"],
+      "properties": {
+        "registrations": {"enum": ["merged-only", "all-four-test-pages"]},
+        "shown": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/tileKey"}},
+        "absent": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/tileKey"}},
+        "hero": {"type": "boolean"}}
+    },
+    "greetingExpected": {
+      "type": "object", "additionalProperties": false, "required": ["clock", "greeting"],
+      "properties": {"clock": {"enum": ["09:00", "14:00", "19:00"]}, "greeting": {"$ref": "#/$defs/words"}}
+    },
+    "headerControlsExpected": {
+      "type": "object", "additionalProperties": false, "required": ["switchState", "shown"],
+      "properties": {
+        "switchState": {"enum": ["none-registered", "ask-registered", "capture-registered"]},
+        "shown": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"enum": ["search", "ask", "capture-inbox"]}}}
+    },
+    "orgTypeCountsExpected": {
+      "type": "object", "additionalProperties": false, "required": ["stakeholders", "organisations"],
+      "properties": {"stakeholders": {"$ref": "#/$defs/countBlock"}, "organisations": {"$ref": "#/$defs/countBlock"}}
+    },
+    "homeRowsExpected": {
+      "type": "object", "additionalProperties": false, "required": ["registrations", "rows"],
+      "properties": {
+        "registrations": {"enum": ["none", "test-card-allowed", "test-card-refused"]},
+        "rows": {"type": "array", "minItems": 5, "maxItems": 5, "items": {
+          "type": "object", "additionalProperties": false, "required": ["row", "state", "itemCount"],
+          "properties": {
+            "row": {"$ref": "#/$defs/homeRow"},
+            "state": {"enum": ["empty-state", "cards"], "description": "A refused card leaves the row in empty-state with no text of its own"},
+            "itemCount": {"type": "integer", "minimum": 0, "maximum": 5}}}}}
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "profile", "kind", "tests", "expected"],
+      "properties": {
+        "caseId": {"type": "string", "pattern": "^(FAM|DS)-[A-Z0-9-]{1,30}$"},
+        "profile": {"$ref": "#/$defs/profile"},
+        "kind": {"enum": ["home-tiles", "greeting", "header-controls", "org-type-counts", "home-rows"]},
+        "tests": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"$ref": "#/$defs/testId"}},
+        "expected": {"type": "object"}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "home-tiles"}}, "required": ["kind"]},
+         "then": {"properties": {"expected": {"$ref": "#/$defs/homeTilesExpected"}}}},
+        {"if": {"properties": {"kind": {"const": "greeting"}}, "required": ["kind"]},
+         "then": {"properties": {"expected": {"$ref": "#/$defs/greetingExpected"}}}},
+        {"if": {"properties": {"kind": {"const": "header-controls"}}, "required": ["kind"]},
+         "then": {"properties": {"expected": {"$ref": "#/$defs/headerControlsExpected"}}}},
+        {"if": {"properties": {"kind": {"const": "org-type-counts"}}, "required": ["kind"]},
+         "then": {"properties": {"expected": {"$ref": "#/$defs/orgTypeCountsExpected"}}}},
+        {"if": {"properties": {"kind": {"const": "home-rows"}}, "required": ["kind"]},
+         "then": {"properties": {"expected": {"$ref": "#/$defs/homeRowsExpected"}}}}
+      ]
+    }
+  }
+}

@@ -674,6 +674,33 @@ paths:
         '412': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/summary/by-organisation-type:
+    get:
+      operationId: countsByOrganisationType
+      summary: Counts of stakeholders and organisations by organisation type, for Home's charts (F-051 FR-041, CR-F051-04)
+      description: >
+        Counted as the signed-in user over the same read as listStakeholders, so only records the user may open are
+        counted; archived records are left out. A person with no organisation the user may open is counted under a
+        null type. The walk is capped (setting register.countRecordCap, 1 to 5,000 rows of a kind, default 5,000); over
+        it the reply is 503 count_limit_reached and holds no count. It takes no query parameter and names no record.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The two count blocks.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganisationTypeCounts'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
 components:
   securitySchemes:
     HubUserToken:
@@ -767,6 +794,37 @@ components:
       type: string
       enum: [active, moved, left]
       x-data-class: general
+    OrganisationTypeCounts:
+      type: object
+      additionalProperties: false
+      required: [stakeholders, organisations]
+      properties:
+        stakeholders: {$ref: '#/components/schemas/CountBlock'}
+        organisations: {$ref: '#/components/schemas/CountBlock'}
+    CountBlock:
+      type: object
+      additionalProperties: false
+      required: [total, groups]
+      properties:
+        total: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general}
+        groups:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/CountGroup'}
+    CountGroup:
+      type: object
+      additionalProperties: false
+      required: [organisationType, count]
+      properties:
+        organisationType:
+          description: null means no type set.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: {type: string, format: uuid, x-data-class: general}
+            name: {type: string, maxLength: 200, x-data-class: general}
+        count: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general}
     StakeholderCard:
       type: object
       additionalProperties: false
