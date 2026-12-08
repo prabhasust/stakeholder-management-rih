@@ -68,6 +68,8 @@ export interface SystemOptions {
     /** Mounts the test-only webhook state route (data-model §7.2): `true` for the hub's own counts, or a stand-in. */
     stateDoor?: true | (() => Promise<{ accepted: number; outcomes: number }>);
   };
+  /** F-041: variables added to the start's environment, as an operator would set them. */
+  env?: Record<string, string>;
 }
 
 export interface StartedSystem {
@@ -348,7 +350,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     assistantHarness: options.assistantHarness,
     saas: options.saas,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
-    env: { ...process.env, SRIH_TEST_HARNESS: "1" },
+    env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
   };
   const result = await startLocalSystem(startOptions);
   if (!result.ok) throw new SystemStartFailed(result.reason, result.failedPart);

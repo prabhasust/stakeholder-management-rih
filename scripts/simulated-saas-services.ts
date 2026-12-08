@@ -2,19 +2,22 @@
 // backend and the background service, so they see one circuit breaker and one rate limit (contracts/saas-ports.md).
 // It lives in scripts/ because it joins the connector to the SaaS mock: product code never imports a mock.
 // The stores are in memory: a hosted system needs durable ones (a hand-off).
+import { randomUUID } from "node:crypto";
 import { createSaasProductConnector, type SaasProductConnector } from "../connectors/saas-product";
-import { simulatedSaasSettings, type SaasSettings } from "../connectors/saas-product/settings";
+import { saasSettingsFromVariables, type SaasSettings } from "../connectors/saas-product/settings";
 import { createJsonLineTelemetry } from "../connectors/saas-product/telemetry";
 import type { SecretStore } from "../connectors/shared/secret-store";
 import {
   createInMemorySendRequestStore, createInMemoryWebhookInbox, createInMemoryWebhookOutcomeStore,
 } from "../packages/saas-domain/in-memory-stores";
-import type { SaasSendRequestStore, SaasWebhookInbox, SaasWebhookOutcomeStore, SourceRecordReader } from "../packages/saas-domain/ports";
+import type {
+  RequestingUser, SaasSendRequestStore, SaasWebhookInbox, SaasWebhookOutcomeStore, SourceRecordReader,
+} from "../packages/saas-domain/ports";
 import { createRefusingSourceReader } from "../packages/saas-domain/refusing-source-reader";
 import type { SendRequest, WebhookOutcome } from "../packages/saas-domain/types";
 import { createAccessSettingsReader } from "../services/bff/src/access/access-settings-reader";
 import type { EnvironmentProfile } from "../services/bff/src/config/environment-profile";
-import { seededSettingsStore } from "../tests/support/seeded-access-settings";
+import type { RecordsGateway } from "../services/bff/src/records/records-gateway";
 
 /** Test harness only (data-model §7.1): never set by `npm run start:local`. */
 export interface SaasHarnessOptions {
@@ -41,10 +44,24 @@ export interface SimulatedSaasServices {
   allWebhookOutcomes(): WebhookOutcome[];
 }
 
-/** The ring-fenced scopes from the seeded access settings; undefined when unreadable, which sends nothing. */
-async function seededRingFencedScopes(): Promise<readonly string[] | undefined> {
-  const read = await createAccessSettingsReader().read(seededSettingsStore());
-  return "settings" in read ? read.settings["access.ringFencedScopes"] : undefined;
+/** Where the running hub keeps its settings: the record store, read with a signed-in user's own token. */
+export interface HubSettingsAccess {
+  gateway: RecordsGateway;
+  /** One record store token for each seeded hub user. */
+  tokens: Record<string, string>;
+}
+
+/**
+ * The ring-fenced scopes as the hub holds them now, read as the user whose send it is (P6: no broader identity) and
+ * never cached. Undefined when they cannot be read, which sends nothing (P7).
+ */
+function currentRingFencedScopes(hub: HubSettingsAccess | undefined) {
+  return async (readAs?: RequestingUser): Promise<readonly string[] | undefined> => {
+    if (!hub || !readAs || !Object.hasOwn(hub.tokens, readAs.userId)) return undefined;
+    const store = hub.gateway.forUser({ reference: readAs.userId, token: hub.tokens[readAs.userId]! }, randomUUID());
+    const read = await createAccessSettingsReader().read(store);
+    return "settings" in read ? read.settings["access.ringFencedScopes"] : undefined;
+  };
 }
 
 /** The store plus a note of every id put into it, so a test can read refused requests too. */
@@ -78,22 +95,45 @@ function rememberingOutcomes(store: SaasWebhookOutcomeStore) {
   return { outcomes, allWebhookOutcomes: () => structuredClone(recorded) };
 }
 
+const THIS_COMPUTER: readonly string[] = ["127.0.0.1", "localhost", "[::1]"];
+
+/** The settings of a simulated start: the `CON23_*` variables, with the started mock as the default address. */
+function startSettings(variables: Record<string, string | undefined>, mock: { url: string; certificatePem: string }): SaasSettings {
+  const settings = saasSettingsFromVariables({
+    ...variables,
+    CON23_MODE: variables.CON23_MODE || "simulated",
+    CON23_BASE_URL: variables.CON23_BASE_URL || mock.url,
+  }, "simulation");
+  // A simulated start must never reach another computer, whatever a variable says.
+  if (!THIS_COMPUTER.includes(new URL(settings.baseUrl!).hostname)) {
+    throw new Error("In simulated mode the SaaS product address must be on this computer.");
+  }
+  return { ...settings, trustedCertificatePem: mock.certificatePem };
+}
+
+export interface SimulatedSaasInputs {
+  mock: { url: string; certificatePem: string };
+  secrets: SecretStore;
+  hubSettings: HubSettingsAccess | undefined;
+  /** The start's environment variables. */
+  variables: Record<string, string | undefined>;
+  harness?: SaasHarnessOptions;
+}
+
 /** Undefined outside simulated mode, so nothing that reaches a mock can reach a sandbox or client backend. */
 export function createSimulatedSaasServices(
   mode: EnvironmentProfile["mode"],
-  mock: { url: string; certificatePem: string },
-  secrets: SecretStore,
-  harness: SaasHarnessOptions = {},
+  { mock, secrets, hubSettings, variables, harness = {} }: SimulatedSaasInputs,
 ): SimulatedSaasServices | undefined {
   if (mode !== "simulated") return undefined;
-  const settings = simulatedSaasSettings({ baseUrl: mock.url, trustedCertificatePem: mock.certificatePem, ...harness.connectorSettings });
+  const settings = { ...startSettings(variables, mock), ...harness.connectorSettings };
   const connector = createSaasProductConnector(
     settings,
     secrets,
     {
       testOnlyApprovedDataClasses: harness.approvedDataClasses,
       testOnlyProcessingLocation: harness.processingLocation,
-      ringFencedScopes: seededRingFencedScopes,
+      ringFencedScopes: currentRingFencedScopes(hubSettings),
       // Names, outcomes and the request identifier only: never a value or a key.
       diagnostics: (line) => { process.stdout.write(`${JSON.stringify({ source: "saas-product-connector", ...line })}\n`); },
       telemetry: createJsonLineTelemetry((line) => { process.stdout.write(`${line}\n`); }),

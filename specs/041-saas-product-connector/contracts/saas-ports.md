@@ -6,7 +6,7 @@
 
 | Operation | Input | Success | Failures (category / detail) |
 |---|---|---|---|
-| `sendRecord` | `SaasCallContext`, `{ sendRequestId: UUID; record: OutboundRecord }` | `{ productId: string; repeated: boolean }` (`repeated` = the product answered `200` for a seen `Idempotency-Key`) | `bad_data` / `no_class_approved`, `location_not_approved`, `no_field_passes` (no call made); `unauthorised` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `throttled` (data-model §7; carries `retryAfterMilliseconds`), `timeout`, `unavailable` (502/503/504, refused connection, breaker open), `bad_data` / `reply_not_contract`; `not_allowed` / `connector_disabled` |
+| `sendRecord` | `SaasCallContext`, `{ sendRequestId: UUID; requestedBy?: { userId }; record: OutboundRecord }` | `{ productId: string; repeated: boolean }` (`repeated` = the product answered `200` for a seen `Idempotency-Key`) | `bad_data` / `no_class_approved`, `location_not_approved`, `no_field_passes` (no call made); `unauthorised` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `throttled` (data-model §7; carries `retryAfterMilliseconds`), `timeout`, `unavailable` (502/503/504, refused connection, breaker open), `bad_data` / `reply_not_contract`; `not_allowed` / `connector_disabled` |
 | `readChangedRecords` | `SaasCallContext`, `{ changedSince: date-time }` | `SaasRecord[]` (every page followed; each `productId` once) | as above (no filter codes), plus `bad_data` / `too_many_pages` (more than 20 pages; DEC-F041-11) |
 | `health` | `SaasCallContext` | `{ state: "available" \| "unavailable" \| "unknown"; mode; affectedFunctions: string[] }` | never fails |
 | `capabilities` | none | `["sendRecord", "readChangedRecords", "health", "capabilities"]` exactly (Story 6 s6) | — |
@@ -33,10 +33,12 @@
 | | `has(eventId)` | whether that delivery has an outcome (added at implement, so `listUnprocessed` can ask) |
 | `SourceRecordReader` | `read(caller: { userId }, itemRef)` | `OutboundRecord` as that user may see it now, or `not_found` |
 | `OutboundGate` (implemented by CON-23) | `checkTarget()` | `ok`, or `location_not_approved` / `no_class_approved` (data-model §3 steps 1, 2) |
-| | `filter(record: OutboundRecord)` | `{ keptFields, effectiveClasses }`, or `no_field_passes` (steps 4 to 8) |
+| | `filter(record: OutboundRecord, requestedBy?: { userId })` | `{ keptFields, effectiveClasses }`, or `no_field_passes` (steps 4 to 8) |
 | `SaasSender` (implemented by CON-23) | `sendRecord`, `readChangedRecords` | as `SaasProductPort` |
 
 `OutboundGate` is not an operation of `SaasProductPort`, whose list stays at four. `sendRecord` and `filter` take a `SendableRecord`, an `OutboundRecord` whose title and date may be absent, so a delivery passes the held fields only (added at implement).
+
+**Whose settings read** (T050): `access.ringFencedScopes` is read from the hub's settings on every check, as the user who asked for the send (P6: no identity with broader access). So `filter` takes `requestedBy`, and `sendRecord`'s input carries it too. With no user, or one whose settings cannot be read, every field counts as `restricted` and nothing is sent. A hosted run needs a way to act for that user at delivery (a hand-off, with the reader of hub records).
 
 Domain functions (no HTTP, no connector import: they take these interfaces as arguments, like F-012's jobs):
 

@@ -217,7 +217,7 @@ Client-neutral; no value in code (P16). Simulated defaults are **Proposal** (Q7:
 | `SAAS_WEBHOOK_RATE_LIMIT` | 60 per minute per client address | as set | 429 with `Retry-After` |
 | Secret names | `saas-service-key`, `saas-webhook-secret` in `LocalVaultStandIn` | key vault (AZ-06) | Simulated values made up at start-up, ≥ 32 random bytes, never written to the repository. Rotated **every 90 days, or on the vendor's schedule if shorter** (DEC-F041-12, decided) |
 
-**When `throttled` is returned** (`throttledWhenRetryAfterExceedsBudget: true`): at once, without waiting, when the product's `Retry-After` is as long as or longer than what is left of the total budget; otherwise after the last retry is also answered `429`. The same applies when the connector's own limiter has no free slot inside the budget. The total budget is therefore the only cap on `Retry-After`.
+**When `throttled` is returned** (`throttledWhenRetryAfterExceedsBudget: true`): at once, without waiting, when the product's `Retry-After` is as long as or longer than what is left of the total budget; otherwise after the last retry is also answered `429`. The same applies when the connector's own limiter has no free slot inside the budget: it waits only while one whole attempt would still fit, then returns `throttled` and makes no call. That refusal neither counts towards the circuit breaker nor clears its count. The total budget is therefore the only cap on `Retry-After`.
 
 **Circuit state given to F-012**: `connectorCircuits["CON-23"]` reports `open` only while `CircuitBreaker.canPass()` is false, so an elapsed open period lets the next run through.
 

@@ -1,7 +1,7 @@
 // The one filter everything leaving for the SaaS product goes through (data-model §3; FR-010, FR-011). It fails
 // closed: whenever a class cannot be known, it counts as one that is never sent.
 import { filterDataClasses } from "../shared/data-class-filter";
-import type { OutboundGate, SendableRecord } from "../../packages/saas-domain/ports";
+import type { OutboundGate, RequestingUser, SendableRecord } from "../../packages/saas-domain/ports";
 import { CLASS_RAISE_ORDER, type DataClass, type FilteredFields, type OutboundRecord } from "../../packages/saas-domain/types";
 
 /** Never sent, even when the catalogue names them. */
@@ -22,7 +22,7 @@ export interface OutboundFilterSettings {
   approvedDataClasses: () => readonly string[];
   processingLocation: () => string | undefined;
   /** The access setting `access.ringFencedScopes`; undefined or a failure means it cannot be read. */
-  ringFencedScopes: () => Promise<readonly string[] | undefined>;
+  ringFencedScopes: (readAs?: RequestingUser) => Promise<readonly string[] | undefined>;
   diagnostics: (line: FieldDropped) => void;
 }
 
@@ -59,10 +59,12 @@ function candidatesOf(record: SendableRecord): Candidate[] {
 }
 
 /** The class the source record forces on every one of its fields. */
-async function sourceClass(source: OutboundRecord["source"], settings: OutboundFilterSettings): Promise<DataClass> {
+async function sourceClass(
+  source: OutboundRecord["source"], settings: OutboundFilterSettings, requestedBy: RequestingUser | undefined,
+): Promise<DataClass> {
   let ringFenced: readonly string[] | undefined;
   try {
-    ringFenced = await settings.ringFencedScopes();
+    ringFenced = await settings.ringFencedScopes(requestedBy);
   } catch {
     ringFenced = undefined;
   }
@@ -89,8 +91,8 @@ export function createOutboundGate(settings: OutboundFilterSettings): OutboundGa
       return settings.approvedDataClasses().length === 0 ? "no_class_approved" : "ok";
     },
 
-    async filter(record) {
-      const fromSource = await sourceClass(record.source, settings);
+    async filter(record, requestedBy) {
+      const fromSource = await sourceClass(record.source, settings, requestedBy);
       const candidates = candidatesOf(record);
       const classes = candidates.map((field) => effectiveClass(field, record, fromSource));
       // Keyed by position, so two fields can never share a key.

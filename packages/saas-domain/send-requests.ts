@@ -61,7 +61,7 @@ export async function requestSend(
   const record = await deps.sources.read(input.requestedBy, input.sourceItemRef);
   if (record === "not_found") return "not_found";
   request.source = sendSourceOf(record);
-  const filtered = await deps.gate.filter(record);
+  const filtered = await deps.gate.filter(record, input.requestedBy);
   if (filtered.status === "refused") return refuse(filtered.refusalDetail);
 
   await deps.requests.put({
@@ -101,7 +101,7 @@ async function recheck(deps: DeliverDeps, request: SendRequest): Promise<SendRef
   const current = await deps.sources.read(request.requestedBy, request.source.itemRef);
   if (current === "not_found") return "source_missing";
   if (hasChanged(request, current)) return "source_changed";
-  const filtered = await deps.gate.filter(current);
+  const filtered = await deps.gate.filter(current, request.requestedBy);
   if (filtered.status === "refused" || !stillPasses(request.filteredFields, filtered.keptFields)) return "no_field_passes";
   return { ...request.filteredFields, fieldClasses: current.fieldClasses, source: current.source };
 }
@@ -120,7 +120,7 @@ export async function deliverPendingSend(deps: DeliverDeps, request: SendRequest
 
   // The user's request identifier, not the run's, so the product's log traces the send to that request.
   const context = { requestContext: { requestIdentifier: request.requestIdentifier }, actingAs: "service" as const };
-  const sent = await deps.sender.sendRecord(context, { sendRequestId: request.sendRequestId, record: checked });
+  const sent = await deps.sender.sendRecord(context, { sendRequestId: request.sendRequestId, requestedBy: request.requestedBy, record: checked });
   if (sent.status === "failure") {
     const { ruleId } = sent.error;
     if (ruleId !== undefined && CONNECTOR_REFUSALS.includes(ruleId)) return giveUp(ruleId as SendRefusalDetail);

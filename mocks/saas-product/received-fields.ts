@@ -7,7 +7,11 @@ export interface ReceivedCall {
   requestId: string;
   idempotencyKey?: string;
   headerNames: string[];
+  /** Every query name and value, in the order sent. */
+  query: Array<[string, string]>;
   /** The body's fields with their values; the synthetic values are the evidence. */
   fields: Record<string, unknown>;
+  /** The body's text when it gave no fields: it was too large, or not a JSON object. */
+  unreadBody?: string;
   status: number;
 }

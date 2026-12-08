@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startLocalSystem } from "../../scripts/local-system/start-system";
+import { callBackend } from "../helpers/record-doors";
 import { seedSourceReader, seedSourceRecord } from "../helpers/saas-harness";
 import { accessEventTypes, administratorUser, offersAtMock, saasBffContract, saasCalls } from "../helpers/saas-system";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -145,6 +146,36 @@ describe("T-SEND-04 a repeated request is one request", () => {
     expect(reply.status).toBe(400);
     expect(reply.json()).toMatchObject({ field: "sourceItemRef" });
     expect(accessEventTypes(system, events)).toEqual([]);
+  }, 60_000);
+});
+
+describe("T-SEND-05 a scope ring-fenced while a send waits stops it (Constitution P7)", () => {
+  /** The hub administrator's own settings change, through the backend, as a person would make it. */
+  async function ringFence(scopes: string[]) {
+    const row = system.records.readRows("srih_settings").find((candidate) => candidate.srih_key === "access.ringFencedScopes")!;
+    const saved = await callBackend(system, token, "PUT", "/api/v1/access/settings/access.ringFencedScopes", {
+      body: { value: scopes },
+      headers: { "if-match": system.records.readVersion("srih_settings", String(row.srih_settingid))!, "idempotency-key": randomUUID() },
+    });
+    expect(saved.status, saved.text).toBe(200);
+  }
+
+  afterAll(() => system.records.reset());
+
+  it("ends not_sent at delivery, offers the product nothing and refuses the next request", async () => {
+    const calls = saasCalls(system);
+    const asked = await calls.send(token, "COM-001");
+    expect(asked.status).toBe(202);
+    const { sendRequestId } = asked.json() as { sendRequestId: string };
+    const offersBefore = offersAtMock(system).length;
+
+    await ringFence(["retail-facing", "network"]);
+    await system.saas.runJob("saas-send");
+
+    const recorded = (await system.saas.requests()).find((request) => request.sendRequestId === sendRequestId);
+    expect(recorded).toMatchObject({ state: "not_sent", refusalDetail: "no_field_passes" });
+    expect(offersAtMock(system)).toHaveLength(offersBefore);
+    expect((await calls.send(token, "COM-001")).status).toBe(422);
   }, 60_000);
 });
 

@@ -54,6 +54,34 @@ describe("T-MCK-03 the mock keeps back what the service identity may not see", (
   });
 });
 
+describe("T-MCK-05 the received record shows all that arrived (T055, FR-019)", () => {
+  it("keeps the query values of a call, refused or not", async () => {
+    harness = await startSaasMock();
+
+    await harness.readPage("changedSince=2000-01-01T00:00:00Z&pageSize=1&note=left-the-hub");
+    await harness.call("/saas/records?note=also-left", { headers: {} });
+
+    expect(harness.mock.receivedCalls(harness.runId).map((call) => [call.status, call.query])).toEqual([
+      [200, [["changedSince", "2000-01-01T00:00:00Z"], ["pageSize", "1"], ["note", "left-the-hub"]]],
+      [401, [["note", "also-left"]]],
+    ]);
+  });
+
+  it.each([
+    ["too large", { subject: "x".repeat(20_000), marker: "left-the-hub" }, 413],
+    ["not an object", ["left-the-hub"], 400],
+    ["not an object either", "left-the-hub", 400],
+  ])("keeps the content of a body that is %s", async (_case, body, status) => {
+    harness = await startSaasMock();
+
+    const reply = await harness.offer(body as Record<string, unknown>);
+
+    expect(reply.status).toBe(status);
+    const [call] = harness.mock.receivedCalls(harness.runId);
+    expect(call).toMatchObject({ status, fields: {}, unreadBody: JSON.stringify(body) });
+  });
+});
+
 describe("T-ID-02 only the service key is accepted", () => {
   it("answers 401 to every other credential, and records each call", async () => {
     harness = await startSaasMock();

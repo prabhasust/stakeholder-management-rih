@@ -168,6 +168,7 @@ async function createContext(options: StartOptions, env: Record<string, string |
     webOrigin: `https://127.0.0.1:${ports.web}`,
     backendExtras: options.backendExtras,
     assistantHarness: options.assistantHarness,
+    env,
     saasHarness: options.saas,
     addresses: {},
   };

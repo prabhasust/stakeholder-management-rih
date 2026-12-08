@@ -4211,7 +4211,8 @@ saas-domain -> outbound filter: effective classes; keep title, date; drop linked
 saas-domain -> store: SendRequest{state: pending, filteredFields}
 F-012 runner -> saas-send.collectItems: listPending -> item saas-send:<sendRequestId>
 saas-send.handleItem -> location + list (current settings) -> SourceRecordReader.read as requestedBy
-  -> filter again -> CON-23.sendRecord(Idempotency-Key=sendRequestId, X-Request-Id=SendRequest.requestIdentifier)
+  -> filter again, reading access.ringFencedScopes from the record store as requestedBy (unreadable -> nothing sent)
+  -> CON-23.sendRecord(Idempotency-Key=sendRequestId, X-Request-Id=SendRequest.requestIdentifier)
 CON-23 -> Mock: POST /saas/records -> 201 {id}
 saas-send -> store: state delivered, productId
 
@@ -4222,7 +4223,9 @@ Breaker open -> job not called, no attempt counted
 Still failing at the retry limit -> holdAside + support alert with item ref -> held_aside
 Time-out after the mock stored it -> retry with the same Idempotency-Key -> 200, one record
 Source missing, hidden or changed, or filter/location no longer passes -> not_sent (final), alert with item ref
-401/403/400/404/409 or a reply off the contract -> holdAside at once + alert with item ref -> held_aside
+401/403/400/404/409, a 5xx other than 502/503/504, or a reply off the contract
+  -> holdAside at once + alert with item ref -> held_aside
+No slot inside the hub's own rate limit -> throttled, no call; the breaker's count is not moved
 Support sends back -> pending (one more try); support discards -> discarded
 ```
 
@@ -4233,7 +4236,7 @@ Hub administrator -> BFF: GET /api/v1/saas/changes?changedSince=T1 (X-Request-Id
 BFF -> CON-23: readChangedRecords(T1), context R, acting as the service
 CON-23 -> Mock: GET /saas/records?changedSince=T1&pageSize=50 (X-Request-Id R) -> page 1 {nextCursor}
 CON-23 -> Mock: ... until nextCursor null (<= 20 pages)
-CON-23 -> CON-23: validate; map; drop duplicate productIds
+CON-23 -> CON-23: validate; map; one copy of each productId, the latest changedAt
 BFF --> Hub administrator: 200 {changes: [{productId, changedAt}], nextCursor}  (pageSize 1-100)
 
 Failure paths:

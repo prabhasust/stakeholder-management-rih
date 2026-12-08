@@ -39,6 +39,38 @@
 | T047 | 16:25 | `npm test -- saas-contracts saas-connector saas-mock`: 45 pass |
 | T048 | 16:28 | documents only; the run book's send back (`202`, delivered once) and discard (`200`, never sent) match T-HLD-03 |
 | T049 | 16:50 | `npm test -- --maxWorkers=3`: 855 files pass, 2 fail (7390 tests pass, 2 fail, 19 skipped, 4 todo); both fixed and only those files re-run, pass. `build`, `lint`, `type-check`, `generate`, `validate`, `reconcile` pass after the fixes. Browser smoke set: 55 pass, 2 skipped. Run before T045, so the full suite runs again after it |
+| T050 | 8 Dec 18:00 | T-SEND-05 failed first (the send was `delivered` after the scope was ring-fenced). Then `npm test -- saas-`: 38 files, 275 pass; `type-check`, `lint` pass |
+| T051 | 8 Dec | T-FLT-08 failed first (500, 501, 505 were tried three times); then pass |
+| T052 | 8 Dec | T-FLT-09 failed first (429 answers opened the circuit; a wait for the hub's own limit ended in a late call); then pass |
+| T053 | 8 Dec | no code: decision recorded below |
+| T054 | 8 Dec | T-SET-01 failed first, 5 of 5; then pass |
+| T055 | 8 Dec | T-MCK-05 failed first, 4 of 4; then pass |
+| T056 | 8 Dec | T-READ-05 failed first (newest-first order kept the older copy); then pass |
+| T057 | 8 Dec | T-FLT-10 failed first, 2 of 2; then pass |
+| T050 to T057 together | 8 Dec | `npm test -- saas-`: 39 files, 296 pass; `build`, `type-check`, `lint` pass |
+
+## Convergence feedback 1 (8 December 2026)
+
+**Not one commit per task.** The feedback asks for one commit for each task. This run's permissions refused `git commit` (and `prompts/apply-feedback.md` says not to commit), so the work is uncommitted. To split it, these are each task's files; `tasks.md` and these notes go with any of them.
+
+| Task | Files |
+|---|---|
+| T050 | `packages/saas-domain/ports.ts`, `send-requests.ts`; `connectors/saas-product/outbound-filter.ts`, `index.ts`, `saas-product-connector.ts`*; `scripts/simulated-saas-services.ts`*, `scripts/local-system/system-definition.ts`*; `contracts/saas-ports.md`; `tests/integration/saas-send.test.ts` |
+| T051 | `connectors/saas-product/vendor-errors.ts`*, `resilience.ts`*, `saas-product-connector.ts`*; `connector-specifications/CON-23.md`; `tests/unit/saas-connector.test.ts`* |
+| T052 | `connectors/saas-product/resilience.ts`*, `vendor-errors.ts`*; `data-model.md`; `tests/integration/saas-resilience.test.ts` |
+| T054 | `connectors/saas-product/settings.ts`; `services/bff/src/saas/settings.ts`, `webhook-route.ts`; `scripts/simulated-saas-services.ts`*, `scripts/local-system/system-definition.ts`*, `start-system.ts`; `tests/helpers/started-system.ts`, `tests/integration/saas-start-settings.test.ts` |
+| T055 | `mocks/saas-product/server.ts`, `received-fields.ts`; `mock-specifications/saas-mock.md`; `tests/security/saas-mock-security.test.ts` |
+| T056 | `connectors/saas-product/saas-product-connector.ts`*; `tests/unit/saas-connector.test.ts`* |
+| T057 | `connectors/saas-product/resilience.ts`*; `tests/unit/saas-connector.test.ts`* |
+
+\* holds changes of more than one task.
+
+**Decisions**
+
+- **T053, product owner** (`review/convergence-feedback-1.md` item 4): the webhook door's address stays in the probe's plan file, as F-043's probe already reads it. F-043's guard is not changed, and `webhook-entry-point` stays `null` in `mocks/simulation-settings/sim-local.json`. This replaces the address wording of DEC-F041-14 and the "simulation settings" part of FR-009; `spec.md` and `plan.md` keep their approved text.
+- ASSUMPTION (T050): the ring-fenced scopes are read as the user who asked for the send, the only way without an identity that sees more than a user (P6). A hosted run needs a way to act for that user at delivery.
+- ASSUMPTION (T052): a refusal by the hub's own limit neither adds to the breaker's count nor clears it, because the product was not asked.
+- ASSUMPTION (T054): a simulated start refuses a `CON23_BASE_URL` that is not on this computer, and a limit below 1 (other than the retry limit) disables the connector (fail closed).
 | T045 (continuation run) | 16:55 | still blocked: base `1ca4c2e8` holds pack `2.12.0`, branch holds `2.11.0`, base not merged. Re-run: `build`, `lint`, `type-check` pass; `npm test -- saas- tests/security/foundation-scan.test.ts background-item-alerts served-contracts door-inventory`: 43 files, 295 pass; residency, Graph scope and traceability checks pass |
 
 **What the full run found** (both from this feature, neither seen by the filtered runs):
@@ -172,7 +204,7 @@ Two ideas explain most of the code:
 | gitleaks scan; Spectral lint of the three contracts (not installed) | A person |
 | The data class approval (DC-02) must name `customFields` | Compliance owner |
 | Durable stores before any hosted run; a reader of hub records for the send | Architect |
-| The webhook address of DEC-F041-14 (plan defect, below) | Architect |
+| A way to act for the requesting user at delivery, for the ring-fenced scope read (T050) | Architect |
 | Sandbox proof, once a product is named (`sandbox-handoff.md`) | A person |
 
 ## Plan documents updated
@@ -189,6 +221,8 @@ G3 shows as stale for these; that is expected, and a person re-approves them at 
 | `connector-specifications/CON-23.md` | T047 | error row (any 5xx, 408, breaker open); where the settings come from and what disables the connector |
 | `docs/architecture/architecture.md` §15 | T047 | status; the probe takes the webhook address from its plan file; webhook check order; secret unreadable path; rollback wording |
 
+Changed again by convergence feedback 1: `contracts/saas-ports.md` (T050: `requestedBy`), `connector-specifications/CON-23.md` (T051: error row back to FR-013), `data-model.md` §7 (T052: the hub's own limit), `mock-specifications/saas-mock.md` SM-06 (T055).
+
 Also changed: `contracts/saas-bff.openapi.yaml` (T023: `X-Request-Id` is a UUID version 4, as every backend route requires); `contracts/saas-ports.md` (T021: `SendableRecord`).
 
 **For G5, another feature's file**: `specs/006-access-model/contracts/access-bff.openapi.yaml` gained the three problem types of CR-F041-03 (T024). F-006's list is the shared one every backend problem type must be on (an existing test), and F-019 and F-051 added theirs the same way.
@@ -201,10 +235,10 @@ Also changed: `contracts/saas-bff.openapi.yaml` (T023: `X-Request-Id` is a UUID 
 
 - ASSUMPTION: in `sandbox` and `live`, a limit with no `CON23_*` value is a missing setting and disables the connector; only simulated mode has default values (fail closed; data-model §7 records no other values).
 - ASSUMPTION: the connector uses F-002's `TargetRateLimiter` directly, not `createTargetRateLimiter`, which refuses an empty approved data class list, as SYS-017 has.
-- ASSUMPTION: the breaker counts failed requests (each with its retries) of category `timeout`, `unavailable` or `throttled`; any other reply shows the product is answering and resets the count.
+- ASSUMPTION (changed by T052): the breaker counts failed requests (each with its retries) of category `timeout` or `unavailable`; any other reply from the product, `429` included, shows it is answering and resets the count.
 - ASSUMPTION: the background service takes a new optional `jobCircuits` setting (`services/background/src/main.ts`, additive), because it reported only CON-09's circuit.
 
-- ASSUMPTION (**plan defect, for G5**): DEC-F041-14 sets the webhook door's address in `mocks/simulation-settings/sim-local.json` to `https://127.0.0.1:4443/webhooks/saas`. F-043's environment guard accepts plain-HTTP loopback addresses only, and its test says an `https` one must be refused. The guard is not widened and the setting stays `null`: the probe takes the address from the plan file (`--webhook-door`), so without a plan the door is "not tested" and never a pass.
+- **Decided** (T053, "Convergence feedback 1" above): DEC-F041-14 set the webhook door's address in `mocks/simulation-settings/sim-local.json` to an `https` one, which F-043's environment guard refuses. The probe takes the address from the plan file (`--webhook-door`), so without a plan the door is "not tested" and never a pass.
 
 - ASSUMPTION: if the webhook secret becomes unreadable while the backend runs, a delivery is refused with 503 and the log reason `webhook_secret_unavailable` (fail closed; the plan covers only start-up).
 

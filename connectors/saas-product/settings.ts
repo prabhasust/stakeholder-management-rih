@@ -89,9 +89,10 @@ export function saasSettingsFromVariables(
   };
 }
 
-/** An address, and every limit a whole number that is not negative. */
+/** An address, and every limit a whole number of at least 1. Only the retry limit may be 0: no retries. */
 export function hasRequiredSettings(settings: SaasSettings): boolean {
-  return Boolean(settings.baseUrl) && LIMIT_NAMES.every((name) => Number.isInteger(settings[name]) && settings[name] >= 0);
+  return Boolean(settings.baseUrl) && LIMIT_NAMES.every((name) =>
+    Number.isInteger(settings[name]) && settings[name] >= (name === "retryLimit" ? 0 : 1));
 }
 
 interface CatalogueSystem {

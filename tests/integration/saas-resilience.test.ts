@@ -81,6 +81,33 @@ describe("T-FLT-06 an attempt that timed out after the product stored it", () =>
   }, 20_000);
 });
 
+describe("T-FLT-09 throttling is not a product that is down (T052)", () => {
+  it("leaves the circuit closed however often the product answers 429", async () => {
+    harness = await startSaasHarness({ mock: { retryAfterSeconds: 30 } });
+    setFault("throttled");
+
+    for (let call = 0; call < 6; call += 1) expect(await read()).toMatchObject({ error: { category: "throttled" } });
+
+    expect(harness.connector.circuitState()).toBe("closed");
+    expect(calls()).toHaveLength(6);
+  });
+
+  it("ends a wait for the hub's own allowance as throttled, calls nothing afterwards and leaves the circuit closed", async () => {
+    harness = await startSaasHarness({
+      settings: { requestsPerSecond: 1, attemptTimeoutMilliseconds: 1_000, totalBudgetMilliseconds: 1_500 },
+    });
+    expect((await read()).status).toBe("success");
+
+    const held = await Promise.all(Array.from({ length: 6 }, () => read()));
+    // Long enough for the next two windows, in which a wait left running would still make its call.
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+
+    for (const result of held) expect(result).toMatchObject({ status: "failure", error: { category: "throttled", retryable: true } });
+    expect(calls()).toHaveLength(1);
+    expect(harness.connector.circuitState()).toBe("closed");
+  }, 20_000);
+});
+
 describe("T-FLT-03 a product that stays down", () => {
   it("is left alone for 30 seconds after five failed calls, then tried again", async () => {
     harness = await startSaasHarness({ settings: { backOffMilliseconds: 1 } });

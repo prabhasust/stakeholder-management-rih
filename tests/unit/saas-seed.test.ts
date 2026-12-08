@@ -2,13 +2,14 @@
 // SYN-EXT-02, SYN-EXT-03, SYN-EXT-04, SYN-CHK-15, SYN-CHK-17, SYN-CHK-18, SYN-CHK-19, SYN-SAF-09, SIM-DAT-01, SIM-DAT-03, SIM-DAT-10,
 // SIM-PRN-01, SIM-PRN-07, SIM-PRN-08, NFR-SEC-D07): what the SaaS seed holds.
 // Out of scope here: SYN-SEED-06 (the assistant mock only) and SYN-EXT-05 (applies when a product is named).
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { buildLocalPack } from "../../data/synthetic/generate-pack";
 import {
   isFault, isPlant, SAAS_SEED_PATH, saasSeed, seedEvents, seedFaults, seedPlants, seedRecords, type SaasSeed,
 } from "../helpers/saas-seed-file";
+import { PACK_VERSION } from "../helpers/pack-version";
 
 interface PackItemView {
   itemId: string;
@@ -21,6 +22,17 @@ const packItems = (): Map<string, PackItemView> => {
   const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: PackItemView[] };
   return new Map(pack.items.map((item) => [item.itemId, item]));
 };
+
+describe("T-SEED-06 one pack version everywhere (FR-022, SC-012)", () => {
+  it("is the next minor after the base, in the pack settings and in every seed", () => {
+    const versionIn = (path: string) => (JSON.parse(readFileSync(path, "utf8")) as { packVersion?: string }).packVersion;
+    const seeds = readdirSync("data/synthetic/seeds").filter((file) => file.endsWith(".json"));
+
+    expect(seeds.length).toBeGreaterThanOrEqual(25);
+    expect(versionIn("data/synthetic/config/pack.json")).toBe(PACK_VERSION);
+    expect(seeds.filter((file) => versionIn(`data/synthetic/seeds/${file}`) !== PACK_VERSION)).toEqual([]);
+  });
+});
 
 describe("T-SEED-07 counts", () => {
   it("holds at least 20 records, each with a title, a date and a linked stakeholder", () => {

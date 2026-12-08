@@ -22,6 +22,8 @@ const SEED_NAME = "sys-017";
 export const DEFAULT_SAAS_MOCK_PORT = 3448;
 export const SAAS_RUN_PERSONA = "MOCK-TEST-PERSONA";
 const MAX_BODY_BYTES = 16_384;
+/** A body over the limit is still read this far, so the record shows what was sent. Past it, nothing is kept. */
+const MAX_RECORDED_BYTES = 262_144;
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
 const IDEMPOTENCY_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_PAGE_SIZE = 50;
@@ -75,12 +77,13 @@ interface Call {
   body: Buffer;
 }
 
-function parsedBody(body: Buffer): Record<string, unknown> {
+/** The body as a JSON object, or undefined when it is something else. No body is an empty object. */
+function jsonObject(body: Buffer): Record<string, unknown> | undefined {
   try {
     const value: unknown = body.length > 0 ? JSON.parse(body.toString("utf8")) : {};
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
   } catch {
-    return {};
+    return undefined;
   }
 }
 
@@ -146,7 +149,7 @@ export function createSaasProductMock(options: SaasMockOptions): SaasProductMock
 
   function offerRecord(call: Call, store: SaasStore, faultMode: string): SaasReply {
     const key = call.request.headers["idempotency-key"];
-    const offer = parsedBody(call.body);
+    const offer = jsonObject(call.body) ?? {};
     if (typeof key !== "string" || !IDEMPOTENCY_KEY.test(key) || contract.validate("RecordOffer", offer).length > 0) {
       return productError(400, "invalid_request");
     }
@@ -170,14 +173,17 @@ export function createSaasProductMock(options: SaasMockOptions): SaasProductMock
     const { request } = call;
     const requestId = String(request.headers["x-request-id"] ?? "");
     const idempotencyKey = request.headers["idempotency-key"];
-    const fields = parsedBody(call.body);
+    const parsed = call.body.length > MAX_BODY_BYTES ? undefined : jsonObject(call.body);
+    const fields = parsed ?? {};
     store.received.push({
       method: request.method ?? "",
       path: call.url.pathname,
       requestId,
       ...(typeof idempotencyKey === "string" ? { idempotencyKey } : {}),
       headerNames: Object.keys(request.headers),
+      query: [...call.url.searchParams],
       fields,
+      ...(parsed === undefined ? { unreadBody: call.body.toString("utf8") } : {}),
       status,
     });
     manager.recordRequest(servingRunId, {
@@ -189,13 +195,14 @@ export function createSaasProductMock(options: SaasMockOptions): SaasProductMock
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "https://127.0.0.1");
     let body: Buffer = Buffer.alloc(0);
-    let tooLarge = false;
+    let tooLargeToRecord = false;
     try {
-      body = await readRawBody(request, MAX_BODY_BYTES);
+      body = await readRawBody(request, MAX_RECORDED_BYTES);
     } catch (error) {
       if (!(error instanceof BodyTooLargeError)) throw error;
-      tooLarge = true;
+      tooLargeToRecord = true;
     }
+    const tooLarge = tooLargeToRecord || body.length > MAX_BODY_BYTES;
     const call = { request, url, body };
     const run = manager.getRun(servingRunId);
     const store = storeOf(servingRunId);

@@ -1,5 +1,5 @@
 // F-041 T018: T-OPS-01, T-MAP-01 and T-FLT-07 (FR-001, FR-003; SIM-CON-01, SIM-CON-04, SIM-CON-07).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSaasProductConnector } from "../../connectors/saas-product";
 import { simulatedSaasSettings } from "../../connectors/saas-product/settings";
 import { createRequestContext } from "../../connectors/shared/request-context";
@@ -11,6 +11,7 @@ const context = () => ({ requestContext: createRequestContext(), actingAs: "serv
 const open: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(open.splice(0).map((close) => close()));
 });
 
@@ -63,6 +64,37 @@ describe("T-MAP-01 product names stay inside the connector", () => {
   });
 });
 
+describe("T-READ-05 one record given twice (T056, data-model §1)", () => {
+  const copy = (subject: string, modifiedAt: string) =>
+    ({ id: "SAAS-REC-1", subject, occursOn: "2026-12-01", contactRef: "GOV-001", modifiedAt });
+  const older = copy("Older", "2026-12-02T09:00:00Z");
+  // The same moment written with an offset sorts differently as text, so the times are compared as times.
+  const newer = copy("Newer", "2026-12-02T08:00:00-02:00");
+
+  it.each([["newest first", [newer, older]], ["newest last", [older, newer]]])("keeps the latest copy, %s", async (_order, records) => {
+    const { connector } = await productAnswering(200, { records, nextCursor: null });
+
+    const result = await connector.readChangedRecords(context(), { changedSince: "2026-12-01T00:00:00Z" });
+
+    expect(result.status === "success" && result.value.map((record) => record.title)).toEqual(["Newer"]);
+  });
+});
+
+describe("T-FLT-10 the waits between attempts (T057, data-model §7)", () => {
+  it.each([
+    ["the most the spread adds", 1, [480, 960]],
+    ["the most the spread takes off", 0, [320, 640]],
+  ])("are 400 and 800 ms, moved by a fifth: %s", async (_case, random, waits) => {
+    const { connector } = await productAnswering(503, { code: "unavailable" });
+    vi.spyOn(Math, "random").mockReturnValue(random);
+    const timers = vi.spyOn(globalThis, "setTimeout");
+
+    await connector.readChangedRecords(context(), { changedSince: "2026-12-01T00:00:00Z" });
+
+    expect(timers.mock.calls.map(([, milliseconds]) => milliseconds)).toEqual(expect.arrayContaining(waits));
+  }, 20_000);
+});
+
 describe("T-FLT-07 a refusal is not retried", () => {
   it.each([
     [400, "bad_data"], [401, "unauthorised"], [403, "forbidden"], [404, "not_found"], [409, "conflict"], [413, "bad_data"],
@@ -74,4 +106,27 @@ describe("T-FLT-07 a refusal is not retried", () => {
     expect(result).toMatchObject({ status: "failure", error: { category, retryable: false } });
     expect(calls).toHaveLength(1);
   });
+});
+
+describe("T-FLT-08 only a 502, 503 or 504 is tried again (FR-013)", () => {
+  const readFrom = (connector: Awaited<ReturnType<typeof productAnswering>>["connector"]) =>
+    connector.readChangedRecords(context(), { changedSince: "2026-12-01T00:00:00Z" });
+
+  it.each([500, 501, 505])("calls once for %i and reports a final unavailable", async (status) => {
+    const { connector, calls } = await productAnswering(status, { code: "unavailable" });
+
+    const result = await readFrom(connector);
+
+    expect(result).toMatchObject({ status: "failure", error: { category: "unavailable", retryable: false }, retryCount: 0 });
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([502, 503, 504])("makes three attempts for %i", async (status) => {
+    const { connector, calls } = await productAnswering(status, { code: "unavailable" });
+
+    const result = await readFrom(connector);
+
+    expect(result).toMatchObject({ status: "failure", error: { category: "unavailable", retryable: true }, retryCount: 2 });
+    expect(calls).toHaveLength(3);
+  }, 20_000);
 });

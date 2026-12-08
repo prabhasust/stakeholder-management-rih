@@ -23,6 +23,27 @@ export interface SaasWebhookSettings {
 
 export const WEBHOOK_SECRET_NAME = "saas-webhook-secret";
 const MAX_WINDOW_SECONDS = 300;
+const DEFAULT_REQUESTS_PER_MINUTE = 60;
+
+/** The entry point's two settings as the variables give them (data-model §7). A variable not set keeps the default. */
+export function webhookSettingsFromVariables(
+  variables: Record<string, string | undefined>,
+): Pick<SaasWebhookSettings, "windowSeconds" | "requestsPerMinute"> {
+  const numberOf = (text: string | undefined) => (text ? Number(text) : undefined);
+  return {
+    windowSeconds: numberOf(variables.SAAS_WEBHOOK_WINDOW_SECONDS),
+    requestsPerMinute: numberOf(variables.SAAS_WEBHOOK_RATE_LIMIT),
+  };
+}
+
+/** How many deliveries one address may send in a minute. */
+export function webhookRequestsPerMinute(setting: number | undefined): number {
+  if (setting === undefined) return DEFAULT_REQUESTS_PER_MINUTE;
+  if (!Number.isInteger(setting) || setting < 1) {
+    throw new Error("The webhook rate limit must be a whole number of deliveries a minute, at least 1.");
+  }
+  return setting;
+}
 
 /** How old, or how far ahead, a delivery's sending time may be. A setting may only narrow the window (FR-006). */
 export function webhookWindowSeconds(setting: number | undefined): number {

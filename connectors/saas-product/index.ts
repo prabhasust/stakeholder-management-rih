@@ -2,6 +2,7 @@
 import { selectConnectorMode } from "../shared/mode";
 import type { ConnectorDiagnostic } from "../shared/request-context";
 import type { SecretStore } from "../shared/secret-store";
+import type { RequestingUser } from "../../packages/saas-domain/ports";
 import { createDisabledSaasConnector } from "./disabled-connector";
 import { createOutboundGate, type FieldDropped } from "./outbound-filter";
 import type { SaasProductConnector } from "./port";
@@ -26,7 +27,7 @@ export interface SaasConnectorOptions {
   /** Test only: stands in for the recorded processing location. Read on every check. */
   testOnlyProcessingLocation?: () => string | undefined;
   /** The access setting `access.ringFencedScopes`. Without it every source counts as ring-fenced. */
-  ringFencedScopes?: () => Promise<readonly string[] | undefined>;
+  ringFencedScopes?: (readAs?: RequestingUser) => Promise<readonly string[] | undefined>;
   /** Payload-free lines: one for each call, one for each field the filter dropped, one when disabled. */
   diagnostics?: (line: FieldDropped | ConnectorDiagnostic | SaasConnectorDisabled) => void;
   /** One span and three metrics for each call. */

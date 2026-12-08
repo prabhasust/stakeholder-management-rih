@@ -8,14 +8,13 @@ import { acceptDelivery } from "../../../../packages/saas-domain/webhook-deliver
 import { sendProblem, type ProblemKind } from "../api/problem";
 import { ClientRateLimit } from "../api/rate-limit";
 import type { LogReason } from "../logging/auth-log";
-import { WEBHOOK_SECRET_NAME, webhookWindowSeconds, type SaasWebhookSettings } from "./settings";
+import { WEBHOOK_SECRET_NAME, webhookRequestsPerMinute, webhookWindowSeconds, type SaasWebhookSettings } from "./settings";
 import { createWebhookRefusals, type WebhookReporting } from "./webhook-refusals";
 import { checkSignature } from "./webhook-signature";
 
 export const SAAS_WEBHOOK_PATH = "/webhooks/saas";
 
 const MAX_BODY_BYTES = 4_096;
-const DEFAULT_REQUESTS_PER_MINUTE = 60;
 const CALLER_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
 const EVENT_ID = /^[A-Za-z0-9:-]{1,64}$/;
 const RECORD_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -30,7 +29,7 @@ const FIELD_COUNT = 4;
 export function createWebhookEntryPoint(settings: SaasWebhookSettings, reporting: WebhookReporting) {
   if (!readableSecret(settings)) throw new Error(`The backend needs a non-empty secret "${WEBHOOK_SECRET_NAME}".`);
   const windowSeconds = webhookWindowSeconds(settings.windowSeconds);
-  const rateLimit = new ClientRateLimit({ requests: settings.requestsPerMinute ?? DEFAULT_REQUESTS_PER_MINUTE, unit: "minute" });
+  const rateLimit = new ClientRateLimit({ requests: webhookRequestsPerMinute(settings.requestsPerMinute), unit: "minute" });
   const refusals = createWebhookRefusals(reporting);
 
   async function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string): Promise<void> {

@@ -53,7 +53,8 @@ import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
-import { createSimulatedSaasServices, type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
+import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
+import { createSimulatedSaasServices,type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
 import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
 import { startLocalInternalPeopleSync } from "../simulated-internal-people-sync";
 import { createPickupDirectory } from "../simulated-pickup-directory";
@@ -128,6 +129,8 @@ export interface SystemContext {
   saasMock?: { mock: SaasProductMock; runId: string; url: string; certificatePem: string };
   /** F-041: the connector and stores the backend and the background service share. */
   saas?: SimulatedSaasServices;
+  /** The environment variables the start was given; F-041 reads its settings from them. */
+  env: Record<string, string | undefined>;
   /** F-041 T030 of the tests: what a harness adds to the SaaS services; never set by the command. */
   saasHarness?: SaasHarnessOptions;
   /** Every access decision the backend sent a security event for, for tests to read. */
@@ -478,16 +481,20 @@ const backend: SystemPart = {
       sendEvents: (facts: AccessEventFacts) => { accessEventFacts.push(facts); return access.sendEvents(facts); },
     };
     // F-041: one connector and one set of stores for the backend and, below, the background service.
-    const saas = createSimulatedSaasServices(
-      context.profile.mode, needed(context.saasMock, "The SaaS mock"), needed(context.secrets, "The identity mock"), context.saasHarness,
-    );
+    const saas = createSimulatedSaasServices(context.profile.mode, {
+      mock: needed(context.saasMock, "The SaaS mock"),
+      secrets: needed(context.secrets, "The identity mock"),
+      hubSettings: access && { gateway: access.gateway, tokens: needed(context.recordsMock, "The records mock").run.tokens },
+      variables: context.env,
+      harness: context.saasHarness,
+    });
     Object.assign(context, { saas, accessEventFacts });
     const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       access: notedAccess,
       saas: saas && {
         gate: saas.connector.gate, product: saas.connector, sources: saas.sources, requests: saas.requests,
-        webhook: { inbox: saas.inbox, secrets: needed(context.secrets, "The identity mock") },
+        webhook: { inbox: saas.inbox, secrets: needed(context.secrets, "The identity mock"), ...webhookSettingsFromVariables(context.env) },
       },
       // F-019 (T022): CON-11 to the assistant mock and the documents gateway, as the signed-in user.
       assistant: createSimulatedAssistantServices(

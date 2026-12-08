@@ -10,6 +10,7 @@ The connector specification is `specs/041-saas-product-connector/connector-speci
 | `outbound-filter.ts` | What may leave the hub. Read this one first |
 | `mapping.ts` | The product's field names |
 | `saas-client.ts` | One HTTPS request |
+| `resilience.ts` | The hub's rate limit, retries and the circuit breaker |
 | `vendor-errors.ts` | What a reply status means |
 | `settings.ts` | Settings and the catalogue's approved list |
 

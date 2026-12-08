@@ -4,7 +4,7 @@ import { loadOpenApiContract, type OpenApiContract } from "../shared/openapi-con
 import { createPayloadFreeDiagnostic, type ConnectorDiagnostic } from "../shared/request-context";
 import { createFailureResult, createSuccessResult, type ConnectorResult } from "../shared/result";
 import type { SecretStore } from "../shared/secret-store";
-import type { OutboundGate, SaasCallContext, SaasSendReceipt, SendableRecord } from "../../packages/saas-domain/ports";
+import type { OutboundGate, RequestingUser, SaasCallContext,SaasSendReceipt, SendableRecord } from "../../packages/saas-domain/ports";
 import type { SaasRecord } from "../../packages/saas-domain/types";
 import { toRecordOffer, toSaasRecord, type ProductRecord } from "./mapping";
 import { AFFECTED_FUNCTIONS, SAAS_OPERATIONS, type SaasHealth, type SaasProductPort } from "./port";
@@ -72,7 +72,10 @@ export function createSaasOperations(parts: SaasConnectorParts): SaasProductPort
       const value = await work(run);
       result = createSuccessResult({ operation, value, durationMilliseconds: Date.now() - startedAt, retryCount: run.retries() });
     } catch (error) {
-      result = createFailureResult({ operation, ...asSaasFailure(error), durationMilliseconds: Date.now() - startedAt, retryCount: run.retries() });
+      const failure = asSaasFailure(error);
+      const failed = createFailureResult({ operation, ...failure, durationMilliseconds: Date.now() - startedAt, retryCount: run.retries() });
+      // F-002 marks every `unavailable` as worth another try; a final one must not be.
+      result = failure.isFinal ? { ...failed, error: { ...failed.error, retryable: false } } : failed;
     }
     const outcome = result.status === "success" ? "success" : result.error.category;
     report(operation, context, outcome, result.durationMilliseconds, result.retryCount);
@@ -96,10 +99,10 @@ export function createSaasOperations(parts: SaasConnectorParts): SaasProductPort
     return { state, mode: settings.mode, affectedFunctions: state === "available" ? [] : [...AFFECTED_FUNCTIONS] };
   }
 
-  async function filteredOffer(record: SendableRecord): Promise<Record<string, unknown>> {
+  async function filteredOffer(record: SendableRecord, requestedBy: RequestingUser | undefined): Promise<Record<string, unknown>> {
     const target = gate.checkTarget();
     if (target !== "ok") throw saasFailure("bad_data", { ruleId: target });
-    const filtered = await gate.filter(record);
+    const filtered = await gate.filter(record, requestedBy);
     if (filtered.status === "refused") throw saasFailure("bad_data", { ruleId: filtered.refusalDetail });
     const offer = toRecordOffer(filtered.keptFields);
     const [problem] = problemsWith("RecordOffer", offer);
@@ -109,15 +112,19 @@ export function createSaasOperations(parts: SaasConnectorParts): SaasProductPort
   }
 
   async function readAllPages(run: SaasOperationRun, context: SaasCallContext, changedSince: string): Promise<SaasRecord[]> {
-    // By product id, so a record the product repeats is returned once.
+    // By product id, so a record the product repeats is returned once, in its latest form whatever the order.
     const records = new Map<string, SaasRecord>();
+    const keepLatest = (record: SaasRecord) => {
+      const held = records.get(record.productId);
+      if (!held || Date.parse(record.changedAt) >= Date.parse(held.changedAt)) records.set(record.productId, record);
+    };
     let cursor: string | null = null;
     for (let page = 0; page < MAXIMUM_PAGES; page += 1) {
       const query: Record<string, string> = { changedSince, pageSize: String(settings.pageSize), ...(cursor ? { cursor } : {}) };
       const { body } = await exchange<RecordPage>(
         run, { method: "GET",query, requestIdentifier: context.requestContext.requestIdentifier }, "RecordPage", [200],
       );
-      for (const record of body.records) records.set(record.id, toSaasRecord(record));
+      for (const record of body.records) keepLatest(toSaasRecord(record));
       cursor = body.nextCursor;
       if (cursor === null) return [...records.values()];
     }
@@ -126,7 +133,7 @@ export function createSaasOperations(parts: SaasConnectorParts): SaasProductPort
 
   return {
     sendRecord: (context, input) => resultOf<SaasSendReceipt>("sendRecord", context, async (run) => {
-      const offer = await filteredOffer(input.record);
+      const offer = await filteredOffer(input.record, input.requestedBy);
       // Every attempt carries the same key, so a retry after a lost reply makes no second record.
       const { reply, body } = await exchange<{ id: string }>(run, {
         method: "POST", body: offer, idempotencyKey: input.sendRequestId,

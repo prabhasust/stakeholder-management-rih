@@ -36,7 +36,12 @@ export interface SourceRecordReader {
   read(caller: { userId: string }, itemRef: string): Promise<OutboundRecord | "not_found">;
 }
 
-export type TargetCheck = "ok" | "location_not_approved" | "no_class_approved";
+/** The named user who asked for a send. The current access settings are read as that user. */
+export interface RequestingUser {
+  userId: string;
+}
+
+export type TargetCheck ="ok" | "location_not_approved" | "no_class_approved";
 
 export type FilterOutcome =
   | { status: "filtered"; keptFields: FilteredFields; effectiveClasses: Record<string, DataClass> }
@@ -47,7 +52,7 @@ export type SendableRecord = Omit<OutboundRecord, "title" | "date"> & Partial<Pi
 
 export interface OutboundGate {
   checkTarget(): TargetCheck;
-  filter(record: SendableRecord): Promise<FilterOutcome>;
+  filter(record: SendableRecord, requestedBy?: RequestingUser): Promise<FilterOutcome>;
 }
 
 /** SYS-017 acts as the hub's service: there is no user token to pass (FR-002). */
@@ -76,6 +81,6 @@ export interface SaasHealthCheck {
 }
 
 export interface SaasSender {
-  sendRecord(context: SaasCallContext, input: { sendRequestId: string; record: SendableRecord }): Promise<ConnectorResult<SaasSendReceipt>>;
+  sendRecord(context: SaasCallContext, input: { sendRequestId: string; requestedBy?: RequestingUser; record: SendableRecord }): Promise<ConnectorResult<SaasSendReceipt>>;
   readChangedRecords(context: SaasCallContext, input: { changedSince: string }): Promise<ConnectorResult<SaasRecord[]>>;
 }
