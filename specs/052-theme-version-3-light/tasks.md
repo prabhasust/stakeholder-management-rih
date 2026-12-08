@@ -236,14 +236,14 @@ Fix every defect that review lists first, each as part of T019 to T022; note any
 
 ### 2D. Closing
 
-- [ ] T031 [FR-002, FR-023, NFR-002, NFR-INT-09, NFR-INT-10] Run the full checks, the security checks and the size and font checks — `specs/052-theme-version-3-light/implementation-notes.md` — test: TS-14, TS-16
+- [X] T031 [FR-002, FR-023, NFR-002, NFR-INT-09, NFR-INT-10] Run the full checks, the security checks and the size and font checks — `specs/052-theme-version-3-light/implementation-notes.md` — test: TS-14, TS-16
   - `npm run build`; `npm test -- --maxWorkers=3`; `npm run lint`; `npm run type-check`; `npm test -- tests/security/foundation-scan.test.ts`; `npm test -- tests/performance/bundle-size.test.ts`; `npm run tokens:contrast` (default and second brand); `npm run test:e2e`; `npm run test:e2e:second-brand`.
   - The no-font-file check passes (T-52-09). `data/` is unchanged. No `test:perf:*` run.
   - Record each result as Observed or not run. `gitleaks` is run by a person: list it as not run.
 - [X] T032 [FR-014, FR-027] Update the architecture view as built, write the run book and the release note — `docs/architecture/architecture.md`, `docs/runbook-f052.md`, `docs/release-notes/f052.md` — test: none (documents)
   - Architecture §16: from proposal to as built, with both text sequences and their failure paths.
   - Run book: how to check the theme, the profile refusal of `font.size.body` (a client profile that sets it must drop it), monitoring (nothing new), and rollback (revert the merge; contracts return to 2.1.0 and 1.1.0; no data migration).
-- [ ] T033 [FR-017, FR-023, NFR-PERF-02, NFR-PERF-11] Write the implementation notes and the G5 evidence list — `specs/052-theme-version-3-light/implementation-notes.md` — test: TS-14
+- [X] T033 [FR-017, FR-023, NFR-PERF-02, NFR-PERF-11] Write the implementation notes and the G5 evidence list — `specs/052-theme-version-3-light/implementation-notes.md` — test: TS-14
   - "How to read this change" (the same text goes in the pull request).
   - The changed look assertions (FR-017); stale plan documents, if any; the NFR verification result for each row of `nfr-verification-plan.md`; each threat T-52-01 to T-52-11 and L-52-01 to L-52-03 with the test that passed.
   - G5 evidence list: contrast reports, `compare.md`, phase-1 review, `side-by-side.md`; the statement that no dedicated speed run or load test was made and no existing test was skipped, citing WVR-PERF-01 and the owner's decision of 8 Dec 2026; open items OI-F052-01 and OI-F052-03; the owner opens the working app at G5 (SC-005).

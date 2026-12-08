@@ -161,7 +161,8 @@ T027 read the test diff against `0f299759`: no assertion about behaviour, data, 
 | T032 | `docs/architecture/architecture.md`, `docs/runbook-f052.md`, `docs/release-notes/f052.md` |
 | Merge fallout | `home.css`, `risks.css`, `layout.css`, `component-tokens.css`, `component-tokens.ts`, `token-pairs.ts`, their two tests, `theme-v3-text-roles.spec.ts` |
 | T030, last round | `design-screens.ts`, `theme-v3-screenshots.spec.ts`, `evidence/after/` |
-| T033, last round | `docs/architecture/architecture.md`, these notes, `review/impact.md`, the G5 pack |
+| T031, last round | `scripts/run-e2e-with-profile.ts`, `test-results/contrast-report*.json` |
+| T033, last round | `docs/architecture/architecture.md`, `docs/runbook-f052.md`, these notes, `review/impact.md`, the G5 pack |
 
 ## Phase 2 results (8 Dec 2026, observed)
 
@@ -184,6 +185,32 @@ T027 read the test diff against `0f299759`: no assertion about behaviour, data, 
 - The zoom check opened screens 450 px tall, so reaching the card-view button scrolled the "Simulated data" tag away.
   It now opens them 900 px tall and then shortens the window.
 
+The table above is the phase 2 round, before the base merge. The table below replaces it as the evidence for G5.
+
+## T031: full checks on the merged code (8 and 9 Dec 2026, observed)
+
+| Check | Result |
+|---|---|
+| `npm run build`, `type-check`, `lint` (token-use 0 findings) | pass |
+| `npm test -- --maxWorkers=3` (whole suite) | 986 files passed; 9077 tests passed, 0 failed, 19 skipped, 4 todo |
+| `foundation-scan`, `mock-boundary`, `design-system-scans` (no font file), `bundle-size`, run again by name | 4 files, 28 passed |
+| `npm run test:e2e` (whole suite, once, 1.4 h with another feature's tests running) | 1799 passed, **94 failed**, 1273 skipped |
+| The 16 files holding the 94 failures, run again on their own | 139 passed, 0 failed |
+| `npm run test:e2e:second-brand` | first run stopped at its one-hour limit with every sign-in failing; after the fix below, 288 passed |
+| `npm run tokens:contrast`, package and second brand | exit 0 |
+| `npm run evidence:names` | 83 screens, 0 problems |
+| `check_traceability.py --stage implement`; `check_gate.py` G4 and `--baseline` | pass |
+| `gitleaks` over `chore/sdd-factory-setup..HEAD` | no leaks, run by the coordinator at 23:27 on 8 Dec (not observed by the builder). **Commits after that are not scanned** |
+| `test:perf:*` | not run, by decision (WVR-PERF-01) |
+| `data/` | unchanged in this round |
+
+- The 94 browser failures: all in files from `risk-form` onwards, many with a 401 or "We could not confirm your
+  sign-in". Inferred, not proven: the shared started system stopped accepting sign-ins late in a very long run under
+  load. The same files pass together on their own.
+- Second brand, merge fallout: the base now starts browser tests on free ports, but a run with a named profile keeps
+  that profile's identity address (port 3101). `scripts/run-e2e-with-profile.ts` now asks for the settings ports, so
+  these runs need ports 5173 and 3101 free. The `test:e2e:mode-*` scripts use the same file and were not run.
+
 ## NFR verification (`nfr-verification-plan.md`)
 
 | NFR | Result |
@@ -198,7 +225,7 @@ T027 read the test diff against `0f299759`: no assertion about behaviour, data, 
 | FE-33 | Pass: `bundle-size.test.ts` |
 | NFR-SEC-D07, NFR-INT-09, NFR-INT-10 | Pass: cast check, `data/` unchanged, simulated mode only |
 
-None of these covers the F-023 and F-041 changes on the base.
+These results hold on the merged code, the F-023 risk screens included. F-041 has no screen.
 
 ## Threats and the test that passed
 

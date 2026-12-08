@@ -10,7 +10,7 @@ access rule or word of any screen.
 | Colours are readable | `npm run tokens:contrast` | exit 0, no failing pair |
 | A client's colours are readable | `npm run tokens:contrast -- --profile <profile.json>` | exit 0 |
 | Every screen wears the theme | `npm run test:e2e -- design-theme-checks.spec.ts` | all pass; a failure names the screen and the check (V3-A to V3-G) |
-| A second brand still works | `npm run test:e2e:second-brand` | all pass |
+| A second brand still works | `npm run test:e2e:second-brand` (ports 5173 and 3101 must be free) | all pass |
 | No value written outside the theme | `npm run lint` | `token-use: 0 findings` |
 
 ## A client profile that sets the text size

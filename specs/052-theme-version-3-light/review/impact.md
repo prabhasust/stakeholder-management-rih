@@ -71,5 +71,6 @@ T029, T030, T031 and T033 are ticked. This closes the first two rows above. No a
 | `data-model.md` §2 and §4, `spec.md` FR-018 | `component.band.ink` and `component.band.ink.risk` and their three pairs are removed. The semantic colours stay in the token and profile contracts (CR-F052-01) and are listed as not drawn. Removing them from the contracts would be a new change request; recommendation: leave them |
 | `data-model.md` §3 | `--line-box-risk-count` is 29.4px (F-023's count), not 58.8px |
 | `tasks.md` T016, T017 (ticked, unchanged) | They describe the three-band grid that no longer exists |
+| `scripts/run-e2e-with-profile.ts` (shared test harness, not in a task's file list) | Profile runs now use the settings ports. Without this, no one can sign in during `test:e2e:second-brand` since the base merge |
 | `evidence/after/` | Six `shell-not-ready-risks-*` pictures are out of date and could not be deleted in this run |
 | One task per commit | Asked for by the feedback, not kept: `git commit` was refused, and a snapshot job commits during the run |
