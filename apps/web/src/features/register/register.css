@@ -57,6 +57,8 @@
 /* About 60 to 40 when the panel is open beside the list; below 1280px the panel is a dialog over the list instead. */
 .register-results-split { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 .register-results-list { min-width: 0; }
+/* While the list is on its way its loading bars sit on a card, as the list will (F-052 FR-013). No size changes. */
+.register-toolbar ~ .skeleton { background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 /* Beside the panel there is room for who, where and status only; the panel shows the title, last contact and owner.
    Columns are named, not counted, because a list of organisations has no title column. */
 .register-results-split .register-table :is([data-column="title"], [data-column="last-contact"], [data-column="primary-owner"]) { display: none; }
@@ -74,6 +76,10 @@
 /* The chosen row: the pale brand tint with a brand bar on its left edge, and aria-selected says the same. */
 .register-table tbody tr[data-selected], .people-grid-card[data-selected] { background: var(--component-toggle-selected-background); }
 .register-table tbody tr[data-selected] > th, .people-grid-card[data-selected] { box-shadow: inset var(--size-accent-line) 0 0 var(--component-toggle-selected-text); }
+/* Forced colours drop fills and shadows, so there the same bar is drawn as a border (F-052 FR-019). */
+@media (forced-colors: active) {
+  .register-table tbody tr[data-selected] > th, .people-grid-card[data-selected] { border-left: var(--size-accent-line) solid CanvasText; }
+}
 
 .panel-body { display: flex; flex-direction: column; gap: var(--space-2); }
 .panel-header { display: flex; gap: var(--space-sm); align-items: center; }

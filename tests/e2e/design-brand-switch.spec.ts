@@ -23,6 +23,29 @@ function asRgb(hex: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+// F-052 T026 (TS-12; FR-015): what the second brand changes, and what it leaves alone. The values left out above are
+// asserted here positively.
+test("the button, focus ring and sidebar take the second brand, and headings keep their slate", async ({ page }) => {
+  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder-list")!, "light");
+  const profile = (name: string) => asRgb(overrides[name]);
+  const primary = page.locator(".button-primary").first();
+  await expect(primary).toHaveCSS("background-color", profile("color.brand.primary"));
+  await expect(page.locator(".register-table tbody a").first()).toHaveCSS("color", asRgb(DESIGN_TOKENS.sets.light["color.text.heading"].value));
+  await primary.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(primary).toHaveCSS("outline-color", profile("color.focus.ring"));
+  await expect(page.getByTestId("page-title")).toHaveCSS("color", asRgb(DESIGN_TOKENS.sets.light["color.text.heading"].value));
+  await expect(page.locator(".shell-sidebar [data-testid='nav-item-organisations']")).toHaveCSS("color", profile("color.sidebar.text"));
+  await expect(page.locator(".shell-sidebar [aria-current='page']")).toHaveCSS("color", profile("color.sidebar.current.text"));
+});
+
+test("a link takes the second brand's link colour and a tile icon its icon colour", async ({ page }) => {
+  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "shell-home")!, "light");
+  await expect(page.locator(".shell-footer a").first()).toHaveCSS("color", asRgb(overrides["color.link"]));
+  await expect(page.locator(".icon-tile").first()).toHaveCSS("color", asRgb(overrides["color.tile.icon"]));
+});
+
 for (const screen of DESIGN_SCREENS) {
   test(`${screen.id} shows the profile's colours and none of the package's placeholders`, async ({ page }) => {
     await showScreen(page, screen, "light");
@@ -32,8 +55,15 @@ for (const screen of DESIGN_SCREENS) {
       expect(value.toLowerCase(), name).toBe(overrides[name].toLowerCase());
     }
 
-    // Each package placeholder that the profile replaced, and the elements still drawn in it.
-    const replaced = overriddenColours.map((name) => asRgb(DESIGN_TOKENS.sets.light[name as TokenName].value));
+    // Each package placeholder that the profile replaced, and the elements still drawn in it. A value that a role the
+    // profile leaves alone also holds is left out: seeing it drawn proves nothing (F-052: several roles share a slate).
+    const keptValues = Object.entries(DESIGN_TOKENS.sets.light)
+      .filter(([name]) => name.startsWith("color.") && !overriddenColours.includes(name))
+      .map(([, token]) => token.value.toLowerCase());
+    const replaced = overriddenColours
+      .map((name) => DESIGN_TOKENS.sets.light[name as TokenName].value.toLowerCase())
+      .filter((value) => !keptValues.includes(value))
+      .map(asRgb);
     const stillDrawn = await page.evaluate((placeholders) => {
       const found: string[] = [];
       for (const element of document.querySelectorAll("body *")) {

@@ -12,8 +12,12 @@
   --component-band-ink-risk: var(--color-band-ink-risk);
 }
 
-/* Every focusable element shows the one ring (UI-C2): colour, width and offset all from tokens. */
-:focus-visible {
+/* Every focusable element shows the one ring (UI-C2): colour, width and offset all from tokens.
+   A date field is named too: when the keyboard moves to the calendar button inside it, the browser no longer counts the
+   field as :focus-visible, and the ring would be lost (F-052 FR-019). */
+:focus-visible,
+input[type="date"]:focus-within,
+input[type="datetime-local"]:focus-within {
   outline: var(--component-focus-width) solid var(--component-focus-ring);
   outline-offset: var(--component-focus-offset);
 }

@@ -2,7 +2,7 @@
 // it runs when THEME_V3_SHOTS is "phase1" (`npm run test:e2e:shots-theme-v3-phase1`) or "after" and is skipped
 // otherwise. phase1: the shell, Home, the stakeholder list with its panel (table, and card selected) and the person
 // page, in the light set. after: every screen of the list in all three sets. Synthetic data only.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
 import { DESIGN_SCREENS, showInBrowser, showScreen, waitUntilLoaded, type DesignScreen, type ValueSet } from "./design-screens";
 
@@ -25,13 +25,39 @@ async function takePicture(page: Page, screen: DesignScreen, set: ValueSet, widt
   // Cards and panels fill in after their title shows.
   await page.waitForTimeout(600);
   await page.mouse.move(0, 0);
-  await page.screenshot({ path: `${folder}/${screen.id}-${set}-${width}.png` });
+  const picture = `${folder}/${screen.id}-${set}-${width}`;
+  await page.screenshot({ path: `${picture}.png` });
+  // Beside each picture, who it shows, so `npm run evidence:names` can check every one is from the invented cast.
+  writeFileSync(`${picture}.names.json`, `${JSON.stringify(await namesShown(page))}\n`);
+}
+
+/** The text of every element that shows a person or an organisation: rows, cards, panels, records, owners, the user. */
+async function namesShown(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const onRecord = /^\/stakeholders\/(people|organisations)\/(?!new)/.test(window.location.pathname);
+    const selectors = [
+      ".sidebar-user-name", ".register-name a", ".people-grid-name a", ".panel-name", ".preview-name", ".conversation-name",
+      ".timeline-participants tbody th", "[data-testid='primary-owner']", "[data-testid='secondary-owners'] li",
+      "td[data-column='primary-owner']", ...(onRecord ? [".record-header-name", ".title-row-name"] : []),
+    ];
+    // Words these places hold when there is no name to show.
+    const noName = /^(|—|-|Hidden|None|No primary owner.*|Not set)$/;
+    const names = [...document.querySelectorAll(selectors.join(", "))]
+      // The style guide shows its own sample people; the element's own first text leaves out the buttons beside a name.
+      .filter((element) => element.closest(".style-guide-preview") === null)
+      .map((element) => (element.matches("[data-testid='primary-owner']")
+        ? (element.textContent ?? "").replace("Primary owner:", "")
+        : element.matches("li") ? element.firstChild?.textContent ?? "" : element.textContent ?? "").trim())
+      .filter((name) => !noName.test(name));
+    return [...new Set(names)];
+  });
 }
 
 for (const viewport of VIEWPORTS) {
   for (const set of sets) {
     for (const screen of screens) {
       test(`${screen.id}, ${set}, ${viewport.width}`, async ({ page }) => {
+        test.skip(screen.id === "shell-more-panel" && viewport.width >= 768, "The More panel exists on a phone only.");
         mkdirSync(folder, { recursive: true });
         await page.setViewportSize(viewport);
         await takePicture(page, screen, set, viewport.width);
