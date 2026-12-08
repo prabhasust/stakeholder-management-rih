@@ -639,11 +639,11 @@
     font-weight: var(--font-weight-regular);
   }
 
-  /* On Home: the tint, the heading colour, medium weight and the bar. The tint is widened with a shadow, not padding,
-     so the item keeps its size (FR-011). */
+  /* On Home: the tint, the current item's text colour (the heading slate, black on the contrast set's yellow), medium
+     weight and the bar. The tint is widened with a shadow, not padding, so the item keeps its size (FR-011). */
   .bottom-bar a[aria-current="page"] {
     position: relative;
-    color: var(--component-title-text);
+    color: var(--component-sidebar-current-text);
     background: var(--component-nav-current-background);
     box-shadow: calc(var(--space-sm) * -1) 0 0 var(--component-nav-current-background), var(--space-sm) 0 0 var(--component-nav-current-background);
     border-radius: var(--radius-small);
