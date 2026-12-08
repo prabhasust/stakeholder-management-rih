@@ -11,7 +11,7 @@ const FEATURE = "specs/052-theme-version-3-light";
 /** Light, dark and contrast at two widths; the More panel exists on a phone only. */
 const picturesRequired = (screen: string) => (screen === "shell-more-panel" ? 3 : 6);
 
-/** Every person and organisation name any seed holds. */
+/** Every person and organisation name any seed holds. The seeded hub users are derived from these seeds. */
 export function readCast(folder: string = SEEDS): ReadonlySet<string> {
   const cast = new Set<string>();
   const walk = (value: unknown): void => {

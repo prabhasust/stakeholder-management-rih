@@ -40,14 +40,22 @@ async function namesShown(page: Page): Promise<string[]> {
       ".timeline-participants tbody th", "[data-testid='primary-owner']", "[data-testid='secondary-owners'] li",
       "td[data-column='primary-owner']", ...(onRecord ? [".record-header-name", ".title-row-name"] : []),
     ];
-    // Words these places hold when there is no name to show.
-    const noName = /^(|—|-|Hidden|None|No primary owner.*|Not set)$/;
+    // Words these places hold when there is no name to show ("Hub user" is the app's own word for an unnamed owner).
+    const noName = /^(|—|-|Hidden|None|Hub user|No primary owner.*|Not set)$/;
+    // A name can be followed by a hidden copy of itself or by a button, so one piece of text is read, never all of it.
+    const textsOf = (element: Element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const texts: string[] = [];
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = (node.textContent ?? "").replace("Primary owner:", "").trim();
+        if (text !== "") texts.push(text);
+      }
+      return texts;
+    };
     const names = [...document.querySelectorAll(selectors.join(", "))]
-      // The style guide shows its own sample people; the element's own first text leaves out the buttons beside a name.
+      // The style guide shows its own sample people.
       .filter((element) => element.closest(".style-guide-preview") === null)
-      .map((element) => (element.matches("[data-testid='primary-owner']")
-        ? (element.textContent ?? "").replace("Primary owner:", "")
-        : element.matches("li") ? element.firstChild?.textContent ?? "" : element.textContent ?? "").trim())
+      .map((element) => textsOf(element)[0] ?? "")
       .filter((name) => !noName.test(name));
     return [...new Set(names)];
   });
@@ -64,6 +72,24 @@ for (const viewport of VIEWPORTS) {
       });
     }
   }
+}
+
+// No screen of the list shows an amber attention pill on its first view, and the phase 1 review asks for one: a person
+// who has moved has it, so the stakeholder list is filtered to those.
+for (const viewport of VIEWPORTS) {
+  test(`attention pill at ${viewport.width}`, async ({ page }) => {
+    test.skip(round !== "after", "Part of the full set of pictures.");
+    await page.setViewportSize(viewport);
+    const list = DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder-list")!;
+    await showInBrowser(page, list);
+    await waitUntilLoaded(page, list);
+    await page.getByLabel("Filter by status").selectOption({ label: "Moved" });
+    // To the middle of the window: at the foot the phone's bottom bar would cover it.
+    await page.locator(".status-pill-cooling").first().evaluate((pill) => pill.scrollIntoView({ block: "center", inline: "center" }));
+    const picture = `${folder}/attention-pill-light-${viewport.width}`;
+    await page.screenshot({ path: `${picture}.png` });
+    writeFileSync(`${picture}.names.json`, `${JSON.stringify(await namesShown(page))}\n`);
+  });
 }
 
 // The More panel is part of the shell and exists only on a phone; the "after" round already has it in its list.
