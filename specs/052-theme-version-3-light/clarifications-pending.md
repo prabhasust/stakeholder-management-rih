@@ -1,8 +1,18 @@
 # Clarifications pending — F-052 Theme version 3, light slate theme on every screen
 
-**Needs input.** Raised at specify, 8 Dec 2026, with no person available (`prompts/clarify-headless.md`). Each default
-below is applied in `spec.md`, marked `(assumed - pending review)`. None is a person's decision. The product owner
-confirms or changes each one at G2.
+**Needs input** (Q6 only). Q1 to Q5 were raised at specify, 8 Dec 2026, with no person available
+(`prompts/clarify-headless.md`), and settled by the coordinator, product owner delegate under DLG-001, in spec
+feedback 1. Q6 was found while applying that feedback; its default is applied in `spec.md`, marked
+`(assumed - pending review)`, and is not a person's decision.
+
+| Question | Answer | Status |
+|---|---|---|
+| Q1 | A | (decided - coordinator under DLG-001, 8 Dec 2026) |
+| Q2 | A | (decided - coordinator under DLG-001, 8 Dec 2026) |
+| Q3 | A, for the dark set only; the contrast set's colours are unchanged, its text ratios never under 7:1 | (decided - coordinator under DLG-001, 8 Dec 2026) |
+| Q4 | A | (decided - coordinator under DLG-001, 8 Dec 2026) |
+| Q5 | A | (decided - coordinator under DLG-001, 8 Dec 2026) |
+| Q6 | A | (assumed - pending review) |
 
 ## Q1 — What size, weight and colour does text the owner did not name take?
 
@@ -70,10 +80,26 @@ it before screens change.
 
 **Recommended default**: A. The owner judges by the picture; showing it at G3 is cheapest to correct.
 
-## Not a question: the baseline departure (OI-F052-01)
+## Q6 — What label does the primary button carry in the dark set?
 
-FS §9.2 lists `font.size.body` "14–16 px" and `color.text` "Near-black". The owner's decision sets body text to 12 px
-in `#596779`. The owner's values are exact, so this is recorded as an owner decision (as F-051's sentence case was) and
-raised in the G2 pack for the owner to confirm. A baseline change note for FS §9.2 is the baseline owner's.
+**Why it matters**: the owner's rule is white labels on navy buttons, from a light reference. In the dark set the brand
+primary colour also draws the selected row bar, the tabs indicator and the selected toggle text, so it must be light
+enough to be seen on dark surfaces. A fill that light cannot carry a white label.
 
-assumed=5 open=0
+| Option | Answer | Implications |
+|---|---|---|
+| A (default) | A light navy-blue fill `#A9BCEB` with a dark label `#101A33` (9.1:1), as today's dark set inverts its button | One brand colour per set, as today; white labels hold in light only |
+| B | A mid navy fill with a white label in dark too, and the other parts re-pointed to another colour role | White labels in both sets; more roles change and the second brand needs more settings |
+
+**Recommended default**: A. Smallest change and cheapest to reverse (values only until a part is re-pointed).
+
+## Not a question: the baseline departures (OI-F052-01)
+
+- FS §9.2 lists `font.size.body` "14–16 px" and `color.text` "Near-black". The owner's own brief of 8 Dec 2026
+  (design-system.md §0.2) sets 12 px and `#596779`: owner-decided.
+- FS §9.2 lists the page background (`color.surface`) as "White". It becomes `#F2F6FC`, as in the owner's picture
+  (decided - coordinator under DLG-001, 8 Dec 2026). The G3 target shows it.
+
+A baseline change note for FS §9.2 is the baseline owner's.
+
+assumed=1 open=0

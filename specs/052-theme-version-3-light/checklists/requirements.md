@@ -40,6 +40,9 @@
 - Implementation words that remain are the owner's own (hex values, pixel sizes, weights, "design tokens" from the
   brief and NFR-UX-07) or name accessibility attributes the test observes (`aria-current`). No language, framework or
   file is named in a requirement.
-- 0 `[NEEDS CLARIFICATION]` markers. Five questions carry applied defaults marked `(assumed - pending review)`
-  (`clarifications-pending.md`: assumed=5 open=0). One baseline departure (OI-F052-01, FS §9.2 body size and text
-  colour) is recorded as the owner's decision for confirmation at G2.
+- Iteration 3 (8 Dec 2026, spec feedback 1): all six blocking findings and every "Worth fixing" point applied; FR-026
+  and FR-027 added with scenarios (Story 1 sc. 13, Story 5 sc. 4); all 16 items re-checked and pass. Test command and
+  contract file names appear where the coordinator's feedback names them (FR-023, FR-027).
+- 0 `[NEEDS CLARIFICATION]` markers. Q1 to Q5 are decided by the coordinator under DLG-001; Q6 carries an applied
+  default marked `(assumed - pending review)` (`clarifications-pending.md`: assumed=1 open=0). Baseline departures are
+  recorded in OI-F052-01 (FS §9.2 body size and text colour: owner; page background: coordinator).
