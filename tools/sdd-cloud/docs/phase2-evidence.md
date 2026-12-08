@@ -85,7 +85,7 @@ started can be given back with `sdd-cloud cancel <F-NNN>`, then `pull`.
 
 ## D. Results (to fill in)
 
-Feature: `<F-NNN>`, chosen because: `<reason>`.
+Feature: `F-021`, chosen because: `<reason>`.
 
 | Stage ending at its gate | Run ID | Job | Result | Execution time | Pull clean | Tree hash | Decision (command) |
 |---|---|---|---|---|---|---|---|
@@ -98,6 +98,42 @@ Feature: `<F-NNN>`, chosen because: `<reason>`.
 - Pictures check at the pr gate: `<n> of <m> pictures differ`; differences worth a note: `<list>`.
 - Peak memory of the heavy executions (Cloud Run console, execution metrics): `<values>`.
 - Anything that needed a laptop step or a fix: `<notes>`.
+
+### T036 findings
+
+**Finding 1 (9 Dec 2026): F-021's spec stage reached its gate in the cloud, but the job crashed
+after it, twice, and nothing came back.**
+
+- **Observed (coordinator, Cloud Run and the `sdd-cloud` log bucket):**
+  - The owner ran `.local/sdd-cloud-t036.sh stage F-021` at 06:43: run
+    `F-021-20261208T194353-33e9`, class light, execution `sdd-step-light-hv58x`.
+  - gcloud reported the execution failed after 1693 s.
+  - The logs show two attempts (19:59:04Z and 20:12:31Z). Each printed `F-021: awaiting spec`,
+    then exited 1 in `stage_status` (`sdd status --json` exit 1).
+  - `sdd-cloud pull` refused: the lease stayed `running`.
+- **Cause:** the job receives other features' state without their worktree path, because that
+  path names a laptop folder. The driver's `run_state` (`tools/sdd.py`) reads `s["worktree"]` for
+  every started feature, so `sdd status` stopped with `KeyError: 'worktree'`.
+  - Observed by the builder in a reproduction on the laptop.
+  - Inferred for F-021, whose error output was not logged: F-018 was started on the laptop.
+  - The phase 1 probe and the tests had no other started feature.
+- **Why the stage ran twice:** the crash came before the job wrote its outcome, so it counted as
+  an infrastructure fault, and Cloud Run's one retry ran the whole stage again.
+- **Fix** (`dd5981f8` failing tests, `0d203a2f` fix; suite 309 passed, 9 skipped):
+  - In the job, each other feature's state names a worktree folder that is not there, so the
+    driver reads it as having no run state.
+  - If the status still cannot be read, the job logs the call's error output and sends the work
+    back as `failed at status check (...)`. It exits 0 and does not retry the stage.
+  - The fix is in the job image, so it takes effect only after the image is rebuilt and applied.
+- **Recovery (owner):**
+  - Nothing of the stage is in the bucket: the job commits and uploads only after the status
+    check (Inferred from the code). The `break` step lists the run's folder; expect only `input/`.
+  - So: break the lease, rebuild and apply the image, then run the spec stage again:
+    1. `bash .local/sdd-cloud-t036.sh break`, with `SDD_FEATURE=F-021`.
+    2. `bash .local/sdd-cloud-t036.sh prepare`. The plan should only change the two jobs' image.
+    3. `bash .local/sdd-cloud-t036.sh stage`.
+- **Still open:** any other fault after a stage has run (an upload failure, say) still makes Cloud
+  Run run the whole stage again (`implementation-notes.md`, "T036 finding").
 
 T036 is verified when: every gate up to pr was reached and decided with `decide`; each `pull` was
 clean; no local process ran the feature's stages; the cloud's pictures were compared with the
