@@ -58,6 +58,11 @@ export interface SystemOptions {
    * backend's `testRoutes`. Off by default; the backend accepts it only in simulated mode under the test harness.
    */
   provingWriteDoor?: boolean;
+  /**
+   * F-018 (data-model §3.1): switches calendar matching on. Off by default, as shipped; the backend accepts it only in
+   * simulated mode under the test harness.
+   */
+  calendarMatchingTestSwitch?: boolean;
   /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
   assistantHarness?: AssistantHarness;
   /**

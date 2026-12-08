@@ -80,6 +80,10 @@ All **Observed** on 8 Dec in simulated mode. A run marked "before the fix" is fo
 | `npm test -- tests/system/risk tests/system/record tests/system/access --maxWorkers=2` | 30 files, 311 tests, all passed |
 | `npm test -- services/bff scripts/check-token-use --maxWorkers=2` | 3 files, all passed |
 | `npm test -- apps/web packages/design-tokens --maxWorkers=2` | 58 files, 477 tests, all passed |
+| `npm test -- tests/integration tests/infra tests/scenarios --maxWorkers=2` | 261 files passed; 1,614 passed, 19 skipped, 2 todo |
+| `npm test --` the other `tests/system` files, `--maxWorkers=2` | 67 files, all passed (with the 30 above: all 97 system files) |
+
+Not run: `tests/performance`, browser (e2e) tests, a security scan (gitleaks needs a person), Spectral (see T002). Residency and Graph-scope checks were not run: no region, service or scope changed.
 
 
 ## How to read this change

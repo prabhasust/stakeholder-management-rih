@@ -121,6 +121,11 @@ export interface BackendOptions {
   securityEvents?: SecurityEventOutbox;
   /** F-041: what the SaaS routes need. Without it they answer 503 and nothing leaves the hub (fail closed). */
   saas?: SaasBackendServices;
+  /**
+   * Test only (F-018 data-model §3.1): switches calendar matching on. Refused at start unless the mode is `simulated`
+   * and the test harness variable is set, so no other build can read a calendar before DEC-F018-27 is decided.
+   */
+  calendarMatchingTestSwitch?: boolean;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -143,6 +148,14 @@ function assertTestRoutesAllowed(options: BackendOptions): void {
   if (options.testRoutes === undefined) return;
   if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
     throw new Error("The backend refuses test routes outside a simulated test harness.");
+  }
+}
+
+/** F-018: the same rule for the switch that turns calendar matching on. */
+function assertMatchingTestSwitchAllowed(options: BackendOptions): void {
+  if (options.calendarMatchingTestSwitch !== true) return;
+  if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
+    throw new Error("The backend refuses the calendar matching test switch outside a simulated test harness.");
   }
 }
 
@@ -340,6 +353,7 @@ function serveAiControl(apiRoute: ApiRoute, services: AiControlServices, call: A
 
 export function createBackendServer(options: BackendOptions): Server {
   assertTestRoutesAllowed(options);
+  assertMatchingTestSwitchAllowed(options);
   const { profile } = options;
   const verifier = options.verifier
     ?? new JoseTokenVerifier(profile, { trustedCertificate: profile.mode === "simulated" ? options.trustedCertificate : undefined });
