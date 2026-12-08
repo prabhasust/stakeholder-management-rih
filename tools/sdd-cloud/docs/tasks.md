@@ -5,8 +5,8 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 66 tasks in six phases. T059 to T066 were added after the first draft; they sit in their
-phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T066) proves one real stage round trip and ends
+**Size:** 68 tasks in six phases. T059 to T068 were added after the first draft; they sit in their
+phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T068) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
 
@@ -54,7 +54,7 @@ None of these are tasks for the builder. The build
 folder the path guard accepts is done: the worktree `../srih-sdd-cloud` on branch `chore/sdd-cloud`
 (plan risk K1).
 
-## Phase 1: prove one real stage round trip (T001 to T020, T063 to T066)
+## Phase 1: prove one real stage round trip (T001 to T020, T063 to T068)
 
 - [ ] T001 [FR-53] Write the failing tests for reading `sdd-cloud.yaml`: every key in plan section 3 is read; a missing required key, an unknown key, a stage in both classes, and a region-free file are refused with a plain message; defaults apply where the plan gives one. — `tools/sdd-cloud/tests/test_config.py`, `tools/sdd-cloud/tests/fixtures/sdd-cloud.*.yaml` — verified by: the tests fail (no module yet)
 - [ ] T002 [FR-53] Build `config.py` and write this repository's `sdd-cloud.yaml` at the repository root with the plan's values; the `records` destinations stay as placeholders until the owner names them. — `tools/sdd-cloud/sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: T001 passes
@@ -79,6 +79,8 @@ folder the path guard accepts is done: the worktree `../srih-sdd-cloud` on branc
 - [ ] T064 [FR-07, FR-09, NFR-05] Build `sdd-cloud image build` and the root `.gcloudignore`, and make part C of the phase 1 evidence use the command, keeping the manual commands as the fallback. No GitHub Actions and no build trigger (T055 stays in phase 5); the owner runs the command and the apply. — `sdd_cloud/image_build.py`, `sdd_cloud/cli.py`, `.gcloudignore`, `docs/phase1-evidence.md` — verified by: T063 passes
 - [ ] T065 [FR-27] Write the failing test that every stage `sdd-cloud run` can choose is in exactly one class of `sdd-cloud.yaml`. The phase 1 probe (part C, 8 Dec 2026) stopped at `retry:review-spec`, a stage in neither class. The stages are derived, not listed: the workflows from the driver's `launch(...)` calls, every step ID in them at any depth, and the gates from the `gate-*` steps; a listed stage that cannot happen also fails; a failed run whose detail is `run state missing` is refused with that reason. — `tools/sdd-cloud/tests/test_stage_classes.py` — verified by: the test fails
 - [ ] T066 [FR-27] Classify every stage in `sdd-cloud.yaml` (a stage is heavy when its run, up to the next gate, builds or tests the product) and refuse `run state missing`. — `sdd-cloud.yaml`, `sdd_cloud/actions.py` — verified by: T065 passes
+- [ ] T067 [FR-05] Write the failing tests that the repository's Claude Code settings apply in the job as on the laptop. The phase 1 probe (part C, 8 Dec 2026) logged "Ignoring 17 permissions.allow entries from .claude/settings.json: this workspace has not been trusted", and the agent then did by hand what a refused script would have done. The job records trust for exactly the restored repository in its own home (the laptop trusts the main checkout; Claude Code asks for the main repository's path even from a worktree), keeps what the home already holds, and before the stage starts Claude Code once with no credential and refuses if it warns. No bypass mode and no added allow entries. The image's self-test runs the same check with the pinned Claude Code. — `tools/sdd-cloud/tests/test_claude_settings.py`, `tests/test_round_trip.py`, `tests/fixtures/stub-claude/claude`, `image/self-test.sh` — verified by: the tests fail
+- [ ] T068 [FR-05] Build `claude_settings.py` and call it in the entrypoint before the stage (step 5). Needs an image rebuild: the owner runs `sdd-cloud image build` and applies. — `sdd_cloud/claude_settings.py`, `job/entrypoint.py` — verified by: T067 passes; the image's self-test passes
 - [ ] T020 [SC-01, FR-57, FR-58] **(owner)** Prove the round trip. The builder first runs T017's test inside the built image (`docker run` with a mounted folder as the bucket and a stub agent). The builder also runs one owner screenshot script (`npm run test:e2e:shots-after`) on the same commit inside the built image and on the laptop, puts the pictures side by side in the evidence, lists each difference, and records which browser each run used (spec Q13, Q14, R17, R18). Then the owner: applies the phase 1 Terraform, builds and pushes the image, adds the secret value, makes a separate clone of the repository, sets `SDD_HOME` to it and `SDD_MANIFEST` to a one-feature probe manifest (`F-900`), marks the constitution with `sdd constitution --skip` in that clone, runs `sdd-cloud run F-900` (spec stage), `pull`, compares with the expectations, approves locally, runs the plan stage and pulls again. No real feature, branch or `.sdd/` folder is touched. — `tools/sdd-cloud/docs/phase1-evidence.md` — verified by: the evidence shows SC-01 twice (tree hashes, `sdd status`, review packs, approval files), the peak memory of each execution, the time each step took, and the screenshot comparison with each run's browser. **STOP: the owner reviews phase 1, and decides Q13 from the comparison, before anything else is built.**
 
 ## Phase 2: safe for real features (T021 to T036)
@@ -139,7 +141,7 @@ folder the path guard accepts is done: the worktree `../srih-sdd-cloud` on branc
 
 | Requirement | Tasks |
 |---|---|
-| FR-01 to FR-05 (image) | T004, T019 |
+| FR-01 to FR-05 (image) | T004, T019, T067, T068 |
 | FR-06 to FR-12 (Terraform) | T008, T013, T014, T035, T046, T049, T055, T063, T064 |
 | FR-13 to FR-22 (transport and state) | T003, T005, T006, T007, T009, T010, T017, T018, T033, T034 |
 | FR-23 to FR-26 (lease) | T009 to T012, T029, T030, T033, T034 |

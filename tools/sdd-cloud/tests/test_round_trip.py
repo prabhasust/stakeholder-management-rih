@@ -23,6 +23,7 @@ from sdd_cloud.lease import read_lease
 
 CONFIG = load_config(FIXTURES / "sdd-cloud.round-trip.yaml")
 ENTRYPOINT = REPO_ROOT / "tools" / "sdd-cloud" / "job" / "entrypoint.py"
+STUB_CLAUDE_DIR = FIXTURES / "stub-claude"     # the job's settings check starts Claude Code once (T067)
 EXECUTION = "sdd-step-abc12"
 LAPTOP_EDIT = "# Probe feature spec\n\nEdited on the laptop before the cloud run.\n"
 
@@ -47,7 +48,7 @@ def run_job(tmp_path, bucket, run_id):
     """Run the job's entrypoint as Cloud Run would, against the folder bucket."""
     env = {key: value for key, value in os.environ.items() if not key.startswith(("SDD_", "CLOUD_RUN_"))}
     env.update(
-        PATH=f"{STUB_SPECIFY_DIR}{os.pathsep}{env['PATH']}",
+        PATH=f"{STUB_SPECIFY_DIR}{os.pathsep}{STUB_CLAUDE_DIR}{os.pathsep}{env['PATH']}",
         HOME=str(tmp_path / "job-user"),          # the job's own user settings, never the real ones
         SDD_RUN_ID=run_id, SDD_FEATURE=FEATURE_ID, SDD_JOB_KIND="step",
         CLOUD_RUN_EXECUTION=EXECUTION, CLOUD_RUN_TASK_ATTEMPT="0",
@@ -83,6 +84,10 @@ def test_sc01_a_stage_run_in_the_cloud_comes_back_as_if_run_locally(tmp_path):
     job = run_job(tmp_path, bucket, run_id)
 
     assert job.returncode == 0, job.stdout + job.stderr
+    # Spec FR-05 (T067): the job trusts the repository it restored, and nothing else, so the
+    # repository's own Claude Code settings apply as on the laptop.
+    trusted = json.loads((tmp_path / "job-user" / ".claude.json").read_text())["projects"]
+    assert trusted == {str(tmp_path / "job-work" / "repo"): {"hasTrustDialogAccepted": True}}
     assert read_lease(store, FEATURE_ID).data["state"] == "held"
     assert store.list(f"features/{FEATURE_ID}/runs/{run_id}/result.json")
 

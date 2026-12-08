@@ -67,6 +67,32 @@ allowed_hook_failure="GuardBashTests.test_an_agent_cannot_record_a_gate_decision
 python3 /opt/sdd-cloud/image/run_hook_tests.py /opt/sdd-cloud/sdd-package "$allowed_hook_failure" \
   || fail "governance/scripts/test_hooks.py"
 
+echo "== The repository's Claude Code settings apply in a job (spec FR-05)"
+# With the real pinned Claude Code, in a throwaway home and repository (nothing is left in the
+# image): untrusted, it must print the warning the job's check looks for; trusted, it must not.
+# No credential is set, so Claude Code stops at sign-in and nothing is sent anywhere.
+/opt/sdd-cloud/venv/bin/python - <<'PY' || fail "the job's Claude Code settings check (sdd_cloud/claude_settings.py)"
+import json, os, subprocess, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, "/opt/sdd-cloud")
+from sdd_cloud.claude_settings import RepositorySettingsIgnored, check_repository_settings_apply, trust_repository
+with tempfile.TemporaryDirectory() as folder:
+    home, repo = Path(folder, "home"), Path(folder, "repo")
+    home.mkdir()
+    (repo / ".claude").mkdir(parents=True)
+    (repo / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": ["Bash(ls:*)"]}}))
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    env = {**os.environ, "HOME": str(home)}
+    try:
+        check_repository_settings_apply(repo, env)
+        sys.exit("an untrusted repository raised no warning: the check no longer matches this Claude Code")
+    except RepositorySettingsIgnored:
+        pass
+    trust_repository(home, repo)
+    check_repository_settings_apply(repo, env)
+print("settings     the repository's allow list applies once the job trusts the repository")
+PY
+
 echo "== Secret scan of the image"
 # Every top-level folder except the kernel's virtual ones, which are not files in the image. The
 # config keeps gitleaks' default rules and allows only the vendor files the owner approved
