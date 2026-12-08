@@ -1,123 +1,121 @@
 # Independent review: pr gate
 
-Pass: 5
+Pass: 6
 
-Blocking findings: 1
+Blocking findings: 0
 
-**Needs input.** Both pass 4 blocking points are fixed. One thing is left, and it needs pictures or your decision, not
-necessarily code: the screens F-016 adds have not been seen.
+**Ready for review.** The pass 5 blocking finding is fixed: the four screen differences are gone, every F-016 screen is
+pictured, and the differences kept are listed. Before you approve, run the secret scan and read the first three items
+under "Worth fixing".
 
-Reviewed: everything since `b30bb4a`, the uncommitted edits and the four pictures included, with
-`E06-code-review.prompt.md`.
+Reviewed: everything since `bf20aee`, the uncommitted G5 pack edit included, with `E06-code-review.prompt.md`. I opened
+18 of the 48 pictures; the others I did not look at.
 
 Run in this review (**Observed**, simulated mode):
 
-- Build, type check and lint passed (token-use 0 findings).
-- 50 test files passed: the assistant and interaction unit, contract and integration files, `trust-facts` and
-  `interaction-doors-reached`.
-- `check_gate.py --baseline` passed.
-- The six-week answer in `seeds/sys-009.json`: 32 meetings, 157 sources, 4,886 characters (limit 20,000). No other
-  question cites more than 4.
-- Not run: `gitleaks` (this session was not allowed to), the browser specs, the full suite, the secret and security
-  scans, residency, Graph scopes.
+- Build, lint (token-use 0 findings) and type check passed.
+- 54 test files, 583 tests passed: timeline, interaction, shell and the two person and tab files.
+- `tests/performance/bundle-size.test.ts` passed (the first-load budget has little room, and the pack does not name it).
+- `check_gate.py --baseline` passed. Residency check passed (12 locations unrecorded).
+- Not run: `gitleaks`, the browser specs, the full suite, Graph scopes (no new call to Microsoft 365 in this round).
+  The full suite and browser results are the builder's, from the pack.
 
 ## First: stale approvals
 
 `check_gate.py --gate G4` reports G3 stale for `data-model.md`, `plan.md`, `research.md`, `threat-model.md`,
 `contracts/interaction-answer-key.schema.json`, `contracts/interaction-bff.openapi.yaml`,
 `contracts/interaction-screens-ui.md` and `contracts/timeline-building-block.md`, and G4 stale for `tasks.md`. All are
-expected. F-019 documents also changed under CR-F016-10 (G5 pack section 1; the hashes I checked match).
+expected. The pack's hashes that I checked (the two screen contracts, `plan.md`, `tasks.md`, `spec.md`) match.
 
-## Earlier findings (pass 4)
+## Earlier findings (pass 5)
 
 | Finding | Now |
 |---|---|
-| Blocking: access-log `detail` key `check` | Fixed: `action=hidden_links`; the test validates the entry against F-006's schema |
-| Blocking: six-week answer narrowed | Fixed: all 32 meetings, limit 167, compared with the seed by its own count. Your decision is recorded as DEC-F016-CR10 on the base branch |
-| Merged system never started; blocked tests | Fixed: the builder reports it started and the tests ran; the faults found are fixed |
-| `DEC-F016-CR09` missing | Fixed |
-| Two design differences missing from the pack | **Not fixed** (part of the blocking finding) |
-| F-051's last commits, test-result files, two empty files | Fixed |
+| Blocking: screens not shown or compared under P21 | Fixed |
+| Person page "Last contact: None yet" | Fixed on the person page; see below |
+| Run `gitleaks` | Done by the coordinator at `bf20aee`; **later commits are not scanned** |
+| 600 s test limit | Accepted in pr feedback 6 |
+| Commit edits and pictures; take in the base | Done; only the pack's last edit is uncommitted |
+| Pack pass numbers, DEC-F016-CR10 and condition 3 | Fixed |
+| Connector nulls; `source-check.ts` | Not changed, as decided; listed as open before sandbox |
 
 ## Blocking
 
-- `specs/016-interaction-history/evidence/` and G5 pack sections 2 and 4: the screens are not shown as built under
-  constitution P21, which you approved today (1.5.0, on `chore/sdd-factory-setup`; it names F-016, and pr feedback 4
-  said to follow it).
-  - The four pictures show only the history on person and organisation pages. There is **no picture** of the screens
-    F-016 itself adds: the interaction page, the log and edit form, the source panel, the removed list and
-    `/interactions`. I have not seen them either.
-  - No picture is compared with `design/design-system.md` 12.1 or 12.4. Gap 9 leaves out differences visible in the
-    pictures: no "Interactions" tab (the history is under "Summary"); the summary is behind "Show summary" instead of
-    two lines; the timeline node is a plain dot, not a type icon; the person page offers logging twice ("Log
-    interaction" in the header and "Log an interaction" or "Log one" in the history).
-
-  Fix: take pictures of those screens, add a short table of differences (fixed, or accepted with a reason) and look at
-  them. Or record that P21 does not reach F-016, because its G3 came before the principle.
+None.
 
 ## Worth fixing
 
-### Decide or do before you approve
+### Before you approve
 
-- **Person page "Last contact: None yet"** beside confirmed meetings (`evidence/timeline-person.png`, G5 pack gap 2).
-  It was there before this branch, but the history now makes it plainly wrong. The pack, notes and release note blame
-  F-014 and "F-014 research R-04". The cause is F-050's card view (`specs/050-design-system-and-modern/research.md`
-  R-04; `register-views.ts:174` always sends null), which `PersonRecordPage.tsx:146-148` reads. Its comment saying the
-  card has the date is false. **PROPOSAL:** raise the change request against F-050's card door and fix it soon.
-- **Run `gitleaks`:** `gitleaks git . --config .gitleaks.toml --log-opts="chore/sdd-factory-setup..HEAD" --redact`.
-  The edits are uncommitted, so commit first or that range will miss them.
-- `access-probe-records.test.ts:49`: the limit went from 240 s to 600 s because the file takes 381 s alone. That is
-  not a load failure, so DEC-TEST-LOAD-01 does not cover it. Accept it or not (gap 7).
+- **Secret scan.** Commit the pack, then run
+  `gitleaks git . --config .gitleaks.toml --log-opts="bf20aee..HEAD" --redact`.
+- G5 pack section 1, `review/impact.md`: **FR-025 is missing from the spec amendments.** `spec.md` FR-025 says "The
+  timeline MUST offer 'Log an interaction'"; the timeline now leaves it out and the record header offers "Log
+  interaction". Fix: amend FR-025 with the others.
+- G5 pack gap 2, `docs/release-notes/F-016.md` line 67, `implementation-notes.md` "PR feedback 6": **the F-050
+  follow-up names the wrong screen** (my pass 5 wording led to this). The list's cards do show a last contact
+  (`stakeholder-cards.ts:113`). The empty one is the list's **detail panel**: `StakeholderPanel.tsx:49,60` reads the card
+  view (`register-views.ts:174`, always null) and says "Last contact: None yet" beside confirmed meetings. Its comment
+  on line 48 is false. Fix: correct the three texts so the change request is raised against the panel and card view.
+
+### Decide, now or as a follow-up
+
+- `useLastContact.ts:295-297`: the person page ignores confirmed interactions dated in the future. The register's rule
+  (`linked-records.ts:79`, F-014 FR-001 "latest confirmed interaction") does not. Once a user confirms a future-dated
+  meeting, the person page and the stakeholder list will show different dates. The pack lists no assumption for this
+  (**Inferred**; I found no future date offset in the seed). Fix: choose one rule and record it.
+
+### Gaps in the evidence
+
+- "Open source" on a timeline entry is new in this round and is in no picture. `timeline-design.test.tsx:111` registers
+  its own footer button, so no test I searched would fail if `openSourceOf` in `interaction-registrations.tsx` were
+  removed. Fix: one test on the real registration, and one picture with the panel open in an entry.
+- In that place the panel misses the indent fix: the rule is scoped to `.interaction-card` (`interactions.css`).
+  **ADVISORY:** every such button is also named just "Open source"; add the subject, as "Details" does.
+- `evidence/source-panel-1440.png`: the interaction "Email exchange on a regulatory timeline question" (29 Nov 2026)
+  opens a source email called "Joint working group preparation" (13 May 2025). The seed link is older than this round,
+  but anyone looking at the screen will take it for the wrong email. Fix: a source that matches its interaction.
+- G5 pack section 7 does not name the two date tests that failed across midnight UTC. Name them.
 
 ### Before the merge
 
-- Commit the ten edited files and `evidence/`.
-- The base branch has moved on (DEC-F016-CR10, constitution 1.5.0, F-051 replanning). Take it in.
-- G5 pack: section 4 says the review is pass 3, and the opening says nothing since pass 3 was reviewed; pass 4 existed.
-  Cite DEC-F016-CR10, and add its condition 3 (answer time and source reads) to section 4.
-
-### Before sandbox
-
-- `mocks/record-store/search.ts:98-101`: the search fault was fixed in the mock only. `connectors/record-store/mapping.ts`
-  (lines 283-296) accepts `null` only in secured columns. **ADVISORY:** Dataverse's Web API normally returns `null` for
-  a selected column with no value, so a hand-logged interaction would probably fail there. Fix: have the connector drop
-  nulls in unsecured columns, with a test (F-005 owner; gap 5).
-- `services/bff/src/assistant/source-check.ts` (`checkRecord`): any failed read counts as `denied`, a throttled or
-  unavailable store included, and `denied` raises the AI permission alert. One answer can now need about three times
-  as many reads, so a false security alert is more likely (**Inferred**). Fix: answer "unavailable" for those two, by a
-  change request to F-019.
+- `test-results/register-duplicate-timing.json` is changed and `test-results/interaction-store-calls.json` is new, both
+  from test runs. Do not commit them.
+- This round's commits are "wip snapshot" commits, not one per task (disclosed in the pack). Accept or squash.
 
 ## Assumed defaults for the approver
 
 | Item | Default applied |
 |---|---|
-| Q6 (confirm or change before G5) | A Relationship Owner updates interactions of owned stakeholders as well as their own |
-| Q1 to Q5 | Never overdue; follow-up places hidden; system entries look different; confirmed stays confirmed; organisation timeline includes units below |
-| DEC-F016-07, -09, -12 | Engager "shared" read as own only; calendar events unavailable; `/interactions` holds only restore links, and others see "not ready yet" |
-| Build | Restore accepts no `If-Match`; ids of a new interaction come from caller and `Idempotency-Key`; a type can only be retired; 20 people per query; bad filters named `filters.<name>`; pack rows from 7001; overdue commitments in the key go by due date |
-| Deleted source document | The owner is told "no longer available" |
-| Pictures | The builder chose the four states; the plan lists none |
+| "Last contact" with older pages not loaded | Left blank, not "None yet" |
+| History while another tab is chosen | Read once, when the page opens |
+| Empty history's one action (FS 9.5) | The header's "Log interaction" |
+| On the "Interactions" tab | Counts, Key facts and Owners are hidden |
+| Screen differences from 12.1 and 12.4 | The table in G5 pack section 2 |
+| Home's log tile and button | Only for a user who may create; they open the form (changes F-051's Home) |
+
+Accepted in pr feedback 6 and not repeated here: Q1 to Q6, DEC-F016-07, -09, -12 and the build defaults.
 
 ## Checked and found sound
 
-- The 167 limit is one constant, enforced in the reply reader; 168 is refused whole, also when split over messages.
-  Contracts and F-019 text agree.
-- Through the started system, the full answer returns and every source is logged in linked parts.
-- The hidden-links entry still holds no answer and no person.
-- The search mock still sends `null` for a hidden column.
-- An AI-suggested draft is in F-050's answer key for its owner only, as FR-020 requires.
-- The browser spec changes follow the approved screen rules (UI-05) and the pack's counts; none drops an assertion.
-- Open task T069 (store calls for very large organisations) is disclosed and deferred under WVR-PERF-01.
-- No human-owned file other than F-016's G5 pack was edited this round. No secret, real data or live setting seen in
-  the diff (by eye; not a scan).
+- In the pictures: the "Interactions" tab with its pill and underline, two-line summaries, type icons on the line, one
+  "Log interaction", the tinted entry and its panel, the participants table, form sections and errors, the phone action
+  bar above the shell's bar, empty and busy states.
+- The selected panel shows only what the timeline door already returned. It makes no new read.
+- "Last contact" comes from the unfiltered history as the user sees it; drafts are left out; a failed read claims
+  nothing.
+- Home asks the same create right as quick create; no answer means no tile. The create door still decides.
+- The changed tests follow the new screens. The removed assertions are about "Show summary" and "Log one", which no
+  longer exist.
+- No human-owned file other than F-016's G5 pack changed in this round.
+- No secret, real data or live setting seen in the code diff I read (by eye; not a scan).
 
 ## Sources used
 
 | Path | Version | Hash (12) |
 |---|---|---|
+| `specs/016-interaction-history/spec.md` | as on this branch | `5e899892bce6` |
 | `specs/016-interaction-history/plan.md` | as on this branch | `5e1481453895` |
-| `specs/016-interaction-history/review/pr-feedback-5.md` | 8 Dec 2026 | not computed |
-| `.specify/memory/constitution.md` | 1.5.0 on `chore/sdd-factory-setup` | `78ee5719561f` (from its G1 record) |
-| `governance/decisions/DECISIONS.md` | as at `7203d19` | not computed |
-| `design/design-system.md` | sections 12.1, 12.4 | not computed |
+| `specs/016-interaction-history/review/pr-feedback-6.md` | 8 Dec 2026 | not computed |
+| `design/design-system.md` | sections 12.1, 12.3, 12.4 | not computed |
 | `governance/prompts/reviews/E06-code-review.prompt.md` | 2.4.0 | not computed |

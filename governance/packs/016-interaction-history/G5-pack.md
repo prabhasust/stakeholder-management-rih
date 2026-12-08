@@ -7,8 +7,8 @@ One task is open (T069). Test results are in section 7.
 ## 1. What you are approving
 
 Branch `sdd/F-016`, base `chore/sdd-factory-setup`. No pull request was opened. **`git commit` was refused to this
-agent**, so the one-task-per-commit rule is not met for this round: a "wip snapshot" commit (f3cebfa) holds part of it
-and the rest is in the working tree. Commit before merge.
+agent**, so the one-task-per-commit rule is not met for this round: the work is in the coordinator's "wip snapshot"
+commits after bf20aee (latest seen 41f8f86). This pack's last edits may still need committing.
 
 Documents changed after their approval, to re-approve (SHA-256, first 12):
 
@@ -148,7 +148,7 @@ Observed on 8 Dec, simulated mode. Mock results are early warning, never proof.
 | pictures (`npm run test:e2e:shots-timeline`) | 16 of 16 |
 | `vitest run --changed chore/sdd-factory-setup`, 3 workers | 571 files, 5350 passed, 17 skipped, 4 todo |
 | full `npm run test:e2e` (once, before the Home fix) | 1210 passed, 7 failed, 329 skipped. 5 were the Home fault (fixed, pass); 2 date failures passed alone (the run crossed midnight UTC) |
-| full `npm test`, 3 workers, after the last code change | RESULT-FULL |
+| full `npm test`, 3 workers, after the last code change | 898 files, 8205 passed, 19 skipped, 4 todo; no failure and no load timeout |
 | performance | not run (WVR-PERF-01) |
 | secret scan | **Observed by the coordinator**, not by this agent: gitleaks 8.30.1 with `.gitleaks.toml`, 91 commits, no leaks, at bf20aee, 10:20 local. **This round's later changes are not scanned** |
 
@@ -156,7 +156,7 @@ No human-owned file was edited by this agent. No injection suspect.
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Before approving: (1) commit, then run gitleaks over the new commits; (2) look at the pictures and the differences
+Before approving: (1) commit this pack, then run gitleaks over the commits after bf20aee; (2) look at the pictures and the differences
 table; (3) have this round reviewed. Then approve if those hold, and amend `spec.md` as in section 1.
 
 ## Sources used
