@@ -13,6 +13,15 @@
 - T008, 8 Dec 22:30: `npm test -- access assistant capture-access capture-owner ring-fencing` — 2 failed (CAP-C30, CAP-C36, wait for T020), 1,616 passed, 17 skipped, 2 todo (**Observed**). Planted faults: the role-name scan failed with a role name written into `capture-access.ts`; with the mock's owner check switched off 17 tests of `capture-owner-only` failed. Both plants removed.
 - T009, 8 Dec 22:32: `npm test -- calendar-port-1-1 capture-parity outlook --maxWorkers=3` — 2 failed (CAP-C14, CAP-C16, wait for T020), 337 passed (**Observed**). Planted faults: with the privacy skip and opt-in check switched off and `readChosenEvent` listed, 4 tests of `calendar-port-1-1` failed; plants removed.
 
+- T010, 8 Dec 23:55: `npm test -- tests/unit/capture-calendar-decision.test.ts tests/system/capture-switch-start.test.ts` — first run (**Observed**): unit file failed `Cannot find module '.../capture/calendar-matching'`; start file 3 failed (`promise resolved "undefined" instead of rejecting`), 2 passed.
+- T011, 8 Dec 23:57: same command — 15 passed. Planted faults (the matching guard switched off; the server refusing the switch even in simulated mode): 4 failed ("while off, no decision is read or written", "a user who may not use capture", "accepted in simulated mode", "helper starts with the switch on"); plants removed, 15 passed (**Observed**).
+- T012, 9 Dec 00:02: `npm test -- tests/system/capture-doors-served.test.ts tests/security/capture-roles.test.ts tests/system/body-limit.test.ts tests/unit/capture-locks.test.ts` — first run (**Observed**) 30 failed, 32 passed of 62, and the locks file failed `Cannot find module '.../capture/capture-locks'` (the passes: F-016's seven limits, the "not a route" checks, planted under T014, and 16 "not 501" checks, since tightened to need a route).
+- T013, 9 Dec 00:08: `npm test -- tests/security/capture-audit.test.ts tests/security/capture-access-log.test.ts` — first run (**Observed**) both files failed `Cannot find module '.../capture/capture-logging'`. Each file has a module part (green at T015) and a door part with seeded cases (green door by door, fully by T068).
+- T014, 9 Dec: `npm test -- tests/system/capture-doors-served.test.ts tests/security/capture-roles.test.ts tests/system/body-limit.test.ts tests/contract/served-contracts.test.ts` — 17 failed, 49 passed (**Observed**; the 17 are listed below). Planted fault for the "is not a route" checks (the route table ignoring the method): 4 failed; plant removed.
+- T015, 9 Dec: `npm test -- tests/unit/capture-locks.test.ts tests/security/capture-audit.test.ts tests/security/capture-access-log.test.ts` — 18 passed, 12 failed, all 12 door cases on the missing answer key (**Observed**).
+- T016, 9 Dec: `npm test -- tests/security/capture-ring-fence.test.ts` — first run (**Observed**) 6 failed of 6 (answer key missing; `CAPTURE_DOORS` and `CAPTURE_SURFACES` undefined).
+- T017, 9 Dec: `npm test -- tests/unit/capture-door-probe.test.ts` (new, the probe's judgement with a stand-in sender) — first run 5 failed (`probeCaptureDoors is not a function`). With the ring-fence file: 8 passed, 3 failed (two seeded cases; "every row names a test that exists") (**Observed**).
+
 ## Facts recorded by tasks
 
 - T001 (**Observed** 8 Dec): the base `data/synthetic/config/pack.json` is at `packVersion` **2.14.0**, not the 2.12.0 the plan recorded (other features merged since). By DEC-F018-09 (next minor) **F-018 takes pack 2.15.0**. Wherever the plan documents say "2.13.0" for this feature's pack, read 2.15.0.
@@ -31,6 +40,18 @@ Each fails with "`capture-answer-key.json` does not exist yet" (`tests/support/c
 - `tests/unit/capture-access.test.ts` — "story_3 CAP-C30 ...". Needs `users[].itemScope` / `itemSensitivity` where `itemExpected`.
 - `tests/contract/capture-parity.test.ts` — "TS-46 CAP-C14-..." and "TS-46 CAP-C16-...". Needs `iCalUId` in `sys-021.json` (one value for the copies of one meeting) and the case's `sourceRefs`.
 
+Added by T012 to T017:
+
+- `tests/security/capture-roles.test.ts` — "the seeded user without capture (CAP-C13) is refused the inbox".
+- `tests/security/capture-audit.test.ts` — the six door cases (CAP-C01, C14, C16, C26, C35); each also needs its door.
+- `tests/security/capture-access-log.test.ts` — the six read doors (CAP-C31); each also needs its door.
+- `tests/security/capture-ring-fence.test.ts` — "the access plant reaches its owner" and the probe run (CAP-C36, CAP-C31). T020's rows need `_srih_user_value`, `srih_captureitemid` and a `title` in `srih_proposedsummaryandfields`. The probe run waits out the backend's 120-a-minute limit, so it takes some minutes.
+
+## Assertions still failing until a later task builds the thing
+
+- `tests/system/capture-doors-served.test.ts` — "is built" for the 15 `/capture` doors, and "listed as served" (by T078).
+- `tests/security/capture-ring-fence.test.ts` — "every row names a test that exists" (by T078).
+
 ## Decisions taken by default
 
 - **ASSUMPTION** (T006): a case's `sourceRefs` in the capture answer key are the Graph ids of its calendar copies. T019/T020 follow this or change the test's one line that reads them.
@@ -42,7 +63,30 @@ Each fails with "`capture-answer-key.json` does not exist yet" (`tests/support/c
 - **ASSUMPTION** (T008): `captureAccessOf` throws for a user with no team scope (the contract gives it no "none" answer); callers ask `mayUseCapture` first. A scope the user holds with no clearance is not counted.
 - **ASSUMPTION** (T008): data-model §8 also asks the backend to put the user's scopes and levels into every capture query. CON-08 can express one `in` list only, so `capture-records.ts` asks `user eq me` and F-006's second check drops a row outside the user's scope or level before anything leaves the backend (it records `access.mismatch`). For the security lead with OI-10 / threat model R-07 at the code gate.
 
+- **ASSUMPTION** (T011): `currentDecision` and `setDecision` answer `off`, reading and writing nothing, when matching is not switched on or the user may not use capture. `setDecision` writes even when the state is the same; the door (T032) decides that.
+- **ASSUMPTION** (T011): the browser tests start with the test switch only when `SRIH_E2E_CALENDAR_MATCHING=on`.
+- **ASSUMPTION** (T011): the audit of an opt-in decision is F-006's access-log entry of the change.
+- **ASSUMPTION** (T014): the capture contract is listed in `EXCLUDED_CONTRACTS` as "being built", because listing it as served would fail F-013's door inventory while doors answer 501. The task that builds the last door moves it.
+- **ASSUMPTION** (T014): `listInteractionDocuments` does not ask for the capture right (it follows the interaction's own rule). It already gives the one 404 for a hidden, missing or removed interaction, and 501 for a readable one.
+- **ASSUMPTION** (T014): the door frame checks names and shapes; confirm's values (T045), the note's column-profile check and the 409 reasons are left to their tasks. A `conflict` with no `field` is sent as 412 (stale `If-Match`); one with a `field` stays 409.
+- **ASSUMPTION** (T015): FR-045 is read as "no capture read entry is ever held for later" (F-006's AM-14 would let a ring-fenced general read through with the log down).
+- **ASSUMPTION** (T015): an event that cannot be queued is a diagnostic only, as for F-006's own events; the audit entry is what fails closed.
+- **ASSUMPTION** (T017): the capture surfaces are their own list, `CAPTURE_SURFACES`, as other features' are.
+
 ## Edits to other features' files (what, why, tests)
+
+Added by T010 to T017:
+
+| File | What and why | Tests |
+|---|---|---|
+| `services/bff/src/server.ts`, `start-backend.ts` | The test-only matching switch, refused outside a simulated test harness; the capture routes and their body limits | whole-suite run below |
+| `tests/helpers/started-system.ts`, `backend-harness.ts`, `tests/e2e/global-setup.ts` | Pass the test switch through | same |
+| `tests/system/body-limit.test.ts` | The capture body limits added | itself |
+| `scripts/local-system/served-contracts.ts` (F-013) | The capture contract listed (see the assumption) | `served-contracts`, door inventory |
+| `mocks/ring-fence-probe/door-registry.ts` (F-043) | The capture doors and `interaction-documents`; the pacing function now takes any request, so both probes use it | probe suites |
+| `tests/security/ring-fencing-surfaces.ts` (F-006) | `CAPTURE_SURFACES` | ring-fencing suites |
+
+From T007 to T009:
 
 | File | What and why | Tests |
 |---|---|---|
@@ -59,7 +103,8 @@ Each fails with "`capture-answer-key.json` does not exist yet" (`tests/support/c
 
 ## Follow-ups found (not changed)
 
-- `tests/contract/served-contracts.test.ts` fails: `specs/018-capture/contracts/capture-bff.openapi.yaml` is in no served or excluded list yet. It has failed since the contract was written; the task that serves the capture doors lists it.
+- `npm run probe` does not run the capture doors: `probeCaptureDoors` is run by `capture-ring-fence.test.ts` only. Wiring it into the command (`mocks/ring-fence-probe/probe.ts`) needs the seeded items of T020; TS-03 names the command.
+- The locks have no "is it running" question; the matching run (T033, T056) will want one to answer `running`.
 - `services/bff/src/api/access-settings-routes.ts` counts every business table for the impact preview as the service identity, capture tables included. The mock answers 0; in the real store that identity holds no privilege on them (data-model §8), so a person should check the preview in the sandbox, or a later change leaves the owner-only tables out.
 - The mock's rule id RS-21 is now used by F-023 (append-only) and F-018 (owner-only).
 
@@ -87,6 +132,15 @@ Not run: `tests/performance`, browser (e2e) tests, a security scan (gitleaks nee
 
 
 ## How to read this change
+
+**T010 to T017** (the switch, the door frame, logging and the probe), in reading order:
+
+1. `services/bff/src/capture/calendar-matching-switch.ts` and `calendar-matching.ts` — matching is off unless a test turns it on; a decision is a new row, never an edit.
+2. `services/bff/src/api/capture-doors.ts` — the route table, then the read doors.
+3. `services/bff/src/api/capture-door-call.ts` (`asCaptureUser`) — the one check every capture door takes first.
+4. `services/bff/src/api/capture-write-doors.ts` — headers and bodies; read its top comment before building a door with `once()`.
+5. `services/bff/src/capture/capture-logging.ts` and `capture-locks.ts`.
+6. `mocks/ring-fence-probe/door-registry.ts` (`probeCaptureDoors`) and `CAPTURE_SURFACES`.
 
 **T004 to T009** (the store, access and calendar groundwork), in reading order:
 

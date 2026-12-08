@@ -1,0 +1,128 @@
+// The capture routes and the doors that read (contracts/capture-bff.openapi.yaml; FR-040). The server asks
+// `captureRouteOf` which door a request is, and `serveCaptureDoor` runs it. The work behind each door is built by its
+// own task; until then the door answers 501.
+import { isRemoved } from "../interactions/interaction-view";
+import { createRegisterReader } from "../register/register-reads";
+import {
+  asCaptureUser, NOT_BUILT, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices, type CaptureOperation,
+  type CaptureRoute,
+} from "./capture-door-call";
+import {
+  addNotesToCaptureInboxDoor, confirmCaptureItemDoor, dismissCaptureItemDoor, retryWaitingAttachmentsDoor,
+  runCalendarMatchingDoor, saveToCaptureInboxDoor, setCalendarMatchingDoor,
+} from "./capture-write-doors";
+import type { RegisterDoorOutcome } from "./register-door-call";
+import { problemOfStoreFailure } from "./register-problems";
+import { refused, unavailable } from "./register-write-doors";
+
+/** The body limit of every door that has no limit of its own. */
+const USUAL_BODY_LIMIT = 4_000;
+/** CR-F018-04 part D: escaping can triple a 4,000-character note. */
+const NOTES_BODY_LIMIT = 16_000;
+/** CR-F018-04 part D: F-016's 32,000 for an interaction, and a choice for each of up to 250 attachments. */
+const CONFIRM_BODY_LIMIT = 48_000;
+
+const ITEM = "/api/v1/capture/items/([^/]+)";
+
+interface RouteRow extends Omit<CaptureRoute, "id"> {
+  method: "GET" | "POST" | "PUT";
+  path: RegExp;
+}
+
+const row = (method: RouteRow["method"], path: string, operation: CaptureOperation, more: Partial<RouteRow> = {}): RouteRow =>
+  ({ method, path: new RegExp(`^${path}$`), operation, kind: "read", ...more });
+
+const ROUTES: readonly RouteRow[] = [
+  row("GET", "/api/v1/capture/settings", "getCaptureSettings"),
+  row("POST", "/api/v1/capture/saves", "saveToCaptureInbox", { kind: "write", bodyLimit: USUAL_BODY_LIMIT }),
+  row("POST", "/api/v1/capture/notes", "addNotesToCaptureInbox", { kind: "write", bodyLimit: NOTES_BODY_LIMIT }),
+  row("GET", "/api/v1/capture/items", "listCaptureItems", { takesQuery: true }),
+  row("GET", "/api/v1/capture/items/count", "getCaptureCount"),
+  // A POST because opening may close the item (FR-020); the contract still calls it a read.
+  row("POST", `${ITEM}/review`, "openCaptureItem"),
+  row("GET", `${ITEM}/source`, "getCaptureItemSource"),
+  row("POST", `${ITEM}/confirm`, "confirmCaptureItem", { kind: "write", bodyLimit: CONFIRM_BODY_LIMIT }),
+  row("POST", `${ITEM}/dismiss`, "dismissCaptureItem", { kind: "write" }),
+  row("GET", "/api/v1/capture/calendar-matching", "getCalendarMatching"),
+  row("PUT", "/api/v1/capture/calendar-matching", "setCalendarMatching", { kind: "write", bodyLimit: USUAL_BODY_LIMIT }),
+  row("POST", "/api/v1/capture/calendar-matching/runs", "runCalendarMatching", { kind: "write" }),
+  row("POST", "/api/v1/capture/waiting-attachments/retries", "retryWaitingAttachments", { kind: "write" }),
+  row("GET", "/api/v1/capture/interactions/([^/]+)/attachment-status", "getMyAttachmentStatus"),
+  row("GET", "/api/v1/capture/rate", "getMyCaptureRate", { takesQuery: true }),
+  row("GET", "/api/v1/interactions/([^/]+)/documents", "listInteractionDocuments"),
+];
+
+/** The capture door a method and path name, or undefined when they name none. */
+export function captureRouteOf(method: string | undefined, path: string): CaptureRoute | undefined {
+  for (const { method: routeMethod, path: pattern, ...route } of ROUTES) {
+    const match = routeMethod === method ? pattern.exec(path) : null;
+    if (match) return { ...route, id: match[1] };
+  }
+  return undefined;
+}
+
+/** The first query parameter that is not declared, is sent twice or is outside its limits. */
+function queryProblem(query: URLSearchParams, limits: Record<string, (value: string) => boolean>): RegisterDoorOutcome | undefined {
+  for (const name of new Set(query.keys())) {
+    const values = query.getAll(name);
+    if (!Object.hasOwn(limits, name) || values.length !== 1 || !limits[name](values[0])) return refused(name);
+  }
+  return undefined;
+}
+
+const isCursor = (value: string) => /^[A-Za-z0-9_-]{1,2048}$/.test(value);
+const isPageSize = (value: string) => /^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 50;
+const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
+const idProblem = (call: CaptureDoorCall) => (UUID.test(call.route.id ?? "") ? undefined : refused("id"));
+
+/** A door that takes no input. */
+const noInput: CaptureDoor = async () => NOT_BUILT;
+/** A door that takes the id in its path. */
+const byId: CaptureDoor = async (_services, call) => idProblem(call) ?? NOT_BUILT;
+
+const listCaptureItemsDoor: CaptureDoor = async (_services, call) =>
+  queryProblem(call.query, { cursor: isCursor, pageSize: isPageSize }) ?? NOT_BUILT;
+
+const getMyCaptureRateDoor: CaptureDoor = async (_services, call) =>
+  queryProblem(call.query, { from: isDate, to: isDate }) ?? NOT_BUILT;
+
+/**
+ * The documents of one interaction. This door follows the interaction's own rule, not the capture right: the
+ * interaction is read as the user first, and a hidden, missing or removed one is the same 404.
+ */
+async function listInteractionDocumentsDoor(services: CaptureDoorServices, call: CaptureDoorCall): Promise<RegisterDoorOutcome> {
+  const badId = idProblem(call);
+  if (badId) return badId;
+  const reader = createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
+  if (!reader) return unavailable;
+  const read = await reader.readOne("interaction", call.route.id!.toLowerCase(), ["status", "state", "removal", "responsiblePerson"]);
+  if (!read.ok) return { kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? read.failure, "one") };
+  if (read.value === undefined || isRemoved(read.value)) return { kind: "problem", problem: { kind: "not_found" } };
+  return NOT_BUILT;
+}
+
+/** The doors behind the capture check: every one but the interaction's document list. */
+const CAPTURE_DOORS: Record<Exclude<CaptureOperation, "listInteractionDocuments">, CaptureDoor> = {
+  getCaptureSettings: noInput,
+  saveToCaptureInbox: saveToCaptureInboxDoor,
+  addNotesToCaptureInbox: addNotesToCaptureInboxDoor,
+  listCaptureItems: listCaptureItemsDoor,
+  getCaptureCount: noInput,
+  openCaptureItem: byId,
+  getCaptureItemSource: byId,
+  confirmCaptureItem: confirmCaptureItemDoor,
+  dismissCaptureItem: dismissCaptureItemDoor,
+  getCalendarMatching: noInput,
+  setCalendarMatching: setCalendarMatchingDoor,
+  runCalendarMatching: runCalendarMatchingDoor,
+  retryWaitingAttachments: retryWaitingAttachmentsDoor,
+  getMyAttachmentStatus: byId,
+  getMyCaptureRate: getMyCaptureRateDoor,
+};
+
+export function serveCaptureDoor(services: CaptureDoorServices, call: CaptureDoorCall): Promise<RegisterDoorOutcome> {
+  const { operation } = call.route;
+  if (operation === "listInteractionDocuments") return listInteractionDocumentsDoor(services, call);
+  return asCaptureUser(services, call, CAPTURE_DOORS[operation]);
+}

@@ -39,6 +39,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const system = await startSystem({
     ports: process.env.SRIH_E2E_PORTS === "settings" ? "settings" : "free", profilePath: writeE2eBackendProfile(), provingWriteDoor: true,
     assistantHarness: { connectorVariables: { CON11_ATTEMPT_TIMEOUT_MS: "8000" } },
+    // F-018: calendar matching stays off, as shipped, unless a capture run asks for it (data-model §3.1).
+    calendarMatchingTestSwitch: process.env.SRIH_E2E_CALENDAR_MATCHING === "on",
   });
   // F-023: the local start runs F-014's internal-people sync only after a later directory pick-up, so until then most
   // hub users have no name. The risk review pictures must name them, so that run alone syncs first.

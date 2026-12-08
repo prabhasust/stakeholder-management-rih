@@ -333,9 +333,10 @@ function profileForSeed(identitySeedPath: string | undefined): string | undefine
 /** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
 export async function startSystem(options: SystemOptions = {}): Promise<StartedSystem> {
   // The backend runs in this process and checks the harness marker in this process's environment before it mounts a
-  // test route (LS-08). Only this test helper sets it, and only for its two test doors.
+  // test route (LS-08). Only this test helper sets it, and only for its two test doors and F-018's test switch.
   const stateDoor = options.saas?.stateDoor;
-  if (options.provingWriteDoor === true || stateDoor !== undefined) process.env.SRIH_TEST_HARNESS = "1";
+  const needsHarnessMarker = options.provingWriteDoor === true || stateDoor !== undefined || options.calendarMatchingTestSwitch === true;
+  if (needsHarnessMarker) process.env.SRIH_TEST_HARNESS = "1";
   // F-041: the webhook state door reads the stores, which exist only once the system has started.
   let hubCounts: () => Promise<{ accepted: number; outcomes: number }> = async () => ({ accepted: 0, outcomes: 0 });
   const startOptions: StartOptions = {
@@ -351,6 +352,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       ...(stateDoor !== undefined
         ? { testRoutes: createWebhookStateDoor(typeof stateDoor === "function" ? stateDoor : () => hubCounts()) }
         : {}),
+      ...(options.calendarMatchingTestSwitch === true ? { calendarMatchingTestSwitch: true } : {}),
     },
     assistantHarness: options.assistantHarness,
     saas: options.saas,

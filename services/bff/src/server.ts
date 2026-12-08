@@ -14,6 +14,7 @@
 // server refuses to start with them outside simulated mode or without the harness variable (LS-08).
 // F-019 (T022): `POST /api/v1/assistant/questions` joins step 6 (assistant/ask-route.ts). Its refusals before a
 // question exists (no or unverified token, the per-client limit) are written once to F-006's log (DEC-F019-13).
+// F-018: the capture doors join step 6 (api/capture-doors.ts). Two have body limits of their own (CR-F018-04 part D).
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createAccessSettingsReader } from "./access/access-settings-reader";
@@ -70,6 +71,9 @@ import {
 import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
 import { readSaasChanges } from "./saas/changes-route";
 import { readSaasHealth } from "./saas/health-route";
+import { captureRouteOf, serveCaptureDoor } from "./api/capture-doors";
+import type { CaptureDoorServices } from "./api/capture-door-call";
+import { isMatchingSwitchedOn } from "./capture/calendar-matching-switch";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
 import type { SaasBackendServices } from "./saas/settings";
 import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
@@ -154,7 +158,7 @@ function assertTestRoutesAllowed(options: BackendOptions): void {
 /** F-018: the same rule for the switch that turns calendar matching on. */
 function assertMatchingTestSwitchAllowed(options: BackendOptions): void {
   if (options.calendarMatchingTestSwitch !== true) return;
-  if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
+  if (options.profile.mode !== "simulated"|| process.env.SRIH_TEST_HARNESS !== "1") {
     throw new Error("The backend refuses the calendar matching test switch outside a simulated test harness.");
   }
 }
@@ -253,7 +257,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
-  | "saas-send" | "saas-changes" | "saas-health";
+  | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -261,6 +265,9 @@ const SAAS_CHANGES_PATH = "/api/v1/saas/changes";
 const SAAS_HEALTH_PATH = "/api/v1/saas/health";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  // F-018's capture doors, split by what the door takes: a body, a query, or neither.
+  const captureRoute = captureRouteOf(method, path);
+  if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
   if (method === "GET" && path === SAAS_HEALTH_PATH) return "saas-health";
   if (method === "POST" && path === SAAS_SEND_PATH) return "saas-send";
   if (method === "GET" && path === SAAS_CHANGES_PATH) return "saas-changes";
@@ -304,13 +311,14 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "saas-send",
+  "capture-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "capture-write"];
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
 const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "saas-changes"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "saas-changes", "capture-query"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -370,6 +378,8 @@ export function createBackendServer(options: BackendOptions): Server {
   // F-016's interaction writes keep theirs the same way, apart from the register's.
   const interactionReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const riskReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const calendarMatchingSwitchedOn = isMatchingSwitchedOn(options.calendarMatchingTestSwitch);
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
@@ -462,7 +472,8 @@ export function createBackendServer(options: BackendOptions): Server {
     let body: unknown;
     if (BODY_ROUTES.includes(apiRoute)) {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS
-        : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
+        : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS
+          : captureRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
       // naming `question`) and writes its one AI query entry (FR-007).
@@ -498,6 +509,21 @@ export function createBackendServer(options: BackendOptions): Server {
       // A send that sent nothing also has its reason in the log (FR-010).
       if (sent.logReason) return refuse(response, sent.problem, sent.logReason, requestId);
       return sendProblem(response, sent.problem, requestId, undefined, sent.field);
+    }
+
+    if (apiRoute === "capture-read" || apiRoute === "capture-query" || apiRoute === "capture-write") {
+      const services: CaptureDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: captureReplies,
+        securityEvents: options.securityEvents, now: () => options.membership.clock.now(), calendarMatchingSwitchedOn,
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = captureRouteOf(request.method, url.pathname)!;
+      const served = await serveCaptureDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      // A stale If-Match is 412. Capture's own 409 reasons name themselves in `field`, so they stay 409.
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: field === undefined ? 412 : undefined, detail });
     }
 
     // F-016's interaction doors: the two form writes (a body of up to 32,000 characters), the page, and the refused delete.

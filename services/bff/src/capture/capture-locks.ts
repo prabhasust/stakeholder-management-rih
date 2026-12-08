@@ -1,0 +1,33 @@
+// Capture's in-memory locks (data-model §9.1; FR-003, FR-012, FR-024). Calls with the same key run one after another,
+// so two overlapping saves, matching runs or attachment retries cannot both act on "nothing there yet". The locks live
+// in this one backend process and are gone when it stops.
+
+/** For each key held now, the work that the next caller of that key waits for. */
+const lastInLine = new Map<string, Promise<unknown>>();
+
+async function withLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const before = lastInLine.get(key) ?? Promise.resolve();
+  // The caller before may have failed. That is theirs to handle; this work still takes its turn.
+  const mine = before.catch(() => undefined).then(work);
+  lastInLine.set(key, mine);
+  try {
+    return await mine;
+  } finally {
+    if (lastInLine.get(key) === mine) lastInLine.delete(key);
+  }
+}
+
+/** One user and one email or meeting: held while a save or a matching run decides whether to create its item. */
+export function withSourceLock<T>(user: string, identity: string, work: () => Promise<T>): Promise<T> {
+  return withLock(JSON.stringify(["source", user, identity]), work);
+}
+
+/** One user's calendar matching run. */
+export function withRunLock<T>(user: string, work: () => Promise<T>): Promise<T> {
+  return withLock(JSON.stringify(["run", user]), work);
+}
+
+/** One user's waiting attachments. */
+export function withAttachmentLock<T>(user: string, work: () => Promise<T>): Promise<T> {
+  return withLock(JSON.stringify(["attachment", user]), work);
+}

@@ -52,6 +52,9 @@ const stored = (entitySet: string) => harness.running.mock.readRows(harness.runn
 const optIns = () => stored("srih_calendaroptins");
 const liveOptIns = () => optIns().filter((row) => row.statecode !== 1);
 const readPoints = () => stored("srih_calendarreadpoints");
+/** The owner's live rows in the hub's own words (the stored columns hold option codes). */
+const ownerList = async (table: string, fields: string[]) =>
+  ok(await harness.connector.listRecords(harness.as(OWNER.hubUserId), table as TableName, { fields })).records;
 
 async function plant(table: TableName, fields: Record<string, unknown>): Promise<string> {
   return ok(await harness.connector.createRecord(harness.as(OWNER.hubUserId), table, fields)).id;
@@ -137,15 +140,18 @@ describe("a new decision (data-model §3, §4)", () => {
     const decision = ok(await setDecision(context(reader), "on"));
     expect(decision).toMatchObject({ state: "on", since: NOW.toISOString() });
     expect(changeSets).toHaveLength(1);
-    expect(changeSets[0].map((write) => `${write.action} ${write.table}`)).toEqual(
+    expect(changeSets[0].map((write) => `${write.action} ${"table" in write ? write.table : ""}`)).toEqual(
       ["create calendar-opt-in", "update calendar-opt-in", "create calendar-read-point"],
     );
     expect(liveOptIns()).toHaveLength(1);
-    expect(liveOptIns()[0]).toMatchObject({
-      srih_decision: "on", srih_recordedby: "user", srih_scope: "hub-wide", srih_sensitivity: "general",
-    });
+    expect(liveOptIns()[0]).toMatchObject({ srih_decision: "on", srih_recordedby: "user" });
+    expect(await ownerList("calendar-opt-in", ["scope", "sensitivity"])).toEqual(
+      [expect.objectContaining({ scope: "hub-wide", sensitivity: "general" })],
+    );
     expect(readPoints()).toHaveLength(1);
-    expect(readPoints()[0]).toMatchObject({ srih_failedruns: 0, srih_scope: "network", srih_sensitivity: "sensitive" });
+    expect(await ownerList("calendar-read-point", ["scope", "sensitivity", "failedRuns"])).toEqual(
+      [expect.objectContaining({ failedRuns: 0, scope: "network", sensitivity: "sensitive" })],
+    );
     expect(String(readPoints()[0].srih_optin)).toBe(decision.state === "on" ? decision.optInId : "");
   });
 
