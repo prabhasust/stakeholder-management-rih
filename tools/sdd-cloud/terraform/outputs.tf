@@ -10,13 +10,18 @@ output "image_repository" {
   value       = "${google_artifact_registry_repository.sdd.location}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.sdd.repository_id}"
 }
 
-output "step_job" {
-  description = "The heavy step job's name, or null while create_jobs is false."
-  value       = one(google_cloud_run_v2_job.step[*].name)
+output "step_jobs" {
+  description = "The step jobs' names by class (heavy, light); empty while create_jobs is false."
+  value       = { for class, job in google_cloud_run_v2_job.step : class => job.name }
+}
+
+output "log_bucket" {
+  description = "The regional log bucket that keeps the jobs' and Cloud Build's logs."
+  value       = google_logging_project_bucket_config.sdd.id
 }
 
 output "agent_service_account" {
-  description = "The identity the step job runs as."
+  description = "The identity the step jobs run as."
   value       = google_service_account.agent.email
 }
 

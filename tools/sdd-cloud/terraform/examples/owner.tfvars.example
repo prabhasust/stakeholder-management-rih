@@ -14,6 +14,7 @@ image_digest = "sha256:<digest printed by the image build>"
 noncurrent_days      = 0 # days an overwritten object version is kept
 run_retention_days   = 0 # days a run's inputs and outputs are kept
 event_retention_days = 0 # days events are kept
+log_retention_days   = 0 # days the regional log bucket keeps the jobs' and builds' logs
 image_keep           = 0 # newest images kept in the repository
 
 # Optional, with their defaults:

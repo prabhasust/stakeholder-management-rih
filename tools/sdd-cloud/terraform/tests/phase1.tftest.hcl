@@ -21,6 +21,7 @@ variables {
   run_retention_days   = 30
   event_retention_days = 30
   image_keep           = 3
+  log_retention_days   = 30
 }
 
 run "a_region_outside_australia_is_refused" {
@@ -49,20 +50,20 @@ run "an_image_tag_instead_of_a_digest_is_refused" {
 
 run "the_step_job_runs_one_task_once_from_the_image_digest" {
   assert {
-    condition     = google_cloud_run_v2_job.step[0].template[0].template[0].max_retries == 1
+    condition     = google_cloud_run_v2_job.step["heavy"].template[0].template[0].max_retries == 1
     error_message = "max_retries must be 1: a usage limit would fail the retry too (spec FR-29, R11)."
   }
   assert {
-    condition     = google_cloud_run_v2_job.step[0].template[0].task_count == 1
+    condition     = google_cloud_run_v2_job.step["heavy"].template[0].task_count == 1
     error_message = "One execution runs one task (spec FR-27)."
   }
   assert {
-    condition     = endswith(google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].image, "@${var.image_digest}")
+    condition     = endswith(google_cloud_run_v2_job.step["heavy"].template[0].template[0].containers[0].image, "@${var.image_digest}")
     error_message = "The job must name its image by digest, never by a tag (plan section 10.3)."
   }
   assert {
     condition = anytrue([
-      for variable in google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].env :
+      for variable in google_cloud_run_v2_job.step["heavy"].template[0].template[0].containers[0].env :
       variable.name == "SDD_CLOUD_BUCKET" && variable.value == "sdd-test-state"
     ])
     error_message = "The job must be told its state bucket (sdd_cloud.backends.open_store)."
@@ -94,7 +95,7 @@ run "every_resource_that_takes_a_location_is_in_australia" {
     error_message = "The image repository must be in var.region."
   }
   assert {
-    condition     = google_cloud_run_v2_job.step[0].location == var.region
+    condition     = google_cloud_run_v2_job.step["heavy"].location == var.region
     error_message = "The step job must be in var.region."
   }
   assert {
@@ -132,7 +133,7 @@ run "jobs_can_be_left_out_until_the_secret_has_a_value" {
 run "the_step_job_keeps_deletion_protection" {
   command = plan
   assert {
-    condition     = google_cloud_run_v2_job.step[0].deletion_protection == true
+    condition     = google_cloud_run_v2_job.step["heavy"].deletion_protection == true
     error_message = "The step job must set deletion_protection = true explicitly."
   }
 }
@@ -149,7 +150,7 @@ run "the_oauth_token_mode_reads_the_subscription_token_secret" {
   }
   assert {
     condition = anytrue([
-      for variable in google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].env :
+      for variable in google_cloud_run_v2_job.step["heavy"].template[0].template[0].containers[0].env :
       variable.name == "CLAUDE_CODE_OAUTH_TOKEN" && variable.value_source[0].secret_key_ref[0].secret == "sdd-claude-oauth-token"
     ])
     error_message = "The job must read CLAUDE_CODE_OAUTH_TOKEN from the secret, never as a plain value."
@@ -165,7 +166,7 @@ run "the_step_job_is_told_its_own_timeout" {
   }
   assert {
     condition = anytrue([
-      for variable in google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].env :
+      for variable in google_cloud_run_v2_job.step["heavy"].template[0].template[0].containers[0].env :
       variable.name == "SDD_TASK_TIMEOUT" && variable.value == "7200s"
     ])
     error_message = "The step job must set SDD_TASK_TIMEOUT to its own timeout (spec FR-31)."

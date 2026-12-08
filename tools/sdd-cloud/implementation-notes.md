@@ -185,6 +185,36 @@ Choices:
   queues a next stage by itself, so it is the one command that honours the hold: it records the
   decision and queues nothing. A plain `run` by the owner still runs.
 
+### T035: the light job and regional logs
+
+- **One job definition for both classes.** `google_cloud_run_v2_job.step` now has one instance per
+  class (`heavy`, `light`), so the two jobs cannot drift apart (ADR-SDDC-06's drawback). A `moved`
+  block keeps phase 1's job (`step[0]`) as `step["heavy"]`. **For the owner's next plan:** it should
+  show `sdd-step` as moved, `sdd-step-light` and the three logging resources to add, and nothing
+  to destroy (Inferred: the mock provider cannot test a move against real state). The output
+  `step_job` became `step_jobs` (by class); nothing read the old one.
+- **New required variable `log_retention_days`**, like the other retention numbers: the plan sets
+  none. The owner adds it to `owner.tfvars` before the next plan (the example file has it).
+- **Sources** for logging.tf (read 9 Dec 2026 through a page-reading helper):
+  - a project exclusion applies to the `_Default` sink only: "Manages a logging exclusion in a
+    project's _Default log sink"
+    (https://github.com/hashicorp/terraform-provider-google/blob/main/website/docs/r/logging_project_exclusion.html.markdown);
+  - a sink to a log bucket in the same project needs no grant: "When the destination is a log
+    bucket in the same project as the sink, the sink is automatically authorized."
+    (https://docs.cloud.google.com/logging/docs/export/configure_export_v2);
+  - the resource types are `cloud_run_job` and `build`
+    (https://docs.cloud.google.com/logging/docs/api/v2/resource-list).
+- **The filter takes every Cloud Run job and every build in the project**, not only names starting
+  `sdd-`: the project is sdd-cloud's own, and more logs kept in Australia is the safe side. The
+  exclusion waits for the sink (`depends_on`), so no log is dropped in between.
+- **No `build.tf` in T035.** The Cloud Build settings from T008 that keep staging and logs in
+  Australia are a regional build and a staging folder in the state bucket (the owner's
+  `sdd-cloud image build`, T064) and logs to Cloud Logging only (`image/cloudbuild.yaml`, T004);
+  phase 1 has them. What was missing is that build logs still landed in the global `_Default`
+  bucket; the sink and exclusion above now take them. `build.tf` comes with T055's optional trigger.
+- **Not done, open for the owner:** the build's source archives under `build/source/` in the
+  state bucket have no lifecycle rule of their own; they are kept until deleted by hand.
+
 ## Phase 1
 
 ### How the checks run on this laptop

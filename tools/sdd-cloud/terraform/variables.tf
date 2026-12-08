@@ -1,4 +1,4 @@
-# Inputs for the phase 1 sdd-cloud infrastructure (plan section 10.2).
+# Inputs for the sdd-cloud infrastructure (plan section 10.2).
 # The owner's values live in their own owner.tfvars, which git ignores (spec Q3). Every location is
 # checked here, because the repository's residency check knows only Azure regions (spec R8, NFR-05).
 
@@ -83,6 +83,29 @@ variable "heavy_timeout" {
   }
 }
 
+# Sizes the owner accepted for the light class (spec Q11, ADR-SDDC-06).
+variable "light_cpu" {
+  description = "vCPUs for the light step job."
+  type        = string
+  default     = "2"
+}
+
+variable "light_memory" {
+  description = "Memory for the light step job."
+  type        = string
+  default     = "4Gi"
+}
+
+variable "light_timeout" {
+  description = "Longest run of one light execution, in seconds with an s (6 hours)."
+  type        = string
+  default     = "21600s"
+  validation {
+    condition     = can(regex("^[0-9]+s$", var.light_timeout))
+    error_message = "light_timeout must be a number of seconds followed by s, for example 21600s."
+  }
+}
+
 variable "bucket_name" {
   description = "Name of the state bucket (bundles, state, leases, queue, events). Globally unique."
   type        = string
@@ -117,6 +140,15 @@ variable "event_retention_days" {
   validation {
     condition     = var.event_retention_days >= 1 && floor(var.event_retention_days) == var.event_retention_days
     error_message = "event_retention_days must be a whole number of days, 1 or more. Set it in owner.tfvars."
+  }
+}
+
+variable "log_retention_days" {
+  description = "Days the regional log bucket keeps the jobs' and Cloud Build's logs."
+  type        = number
+  validation {
+    condition     = var.log_retention_days >= 1 && floor(var.log_retention_days) == var.log_retention_days
+    error_message = "log_retention_days must be a whole number of days, 1 or more. Set it in owner.tfvars."
   }
 }
 
