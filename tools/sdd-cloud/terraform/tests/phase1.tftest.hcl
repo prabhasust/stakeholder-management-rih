@@ -1,0 +1,112 @@
+# Tests for the phase 1 Terraform (spec FR-07, FR-09, FR-10, FR-11, FR-12, NFR-05; tasks T013).
+# They run with a mock Google provider: no credentials, no project, nothing is created.
+# Run from tools/sdd-cloud/terraform: terraform init -backend=false && terraform test
+
+mock_provider "google" {}
+
+# Synthetic test values. The owner's real values live only in their own *.tfvars file (spec Q3).
+variables {
+  project_id           = "sdd-test-project"
+  bucket_name          = "sdd-test-state"
+  image_digest         = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  noncurrent_days      = 7
+  run_retention_days   = 30
+  event_retention_days = 30
+  image_keep           = 3
+}
+
+run "a_region_outside_australia_is_refused" {
+  command = plan
+  variables {
+    region = "us-central1"
+  }
+  expect_failures = [var.region]
+}
+
+run "a_secondary_region_outside_australia_is_refused" {
+  command = plan
+  variables {
+    secondary_region = "asia-southeast1"
+  }
+  expect_failures = [var.secondary_region]
+}
+
+run "an_image_tag_instead_of_a_digest_is_refused" {
+  command = plan
+  variables {
+    image_digest = "latest"
+  }
+  expect_failures = [var.image_digest]
+}
+
+run "the_step_job_runs_one_task_once_from_the_image_digest" {
+  assert {
+    condition     = google_cloud_run_v2_job.step[0].template[0].template[0].max_retries == 1
+    error_message = "max_retries must be 1: a usage limit would fail the retry too (spec FR-29, R11)."
+  }
+  assert {
+    condition     = google_cloud_run_v2_job.step[0].template[0].task_count == 1
+    error_message = "One execution runs one task (spec FR-27)."
+  }
+  assert {
+    condition     = endswith(google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].image, "@${var.image_digest}")
+    error_message = "The job must name its image by digest, never by a tag (plan section 10.3)."
+  }
+}
+
+run "the_state_bucket_is_private_versioned_and_in_one_australian_region" {
+  assert {
+    condition     = lower(google_storage_bucket.state.location) == var.region
+    error_message = "The state bucket must be in var.region, a single Australian region (NFR-05)."
+  }
+  assert {
+    condition     = google_storage_bucket.state.public_access_prevention == "enforced"
+    error_message = "Public access prevention must be enforced (NFR-04)."
+  }
+  assert {
+    condition     = google_storage_bucket.state.uniform_bucket_level_access == true
+    error_message = "The state bucket must use uniform access (NFR-04)."
+  }
+  assert {
+    condition     = google_storage_bucket.state.versioning[0].enabled == true
+    error_message = "The state bucket must keep versions (NFR-04)."
+  }
+}
+
+run "every_resource_that_takes_a_location_is_in_australia" {
+  assert {
+    condition     = google_artifact_registry_repository.sdd.location == var.region
+    error_message = "The image repository must be in var.region."
+  }
+  assert {
+    condition     = google_cloud_run_v2_job.step[0].location == var.region
+    error_message = "The step job must be in var.region."
+  }
+  assert {
+    condition = alltrue([
+      for replica in google_secret_manager_secret.credential[0].replication[0].user_managed[0].replicas :
+      startswith(replica.location, "australia-")
+    ])
+    error_message = "Every replica of the credential secret must be in Australia."
+  }
+}
+
+run "the_vertex_mode_has_no_credential_secret" {
+  variables {
+    auth_mode = "vertex"
+  }
+  assert {
+    condition     = length(google_secret_manager_secret.credential) == 0
+    error_message = "Vertex AI uses the service account, so no secret is created (plan section 7.3)."
+  }
+}
+
+run "jobs_can_be_left_out_until_the_secret_has_a_value" {
+  variables {
+    create_jobs = false
+  }
+  assert {
+    condition     = length(google_cloud_run_v2_job.step) == 0
+    error_message = "create_jobs = false must create no job (plan risk K9)."
+  }
+}
