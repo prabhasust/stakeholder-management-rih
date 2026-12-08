@@ -46,6 +46,9 @@ yours and stay out of git. Nothing here touches a real feature, branch or `.sdd/
    terraform init -backend-config="bucket=<terraform state bucket>"
    terraform apply -var-file=owner.tfvars -var=create_jobs=false
    ```
+   Retention values, owner decision of 8 Dec 2026 ("7 / 30 / 30 / 5 (Recommended)"):
+   `noncurrent_days = 7`, `run_retention_days = 30`, `event_retention_days = 30`, `image_keep = 5`
+   (implementation-notes.md, T014).
 3. **Build the image and plan the job** with one command (T064), from the repository root. Run
    it again whenever the image changes, then apply as in step 5.
    ```
@@ -118,7 +121,9 @@ execution metrics) and how long each step took.
   both are in implementation-notes.md, T004: one hook test allowed to fail while DLG-001 relaxes
   `guard_bash.py`, and named vendor files allowed in the image's secret scan.
 - Part B: not run yet.
-- Part C: not run yet (owner).
+- Part C: in progress (owner, 8 Dec 2026). Reported by the coordinator: `terraform init` succeeded
+  against the state bucket; the first plan stopped only because the retention values were empty,
+  and the owner has since chosen them (step 2).
 - Secret scans run by the owner, 8 Dec 2026 (owner's words: "gitleaks clean on both"):
   `gitleaks git --no-banner --log-opts="98b284cc..HEAD" .` and
   `gitleaks dir --no-banner tools/sdd-cloud`, covering commits `60bd2abf`, `fc7ffe6e` and

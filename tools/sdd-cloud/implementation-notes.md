@@ -123,7 +123,10 @@ bucket with Cloud Storage's precondition rules every time, and against the owner
   repository `sdd` but not the image; T004's build pushes the same name.
 - **Retention:** the plan gives no numbers for `noncurrent_days`, `run_retention_days`,
   `event_retention_days` or `image_keep`, so they are required variables. The example file's zeros
-  are refused by the checks until the owner chooses.
+  are refused by the checks until the owner chooses. **Owner decision, 8 Dec 2026:** "7 / 30 / 30 /
+  5 (Recommended)", that is `noncurrent_days = 7`, `run_retention_days = 30`,
+  `event_retention_days = 30` and `image_keep = 5`. The owner set them in `owner.tfvars`. They are
+  policy values, not project values, so they may be written in the repository.
 - **Run retention rule:** Cloud Storage lifecycle rules take no wildcards, so "delete
   `features/*/runs/` after `run_retention_days`" (plan section 10.1) is a rule on the prefix
   `features/` and the file names a run writes (plan section 5.1). A new file name in a run folder
