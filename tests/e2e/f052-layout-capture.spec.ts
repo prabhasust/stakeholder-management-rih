@@ -87,6 +87,7 @@ function measure(page: Page): Promise<{ scale: number; elements: Partial<LayoutE
         radius: style.borderRadius,
         fontSize: text === "" ? "" : style.fontSize,
         stretched: (parentStyle.display.includes("flex") || parentStyle.display.includes("grid")) && ["normal", "stretch"].includes(parentStyle.alignItems),
+        inline: style.display === "inline",
       };
       const empty = ["", 0, false, "0px 0px 0px 0px", "0px"];
       for (const [name, value] of Object.entries(measured)) if (empty.includes(value as never)) delete measured[name];

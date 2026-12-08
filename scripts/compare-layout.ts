@@ -31,6 +31,8 @@ export interface LayoutElement {
   fontSize: string;
   /** True when the element is stretched to the height of its neighbours. */
   stretched: boolean;
+  /** True for an inline box, whose height is its font's own. Read from the after capture only. */
+  inline?: boolean;
 }
 
 export interface LayoutRecord {
@@ -76,12 +78,17 @@ function firstOrderDifference(before: LayoutElement[], after: LayoutElement[]): 
 
 const described = (element: LayoutElement | undefined) => (element === undefined ? "(nothing)" : `${element.selector} "${element.text}"`);
 
+/** A table row and its cells are always as tall as the tallest cell of the row. */
+const sharesRowHeight = (element: LayoutElement) => /^(tr|td|th)\b/.test(element.selector);
+
 /**
- * A height may differ only because text wraps onto fewer lines: in the element itself, or, for one stretched to its
- * neighbours' height, somewhere else on the page (the neighbour it is stretched to).
+ * A height may differ only because the text changed it: an inline box is as tall as its font; otherwise the text wraps
+ * onto fewer lines, in the element itself or, for one stretched to its neighbours' height, somewhere else on the page
+ * (the neighbour it is stretched to).
  */
 function followsText(before: LayoutElement, after: LayoutElement, pageWrapsLess: boolean): boolean {
-  return after.lines < before.lines || (before.stretched && pageWrapsLess);
+  if (after.inline && !differs(before.lineBox, after.lineBox)) return true;
+  return after.lines < before.lines || ((before.stretched || sharesRowHeight(before)) && pageWrapsLess);
 }
 
 type Found = Pick<Difference, "failing" | "kind" | "property" | "element" | "before" | "after">;
