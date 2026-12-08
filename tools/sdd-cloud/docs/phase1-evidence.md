@@ -1,14 +1,16 @@
 # sdd-cloud phase 1 evidence (T020)
 
-**Needs input.** Part A passed on the laptop's arm64 build, and part B, the screenshot comparison,
+**Accepted by the owner, 8 Dec 2026:** "Phase 1 accepted; I sign ADR-SDDC-07 and 08", covering
+this file as it stood at `df2abafe`. The peak memory of each execution was not recorded before
+acceptance; it can be added when the owner reads it.
+
+Part A passed on the laptop's arm64 build, and part B, the screenshot comparison,
 ran on 8 Dec 2026 (owner: "run part B now"). The owner decided Q13 from part B on 8 Dec 2026: cloud
 pictures are accepted, with a laptop check at each pr gate. The owner's first cloud probe (part C)
 found two defects, both fixed. The rerun on 8 Dec 2026 completed the round trip: the spec stage in
 the cloud, a local G2 decision, then the plan stage in the cloud. It found one new defect (defect 3:
 the agent's `python3` in the image had no PyYAML). The owner chose to fix it now; it is fixed
-(T073, T074), and the owner rebuilt the cloud image and applied it. Two values are still to be
-recorded: each execution's peak memory. Phase 1 stops here: the owner reviews this file before
-anything else is built.
+(T073, T074), and the owner rebuilt the cloud image and applied it.
 
 Labels: **Observed** (run and seen), **Inferred** (reasoned, not run), **not run yet**.
 

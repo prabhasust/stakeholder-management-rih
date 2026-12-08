@@ -56,6 +56,10 @@ folder the path guard accepts is done: the worktree `../srih-sdd-cloud` on branc
 
 ## Phase 1: prove one real stage round trip (T001 to T020, T063 to T070, T073, T074)
 
+**Accepted by the owner on 8 Dec 2026:** "Phase 1 accepted; I sign ADR-SDDC-07 and 08", after
+reviewing `phase1-evidence.md` at `df2abafe`. Not recorded at acceptance: the peak memory of the two
+probe executions (the owner's to read in the Cloud Run console). Phase 2 may start.
+
 - [ ] T001 [FR-53] Write the failing tests for reading `sdd-cloud.yaml`: every key in plan section 3 is read; a missing required key, an unknown key, a stage in both classes, and a region-free file are refused with a plain message; defaults apply where the plan gives one. — `tools/sdd-cloud/tests/test_config.py`, `tools/sdd-cloud/tests/fixtures/sdd-cloud.*.yaml` — verified by: the tests fail (no module yet)
 - [ ] T002 [FR-53] Build `config.py` and write this repository's `sdd-cloud.yaml` at the repository root with the plan's values; the `records` destinations stay as placeholders until the owner names them. — `tools/sdd-cloud/sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: T001 passes
 - [ ] T003 [FR-13, FR-14, FR-19, FR-20, FR-22] Write the failing tests for manifests and git work on temporary repositories with real git: every file hashed; a changed byte is caught; the manifest is written last; the `wip` commit takes tracked and untracked changes but not `snapshot_exclude` paths and lists the files in its message; a bundle holds the feature and base branches; fetch into `refs/remotes/cloud/<id>`; fast-forward refused when the local branch moved or the worktree is dirty; tree hash equal after a round trip. — `tools/sdd-cloud/tests/test_manifest.py`, `tools/sdd-cloud/tests/test_gitops.py` — verified by: the tests fail

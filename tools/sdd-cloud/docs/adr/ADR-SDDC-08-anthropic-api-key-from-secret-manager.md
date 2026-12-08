@@ -1,6 +1,6 @@
 # ADR-SDDC-08 — The Claude credential comes from Secret Manager (first an Anthropic API key, now a subscription token)
 
-- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`. The owner chose option A for spec Q2 on 8 Dec 2026. **Changed by the owner later on 8 Dec 2026 to option B** (see "Change, 8 Dec 2026" below); a person re-approves this record at the code gate.
+- **Status:** Accepted, 8 Dec 2026, by Prabha Periasamy, product owner: "I sign ADR-SDDC-01 to 15" (typed in the sdd-cloud review session and relayed to this session). The signature covers this record as it stood at commit `1715b684`. The owner chose option A for spec Q2 on 8 Dec 2026. Changed by the owner later on 8 Dec 2026 to option B (see "Change, 8 Dec 2026" below). **Signed again on 8 Dec 2026** by Prabha Periasamy, product owner: "Phase 1 accepted; I sign ADR-SDDC-07 and 08" (typed in this session). The new signature covers this record as it stood at commit `df2abafe`.
 - **Plan decision:** D8
 - **Requirements driving it:** FR-04; US-11; NFR-03
 - **Context:** Claude Code in each job needs a credential. No secret may be in the image, the repository, Terraform state or a log. Usage limits on the subscription have already paused builds (`resume-1601.sh`, 4 Dec).
