@@ -1,9 +1,10 @@
 # sdd-cloud decision records
 
-**Needs input.** Fifteen proposed ADRs for the product owner to sign before phase 1 (spec Q9,
+**Needs input.** Sixteen proposed ADRs for the product owner to sign before phase 1 (spec Q9,
 answered 8 December 2026). They turn decisions D1 to D14 of [`plan.md`](../plan.md) section 18 into
 records. ADR-SDDC-15 adds the platform choice, because `AGENTS.md` asks for an ADR for every new
-external service and dependency, and D1 to D14 do not cover Google Cloud itself.
+external service and dependency, and D1 to D14 do not cover Google Cloud itself. ADR-SDDC-16
+records the browser decision (spec Q14), made after the first fifteen were written.
 
 These records live in the module folder, not in the product's `docs/adr/`. They are about the build
 tooling, not the product, and the module folder is copied whole to other repositories (D12).
@@ -12,7 +13,7 @@ tooling, not the product, and the module folder is copied whole to other reposit
 
 Read each record. Then either:
 
-- tell the agent in the chat which ADRs you accept (for example "ADR-SDDC-01 to 15 accepted"). The
+- tell the agent in the chat which ADRs you accept (for example "ADR-SDDC-01 to 16 accepted"). The
   agent writes your words, your name and the date into each **Status** line and commits that; or
 - edit the **Status** lines yourself and commit them.
 
@@ -38,6 +39,7 @@ change to match before phase 1 starts.
 | [ADR-SDDC-13](ADR-SDDC-13-one-audit-file-per-execution.md) | One audit file per execution, merged when read | D13 | | Proposed |
 | [ADR-SDDC-14](ADR-SDDC-14-per-worktree-commit-guard.md) | A per-worktree hooks path refuses commits on a feature the cloud holds | D14 | | Proposed |
 | [ADR-SDDC-15](ADR-SDDC-15-google-cloud-run-in-australia.md) | Stage jobs run on Google Cloud Run in Australia; Claude through the Anthropic API | D15 | Q4, Q5 | Proposed |
+| [ADR-SDDC-16](ADR-SDDC-16-playwright-chromium-in-the-image.md) | The browser tests in the image run in Playwright's bundled Chromium | D16 | Q14 | Proposed |
 
 ## Sources used
 

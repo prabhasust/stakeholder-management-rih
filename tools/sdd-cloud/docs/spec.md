@@ -1,7 +1,8 @@
 # sdd-cloud: specification
 
 **Needs input.** The owner answered the open questions on 8 December 2026 (section 9). Phase 1
-starts when the owner has signed the ADRs in [`adr/`](adr/README.md) and answered Q13 and Q14.
+starts when the owner has signed the ADRs in [`adr/`](adr/README.md). Q13 is decided at the end of
+phase 1, from the screenshot comparison.
 
 | | |
 |---|---|
@@ -188,7 +189,7 @@ the result back, as if it had run on the laptop.
 
 | ID | Requirement |
 |---|---|
-| FR-01 | One image carries everything a stage needs: git, Python with uv, the Spec Kit CLI (`specify`), Node and npm at the versions in `.nvmrc` and `package.json`, the Playwright browsers for the version in `package-lock.json`, the fonts for screen pictures (constitution P21; section 10, R15; Q13), the Claude Code CLI, gitleaks, openssl, and the `sdd-cloud` job entrypoint. Every tool is pinned to a version, and the base image to a digest. |
+| FR-01 | One image carries everything a stage needs: git, Python with uv, the Spec Kit CLI (`specify`), Node and npm at the versions in `.nvmrc` and `package.json`, Playwright's bundled Chromium for the version in `package-lock.json` (no Google Chrome; Q14), the fonts for screen pictures (constitution P21; section 10, R15; Q13), the Claude Code CLI, gitleaks, openssl, and the `sdd-cloud` job entrypoint. Every tool is pinned to a version, and the base image to a digest. |
 | FR-02 | The job runs the driver (`tools/sdd.py`, `tools/agent_stage.py`), the workflows, the prompts, `.specify/` and `.claude/` from the commit it restored, not from copies in the image, so a change merged into the base takes effect without a new image. The image also holds a pinned copy of the SDD package for its self-test and for a repository that lacks one; each run records which copy it used. (This refines the owner's ask; see section 10, R4.) |
 | FR-03 | The image pre-fills the npm cache for the lock file it was built from, and the Node modules are built for Linux. |
 | FR-04 | The Claude credential is a run-time setting with three modes (`api_key` default, `oauth_token`, `vertex`). Secret values come from Secret Manager at run time and are never baked into the image. |
@@ -243,7 +244,7 @@ the result back, as if it had run on the laptop.
 | FR-33 | The job accepts `MERGE_REFS` (refs to merge into the feature branch first) and `MERGE_ON_CONFLICT` (`stop`, the default, or `builder`), as in US-06. |
 | FR-34 | Before uploading, the job removes the Claude credential's literal value from every log and file it uploads, and runs gitleaks on the commits it made. If a secret is found, the outputs go to a quarantine folder, the result is `secret-found`, and `status` shows it first. |
 | FR-35 | While the stage runs, the job writes a progress record at a fixed interval: the Spec Kit step, the tasks ticked and the time since the last change. |
-| FR-57 | The outcome records the run environment: the operating system, the browser the end-to-end tests used (name and version) and the default sans-serif font. `pull` prints it and writes it beside the review pack as `cloud-run-<execution>.md`, so a reviewer sees it with the pack. The module never edits a pack (R17, Q14). |
+| FR-57 | The job runs the browser tests in Playwright's bundled Chromium and removes `SRIH_BROWSER_CHANNEL` from the stage's environment (Q14). It gives the driver the run environment in `SDD_RUN_ENVIRONMENT` (cloud job and execution, operating system, `browser: Playwright Chromium` with the Playwright version, default sans-serif font), and every review pack from a cloud run states it in its header and next to the tests it lists (driver adapter A6, plan section 9). The outcome records the same, and `pull` prints it. The module never edits a pack after the driver writes it (R17). |
 | FR-58 | Scripts listed under `laptop_only` in `sdd-cloud.yaml` are refused to the agent inside a job, by a deny rule in the container's user-level Claude Code settings (never in the repository's `.claude/settings.json`). The outcome lists them as laptop steps pending, and `pull` prints the commands to run them on the laptop before the gate is decided. Until the owner accepts cloud pictures (Q13), the list holds the owner screenshot scripts `test:e2e:shots-*` (R18). |
 
 ### Scheduling and monitoring (owner capability 3)
@@ -331,7 +332,7 @@ the result back, as if it had run on the laptop.
   (`tests/e2e/playwright.config.ts`), so more CPUs do not make it faster. **Observed:** the same
   file picks the browser in `browserChannel()`: `SRIH_BROWSER_CHANNEL` if set, else installed Google
   Chrome on macOS, else Playwright's bundled browser. The laptop's runs use installed Chrome; the
-  image's would use Playwright's Chromium (R17, Q14).
+  image's use Playwright's Chromium (R17; owner decision Q14).
 - ASSUMPTION A6: The main checkout stays on the base branch, as `merge_branch` requires.
 - ASSUMPTION A7: Only `F-*` feature runs go to the cloud in the first version.
 - ASSUMPTION A8: One owner and one laptop. The lease protects against the laptop and the cloud
@@ -339,8 +340,8 @@ the result back, as if it had run on the laptop.
 
 ## 9. Owner decisions
 
-The owner answered every open question on 8 December 2026. Q14 was added afterwards (R17) and is
-open. The questions as first asked, with
+The owner answered every open question on 8 December 2026. Q14 was added afterwards (R17) and
+answered the same day. The questions as first asked, with
 their reasoning, are in commit `ef560cb`. Decisions D1 to D14 of `plan.md` section 18, and the
 platform choice that `AGENTS.md` requires a record for, are written as ADRs in [`adr/`](adr/README.md)
 for the owner to sign before phase 1 (Q9).
@@ -355,12 +356,12 @@ for the owner to sign before phase 1 (Q9).
 | Q6 | Notifications | **None.** The owner follows progress in the Claude Code chat, where the coordinator agent uses `status` and `watch` | No notification channel, alert policy or Pub/Sub topic (FR-07, FR-39, FR-44); ADR-SDDC-09 |
 | Q7 | Keep WVR-E2E-01 and DEC-TEST-LOAD-01 for cloud runs? | **Keep both** until three features have run in the cloud, then decide | NFR-14 unchanged; the owner decides again after T047 |
 | Q8 | May the coordinator job approve delegated gates in the cloud? | **Yes**, within DLG-001. The owner extends DLG-001 to the end of 11 Dec 2026 (`governance/decisions/agent-delegation.yaml` is human-owned: the owner makes that edit) | Delegated mode is in scope (US-09.3, FR-50, T051, T052). It falls back to a draft whenever DLG-001 has expired or does not cover the feature or gate |
-| Q9 | Decision record for new services and dependencies | **ADRs that the owner signs before phase 1** | [`adr/`](adr/README.md), ADR-SDDC-01 to 15 |
+| Q9 | Decision record for new services and dependencies | **ADRs that the owner signs before phase 1** | [`adr/`](adr/README.md), ADR-SDDC-01 to 16 |
 | Q10 | Who runs what | **As recommended:** the owner runs `terraform apply`, image builds and secret values; the coordinator agent may run `run`, `pull`, `status`, `logs`, `watch` and `decide` within FR-47 | As written |
 | Q11 | Slots and sizes | **As proposed:** 3 slots in total, 2 heavy; heavy jobs 8 vCPU, 16 GiB and 24 hours; light jobs 2 vCPU, 4 GiB and 6 hours | plan sections 3 and 10.2 |
 | Q12 | Nightly time | **01:00 Australia/Sydney** | plan section 3 |
 | Q13 | May P21 screen pictures come from a cloud job (Linux)? | **Partly answered.** The owner named the design reference's theme version 3 (`design/design-system.md` version 3 on the base branch, applied by F-052) as what pictures are compared with. Version 3 still uses the system font stack and loads no font file, so the Linux font difference (R15) remains. Until the owner confirms cloud pictures, the default is: the owner screenshot scripts (`test:e2e:shots-*`) run on the laptop only (FR-58, R18); the image still carries Roboto as its default sans-serif; and the phase 1 probe runs one screenshot script in a job and compares it with the laptop's run, so the owner decides with evidence. The phase 2 feature then repeats the comparison on a real screen | FR-01, FR-58, NFR-14; T004, T020, T036, T061, T062 |
-| Q14 | Which browser do the end-to-end tests use in a cloud job? | **Open.** The laptop runs installed Google Chrome; the image would run Playwright's bundled Chromium (R17). Recommended: **(a) Playwright's Chromium**, pinned with Playwright 1.65.1, with every cloud run recording it beside the pack (FR-57). (b) Install Google Chrome stable and set `SRIH_BROWSER_CHANNEL=chrome`: closer to the laptop, but Chrome stable is not pinned, so the image is not reproducible (FR-09) | FR-01, FR-57, NFR-14; T004, T020 |
+| Q14 | Which browser do the end-to-end tests use in a cloud job? | **Playwright's bundled Chromium**, pinned with Playwright 1.65.1 ("accept Chromium for the browser", relayed from the owner by the review session). The image installs no Google Chrome and the job does not set `SRIH_BROWSER_CHANNEL`. Every pack from a cloud run states `browser: Playwright Chromium` next to the tests it lists. Rejected: Google Chrome stable in the image, because it is not pinned, so runs would not be reproducible (FR-09) | FR-01, FR-57, NFR-14; plan D16, ADR-SDDC-16; T004, T009, T010, T020 |
 
 ## 10. Findings that refine the agreed design
 
@@ -384,7 +385,7 @@ These came from reading the code. Each is reflected in the requirements above.
 | R14 | The first draft's worktree sat under `.claude/worktrees/`, and the repository's path guard measures paths from the session's project folder, so it treated every file there as human-owned `.claude/**`. The documents could not be written on that branch. | **Resolved 8 Dec 2026.** The module is built in a worktree beside the main checkout (`../srih-sdd-cloud`, branch `chore/sdd-cloud`), where the guard measures paths from that folder. Every build session for this module uses that folder or one like it (plan section 17, risk K1). |
 | R15 | Constitution 1.5.0 adds P21 (after draft 1): a screen counts as built only when pictures of the started system, at the plan's viewports, themes and states, were compared with the design reference. In a cloud job those pictures come from Linux Chromium, whose fonts differ from the Mac's. **Observed:** F-051 keeps its pictures under `specs/<feature>/evidence/`, which is tracked, so they travel in the `wip` commit. | The image carries the fonts (FR-01), the fidelity rule covers P21 (NFR-14), and the owner decides whether cloud pictures count (Q13). `snapshot_exclude` must never list the evidence folder. |
 | R16 | Dependencies stay with the driver: `features.yml` holds `depends_on`, waves and foundation features, and `unmet_before_start` (`tools/sdd.py`) keeps a feature `blocked` until its dependencies are closed, that is merged into the base. Jobs never merge (FR-28), so a dependent feature becomes `ready` only after a local merge, and nothing then queues it: a merge at night leaves it idle. | `sdd-cloud run --ready` (FR-56, US-04.3), run by the coordinator after each local merge. The dispatcher stays unaware of dependencies (ADR-SDDC-04 unchanged). Plan risk K16. |
-| R17 | `browserChannel()` in `tests/e2e/playwright.config.ts` uses `SRIH_BROWSER_CHANNEL`, else installed Google Chrome on macOS, else Playwright's bundled browser. On the laptop the tests run in installed Chrome; in the Linux image they would run in Playwright's Chromium. | Owner decision Q14. Every run records the browser (FR-57); the phase 1 probe records which browser ran (T020). |
+| R17 | `browserChannel()` in `tests/e2e/playwright.config.ts` uses `SRIH_BROWSER_CHANNEL`, else installed Google Chrome on macOS, else Playwright's bundled browser. On the laptop the tests run in installed Chrome; in the Linux image they run in Playwright's Chromium. The performance test configurations (`tests/performance/playwright.*.config.ts`) use the same fallback. **Observed:** the driver writes the review pack once, at the gate (`tools/sdd.py` `build_pack`), so a line it adds there stays with the pack. | Owner decision Q14: Playwright's Chromium (ADR-SDDC-16). Every pack from a cloud run states the browser (FR-57, adapter A6); the phase 1 probe records which browser actually ran (T020). |
 | R18 | `package.json` has owner screenshot scripts (`test:e2e:shots-before`, `-after`, `-patterns`, `-families` and `-families-after` at `7203d19`; `-timeline` too on the base branch tip). They make screens for the owner, who judges what is visible against theme version 3. Linux fonts and anti-aliasing differ from macOS (Inferred, not tested). | Laptop only until the phase 1 comparison (FR-58, Q13, T020). |
 
 ## Sources used

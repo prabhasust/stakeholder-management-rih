@@ -2,7 +2,7 @@
 
 **Needs input.** How the module described in [`spec.md`](spec.md) is built, with the owner's answers
 of 8 December 2026 (spec section 9). Phase 1 starts when the owner has signed the ADRs in
-[`adr/`](adr/README.md) and answered spec Q13 and Q14.
+[`adr/`](adr/README.md). Spec Q13 is decided at the end of phase 1, from the screenshot comparison.
 
 | | |
 |---|---|
@@ -91,7 +91,7 @@ tools/sdd-cloud/
   sdd-cloud.py                      launcher: a uv script with pinned dependencies, like tools/sdd.py
   README.md                         how to use it (phase 2)
   docs/spec.md, plan.md, tasks.md   these documents; runbook.md (phase 5)
-  docs/adr/                         ADR-SDDC-01 to 15, signed by the owner (spec Q9)
+  docs/adr/                         ADR-SDDC-01 to 16, signed by the owner (spec Q9)
   sdd_cloud/
     cli.py                          the commands: run (and run --ready), pull, decide, records, status, logs, watch,
                                     peek, audit, lease, hold, release, cancel, image, nightly
@@ -224,10 +224,9 @@ What each side does, in order:
    `.sdd/audit.d/<execution>.jsonl`.
 6. Remove the commit guard and the local lease copy. Delete the lease object, only if its
    generation is the one read in step 1.
-7. Write the run environment beside the review pack (`cloud-run-<execution>.md`: operating system,
-   browser and version, default sans-serif font; spec FR-57). Print `sdd status` for the feature,
-   any laptop steps pending with their commands (spec FR-58), and the next command (for example
-   the `decide` line).
+7. Print `sdd status` for the feature, the run environment from the outcome (spec FR-57; the pack
+   already states it), any laptop steps pending with their commands (spec FR-58), and the next
+   command (for example the `decide` line).
 
 `pull` is safe to repeat: if the branch already points at the cloud head and the lease is gone, it
 reports "already pulled" and changes nothing.
@@ -327,7 +326,10 @@ laptop steps pending (spec FR-58), any stop note path, and any conflicting files
 5. Set the credential for the chosen auth mode and remove every other Claude credential variable
    (as `resume-1601.sh` does today). Set `SDD_CLOUD_JOB=1`, `SDD_HOME=/work/repo`,
    `SDD_AUDIT_FILE=.sdd/audit.d/<execution>.jsonl`, and the variables that turn off Claude Code's
-   auto-update (name from the Claude Code environment-variable page; checked at T004). Write a
+   auto-update (name from the Claude Code environment-variable page; checked at T004). Remove
+   `SRIH_BROWSER_CHANNEL`, so the tests use Playwright's Chromium, and set `SDD_RUN_ENVIRONMENT`
+   (for example `cloud job <execution>; Linux; browser: Playwright Chromium (Playwright 1.65.1);
+   sans-serif: Roboto`) for the pack (adapter A6; spec FR-57, Q14). Write a
    deny rule for each `laptop_only` script into the container's user-level Claude Code settings,
    never into the repository's `.claude/settings.json` (spec FR-58). A setting in the environment
    cannot do this: the driver lets `agent.env` override the environment (`tools/sdd.py`
@@ -429,8 +431,8 @@ Policy the residency check relies on. The module also has its own check (T013), 
 
 ## 9. Changes to `tools/sdd.py` (the adapter)
 
-About 20 lines, all behind two environment variables, so the laptop behaves exactly as today when
-`sdd-cloud` is not used.
+About 25 lines, all behind three environment variables (`SDD_AUDIT_FILE`, `SDD_CLOUD_JOB`,
+`SDD_RUN_ENVIRONMENT`), so the laptop behaves exactly as today when `sdd-cloud` is not used.
 
 | # | Where | Change | Why |
 |---|---|---|---|
@@ -439,6 +441,7 @@ About 20 lines, all behind two environment variables, so the laptop behaves exac
 | A3 | new `cloud_lease(fid)` | Read `.sdd/cloud/leases/<fid>.json`; always `None` when `SDD_CLOUD_JOB=1`. | The local copy of the lease. |
 | A4 | `status_of()` | First line: if `cloud_lease(fid)` exists, return `("cloud", "<lease state> <run-id>")`. | `sdd status` shows cloud features. Because `approve`, `retry`, `merge`, `advance` and `start` already require another status, they then refuse by themselves. |
 | A5 | `cmd_reject`, `cmd_reset`, `cmd_rebind`, `mark_merged` | Refuse when `cloud_lease(fid)` exists, naming `sdd-cloud pull <fid>`. | These four do not check the status first. |
+| A6 | `build_pack()` | When `SDD_RUN_ENVIRONMENT` is set, add it as a line in the pack's header, and above the verification log in the pr pack (the tests the pack lists). | Every pack from a cloud run states `browser: Playwright Chromium` next to its tests (spec FR-57, Q14). The driver writes the pack once, at the gate, so the line stays with it. |
 
 No other driver change. Path rewriting is done by `sdd-cloud`, not the driver. The adapter is one
 commit with its own tests (T009, T010).
@@ -498,7 +501,7 @@ PROPOSAL for pins, each read from the repository or the laptop on 8 Dec 2026:
 |---|---|---|
 | Base | official Node image `24.18.0` on Debian, by digest | `.nvmrc`, `package.json` engines |
 | npm | 11.16.0 | `package.json` engines |
-| Playwright browsers | 1.65.1: Playwright's Chromium with its system libraries. Google Chrome is not installed, so `browserChannel()` falls back to it (spec R17; option (a) of Q14) | `package-lock.json`, `tests/e2e/playwright.config.ts` |
+| Playwright browsers | 1.65.1: Playwright's bundled Chromium with its system libraries. Google Chrome is not installed and the job does not set `SRIH_BROWSER_CHANNEL`, so `browserChannel()` falls back to it (spec R17, Q14; D16) | `package-lock.json`, `tests/e2e/playwright.config.ts` |
 | Python | the Debian release's Python 3 (3.10 or later is required by `tools/sdd.py`) | `tools/sdd.py` header |
 | uv | 0.9.18 | laptop (**Observed**) |
 | Spec Kit CLI `specify` | 0.12.11 | `.specify/init-options.json`, laptop |
@@ -617,7 +620,7 @@ The owner prices these with Google Cloud's pricing calculator and the Q11 sizes 
 |---|---|---|---|
 | Unit | manifest and hashes; lease moves with generation preconditions; action and class choice from `sdd status` fixtures; outcome classification from fixture logs and stop notes; path rewrite; config checks; dispatcher slot rules; agent-session detection; redaction | pytest with the folder backend and fakes | laptop, no cloud |
 | Git | wip commit; bundle create, fetch and fast-forward; refusal when the branch moved or the worktree is dirty; tree-hash equality after a round trip | pytest on temporary repositories with real git | laptop |
-| Adapter | A1 to A5 | pytest with a temporary `SDD_HOME`, a one-feature `SDD_MANIFEST`, and a stub `specify` on `PATH` that writes a fake run state | laptop |
+| Adapter | A1 to A6 | pytest with a temporary `SDD_HOME`, a one-feature `SDD_MANIFEST`, and a stub `specify` on `PATH` that writes a fake run state | laptop |
 | Round trip without cloud | `run` → entrypoint → `pull` with the folder backend and a stub agent | pytest | laptop |
 | Container | the same round trip inside the built image (`docker run` with a mounted folder as the bucket and a stub `specify`); `self-test.sh` (versions, non-root, `test_hooks.py`, no credential in the image) | `docker` | laptop |
 | Terraform | `terraform fmt -check`, `terraform validate`, `terraform test` with a mock Google provider: refuses a non-Australian region, no secret versions, `max_retries = 1`, image by digest, every location set | Terraform 1.14 (**Observed** on the laptop) | laptop, no credentials |
@@ -631,7 +634,7 @@ No new lint tool is added; Python is checked with `python3 -m compileall` and th
 
 | Phase | Goal | Exit criterion |
 |---|---|---|
-| 0 | Owner decisions (answered 8 Dec 2026, spec section 9; Q13 to confirm), project, billing, $25 budget alert, DLG-001 extended (Q8), ADR-SDDC-01 to 15 signed (Q9). The build folder the path guard accepts is done (risk K1) | Signed ADRs and Q13 confirmed |
+| 0 | Owner decisions (answered 8 Dec 2026, spec section 9; Q13 decided at the phase 1 stop), project, billing, $25 budget alert, DLG-001 extended (Q8), ADR-SDDC-01 to 16 signed (Q9). The build folder the path guard accepts is done (risk K1) | Signed ADRs |
 | 1 | **One real stage round trip** on a probe feature: minimal image, minimal Terraform (registry, bucket, `sdd-agent`, one secret, `sdd-step`), `run` and `pull` with lease and manifests, the entrypoint steps 1 to 5, 8, 11 and 13 to 15, the driver adapter | Spec SC-01 shown twice: the spec stage, a local decision, then the plan stage. One owner screenshot script run in a job and on the laptop, compared, with the browser of each recorded (spec Q13, Q14). The probe runs in a separate clone of the repository with `SDD_HOME` and `SDD_MANIFEST` pointing at it and one probe feature (`F-900`), so no real feature, branch or `.sdd/` folder is touched |
 | 2 | Safe for real features: outcomes and run environment, exit-code contract, stage retry, usage limit, merge refs, `decide`, `records`, commit guard, laptop-only scripts, redaction and scan, light job, audit merge, lease break, regional logs | One real feature chosen by the owner (not running locally, and one that changes a screen) goes from spec to the pr gate in the cloud; its screenshot scripts run on the laptop after each `pull` (spec FR-58), or, if the owner accepted cloud pictures at phase 1 (spec Q13), its cloud pictures are compared once with laptop pictures of the same commit |
 | 3 | Scheduling and monitoring: queue, dispatcher, `run --ready`, Scheduler, events, `status`, `logs`, `watch`, `peek`, progress, nightly | Three features run overnight with the laptop asleep; the nightly result is in `.sdd/coordinator/nightly/` |
@@ -664,7 +667,7 @@ that are not in the cloud. Retiring them is the owner's decision after phase 3.
 
 ## 18. Decisions (ADR style)
 
-Each is written as an ADR in [`adr/`](adr/README.md) (ADR-SDDC-01 to 15, numbered as D1 to D15)
+Each is written as an ADR in [`adr/`](adr/README.md) (ADR-SDDC-01 to 16, numbered as D1 to D16)
 for the owner to sign before phase 1 (spec Q9).
 
 | ID | Decision | Options considered | Chosen and why |
@@ -684,6 +687,7 @@ for the owner to sign before phase 1 (spec Q9).
 | D13 | Audit from jobs | (a) one file per execution, merged on read; (b) appending to one shared object | **(a).** Objects cannot be appended to safely, and today's lock works only within one process |
 | D14 | Refusing commits on a feature the cloud holds | (a) a per-worktree hooks path; (b) making the files read-only | **(a).** **Observed:** per-worktree configuration is already on, no hooks path is set, and the repository has no other git hooks to bypass |
 | D15 | Where the stage jobs run | (a) Google Cloud Run jobs in Australia, set up with Terraform; (b) Azure Container Apps jobs; (c) a larger machine or a CI runner | **(a)**, the owner's ask; UST policy allows it (spec Q4); Claude through the Anthropic API (spec Q5). (b) stays possible behind the interfaces (FR-54) |
+| D16 | Browser for the end-to-end tests in the image | (a) Playwright's bundled Chromium, pinned with Playwright 1.65.1; (b) Google Chrome stable in the image, with `SRIH_BROWSER_CHANNEL=chrome` | **(a)**, the owner's decision (spec Q14). Pinned, so runs are reproducible. No Google Chrome in the image and no `SRIH_BROWSER_CHANNEL`; every pack from a cloud run states `browser: Playwright Chromium` next to its tests (adapter A6); the phase 1 probe records which browser actually ran. **(b) rejected:** Chrome stable is not pinned, so runs would not be reproducible |
 
 ## Sources used
 
