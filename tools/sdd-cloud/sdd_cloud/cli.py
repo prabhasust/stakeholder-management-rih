@@ -151,7 +151,12 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     if state != "held":
         raise CliRefusal(f"{feature_id} is {state} in the cloud (run {run_id}). Pull it once it is held.")
 
-    attempt = json.loads(store.read(result_key(feature_id, run_id))[0])["attempt"]
+    result = json.loads(store.read(result_key(feature_id, run_id))[0])
+    if result.get("result") == "secret-found":   # spec FR-34: the outputs stay in quarantine
+        raise CliRefusal(f"{feature_id}: run {run_id} found a secret, so its outputs are held in "
+                         f"{result['outputs']}/ and nothing was pulled. Its manifest.json there names each "
+                         "finding. Nothing on this laptop changed; the feature stays with the cloud.")
+    attempt = result["attempt"]
     feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)

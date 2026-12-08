@@ -26,6 +26,11 @@ def result_key(feature_id: str, run_id: str) -> str:
     return f"{run_folder(feature_id, run_id)}/result.json"
 
 
+def quarantine_folder(run_id: str, attempt: int) -> str:
+    """Where one attempt's outputs go instead when the secret scan finds something (spec FR-34)."""
+    return f"quarantine/{run_id}/attempt-{attempt}"
+
+
 def feature_branch(feature_id: str) -> str:
     return f"sdd/{feature_id}"
 

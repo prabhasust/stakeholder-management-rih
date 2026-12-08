@@ -2,9 +2,11 @@
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
 put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30).
 
-It has steps 1 to 5, 7 to 11 and 13 to 15 of plan section 6. Step 7 merges the refs the owner
+It has steps 1 to 5 and 7 to 15 of plan section 6. Step 7 merges the refs the owner
 named before the stage (merge_refs.py, FR-33). Step 10 classifies the stage's
-result (outcome.py, FR-29), and step 9 retries a failed step once when time allows (FR-31). The
+result (outcome.py, FR-29), and step 9 retries a failed step once when time allows (FR-31). Step 12
+removes the credential from the outputs and scans them for secrets; a finding sends them to
+quarantine (redact.py, FR-34). The
 job exits 0 for every classified result and 1 only for an infrastructure fault, so Cloud Run's
 single retry is used only for those (FR-30). That second attempt never replaces a finished result
 (FR-32).
@@ -29,12 +31,15 @@ from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_reposito
                                        trust_repository)
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
-from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, result_key  # noqa: E402
+from sdd_cloud.layout import (attempt_folder, feature_branch, input_folder, quarantine_folder,  # noqa: E402
+                              result_key)
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
                                   merge_in_progress, merge_ref)
 from sdd_cloud.outcome import Outcome, classify, run_environment, stop_notes             # noqa: E402
+from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
+                              scan_archive, scan_commits, scan_config)
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
@@ -272,43 +277,76 @@ def stage_log(repo: Path, feature_id: str) -> Path:
 
 def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, execution: str, attempt: int,
            outcome: Outcome, retry_used: bool) -> None:
-    """Steps 11, 13 and 14: commit the stage's work, upload the outputs, write the result once, and
-    leave the lease `held` for `pull`."""
+    """Steps 11 to 14: commit the stage's work, keep secrets out of the outputs, upload them, write
+    the result once, and leave the lease `held` for `pull`."""
     feature_id, run_id = inputs["feature"], inputs["run_id"]
     feature = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"])
-    log = stage_log(repo, feature_id)
     if outcome.result == "infrastructure-error":
         raise InfrastructureError(outcome.detail)   # nothing is uploaded; Cloud Run retries from the same inputs
     commit_wip(feature.worktree, f"wip({feature_id}): cloud {inputs['stage']} {execution} ({outcome.text()})",
                inputs["settings"]["snapshot_exclude"], identity=tuple(inputs["git_identity"]))
+    credentials = credential_values(env)
 
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
-        files = {"repo.bundle": folder / "repo.bundle", "state.tar.gz": folder / "state.tar.gz",
-                 "log.txt": folder / "log.txt", "audit.jsonl": folder / "audit.jsonl"}
-        create_bundle(repo, files["repo.bundle"], [feature_branch(feature_id)])
-        pack_state(feature, files["state.tar.gz"], TO_LAPTOP)
-        copy_or_empty(log, files["log.txt"])
-        copy_or_empty(repo / env["SDD_AUDIT_FILE"], files["audit.jsonl"])
-        upload_with_manifest(store, attempt_folder(feature_id, run_id, attempt), files, {
+        files = gather_outputs(repo, feature, env, folder, credentials)
+        findings = secret_scan(repo, inputs, files, folder, credentials)
+        if findings:   # FR-34: held back, and the result says why
+            outcome = Outcome("secret-found", detail=f"the stage ended {outcome.text()}; found "
+                                                     + "; ".join(finding.text() for finding in findings))
+        outputs = quarantine_folder(run_id, attempt) if findings else attempt_folder(feature_id, run_id, attempt)
+        upload_with_manifest(store, outputs, files, redact_fields({
             "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
             "action": inputs["action"], "stage": inputs["stage"],
             "result": outcome.result, "detail": outcome.detail, "result_text": outcome.text(),
             "stop_note": outcome.stop_note, "conflicting_files": list(outcome.conflicting_files),
+            "findings": [finding.as_dict() for finding in findings],
             "stage_retry_used": retry_used, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),
             "tree_hash": tree_hash(feature.worktree, inputs["settings"]["snapshot_exclude"]),
             "driver": str(driver), "driver_sha256": sha256_file(driver),
             "run_environment": run_environment(execution, os.environ),   # the values the stage saw
             "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        })
+        }, credentials))
 
-    result = json.dumps({"attempt": attempt, "execution": execution}).encode()
+    result = json.dumps({"attempt": attempt, "execution": execution, "result": outcome.result,
+                         "outputs": outputs}).encode()
     try:
         store.create(result_key(feature_id, run_id), result)
     except AlreadyExists:
         raise InfrastructureError(f"run {run_id} already has a result; this attempt's outputs are kept apart") from None
     move_lease(store, lease, "held", execution=execution, attempt=attempt)
     print(f"sdd-cloud job: {feature_id} {outcome.text()} (run {run_id}, attempt {attempt})")
+
+
+def gather_outputs(repo: Path, feature: FeatureState, env: dict, folder: Path, credentials: dict) -> dict:
+    """The attempt's output files, written into `folder`. Step 12, first half: the credential's
+    value is removed from the log and the audit events (the outcome's fields are cleaned as they
+    are uploaded)."""
+    files = {"repo.bundle": folder / "repo.bundle", "state.tar.gz": folder / "state.tar.gz",
+             "log.txt": folder / "log.txt", "audit.jsonl": folder / "audit.jsonl"}
+    create_bundle(repo, files["repo.bundle"], [feature_branch(feature.feature_id)])
+    pack_state(feature, files["state.tar.gz"], TO_LAPTOP)
+    copy_or_empty(stage_log(repo, feature.feature_id), files["log.txt"])
+    copy_or_empty(repo / env["SDD_AUDIT_FILE"], files["audit.jsonl"])
+    redact_file(files["log.txt"], credentials)
+    redact_file(files["audit.jsonl"], credentials)
+    return files
+
+
+def secret_scan(repo: Path, inputs: dict, files: dict, folder: Path, credentials: dict) -> list[Finding]:
+    """Step 12, second half: scan the commits made since the input head, and the state archive.
+    Before a feature has started, the input head is the base commit its branch starts from.
+    A scan that cannot run is an infrastructure fault: nothing unscanned is uploaded."""
+    scan = folder / "scan"
+    scan.mkdir()
+    since = inputs["feature_head"] or inputs["base_commit"]
+    try:
+        config = scan_config(repo, inputs["base_commit"], scan)
+        return (scan_commits(files["repo.bundle"], f"{since}..{feature_branch(inputs['feature'])}", config, scan,
+                             credentials)
+                + scan_archive(files["state.tar.gz"], config, scan, credentials))
+    except ScanError as error:
+        raise InfrastructureError(str(error)) from None
 
 
 def stage_status(repo: Path, env: dict, driver: Path, feature_id: str) -> dict:

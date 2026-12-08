@@ -55,6 +55,35 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   is not counted: it is also a Markdown heading underline, and a real conflict always has the
   other two.
 
+### T027, T028: keeping secrets out of the outputs
+
+- **What is removed:** the value of `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (the modes
+  that read a secret; Vertex has none) is replaced by `[redacted: <name>]` in `log.txt`,
+  `audit.jsonl` and every text field of the outcome (`manifest.json`). The plan's "outcome file"
+  is the attempt's `manifest.json`: phase 1 put the outcome's fields there.
+- **What is scanned:** the commits since the input head (the base commit when the feature had not
+  started), taken from the bundle about to be uploaded, and the files inside the state archive
+  (`gitleaks dir --max-archive-depth 1`; Observed with gitleaks 8.30.1 that it reads a `.tar.gz`'s
+  members, and that without the flag it does not).
+- **PROPOSAL (beyond the plan's wording):** the commits and the archive are also searched for the
+  credential's own value, recorded as rule `claude-credential`. They cannot be redacted, and
+  gitleaks has no rule for every credential's shape, so without this an OAuth token committed by
+  the agent could reach the bucket. Spec FR-34 asks that the value be in no uploaded file.
+- **The stage cannot turn the scan off:** the config comes from the base commit's `.gitleaks.toml`
+  (gitleaks' default rules if there is none), the commits are scanned in a bare clone of the bundle
+  (no work tree, so no `.gitleaks.toml` or `.gitleaksignore` the stage wrote is read),
+  `--ignore-gitleaks-allow` drops inline allow comments, and `--gitleaks-ignore-path` points at the
+  job's own empty folder.
+- **A finding:** all five outputs go to `quarantine/<run-id>/attempt-<n>/` instead of the attempt
+  folder, the result is `secret-found`, its detail says where the stage itself got to and names each
+  finding (rule, file, commit; never the secret), `result.json` names the result and the folder, and
+  the lease is `held`. `pull` then refuses and changes nothing on the laptop. Giving the feature
+  back without its outputs is T033/T034's lease commands; `status` listing it first is T042/T043.
+- **A scan that cannot run** (no gitleaks, an unreadable bundle) is an infrastructure error:
+  nothing unscanned is uploaded, and Cloud Run's one retry starts again.
+- **`result.json` now also records** `result` and `outputs` (the folder). `pull` still reads only
+  `attempt` for any other result, so results written by the phase 1 image still pull.
+
 ## Phase 1
 
 ### How the checks run on this laptop
