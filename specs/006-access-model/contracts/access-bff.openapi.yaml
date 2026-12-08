@@ -564,6 +564,10 @@ components:
             - urn:srih:problem:auto_not_available
             # CR-F051-04 (F-051, DEC-F051-14): too many records to count; no partial number is given.
             - urn:srih:problem:count_limit_reached
+            # CR-F041-03 (F-041, accepted at G3): a send that sent nothing, and the webhook's two input refusals.
+            - urn:srih:problem:not_sent
+            - urn:srih:problem:payload_too_large
+            - urn:srih:problem:unsupported_media_type
           x-data-class: general
         title: {type: string, maxLength: 200, x-data-class: general}
         status: {type: integer, x-data-class: general}

@@ -27,6 +27,7 @@ import { computeProbeResult, probeReportPath, writeProbeReport, type ProbeAttemp
 import { matchAccessDenied, type SecurityEventReader } from "./siem-matcher";
 import { createTestOnlyDoors } from "./test-only-doors";
 import { TestOnlySiem } from "./test-only-siem";
+import { webhookDoorFromPlan } from "./webhook-door-run";
 
 /** Invented test phrases kept with the tests; the `test-only-target` profile uses them until F-048's canaries exist. */
 export const TEST_CANARY_LIST = "tests/fixtures/f043/test-canaries.yaml";
@@ -425,10 +426,31 @@ async function recordDoorResult(options: RecordDoorRunOptions | undefined): Prom
   }
 }
 
-const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door"];
+/**
+ * The webhook entry point's result from its rows of the seven-door run (F-041 SC-011). Without a plan the started
+ * system's door was not run, whatever a test-only stand-in answered.
+ */
+function webhookDoorResult(report: ProbeReport, planPath: string | undefined): "pass" | "fail" | "not-run" {
+  const rows = report.attempts.filter((attempt) => attempt.door === WEBHOOK_DOOR);
+  if (planPath === undefined) return "not-run";
+  if (rows.some((attempt) => attempt.result === "reached")) return "fail";
+  return rows.every((attempt) => attempt.result === "refused") ? "pass" : "not-run";
+}
 
-/** The command's options: `--profile <local|test-only-target>`, `--record-doors <plan>`, `--assistant-door <plan>`, each at most once. */
-function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile; planPath?: string; assistantPlanPath?: string } | undefined {
+const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door", "--webhook-door"];
+
+interface ProbeArguments {
+  profile: TargetProfile;
+  planPath?: string;
+  assistantPlanPath?: string;
+  webhookPlanPath?: string;
+}
+
+/**
+ * The command's options: `--profile <local|test-only-target>`, `--record-doors <plan>`, `--assistant-door <plan>`,
+ * `--webhook-door <plan>`, each at most once.
+ */
+function parseProbeArguments(argv: readonly string[]): ProbeArguments | undefined {
   const values: Record<string, string> = {};
   for (let index = 0; index < argv.length; index += 2) {
     const [name, value] = [argv[index], argv[index + 1]];
@@ -437,7 +459,9 @@ function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile;
   }
   const profile = values["--profile"] ?? "local";
   if (profile !== "local" && profile !== "test-only-target") return undefined;
-  return { profile, planPath: values["--record-doors"], assistantPlanPath: values["--assistant-door"] };
+  return {
+    profile, planPath: values["--record-doors"], assistantPlanPath: values["--assistant-door"], webhookPlanPath: values["--webhook-door"],
+  };
 }
 
 /**
@@ -467,7 +491,10 @@ export async function runProbeCli(
   }
   const environment = options.environment ?? await startSimulationEnvironment();
   try {
-    const report = await runProbe(createProbeOptions({ environment, profile: parsed.profile, runId: hex32(), faultedSystems: new Set() }));
+    const probeOptions = createProbeOptions({ environment, profile: parsed.profile, runId: hex32(), faultedSystems: new Set() });
+    // F-041: with a plan, the webhook door is the started system's own entry point.
+    if (parsed.webhookPlanPath !== undefined) probeOptions.doors.register(webhookDoorFromPlan(parsed.webhookPlanPath));
+    const report = await runProbe(probeOptions);
     const documents = await runDocumentDoorProbe({ manager: environment.manager, wrapPort: options.wrapDocumentPort });
     const documentReport = writeDocumentDoorReport(environment.outputFolder, report.probeReportId, documents);
     const outlook = await runOutlookDoorProbe({ wrapMail: options.wrapOutlookPorts?.mail, wrapCalendar: options.wrapOutlookPorts?.calendar });
@@ -484,7 +511,7 @@ export async function runProbeCli(
       || (records !== "not-tested" && records.result === "fail") || (assistant !== "not-tested" && assistant.result === "fail");
     // A door the run could not test makes the whole run incomplete, never a pass (B8; FR-034 for the assistant door).
     const result = failed ? "fail" : records === "not-tested" || assistant === "not-tested" ? "incomplete" : report.result;
-    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport}${recordPart}${assistantPart} pack=${packIdentifier()}`);
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport}${recordPart}${assistantPart} webhookDoor=${webhookDoorResult(report, parsed.webhookPlanPath)} pack=${packIdentifier()}`);
     // Exit 0 for a pass only; a fail or an incomplete run (F-043's own result word) is 1.
     return result === "pass" ? 0 : 1;
   } finally {

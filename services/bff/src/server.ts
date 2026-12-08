@@ -68,6 +68,11 @@ import {
   type AiControlCall, type AiControlServices,
 } from "./assistant/ai-controls-routes";
 import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
+import { readSaasChanges } from "./saas/changes-route";
+import { readSaasHealth } from "./saas/health-route";
+import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
+import type { SaasBackendServices } from "./saas/settings";
+import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
 
 const MAX_AUTHORIZATION_CHARACTERS = 8192;
 
@@ -114,6 +119,8 @@ export interface BackendOptions {
   assistant?: AssistantServices;
   /** F-008's security-event outbox, where the assistant's `ai.query` events go (closes the outbox gap). */
   securityEvents?: SecurityEventOutbox;
+  /** F-041: what the SaaS routes need. Without it they answer 503 and nothing leaves the hub (fail closed). */
+  saas?: SaasBackendServices;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -232,9 +239,18 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write" | "assistant-ask" | "suggested-questions"
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
-  | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write";
+  | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
+  | "saas-send" | "saas-changes" | "saas-health";
+
+// F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
+const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
+const SAAS_CHANGES_PATH = "/api/v1/saas/changes";
+const SAAS_HEALTH_PATH = "/api/v1/saas/health";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  if (method === "GET" && path === SAAS_HEALTH_PATH) return "saas-health";
+  if (method === "POST" && path === SAAS_SEND_PATH) return "saas-send";
+  if (method === "GET" && path === SAAS_CHANGES_PATH) return "saas-changes";
   if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
   if (method === "GET" && path === SUGGESTED_QUESTIONS_PATH) return "suggested-questions";
   if (path === AI_SWITCH_PATH) return method === "GET" ? "ai-switch-read" : method === "PUT" ? "ai-switch-change" : undefined;
@@ -274,14 +290,14 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 /** The routes that take a JSON body; every other route refuses one. */
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
-  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write",
+  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "saas-send",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
 const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write"];
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
 const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "saas-changes"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -333,6 +349,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const settingsReader = createAccessSettingsReader();
   // One reply store for the server's life: a repeat of a settings change or a scope change gets its first reply.
   const idempotentReplies = createIdempotentReplies();
+  // F-041: kept replies of send requests, and the ones still being served.
+  const sendReplies = createSendReplies();
   // F-014's register write doors keep their replies the same way, with the sends still being served (FR-010, FR-027).
   const registerReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // F-016's interaction writes keep theirs the same way, apart from the register's.
@@ -356,6 +374,13 @@ export function createBackendServer(options: BackendOptions): Server {
   const whoCanSee = whoCanSeeResolverOf(profile);
   const cursorKey = options.cursorKey ?? (profile.mode === "simulated" ? createCursorKey() : undefined);
   const accessDiagnostics = createAccessDiagnostics();
+  // F-041's webhook entry point. Every refusal must reach the security tools, so it does not start without an outbox.
+  if (options.saas && !options.securityEvents) throw new Error("The SaaS webhook entry point needs the security event outbox.");
+  const saasWebhook = options.saas
+    ? createWebhookEntryPoint(options.saas.webhook, {
+      authLog, mode: profile.mode, securityEvents: options.securityEvents!, clock: options.membership.clock,
+    })
+    : undefined;
 
   /** Ends the request with a problem reply and writes the one log line for it. */
   function refuse(response: ServerResponse, kind: ProblemKind, reason: LogReason, requestId: string, retryAfterSeconds?: number, field?: string): void {
@@ -438,6 +463,28 @@ export function createBackendServer(options: BackendOptions): Server {
     authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
     if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
     if (!access) return sendProblem(response, "unavailable", requestId);
+
+    if (apiRoute === "saas-send" || apiRoute === "saas-changes" || apiRoute === "saas-health") {
+      if (!options.saas) return sendProblem(response, "unavailable", requestId);
+      const check = { access, settingsReader };
+      const caller = { claims: outcome.claims, requestId };
+      if (apiRoute === "saas-health") {
+        const health = await readSaasHealth(check, options.saas, caller);
+        if (health.kind === "reply") return sendJson(response, health.body, requestId);
+        return sendProblem(response, health.problem, requestId);
+      }
+      if (apiRoute === "saas-changes") {
+        const read = await readSaasChanges(check, options.saas, caller, url.searchParams);
+        if (read.kind === "reply") return sendJson(response, read.body, requestId);
+        return sendProblem(response, read.problem, requestId, read.retryAfterSeconds, read.field);
+      }
+      const call = { ...caller, idempotencyKey: headerOf(request, "idempotency-key"), body };
+      const sent = await requestSaasSend(check, options.saas, sendReplies, call);
+      if (sent.kind === "accepted") return sendJson(response, sent.body, requestId, 202);
+      // A send that sent nothing also has its reason in the log (FR-010).
+      if (sent.logReason) return refuse(response, sent.problem, sent.logReason, requestId);
+      return sendProblem(response, sent.problem, requestId, undefined, sent.field);
+    }
 
     // F-016's interaction doors: the two form writes (a body of up to 32,000 characters), the page, and the refused delete.
     if (apiRoute === "interaction-write" || apiRoute === "interaction-read" || apiRoute === "interaction-confirm" || apiRoute === "interaction-removal" || apiRoute === "interaction-restore") {
@@ -656,7 +703,12 @@ export function createBackendServer(options: BackendOptions): Server {
 
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "https://localhost");
-    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return handleApi(request, response, url);
+    // Before /api and any user token: the SaaS product has neither, only its signature.
+    if (request.method === "POST" && url.pathname === SAAS_WEBHOOK_PATH) {
+      if (!saasWebhook) return sendProblem(response, "unavailable", resolveRequestId(undefined).requestId);
+      return saasWebhook.handle(request, response);
+    }
+    if (url.pathname === "/api"|| url.pathname.startsWith("/api/")) return handleApi(request, response, url);
     if (url.pathname.startsWith(`${ELEVATION_BASE}/`)) return handleElevation(request, response, url);
     if (request.method === "GET" && url.pathname === "/health/live") return sendLiveness(response);
     if (request.method === "GET" && url.pathname === "/health/ready") return sendReadiness(response, verifier);
@@ -664,11 +716,14 @@ export function createBackendServer(options: BackendOptions): Server {
     response.end();
   }
 
-  return createServer({ cert: options.tls.cert, key: options.tls.key, minVersion: "TLSv1.2" }, (request, response) => {
+  const server = createServer({ cert: options.tls.cert, key: options.tls.key, minVersion: "TLSv1.2" }, (request, response) => {
     route(request, response).catch(() => {
       // An unexpected failure must not leak detail and must not leave the caller with access.
       if (!response.headersSent) response.statusCode = 500;
       response.end();
     });
   });
+  // Throttled calls still being counted are reported before the process goes away.
+  if (saasWebhook) server.once("close", () => void saasWebhook.flush());
+  return server;
 }

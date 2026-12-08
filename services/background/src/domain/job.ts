@@ -65,6 +65,8 @@ export type ItemOutcome =
 export interface JobRunContext {
   /** One request identifier for the whole run, sent on every connector call (FR-004, BE-19). */
   requestIdentifier: string;
+  /** The run's own id, for a job that raises a support alert itself (F-041, CR-F041-04). */
+  runId: string;
   triggeringEventTime?: string;
 }
 
@@ -81,6 +83,12 @@ export interface Job {
   handleItem(item: WorkItem, context: JobRunContext): Promise<ItemOutcome>;
   /** True when this job accepts `triggeringEventTime` (the synthetic test job only in F-012). */
   acceptsTriggeringEventTime?: boolean;
+  /** True when a support alert for a held-aside item of this job names the item: an id, never content (DEC-F041-17). */
+  alertNamesItem?: boolean;
+  /** Told after a send-back is audited and before the new run, so the job can set its own record pending again. */
+  onSentBack?(item: WorkItem): Promise<void>;
+  /** Told after a discard is audited, so the job can close its own record. */
+  onDiscarded?(item: WorkItem): Promise<void>;
 }
 
 /** What the catalogue says about who a connector acts as, passed in at start-up. */

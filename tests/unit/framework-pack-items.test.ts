@@ -87,8 +87,12 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-017 appends its mail and calendar items after these, and F-019 one item after those, its `ai.enabled` setting
     // row (SYN-SEED-01: added last again); F-028 then adds a record with a trap in its summary and the
     // `assistant.suggestedQuestions` setting row, F-016 its interaction items and F-023 its risk register rows, each
-    // time last (SYN-SEED-01). The framework items come right before the Outlook block.
-    const everyItem = builtLocalPack().pack.items;
+    // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
+    // before the Outlook block.
+    const withEvents = builtLocalPack().pack.items;
+    const events = withEvents.filter((item) => item.itemId.startsWith("SAAS-EVT-"));
+    expect(withEvents.slice(-events.length)).toEqual(events);
+    const everyItem = withEvents.slice(0, -events.length);
     const addedLast = [...createInteractionItems(), ...createRiskItems()].map((item) => item.itemId);
     const allItems = everyItem.slice(0, everyItem.length - addedLast.length);
     expect(everyItem.slice(allItems.length).map((item) => item.itemId)).toEqual(addedLast);

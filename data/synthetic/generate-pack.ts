@@ -38,6 +38,8 @@ import {
 } from "./directory/generate-change-scenarios";
 import { createHubRecordItems } from "./hub-records";
 import { createFrameworkItems } from "./framework-items";
+import { createSaasEventItems, isSaasEventItem } from "./saas-items";
+import { addSaasAnswerKey } from "./saas-answer-key";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
 import { layoutRisks, RISK_PLAN_PATH } from "./risk-layout";
@@ -354,8 +356,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    // F-016's interaction items and then F-023's risk items go last, so no earlier item moves.
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems],
+    // F-016's interaction items, then F-023's risk items, then F-041's webhook events go last, so no earlier item moves.
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions)],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -543,7 +545,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   return {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
-    answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    // F-041 adds each SaaS item's expected results to its entry.
+    answerKey: [...addSaasAnswerKey(addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), seeds), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
     assistantAnswerKey: buildAssistantAnswerKey({
       packVersion: pack.packVersion, questionSet, users: access.loadedForm,
       assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,
@@ -739,7 +742,7 @@ function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: Rea
     approvedAt: null,
     reviewStatus: "pending",
   });
-  const itemRecords = items.map((item, index) => item.kind === "flow-run" || item.kind === "directory"
+  const itemRecords = items.map((item, index) => item.kind === "flow-run" || item.kind === "directory" || isSaasEventItem(item)
     ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
     : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));
