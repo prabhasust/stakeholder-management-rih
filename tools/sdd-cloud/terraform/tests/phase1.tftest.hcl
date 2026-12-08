@@ -60,6 +60,13 @@ run "the_step_job_runs_one_task_once_from_the_image_digest" {
     condition     = endswith(google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].image, "@${var.image_digest}")
     error_message = "The job must name its image by digest, never by a tag (plan section 10.3)."
   }
+  assert {
+    condition = anytrue([
+      for variable in google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].env :
+      variable.name == "SDD_CLOUD_BUCKET" && variable.value == "sdd-test-state"
+    ])
+    error_message = "The job must be told its state bucket (sdd_cloud.backends.open_store)."
+  }
 }
 
 run "the_state_bucket_is_private_versioned_and_in_one_australian_region" {

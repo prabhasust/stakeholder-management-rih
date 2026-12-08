@@ -38,6 +38,16 @@ resource "google_cloud_run_v2_job" "step" {
           }
         }
 
+        # Where the job finds its inputs and the lease (sdd_cloud.backends.open_store).
+        env {
+          name  = "SDD_CLOUD_BUCKET"
+          value = google_storage_bucket.state.name
+        }
+        env {
+          name  = "SDD_CLOUD_PROJECT"
+          value = var.project_id
+        }
+
         # The credential, read from Secret Manager when the task starts. Never a plain value.
         dynamic "env" {
           for_each = local.credential == null ? [] : [local.credential]
