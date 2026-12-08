@@ -95,8 +95,19 @@ yours and stay out of git. Nothing here touches a real feature, branch or `.sdd/
    cd /tmp/sdd-cloud-probe
    git checkout -b probe/sdd-cloud
    ```
+   For a fresh rerun, move the earlier probe folder aside or delete it before cloning.
    Replace `features.yml` with the F-900 probe manifest (`tools/sdd-cloud/tests/driver.py`,
-   `PROBE_MANIFEST`), set `base_branch: probe/sdd-cloud` in `sdd-cloud.yaml`, commit both, then:
+   `PROBE_MANIFEST`) and set `base_branch: probe/sdd-cloud` in `sdd-cloud.yaml`. Then take the
+   real features' spec folders out of the probe branch: the driver numbers a feature by its place in
+   `features.yml`, so F-900 is number 1 and its `specs/001-probe-feature` would sit beside the real
+   `specs/001-…` (the first probe found this). The driver and `check_gate.py` find a feature's
+   folder by its number, so two `001-` folders are ambiguous.
+   ```
+   git rm -r -q specs
+   git add features.yml sdd-cloud.yaml
+   git commit -m "probe: one-feature manifest, probe base branch, no real specs"
+   ```
+   Then:
    ```
    export SDD_HOME=/tmp/sdd-cloud-probe SDD_MANIFEST=/tmp/sdd-cloud-probe/features.yml
    export SDD_CLOUD_PROJECT=<project> SDD_CLOUD_BUCKET=<state bucket>
@@ -121,9 +132,28 @@ execution metrics) and how long each step took.
   both are in implementation-notes.md, T004: one hook test allowed to fail while DLG-001 relaxes
   `guard_bash.py`, and named vendor files allowed in the image's secret scan.
 - Part B: not run yet.
-- Part C: in progress (owner, 8 Dec 2026). Reported by the coordinator: `terraform init` succeeded
-  against the state bucket; the first plan stopped only because the retention values were empty,
-  and the owner has since chosen them (step 2).
+- Part C, first probe (owner, 8 Dec 2026; reported by the coordinator, not seen by the builder):
+  - Steps 1 to 6 passed. The residency check found every resource in Australia. `terraform init`
+    succeeded against the state bucket; the first plan stopped only because the retention values
+    were empty, and the owner then chose them (step 2).
+  - Step 9: `sdd-cloud run F-900` queued the spec stage; execution `sdd-step-tccx7` completed
+    (1 of 1 task); `pull` brought branch `sdd/F-900` back at wip commit `7a807c25` (tree
+    `fc42c079…`), cleared the lease and brought back `.sdd/audit.d/sdd-step-tccx7.jsonl`. The
+    specify step ran on Opus 5.5 and wrote the spec and the G2 pack. `review-spec` (Sonnet 5.5)
+    then stopped with "Credit balance is too low", so the status was `failed review-spec`. The
+    credit is the owner's to top up.
+  - It found two defects, both fixed:
+    1. `run` then chose `retry:review-spec`, a stage in neither class, and refused. Fixed in
+       T065/T066 (`ac21f485`, `725a7bfe`): every stage the driver can hand out is classified, and
+       a test derives them from the workflows. This takes effect on the laptop: no image rebuild.
+    2. Claude Code ignored the repository's 17 allow entries because the job's fresh home trusted
+       no workspace, so the specify agent did by hand what a script would have done. This is not
+       "as if run locally". Fixed in T067/T068 (`2701f444`, `36df9729`): the job trusts exactly
+       the restored repository, as the laptop trusts its checkout, and checks before the stage.
+       Needs an image rebuild: `sdd-cloud image build` (step 3), then apply (step 5).
+  - It also found a probe-only issue: F-900's number 1 made `specs/001-probe-feature` beside the
+    real `specs/001-…`. Step 8 now takes the real spec folders out of the probe branch.
+  - Not yet recorded for this run: the peak memory and step times (Cloud Run console).
 - Secret scans run by the owner, 8 Dec 2026 (owner's words: "gitleaks clean on both"):
   `gitleaks git --no-banner --log-opts="98b284cc..HEAD" .` and
   `gitleaks dir --no-banner tools/sdd-cloud`, covering commits `60bd2abf`, `fc7ffe6e` and
@@ -133,5 +163,5 @@ execution metrics) and how long each step took.
 
 | Source | Version |
 |---|---|
-| `tools/sdd-cloud/docs/tasks.md` T004, T020, T063, T064; plan sections 4, 6, 10, 11 | branch `chore/sdd-cloud` at `8c094c15` |
+| `tools/sdd-cloud/docs/tasks.md` T004, T020, T063 to T068; plan sections 4, 6, 10, 11 | branch `chore/sdd-cloud` at `36df9729` |
 | `tools/sdd-cloud/docs/verification-notes.md` | `b3026c19` |
