@@ -1,5 +1,6 @@
 // T-KEY-01 (F-040 FR-028, SC-007, SYN-KEY-06): every SYS-020 seed item has an answer-key entry saying what each test
 // must see. The expected rows are written out here from data-model section 7, not read from the generator.
+import "../support/offline-setup";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { compileMessagingSchema } from "../helpers/con-22-contract-fields";

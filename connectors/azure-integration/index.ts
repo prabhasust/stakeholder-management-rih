@@ -39,6 +39,7 @@ export function createMessagingConnector(options: MessagingConnectorOptions): Me
     trustedCertificatePem: options.trustedCertificatePem,
     onDiagnostic: options.onDiagnostic ?? (() => {}),
     now: options.now ?? Date.now,
+    wait: options.wait ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))),
   });
 }
 

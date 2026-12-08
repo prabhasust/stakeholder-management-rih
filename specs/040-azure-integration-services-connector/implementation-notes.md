@@ -21,6 +21,13 @@ Times are local, 2026-12-08. No commit is made by this run.
 | T023 | 13:23 | the three test files fail to load: no connector module yet |
 | T024, T025 | 13:30 | `npm test -- tests/unit/con-22-settings tests/unit/con-22-mapping tests/security/con-22-refusals`: 55 passed; `type-check`, `lint`: pass. Two files not named in the plan: `outcome.ts`, `outgoing-checks.ts` |
 | T026 to T028 | 13:45 | tests first: 5 files failed (17 cases, 2 missing modules). Then `npm test -- tests/unit/con-22 tests/integration/con-22-publish-receive tests/integration/con-22-duplicates tests/security/con-22`: 12 files, 140 passed; `type-check`: pass. Files not named in the plan: `duplicates.ts`, `receive.ts`, `vendor-call.ts`. T026's write of `con-22-identity.test.ts` first replaced T010's T-ID-02 cases; restored from the last snapshot at once and both now live in the file |
+| T029 to T032 | 14:05 | tests first: 34 of 61 failed and `held-aside` was missing. Then `npm test -- tests/integration/con-22 tests/unit/con-22 tests/security/con-22`: 18 files, 230 passed; `type-check`, `lint`: pass. Files not named in the plan: `held-aside.ts`, `locks.ts`. Test corrections after the first green run, none weakened: the seeded malformed message adds one send and one delete to two earlier counts, and twelve listings need a 30 s test limit under 20 requests a second |
+| T033, T034 | 14:15 | tests first: 6 of 11 failed. Then `npm test -- tests/integration/con-22 tests/unit/con-22 tests/security/con-22`: 20 files, 241 passed; `type-check`, `lint`: pass |
+| T045 | 14:25 | `npm test -- tests/unit/con-22-parity-target tests/contract/con-22-parity`: 16 passed, output `con-22 parity target: simulated` |
+| T035, T036 | 14:40 | `npm test -- tests/integration/con-22 tests/unit/con-22 tests/security/con-22 tests/contract/con-22 tests/unit/messaging-seed`: 27 files, 289 passed; `access-ring-fencing-pack` passed; `type-check`, `lint`: pass |
+| T037, T038 | 14:55 | the F-040 suites: 27 files, 292 passed; `check_residency.py`, `check_graph_scopes.py`: PASSED. See "Security closing" and "NFR verification" |
+| T039 | 15:05 | documents against the code; quickstart steps recorded below |
+| T040 | 15:15 | hand-off documents (`sandbox-handoff.md`, `runbook.md`, `release-notes.md`); no test |
 
 Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (`syn_seed_01` sets aside the 24 new items and checks their kinds), `seed-routing.test.ts` (SYS-020 branch), `flows-seed-reconcile.test.ts` (the messaging seed holds one record for each routed message, 18, plus its two fixtures).
 
@@ -39,9 +46,57 @@ Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (
 | T-CTR-02 mock half | passed first time (the field check is in `contract.ts`, written before it); a renamed copy is refused by name |
 | T-MCK-01 | 3 of 3 failed: no `messaging-mock` part, no `system.messaging` |
 | T026 (T-PUB, T-REC-01 to -03, T-DUP, T-DCF-04, T-ID-01, T-RID-01, token and client units) | publish and receive returned `unavailable`; missing modules `service-token` and `duplicates` |
+| T029, T030 (T-MAL, T-HELD, T-FLT, T-REC-04, T-RET-01, T-LIM-01, input limits) | 34 of 61 failed |
+| T030 `health()` unreachable | regression guard (written with T024). Mutation: `health()` made to report reachable when nothing answers; the case failed; restored |
+| T033 (T-WFL-01 and the planted-field case) | 6 failed: `startWorkflow` returned `unavailable` |
+| T-WFL-02 | regression guard (no profile enables a workflow); its mutation is the permanent case with a planted name |
+| T033 required-field case | regression guard (T025). Mutation: `startWorkflow` made to skip the checks; both data-class cases failed; restored |
+| T045 harness | missing module `con-22-parity-target` |
+| T-PAR-01 | regression guard. Mutation: `publishToTopic` made to send to the queue; the topic case failed; restored |
+| T-RFP-01 `messaging` | the surface list failed with the id added and no surface |
+| TS-F009-RFP-01 `messaging` | regression guard (MSG-01 was built at T020). Mutation: MSG-01 made to accept any token of the right audience; both movers reported "a person's token was answered 201 / 202"; restored |
+| T-MCK-09, T-KEY-02 | regression guards. Mutations: the connector made to import the mock, and the mock to read an answer-key file; each failed; restored |
+| T-OFF-01 | failed on its first run: `messaging-seed-answer-key.test.ts` lacked the offline setup; added |
 | T023 (T-OPS-01, T-MODE-*, T-TLS-01, T-MAP-01, T-OUT-01, T-KIND-01, T-SIZE-01, T-SCOPE-01, T-DCF-02, -03, T-CTR-02 connector half) | missing module `connectors/azure-integration` |
 
+## How to read this change
+
+**What it does.** The hub can (in simulation) publish a small "something happened to record X" message to Azure integration services, receive it, and start a listed workflow. It sends nothing today, because no data class is approved for SYS-020.
+
+Read in this order:
+
+1. `connectors/azure-integration/port.ts`: the eight operations and their types. Everything else serves these.
+2. `index.ts`: builds the connector; `settings.ts` decides whether it may start (modes, approvals, data classes).
+3. `messaging-connector.ts`: each operation, with the breaker, the diagnostic and the input checks around it.
+4. Sending: `outgoing-checks.ts` (what may leave) → `mapping.ts` (the six body fields) → `service-bus-client.ts`.
+5. Receiving: `receive.ts` → `locks.ts` → `duplicates.ts`; unreadable messages go to `held-aside.ts`.
+6. Around every call: `vendor-call.ts` (rate limit, retries), `service-token.ts`, `vendor-errors.ts`, `outcome.ts`. `workflow-client.ts` starts a workflow.
+7. The mock, `mocks/azure-integration/`: `server.ts` (one request from start to reply) → `operations.ts` → `rules.ts`, `entities.ts`, `workflows.ts`; `faults.ts`, `request-log.ts`, `description.ts`, `test-controls.ts`; `contract.ts` checks bodies against the contract.
+8. The data: `data/synthetic/messaging-events.ts` (6 records, 18 messages) → `messaging-seed.ts` (the seed and 2 fault fixtures) → `messaging-answer-key.ts`.
+9. Wiring: `scripts/simulated-messaging-services.ts` and `scripts/local-system/`; `mocks/identity/` (the second client); `connectors/shared/types.ts` (the limiter on its own).
+
+Where the rules live:
+
+| Rule | File |
+|---|---|
+| MSG-01 | `mocks/azure-integration/server.ts` |
+| MSG-02 to MSG-07, MSG-10 | `mocks/azure-integration/rules.ts` (state in `entities.ts`; unknown entity in `operations.ts`) |
+| MSG-08 | `mocks/azure-integration/workflows.ts` |
+| MSG-09 | `mocks/azure-integration/request-log.ts` |
+| MSG-11 | `mocks/azure-integration/server.ts` |
+| MSG-12 | `mocks/azure-integration/server.ts` (status view) |
+| MSB-01 to MSB-07 | `data/synthetic/messaging-events.ts` |
+| MSB-08, MSB-09 | `data/synthetic/messaging-seed.ts` |
+
 ## Plan documents updated
+
+The approved tasks told the implementer to correct or extend these, so G3 shows as stale for them; a person re-approves at G5.
+
+- `specs/040-…/plan.md`, `data-model.md`, `contracts/messaging-port.md`, `contracts/azure-integration-services.openapi.yaml`, `connector-specification.md`, `mock-specification.md`, `architecture/ADR-F040-02-…`, `threat-model.md`, `quickstart.md`, `test-strategy.md`
+- `specs/040-…/architecture/change-requests.md` (new)
+- `docs/architecture/architecture.md`
+- `specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml` (CR-F040-01)
+- `specs/048-local-data-pack-at/contracts/local-pack.schema.json` and `specs/008-audit-labels-security-monitoring/contracts/pack-additions.schema.json` (CR-F040-02)
 
 ## Base values
 
@@ -59,10 +114,92 @@ Read in this checkout on 2026-12-08 before any code change (T006), all **Observe
 
 ## Hand-offs
 
+For a person:
+
+- Sandbox run (T-SBX-00, T-SBX-01): `sandbox-handoff.md`.
+- `gitleaks detect --config .gitleaks.toml`: not run here.
+- Contract lint: not run (Spectral is not installed). The 5 `srih-errors-use-problem-details` errors are recorded exceptions.
+- OI-F040-07: no semantics mapping specification for SYS-020.
+- Re-approval of F-004's identity contract (changed for CON-22's client, CR-F040-01).
+
 ## Decisions taken by default
 
 - ASSUMPTION: a message that is both ring-fenced and not approved is refused for the data class first. T025 lists the record rule before the filter, the port contract's "Input rules" lists the data class first; the contract is the higher source. Either way it is `forbidden` with no call.
 - ASSUMPTION: the factory takes three options beyond data-model §8's list (`trustedCertificatePem`, `contractPath`, `onDiagnostic`), none read from the environment. Without `onDiagnostic` no diagnostic is written: nothing is hosted yet.
+
+## Security closing (T037)
+
+Every test below passed in this run, in simulated mode (`npm test -- tests/integration/con-22 tests/unit/con-22 tests/security/con-22 tests/contract/con-22 tests/unit/messaging-seed`), **Observed**.
+
+| Threat | Passing test | Person's check |
+|---|---|---|
+| S-01 | T-MCK-02 | |
+| S-02 | T-ID-01 | |
+| S-03 | T-MODE-03 | T-SBX-00: role assignments entity-scoped |
+| S-04 | T-ID-02, T-MCK-02 | |
+| S-05 | T-MODE-03 (and the redirect case in `con-22-client`) | |
+| T-01 | T-MAL-01, T-MAL-02, T-FLT-05, T-CTR-01 | |
+| T-02 | T-DCF-02 | |
+| T-03 | T-DCF-03 | |
+| T-04 | T-MAL-02 | residual: unread bytes cannot be class-filtered |
+| T-05 | T-MCK-09 (the test-control route case), T-CTR-02 | |
+| R-01 | T-RID-01 | |
+| I-01 | T-DCF-03, T-DCF-04 | |
+| I-02 | T-SCOPE-01, T-SEED-01, T-SEED-06, T-MCK-08 | |
+| I-03 | T-DCF-04, T-RID-01 | |
+| I-04 | T-KEY-02 | |
+| I-05, L-04 | T-WFL-01, T-WFL-02 | security lead approves any workflow row |
+| I-06 | T-OUT-01 | |
+| D-01 | T-FLT-01 to T-FLT-04 | |
+| D-02 | T-LIM-01 | |
+| D-03 | T-HELD-02 | T-SBX-00: held-aside maximum 2,000 |
+| E-01 | T-MODE-01, T-MODE-03 | |
+| E-02 | T-MCK-09 | |
+| E-03 | T-TLS-01 | |
+| C-01 | T-FLT-01 | |
+| C-02 | T-DUP-01 to T-DUP-05 | |
+| C-03 | T-MAL-01, T-MAL-02 | |
+| C-04 | T-CTR-01 | T-SBX-01 |
+| C-05 | T-REC-04, T-RET-01 | |
+| C-06 | T-WFL-01 | T-SBX-01 |
+| L-01 | T-KIND-01, T-SEED-02 | |
+| L-02 | T-SEED-02, T-MCK-05 | |
+| L-03 | T-DCF-03, T-MODE-03 | |
+| L-05 | T-DCF-04 | |
+
+- `python3 governance/scripts/check_residency.py`: PASSED, 0 region problems (12 warnings for systems with no recorded location; none is SYS-020 added by this feature).
+- `python3 governance/scripts/check_graph_scopes.py`: PASSED, 0 problems.
+- `gitleaks detect --config .gitleaks.toml`: **not run** (the command needs an approval this run does not have); a person runs it for G5.
+- No secret, key or trigger signature is held or logged: the one credential is read by name from the secret store at the moment of use; the workflow is called with a bearer token, never a signed trigger address; diagnostics hold names and counts only.
+- NFR-AI-11 and NFR-AI-12 are not triggered: no AI service is used by the connector or the mock.
+
+## NFR verification (T038)
+
+No load, soak or capacity run (WVR-PERF-01). All results **Observed** in this run.
+
+| NFR | Tests | Result | Evidence class |
+|---|---|---|---|
+| NFR-001 | T-TLS-01 | pass | simulated; encryption at rest by a person (T-SBX-00) |
+| NFR-002 | T-LIM-01, T-LIM-02 | pass | simulated; headroom deferred to F-036 (Q7) |
+| NFR-003 | T-OFF-01 and the F-040 suites with outbound calls blocked | pass | simulated |
+| NFR-004 | T-MODE-03, `check_residency.py` | pass | simulated gate; region recorded by a person (OI-03) |
+| NFR-INT-03 | T-FLT-01 to -06, T-REC-04, T-RET-01, T-DUP-02 to -04, T-MAL-01, -02, T-HELD-01, -02 | pass | simulated (early warning) |
+| NFR-AVL-11 | T-MAL-01, T-MAL-02, T-FLT-05 | pass | simulated |
+| SIM-MCK-14 | T-MCK-01 | pass | simulated (one start, not a timing run) |
+
+## Documents against the code (T039)
+
+Corrected: port contract (a bad reply during a listing; what `health` does to the breaker), data model §8 (the factory options), connector specification §9 and §11, the connector's `SPEC.md` file table, the two folder READMEs. Every FR-013 item is in the connector specification. `plan.md`'s summary still says the held-aside move happens "while a data class is approved"; the code and the corrected documents say `general` (G3 correction 5), and `plan.md` is not edited by this run.
+
+| Quickstart step | Outcome (2026-12-08, **Observed**) |
+|---|---|
+| 1. generate, reconcile | pass (`reconcile-local-pack` success) |
+| 2. validate | pass |
+| 3. start:local | `messaging-mock` ready on `https://127.0.0.1:3448`; no `mock-SYS-020` part |
+| 4. description | the `curl` needs an approval this run does not have; the same address is read and checked by T-MCK-03, which passes |
+| 5. F-040 suites | 27 files, 292 passed, offline |
+| 6. fail-closed | T-DCF-03 passes |
+| 7. fault modes | T-FLT-01 to -05 and T-MCK-06 pass |
 
 ## Gate record
 

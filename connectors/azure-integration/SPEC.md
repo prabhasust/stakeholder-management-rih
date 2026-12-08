@@ -21,6 +21,14 @@ It fails closed: the integration catalogue records no data class for SYS-020, so
 | `settings.ts` | the `CON22_*` settings and every refusal |
 | `mapping.ts` | hub message to service message and back; data classes from the contract |
 | `outgoing-checks.ts` | what a message must pass before the network is used |
-| `messaging-connector.ts` | the operations |
-| `service-bus-client.ts` | one HTTPS attempt |
+| `messaging-connector.ts` | the operations, the circuit breaker, results and diagnostics |
+| `receive.ts` | one receive: second copies, malformed messages, partial results |
+| `duplicates.ts` | second copy or redelivery |
+| `locks.ts` | peek-lock, delete, unlock, the "lock lost" rule |
+| `held-aside.ts` | moving a malformed message aside and listing what is held |
+| `workflow-client.ts` | the workflow trigger |
+| `vendor-call.ts` | token, request limit and retries around each call |
+| `vendor-errors.ts` | what each status means |
+| `service-bus-client.ts` | addresses and one HTTPS attempt |
+| `service-token.ts` | CON-22's own token for each interface |
 | `outcome.ts` | success or failure inside the connector |

@@ -51,6 +51,7 @@ Suites: **unit** `tests/unit/con-22-*.test.ts`, **contract** `tests/contract/con
 | T-SCOPE-01 | security | Publish and workflow call with `scope` `network`, `retail-facing` or `network-and-retail-facing`, or `sensitivity: restricted` → `forbidden` (`record_scope_not_allowed`), 0 calls, even with the test-only class (FR-009) | sent |
 | T-CTR-01 | contract | Every mock reply in the suites validates against the contract (no undeclared property except in `BrokerPropertiesReceived`) | any invalid reply |
 | T-CTR-02 | contract | A copy of the contract with `eventKind` renamed → the connector's contract test and the mock's start-up check both fail (Story 6 scenario 8) | either passes |
+| T-PAR-01 | contract | The same suite, through the eight port operations only, against the mocks (simulated) or a person's sandbox: publish and receive once with the same six fields, done not returned, repeat received once, give back then held aside, planted field dropped, workflow accepted, unlisted and ring-fenced refused, request id echoed. The output states the target; a missing precondition fails its cases by name | a case fails or is skipped; the target is not stated; a sandbox run falls back to the mocks |
 | T-RID-01 | integration | Every call of a run carries the caller's request id; the mock log holds the same id with every field name it received and no body value or token (SC-009) | missing or different id; a value logged |
 | T-OUT-01 | unit | The connector builds addresses only from the four entity settings and the enabled workflows; any other entity → `forbidden` (`entity_not_in_settings`); no operational technology, energy-market or customer address exists in code or settings (FR-017) | any other target |
 | T-MCK-01 | integration | `startSystem()` (as `npm run start:local`) with no network → `messaging-mock` part ready, holding the seed, within 5 minutes (SC-008); the generic `mock-SYS-020` readiness part no longer exists | not ready, or both parts start |
@@ -95,7 +96,7 @@ Suites: **unit** `tests/unit/con-22-*.test.ts`, **contract** `tests/contract/con
 | ID | Who | What | Pass |
 |---|---|---|---|
 | T-SBX-00 | Person running the sandbox; security lead | Before the first sandbox run: region recorded (OI-03), permission approved (OI-02), OI-06 values set and `CON22_LIMITS_APPROVED` true, entities created with duplicate detection on and the held-aside queue's `MaxDeliveryCount` at 2,000, the catalogue recording `general` for SYS-020 (OI-04) if anything is to be sent, every [Confirm] fact checked (DEC-F040-09), each flag recorded with who set it | all recorded |
-| T-SBX-01 | Person running the sandbox | The same contract tests in sandbox mode; any difference fixes the mock (CF-22) | same results |
+| T-SBX-01 | Person running the sandbox | The same contract tests in sandbox mode (T-PAR-01, `tests/contract/con-22-parity.test.ts`); any difference fixes the mock (CF-22) | same results |
 
 ## Sources used
 

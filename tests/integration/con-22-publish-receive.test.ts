@@ -54,12 +54,14 @@ describe("t_pub_01 and t_pub_02 publishing into an empty run", () => {
     const seeded = (await receiveAll(connector, from)).messages.map((received) => received.message);
     expect(seeded).toHaveLength(9);
     harness.mock.emptyRun(harness.runId);
+    // Reading the seed moved its malformed message aside, which is a send of its own.
+    const before = log().length;
 
     for (const [index, message] of seeded.entries()) {
       expect(valueOf(await connector[publish]({ message }))).toEqual({ messageId: message.messageId, outcome: "published" });
       expect(storedCount(entity)).toBe(index + 1);
     }
-    expect(log().filter((entry) => entry.operationId === "sendMessage").map((entry) => entry.outcome)).toEqual(Array(9).fill("stored"));
+    expect(log().slice(before).filter((entry) => entry.operationId === "sendMessage").map((entry) => entry.outcome)).toEqual(Array(9).fill("stored"));
     expect((await receiveAll(connector, from)).messages.map((received) => received.message)).toEqual(seeded);
   });
 });

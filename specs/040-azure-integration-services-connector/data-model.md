@@ -170,7 +170,7 @@ Schema: `contracts/messaging-answer-key.schema.json`. Produced by `createSys020A
 | `CON22_MAX_MESSAGE_BYTES` | 1,024 | ≤ the tier's limit **[Confirm]** | R-06 |
 | `CON22_MIN_TLS` | `TLSv1.2` | `TLSv1.2` or `TLSv1.3`; any `http:` address refused | NFR-001 |
 
-Not settings (constants in code): `SYS020_APPROVED_DATA_CLASSES = []` (must equal the catalogue, T-DCF-02); the six event kinds; the record rule of §2. Factory options, never read from the environment: `testOnlyApprovedClasses` (simulated mode only, DEC-F040-06), `tokenSource(audience)` (required in sandbox mode, DEC-F040-14), `secrets`, `now` and `wait`.
+Not settings (constants in code): `SYS020_APPROVED_DATA_CLASSES = []` (must equal the catalogue, T-DCF-02); the six event kinds; the record rule of §2. Factory options, never read from the environment: `testOnlyApprovedClasses` (simulated mode only, DEC-F040-06), `tokenSource(audience)` (required in sandbox mode, DEC-F040-14), `secrets`, `now` and `wait`; and, for the host or a test, `trustedCertificatePem` (the mock's certificate, so certificate checking stays on), `contractPath` and `onDiagnostic` (where §10's line goes; nothing is written without it).
 
 The test-only values were accepted by the product owner on 8 December 2026 (DEC-F040-04); they are not values for SYS-020.
 

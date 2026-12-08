@@ -57,3 +57,9 @@ Run logs and reports go to `.sim-output/`, which is git-ignored; the control cre
 The two built mocks are mounted on the shared server through the backend router
 (`mountSecurityMonitoringMock`, `mountPrivilegedAccessMock`) and are used by the
 tests. `npm run start:local` does **not** yet mount them (task T099 is not done).
+
+## Messaging mock (F-040)
+
+| Mock | Stands in for | Specification | State |
+|---|---|---|---|
+| `azure-integration` | SYS-020 (CON-22) | [`azure-integration/SPEC.md`](azure-integration/SPEC.md) | Built; seeded; started by `npm run start:local` on `https://127.0.0.1:3448` |

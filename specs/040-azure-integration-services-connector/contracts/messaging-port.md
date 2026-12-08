@@ -72,7 +72,7 @@ A message is malformed when its body fails `HubEventMessageBody`, or its `Messag
 
 - If the operation holds nothing and has nothing to report, a failed call gives an ordinary failure result.
 - Otherwise the operation stops taking messages and returns **success with what it has** (messages with their lock tokens, duplicate and malformed reports, or items) plus `interruptedBy`. Pending give-backs are still attempted once; a lock that cannot be given back expires by itself.
-- A reply that does not fit the contract is counted in `invalidReplies` and the loop goes on; it is not an interruption.
+- In `receive`, a reply that does not fit the contract is counted in `invalidReplies` and the loop goes on; it is not an interruption. `listHeldAside` has no such count: there it ends the listing like a failed call (`bad_data`).
 - No new Peek-Lock is made once `CON22_CALL_BUDGET_MS` has passed since the operation started. This is not a failure: `receive` returns what it has, and `listHeldAside` returns it with `truncated: true`.
 
 ## Listing held-aside messages (FR-004)
@@ -115,7 +115,7 @@ The limiter is `createRequestRateLimiter(rateLimit)`, a new export of `connector
 
 ## Breaker rule (IA-10)
 
-One breaker for the connector (`CircuitBreaker`, F-002). It counts only operations that end in `timeout`, `unavailable` or `throttled`; `bad_data`, `forbidden`, `unauthorised`, `not_found`, `conflict`, `duplicate` and successes do not count, and a success sets the count to zero. A `receive` or `listHeldAside` that returns success with `interruptedBy` of one of those three categories counts as a failure, not a success. While open, every operation returns `unavailable` with reason `circuit_open` and makes no call.
+One breaker for the connector (`CircuitBreaker`, F-002). It counts only operations that end in `timeout`, `unavailable` or `throttled`; `bad_data`, `forbidden`, `unauthorised`, `not_found`, `conflict`, `duplicate` and successes do not count, and a success sets the count to zero. A `receive` or `listHeldAside` that returns success with `interruptedBy` of one of those three categories counts as a failure, not a success. While open, every operation returns `unavailable` with reason `circuit_open` and makes no call (`capabilities` calls nothing and is not stopped). A `health` answer of `reachable: false` neither counts nor sets the count to zero.
 
 ## Case table (what the caller observes)
 

@@ -1,9 +1,9 @@
 // Messages that cannot be processed: moving a malformed one aside, and listing what is held aside (F-040 FR-004,
 // FR-007; ADR-F040-02; data-model §4.1 and §4.2). A listing never deletes or sends anything.
+import { peekLock, readLockedMessage, settleLocked, type LockedMessage } from "./locks";
 import type { MessagingContract } from "./mapping";
 import { failed, succeeded, type Failure, type Outcome } from "./outcome";
 import type { HeldAsideItem, HeldAsideListing, HeldAsideReason, ReceiveSource } from "./port";
-import { peekLock, readLockedMessage, settleLocked, type LockedMessage } from "./receive";
 import { sourcePath } from "./service-bus-client";
 import type { MessagingSettings } from "./settings";
 import type { ServiceCall } from "./vendor-call";

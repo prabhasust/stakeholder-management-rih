@@ -117,14 +117,16 @@ describe("t_held_02 listing takes nothing away", () => {
     const before = log(smallLimits).length;
     await list(connector);
     const calls = log(smallLimits).slice(before).map((entry) => entry.operationId);
-    expect(calls.findIndex((name) => name.startsWith("unlock"))).toBeGreaterThan(calls.findLastIndex((name) => name.startsWith("peekLock")));
+    const lastLock = calls.map((name) => name.startsWith("peekLock")).lastIndexOf(true);
+    expect(calls.findIndex((name) => name.startsWith("unlock"))).toBeGreaterThan(lastLock);
     expect(calls.filter((name) => name.startsWith("unlock"))).toHaveLength(3);
     expect(calls.filter((name) => name.startsWith("delete") || name === "sendMessage")).toEqual([]);
     // After three listings the held-aside queue's own limit moves its two items to its dead letters.
     for (let listing = 2; listing <= 12; listing += 1) {
       expect(await list(connector)).toEqual({ items: three, truncated: false, unlisted: 0 });
     }
-  });
+  // Twelve listings are over a hundred calls, held to 20 a second by the connector's own limit.
+  }, 30_000);
 
   it("stops at maxItems and says there may be more", async () => {
     const connector = await threeHeldAside();

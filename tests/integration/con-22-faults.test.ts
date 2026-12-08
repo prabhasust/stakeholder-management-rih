@@ -82,6 +82,18 @@ describe("t_flt_05 bad data", () => {
     harness.manager.setFault(harness.runId, "none");
     expect(valueOf(await connector.receive({ from: "queue", maxMessages: 1 })).messages[0].message.messageId).toBe("MSG-0001");
   });
+
+  it("ends a listing with nothing as bad_data", async () => {
+    harness.manager.setFault(harness.runId, "bad_data");
+    expect(failureOf(await connectorFor(harness).listHeldAside())).toBe("bad_data");
+  });
+
+  it("a receive takes no new lock once the call budget has passed", async () => {
+    const locks = () => calls("peekLockFromQueue").length;
+    const connector = connectorFor(harness, { now: () => Date.now() + (locks() > 0 ? 20_000 : 0) });
+    expect(valueOf(await connector.receive({ from: "queue" })).messages).toHaveLength(1);
+    expect(locks()).toBe(1);
+  });
 });
 
 describe("t_rec_04 a failure part way through a receive", () => {
@@ -102,7 +114,8 @@ describe("t_rec_04 a failure part way through a receive", () => {
 
   it("reports a second copy it could not delete and still returns the first", async () => {
     const connector = connectorFor(harness, { variables: { CON22_BACKOFF_MS: "5" } });
-    harness.mock.forceReply(harness.runId, { operationId: "deleteLockedMessage", status: 503, times: 3 });
+    // The first delete is of the seeded malformed message after it is moved aside; the second copy's is the next.
+    harness.mock.forceReply(harness.runId, { operationId: "deleteLockedMessage", status: 503, skip: 1, times: 3 });
     const outcome = valueOf(await connector.receive({ from: "queue", maxMessages: 32 }));
     expect(outcome.duplicates).toMatchObject([{ messageId: "MSG-0001", removed: false }]);
     expect(outcome.messages[0].message.messageId).toBe("MSG-0001");

@@ -23,4 +23,4 @@
 
 ## Sandbox (a person only)
 
-Not run by the agent. Preconditions: T-SBX-00 in `test-strategy.md`. Then set `CON22_MODE=sandbox` and the sandbox settings (`data-model.md` §8) and rerun step 5's contract suite (T-SBX-01). Until a person records `general` for SYS-020 in the catalogue, publish and workflow calls are still refused in sandbox.
+Not run by the agent. Preconditions: T-SBX-00 in `test-strategy.md`. Then set `CON22_MODE=sandbox` and the sandbox settings (`data-model.md` §8) name a token module in `CON22_PARITY_TOKEN_SOURCE`, and run `npx vitest run tests/contract/con-22-parity.test.ts` (T-SBX-01, T-PAR-01). A run whose output does not state the sandbox target is never sandbox evidence. Until a person records `general` for SYS-020 in the catalogue, publish and workflow calls are still refused in sandbox.

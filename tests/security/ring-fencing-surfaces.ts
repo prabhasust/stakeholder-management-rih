@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-019" | "F-028" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -55,6 +55,9 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
   // F-028 (FR-012 to FR-014; CR-F028-05): the pane shows what the route returned and decides nothing itself.
   { id: "ask-pane", builtBy: "F-028", checkedBy: "tests/e2e/ask-pane-ring-fence.spec.ts",
     roleRule: "The pane shows only what the ask route returned for the signed-in user; the route decides who sees what, so the pane has no filter of its own, and every source link opens a record page that applies the user's access again" },
+  // F-040 (FR-009, FR-021): the record rule on what may be put there is proved by tests/security/con-22-refusals.test.ts.
+  { id: "messaging", builtBy: "F-040", checkedBy: "tests/security/con-22-mock-tokens.test.ts",
+    roleRule: "No person reaches it: only CON-22's service identity does, and only hub-wide General or Sensitive records may be put on it" },
 ];
 
 /**

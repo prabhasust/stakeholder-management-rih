@@ -23,3 +23,9 @@ No specific backend or live target is implemented by F-002.
 Each connector is tested against its mock by the shared conformance tests
 (`tests/support/conformance-targets.ts`). No connector is set to live.
 `npm run start:local` does not yet mount the F-008 mocks.
+
+## Connectors (F-040)
+
+| Connector | Target | Specification | State |
+|---|---|---|---|
+| `azure-integration` (CON-22) | SYS-020, acting as its own service identity | [`azure-integration/SPEC.md`](azure-integration/SPEC.md) | Built, simulated mode only; sends nothing until a data class is recorded for SYS-020 |

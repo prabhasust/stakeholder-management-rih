@@ -83,7 +83,7 @@ Same package in every mode; only settings change (IA-19). Settings: `data-model.
 
 ## 9. Tests
 
-`test-strategy.md`: contract tests in simulated mode (sandbox by a person, T-SBX-01); one per fault type (T-FLT-01 slow, T-FLT-02 throttled, T-FLT-03 down, T-FLT-05 bad data, T-DUP-01 duplicate); no retry of 400 and 403 (T-FLT-04); duplicates and redelivery (T-DUP-02 to 05); malformed (T-MAL-01, 02); failure part way and the 410 rule (T-REC-04, T-RET-01); identity (T-ID-01, 02); record rule (T-SCOPE-01); data-class filter (T-DCF-01 to T-DCF-04); request id (T-RID-01); mapping (T-MAP-01); modes (T-MODE-01 to T-MODE-03); limiter (T-LIM-01, 02); TLS (T-TLS-01).
+`test-strategy.md`: contract tests in simulated mode (sandbox by a person, T-SBX-01); one per fault type (T-FLT-01 slow, T-FLT-02 throttled, T-FLT-03 down, T-FLT-05 bad data, T-DUP-01 duplicate); no retry of 400 and 403 (T-FLT-04); duplicates and redelivery (T-DUP-02 to 05); malformed (T-MAL-01, 02); failure part way and the 410 rule (T-REC-04, T-RET-01); identity (T-ID-01, 02); record rule (T-SCOPE-01); data-class filter (T-DCF-01 to T-DCF-04); request id (T-RID-01); mapping (T-MAP-01); modes (T-MODE-01 to T-MODE-03); limiter (T-LIM-01, 02); TLS (T-TLS-01); the same contract suite against the mocks or a sandbox (T-PAR-01).
 
 ## 10. What the simulation cannot prove (CF-16, SIM §13)
 
@@ -101,7 +101,7 @@ Evidence for these comes only from the sandbox run by a person (NFR-INT-11, CF-2
 
 ## 11. Operations
 
-Payload-free diagnostic per call (`data-model.md` §10). Health through `health()`. No run book entry beyond F-011's until hosted.
+Payload-free diagnostic per call (`data-model.md` §10). Health through `health()`. Local run book: `runbook.md`; hosted monitoring is F-011's.
 
 ## 12. Certification checklist (for a person before any live use, NFR-INT-12; live is out of scope)
 
