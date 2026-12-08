@@ -1,10 +1,12 @@
 // F-023 T075 (FR-015, FR-016; data-model.md sections 1.2 and 5): the rules for a person link and for a relation to an
 // issue or interaction. The door has already decided that the user may change the risk; nothing here asks for a right
 // on the link or relation itself. Everything is read as the user, so a hidden record and a missing one are the same.
-import type { RecordFields } from "../../../../connectors/record-store/port";
+import type { RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import type { RiskRefusal } from "../api/risk-problems";
+import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
+import type { ReadResult } from "../register/visible-organisation";
 import { rolesOf } from "./risk-reference";
 
 /** What may be written, or why not: a refusal of the rules, or a store read that failed. */
@@ -32,8 +34,20 @@ export async function newPersonLink(reader: RegisterReader, riskId: string, pers
   return { fields: { person, artefact: `risk:${riskId}`, role, linkType: "mentioned", roleSource: "user", linkDate: today } };
 }
 
+/**
+ * The issue or interaction at the other end of a relation, as the user may open it, or undefined. The store still
+ * returns a removed interaction by its id, but F-016 FR-035 says nobody opens one, so it counts as not there.
+ */
+export async function openableRelated(
+  reader: RegisterReader, table: "issue" | "interaction", record: string,
+): Promise<ReadResult<StoredRecord | undefined>> {
+  const stored = await reader.readOne(table, record, ["status", "state"]);
+  if (!stored.ok || stored.value === undefined) return stored;
+  return table === "interaction" && isRemoved(stored.value) ? { ok: true, value: undefined } : stored;
+}
+
 export async function newRelation(reader: RegisterReader, riskId: string, table: "issue" | "interaction", record: string): Promise<RelationCheck> {
-  const stored = await reader.readOne(table, record, ["status"]);
+  const stored = await openableRelated(reader, table, record);
   if (!stored.ok) return { failure: stored.failure };
   if (stored.value === undefined) return refusal("record_not_found", "record");
   const relatedTable = `srih_${table}`;

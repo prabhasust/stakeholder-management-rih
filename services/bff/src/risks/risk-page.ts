@@ -113,7 +113,10 @@ async function relatedRecordsOf(reader: RegisterReader, relations: readonly Stor
     const wanted = relations.filter((relation) => relatedTableOf(relation.relatedTable) === table);
     if (wanted.length === 0) continue;
     const titleField = RELATED_TITLE[table];
-    const records = await reader.listIn(table, "id", wanted.map((relation) => String(relation.relatedRecord)), { fields: [titleField, "status"], includeArchived: true });
+    // An archived issue is still listed. A removed interaction is not: F-016 FR-035 takes it off every list.
+    const records = await reader.listIn(table, "id", wanted.map((relation) => String(relation.relatedRecord)), {
+      fields: [titleField, "status"], includeArchived: table === "issue",
+    });
     if (!records.ok) return records;
     const byId = new Map(records.value.map((row) => [row.id, row]));
     for (const relation of wanted) {

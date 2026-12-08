@@ -243,29 +243,23 @@ Each threat's tests in `threat-model.md` are in the suites listed under "Checks"
 
 ## Tasks left open
 
-| Task | What is done | Why it is not ticked |
-|---|---|---|
-| T018 | Merged with F-016; pack 2.13.0 generated, validated and reconciled; 59 risks, 3 escalated | Its test is `npm test`, which cannot pass at 2.13.0 until the two records under "Review records needed" exist |
-| T091 | Every check but the secret scan, on the temporary pack where the system must start | The same, and the secret scan is the coordinator's |
+None. T018 and T091 were ticked once the two review records existed and `npm test` had run on 2.13.0 (checks under
+"pr feedback 3"). The secret scan named in T091 is the coordinator's (pr feedback 2, B2).
 
-T098 is ticked: the pictures were retaken and looked at (`evidence/defects.md`). Every screen and dialog was looked
-at, though not each of the 46 files (not every one at both widths and in every colour set). They were taken on the temporary pack
-2.12.0, not 2.13.0 as the task's wording expects; the two differ only in the version written in the data.
+T098: the pictures were retaken on 2.13.0 from the started system. Every screen and dialog has been looked at, though
+not each of the 46 files (not every one at both widths and in every colour set).
 
-## Review records needed
+## Review records
 
-A person writes these; this agent writes no review record. Both seeds differ from the approved GEN-018 and GEN-009-R8
-only in the pack version and the record ids (**Observed**, word diff).
-
-| Record | Seed | seedSha256 |
-|---|---|---|
-| `governance/approvals/004-sign-in-with-entra/directory-review-GEN-019.yaml` | `data/synthetic/seeds/sys-001.json` | `b9abd79abd6c5362a95d5f55ee94fb05d1379377d140dc11754dfb3282b4b495` |
-| `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R9.yaml` | `data/synthetic/seeds/sys-001-changes.json` | `7bf91592b4feb7e52e35b9c37a9cef44a55b4daa23810b6ff54c1b0caec7e862` |
+The product owner wrote both on 8 Dec (commit `ded2ce40`), and their hashes match the seeds (**Observed**):
+`directory-review-GEN-019.yaml` (`sys-001.json`, `b9abd79a…`) and `change-records-review-GEN-009-R9.yaml`
+(`sys-001-changes.json`, `7bf91592…`). `npm run generate` then wrote their references into
+`data/synthetic/directory/generation-log.json`.
 
 ## pr feedback 3, closing round, 8 Dec
 
-The base `b97e7df` (F-016) is merged in the index. **The merge is not committed**: `git commit --no-edit` was refused.
-Run it, then check `git status`.
+The base `b97e7df` (F-016) is merged. The agent was refused `git commit`; the coordinator committed the merge
+(`c16c238b`).
 
 ### Merged files, one line each (every one keeps both features)
 
@@ -316,6 +310,39 @@ Generated data under `data/synthetic/` came pre-resolved to the base's copies an
 - `package.json`: `test:e2e:shots-risks`, named like the other picture scripts, so the pictures can be retaken.
 - F-009 schema titles name 2.13.0, and `data/synthetic/config/directory-changes.json` names GEN-009-R9, as each
   feature that moves the pack does.
+
+### A defect the merge exposed, fixed in the continuation run
+
+- **Observed** (test failing first): after the S&E lead soft-deleted an interaction, a risk related to it still listed
+  it with its subject and status, and it could be related to another risk. F-016 FR-035 takes a removed interaction
+  off every list.
+- **Why**: the risk page read related records with archived ones included, and the relation doors read by id, which
+  the store answers for a removed row.
+- **Fix**: `risks/risk-relations.ts` (`openableRelated`), `risks/risk-page.ts`, `api/risk-link-doors.ts`. A removed
+  interaction is now not listed or counted, relating it is refused as a record that is not there, and ending its
+  relation is the one 404. The relation row is kept, so a restore brings it back. Issues are unchanged.
+- **Test**: `tests/system/risk-removed-interaction.test.ts`.
+
+The continuation run used the temporary 2.12.0 again while the records were missing, with the three schema version
+constants set to 2.12.0 for that time and the base's generation log. All were put back, and nothing of it is committed.
+
+### Final checks on 2.13.0 (Observed, simulated mode, after the last code change)
+
+| Check | Result |
+|---|---|
+| Full `npm test -- --maxWorkers=3`, including every access test, the door inventory and the probe | 938 files passed, **2 failed** (8,651 tests passed, 3 failed, 19 skipped, 4 todo) |
+| ...`start-command`, `register-offline`, run alone | 6 of 6 pass (DEC-TEST-LOAD-01) |
+| Risk browser specs and the smoke set | 184 passed, 49 skipped, **1 failed** |
+| ...`register-list-and-pages` UI-01 (F-014's spec, not changed) | The list was still loading at its 5 s limit. It failed twice more run alone, then all 7 passed. Load average on the machine was 15 to 20 |
+| Risk pictures (`test:e2e:shots-risks`) | 47 passed |
+| `generate`, `validate`, `reconcile`; build; lint; type check | pass |
+| Residency; Graph scopes | pass (12 processing locations unrecorded, none added) |
+| Traceability, implement stage | **fails** for the same five carried ids |
+| Gate G4 | the same stale plan documents and `tasks.md` as below |
+| T005's `git diff` check | No longer applies to the two Home files, which T101 changes (pr feedback 1). `design/` is unchanged |
+| Secret scan | **not run**; the coordinator's |
+
+The tables below are from before the two records existed.
 
 ### The temporary pack, and one hand edit
 

@@ -1,44 +1,42 @@
 # G5 pack — F-023 risk and escalation register — prepared by agent for human review
 
-**Needs input.** 96 of 98 tasks are ticked. The feature is built, merged with F-016 and tested, but it **cannot start on
-its own pack (2.13.0) until a person writes two data review records**. T018 and T091 stay open for that reason.
+**Ready for review.** All 98 tasks are ticked. The feature is built, merged with F-016 and tested on its own pack,
+2.13.0, with the two data review records the product owner wrote (`ded2ce40`).
 
 Before you decide, in this order:
 
-1. **Commit the merge** (`git commit --no-edit`). The agent was refused. The merge of `b97e7df` is staged.
-2. **Write the two review records** (section 1.1), then run `npm test` on 2.13.0.
-3. **Run the secret scan** over everything after `87653c5`.
+1. **Commit the working-tree changes** (the agent was refused `git commit`): the defect fix below (three backend files
+   and `tests/system/risk-removed-interaction.test.ts`), the generation log, pictures, notes, tasks and this pack.
+2. **Run the secret scan** over everything after `87653c5`, those changes included.
 
 ## 1. What you are approving
 
-The files of `sdd/F-023` with the merge committed. Paths are under `specs/023-risk-and-escalation-register/` unless they
-start with another folder.
+The files of `sdd/F-023` with those changes committed. Paths are under `specs/023-risk-and-escalation-register/` unless
+they start with another folder.
 
 | File | SHA-256 (first 12) |
 |---|---|
 | `spec.md` (not changed) | `48f3da5ac64c` |
 | `plan.md` | `41caed86347a` |
-| `tasks.md` | `243b4d78d117` |
-| `implementation-notes.md` | `a1e7e1598443` |
-| `traceability.md` | `3133a78628ef` |
+| `tasks.md` | `71aa67c76756` |
+| `implementation-notes.md` | `caef30988bd7` |
+| `traceability.md` | `8d6c7fb909d9` |
 | `quickstart.md` | `6ff02df58807` |
 | `contracts/risk-bff.openapi.yaml` | `e24640e6265a` |
 | `contracts/risk-screens-ui.md` | `6e32b48f0cdb` |
 | `contracts/risk-answer-key.schema.json` | `d60c96f7f20c` |
 | `sandbox-handoff.md` | `241dfbc90e81` |
-| `evidence/defects.md` | `414a8c1d8b96` |
+| `evidence/defects.md` | `b21cc7697c24` |
 | `docs/runbook-f023.md` | `0ed656a6c8c8` |
 | `docs/release-notes/F-023.md` | `edff569b5f76` |
 | `data/synthetic/answer-key/risk-answer-key.json` | `6da52211293e` |
 
-### 1.1 Review records needed
+### 1.1 One access defect found and fixed after the merge — please look
 
-| Record to write | Seed | seedSha256 |
-|---|---|---|
-| `governance/approvals/004-sign-in-with-entra/directory-review-GEN-019.yaml` | `data/synthetic/seeds/sys-001.json` | `b9abd79abd6c5362a95d5f55ee94fb05d1379377d140dc11754dfb3282b4b495` |
-| `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R9.yaml` | `data/synthetic/seeds/sys-001-changes.json` | `7bf91592b4feb7e52e35b9c37a9cef44a55b4daa23810b6ff54c1b0caec7e862` |
-
-Both seeds differ from the approved GEN-018 and GEN-009-R8 only in the pack version and record ids (**Observed**).
+A risk related to an interaction that was later removed still showed its subject and status, and the interaction could
+be related to another risk. F-016 FR-035 takes a removed interaction off every list. Now it is not listed, counted or
+relatable, and a restore brings the relation back. The test failed first. Code: `openableRelated` in
+`services/bff/src/risks/risk-relations.ts`, with `risk-page.ts` and `api/risk-link-doors.ts`.
 
 ## 2. Summary
 
@@ -77,26 +75,22 @@ behaviour already built; each failed against a planted fault.
 
 No independent E-review was run by the builder (A1 rule 11).
 
-**Test pack.** Anything that starts the system ran on a temporary **2.12.0**, whose identity seeds are the ones a person
-has reviewed. **No system or browser test has run on 2.13.0.**
+**Packs.** The rows marked 2.13.0 ran after the last code change. The full browser suite ran once, before the two review
+records existed, on a temporary 2.12.0 and before the defect fix above (backend only).
 
 | Check | Pack | Result |
 |---|---|---|
-| Full `npm test -- --maxWorkers=3`, including every access test | 2.12.0 | 934 files passed, **5 failed** (8,648 tests passed, 5 failed, 19 skipped, 4 todo) |
-| ...four of those, real merge faults | 2.12.0 | Fixed; each passes alone |
-| ...`interaction-form-recovery` | 2.12.0 | Load only; passes alone (DEC-TEST-LOAD-01) |
-| Full `npm run test:e2e` | 2.12.0 | 1,370 passed, 387 skipped, **1 failed** |
-| ...`register-tree` "the move dialog lists only organisations the user may open" | 2.12.0 | Passes alone, 4 of 4 (DEC-TEST-LOAD-01) |
-| Risk specs and pictures after the last screen change | 2.12.0 | 94 passed; 47 passed |
-| `tests/unit`, `tests/contract`, pack, answer-key and size tests | 2.13.0 | 450 files passed, **11 failed**: one real leftover, fixed and passing; 10 stop at the missing GEN-019 record |
+| Full `npm test -- --maxWorkers=3`, including every access test | 2.13.0 | 938 files passed, **2 failed** (8,651 tests passed, 3 failed, 19 skipped, 4 todo) |
+| ...`start-command`, `register-offline`, run alone | 2.13.0 | 6 of 6 pass (DEC-TEST-LOAD-01) |
+| Risk browser specs and the smoke set | 2.13.0 | 184 passed, 49 skipped, **1 failed** |
+| ...`register-list-and-pages` UI-01 (F-014's spec, not changed) | 2.13.0 | Still loading at its 5 s limit; failed twice more alone, then all 7 passed. Load average 15 to 20 |
+| Risk pictures | 2.13.0 | 47 passed |
+| Full `npm run test:e2e` | 2.12.0 | 1,370 passed, 387 skipped, **1 failed** (`register-tree`, passes alone) |
 | Build; lint; type check; `generate`; `validate`; `reconcile` | 2.13.0 | pass |
 | Residency; Graph scopes | 2.13.0 | pass (12 processing locations unrecorded, none added) |
 | Gate G4 | - | **stale**: G3 for `plan.md`, `quickstart.md`, `risk-answer-key.schema.json`, `risk-screens-ui.md`; G4 for `tasks.md` |
 | Secret scan | - | **not run by the agent.** The coordinator's covers up to `87653c5` only |
 | Speed check | 2.10.0 (earlier) | 2 passed; the 95% measure is deferred (WVR-PERF-01) |
-
-The full runs came before the last small edits (two style rules, one config id, comments and schema titles); the rows
-after them say what was run again.
 
 Not shown by this evidence: access rules, column security and the real record store. The mocks are early warning only;
 see `sandbox-handoff.md`.
@@ -105,8 +99,7 @@ see `sandbox-handoff.md`.
 
 | Item | Owner |
 |---|---|
-| Commit the merge; write the two review records; run `npm test` on 2.13.0; then tick T018 and T091 | coordinator, product owner |
-| Secret scan of everything after `87653c5` | coordinator |
+| Commit the working-tree changes; secret scan of everything after `87653c5` | coordinator |
 | Decide the test-first gap (section 3) | code owners |
 | Approve CR-F023-06: Home's card is a 5 × 5 grid with counts only and no trust facts | product owner, F-051's owner |
 | Confirm the new words: "too long" (M-27) and the Home card's (M-28) | product owner |
@@ -127,7 +120,7 @@ The target is `specs/051-design-system-families-for/design/target.html` with `de
 draws only Home and the stakeholder list, so each screen is set beside F-051's accepted picture of the same pattern
 (`specs/051-design-system-families-for/evidence/after/`, 1280 px wide; F-023's are 1440 px).
 
-All 46 pictures were retaken after the F-016 merge. Owners and "Escalated by" show synthetic people's names. The builder
+All 46 pictures were retaken on 2.13.0 after the F-016 merge. Owners and "Escalated by" show synthetic people's names. The builder
 looked at every screen and dialog, though not at each file (not every one at both widths and in every colour set).
 Phone pictures (390 px) are in `specs/023-risk-and-escalation-register/evidence/screens/`.
 

@@ -21,7 +21,8 @@ removed the spec's skip line for each capture and put it back afterwards.
 ## Closing round, 8 December (T098): all pictures retaken
 
 Take them again with `npm run test:e2e:shots-risks`. The picture run syncs internal people first, so owners and
-"Escalated by" show synthetic people's names (the run fails if any picture says "Hub user").
+"Escalated by" show synthetic people's names (the run fails if any picture says "Hub user"). The last set was taken on
+pack 2.13.0.
 
 | # | What was wrong | Fix |
 |---|---|---|

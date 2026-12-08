@@ -7,7 +7,7 @@ import { withChangeLogged } from "../access/access-logging-steps";
 import { storeTableOf } from "../access/record-facts";
 import type { RegisterReader } from "../register/register-reads";
 import { relatedTableOf, RISK_FIELDS } from "../risks/risk-page";
-import { newPersonLink, newRelation, type RelationCheck } from "../risks/risk-relations";
+import { newPersonLink, newRelation, openableRelated, type RelationCheck } from "../risks/risk-relations";
 import { personLinkOf, relationOf } from "../risks/risk-write-input";
 import { clock, decideOnStored, keyOf, once, problem, problemOfWrite, readyReader, versionOf } from "./register-write-doors";
 import { refused, refusedFor, unavailable, UUID, type RiskDoorCall, type RiskDoorOutcome, type RiskDoorServices } from "./risk-door-call";
@@ -47,8 +47,7 @@ async function add(
  * Undefined when the user may open it. A person link needs no such step: the store already hides it with its person.
  */
 async function hiddenRecordProblem(reader: RegisterReader, relation: StoredRecord): Promise<RiskDoorOutcome | undefined> {
-  const table = relatedTableOf(relation.relatedTable);
-  const record = await reader.readOne(table, String(relation.relatedRecord), []);
+  const record = await openableRelated(reader, relatedTableOf(relation.relatedTable), String(relation.relatedRecord));
   if (!record.ok) return problemOfWrite(reader, record.failure);
   return record.value === undefined ? refusedFor("not_on_this_risk") : undefined;
 }
