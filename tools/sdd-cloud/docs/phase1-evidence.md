@@ -1,9 +1,9 @@
 # sdd-cloud phase 1 evidence (T020)
 
-**Needs input.** The builder's in-image checks (part A) are waiting for the laptop to be free of
-feature test runs (owner rule 3). The owner's cloud steps (part C) follow them. Phase 1 stops after
-this file is complete: the owner reviews it and decides Q13 from the screenshot comparison
-before anything else is built.
+**Needs input.** Part A passed on the laptop's arm64 build (8 Dec 2026). The screenshot
+comparison (part B) waits for the owner's word on when to run it, and the owner's cloud steps
+(part C) follow. Phase 1 stops after this file is complete: the owner reviews it and decides Q13
+from the screenshot comparison before anything else is built.
 
 Labels: **Observed** (run and seen), **not run yet**.
 
@@ -11,9 +11,9 @@ Labels: **Observed** (run and seen), **not run yet**.
 
 | Check | Command (from the repository root) | Result |
 |---|---|---|
-| Image builds; self-test passes (T004) | `docker build -f tools/sdd-cloud/image/Dockerfile -t sdd-cloud:local .` | not run yet |
-| Round trip inside the image (T017) | `docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD":/src:ro -w /src sdd-cloud:local uv run --quiet --with pytest --with pyyaml --with google-cloud-storage==3.17.3 --with google-cloud-run==0.16.3 pytest -p no:cacheprovider tools/sdd-cloud/tests/test_round_trip.py -q` | not run yet |
-| Peak memory of the in-image round trip | `docker stats` while it runs | not run yet |
+| Image builds; self-test passes (T004) | `docker build -f tools/sdd-cloud/image/Dockerfile -t sdd-cloud:local .` | **Observed**, 8 Dec 2026 at `fc7ffe6e`: `SELF-TEST PASSED`; image `sha256:281e312a6b1b…`, arm64, 4.2 GB unpacked. Pins: node v24.18.0, npm 11.16.0, uv 0.9.18, Spec Kit v0.12.11, Claude Code 2.1.334, gitleaks 8.30.1, Playwright 1.65.1, Python 3.11.2. Chromium: Google Chrome for Testing 159.0.8154.6 (Playwright's); no Google Chrome; `fc-match sans-serif` gives Roboto; user `sdd` (uid 10001); no credential variable; updates off. Hook tests: 30 pass, and the one the owner allowed fails with its warning (implementation-notes.md, T004). Image scan: nothing found outside the vendor files the owner allowed (`image/gitleaks-image.toml`). |
+| Round trip inside the image (T017) | `docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD":/src:ro -w /src sdd-cloud:local uv run --quiet --with pytest --with pyyaml --with google-cloud-storage==3.17.3 --with google-cloud-run==0.16.3 pytest -p no:cacheprovider tools/sdd-cloud/tests/test_round_trip.py -q` | **Observed**, 8 Dec 2026 at `fc7ffe6e`: 2 passed (`test_sc01_a_stage_run_in_the_cloud_comes_back_as_if_run_locally`, `test_fr15_run_refuses_a_dirty_main_checkout_under_driver_inputs`), as user `sdd`, Python 3.11.2, git 2.39.5. |
+| Peak memory of the in-image round trip | `cat /sys/fs/cgroup/memory.peak` in the container after the run (more exact than sampling `docker stats`) | **Observed**: 229,789,696 bytes (about 219 MiB), including uv installing the test libraries. The stub agent does no real work, so a real stage needs more; part C records that. |
 
 ## B. Builder: owner screenshot script, laptop and image (spec Q13, Q14, R17, R18)
 
@@ -92,11 +92,15 @@ execution metrics) and how long each step took.
 
 ## D. Results
 
-Not run yet.
+- Part A: passed (Observed, 8 Dec 2026). Two owner decisions changed T004's checks for this image;
+  both are in implementation-notes.md, T004: one hook test allowed to fail while DLG-001 relaxes
+  `guard_bash.py`, and named vendor files allowed in the image's secret scan.
+- Part B: not run yet.
+- Part C: not run yet (owner).
 
 ## Sources used
 
 | Source | Version |
 |---|---|
-| `tools/sdd-cloud/docs/tasks.md` T020; plan sections 4, 6, 10 | branch `chore/sdd-cloud` at `f231cdec` |
+| `tools/sdd-cloud/docs/tasks.md` T004, T020; plan sections 4, 6, 10 | branch `chore/sdd-cloud` at `fc7ffe6e` |
 | `tools/sdd-cloud/docs/verification-notes.md` | `b3026c19` |
