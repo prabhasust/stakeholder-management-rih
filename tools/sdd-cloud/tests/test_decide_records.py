@@ -159,7 +159,8 @@ def test_fr48_records_places_each_file_by_its_destination_in_one_commit(tmp_path
     assert git(worktree, "log", "-1", "--format=%an <%ae>") == f"{TEST_IDENTITY[0]} <{TEST_IDENTITY[1]}>"
     assert sorted(git(worktree, "show", "--name-only", "--format=", "HEAD").splitlines()) == [
         "records/changes/change-records-review-GEN-001.yaml", "records/directory/directory-review-GEN-001.yaml"]
-    assert "spec.md" in git(worktree, "status", "--porcelain")   # the laptop's own edit is left alone
+    # The laptop's own edit is left alone (the stub's spec is untracked, so list untracked files one by one).
+    assert "specs/001-probe-feature/spec.md" in git(worktree, "status", "--porcelain", "--untracked-files=all")
 
 
 def test_fr48_records_refuses_while_the_cloud_holds_the_feature(tmp_path):

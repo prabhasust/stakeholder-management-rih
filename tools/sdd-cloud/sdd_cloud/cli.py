@@ -1,6 +1,7 @@
 """The laptop side of sdd-cloud: `run` sends a feature's next stage to the cloud and `pull` brings
-the finished stage back (plan section 4; spec FR-13 to FR-20, FR-27). `image build` is the owner's
-image build (image_build.py; tasks T064).
+the finished stage back (plan section 4; spec FR-13 to FR-20, FR-27). `decide` records a gate
+decision and sends the next stage, and `records` commits the owner's records (plan section 13; spec
+FR-46 to FR-48). `image build` is the owner's image build (image_build.py; tasks T064).
 
 Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
 deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it, and
@@ -10,15 +11,17 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import json
 import os
 import secrets
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from sdd_cloud.actions import ActionRefused, choose_action, row_for
+from sdd_cloud.agent_context import delegation_refusal, in_agent_session
 from sdd_cloud.backends import open_store
 from sdd_cloud.commit_guard import remove_commit_guard, set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
@@ -192,9 +195,91 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     return "\n".join(lines)
 
 
+VERDICT_DONE = {"approve": "approved", "reject": "rejected"}
+
+
+def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudConfig, store, driver: Path,
+           message: str | None = None, by: str | None = None, no_run: bool = False, environ=None) -> str:
+    """Spec FR-46: record a gate decision on the laptop through `sdd approve` or `sdd reject`, with
+    `--by` and `-m` passed on unchanged, pulling the stage back first if the cloud holds it; then
+    queue the next stage unless `no_run`. Spec FR-47: in a Claude Code session, only the coordinator
+    within DLG-001, checked before anything changes. Returns a short report."""
+    repo = Path(repo)
+    environ = os.environ if environ is None else environ
+    if in_agent_session(environ):
+        refusal = delegation_refusal(repo, driver, feature_id, gate, by)
+        if refusal:
+            raise CliRefusal(refusal)
+    if verdict == "reject" and not message:
+        raise CliRefusal('a rejection needs feedback: -m "what to change"')
+
+    report = []
+    if local_lease_copy(repo, feature_id).exists():
+        report.append(pull(repo, feature_id, config, store, driver))
+    command = [verdict, feature_id, gate] + (["-m", message] if message else []) + (["--by", by] if by else [])
+    if driver_command(repo, config, driver, command) != 0:
+        raise CliRefusal(f"sdd {verdict} refused {feature_id} at the {gate} gate (its message is above). "
+                         "Nothing was queued.")
+    report.append(f"{feature_id}: {VERDICT_DONE[verdict]} at the {gate} gate")
+    if not no_run:
+        run_id = run(repo, feature_id, config, store, driver, started_by=by or "owner")
+        report.append(f"{feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {feature_id}")
+    return "\n".join(report)
+
+
+def driver_command(repo: Path, config: CloudConfig, driver: Path, args: list) -> int:
+    """Run one driver command for this repository. Its output goes straight to the terminal, so the
+    owner sees its messages and any question it asks."""
+    env = {**os.environ, "SDD_HOME": str(repo), "SDD_MANIFEST": str(Path(repo) / config.manifest)}
+    return subprocess.run([sys.executable, str(driver), *args], cwd=repo, env=env).returncode
+
+
+def records(repo: Path, feature_id: str, files: list, config: CloudConfig, environ=None) -> str:
+    """Spec FR-48: put the owner's record files into the feature's worktree at the `records`
+    destinations in sdd-cloud.yaml, and commit only them, under the laptop's git identity. Refused
+    in a Claude Code session and while the cloud holds the feature; every file is checked before
+    any is placed."""
+    repo = Path(repo)
+    environ = os.environ if environ is None else environ
+    if in_agent_session(environ):
+        raise CliRefusal("records are the owner's: run sdd-cloud records from your own terminal, "
+                         "not from a Claude Code session.")
+    if local_lease_copy(repo, feature_id).exists():
+        raise CliRefusal(f"{feature_id} is held by the cloud. Bring it back first: sdd-cloud pull {feature_id}")
+    worktree = FeatureState(repo, feature_id, config.worktree_ignored_keep).worktree
+    if not worktree.exists():
+        raise CliRefusal(f"{feature_id} has not started: there is no worktree to put records in.")
+
+    placed = [(Path(file), record_place(Path(file), config.records)) for file in files]
+    for source, place in placed:
+        (worktree / place).parent.mkdir(parents=True, exist_ok=True)
+        (worktree / place).write_bytes(source.read_bytes())
+    paths = [str(place) for _, place in placed]
+    run_git(worktree, "add", "--", *paths)
+    if not run_git(worktree, "status", "--porcelain", "--", *paths):
+        return f"{feature_id}: those records are already committed. Nothing changed."
+    names = ", ".join(source.name for source, _ in placed)
+    run_git(worktree, "commit", "-q", "-m", f"chore({feature_id}): product owner records {names}", "--", *paths)
+    return f"{feature_id}: committed {names}"
+
+
+def record_place(source: Path, rules: list) -> PurePosixPath:
+    """Where a record goes in the worktree: the folder of the first `records` rule whose `match`
+    fits its name. Refused if the file is missing, no rule fits, or the folder leaves the worktree."""
+    if not source.is_file():
+        raise CliRefusal(f"{source} is not a file.")
+    folder = next((rule["to"] for rule in rules if fnmatch.fnmatchcase(source.name, rule["match"])), None)
+    if folder is None:
+        raise CliRefusal(f"{source.name} matches no `records` destination in sdd-cloud.yaml. Nothing was placed.")
+    place = PurePosixPath(folder) / source.name
+    if place.is_absolute() or ".." in place.parts:
+        raise CliRefusal(f"the `records` destination {folder} leaves the worktree. Nothing was placed.")
+    return place
+
+
 def main(argv: list[str]) -> int:
-    """`sdd-cloud run F-NNN`, `sdd-cloud pull F-NNN` and `sdd-cloud image build`, from anywhere in
-    the repository."""
+    """`sdd-cloud run`, `pull`, `decide` and `records` for a feature, and `sdd-cloud image build`,
+    from anywhere in the repository."""
     parser = argparse.ArgumentParser(prog="sdd-cloud", description="Run SDD feature stages as cloud jobs.")
     commands = parser.add_subparsers(dest="command", required=True)
     run_command = commands.add_parser("run", help="send the feature's next stage to the cloud")
@@ -205,6 +290,18 @@ def main(argv: list[str]) -> int:
                              help="stop (default): run no stage; builder: at a rejected gate, the revise round "
                                   "resolves the conflict")
     commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
+    decide_command = commands.add_parser("decide", help="record a gate decision on the laptop, then send the next "
+                                                        "stage (pulls first if needed)")
+    decide_command.add_argument("feature_id")
+    decide_command.add_argument("verdict", choices=tuple(VERDICT_DONE))
+    decide_command.add_argument("gate")
+    decide_command.add_argument("-m", "--message", help="the approval's comment, or the rejection's feedback")
+    decide_command.add_argument("--by", help="your GitHub login, passed to sdd approve or sdd reject")
+    decide_command.add_argument("--no-run", action="store_true", help="record the decision only")
+    records_command = commands.add_parser("records", help="put owner records into the feature's worktree and "
+                                                          "commit them")
+    records_command.add_argument("feature_id")
+    records_command.add_argument("files", nargs="+")
     image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
     build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
                                            "run terraform plan; you apply")
@@ -217,11 +314,17 @@ def main(argv: list[str]) -> int:
         config = load_config(repo / "sdd-cloud.yaml")
         if args.command == "image":
             return build_image(repo, config, os.environ, dry_run=args.dry_run)
+        if args.command == "records":
+            print(records(repo, args.feature_id, args.files, config))
+            return 0
         store = open_store()
         if args.command == "run":
             run_id = run(repo, args.feature_id, config, store, repo / config.driver,
                          merge_refs=args.merge_refs, on_conflict=args.on_conflict)
             print(f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}")
+        elif args.command == "decide":
+            print(decide(repo, args.feature_id, args.verdict, args.gate, config, store, repo / config.driver,
+                         message=args.message, by=args.by, no_run=args.no_run))
         else:
             print(pull(repo, args.feature_id, config, store, repo / config.driver))
     except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
