@@ -2,7 +2,7 @@
 
 **Needs input.** How the module described in [`spec.md`](spec.md) is built, with the owner's answers
 of 8 December 2026 (spec section 9). Phase 1 starts when the owner has signed the ADRs in
-[`adr/`](adr/README.md) and confirmed spec Q13.
+[`adr/`](adr/README.md) and answered spec Q13 and Q14.
 
 | | |
 |---|---|
@@ -93,7 +93,7 @@ tools/sdd-cloud/
   docs/spec.md, plan.md, tasks.md   these documents; runbook.md (phase 5)
   docs/adr/                         ADR-SDDC-01 to 15, signed by the owner (spec Q9)
   sdd_cloud/
-    cli.py                          the commands: run, pull, decide, records, status, logs, watch,
+    cli.py                          the commands: run (and run --ready), pull, decide, records, status, logs, watch,
                                     peek, audit, lease, hold, release, cancel, image, nightly
     config.py                       reads and checks sdd-cloud.yaml
     manifest.py                     input and output manifests, SHA-256 of every file
@@ -145,6 +145,7 @@ records:                                   # where `sdd-cloud records` puts owne
   - {match: "directory-review-GEN-*.yaml", to: "<path set by the owner>"}
   - {match: "change-records-review-GEN-*.yaml", to: "<path set by the owner>"}
 nightly: {command: "npm ci --silent && npm run test:e2e", schedule: "0 1 * * *", timezone: Australia/Sydney}
+laptop_only: ["test:e2e:shots-*"]          # spec FR-58, Q13: refused to the agent in a job; empty once cloud pictures are accepted
 coordination: {mode: delegated, features_from: governance/decisions/agent-delegation.yaml}  # spec Q8; drafts when DLG-001 does not cover
 image_extra_tools: [bicep]                 # optional; npm run test:infra needs it
 ```
@@ -223,7 +224,10 @@ What each side does, in order:
    `.sdd/audit.d/<execution>.jsonl`.
 6. Remove the commit guard and the local lease copy. Delete the lease object, only if its
    generation is the one read in step 1.
-7. Print `sdd status` for the feature and the next command (for example the `decide` line).
+7. Write the run environment beside the review pack (`cloud-run-<execution>.md`: operating system,
+   browser and version, default sans-serif font; spec FR-57). Print `sdd status` for the feature,
+   any laptop steps pending with their commands (spec FR-58), and the next command (for example
+   the `decide` line).
 
 `pull` is safe to repeat: if the branch already points at the cloud head and the lease is gone, it
 reports "already pulled" and changes nothing.
@@ -302,7 +306,9 @@ and the `sdd-cloud` version.
 The **outcome file** records: the result (spec FR-29) with its gate or step, tasks ticked and total,
 start and end times, attempt, whether the stage retry was used, the feature head and tree hash
 after the stage, each output file's SHA-256, the image digest, the SHA-256 of `tools/sdd.py` and of
-the workflow file that ran, the Claude Code version, any stop note path, and any conflicting files.
+the workflow file that ran, the Claude Code version, the run environment (operating system, the
+browser the end-to-end tests used and its version, the default sans-serif font; spec FR-57), any
+laptop steps pending (spec FR-58), any stop note path, and any conflicting files.
 
 ## 6. The job entrypoint
 
@@ -321,7 +327,11 @@ the workflow file that ran, the Claude Code version, any stop note path, and any
 5. Set the credential for the chosen auth mode and remove every other Claude credential variable
    (as `resume-1601.sh` does today). Set `SDD_CLOUD_JOB=1`, `SDD_HOME=/work/repo`,
    `SDD_AUDIT_FILE=.sdd/audit.d/<execution>.jsonl`, and the variables that turn off Claude Code's
-   auto-update (name from the Claude Code environment-variable page; checked at T004).
+   auto-update (name from the Claude Code environment-variable page; checked at T004). Write a
+   deny rule for each `laptop_only` script into the container's user-level Claude Code settings,
+   never into the repository's `.claude/settings.json` (spec FR-58). A setting in the environment
+   cannot do this: the driver lets `agent.env` override the environment (`tools/sdd.py`
+   `agent_env()`).
 6. Start the progress thread: every `progress_minutes` (PROPOSAL: 5) write `progress.json`
    (Spec Kit step, tasks ticked, minutes since the last change); every `checkpoint_minutes`
    (PROPOSAL: 15, as `snapshot-all.sh` today) write a checkpoint bundle from a temporary index,
@@ -488,7 +498,7 @@ PROPOSAL for pins, each read from the repository or the laptop on 8 Dec 2026:
 |---|---|---|
 | Base | official Node image `24.18.0` on Debian, by digest | `.nvmrc`, `package.json` engines |
 | npm | 11.16.0 | `package.json` engines |
-| Playwright browsers | 1.65.1, the browsers `tests/e2e/playwright.config.ts` uses, with their system libraries | `package-lock.json` |
+| Playwright browsers | 1.65.1: Playwright's Chromium with its system libraries. Google Chrome is not installed, so `browserChannel()` falls back to it (spec R17; option (a) of Q14) | `package-lock.json`, `tests/e2e/playwright.config.ts` |
 | Python | the Debian release's Python 3 (3.10 or later is required by `tools/sdd.py`) | `tools/sdd.py` header |
 | uv | 0.9.18 | laptop (**Observed**) |
 | Spec Kit CLI `specify` | 0.12.11 | `.specify/init-options.json`, laptop |
@@ -531,6 +541,12 @@ The build runs in Cloud Build in `var.region` (`image/cloudbuild.yaml`), started
 Why a schedule and not events: the agent jobs must not hold the right to start jobs (section 7.1),
 and an event-driven chain needs two more services. Decision D4 compares the options.
 
+**Dependent features** (spec R16, FR-56): the dispatcher does not read dependencies. A feature
+whose dependencies are not merged is `blocked` in `sdd status` (`unmet_before_start`), and merges
+happen only on the laptop. After each local merge the coordinator runs `sdd-cloud run --ready`. It
+reads `sdd status --json` and runs the same checks as `run` for every `ready` feature that is not on
+hold, queues those that pass, and prints each one it skipped with the reason.
+
 **Progress:** `progress.json` every `progress_minutes`; `status` reads it. A checkpoint bundle every
 `checkpoint_minutes` serves `peek` and, once T040 shows that `specify workflow resume` accepts a run
 whose process was killed, a retry can start from it instead of from the stage's inputs.
@@ -555,7 +571,9 @@ nightly result first.
   `sdd-cloud.yaml`; one commit, under the laptop's git identity, named
   `chore(F-NNN): product owner records <names>`. A round that needs records is split (spec US-07).
 - **Coordinator in Claude Code desktop:** uses `status --json`, `watch`, `pull`, `run`, `logs`, and
-  `decide --by claude-coordinator` within DLG-001 (spec FR-47).
+  `decide --by claude-coordinator` within DLG-001 (spec FR-47), and `run --ready` after each local
+  merge (spec FR-56). After a `pull` that lists laptop steps pending (spec FR-58), it runs them on
+  the laptop before the gate is decided.
 - **Coordinator job** (phase 4, draft mode): restores the run's output read-only, runs Claude Code
   with `prompts/coordinator-draft.md` and read-only tools, and writes
   `features/F-NNN/drafts/<run-id>-<gate>.md` with a decision, the feedback text and the reasons.
@@ -614,9 +632,9 @@ No new lint tool is added; Python is checked with `python3 -m compileall` and th
 | Phase | Goal | Exit criterion |
 |---|---|---|
 | 0 | Owner decisions (answered 8 Dec 2026, spec section 9; Q13 to confirm), project, billing, $25 budget alert, DLG-001 extended (Q8), ADR-SDDC-01 to 15 signed (Q9). The build folder the path guard accepts is done (risk K1) | Signed ADRs and Q13 confirmed |
-| 1 | **One real stage round trip** on a probe feature: minimal image, minimal Terraform (registry, bucket, `sdd-agent`, one secret, `sdd-step`), `run` and `pull` with lease and manifests, the entrypoint steps 1 to 5, 8, 11 and 13 to 15, the driver adapter | Spec SC-01 shown twice: the spec stage, a local decision, then the plan stage. The probe runs in a separate clone of the repository with `SDD_HOME` and `SDD_MANIFEST` pointing at it and one probe feature (`F-900`), so no real feature, branch or `.sdd/` folder is touched |
-| 2 | Safe for real features: outcomes, exit-code contract, stage retry, usage limit, merge refs, `decide`, `records`, commit guard, redaction and scan, light job, audit merge, lease break, regional logs | One real feature chosen by the owner (not running locally, and one that changes a screen) goes from spec to the pr gate in the cloud; its P21 pictures from the cloud are compared once with laptop pictures of the same commit (spec Q13) |
-| 3 | Scheduling and monitoring: queue, dispatcher, Scheduler, events, `status`, `logs`, `watch`, `peek`, progress, nightly | Three features run overnight with the laptop asleep; the nightly result is in `.sdd/coordinator/nightly/` |
+| 1 | **One real stage round trip** on a probe feature: minimal image, minimal Terraform (registry, bucket, `sdd-agent`, one secret, `sdd-step`), `run` and `pull` with lease and manifests, the entrypoint steps 1 to 5, 8, 11 and 13 to 15, the driver adapter | Spec SC-01 shown twice: the spec stage, a local decision, then the plan stage. One owner screenshot script run in a job and on the laptop, compared, with the browser of each recorded (spec Q13, Q14). The probe runs in a separate clone of the repository with `SDD_HOME` and `SDD_MANIFEST` pointing at it and one probe feature (`F-900`), so no real feature, branch or `.sdd/` folder is touched |
+| 2 | Safe for real features: outcomes and run environment, exit-code contract, stage retry, usage limit, merge refs, `decide`, `records`, commit guard, laptop-only scripts, redaction and scan, light job, audit merge, lease break, regional logs | One real feature chosen by the owner (not running locally, and one that changes a screen) goes from spec to the pr gate in the cloud; its screenshot scripts run on the laptop after each `pull` (spec FR-58), or, if the owner accepted cloud pictures at phase 1 (spec Q13), its cloud pictures are compared once with laptop pictures of the same commit |
+| 3 | Scheduling and monitoring: queue, dispatcher, `run --ready`, Scheduler, events, `status`, `logs`, `watch`, `peek`, progress, nightly | Three features run overnight with the laptop asleep; the nightly result is in `.sdd/coordinator/nightly/` |
 | 4 | Coordinator job in draft mode, then 4b delegated mode (spec Q8: yes) | The owner judges the drafts before delegated mode is turned on, then the delegated decisions |
 | 5 | Portability and hardening: `sdd-cloud.yaml` reference, a dry run on a small synthetic sample repository, the Azure adapter interface notes, optional build trigger, optional egress allow list, runbook | A second repository round-trips with no code change |
 
@@ -639,7 +657,8 @@ that are not in the cloud. Retiring them is the owner's decision after phase 3.
 | K10 | Cost above expectation | Budget | Sizes, slots, timeouts, retention, budget alert; review after phase 2 |
 | K11 | UST policy does not allow Google Cloud (Q4) | No build | The interfaces allow an Azure Container Apps jobs adapter instead |
 | K12 | Some Google Cloud default puts data outside Australia (R8) | Residency breach | Every location set explicitly; residency check T013 |
-| K13 | Linux behaves differently from macOS in tests (timeouts, fonts) and in P21 screen pictures (line breaks, cut-off text) | False failures, or a screen gap the cloud pictures do not show | The first nightly run on the base sets the baseline; compare with the laptop. For P21: Roboto as the image's default sans-serif, and one cloud-versus-laptop picture comparison in phase 2 (spec Q13) |
+| K13 | Linux behaves differently from macOS in tests (timeouts, fonts, and Playwright's Chromium instead of installed Chrome) and in P21 screen pictures (line breaks, cut-off text, anti-aliasing) | False failures, or a screen gap the cloud pictures do not show | The first nightly run on the base sets the baseline; compare with the laptop. Every run records its browser and fonts (spec FR-57, Q14). For P21: owner screenshot scripts stay on the laptop until the phase 1 comparison (spec FR-58, Q13); Roboto as the image's default sans-serif |
+| K16 | A dependent feature becomes ready only after a local merge, and nothing queues it | Slots stay idle overnight | `sdd-cloud run --ready` after each local merge (spec FR-56, R16) |
 | K14 | DLG-001 expires (9 Dec 2026; the owner is extending it to 11 Dec), probably before phase 4b exists | Delegated decisions stop | Delegated mode falls back to drafts; nothing else depends on delegation; the owner extends DLG-001 again when phase 4b is ready |
 | K15 | A merge into the feature branch conflicts | Stage cannot start | `stop` by default; `builder` only at a rejected gate, with a marker check |
 
