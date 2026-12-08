@@ -4,6 +4,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readCapture } from "../../scripts/compare-layout";
 import { DESIGN_SCREENS, showInBrowser, waitUntilLoaded } from "./design-screens";
+import { openAs } from "./risk-support";
 
 interface Role { size: string; weight: string; colour?: string }
 
@@ -140,24 +141,40 @@ test.describe("at 1440", () => {
     await expect(page.locator(".status-track").first()).toHaveCSS("background-color", await colourOf(page, "--component-progress-track"));
   });
 
-  // No feature on this base fills the risk grid, so one cell of each band is put on Home. 58.8px is the count's line
-  // box on the base commit (40px text at 1.47), read there before home.css changed.
-  test("a risk grid count is 20px in the band's ink and keeps its line box", async ({ page }) => {
-    await show(page, "shell-home");
-    await page.getByTestId("page-area").evaluate((area) => {
-      area.insertAdjacentHTML("beforeend", "<ul class='risk-grid'>"
-        + ["low", "medium", "high"].map((band) => `<li class='risk-cell risk-band-${band}'>3</li>`).join("") + "</ul>");
-    });
-    const cell = (band: string) => page.locator(`.risk-band-${band}`);
-    for (const [band, ink] of [["low", "--component-band-ink"], ["medium", "--component-band-ink"], ["high", "--component-band-ink-risk"]]) {
-      await expect(cell(band)).toHaveCSS("line-height", "58.8px");
-      await expect(cell(band)).toHaveCSS("font-size", "20px");
-      await expect(cell(band)).toHaveCSS("font-weight", "500");
-      await expect(cell(band)).toHaveCSS("color", await colourOf(page, ink));
+  // The cells are tinted as the status chips are, so each is written in the ink of its tint. 29.4px and 19.11px are
+  // the line boxes F-023 drew them with before this theme (20px and 13px text at 1.47).
+  test("a Home risk matrix cell has a 20px count and an 11px band word in its ink, and keeps its line boxes", async ({ page }) => {
+    await openAs(page, "lead", "/");
+    const matrix = page.getByTestId("home-open-risks");
+    await expect(matrix.getByRole("listitem")).toHaveCount(25);
+    for (const [tone, ink] of [["good", "good"], ["cooling", "warn"], ["risk", "bad"]]) {
+      const cell = matrix.locator(`.risk-cell.home-tone-${tone}`).first();
+      const colour = await colourOf(page, `--component-chip-ink-${ink}`);
+      for (const [part, size, weight, lineBox] of [["count", "20px", "500", "29.4px"], ["band", "11px", "400", "19.11px"]]) {
+        const text = cell.locator(`.risk-cell-${part}`);
+        await expect(text).toHaveCSS("font-size", size);
+        await expect(text).toHaveCSS("font-weight", weight);
+        await expect(text).toHaveCSS("line-height", lineBox);
+        await expect(text).toHaveCSS("color", colour);
+      }
     }
-    // The risk ink has the old colour's value, so a probe colour shows that the cell reads the token.
-    await page.locator(".risk-grid").evaluate((grid) => (grid as HTMLElement).style.setProperty("--component-band-ink-risk", "#123456"));
-    await expect(cell("high")).toHaveCSS("color", "rgb(18, 52, 86)");
+    // Every seeded cell has a band, so one is turned into a cell without a tint: its count is a plain number.
+    const plain = matrix.locator(".risk-cell").first();
+    await plain.evaluate((cell) => { cell.className = "risk-cell home-tone-card"; });
+    await expect(plain.locator(".risk-cell-count")).toHaveCSS("color", await colourOf(page, "--color-text-heading"));
+  });
+
+  test("the register matrix has no text heavier than medium, and its axis words are metadata size", async ({ page }) => {
+    await openAs(page, "lead", "/risks?view=matrix");
+    await expect(page.locator(".risk-matrix-cell")).toHaveCount(25);
+    await expect(page.locator(".risk-matrix-axis").first()).toHaveCSS("font-size", "11px");
+    await expect(page.locator(".risk-matrix-count").first()).toHaveCSS("font-weight", "500");
+    expect(await heavyText(page)).toEqual([]);
+  });
+
+  test("the labels of a risk page are metadata", async ({ page }) => {
+    await show(page, "risk-page");
+    for (const selector of [".risk-facts dt", ".risk-details dt"]) await expectRole(page, "risk-page", selector, META);
   });
 });
 

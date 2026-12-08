@@ -105,12 +105,14 @@
 }
 
 .risk-cell-count {
-  font-size: var(--component-type-heading-size);
-  font-weight: var(--font-weight-strong);
+  font-size: var(--component-type-number-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-risk-count);
 }
 
 .risk-cell-band {
   font-size: var(--component-type-chip-size);
+  line-height: var(--line-box-chip);
 }
 
 /* The tints and inks of the register's matrix, which meet contrast in every value set. */
@@ -131,6 +133,11 @@
 
 .home-tone-card {
   background: var(--component-card-background);
+}
+
+/* Without a tint a count is a plain number, written like Home's other numbers. */
+.home-tone-card .risk-cell-count {
+  color: var(--component-title-text);
 }
 
 .home-caption,

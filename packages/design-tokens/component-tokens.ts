@@ -83,10 +83,8 @@ export const COMPONENT_TOKENS: Record<string, ComponentToken> = {
   "component.header.accent": to("color.border.hairline"),
   "component.canvas.background": to("color.canvas"),
   "component.title.text": to("color.text.heading"),
-  // The unfilled part of a progress bar, and the figures drawn on a meaning-colour band (F-052 FR-007).
+  // The unfilled part of a progress bar (F-052 FR-007).
   "component.progress.track": to("color.progress.track"),
-  "component.band.ink": to("color.band.ink"),
-  "component.band.ink.risk": to("color.band.ink.risk"),
   "component.badge.background": to("color.tile.background"),
   "component.badge.icon": to("color.tile.icon"),
   "component.tile.background": to("color.tile.background"),

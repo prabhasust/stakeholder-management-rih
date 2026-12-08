@@ -84,11 +84,6 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
   ...MEANING_COLOURS.flatMap((colour) => SURFACES.map((surface) => part(colour, surface, "UI-03", "UI-05"))),
   ...(["color.status.good", "color.status.cooling", "color.status.steady"] as const).map((colour) => part(colour, "color.progress.track", "UI-29")),
 
-  // The risk grid's counts. At 20px they are not large text, so they need the text ratio.
-  text("color.band.ink", "color.status.good", "UI-29"),
-  text("color.band.ink", "color.status.cooling", "UI-29"),
-  text("color.band.ink.risk", "color.status.risk", "UI-29"),
-
   ...CHART_COLOURS.map((colour) => part(colour, "color.surface", "UI-26", "UI-29")),
 ];
 
@@ -107,6 +102,8 @@ const decorative = (foreground: SemanticTokenName, background: SemanticTokenName
   ({ foreground, background, reason: "decorative", note });
 
 const KIND_NOTE = "No screen draws it: a kind is shown by its icon tile and its word.";
+// The two roles stay in the published token contract; the risk matrix is drawn on the status chips' tints.
+const BAND_NOTE = "No screen draws it: the risk matrix cells are tinted and use the tint text colours.";
 
 /** Every pair left out of the report, and why. The report carries this list, so a reviewer sees what was not checked. */
 export const PAIRS_NOT_CHECKED: readonly PairNotChecked[] = [
@@ -118,7 +115,9 @@ export const PAIRS_NOT_CHECKED: readonly PairNotChecked[] = [
   notDrawn("color.focus.ring", "The ring is drawn 2px outside the item, on the sidebar background.", "color.sidebar.current.background"),
   { ...notDrawn("color.sidebar.current.bar", "The bar lies wholly on the current item's fill.", "color.sidebar.background"), set: "contrast" },
   notDrawn("color.status.risk", "Error text sits on cards and the canvas only; a browser test checks this.", "color.surface.alt"),
-  notDrawn("color.brand.line", "No screen draws it since the bar on the dark sidebar was removed."),
+  notDrawn("color.band.ink", BAND_NOTE, "color.status.good"),
+  notDrawn("color.band.ink.risk", BAND_NOTE, "color.status.risk"),
+  notDrawn("color.brand.line","No screen draws it since the bar on the dark sidebar was removed."),
   notDrawn("color.brand.accentHover", "No screen draws it: the primary button is the brand colour."),
   notDrawn("color.brand.onAccent", "No screen draws words on the accent: it is a bar and a dot."),
   notDrawn("color.kind.interaction", KIND_NOTE),

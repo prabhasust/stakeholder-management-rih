@@ -76,9 +76,13 @@ describe("theme version 3 values (F-052 data-model.md section 1)", () => {
     ["component.type.page-title.weight", "font.weight.medium"], ["component.type.heading.weight", "font.weight.medium"],
     ["component.type.label.size", "font.size.body"], ["component.type.meta.size", "font.size.small"],
     ["component.type.meta.weight", "font.weight.regular"], ["component.type.input.touch", "font.size.input.touch"],
-    ["component.progress.track", "color.progress.track"], ["component.band.ink", "color.band.ink"],
-    ["component.band.ink.risk", "color.band.ink.risk"],
+    ["component.progress.track", "color.progress.track"],
   ])("%s takes %s (data-model.md section 2)", (name, ref) => expect(COMPONENT_TOKENS[name]?.ref).toBe(ref));
+
+  // F-023's risk matrix is tinted, not banded, so nothing draws the band inks.
+  it("gives no component the band inks", () => {
+    expect(Object.keys(COMPONENT_TOKENS).filter((name) => name.startsWith("component.band."))).toEqual([]);
+  });
 });
 
 // FR-015, ADR-F052-01: one rule decides a colour, used by the apply step and the contrast report.
@@ -120,8 +124,7 @@ describe("what a profile may set", () => {
 describe("the new contrast pairs (G3 decisions 1 to 3)", () => {
   it.each([
     ["color.sidebar.text", "color.sidebar.background"], ["color.sidebar.muted", "color.sidebar.background"],
-    ["color.band.ink", "color.status.good"], ["color.band.ink", "color.status.cooling"],
-    ["color.band.ink.risk", "color.status.risk"], ["color.sidebar.current.text", "color.sidebar.current.background"],
+    ["color.sidebar.current.text", "color.sidebar.current.background"],
   ])("checks %s on %s as text", (foreground, background) => {
     expect(pair(foreground, background)?.kind).toBe("text");
   });
