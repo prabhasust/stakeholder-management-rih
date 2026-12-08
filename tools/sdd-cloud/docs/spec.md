@@ -170,7 +170,7 @@ the result back, as if it had run on the laptop.
 
 ### US-11 Choose the Claude credential (P1)
 
-1. **Given** `auth_mode = api_key` (the default, chosen by the owner: Q2), **then** jobs read the Anthropic API key from
+1. **Given** `auth_mode = api_key` (the module's default; the owner chose it first and switched to `oauth_token` on 8 Dec 2026: Q2), **then** jobs read the Anthropic API key from
    Secret Manager at run time and pass only that credential to Claude Code.
 2. **Given** `auth_mode = oauth_token`, **then** jobs pass `CLAUDE_CODE_OAUTH_TOKEN` instead.
 3. **Given** `auth_mode = vertex`, **then** jobs use Claude on Vertex AI through the job's own
@@ -349,7 +349,7 @@ for the owner to sign before phase 1 (Q9).
 | Q | Question | Owner's answer (8 Dec 2026) | Effect |
 |---|---|---|---|
 | Q1 | How work travels: bucket bundles or GitHub branches | **Git bundles and a state archive in a private bucket in Australia** | As written (FR-13 to FR-22); ADR-SDDC-01 |
-| Q2 | Claude credential | **Anthropic API key** (`auth_mode = api_key`) | FR-04, US-11; ADR-SDDC-08 |
+| Q2 | Claude credential | **Subscription token** (`auth_mode = oauth_token`, from `claude setup-token`). **Changed by the owner on 8 Dec 2026** from the Anthropic API key: "I have anthropic Ultra subscription. How to use that for my API key usage?" Caveat given to the owner: the jobs share the subscription's usage limits with the owner's own Claude use, the laptop product build included. | FR-04, US-11; ADR-SDDC-08 |
 | Q3 | Project, billing account and budget alert | **Given, and ready.** The project and billing are set up (owner, 8 Dec 2026: "project is ready"). The project ID and billing account stay in the owner's own variables file and billing settings, not in this repository. Budget alert: $25, set and timed by the owner on the billing account ("do not worry about budget yet, I will manage"); it is not a builder task and does not block T001. Nothing is spent before T020, the owner's first `terraform apply` | NFR-10; T014 keeps variables files out of git; T020 |
 | Q4 | Does UST policy allow Google Cloud for build tooling and this repository's content? | **Yes.** The bucket will hold the baseline, which names the real client | Build may start once the ADRs are signed; ADR-SDDC-15 |
 | Q5 | Where Claude processes prompts | **Anthropic API, outside Australia, as today** | SC-08, NFR-06; ADR-SDDC-15 |

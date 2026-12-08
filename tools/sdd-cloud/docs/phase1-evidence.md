@@ -70,8 +70,12 @@ yours and stay out of git. Nothing here touches a real feature, branch or `.sdd/
    gcloud builds submit --project=<project> --region=australia-southeast1 --gcs-source-staging-dir=gs://<state bucket>/build/source --config=tools/sdd-cloud/image/cloudbuild.yaml .
    gcloud artifacts docker images describe australia-southeast1-docker.pkg.dev/<project>/sdd/sdd-cloud:build-<build ID> --format='value(image_summary.digest)'
    ```
-4. **Add the credential** (typed or pasted on standard input, then Ctrl-D; never in shell history):
-   `gcloud secrets versions add sdd-claude-api-key --project=<project> --data-file=-`
+4. **Add the credential** (typed or pasted on standard input, then Ctrl-D; never in shell history).
+   The owner's mode since 8 Dec 2026 is `oauth_token` (ADR-SDDC-08, changed): run `claude setup-token`
+   on the laptop for the subscription token, then
+   `gcloud secrets versions add sdd-claude-oauth-token --project=<project> --data-file=-`.
+   In `api_key` mode the secret is `sdd-claude-api-key`. Switching mode once the job exists takes
+   the steps in `docs/runbook.md`, not a single apply.
 5. **Second apply, with the job:** after step 4, the apply command step 3 printed. `owner.tfvars`
    already holds the new digest (set it by hand if you used the fallback). Terraform shows the plan
    again and asks before it changes anything.

@@ -39,7 +39,7 @@ carried over to new text.
 | [ADR-SDDC-05](ADR-SDDC-05-google-client-libraries-in-one-file.md) | Google's pinned Python client libraries, imported in one file | D5 | | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-06](ADR-SDDC-06-heavy-and-light-step-jobs.md) | Two step jobs, heavy and light, from one image | D6 | Q11 | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-07](ADR-SDDC-07-driver-from-the-restored-commit.md) | The image carries the tools; the driver and prompts come from the restored commit | D7 | | Accepted 8 Dec 2026 (`1715b684`) |
-| [ADR-SDDC-08](ADR-SDDC-08-anthropic-api-key-from-secret-manager.md) | The Claude credential is an Anthropic API key from Secret Manager | D8 | Q2 | Accepted 8 Dec 2026 (`1715b684`) |
+| [ADR-SDDC-08](ADR-SDDC-08-anthropic-api-key-from-secret-manager.md) | The Claude credential comes from Secret Manager (first an Anthropic API key, now a subscription token) | D8 | Q2 | Accepted 8 Dec 2026 (`1715b684`); changed by the owner to option B on 8 Dec 2026 |
 | [ADR-SDDC-09](ADR-SDDC-09-no-push-notifications.md) | No push notifications: `status` and `watch` in the Claude Code chat | D9 | Q6 | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-10](ADR-SDDC-10-python-for-the-module.md) | The module is written in Python | D10 | | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-11](ADR-SDDC-11-terraform-state-in-an-australian-bucket.md) | Terraform state in a Cloud Storage backend in Australia | D11 | | Accepted 8 Dec 2026 (`1715b684`) |

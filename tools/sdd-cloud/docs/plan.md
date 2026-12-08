@@ -649,7 +649,7 @@ that are not in the cloud. Retiring them is the owner's decision after phase 3.
 | # | Risk | Effect | Response |
 |---|---|---|---|
 | K1 | **The path guard blocks this worktree.** The hooks measure paths from the main checkout, so every file in a worktree under `.claude/worktrees/` counts as `.claude/**` | No file of the module can be written from a session in such a worktree (it stopped the first draft's session from writing these documents on its branch) | **Resolved 8 Dec 2026:** the module is built in a worktree beside the main checkout (`../srih-sdd-cloud`, branch `chore/sdd-cloud`), where the guard measures paths from that folder. Later build sessions use that folder or one like it. The module itself puts nothing under `.claude/` |
-| K2 | Claude usage or rate limits with more features in parallel | Stages stop | Slot limits; `usage-limit` result; API key by default |
+| K2 | Claude usage or rate limits with more features in parallel | Stages stop | Slot limits; `usage-limit` result; API key by default. Since 8 Dec 2026 the owner uses the subscription token (D8), so the jobs and the laptop share one set of limits |
 | K3 | Spec Kit cannot resume a run killed mid-step | A retry repeats the whole stage | Retry from inputs (default); T040 tests resume from a checkpoint |
 | K4 | The in-memory file system plus `npm ci`, browsers and tests exceed memory | The job is killed | Heavy size proposed at 16 GiB; phase 1 records peak memory; sizes are variables |
 | K5 | Tool versions in the image drift from the laptop | Different results | Pins read from repository files; `self-test.sh` prints versions; each outcome records them |
@@ -679,7 +679,7 @@ for the owner to sign before phase 1 (spec Q9).
 | D5 | How the code calls Google Cloud | (a) Google's Python client libraries, pinned; (b) the `gcloud` CLI from a subprocess; (c) plain REST with the standard library | **(a)**, inside `backends/gcp.py` only. (b) is large in the image and hands the agent a powerful tool. (c) is more code to read and keep |
 | D6 | Job sizes | (a) a heavy and a light step job; (b) one job at the largest size | **(a).** CPU and memory cannot be set per execution (**Source:** "Execute jobs" page lists only arguments, environment, task count and timeout), and light stages mostly wait |
 | D7 | What the image runs | (a) toolchain in the image, driver and prompts from the restored commit; (b) the image's copy of everything | **(a).** No drift, no rebuild for a prompt change |
-| D8 | Claude credential | (a) API key; (b) subscription token; (c) Vertex AI | **(a)**, chosen by the owner (spec Q2); all three behind `auth_mode` |
+| D8 | Claude credential | (a) API key; (b) subscription token; (c) Vertex AI | **(b) since 8 Dec 2026**, chosen by the owner (spec Q2; first (a)); all three behind `auth_mode`. The jobs share the subscription's usage limits with the laptop. Switching: `docs/runbook.md` |
 | D9 | How the owner is told | (a) log-based alert policies to a Monitoring channel; (b) the job posts to a chat webhook; (c) no push notification: `status` and `watch` in the Claude Code chat | **(c)**, the owner's decision (spec Q6). No topic, channel or alert policy to run, and no webhook secret inside agent jobs |
 | D10 | Language | Python, Go, TypeScript | **Python:** the driver's language and the standard library covers most of the work |
 | D11 | Terraform state | (a) a GCS backend bucket in Australia; (b) a local state file | **(a).** A lost laptop does not lose the setup's record; it holds no secret |
