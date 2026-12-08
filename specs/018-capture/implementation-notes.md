@@ -99,6 +99,7 @@ From T018 to T020:
 | `data/synthetic/access-answer-key.ts` (F-006) | Visibility rows for the four seeded capture tables, owner only; no new action rows |
 | `tests/unit/records-mock-access-decision.test.ts` (F-006) | Adds the mock's owner rule to the decision it compares, as it already adds the draft rule |
 | `tests/unit/access-plants.test.ts` (F-006), `tests/unit/records-answer-key.test.ts` (F-005) | "Every row has a viewer" now leaves out one row by name, `PACK-CAI-8014` (CAP-C32), and checks it has none. **A reviewer should check this exception** |
+| `tests/security/access-mock-parity.test.ts` (F-006) | Gives the hub decision the owner of a capture row, adds the mock's owner rule, and writes a hidden field's table in camel case (`capture-item` is `captureItem`) |
 | `tests/unit/framework-pack-items.test.ts` (F-013) | The capture items are appended last (SYN-SEED-01), so they are taken off first, as each earlier addition was |
 | `mocks/record-store/store.ts` | The times inside a seeded capture item are re-based with the rest of the seed (SYN-TIM-01) |
 | F-006 and F-009 answer-key and change-record schemas | Pack version constant 2.15.0, as each earlier pack change did |
@@ -159,6 +160,11 @@ All **Observed** on 8 Dec in simulated mode. A run marked "before the fix" is fo
 | `npm test --` the other `tests/system` files, `--maxWorkers=2` | 67 files, all passed (with the 30 above: all 97 system files) |
 | **After T017 (9 Dec)**: `npm test -- tests/unit tests/contract tests/security tests/system tests/integration --maxWorkers=3` | 914 files passed, 8 failed; 8,642 tests passed, 36 failed, 19 skipped, 4 todo. The 36: answer key missing (T020) 19 (parity 2, owner-only 1, access 1, roles 1, ring-fence 2, audit 6, access-log 6); doors not built or not yet listed 16; surface tests not yet written 1 |
 | **After T017**: `npm run type-check`, `npm run lint`, `npm run build` | all passed |
+| **T020 (9 Dec), whole suite** `npm test -- --maxWorkers=3`, with the pack generated under the old label 2.14.0 (so the identity seed is the reviewed GEN-020) | 991 files passed, 7 failed; 9,304 tests passed, 34 failed, 19 skipped, 4 todo. The 34: capture doors not built 31 (doors-served 16, audit 6, access-log 6, ring-fence 3); `access-mock-parity` and the `access-offline` run that repeats it 2 (fixed afterwards); the version assertion of `capture-pack` 1 (the temporary label) |
+| `access-mock-parity` after the fix | 3 passed. `access-offline` was not run again |
+| The capture probe's 324 non-refused attempts, counted by a temporary test | all `not-tested` (the door answers 501); none `reached` |
+| **At 2.15.0**: `npm run generate`, `validate`, `reconcile`, `type-check`, `lint`, `build` | all passed |
+| **At 2.15.0**: `npm test -- tests/unit/capture tests/unit/access-plants tests/unit/framework-pack-items tests/unit/records tests/contract/access-answer-key tests/security/access-mock-parity tests/contract/capture tests/unit/assistant-six-week` | 32 files, 460 tests, all passed |
 
 Not run: `tests/performance`, browser (e2e) tests, a security scan (gitleaks needs a person), Spectral (see T002). Residency and Graph-scope checks were not run: no region, service or scope changed.
 

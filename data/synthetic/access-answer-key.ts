@@ -79,6 +79,8 @@ const FIELD_PREFIX: Record<string, string> = {
   srih_documents: "document", srih_assessments: "assessment", srih_roles: "role", srih_settings: "setting",
   srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category", srih_topics: "topic",
   srih_riskescalations: "riskEscalation", srih_escalationevents: "escalationEvent", srih_riskrelations: "riskRelation",
+  // F-018: the capture tables, so a hidden field of one (captureItem.noteText) comes back empty.
+  srih_captureitems: "captureItem", srih_calendaroptins: "calendarOptIn", srih_calendarreadpoints: "calendarReadPoint", srih_capturerates: "captureRate",
 };
 
 // ---------------------------------------------------------------------------------------------
