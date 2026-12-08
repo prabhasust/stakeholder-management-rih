@@ -55,6 +55,8 @@ paths:
   /api/v1/capture/settings:
     get:
       operationId: getCaptureSettings
+      security:
+        - HubUserToken: []
       summary: What the web app needs to run its session tick (FR-009)
       description: >
         The setting capture.sessionTickMinutes (default 10, allowed 5 to 15; DEC-F018-02), and whether calendar matching
@@ -80,6 +82,8 @@ paths:
   /api/v1/capture/saves:
     post:
       operationId: saveToCaptureInbox
+      security:
+        - HubUserToken: []
       summary: Save one email or meeting the user chose in Outlook to their capture inbox (FR-001 to FR-005, FR-038)
       description: >
         Sent by the Outlook add-in with the open item's reference only. Email - read once as the user through CON-02
@@ -132,6 +136,8 @@ paths:
   /api/v1/capture/notes:
     post:
       operationId: addNotesToCaptureInbox
+      security:
+        - HubUserToken: []
       summary: Add pasted or typed notes as one capture item (FR-025, FR-042)
       description: >
         Needs a capture role and the column profile (else notes_not_allowed; nothing stored). The text is held whole in
@@ -164,6 +170,8 @@ paths:
   /api/v1/capture/items:
     get:
       operationId: listCaptureItems
+      security:
+        - HubUserToken: []
       summary: The signed-in user's own new capture items, newest first (FR-013)
       description: >
         Own rows only (user eq me, status new), newest createdOn first, then id. No note text, no people, no count of
@@ -197,6 +205,8 @@ paths:
   /api/v1/capture/items/count:
     get:
       operationId: getCaptureCount
+      security:
+        - HubUserToken: []
       summary: How many new capture items the signed-in user has (header and Home, FR-013)
       x-srih-door-kind: read
       x-srih-access-probe: capture
@@ -218,6 +228,8 @@ paths:
   /api/v1/capture/items/{id}/review:
     post:
       operationId: openCaptureItem
+      security:
+        - HubUserToken: []
       summary: Open one of the user's capture items for review (FR-004, FR-011, FR-014, FR-015, FR-020)
       description: >
         POST because opening may close the item (FR-020); it takes no Idempotency-Key because a repeat has the same
@@ -254,6 +266,8 @@ paths:
   /api/v1/capture/items/{id}/source:
     get:
       operationId: getCaptureItemSource
+      security:
+        - HubUserToken: []
       summary: Read the original email or meeting live, as the user, to show beside the review (FR-014)
       description: >
         Only for a new item (else item_closed). Email - CON-02 readSavedMessage as the user (header, body text,
@@ -288,6 +302,8 @@ paths:
   /api/v1/capture/items/{id}/confirm:
     post:
       operationId: confirmCaptureItem
+      security:
+        - HubUserToken: []
       summary: Confirm a capture item as one Confirmed interaction owned by the user (FR-016, FR-020, FR-021, FR-024)
       description: >
         The item must be the user's and new (else 404 or item_closed). A note item without the column profile gives
@@ -339,6 +355,8 @@ paths:
   /api/v1/capture/items/{id}/dismiss:
     post:
       operationId: dismissCaptureItem
+      security:
+        - HubUserToken: []
       summary: Dismiss a capture item; only its status, source type, source reference, user, time, scope and sensitivity remain (FR-017)
       x-srih-door-kind: write
       x-srih-access-probe: capture
@@ -365,6 +383,8 @@ paths:
   /api/v1/capture/calendar-matching:
     get:
       operationId: getCalendarMatching
+      security:
+        - HubUserToken: []
       summary: Whether calendar matching is on for the user, by their newest opt-in record (FR-006, R1)
       description: >
         On only when the newest record is on and was written under the access the user holds now. An on record written
@@ -390,6 +410,8 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
     put:
       operationId: setCalendarMatching
+      security:
+        - HubUserToken: []
       summary: Turn calendar matching on or off for the signed-in user only (FR-006, FR-007)
       description: >
         Writes a new opt-in record with the user's current access (an old record is never edited) and archives the older
@@ -424,6 +446,8 @@ paths:
   /api/v1/capture/calendar-matching/runs:
     post:
       operationId: runCalendarMatching
+      security:
+        - HubUserToken: []
       summary: Match the user's ended meetings since their read point, on a request from their own signed-in app (FR-007 to FR-012)
       description: >
         The only door that lists a calendar, and only with the caller's own token (Q2; FR-009). Off, or calendar matching
@@ -456,6 +480,8 @@ paths:
   /api/v1/capture/waiting-attachments/retries:
     post:
       operationId: retryWaitingAttachments
+      security:
+        - HubUserToken: []
       summary: Try once more to store the user's waiting attachments that are due (FR-021, FR-024)
       description: >
         Own waiting references only, due now (nextAttemptAt passed). First, any due remainder row has its missing
@@ -486,6 +512,8 @@ paths:
   /api/v1/capture/interactions/{id}/attachment-status:
     get:
       operationId: getMyAttachmentStatus
+      security:
+        - HubUserToken: []
       summary: The signed-in user's own waiting attachments of one interaction (FR-021, FR-024)
       description: >
         Own waiting references for this interaction only. Any other user, and an interaction with none, get an empty list
@@ -513,6 +541,8 @@ paths:
   /api/v1/capture/rate:
     get:
       operationId: getMyCaptureRate
+      security:
+        - HubUserToken: []
       summary: The signed-in user's own matched count, confirmed count and capture rate for a date range (FR-027)
       description: >
         Own rate records only, by countedOn. No parameter names a user, team or the whole hub; there is no door for
@@ -546,6 +576,8 @@ paths:
   /api/v1/interactions/{id}/documents:
     get:
       operationId: listInteractionDocuments
+      security:
+        - HubUserToken: []
       summary: The documents of one interaction the user may open (FR-021)
       description: >
         The interaction is read as the user first (404 when they may not open it). Its documents through the

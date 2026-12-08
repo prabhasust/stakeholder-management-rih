@@ -65,14 +65,15 @@ timeline place says "Saving from Outlook is not switched on yet."
 | Confirmed | "Saved as an interaction." with "Open the interaction" | CAP-10 |
 | Already recorded (closed) | "Already recorded. {Owner} saved this as an interaction." with "Open the interaction" | CAP-11 |
 | Already recorded (needs owner) | "Already recorded by {owner}. Ask them to add you. You can dismiss this item." Confirm hidden | CAP-11b |
-| Attachment not stored yet | On the interaction: "{file}: Not stored yet. It will be stored when the document store is back." | CAP-12 |
+| Attachment not stored yet | On the interaction: "{file}: Not stored yet. It will be stored while you are signed in." (**Proposal**, plan review pass 3) | CAP-12 |
+| Original of a matched meeting while matching is off (source outcome `matching_off`) | "Calendar matching is off, so the original meeting is not opened. You can still review and confirm." While matching is not switched on: "Calendar matching is not switched on yet, so the original meeting is not opened. You can still review and confirm." (**Proposal**, plan review pass 3) | (e2e) |
 | "Add notes" refused | "Your role cannot add notes." | CAP-13 |
 | Note item that can only be dismissed | "Your role cannot see these notes, so this item can only be dismissed." Confirm hidden | CAP-14 |
 | Profile page | Calendar matching card (off, with the notice) and the capture rate card | CAP-15 |
 | Automatic reply / No known stakeholder | A chip "Automatic reply" / "No known stakeholder" and "Dismiss" first | CAP-16 |
 | Meeting cancelled | Chip "Meeting cancelled" and "Dismiss" first | CAP-17 |
 | Calendar matching not switched on | Profile card: "Calendar matching is not switched on yet. Your calendar is not being matched." No switch | CAP-18 |
-| Files without a reference yet | On the interaction: "{n} more files: Not stored yet." (final states: "{n} more files could not be stored.") | (e2e, TS-49 words) |
+| Files without a reference yet | On the interaction: "{n} more files: Not stored yet." (final states: "{n} more files could not be stored.") | `tests/e2e/capture-interaction-documents.spec.ts` (TS-49 words) |
 | Calendar matching notice | "Calendar matching reads your own calendar's meetings: the subject, times, and attendees' names and work emails. It offers meetings with known stakeholders in your capture inbox after they end. Private meetings are never read. You can turn it off at any time." | (in CAP-15) |
 | No rate | "No matched meetings in this period." | (in CAP-15) |
 | Save outcomes (add-in) | "Saved to your capture inbox." / "Already in your capture inbox." / "Already recorded as an interaction." / §`x-srih-reasons` words | AI-01 (sandbox, by a person) |

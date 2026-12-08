@@ -428,7 +428,7 @@ office.js from Microsoft's host (DEC-F018-13).
 |---|---|---|
 | Mail (CON-02) down, slow, throttled, bad data | Inbox, review on stored values, dismiss; meeting and note confirm | Save: "Your email was not saved yet. Try again in a minute." Source: "The original can't be opened right now. Try again later. You can still review and confirm." Email confirm: "The hub could not check the email. Nothing was saved. Try again." |
 | Calendar (CON-03) | Everything but matching and meeting source | Nothing during a tick (silent, retried); support alerted after 3 failed runs in a row; meeting save: plain message |
-| Documents (CON-05) | Confirm (attachments wait) | "{file}: Not stored yet. It will be stored when the document store is back." |
+| Documents (CON-05) | Confirm (attachments wait) | "{file}: Not stored yet. It will be stored while you are signed in." (**Proposal**, plan review pass 3) |
 | Records (CON-08) | Shell | Confirm: "The hub could not save this. Nothing was saved. Try again." (edits kept); list: F-013's words |
 | Access log | Nothing that needs a logged read | F-013's `log_unavailable` words |
 | Assistant (AI) | Everything (no AI in capture) | — |

@@ -351,7 +351,15 @@ outcome, never doubles or loses one. A follow-up that fails follows §11 like an
 | Follow-up 4 | 54 + 1 = **55** | 54 | 0 (row archived) |
 | **Total** | | **250** | |
 
-TS-49 runs this case. After the references are written, confirm tries at most **10** files itself (the per-request limit
+Only a meeting has a rate record, and a meeting has no attachments, so **through the door** the largest email has no
+rate record: the confirm set holds 20 references and the change sets are **60, 60, 60, 60 and 54**. TS-49 runs that case
+through the door and the table's case (with a rate record) as a unit test of `confirmChangeSets`.
+
+**A pending key that is no longer in the message** (**Proposal**, plan review pass 3) stays on the remainder row. Once
+every file that can be found has its reference, the row ends `retries_used_up`: the owner sees "{n} more files could not
+be stored.", support is alerted once, and the row is never dropped.
+
+After the references are written, confirm tries at most **10** files itself (the per-request limit
 of §11), holding the user's attachment lock so a tick cannot try the same one; the rest are due at the next tick. A
 failure there never undoes the interaction (FR-024).
 
