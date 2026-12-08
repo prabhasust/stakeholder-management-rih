@@ -5,7 +5,15 @@ theme-v3-ui §7 (T1 to T8). The coordinator's own review (`review.md`) is separa
 
 ## Result
 
-No defect that needed a code change was found in the 11 images.
+No defect that needed a code change was found in the 11 images. They are light only and in comfortable spacing; the
+whole browser run found two defects they could not show:
+
+| Defect | Found by | Fix |
+|---|---|---|
+| Contrast theme: the current "Home" in the phone bottom bar was white text on yellow (1.06 to 1) | `shell-closing-verification.spec.ts`, `design-accessibility.spec.ts` | `shell.css`: it takes the current item's text colour (same slate in light and dark, black in contrast) |
+| Compact spacing: a card's "Open" link was 30 px wide, under the 32 px target | `design-motion-density.spec.ts` | `density.css`: a link outside running text is at least the minimum target wide |
+
+Both fixes leave the light, comfortable look of the images as it was, so they were not taken again.
 
 | Item | What was looked for | Seen in the images |
 |---|---|---|

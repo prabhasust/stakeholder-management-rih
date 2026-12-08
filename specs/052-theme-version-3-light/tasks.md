@@ -80,23 +80,23 @@ first, and tokens must come before any screen. Each task carries its story label
 
 ### 1B. Pin text-relative sizes and move secondary text off tints (before any token value changes)
 
-- [ ] T004 [US2] [FR-003, FR-004, FR-011] Write the failing tests for sizes that follow the text size — `tests/unit/theme-v3-sizes.test.ts`, `tests/e2e/theme-v3-sizes-and-tints.spec.ts` — test: TS-18
+- [X] T004 [US2] [FR-003, FR-004, FR-011] Write the failing tests for sizes that follow the text size — `tests/unit/theme-v3-sizes.test.ts`, `tests/e2e/theme-v3-sizes-and-tints.spec.ts` — test: TS-18
   - Unit: no length in `apps/web/src/**/*.css` uses `em`, `ex`, `ch` or `lh` (fails today on `11ch`, `theme-components.css` line 171).
   - Browser: every `h2` to `h4` on the privacy notice, style guide, duplicate warning, owner picker, move dialog, owners block and source panel takes one of the roles of `theme-v3-ui.md` §2. Compare its computed size with the page's own custom property for that role, so the test holds before and after the values change (fails today on headings at browser sizes).
   - Browser guard (passes today, must stay): the block margins of the privacy notice paragraphs and `h2`, an unsized `h2`, `h3` and `h4`, and the status row's last column width equal the pixel values in `before.json`.
-- [ ] T005 [US2] [FR-003, FR-004, FR-011] Pin the sizes that follow the text size and give every heading a role (research R-16) — `apps/web/src/shared/theme/layout.css`, `apps/web/src/shared/theme/base.css`, `apps/web/src/shared/theme-components/theme-components.css`, `apps/web/src/shared/shell/shell.css`, `apps/web/src/features/style-guide/style-guide.css` — test: TS-18
+- [X] T005 [US2] [FR-003, FR-004, FR-011] Pin the sizes that follow the text size and give every heading a role (research R-16) — `apps/web/src/shared/theme/layout.css`, `apps/web/src/shared/theme/base.css`, `apps/web/src/shared/theme-components/theme-components.css`, `apps/web/src/shared/shell/shell.css`, `apps/web/src/features/style-guide/style-guide.css` — test: TS-18
   - `layout.css`: `--margin-text`, `--margin-heading-2`, `-3`, `-4`, `--margin-privacy-title`, `--margin-guide-subtitle`, `--size-status-count`, and the `--line-box-*` values of `data-model.md` §3. Each value is read from `before.json`, not from arithmetic.
   - `base.css`: `p, ul, ol, dl` take `--margin-text` (nested lists 0); `h2` and `h3` take the section-heading role, `h4` the row-title role, each with its line box and margin. Element rules only, so every existing class margin still wins.
   - Class rules keep their FR-003 role: `.nav-group-title` metadata; `.panel-name` row title; `.title-row-name`, `.record-header-name` record name.
   - Pin any other margin that `before.json` shows to follow its text size, and list it in `implementation-notes.md`.
-- [ ] T006 [US3] [FR-008, FR-022] Write the failing tests for secondary text on tinted surfaces — `tests/e2e/theme-v3-sizes-and-tints.spec.ts` — test: TS-19
+- [X] T006 [US3] [FR-008, FR-022] Write the failing tests for secondary text on tinted surfaces — `tests/e2e/theme-v3-sizes-and-tints.spec.ts` — test: TS-19
   - Each colour equals the page's resolved custom property:
     - a selected stakeholder card with its panel open: both secondary lines are `color.text`;
     - the "Simulated data" pill: `color.text`, still visible with its accessible name;
     - a selected timeline entry: its date, type, **summary and people names** are `color.text`;
     - both table header rows (`.list-table thead th`, `.timeline-participants thead th`): `component.title.text`.
   - Fails today: the colours are muted or brand primary.
-- [ ] T007 [US3] [FR-003, FR-008] Re-colour every place of research R-17 — `apps/web/src/shared/components/primitives.css`, `apps/web/src/shared/records/records.css`, `apps/web/src/shared/timeline/timeline.css`, `apps/web/src/shared/theme/base.css` — test: TS-19
+- [X] T007 [US3] [FR-003, FR-008] Re-colour every place of research R-17 — `apps/web/src/shared/components/primitives.css`, `apps/web/src/shared/records/records.css`, `apps/web/src/shared/timeline/timeline.css`, `apps/web/src/shared/theme/base.css` — test: TS-19
   - Selected card `.people-grid-line` and `.people-grid-facts`; both header rows; `.simulated-data-marker`.
   - `timeline.css` lines 63 to 65: the selected entry's **own** colour becomes `color.text` (G3 carried point), as do its date and type lines. The tint and the "Details" `aria-pressed` mark stay.
 
@@ -133,7 +133,7 @@ first, and tokens must come before any screen. Each task carries its story label
 
 ### 1D. Shell, type and the first themed screens
 
-- [ ] T014 [US1] [FR-005, FR-011, FR-012, FR-015, FR-038, NFR-UX-04] Write the failing shell tests — `tests/e2e/design-shell-theme.spec.ts`, `tests/e2e/shell-colour-signals.spec.ts` — test: TS-07
+- [X] T014 [US1] [FR-005, FR-011, FR-012, FR-015, FR-038, NFR-UX-04] Write the failing shell tests — `tests/e2e/design-shell-theme.spec.ts`, `tests/e2e/shell-colour-signals.spec.ts` — test: TS-07
   - At 1440 and 1024: sidebar and rail background, items 12 px, group headings 11 px; the current item has `aria-current="page"`, weight 500, the current tint and a 3 × 15 px bar in the resolved bar colour. Widths stay 264 and 72 px.
   - A link and a button focused by keyboard in the sidebar show an outline in the resolved `color.focus.ring`.
   - The product mark is drawn in brand primary on the sidebar and the sign-in card. The More panel's current item sits on the pale tint with the bar.
@@ -142,12 +142,12 @@ first, and tokens must come before any screen. Each task carries its story label
   - At 390, the bottom bar: background `color.surface`; the Home (off Home) and More labels 12 px, weight 400, `color.text`; on Home the current item's text is `color.text.heading`.
   - The F-010 colour-signal assertion moves from weight 700 to 500 and still asserts `aria-current` and the bar.
   - The serif assertion of `design-shell-theme.spec.ts` (line 72) becomes the interface family.
-- [ ] T015 [US1] [FR-005, FR-011, FR-012, FR-015] Theme the shell and apply CR-F052-02 — `apps/web/src/shared/shell/shell.css`, `apps/web/src/shared/theme/layout.css`, `apps/web/src/features/sign-in/components/sign-in.css`, `apps/web/src/features/shell/components/BottomBar.tsx`, `specs/010-web-app-shell/contracts/shell-ui.md`, `specs/050-design-system-and-modern/contracts/design-system-ui.md`, `specs/051-design-system-families-for/contracts/families-ui.md`, `tests/e2e/design-accessibility.spec.ts` — test: TS-07
+- [X] T015 [US1] [FR-005, FR-011, FR-012, FR-015] Theme the shell and apply CR-F052-02 — `apps/web/src/shared/shell/shell.css`, `apps/web/src/shared/theme/layout.css`, `apps/web/src/features/sign-in/components/sign-in.css`, `apps/web/src/features/shell/components/BottomBar.tsx`, `specs/010-web-app-shell/contracts/shell-ui.md`, `specs/050-design-system-and-modern/contracts/design-system-ui.md`, `specs/051-design-system-families-for/contracts/families-ui.md`, `tests/e2e/design-accessibility.spec.ts` — test: TS-07
   - `theme-v3-ui.md` §3. `--size-current-bar: 15px` replaces the bar's `var(--font-size-body)` height (line 153).
   - First change the focus-ring line of `design-accessibility.spec.ts` (line 27) so a sidebar control expects `--color-focus-ring` like every other control, and correct the comment above the test (lines 55 and 56). See it fail on the sidebar, then remove the override. List the change in `implementation-notes.md` (CR-F052-01 D).
   - Remove the sidebar focus-ring override (lines 48 to 51) and the sign-in mark's letter colour.
   - The three contract files change in words only, exactly as the CR-F052-02 patch table says.
-- [ ] T016 [US1] [FR-001, FR-002, FR-003, FR-004, FR-006, FR-026, FR-037, NFR-UX-02] Write the failing text-role tests on Home, the list with its panel, the person page and a form — `tests/e2e/theme-v3-sizes-and-tints.spec.ts`, `tests/e2e/design-theme.spec.ts`, `design-register-theme.spec.ts`, `design-framework-record.spec.ts`, `design-style-guide-theme.spec.ts`, `design-theme-checks.spec.ts`, `design-polish.spec.ts` — test: TS-09
+- [X] T016 [US1] [FR-001, FR-002, FR-003, FR-004, FR-006, FR-026, FR-037, NFR-UX-02] Write the failing text-role tests on Home, the list with its panel, the person page and a form — `tests/e2e/theme-v3-sizes-and-tints.spec.ts`, `tests/e2e/design-theme.spec.ts`, `design-register-theme.spec.ts`, `design-framework-record.spec.ts`, `design-style-guide-theme.spec.ts`, `design-theme-checks.spec.ts`, `design-polish.spec.ts` — test: TS-09
   - For **every row** of `theme-v3-ui.md` §2 that has an element on the base: computed size, weight **and colour** equal the table (colour = the page's resolved property), and the line height equals the element's base line box. This includes:
     - page title, record name and the `h1` line above it; card, section, panel and dialog titles, and the weight and colour of the unsized `h2` to `h4` of T004; row titles;
     - table header and cells; form field labels (a create form, a list filter and a timeline filter); tab labels, selected and not; primary and secondary button labels;
@@ -165,7 +165,7 @@ first, and tokens must come before any screen. Each task carries its story label
   - The collapsed menu button and the five former label-size users are 11 px. No element is weight 600 or 700.
   - The primary button on hover keeps a white label on the darker navy. A title too long for its line is still shortened with the full title on focus and to a screen reader.
   - Update the version 2 look assertions in the six merged specs listed (serif, 40 px, amber, brand-coloured titles, weight 600; the weight 700 current item of `design-polish.spec.ts` line 83, which becomes 500), so no old assertion is left for the phase-1 run.
-- [ ] T017 [US1] [FR-001, FR-002, FR-003, FR-004, FR-006, FR-011, FR-026, FR-037] Apply the text roles and line boxes in the shared CSS — `apps/web/src/shared/**/*.css`, `apps/web/src/features/**/*.css` — test: TS-09
+- [X] T017 [US1] [FR-001, FR-002, FR-003, FR-004, FR-006, FR-011, FR-026, FR-037] Apply the text roles and line boxes in the shared CSS — `apps/web/src/shared/**/*.css`, `apps/web/src/features/**/*.css` — test: TS-09
   - Apply the size, weight **and colour** of `theme-v3-ui.md` §2 to every kind of text, whether or not its rule has a `font-size` or a colour today. Each `font-size` is paired with its `--line-box-*` (add a named measure in `layout.css` where one element's base height differs from its role's).
   - Rules known to need a colour or size they do not set today (T016 finds any other): `.tabs-tab` (`primitives.css`); `.form-label` (`form.css`), `.form-field label` (`records.css`), `.filter-select label` and `.filter-pills-label` (`theme-components.css`); `.shell-app-name` (`shell.css`); `.breadcrumb` and `.breadcrumb strong` (both `color.text`); `.count-tile-label` and `.form-hint` (metadata size); `.status-row` words and counts; the status-tile colour rule (`records.css` line 165), which no longer overrides the number or label colour; `.header-band-who .avatar` (`font.size.number`).
   - `home.css`: `.risk-cell` reads `component.band.ink` and `.risk-band-high` reads `component.band.ink.risk`; the count takes `font.size.number`, medium and `--line-box-risk-count`, a new named measure in `layout.css` holding the base line box that T016 read.
@@ -175,7 +175,7 @@ first, and tokens must come before any screen. Each task carries its story label
   - The three untokened sizes (research R-04): phone `h1` (`base.css` 38), phone record name (`register.css` 165), collapsed menu button (`shell.css` 515). Also the phone record initials.
   - Phone inputs read `component.type.input.touch` under 768 px; `.command-palette input` (`shell.css` 685) needs its own phone rule.
   - Change a feature stylesheet only where its size, weight or colour differs from the §2 role (research R-01). No screen gets a value of its own.
-- [ ] T018 [US4] [FR-024, FR-063] Take the phase-1 screenshots, fix what they show, run the checks and **STOP** for the coordinator — `tests/e2e/theme-v3-screenshots.spec.ts`, `package.json`, `specs/052-theme-version-3-light/evidence/phase1/` — test: TS-15 (phase 1)
+- [X] T018 [US4] [FR-024, FR-063] Take the phase-1 screenshots, fix what they show, run the checks and **STOP** for the coordinator — `tests/e2e/theme-v3-screenshots.spec.ts`, `package.json`, `specs/052-theme-version-3-light/evidence/phase1/` — test: TS-15 (phase 1)
   - The new spec runs only when `THEME_V3_SHOTS` is set. `phase1`: shell, Home, stakeholder list with the detail panel (table, and card selected), person page; 1440 × 900 and 390 × 844; light. Add npm scripts `test:e2e:shots-theme-v3-phase1` and `test:e2e:shots-theme-v3-after`.
   - **Open every image** beside `design/target.html` (items T1 to T8, `theme-v3-ui.md` §7). Fix overflow, clipping, misalignment, a missed old size or colour, and a missing focus ring. List each defect and its fix in `evidence/phase1/defects.md`.
   - Run `npm run build`, `npm test -- --maxWorkers=3`, `npm run lint`, `npm run type-check`, `npm run test:e2e`. Name every failure still open in `implementation-notes.md` with the phase-2 task that closes it.
