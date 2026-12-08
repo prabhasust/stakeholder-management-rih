@@ -66,6 +66,16 @@ bucket with Cloud Storage's precondition rules every time, and against the owner
   `npm run test:infra` cannot run in a job until it is added.
 - **Platform:** Cloud Build builds amd64, the platform Cloud Run runs. A laptop build on Apple
   silicon is arm64; the Dockerfile picks the checksum for the platform it builds.
+- **One hook test may fail (owner decision, 8 Dec 2026).** `governance/scripts/test_hooks.py`
+  `GuardBashTests.test_an_agent_cannot_record_a_gate_decision` fails on the laptop and in the image
+  (Observed). It expects the hook to block `sdd approve`, `reject` and `merge`. The owner relaxed
+  `.claude/hooks/guard_bash.py` for the overnight catch-up (218a15d6) and DLG-001 (12f6da40), and
+  the test was not changed. Both files are human-owned. The owner chose "allow that one test": the
+  self-test runs `image/run_hook_tests.py`, where every other hook test must pass and this one may
+  fail with a warning. The runner also refuses an allowed name that matches no test. When the
+  owner restores the hook rule, the runner prints that the allowance can go; remove it from
+  `self-test.sh` then. This changes T004's "passes `test_hooks.py`" check for the phase 1 image
+  only. A person re-approves it at the code gate.
 
 ### T014: choices in the phase 1 Terraform
 

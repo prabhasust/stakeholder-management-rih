@@ -60,7 +60,12 @@ echo "credentials  none in the image"
 echo "updates      off (DISABLE_UPDATES, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC)"
 
 echo "== Guardrail hooks of the pinned SDD package"
-(cd /opt/sdd-cloud/sdd-package && python3 governance/scripts/test_hooks.py) || fail "governance/scripts/test_hooks.py"
+# One test may fail, by the owner's decision of 8 Dec 2026: DLG-001 relaxes guard_bash.py while the
+# human-owned test still expects the strict rule (implementation-notes.md, T004). Every other hook
+# test must pass. Remove the allowance when the hook rule is restored.
+allowed_hook_failure="GuardBashTests.test_an_agent_cannot_record_a_gate_decision"
+python3 /opt/sdd-cloud/image/run_hook_tests.py /opt/sdd-cloud/sdd-package "$allowed_hook_failure" \
+  || fail "governance/scripts/test_hooks.py"
 
 echo "== Secret scan of the image"
 # Every top-level folder except the kernel's virtual ones, which are not files in the image.
