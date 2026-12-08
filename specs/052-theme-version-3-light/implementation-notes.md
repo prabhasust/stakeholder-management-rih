@@ -317,3 +317,8 @@ Read in this order. Nothing here changes what a screen does or says; it changes 
   - The full run began on `2cb5b3e5`; `f6b36cb2`, committed before the re-run finished, adds only the stop note and
     the phase-1 review.
 
+
+## Follow-up after G5 (9 Dec 2026)
+
+The checks skipped when the code gate round was cut short were run on `chore/f052-followup`: see
+`evidence/followup-2026-12-09.md` (FU-F052-01 and FU-F052-02).
