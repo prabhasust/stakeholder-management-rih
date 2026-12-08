@@ -94,7 +94,7 @@ function replyOfSave(reader: RegisterReader, outcome: SaveOutcome): RegisterDoor
 }
 
 /** The user's own mailbox and calendar for this request, and what else a save is made with. */
-function saveContextOf(services: CaptureDoorServices, call: CaptureDoorCall, reader: RegisterReader): SaveContext {
+export function saveContextOf(services: CaptureDoorServices, call: CaptureDoorCall, reader: RegisterReader): SaveContext {
   return {
     reader,
     securityEvents: services.securityEvents,

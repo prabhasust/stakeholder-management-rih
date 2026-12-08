@@ -88,7 +88,7 @@ describe("a meeting's and a note's original", () => {
     system.changeCalendarEvent(ENGAGER01, reference, (event) => { event.isCancelled = true; });
     const reply = await user.get(`/items/${itemId}/source`);
     const listed = (await user.get("/items")).body.items as Array<{ id: string; marks: string[] }>;
-    await system.resetMocks();
+    system.changeCalendarEvent(ENGAGER01, reference, (event) => { event.isCancelled = false; });
     expect(reply.body.outcome, reply.text).toBe("opened");
     expect(listed.find((item) => item.id === itemId)?.marks).toEqual(["meeting_cancelled"]);
   });

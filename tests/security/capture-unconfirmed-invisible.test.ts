@@ -21,8 +21,7 @@ beforeAll(async () => {
   system.changeMailMessage(userId, reference, (message) => { message.subject = SUBJECT; });
   const review = await (await captureUserOn(system, userId)).saveAndOpen(reference);
   expect(review.body.title).toBe(SUBJECT);
-  people = review.body.people.flatMap((person: { personId?: string }) => person.personId ?? []);
-}, 120_000);
+  people = review.body.people.flatMap((person: { personId?: string }) => person.personId ?? []);}, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 /** Everything outside the capture inbox that could show a subject or a note, as one user. */

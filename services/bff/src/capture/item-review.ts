@@ -19,7 +19,8 @@ const ITEM_FIELDS = ["sourceType", "status", "proposedMatches", "proposedSummary
 
 const notFound = (): ReadResult<never> => ({ ok: false, failure: failure("openCaptureItem", "not_found") });
 
-const proposedAttachment = (file: ListedFile) => ({
+/** The contract's ProposedAttachment. */
+export const proposedAttachment = (file: ListedFile) => ({
   attachmentKey: file.key, name: file.name, sizeBytes: file.size, storable: file.not === null, notSavedReason: file.not,
   // A picture inside the message is usually a signature or a logo.
   tickedByDefault: file.not === null && !file.inline,

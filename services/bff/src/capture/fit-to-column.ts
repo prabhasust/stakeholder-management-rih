@@ -115,12 +115,15 @@ function fileRank(file: ListedFile): number {
   return file.not === null ? 0 : 1;
 }
 
+/** One attachment of a message as capture lists it. */
+export const listedFileOf = (file: AttachmentSummary): ListedFile => ({
+  key: attachmentKeyOf(file.attachmentRef), name: cutFileName(file.name), size: file.sizeBytes, inline: file.isInline,
+  not: reasonNeverStored(file),
+});
+
 /** The text of `proposedSummaryAndFields`, listing at most 20 files and counting the rest. */
 export function fitProposedFields(input: ProposedFieldsInput): string {
-  const files = input.attachments.map((file): ListedFile => ({
-    key: attachmentKeyOf(file.attachmentRef), name: cutFileName(file.name), size: file.sizeBytes, inline: file.isInline,
-    not: reasonNeverStored(file),
-  })).sort((first, second) => fileRank(first) - fileRank(second));
+  const files = input.attachments.map(listedFileOf).sort((first, second) => fileRank(first) - fileRank(second));
   const listed: ListedFile[] = [];
   const written = () => JSON.stringify({
     origin: input.origin, title: cutAsWritten(input.title, MOST_TITLE), interactionType: input.interactionType,

@@ -18,17 +18,17 @@
 // Who is asking, who owns the interaction and its state come from the verified token and from F-006, never the body.
 import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
-import { decideAction, refusal, type UserAccess } from "../../../../packages/access-model";
+import { decideAction, refusal } from "../../../../packages/access-model";
 import { decideInteractionEdit } from "../access/access-changes";
 import { withChangeLogged, withQuestionLogged } from "../access/access-logging-steps";
-import { factsOf, hiddenFieldsOf, storeTableOf } from "../access/record-facts";
+import { factsOf, storeTableOf } from "../access/record-facts";
+import { newInteractionWrites, sourceFieldsOf, writesHiddenText } from "../interactions/confirmed-write";
 import { idFromKey, noteSent, wasSent, type Send } from "./interaction-retries";
 import { createFailureResult } from "../../../../connectors/shared/result";
 import { isRemoval, removalFacts, REMOVAL_FIELDS, type Removal } from "../interactions/removal";
 import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
 import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
-import { storedLinkOf } from "../interactions/source-reference";
 import { checkSource } from "../interactions/source-view";
 import { confirmRuleProblem, linkedRowsOf, peopleProblem, topicsProblem, typeProblem, type LinkedPair } from "./interaction-references";
 import type { InteractionDoorCall } from "./interaction-doors";
@@ -42,9 +42,6 @@ const LINK_FIELDS = ["person", "role", "linkDate"];
 /** The sentences of two refusals of `people`; the screens show them and no other detail (interaction-messages.ts). */
 const HIDDEN_PEOPLE = "This interaction includes people you cannot see. Ask the record owner to make this change.";
 const TOO_MANY_CHANGES = "That is too many changes to the people at once. Save some of them first, then make the rest.";
-/** The stored source type of an interaction that has no source (the pack writes the same value). */
-const NO_SOURCE_TYPE = "synthetic";
-
 /** What a write door is given beyond a read door: the interaction's id, and the two write headers. */
 export interface InteractionWriteCall extends InteractionDoorCall {
   operation: "createInteraction" | "updateInteraction" | "confirmInteraction" | "removeInteraction" | "restoreInteraction" | "refuseHardDelete";
@@ -57,12 +54,6 @@ const checkedId = (call: InteractionWriteCall): RegisterDoorOutcome | undefined 
 const dateOf = (instant: string): string => instant.slice(0, 10);
 const sendOf = (call: InteractionWriteCall, key: string): Send => ({ claims: call.claims, operation: call.operation, id: call.id?.toLowerCase(), key });
 const refusedPeopleWith = (detail: string): RegisterDoorOutcome => ({ kind: "problem", problem: { kind: "bad_request", field: "people", detail } });
-
-/** Whether the body names a text field hidden from the user, with a value or with `null` (F-006 FR-003). */
-function writesHiddenText(user: UserAccess, texts: InteractionInput["texts"]): boolean {
-  const hidden = hiddenFieldsOf(user, "interaction");
-  return Object.keys(texts).some((field) => hidden.includes(field));
-}
 
 /**
  * The refusal of a confirm or a date change when the interaction has a link the user may not read: the hub could not
@@ -119,10 +110,6 @@ async function applyLogged(
   return written.status === "success" ? { id: interactionId! } : problemOfWrite(reader, written);
 }
 
-/** The text fields a create keeps: a text that was sent as null is simply not written. */
-const textsToKeep = (texts: Record<string, string | null>): RecordFields =>
-  Object.fromEntries(Object.entries(texts).filter(([, value]) => value !== null));
-
 /** POST /interactions. */
 export async function createInteractionDoor(services: RegisterDoorServices, call: InteractionWriteCall): Promise<RegisterDoorOutcome> {
   const key = keyOf(call);
@@ -143,7 +130,6 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
   if (!decision.allowed) return refusedAndLogged(reader, "createInteraction", "create", "interaction", decision);
   if (!input.ok) return refused(input.field);
   if (writesHiddenText(user, input.value.texts)) return refusedAndLogged(reader, "createInteraction", "create", "interaction", refusal("action_not_allowed"));
-  const { scope, sensitivity } = proposed;
   const send = sendOf(call, key.key);
 
   return once(services, { claims: call.claims, route: routeOf(call) }, key.key, async () => {
@@ -153,7 +139,7 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
     if (made.status === "success") return { kind: "ok", body: { id, version: String(made.value.version) }, status: 201 };
     if (made.error.category !== "not_found") return problemOfWrite(reader, made);
 
-    const { interactionType, occurredAt, subject, texts, people = [], topics = [], source } = input.value;
+    const { interactionType, people = [], topics = [], source } = input.value;
     const refusedType = await typeProblem(reader, interactionType!) ?? await topicsProblem(reader, topics, new Set());
     if (refusedType) return refusedType;
     const rows = await linkedRowsOf(reader, people);
@@ -161,19 +147,9 @@ export async function createInteractionDoor(services: RegisterDoorServices, call
     const refusedReference = peopleProblem(rows, people, []) ?? await sourceProblem(services, call, source);
     if (refusedReference) return refusedReference;
 
-    const writes: ChangeSetWrite[] = [
-      {
-        action: "create", table: "interaction", id,
-        fields: { subject, interactionType, occurredAt, status: "draft", responsiblePerson: user.hubUserId, scope, sensitivity, ...sourceFieldsOf(source), ...textsToKeep(texts) },
-      },
-      // Each link takes the interaction's date. Its scope and level are not sent: the store sets them from the person and
-      // the interaction (RS-03), so a link is never seen by someone the interaction is hidden from.
-      ...people.map((entry): ChangeSetWrite => ({
-        action: "create", table: "link", id: idFromKey(send, `link ${entry.person} ${entry.role}`),
-        fields: { person: entry.person, artefact: `interaction:${id}`, linkType: "attendee", role: entry.role, roleSource: "user", linkDate: dateOf(occurredAt!) },
-      })),
-      ...topics.map((topic): ChangeSetWrite => ({ action: "associate", table: "interaction", id, relationship: "topics", targetId: topic })),
-    ];
+    const writes = newInteractionWrites(
+      input.value, user.hubUserId, { status: "draft", ...sourceFieldsOf(source) }, (part) => idFromKey(send, part),
+    );
     const applied = await applyLogged(reader, "createInteraction", writes);
     if ("kind" in applied) return applied;
     const now = await versionNow(reader, applied.id);
@@ -235,18 +211,6 @@ function rowChangesOf(input: InteractionInput): RecordFields {
     ...sourceFieldsOf(input.source),
     ...input.texts,
   };
-}
-
-/**
- * The two stored fields of a source: both set for a source, none when it was not sent. The store's source type is a
- * required choice, so "no source" is its own value, `synthetic`, the one every row made without a source holds; the page
- * and the timeline show no source for any value that is not one of the three kinds.
- * ASSUMPTION (T029): clearing a source writes `synthetic` and an empty link, because the store's contract refuses a null
- * for either field (both are strings there).
- */
-function sourceFieldsOf(source: InteractionInput["source"]): RecordFields {
-  if (source === undefined) return {};
-  return source === null ? { sourceType: NO_SOURCE_TYPE, sourceLink: "" } : { sourceType: source.sourceType, sourceLink: storedLinkOf(source) };
 }
 
 /**

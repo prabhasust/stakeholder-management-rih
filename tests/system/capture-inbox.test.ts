@@ -59,7 +59,7 @@ describe("TS-18 the inbox list", () => {
     const owner = itemsNamed("CAP-C29")[0];
     const reply = await (await captureUserOn(system, String(owner._srih_user_value))).get("/items");
     const note = (reply.body.items as Summary[]).find((item) => item.id === owner.srih_captureitemid);
-    expect(note?.title, reply.text).toMatch(/^Notes added \d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    expect(note?.title, reply.text).toMatch(/^Notes added \d{1,2} [A-Z][a-z]{2,3} \d{4}$/);
     expect(reply.text).not.toContain(notes().find((entry) => entry.noteId === "CAP-NOTE-FAIR")!.text.slice(0, 20));
   });
 

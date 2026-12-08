@@ -2,8 +2,9 @@
 // still `new`, for meetings that ended in the last 7 days are looked at, newest first and at most 20 a run, so the
 // calendar is not asked about old meetings over and over.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
+import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { captureAccessOf } from "./capture-access";
-import { withCaptureChangeRecorded } from "./capture-logging";
+import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
 import { ownItems } from "./capture-records";
 import type { ProposedFields } from "./fit-to-column";
 import { CalendarUnreadable, fromStore, type MatchingRun } from "./matching-run";
@@ -39,14 +40,17 @@ function isDue(meeting: WaitingMeeting, now: Date): boolean {
   return now.getTime() - Date.parse(endsAt) <= LOOK_BACK_MILLISECONDS;
 }
 
-async function markCancelled(run: MatchingRun, { item, fields }: WaitingMeeting): Promise<void> {
+/** Adds the `meeting_cancelled` mark to a waiting item. */
+export async function markMeetingCancelled(
+  recording: CaptureRecording, item: StoredRecord, fields: ProposedFields,
+): Promise<ConnectorResult<unknown>> {
   const changed: ProposedFields = { ...fields, storedMarks: [...fields.storedMarks, "meeting_cancelled"] };
-  fromStore(await withCaptureChangeRecorded(run, {
-    step: "marked_cancelled", action: "edit", itemId: item.id, ...captureAccessOf(await run.reader.user()),
-    call: () => run.reader.request.store.updateRecord("capture-item", item.id, item.version, {
+  return withCaptureChangeRecorded(recording, {
+    step: "marked_cancelled", action: "edit", itemId: item.id, ...captureAccessOf(await recording.reader.user()),
+    call: () => recording.reader.request.store.updateRecord("capture-item", item.id, item.version, {
       proposedSummaryAndFields: JSON.stringify(changed),
     }),
-  }));
+  });
 }
 
 export async function markCancelledMeetings(run: MatchingRun): Promise<void> {
@@ -61,6 +65,6 @@ export async function markCancelledMeetings(run: MatchingRun): Promise<void> {
       if (read.error.category === "not_found") continue;
       throw new CalendarUnreadable(read);
     }
-    if (read.value.isCancelled) await markCancelled(run, meeting);
+    if (read.value.isCancelled) fromStore(await markMeetingCancelled(run, meeting.item, meeting.fields));
   }
 }

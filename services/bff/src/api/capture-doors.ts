@@ -4,7 +4,9 @@
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import { currentDecision } from "../capture/calendar-matching";
 import { sessionTickMinutes } from "../capture/capture-settings";
+import { countNewItems, readInboxPage } from "../capture/inbox-list";
 import { openItem } from "../capture/item-review";
+import { viewItemSource } from "../capture/item-source";
 import { isRemoved } from "../interactions/interaction-view";
 import { createRegisterReader, type RegisterReader } from "../register/register-reads";
 import { TimelineReadFailure } from "../timeline/entry-kinds";
@@ -14,8 +16,10 @@ import {
 } from "./capture-door-call";
 import {
   addNotesToCaptureInboxDoor, confirmCaptureItemDoor, dismissCaptureItemDoor, retryWaitingAttachmentsDoor,
-  matchingContextOf, replyOfDecision, runCalendarMatchingDoor, saveToCaptureInboxDoor, setCalendarMatchingDoor,
+  matchingContextOf, replyOfDecision, runCalendarMatchingDoor, saveContextOf, saveToCaptureInboxDoor, setCalendarMatchingDoor,
 } from "./capture-write-doors";
+import { ITEM_CLOSED } from "./capture-refusals";
+import { issueCursor, readCursor } from "./record-cursor";
 import type { RegisterDoorOutcome } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
 import { refused, unavailable } from "./register-write-doors";
@@ -26,6 +30,8 @@ const USUAL_BODY_LIMIT = 4_000;
 const NOTES_BODY_LIMIT = 16_000;
 /** CR-F018-04 part D: F-016's 32,000 for an interaction, and a choice for each of up to 250 attachments. */
 const CONFIRM_BODY_LIMIT = 48_000;
+
+const DEFAULT_PAGE_SIZE = 25;
 
 const ITEM = "/api/v1/capture/items/([^/]+)";
 
@@ -81,13 +87,8 @@ const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.i
 
 const idProblem = (call: CaptureDoorCall) => (UUID.test(call.route.id ?? "") ? undefined : refused("id"));
 
-/** A door that takes no input. */
-const noInput: CaptureDoor = async () => NOT_BUILT;
 /** A door that takes the id in its path. */
 const byId: CaptureDoor = async (_services, call) => idProblem(call) ?? NOT_BUILT;
-
-const listCaptureItemsDoor: CaptureDoor = async (_services, call) =>
-  queryProblem(call.query, { cursor: isCursor, pageSize: isPageSize }) ?? NOT_BUILT;
 
 const getMyCaptureRateDoor: CaptureDoor = async (_services, call) =>
   queryProblem(call.query, { from: isDate, to: isDate }) ?? NOT_BUILT;
@@ -95,6 +96,29 @@ const getMyCaptureRateDoor: CaptureDoor = async (_services, call) =>
 /** The reply to a failed read; a settings store that failed is the cause even when the read says otherwise. */
 const problemOfRead = (reader: RegisterReader, failure: ConnectorFailureResult): RegisterDoorOutcome =>
   ({ kind: "problem", problem: problemOfStoreFailure(reader.settingsStoreFailure() ?? failure, "one") });
+
+/** One page of the inbox. The cursor handed out is bound to this user and page size, so no one else can follow it. */
+const listCaptureItemsDoor: CaptureDoor = async (services, call, reader) => {
+  const badQuery = queryProblem(call.query, { cursor: isCursor, pageSize: isPageSize });
+  if (badQuery) return badQuery;
+  const { cursorKey } = services;
+  if (!cursorKey) return unavailable;
+  const pageSize = Number(call.query.get("pageSize") ?? DEFAULT_PAGE_SIZE);
+  const bound = { operation: "listCaptureItems", user: call.claims.oid, pageSize };
+  const sent = call.query.get("cursor");
+  const storeCursor = sent === null ? undefined : readCursor(cursorKey, sent, bound);
+  if (sent !== null && storeCursor === undefined) return refused("cursor");
+
+  const page = await readInboxPage(reader, pageSize, storeCursor);
+  if (page.status === "failure") return problemOfRead(reader, page);
+  const { items, nextCursor } = page.value;
+  return { kind: "ok", body: { items, ...(nextCursor && { nextCursor: issueCursor(cursorKey, nextCursor, bound) }) } };
+};
+
+const getCaptureCountDoor: CaptureDoor = async (_services, _call, reader) => {
+  const count = await countNewItems(reader);
+  return count.status === "failure" ? problemOfRead(reader, count) : { kind: "ok", body: count.value };
+};
 
 const openCaptureItemDoor: CaptureDoor = async (_services, call, reader) => {
   const badId = idProblem(call);
@@ -107,6 +131,14 @@ const openCaptureItemDoor: CaptureDoor = async (_services, call, reader) => {
     if (error instanceof TimelineReadFailure) return problemOfRead(reader, error.failure);
     throw error;
   }
+};
+
+const getCaptureItemSourceDoor: CaptureDoor = async (services, call, reader) => {
+  const badId = idProblem(call);
+  if (badId) return badId;
+  const reply = await viewItemSource(saveContextOf(services, call, reader), call.route.id!.toLowerCase());
+  if (reply.kind === "closed") return ITEM_CLOSED;
+  return reply.kind === "failed" ? problemOfRead(reader, reply.failure) : { kind: "ok", body: reply.source };
 };
 
 /**
@@ -145,9 +177,9 @@ const CAPTURE_DOORS: Record<Exclude<CaptureOperation, "listInteractionDocuments"
   saveToCaptureInbox: saveToCaptureInboxDoor,
   addNotesToCaptureInbox: addNotesToCaptureInboxDoor,
   listCaptureItems: listCaptureItemsDoor,
-  getCaptureCount: noInput,
+  getCaptureCount: getCaptureCountDoor,
   openCaptureItem: openCaptureItemDoor,
-  getCaptureItemSource: byId,
+  getCaptureItemSource: getCaptureItemSourceDoor,
   confirmCaptureItem: confirmCaptureItemDoor,
   dismissCaptureItem: dismissCaptureItemDoor,
   getCalendarMatching: getCalendarMatchingDoor,
