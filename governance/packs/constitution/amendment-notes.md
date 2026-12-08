@@ -1,8 +1,9 @@
-# Constitution Amendment Notes: F-041 Replanning (SaaS product connector)
+# Constitution Amendment Notes: F-052 Replanning (Theme version 3, light slate theme on every screen)
 
-**Ready for review.** **Decision: one MINOR amendment, 1.5.0 → 1.6.0.** P10 gains an
-answer-key rule. No other principle changes and nothing is loosened.
-`.specify/memory/constitution.md` was not edited.
+**Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
+`.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
+(both SHA-256 `b181f3125d7d…`, **Observed**). The F-041 amendment (1.5.0 → 1.6.0, P10
+answer-key rule) is already in both files; this round adds nothing to it.
 
 ## Test applied
 
@@ -12,84 +13,67 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed (Observed by reading the files)
 
-- `specs/041-saas-product-connector/tasks.md`: **one Convergence phase** (Phase 10, T050 to
-  T057, all ticked), plus T045 (pack version) finished in the convergence rounds.
-- `review/convergence-feedback-1.md` (not converged; T050 to T057 and T045) and
-  `review/convergence-feedback-2.md` (finish T045; owner decision on "record store down").
-- `reviews/pr-review.md`: 0 blocking; R-01 to R-09 worth fixing or advisory.
-- Earlier replanning notes for F-050, F-051 and F-023 (git history of this file), to count
-  earlier instances of each lesson.
+- `tasks.md`: **no Convergence phase.** Build phase 1 (T001 to T018) and build phase 2 (T019 to
+  T033), all ticked. Phase 2 was planned at G4 and started after the dated phase-1 review.
+- `review/convergence-feedback-1.md` (build phase 2 as approved) and `-2.md` (base merge of F-023
+  and F-041; T029 ticked on the coordinator's layout decision; merge fallout on the risk matrix).
+- `reviews/pr-review.md` (pass 1, 3 blocking) and `review/pr-feedback-1.md` (one fix round).
+- `implementation-notes.md` (failing runs seen first, changed look assertions, decisions, checks)
+  and `analysis.md` "Constitution alignment" (no MUST conflict; P10 and P21 checked).
+- Earlier replanning notes for F-023 (`69cd7d77`) and F-016 (`bd5e26dc`), to count earlier
+  instances of each lesson.
 
-## Why the convergence tasks were needed, and lessons looked at
+## Lessons looked at
 
-| Lesson | Tasks or finding | Outcome |
+| Lesson | Where | Why not a constitution change |
 |---|---|---|
-| The outbound filter read ring-fenced scopes from the seed file, not from the running hub's current settings | T050 (Critical) | **No change.** P7 already says every request is decided against the current access settings. Convergence feedback 1 cited P7 by name and the fix was built test first. **The rule worked.** First instance of "seed file in place of settings" |
-| The settings reader for limits and the webhook window was used only by tests; the started system ignored the `CON23_*` and `SAAS_WEBHOOK_*` variables | T054 | **No change.** P10's served-when-started rule (1.4.0) covers it ("a part that works only when a test wires it by hand is a gap"), and convergence applied it. Third convergence gap of this kind (F-007, F-006, F-041), but the principle exists and caught it. PROPOSAL (repeated): the tasks template asks for one start-path test per new setting |
-| Retry, breaker and jitter rules differed from FR-013 and data-model §7 | T051, T052, T057 | **No change.** Feature correctness against the feature's own approved text. CON-23 kept its own mapping and F-002's shared mapping was not changed, which is P3 working |
-| Webhook door address: FR-009 and F-043's guard disagreed | T053; PR review R-05 | **No change.** A one-feature conflict decided by a person (convergence feedback 1 item 4). Spec and plan text are to be corrected by a person (R-05) |
-| Answer-key not used: only T-WH-06 read its expected result from the key; T-DCF-01 used a made-up record; the others were compared with the generator's own rules | PR review R-04 | **Amend P10.** See below |
-| Send can end `not_sent` after the product stored it; run book suggests a new key | PR review R-01 | **No change.** Same family as the retried-create lesson in F-016 and F-023 (baseline BE-13, API-08). Nothing is sent in this build. The F-023 PROPOSAL for one shared retry-safe module stands |
-| `bad_data` closes deliveries as `rejected` with no alert | PR review R-02 | **No change.** P11 (clear failure) and data-model §5.4 already say this. One feature |
-| Unknown source class could pass as general | PR review R-08 | **No change.** P7's fail-closed rule (1.2.0) already requires `restricted`. Advisory; no real source reader exists yet |
-| Commits not one per task | PR review R-09 | **No change.** AGENTS.md rule; a process control, not constitution text |
-
-## The amendment: why it is earned now
-
-**Recurring failure the principles did not prevent (replan.md rule a).**
-
-| Feature | Instance | What the replanning did |
-|---|---|---|
-| F-050 | Lessons F-1, F-2: typed-in expected values | Proposal: lint or review rule |
-| F-051 | Convergence T044: typed-in values in Home and header tests | Proposal repeated; "more wording would not prevent it" |
-| F-023 | Convergence T093, T094: only part of the answer key compared | Proposal stronger; "if a person prefers a principle, the earned place is a P10 sentence" |
-| F-041 | PR review R-04: one test of about 30 key entries read the key | **This amendment** |
-
-Three replannings in a row chose a control over wording. No control was put in place, and the gap
-came back a fourth time. The rule lives in the baseline (SYN-KEY-06) and in each feature's own
-requirements, but no principle names it, so no G3 Constitution Check or E06 review asks for it.
-Putting it in P10 makes it a named check at G4 (tasks name the answer-key cases) and G5 (E06
-evidence). The sentence is the one F-023's notes proposed, with the "count what ran, fail on 0"
-pattern that F-023 T093 and T094 used.
-
-**Text added to P10** (after the served-when-started sentences):
-
-> A test that checks seeded records takes its expected results from the answer key, not from
-> values typed into the test, a made-up record or the generator's own rules. It counts the
-> answer-key cases it ran and fails when that count is zero.
-
-Sources added to P10: SYN-KEY-06, and the four instances above. Version 1.6.0 (MINOR: a
-materially new rule, Part C rule 2). Nothing is removed or loosened.
+| Secondary lines left at 12 px, not the owner's 11 px meta role; pictures recorded as "met" | pr-review blocking 1; pr-feedback-1 item 1 | P21 (1.5.0) caught it: the reviewer compared pictures with `design/target.html` and found the gap after tests passed, which is the case P21 names. Fixed test first. **The rule worked** |
+| Phone text area 12 px (`font: inherit` beat the 16 px rule) | pr-review blocking 2 | Feature correctness against FR-026. One instance; read from the CSS cascade, now checked |
+| F-023 screens that reached the base after the spec were not all on the screen list; pictures predated the merge | pr-review blocking 3; pr-feedback-1 item 3 | FR-013 and the spec's edge case already required it, and P21 requires pictures of the started system for every changed screen. Second instance of out-of-date pictures (F-023 T096, T098 was the first); both times P21 was applied at the code gate and the pictures were retaken before merge. Not a failure the principles **did not prevent**. **PROPOSAL** (for a person, not constitution text): a cross-cutting feature's tasks include "retake all pictures after the last base merge" |
+| A check's viewport changed from 1280 × 800 to 1440 × 900 and 390 × 844 | notes, "Changed look assertions" (T019) | Not a move to make a check pass: the sizes are the ones `contracts/theme-v3-ui.md` §6 names, recorded under FR-017. P21's last sentence holds |
+| 230 layout differences accepted against SC-002's 0 px | `evidence/layout/coordinator-decision.md` | A recorded decision with reasons, which P21 allows ("fixed or recorded as a decision"). Feature scope, decided under DLG-001 |
+| One commit per task not kept (`git commit` refused in a round; snapshot job commits) | notes "Not done, and why"; pr-review "Worth fixing" | AGENTS.md process rule and the run harness, as in F-041 (R-09). Not constitution text |
+| Commits after the last secret scan not scanned | pr-review "Worth fixing" | Process at the code gate; Article 8.2 already ties approval to exact versions. Same as F-023 B2 |
+| Whole browser run: 94 failures under load, passed alone | notes T031 | Covered by WVR-E2E-01 and DEC-TEST-LOAD-01. Environment, not a rule gap |
+| Test first | notes "Failing runs seen before the code" | P10 1.1.1 kept: each task's first failing run is recorded with command and failure. **The rule worked** |
 
 ## Decisions every later feature must follow
 
-F-041 adds the generic SaaS slice and connector (ADR-F041-01), the signed webhook entry point in
-the backend-for-frontend (ADR-F041-02), the SaaS domain ports on F-012's jobs (ADR-F041-03) and
-the `sys-017` seed (ADR-F041-04). P3's reuse rule (1.4.0) already makes later plans reuse these
-and name them in their Constitution Check. They are feature contracts, not constitution text.
+F-052 makes `design/design-system.md` version 3 the design reference (light slate theme, 12 px
+body, 11 px meta role, interface family for titles, navy button), removes the profile's body text
+size override, and extends the token-use check to font weights and families. P21 already names
+`design/design-system.md` as the reference without a version, so later screens follow version 3
+through P21 and P3 (reuse tokens and shared components). P16 already keeps client looks as
+profile settings. These are design-reference and contract facts (CR-F052-01, CR-F052-02), not
+constitution text.
 
 ## Outcome
 
-- Draft amended: sync report, version line, P10, one amendment-log row, two source rows.
-- `G1-pack.md` refreshed for this round.
-- Proposals for a person (none is in the draft):
-  - tasks template: an answer-key test task "counts what ran and fails on 0" (supports the new
-    rule);
-  - E06 test-first control (repeated);
-  - one shared retry-safe create module (repeated; F-041 R-01 is a further instance);
-  - a start-path test per new setting variable (T054).
+- No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
+  is left as it is, as in the earlier no-change replannings (F-007 to F-028, F-050).
+- Follow-ups for a person, not this file: the phone command palette off the right edge at 390 px
+  (older than F-052, an exception to FR-019); the six out-of-date `shell-not-ready-risks-*`
+  pictures, if any are still present; OI-F052-01 (baseline change note, G7).
 - Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
-  checkout" (a patch fix); the tasks template still says tests are "optional".
-- F-041 follow-ups R-01 to R-08 are for the feature owner. Merged features are not re-opened.
+  checkout", but it is there (a patch-level fix, for a person). The "Sources used" table of the
+  constitution cites `design/design-system.md` version 2 as the source of P21; that is provenance
+  of when P21 was written and stays correct.
 
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
-| `prompts/replan.md` | Unversioned | see G1 pack |
-| `.specify/memory/constitution.md` | 1.5.0 (current) | see G1 pack |
-| `specs/041-saas-product-connector/tasks.md` | As merged in `2cb7781` | see G1 pack |
-| `specs/041-saas-product-connector/review/convergence-feedback-1.md`, `-2.md` | As merged in `2cb7781` | not hashed |
-| `specs/041-saas-product-connector/reviews/pr-review.md` | As merged in `2cb7781` | not hashed |
-| `governance/baseline/synthetic-data-spec.md` (SYN-KEY-06) | v1.3 | `dcb73641ab2f` |
-| Earlier notes in this file | git `3b34a47`, `73f5d8a`, `69cd7d7` | see git |
+| `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
+| `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
+| `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
+| `specs/052-theme-version-3-light/spec.md` | As merged (`144e7658`) | `fef2170da7a6` |
+| `specs/052-theme-version-3-light/plan.md` | As merged | `da6822c0957f` |
+| `specs/052-theme-version-3-light/tasks.md` | As merged | `045842b83c73` |
+| `specs/052-theme-version-3-light/analysis.md` | As merged | `d7d79480f05a` |
+| `specs/052-theme-version-3-light/implementation-notes.md` | As merged | `e61513cadcfe` |
+| `specs/052-theme-version-3-light/review/convergence-feedback-1.md` | As merged | `cc05ea6ddd0b` |
+| `specs/052-theme-version-3-light/review/convergence-feedback-2.md` | As merged | `383c2bb1a4b5` |
+| `specs/052-theme-version-3-light/review/pr-feedback-1.md` | As merged | `85e281f8ddec` |
+| `specs/052-theme-version-3-light/reviews/pr-review.md` | Pass 1, as merged | `4c3395621e7f` |
+| `specs/052-theme-version-3-light/evidence/layout/coordinator-decision.md` | As merged | `0f64e58bb595` |
+| `governance/packs/constitution/amendment-notes.md` (F-023 `69cd7d77`, F-016 `bd5e26dc`, F-028 `c5b2c440`) | As committed | see git |
