@@ -2,8 +2,9 @@
 
 **Needs input.** Part A passed on the laptop's arm64 build, and part B, the screenshot comparison,
 ran on 8 Dec 2026 (owner: "run part B now"). The owner's cloud probe (part C) found two defects,
-now fixed, and is to be run again. Phase 1 stops after this file is complete: the owner reviews it
-and decides Q13 from the screenshot comparison before anything else is built.
+now fixed, and is to be run again. The owner decided Q13 from part B on 8 Dec 2026: cloud
+pictures are accepted, with a laptop check at each pr gate. Phase 1 stops after this file is
+complete: the owner reviews it before anything else is built.
 
 Labels: **Observed** (run and seen), **not run yet**.
 
@@ -59,7 +60,13 @@ Differences, by kind:
    load the laptop lost the race. These pairs are no evidence about the browser.
 
 No difference was found that only the browser version could explain: with the fonts and the
-timing set aside, the screens match. The owner decides Q13 from this.
+timing set aside, the screens match.
+
+**Owner decision, 8 Dec 2026 (spec Q13):** "can we accept cloud pictures and may be run an end test
+on laptop only to make sure all aligned?", then, asked when the laptop check runs, "At each pr gate
+(Recommended)". So `laptop_only` in `sdd-cloud.yaml` is now empty: cloud jobs may run the owner
+screenshot scripts. Before the pr gate of a feature that changes a screen, the same scripts run
+once on the laptop and the two sets are compared side by side (tasks T071 and T072, phase 2).
 
 ## C. Owner: the cloud round trip
 
@@ -170,7 +177,8 @@ execution metrics) and how long each step took.
 - Part B: ran (Observed, 8 Dec 2026). The laptop and image pictures differ in fonts everywhere
   (San Francisco and New York on macOS; Roboto and a substitute serif in the image), which changes
   line wrapping on 9 screens; at least 3 laptop pictures were taken before their data loaded. No difference
-  that only the browser could explain. For the owner's Q13 decision.
+  that only the browser could explain. The owner then accepted cloud pictures, with a laptop
+  check at each pr gate (Q13).
 - Part C, first probe (owner, 8 Dec 2026; reported by the coordinator, not seen by the builder):
   - Steps 1 to 6 passed. The residency check found every resource in Australia. `terraform init`
     succeeded against the state bucket; the first plan stopped only because the retention values
