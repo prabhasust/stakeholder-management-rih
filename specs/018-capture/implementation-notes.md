@@ -10,6 +10,9 @@
 
 - T007, 8 Dec 22:20: `npm test -- record-store records- canonical-model classification capture-schema capture-owner connector-spec` — 1 failed (CAP-C36, waits for T020), all others passed (**Observed**; count in "Test evidence"). Planted fault for the "no email body column" refusal: with a column `srih_emailbody` added to the contract the test failed (`expected false to be 'bad_data'`); plant removed.
 
+- T008, 8 Dec 22:30: `npm test -- access assistant capture-access capture-owner ring-fencing` — 2 failed (CAP-C30, CAP-C36, wait for T020), 1,616 passed, 17 skipped, 2 todo (**Observed**). Planted faults: the role-name scan failed with a role name written into `capture-access.ts`; with the mock's owner check switched off 17 tests of `capture-owner-only` failed. Both plants removed.
+- T009, 8 Dec 22:32: `npm test -- calendar-port-1-1 capture-parity outlook --maxWorkers=3` — 2 failed (CAP-C14, CAP-C16, wait for T020), 337 passed (**Observed**). Planted faults: with the privacy skip and opt-in check switched off and `readChosenEvent` listed, 4 tests of `calendar-port-1-1` failed; plants removed.
+
 ## Facts recorded by tasks
 
 - T001 (**Observed** 8 Dec): the base `data/synthetic/config/pack.json` is at `packVersion` **2.14.0**, not the 2.12.0 the plan recorded (other features merged since). By DEC-F018-09 (next minor) **F-018 takes pack 2.15.0**. Wherever the plan documents say "2.13.0" for this feature's pack, read 2.15.0.
@@ -20,6 +23,44 @@
 - `contracts/capture-bff.openapi.yaml` (T002: per-operation `security` only).
 - `test-strategy.md` (TS-49), `data-model.md` §9.2, `contracts/capture-screens-ui.md` §3, `plan.md` "Performance and reliability" (T003: the four points of plan review pass 3). G3 reports STALE for these; expected.
 
+## Assertions still failing until T020 (seeded cases; they are not skipped)
+
+Each fails with "`capture-answer-key.json` does not exist yet" (`tests/support/capture-answer-key.ts`).
+
+- `tests/security/capture-owner-only.test.ts` — "TS-25 CAP-C36 the planted item of another user". Needs capture-item rows in the records seed (`srih_captureitems`) and the case's `users[].userId` / `itemExpected`.
+- `tests/unit/capture-access.test.ts` — "story_3 CAP-C30 ...". Needs `users[].itemScope` / `itemSensitivity` where `itemExpected`.
+- `tests/contract/capture-parity.test.ts` — "TS-46 CAP-C14-..." and "TS-46 CAP-C16-...". Needs `iCalUId` in `sys-021.json` (one value for the copies of one meeting) and the case's `sourceRefs`.
+
 ## Decisions taken by default
+
+- **ASSUMPTION** (T006): a case's `sourceRefs` in the capture answer key are the Graph ids of its calendar copies. T019/T020 follow this or change the test's one line that reads them.
+- **ASSUMPTION** (T007): CR-F018-01 needs two contract files of other features, which the task's folder list did not name: F-005 `contracts/record-store-webapi.openapi.yaml` (columns, four tables, the relationship; `info.version` stays 1.4.0 because a test pins it and the change only adds) and F-017 `contracts/outlook-calendar-graph.openapi.yaml` (`iCalUId` in `$select` and `Event`; CR-F018-03 names it).
+- **ASSUMPTION** (T007): the four new tables are listed in a new `CAPTURE_TABLE_NAMES` (in `ALL_TABLE_NAMES`), not in `TABLE_NAMES`, which stays the 28 business tables.
+- **ASSUMPTION** (T007): the store column of a waiting attachment's interaction is `srih_interactionref`. `srih_interaction` would be a part of the existing relationship name `srih_interaction_topic`, which F-005's test of vendor names in the connector reads as a column name.
+- **ASSUMPTION** (T007): the records mock gives a capture row that names no user to its creator (as Dataverse makes the creator the owner), so F-005's data-class test passes unchanged.
+- **ASSUMPTION** (T007): no capture row is deleted or has its scope changed, even by its owner (data-model §8 gives no Delete privilege).
+- **ASSUMPTION** (T008): `captureAccessOf` throws for a user with no team scope (the contract gives it no "none" answer); callers ask `mayUseCapture` first. A scope the user holds with no clearance is not counted.
+- **ASSUMPTION** (T008): data-model §8 also asks the backend to put the user's scopes and levels into every capture query. CON-08 can express one `in` list only, so `capture-records.ts` asks `user eq me` and F-006's second check drops a row outside the user's scope or level before anything leaves the backend (it records `access.mismatch`). For the security lead with OI-10 / threat model R-07 at the code gate.
+
+## Edits to other features' files (what, why, tests)
+
+| File | What and why | Tests |
+|---|---|---|
+| `services/bff/src/access/record-facts.ts`, `access-reads.ts` (F-006) | Supply and apply the owner fact; without it every capture row counts as nobody's (CR-F018-02 A) | F-006 and assistant suites, under T008 |
+| `mocks/record-store/columns.ts` `canonicalFieldOf` | Writes the table in camel case as the setting does (`captureItem.noteText`), or the mock would not hide the note text | records mock suites, T007 |
+| `mocks/record-store/draft-rule.ts` | `hubUserOf` exported, reused by the owner rule | same |
+| `tests/unit/record-store-mapping.test.ts` (F-005) | Its list of contract tables now includes `CAPTURE_TABLE_NAMES` (as F-023 added to it) | itself |
+| `tests/support/access-settings-fixtures.ts` (F-006) | `captureItem.noteText` added to the opinion fields: settings that do not hide every opinion field are unusable | access unit suites, T008 |
+| `data/synthetic/` generated files and `seeds/sys-006.json` | Regenerated with `npm run generate`: the seeded `access.hiddenFields` now holds `captureItem.noteText` (without it no user has any access). Pack stays 2.14.0; T020 raises it to 2.15.0 | as above |
+
+| `tests/support/outlook-mock-client.ts`, `tests/unit/outlook-calendar-mapping.test.ts`, `tests/integration/outlook-calendar-read.test.ts` (F-017) | T009 expected F-017's suites to pass unchanged, which cannot be: they hold the `$select` text and the exact list of `CalendarEvent` fields, and CR-F018-03 adds one to each. Only `iCalUId` / `sharedIdentity` added; no assertion removed | Outlook suites, under T009 |
+
+## Follow-ups found (not changed)
+
+- `services/bff/src/api/access-settings-routes.ts` counts every business table for the impact preview as the service identity, capture tables included. The mock answers 0; in the real store that identity holds no privilege on them (data-model §8), so a person should check the preview in the sandbox, or a later change leaves the owner-only tables out.
+- The mock's rule id RS-21 is now used by F-023 (append-only) and F-018 (owner-only).
+
+## Test evidence
+
 
 ## How to read this change
