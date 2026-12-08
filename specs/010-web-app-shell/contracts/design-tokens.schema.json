@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-tokens.schema.json",
-  "title": "SRIH design tokens 2.2.0(FS §9.2), held in packages/design-tokens/ - F-050 (ADR-F050-01), theme added by F-051 (CR-F051-01), theme version 3 by F-052 (2.2.0, CR-F052-01)",
+  "title": "SRIH design tokens (FS §9.2), held in packages/design-tokens/ - F-050 (ADR-F050-01), theme added by F-051 (CR-F051-01), theme version 3 by F-052 (2.2.0, CR-F052-01)",
   "description": "Replaces specs/010-web-app-shell/contracts/design-tokens.schema.json (1.x) when CR-F050-01 is accepted at G3. Three tiers (FR-002): base tokens hold raw values per set and are never CSS custom properties; semantic tokens say what a value is for and are what screens use (the 19 FS §9.2 names keep their names and constraints, so nothing merged breaks); component tokens belong to one primitive and are references to semantic tokens. Every semantic token has a value in light, dark and contrast (FR-004). Every value is a placeholder until the design lead records the client's values as settings (FS §9.1 caution 1, FR-005). Major version: catalogue, base and components are new required properties.",
   "type": "object",
   "additionalProperties": false,

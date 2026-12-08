@@ -28,4 +28,6 @@
 
 .sign-in-purpose {
   color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-body);
 }

@@ -36,6 +36,8 @@
 
 .form-hint {
   color: var(--component-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
 }
 
 .form-section {

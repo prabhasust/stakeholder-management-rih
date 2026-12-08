@@ -411,6 +411,8 @@ aside.detail-panel .detail-panel-close-words {
   color: var(--color-text-muted);
   border: 1px dashed var(--component-card-border);
   border-radius: var(--component-tile-radius);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-body);
 }
 
 .empty-note p {
@@ -421,6 +423,11 @@ aside.detail-panel .detail-panel-close-words {
 .count-total {
   color: var(--color-text-muted);
   font-weight: var(--font-weight-regular);
+}
+
+.count-total {
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-body);
 }
 
 .status-row .status-detail {

@@ -19,6 +19,7 @@ import {
   type DialogCase,
 } from "./design-screen-states";
 import { moveTo, signInAsSeeded } from "./framework-support";
+import { RISK_DIALOGS } from "./risk-screen-list";
 import { packRisk, riskPack } from "./risk-support";
 import { acceptPrivacyNoticeIfShown, signInButtonName } from "./support";
 
@@ -305,7 +306,23 @@ const RISK_ENTRIES: readonly DesignScreen[] = [
   riskScreen("risk-page", "risk page", () => `/risks/${packRisk("RSK-READY").id}`, "risk-page"),
   riskScreen("risk-new-form", "new risk form", () => "/risks/new", "risk-form"),
   riskScreen("home-risk-matrix", "Home risk matrix", () => "/", "home-open-risks", { thenScroll: scrollToRiskMatrix }),
+  riskScreen("risk-register-matrix", "risk matrix view", () => "/risks?view=matrix", "risk-matrix-view"),
+  riskScreen("risk-escalated-list", "escalated risks", () => "/risks?escalated=true&status=all", "escalated-risks"),
+  riskScreen("risk-edit-form", "edit risk form", () => `/risks/${packRisk("RSK-READY").id}/edit`, "risk-form"),
 ];
+
+/** Every risk dialog of F-023's own list, so one added there is themed, scanned and pictured here too. */
+const RISK_DIALOG_ENTRIES: readonly DesignScreen[] = RISK_DIALOGS.map((entry): DesignScreen => ({
+  id: `risk-${entry.id}`, row: 27, states: [entry.id], feature: "F-023", user: riskPack().userIds.lead, userMenuCovered: true,
+  open: async (page) => {
+    await moveTo(page, `/risks/${packRisk(entry.caseId).id}`);
+    await expect(page.getByTestId("risk-page")).toBeVisible();
+    await entry.open(page);
+    await expect(page.getByTestId(entry.testId)).toBeVisible();
+    // Pressing a button low on the page scrolls to it: back to the top, where the SIMULATED DATA tag is.
+    await page.evaluate(() => window.scrollTo(0, 0));
+  },
+}));
 
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [];
@@ -313,6 +330,7 @@ export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceF
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
   ...INTERACTION_ENTRIES, ...REGISTER_STATE_ENTRIES, ...INTERACTION_STATE_ENTRIES, ...RISK_ENTRIES,
+  ...RISK_DIALOG_ENTRIES,
 ];
 
 /**

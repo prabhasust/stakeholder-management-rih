@@ -49,7 +49,7 @@
 .register-toolbar .list-filter { order: 1; flex: 1 1 100%; }
 .register-toolbar .list-filter-row > div { max-width: none; }
 .register-toolbar .register-list-controls { margin-left: auto; min-height: var(--density-control); }
-.register-count { margin: 0 0 var(--space-1); color: var(--component-text-muted); }
+.register-count { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 /* "No stakeholders yet" and "No stakeholders match" sit in the middle of a card, like the error message. */
 [data-testid="stakeholder-list"] .empty-state { padding: var(--space-4) var(--space-2); text-align: center; background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
 [data-testid="stakeholder-list"] .empty-state p { margin: 0 0 var(--space-sm); font-size: var(--component-type-heading-size); line-height: var(--line-box-section-heading); }
@@ -142,7 +142,7 @@
   color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--component-type-page-title-size);
   font-weight: var(--component-type-page-title-weight); line-height: var(--line-box-record-name); overflow-wrap: anywhere;
 }
-.record-page-line, .record-page-owner { margin: 0; color: var(--component-text-muted); }
+.record-page-line, .record-page-owner { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 /* The dot between two facts, drawn only between facts on the same line (as the cards do, defect 4):
    - every fact starts with a dot one step wide, and is pulled left by that step, so on a line the dot fills the gap
      after the fact before it;
@@ -174,7 +174,7 @@
 .register-roles-line { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-sm); align-items: center; }
 .register-roles-line p { margin: 0; }
 /* The explanation takes its own line under the roles. */
-.register-roles-line .register-roles-about { order: 1; flex-basis: 100%; color: var(--color-text-muted); }
+.register-roles-line .register-roles-about { order: 1; flex-basis: 100%; color: var(--color-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 
 .register-columns { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; margin-top: var(--space-2); }
 .register-column-main, .register-column-side { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }

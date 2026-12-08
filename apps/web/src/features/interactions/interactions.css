@@ -11,7 +11,7 @@
 
 /* While the confirm step of a removal is open, its row keeps the width it had with the larger text, and never passes
    the card's edge (F-052 FR-011). */
-.interaction-row:has([role="group"][aria-label^="Confirm:"]) {
+.interaction-row:has(.interaction-remove-confirm) {
   width: var(--size-remove-confirm);
   max-width: 100%;
 }

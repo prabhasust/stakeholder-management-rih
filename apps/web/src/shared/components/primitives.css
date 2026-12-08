@@ -113,7 +113,7 @@
   border-radius: var(--component-card-radius);
   box-shadow: var(--component-card-elevation);
 }
-.card-metadata { color: var(--component-text-muted); }
+.card-metadata { color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 
 .tile {
   display: block;
@@ -158,7 +158,7 @@
 /* ----- profile card, assistant panel, conversation list (F-050 FR-056, FR-060, FR-061) ----- */
 .profile-card { padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .profile-card-name { margin: var(--space-1) 0 0; }
-.profile-card-line { margin: 0; color: var(--component-text-muted); }
+.profile-card-line { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 .profile-card-actions { display: flex; gap: var(--space-1); margin: var(--space-2) 0; }
 .round-action {
   display: inline-flex; align-items: center; justify-content: center;
@@ -179,8 +179,8 @@
 .conversation-row { position: relative; display: flex; gap: var(--space-2); align-items: center; padding: var(--space-1) var(--space-2); min-height: var(--density-row); border-bottom: 1px solid var(--component-card-border); }
 .conversation-main { flex: 1; min-width: 0; }
 .conversation-name { margin: 0; color: var(--component-title-text); font-weight: var(--font-weight-medium); }
-.conversation-preview { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--component-text-muted); }
-.conversation-time { position: relative; color: var(--component-text-muted); white-space: nowrap; }
+.conversation-preview { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
+.conversation-time { position: relative; color: var(--component-text-muted); white-space: nowrap; font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 .conversation-time:hover::after, .conversation-time:focus::after {
   content: attr(data-exact);
   position: absolute; right: 0; top: 100%; z-index: 2;
@@ -201,6 +201,8 @@
   transform: translateX(var(--size-preview-shift, 0));
   padding: var(--space-2);
   color: var(--color-text);
+  /* The card can open from a table's name cell, which is medium weight: its lines are not. */
+  font-weight: var(--font-weight-regular);
   background: var(--component-card-background);
   border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
@@ -213,7 +215,7 @@
 .preview-card-still { position: static; display: inline-block; min-width: 0; max-width: 100%; }
 .preview-who { display: flex; gap: var(--space-2); align-items: center; }
 .preview-name { margin: 0; color: var(--component-title-text); font-weight: var(--font-weight-medium); }
-.preview-line { margin: 0; display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; color: var(--component-text-muted); }
+.preview-line { margin: 0; display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 .preview-hidden { display: inline-flex; gap: var(--space-1); align-items: center; }
 
 /* ----- people directory family (F-050 FR-025, FR-026; UI-40, UI-43) ----- */
@@ -229,10 +231,10 @@
 .people-grid-line, .people-grid-name { margin: 0; }
 /* A name too long for the card is shortened with an ellipsis and shown whole when the link has focus. */
 .people-grid-name .preview-anchor { display: block; }
-.people-grid-name a { display: block; line-height: var(--size-target-min);overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-grid-name a { display: block; line-height: var(--size-target-min); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .people-grid-name a:focus { overflow: visible; white-space: normal; }
-.people-grid-line { color: var(--component-text-muted); }
-.people-grid-facts { margin: 0; color: var(--component-text-muted); }
+.people-grid-line { color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
+.people-grid-facts { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 /* A selected card is tinted, so its secondary lines take the body colour (F-052 FR-008). */
 .people-grid-card[data-selected] :is(.people-grid-line, .people-grid-facts) { color: var(--color-text); }
 .people-grid-facts > div { display: flex; gap: var(--space-1); }
@@ -247,6 +249,6 @@
 .org-chart > .org-root { padding-left: 0; border-left: 0; }
 .org-node { display: inline-flex; gap: var(--space-1); align-items: center; padding: var(--space-1); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
 .org-node-select, .org-node-toggle { font: inherit; color: var(--component-link-text); background: none; border: 0; cursor: pointer; }
-.org-node-selected { font-weight: var(--font-weight-medium);outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--component-focus-offset); }
+.org-node-selected { font-weight: var(--font-weight-medium); outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--component-focus-offset); }
 .org-list-item { padding: var(--space-1); padding-left: calc(var(--size-depth, 0) * var(--space-3) + var(--space-1)); }
 .dashboard-look { display: flex; flex-direction: column; gap: var(--space-2); }

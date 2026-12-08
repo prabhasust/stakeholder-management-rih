@@ -4,7 +4,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readCapture } from "../../scripts/compare-layout";
 import { DESIGN_SCREENS, showInBrowser, waitUntilLoaded } from "./design-screens";
-import { openAs } from "./risk-support";
+import { openAs, packRisk } from "./risk-support";
 
 interface Role { size: string; weight: string; colour?: string }
 
@@ -60,7 +60,7 @@ const ROLES_BY_SCREEN: Record<string, ReadonlyArray<readonly [selector: string, 
     [".style-guide-note", META],
   ],
   "framework-list": [[".filter-select label", LABEL], ["[data-testid='list-showing']", META]],
-  "person-history": [[".timeline-filters label", LABEL], [".timeline-type", META]],
+  "person-history": [[".timeline-filters label", LABEL], [".timeline-entry:not([data-selected='true']) .timeline-type", META]],
 };
 
 /** The custom property's colour, read through an element that is given it. */
@@ -189,8 +189,13 @@ test.describe("at 1440", () => {
   });
 
   test("a pager's buttons keep the button label role", async ({ page }) => {
-    await show(page, "framework-list");
-    await expectRole(page, "framework-list", "[data-testid='list-pager'] button", LABEL);
+    await show(page, "register-stakeholder-list");
+    await expectRole(page, "register-stakeholder-list", "[data-testid='list-pager'] button", LABEL);
+  });
+
+  test("the label of an empty-state sample is metadata", async ({ page }) => {
+    await show(page, "style-guide");
+    await expectRole(page, "style-guide", ".style-guide-empty h4", META);
   });
 
   test("the labels of a risk page are metadata", async ({ page }) => {
@@ -221,6 +226,17 @@ for (const { width, height, size } of [{ width: 1440, height: 900, size: "12px" 
     }
   });
 }
+
+test.describe("a note box on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  // FR-026, SC-011: smaller than 16px and an iPhone zooms the page when the box takes focus.
+  test("the clear escalation note is 16px", async ({ page }) => {
+    await openAs(page, "lead", `/risks/${packRisk("RSK-ESC-ELT").id}`);
+    await page.getByRole("button", { name: "Clear escalation", exact: true }).first().click();
+    await expect(page.getByTestId("risk-clear-dialog").locator("textarea")).toHaveCSS("font-size", "16px");
+  });
+});
 
 test.describe("titles on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });

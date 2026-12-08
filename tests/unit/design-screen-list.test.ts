@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
 import { routesWithoutRow } from "../../scripts/list-routes";
 import { DESIGN_SCREENS, NOT_ON_THE_BASE, type DesignScreen } from "../e2e/design-screens";
+import { RISK_DIALOGS } from "../e2e/risk-screen-list";
 
 const PLAN = readFileSync("specs/051-design-system-families-for/plan.md", "utf8");
 
@@ -39,6 +40,11 @@ const NAMED_STATES: Record<number, readonly string[]> = {
     "engager view", "form error", "form refused", "form foot", "edit form", "edit form error", "remove confirmation",
     "removed empty", "source panel", "source panel error", "interaction not found", "person history",
     "person history empty", "person history error", "person history no match", "organisation history",
+  ],
+  // F-023's screens and the dialogs of its own list (tests/e2e/risk-screen-list.ts), so a new one fails here.
+  27: [
+    "risk register", "risk page", "new risk form", "Home risk matrix", "risk matrix view", "escalated risks", "edit risk form",
+    ...RISK_DIALOGS.map((entry) => entry.id),
   ],
 };
 
