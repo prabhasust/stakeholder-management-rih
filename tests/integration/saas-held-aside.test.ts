@@ -37,6 +37,7 @@ beforeEach(() => {
   location = "Australia";
   changedSources.clear();
   system.saas.setFault("none");
+  system.records.setFault("none");
 });
 
 async function askToSend(itemRef: string): Promise<{ sendRequestId: string; itemRef: string }> {
@@ -110,6 +111,8 @@ describe("T-HLD-02 something changed between asking and delivering", () => {
     }],
     ["a field's class was raised", "COM-009", (ref) => { changedSources.set(ref, { ...original(ref), fieldClasses: { title: "restricted" } }); }],
     ["a held value changed", "COM-010", (ref) => { changedSources.set(ref, { ...original(ref), title: "A different title" }); }],
+    // The product owner's decision of 8 December 2026: without the ring-fenced scopes the send ends, it does not wait.
+    ["the record store is down, so the ring-fenced scopes cannot be read", "COM-011", () => { system.records.setFault("down"); }],
   ])("sends nothing and tells support once when %s", async (_case, source, change) => {
     const send = await askToSend(source);
     const offers = offersAtMock(system).length;
@@ -125,7 +128,8 @@ describe("T-HLD-02 something changed between asking and delivering", () => {
     expect(Object.keys(alerts[0]!).sort()).toEqual(["alertId", "failureCategory", "itemRef", "jobId", "occurredAt", "runId"]);
     expect(alerts[0]).toMatchObject({ jobId: "saas-send", failureCategory: "forbidden" });
     expect(JSON.stringify(alerts[0])).not.toContain(original(source).title);
-    // It is final: there is nothing held aside to send back.
+    // It is final, even once the record store is back: there is nothing held aside to send back.
+    system.records.setFault("none");
     expect(await heldAsideAction(send.itemRef, "send-back")).toBe(409);
   }, 60_000);
 });
