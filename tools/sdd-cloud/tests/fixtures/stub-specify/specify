@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Stand-in for the Spec Kit CLI in sdd-cloud tests (tasks T009, T017). No agent runs.
+
+`specify workflow run <file> -i ...`  writes the spec and stops at the spec gate.
+`specify workflow resume <run-id>`     writes the next artifact and stops at the next gate.
+
+Like the real workflow, it writes the review pack through the driver's `gate` command when
+SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
+stage give the same tree.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+RUN_ID = "stub-run"
+FEATURE_DIR = "specs/001-probe-feature"
+NEXT = {"gate-spec": ("plan.md", "gate-plan"), "gate-plan": ("tasks.md", "gate-tasks"),
+        "gate-tasks": ("notes.md", "gate-convergence")}
+
+
+def write_run_state(step):
+    run = Path(".specify/workflows/runs") / RUN_ID
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "state.json").write_text(json.dumps({"status": "failed", "current_step_id": step}) + "\n")
+
+
+def write_gate_pack(step):
+    driver = os.environ.get("SDD_STUB_DRIVER")
+    if driver:
+        subprocess.run([sys.executable, driver, "gate", os.environ["SDD_FEATURE_ID"], step[len("gate-"):]],
+                       check=False)
+
+
+def start():
+    Path(FEATURE_DIR).mkdir(parents=True, exist_ok=True)
+    Path(FEATURE_DIR, "spec.md").write_text("# Probe feature spec\n\nSynthetic content.\n")
+    Path(".specify/feature.json").write_text(json.dumps({"feature_directory": FEATURE_DIR}) + "\n")
+    write_run_state("gate-spec")
+    write_gate_pack("gate-spec")
+
+
+def resume():
+    state = json.loads((Path(".specify/workflows/runs") / RUN_ID / "state.json").read_text())
+    artifact, next_step = NEXT[state["current_step_id"]]
+    Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
+    write_run_state(next_step)
+    write_gate_pack(next_step)
+
+
+if __name__ == "__main__":
+    command = sys.argv[1:3]
+    if command == ["workflow", "run"]:
+        start()
+    elif command == ["workflow", "resume"]:
+        resume()
+    else:
+        sys.exit(f"stub specify: unsupported command {sys.argv[1:]}")
