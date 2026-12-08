@@ -2,7 +2,8 @@
 
 What travels, by folder inside the archive:
   state/<id>.json        the feature's driver state, both ways
-  context/<id>.json      other features' state that `sdd start` checks, laptop to job only
+  context/<id>.json      other features' state that `sdd start` checks, laptop to job only;
+                         in the job each names a worktree folder that is not there
   approvals/<id>/...     gate decisions and the approved copies used for stale checks, both ways
   review/<id>/...        review packs and their .pending-* markers, both ways
   worktree/<path>        git-ignored worktree files the driver needs, both ways
@@ -76,7 +77,10 @@ def unpack_state(archive: Path, feature: FeatureState, direction: str) -> None:
                 continue
             target = destination(member.name, feature)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(tar.extractfile(member).read())
+            payload = tar.extractfile(member).read()
+            if member.name.startswith("context/"):
+                payload = context_state_for_job(payload, feature, target.stem)
+            target.write_bytes(payload)
     rewrite_worktree_path(feature)
 
 
@@ -97,6 +101,16 @@ def add_context_states(tar: tarfile.TarFile, feature: FeatureState) -> None:
         state = json.loads(state_file.read_text())
         state.pop("worktree", None)
         add_json(tar, f"context/{state_file.name}", state)
+
+
+def context_state_for_job(payload: bytes, feature: FeatureState, state_id: str) -> bytes:
+    """Another feature's state as the job's driver reads it. `sdd status` reads the worktree of
+    every started feature, so a state without one stops it (T036 finding, 9 Dec 2026: KeyError
+    'worktree'). The job has no worktree for another feature, so the state names the folder that
+    feature would have here, which does not exist: the driver then reads it as having no run state."""
+    state = json.loads(payload)
+    state["worktree"] = str(feature.sdd / "worktrees" / state_id)
+    return json.dumps(state, indent=2).encode()
 
 
 def add_json(tar: tarfile.TarFile, name: str, data: dict) -> None:
