@@ -15,6 +15,10 @@
 /* Long text keeps the line breaks it was written with. */
 .risk-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* A risk dialog's title and its field labels take the same roles as titles and labels elsewhere (F-052 FR-003). */
+.risk-dialog-title { color: var(--component-title-text); font-size: var(--component-type-heading-size); font-weight: var(--component-type-heading-weight); }
+.risk-field > label, .risk-choices > legend { color: var(--component-title-text); font-weight: var(--component-type-label-weight); }
+
 /* The fields of a risk dialog. */
 .risk-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; border: 0; }
 .risk-field { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-2); }

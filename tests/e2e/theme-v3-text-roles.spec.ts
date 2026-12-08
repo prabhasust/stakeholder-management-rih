@@ -60,7 +60,13 @@ const ROLES_BY_SCREEN: Record<string, ReadonlyArray<readonly [selector: string, 
     [".style-guide-note", META],
   ],
   "framework-list": [[".filter-select label", LABEL], ["[data-testid='list-showing']", META]],
-  "person-history": [[".timeline-filters label", LABEL], [".timeline-entry:not([data-selected='true']) .timeline-type", META]],
+  // A dialog's title and its field labels (FR-003).
+  "register-owner-picker": [["[role='dialog'] .register-panel-title", HEADING]],
+  "register-move-dialog": [["[role='dialog'] .register-panel-title", HEADING]],
+  "risk-escalate-dialog": [["[role='dialog'] .register-panel-title", HEADING], [".risk-choices > legend", LABEL]],
+  "risk-clear-escalation-dialog": [["[role='dialog'] .register-panel-title", HEADING], [".risk-field > label", LABEL]],
+  "risk-add-person-dialog": [["[role='dialog'] .register-panel-title", HEADING], [".risk-field > label", LABEL]],
+  "person-history": [[".timeline-filters label", LABEL],[".timeline-entry:not([data-selected='true']) .timeline-type", META]],
 };
 
 /** The custom property's colour, read through an element that is given it. */

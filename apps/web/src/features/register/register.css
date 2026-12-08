@@ -4,6 +4,8 @@
    register draws itself. */
 
 .register-panel-title, .register-line { margin: 0; }
+/* A dialog's title takes the heading size (F-052 FR-003). A confirm question written as a paragraph is body text. */
+h4.register-panel-title { font-size: var(--component-type-heading-size); }
 .register-buttons { display: flex; gap: var(--space-1); flex-wrap: wrap; }
 
 /* A list of choices inside a panel. The selected choice is heavier as well as marked, so it is not shown by colour alone. */
