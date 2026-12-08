@@ -1,0 +1,266 @@
+openapi: 3.1.0
+info:
+  title: SRIH role lens doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-015 FR-001 to FR-015 and FR-022. Three new read doors: the roles the lens may offer (getRoleLensChoices), a person's
+    or organisation's linked lists filtered by the lens (listLinkedRecords), and the role suggestions shown to a draft's
+    owner in F-016's form (listRoleSuggestions). The lens parameters and RoleLensChoice defined here are reused, not
+    copied, by the doors F-015 changes in other contracts (CR-F015-01, CR-F015-02). Served by services/bff. Every door
+    follows F-013's record-door conventions RDC-01 to RDC-13 and F-006's read sequence: the signed-in user's token is
+    checked (F-004), F-006 decides, every store read runs as the signed-in user through CON-08, and a record the user
+    may not open is 404, the same as a missing one (FS-ACC-04). Results, totals and roles offered are worked out only
+    over records and links the user may open; nothing names, counts or hints at one the user may not open (FR-010).
+    Scope is never returned (FS 9.6). Problem replies, the request identifier and the security scheme are F-006's;
+    LinkedLists is F-014's; ReferenceValueRef is F-014's; PersonType is F-016's (constitution P3). F-015 adds no problem
+    type. Changes nothing; no Idempotency-Key.
+  x-srih-feature: F-015
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data.
+paths:
+  /api/v1/role-lens/choices:
+    get:
+      operationId: getRoleLensChoices
+      summary: The roles the role lens offers, per side (FR-002, FR-003)
+      description: >
+        externalRoles holds the stakeholder-side roles and internalRoles the client-side roles. Each list holds the
+        active roles of that side in their configured order, then each retired role of that side that at least one link
+        the user may open still holds, with retired true (P-01). A role the hub administrator adds is offered on the next
+        call with no release (FS-REG-08). Never says how many links hold a role. F-006 view on class reference is needed
+        (every business hub role has it; else 403, logged).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: Lists roles, not records of the six types.
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The roles to offer.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoleLensChoices'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/register/{kind}/{id}/linked-records:
+    get:
+      operationId: listLinkedRecords
+      summary: A person's or organisation's linked commitments, issues, risks and documents, filtered by the role lens (FR-004 a, b)
+      description: >
+        The same lists as the linked part of F-014's getPersonRecord and getOrganisationRecord, filtered by the lens
+        before the cut: a record is kept when it matches the chosen roles over links the user may open (data-model §4
+        I-LENS-1), then each list is cut at 100 records and more is true when one was cut (I-LENS-3). An organisation's
+        lists are worked out over its people and its units' people that the user may open, the first 300 by record id
+        (F-014 roll-up, unchanged); rollUpComplete is false when there were more. At least one of internalRole and
+        externalRole is required: with neither, the page uses the record read (All contexts) and this door answers 400
+        naming internalRole. The record itself must be one the user may open (else 404). Outside simulated mode, until
+        OI-F014-01 is confirmed, an organisation answers 503 with the standard body (F-014's one hierarchy fallback).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      x-srih-role-lens: required
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - name: kind
+          in: path
+          required: true
+          schema: {type: string, enum: [people, organisations], x-data-class: general}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid, x-data-class: general}
+        - $ref: '#/components/parameters/InternalRole'
+        - $ref: '#/components/parameters/ExternalRole'
+      responses:
+        '200':
+          description: The filtered lists.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkedRecordsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/interactions/{id}/role-suggestions:
+    get:
+      operationId: listRoleSuggestions
+      summary: The role suggestions shown to a draft's owner in the interaction form (FR-014, FR-015)
+      description: >
+        Only the shown pending role suggestions of this interaction (data-model §2, conditions S1 to S4): the target is a
+        Draft owned by the signed-in user; the user may open the suggested person; the draft holds no active link for that
+        person; the field modes capture-item.people and capture-item.roles are not off and the AI switch is on. Any other
+        suggestion is left out and nothing says it exists. A confirmed interaction, or a draft with no shown suggestion,
+        gives an empty list. Another user's draft, a hidden, removed or missing interaction is 404 (one body). role is
+        null when the suggested role is one F-016 FR-015 would not allow for that person (wrong side, retired): the form
+        then shows the row with no role and no "AI suggested" mark. When the AI settings or the people cannot be read
+        the door answers 503 and the form shows no suggestion (fail closed). No AI runs here. Changes nothing.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: Rows of one form, not a list of records (P-07).
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid, x-data-class: general}
+      responses:
+        '200':
+          description: The shown suggestions.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoleSuggestionList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    InternalRole:
+      name: internalRole
+      in: query
+      required: false
+      description: >
+        The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side
+        is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any".
+      schema: {type: string, format: uuid, x-data-class: general}
+    ExternalRole:
+      name: externalRole
+      in: query
+      required: false
+      description: >
+        The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other
+        side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any".
+      schema: {type: string, format: uuid, x-data-class: general}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    RoleLensChoice:
+      description: >
+        The lens as a list read receives it (data-model §3, §4). Both absent is "All contexts". Used in a request body by
+        getTimeline (CR-F015-01 part A).
+      type: object
+      additionalProperties: false
+      properties:
+        internalRole: {type: string, format: uuid, x-data-class: general}
+        externalRole: {type: string, format: uuid, x-data-class: general}
+    RoleChoice:
+      type: object
+      additionalProperties: false
+      required: [id, name, retired]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, minLength: 1, maxLength: 100, x-data-class: general}
+        retired: {type: boolean, x-data-class: general}
+    RoleLensChoices:
+      type: object
+      additionalProperties: false
+      required: [internalRoles, externalRoles]
+      properties:
+        internalRoles: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/RoleChoice'}}
+        externalRoles: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/RoleChoice'}}
+    LinkedRecordsView:
+      type: object
+      additionalProperties: false
+      required: [linked, rollUpComplete]
+      properties:
+        linked: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/LinkedLists'}
+        rollUpComplete:
+          type: boolean
+          description: Always true for a person; false for an organisation with more than 300 people the user may open.
+          x-data-class: general
+    SuggestedPerson:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, organisationName, personType]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        displayName: {type: string, maxLength: 200, x-data-class: general-personal}
+        organisationName: {type: [string, 'null'], maxLength: 200, x-data-class: public}
+        personType: {$ref: '../../016-interaction-history/contracts/interaction-bff.openapi.yaml#/components/schemas/PersonType'}
+    RoleSuggestion:
+      type: object
+      additionalProperties: false
+      required: [suggestionId, person, role]
+      properties:
+        suggestionId: {type: string, format: uuid, x-data-class: general}
+        person: {$ref: '#/components/schemas/SuggestedPerson'}
+        role:
+          description: The suggested role, or null when F-016 FR-015 would not allow it for this person.
+          oneOf:
+            - {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/ReferenceValueRef'}
+            - {type: 'null'}
+    RoleSuggestionList:
+      type: object
+      additionalProperties: false
+      required: [suggestions]
+      properties:
+        suggestions: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/RoleSuggestion'}}
+  responses:
+    BadRequest:
+      description: >
+        An unknown query parameter, a parameter outside its format, neither lens parameter on listLinkedRecords (field
+        internalRole), a lens role on the wrong side (role_side_mismatch) or not a role (not_on_list). `field` names the
+        parameter, never its value. Type urn:srih:problem:bad_request.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No token, or one that fails F-004's checks. Type urn:srih:problem:not_signed_in. No hub data.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: F-006 refuses the role step (logged). Type urn:srih:problem:not_allowed. No hub data.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Missing, hidden, removed, or another user's draft: one body (FS-ACC-04). Type urn:srih:problem:not_found.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the backend's rate limit, or the store throttled after retries. Retry-After 1 to 60 seconds. Type urn:srih:problem:throttled.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {schema: {type: integer, minimum: 1, maximum: 60}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: >
+        The store is down, slow (past the connector's time limit), sent bad data, or the AI settings could not be read;
+        or an access-log entry that the read needs could not be written (log_unavailable). Nothing partial is returned.
+        Type urn:srih:problem:unavailable or urn:srih:problem:log_unavailable.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

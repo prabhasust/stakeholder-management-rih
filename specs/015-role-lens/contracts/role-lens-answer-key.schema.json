@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:answer-key/role-lens",
+  "title": "Role lens answer key (F-015 FR-019). Written by data/synthetic/role-lens-answer-key.ts before the items; never loaded into the hub or a mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "writtenBefore", "entries"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "writtenBefore": { "const": "role-lens-items", "description": "The generation step the key precedes (SYN-KEY-01)." },
+    "entries": { "type": "array", "minItems": 1, "maxItems": 2000, "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "itemKey": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9-]{1,79}$" },
+    "profile": {
+      "type": "string",
+      "enum": ["network-cleared", "network-cleared-2", "network-cleared-3", "network-limited", "network-general", "retail-cleared", "se-lead", "data-steward", "executive-cleared", "approver-cleared"],
+      "description": "A seeded user, by F-016's test-user profile (config/interaction-plan.json testUserProfiles)."
+    },
+    "surface": { "type": "string", "enum": ["LS-01", "LS-02", "LS-03", "LS-04", "LS-05", "LS-06", "LS-07", "LS-08"] },
+    "roleName": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Both absent is All contexts.",
+      "properties": { "internalRole": { "$ref": "#/$defs/roleName" }, "externalRole": { "$ref": "#/$defs/roleName" } }
+    },
+    "surfaceResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["surface", "subject", "choice", "listed", "mustNotAppear", "empty"],
+      "properties": {
+        "surface": { "$ref": "#/$defs/surface" },
+        "subject": { "anyOf": [{ "$ref": "#/$defs/itemKey" }, { "type": "null" }], "description": "The person or organisation item of LS-01 to LS-04; null for the lists." },
+        "choice": { "$ref": "#/$defs/choice" },
+        "listed": { "type": "array", "maxItems": 500, "uniqueItems": true, "items": { "$ref": "#/$defs/itemKey" } },
+        "mustNotAppear": { "type": "array", "maxItems": 500, "uniqueItems": true, "items": { "$ref": "#/$defs/itemKey" }, "description": "Items and canaries that must not be listed, named or counted." },
+        "empty": { "type": "boolean" },
+        "tileCounts": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "commitments": { "type": "integer", "minimum": 0 }, "issues": { "type": "integer", "minimum": 0 }, "risks": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    },
+    "linkAfter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["person", "role", "roleSource"],
+      "properties": {
+        "person": { "$ref": "#/$defs/itemKey" },
+        "role": { "$ref": "#/$defs/roleName" },
+        "roleSource": { "enum": ["user", "ai-confirmed"] }
+      }
+    },
+    "suggestionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["suggestion", "shown", "outcome"],
+      "properties": {
+        "suggestion": { "$ref": "#/$defs/itemKey" },
+        "shown": { "type": "boolean" },
+        "prefilledRole": { "anyOf": [{ "$ref": "#/$defs/roleName" }, { "type": "null" }] },
+        "outcome": { "enum": ["accepted", "edited", "rejected", null] }
+      }
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "result"],
+      "properties": {
+        "action": { "enum": ["save", "confirm"] },
+        "rows": {
+          "type": "array", "maxItems": 40,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["person", "act"],
+            "properties": {
+              "person": { "$ref": "#/$defs/itemKey" },
+              "act": { "enum": ["keep-suggested", "pick-role", "remove", "leave"] },
+              "role": { "$ref": "#/$defs/roleName" },
+              "suggestion": { "$ref": "#/$defs/itemKey" }
+            }
+          }
+        },
+        "aiSettings": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "peopleMode": { "enum": ["off", "suggest"] }, "rolesMode": { "enum": ["off", "suggest"] }, "aiSwitch": { "enum": ["on", "off"] } }
+        },
+        "result": { "enum": ["saved", "confirmed", "refused"] },
+        "message": { "type": ["string", "null"], "maxLength": 300 },
+        "statusAfter": { "enum": ["draft", "confirmed"] },
+        "linksAfter": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/linkAfter" } },
+        "suggestions": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/suggestionResult" } },
+        "mustNotAppear": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 200 }, "description": "Names and counts that must not appear in the reply or on the screen." }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseKey", "fr018Item", "user", "backends"],
+      "properties": {
+        "caseKey": { "$ref": "#/$defs/itemKey" },
+        "fr018Item": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "user": { "$ref": "#/$defs/profile" },
+        "rolesOffered": {
+          "type": "object", "additionalProperties": false, "required": ["internalRoles", "externalRoles"],
+          "properties": {
+            "internalRoles": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/roleName" } },
+            "externalRoles": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/roleName" } }
+          }
+        },
+        "surfaces": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/surfaceResult" } },
+        "attempts": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/attempt" } },
+        "rolesSeenVersusLens": {
+          "type": "object", "additionalProperties": false, "required": ["person", "role", "lensListed", "rolesSeenCount"],
+          "description": "FR-018 item 8: both numbers.",
+          "properties": {
+            "person": { "$ref": "#/$defs/itemKey" },
+            "role": { "$ref": "#/$defs/roleName" },
+            "lensListed": { "type": "integer", "minimum": 0 },
+            "rolesSeenCount": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "backends": {
+          "type": "array", "minItems": 1, "maxItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["system", "connectorTests"],
+            "properties": {
+              "system": { "const": "SYS-006" },
+              "connectorTests": {
+                "type": "array", "maxItems": 20,
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["test", "expected"],
+                  "properties": { "test": { "type": "string", "maxLength": 120 }, "expected": { "type": "string", "maxLength": 300 } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
