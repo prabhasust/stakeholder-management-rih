@@ -17,6 +17,8 @@
 
 **Factory** `createSaasProductConnector(settings, secrets, options?)` in `connectors/saas-product/index.ts` is the only place the mode is read. It returns a **disabled connector** (it does not throw) when the mode is `live` in a simulation environment, when the mode is `sandbox` or `live` and `CON23_PROCESSING_LOCATION` is not exactly `Australia`, or when a required setting is missing. A disabled connector makes no call: `sendRecord` and `readChangedRecords` return `not_allowed` / `connector_disabled`, its gate refuses `location_not_approved` or `no_class_approved`, `health` reports `mode: "disabled"`, `state: "unknown"`, and one payload-free diagnostic gives the reason. The factory **throws** only for the programming error of giving `options.testOnlyApprovedDataClasses` or `testOnlyProcessingLocation` outside `mode === "simulated"` with `NODE_ENV === "test"` (DEC-F041-03). Both options are functions read on every check.
 
+**One instance**: in the started system the backend-for-frontend and the background service use the same connector instance, so they see one circuit breaker and one rate limit.
+
 **Telemetry** (FR-017, CF-11): for each call the connector gives its `SaasTelemetry` sink one span `saas.call` and three metrics, `saas.calls` (count), `saas.call.duration` (ms) and `saas.call.retries` (count), each labelled with target, operation and outcome; the span also carries duration, retry count and request identifier. No payload, field value or credential. No telemetry package exists in the repository: the simulated sink writes payload-free JSON lines, as the record-store diagnostics do.
 
 ## `packages/saas-domain` ports (new shared module)
@@ -28,6 +30,7 @@
 | | `listUnprocessed()`, `count()` | `AcceptedDelivery[]` with no outcome, in `receivedAt` order; number ever stored |
 | `SaasWebhookOutcomeStore` | `record(outcome: WebhookOutcome)` | `"recorded"` \| `"already_recorded"` (keyed by `eventId`) |
 | | `latestFor(recordId)`, `count()` | the **`processed`** outcome with the latest `changedAt`, or `undefined`; number recorded |
+| | `has(eventId)` | whether that delivery has an outcome (added at implement, so `listUnprocessed` can ask) |
 | `SourceRecordReader` | `read(caller: { userId }, itemRef)` | `OutboundRecord` as that user may see it now, or `not_found` |
 | `OutboundGate` (implemented by CON-23) | `checkTarget()` | `ok`, or `location_not_approved` / `no_class_approved` (data-model §3 steps 1, 2) |
 | | `filter(record: OutboundRecord)` | `{ keptFields, effectiveClasses }`, or `no_field_passes` (steps 4 to 8) |

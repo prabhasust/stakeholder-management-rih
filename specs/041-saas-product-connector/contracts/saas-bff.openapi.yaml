@@ -87,7 +87,8 @@ paths:
           description: >-
             One page, ordered by changedAt then productId. Each request reads the product through all its pages and
             returns the entries after the cursor. More than 20 product pages (over 1,000 records) is 502 bad_data;
-            narrow changedSince. The product throttling is 429 with Retry-After; refusing the hub's key is 503.
+            narrow changedSince. The product throttling is 429 with Retry-After; refusing the hub's key is 503. A
+            disabled connector, or a product 404 or 409, is also 503 unavailable.
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }

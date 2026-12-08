@@ -5,6 +5,7 @@ import { DOCUMENTS_TARGET, deriveDocumentsSeedItems, type DocumentsSeedContext }
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type OutlookSeedContext } from "./mail-calendar-forms";
+import { SAAS_TARGET, saasSeedForms } from "./saas-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -95,6 +96,7 @@ export function deriveMockSeed(
     const planted = new Set(outlookRecords.filter((record) => record.plant !== undefined).map((record) => record.itemId));
     return { ...seed, records: [...outlookRecords, ...createFaultFixtures(targetSysId, outlookRecords, planted)] };
   }
+  if (targetSysId === SAAS_TARGET) return { ...seed, records: deriveSaasRecords(targetItems, items, itemsToKeepOutOfCopies) };
   const records = targetSysId === DOCUMENTS_TARGET && documentsContext
     ? deriveDocumentsSeedItems(targetItems, items, documentsContext)
     : targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));
@@ -105,6 +107,16 @@ export function deriveMockSeed(
   return targetSysId === FLOWS_TARGET
     ? { ...seed, flows: FLOW_DEFINITIONS.map((flow) => ({ ...flow })), records: withFixtures }
     : { ...seed, records: withFixtures };
+}
+
+// The SaaS product (SYS-017) holds records in its own field names and sends events about them (F-041, saas-items.ts).
+function deriveSaasRecords(targetItems: readonly PackItem[], items: readonly PackItem[], keepOut: ReadonlySet<string>): MockSeedItem[] {
+  const records = targetItems.map((item) => ({ ...deriveSeedItem(item), ...saasSeedForms(item, items) }));
+  const [duplicate, malformed] = createFaultFixtures(SAAS_TARGET, records, keepOut) as [MockSeedItem, MockSeedItem];
+  // The SaaS seed profile asks every item, fixtures included, for a data class and the marker.
+  return [...records, duplicate, {
+    ...malformed, dataClass: "general", mockSeedForm: { ...malformed.mockSeedForm, simulatedMarking: "SIMULATED DATA" },
+  }];
 }
 
 function deriveSeedItem(item: PackItem): MockSeedItem {
@@ -248,8 +260,9 @@ export function reconcileSeedWithPack(
   if (byId.size !== found.length) return false;
   return routed.every((item) => {
     const record = byId.get(item.itemId);
-    // The records seed holds the item as a table row, so it is compared with that row.
-    const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : item;
+    // The records seed holds the item as a table row and the SaaS seed in the product's terms, so each is compared with that.
+    const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext)
+      : seed.targetSysId === SAAS_TARGET ? saasSeedForms(item, pack.items) : item;
     return record !== undefined
       && record.scope === item.scope
       && record.sensitivity === item.sensitivity

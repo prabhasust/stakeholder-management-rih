@@ -42,7 +42,7 @@ Runs inside the connector on every send, and again at delivery (FR-010, FR-011, 
 1. **Location (FR-011)**: the recorded location for the current mode must be `Australia`; otherwise refused `bad_data` / `location_not_approved`. Nothing is read or sent.
 2. **Approved list (FR-010)**: the target's approved list is `SYS-017.data_classes` from the catalogue. Empty → refused `bad_data` / `no_class_approved`; no source record is read.
 3. **Source read** (send request and delivery only): through `SourceRecordReader` as the requesting user (§4.2).
-4. **Effective class per field**: the highest (§2 order) of (a) the contract class of the field, (b) its `fieldClasses` entry, if any (`prohibited` for a custom field with no entry), and (c) `restricted` if `source.scope` is in the access setting `access.ringFencedScopes` or `source.sensitivity` is `restricted` (DC handling table), else `source.dataClass` when that is above `general`. An entry lower than the contract class changes nothing.
+4. **Effective class per field**: the highest (§2 order) of (a) the contract class of the field, (b) its `fieldClasses` entry, if any (`prohibited` for a custom field with no entry), and (c) `restricted` if `source.scope` is in the access setting `access.ringFencedScopes` or `source.sensitivity` is `restricted` (DC handling table), else `source.dataClass` when that is above `general`. A `source.sensitivity` of `sensitive` raises every field to at least `sensitive`. When the ring-fenced scope setting cannot be read, or `source.sensitivity` is not a known value, every field is `restricted` (P7). An entry lower than the contract class changes nothing.
 5. **Hard deny**: `prohibited`, `restricted`, `opinion` (FR-010) and `security` (DC handling table: "security monitoring tool only") are removed from the approved list even when it names them.
 6. **Never-sent fields**: `linkedStakeholderRef` is dropped whatever its class (OI-01). The set is a constant in code, not a setting, so it cannot be loosened without a code change and review.
 7. **Per field**: F-002 `filterDataClasses` keeps a field only if its effective class is on the approved list. Each dropped field writes one diagnostic `saas.field.dropped` with `fieldName` and `dataClass`, never the value (CF-09).
@@ -228,6 +228,8 @@ Client-neutral; no value in code (P16). Simulated defaults are **Proposal** (Q7:
 ### 7.2 How the probe observes "nothing changed"
 
 A test-only route `GET /api/test/saas/webhook-state` (`tests/stand-ins/saas-webhook-state-door.ts`, mounted through the backend's `testRoutes`) returns `{ accepted, outcomes }`: the `count()` of the inbox and of the outcome store. The probe reads it before and after each unsigned delivery; `changedState` is true when either number differs. It does not come from the delivery's reply or from anything the adapter sets about itself. If the state cannot be read, the attempt is not tested.
+
+The probe gets what it needs from a plan file written by the test harness: the backend address, the certificate path, the webhook address and a hub administrator's token (a test route runs only after the token check). A call that fails makes the adapter answer "not tested"; the run does not crash.
 
 ## 8. SaaS seed — `data/synthetic/seeds/sys-017.json` (CR-F041-01)
 

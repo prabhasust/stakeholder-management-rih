@@ -85,7 +85,11 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-017 appends its mail and calendar items after these, and F-019 one item after those, its `ai.enabled` setting
     // row (SYN-SEED-01: added last again); F-028 then adds a record with a trap in its summary and the
     // `assistant.suggestedQuestions` setting row, again last. The framework items come right before the Outlook block.
-    const allItems = builtLocalPack().pack.items;
+    // F-041 then appends its SaaS webhook events, last again.
+    const withEvents = builtLocalPack().pack.items;
+    const events = withEvents.filter((item) => item.itemId.startsWith("SAAS-EVT-"));
+    expect(withEvents.slice(-events.length)).toEqual(events);
+    const allItems = withEvents.slice(0, -events.length);
     const [aiSwitch, recordTrap, suggestedQuestions] = allItems.slice(-3);
     expect(aiSwitch.realInterfaceForm.srih_key).toBe(AI_ENABLED_SETTING.key);
     expect(recordTrap.hubRecord?.table).toBe("interaction");
