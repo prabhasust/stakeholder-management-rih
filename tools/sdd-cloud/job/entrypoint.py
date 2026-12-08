@@ -37,7 +37,8 @@ from sdd_cloud.lease import move_lease, read_lease                              
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
                                   merge_in_progress, merge_ref)
-from sdd_cloud.outcome import Outcome, classify, laptop_steps, run_environment, stop_notes  # noqa: E402
+from sdd_cloud.outcome import (STATUS_CHECK, Outcome, classify, laptop_steps, run_environment,  # noqa: E402
+                               stop_notes)
 from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
                               scan_archive, scan_commits, scan_config)
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
@@ -51,6 +52,10 @@ TIMEOUT_FORM = re.compile(r"^([0-9]+)s$")
 
 class InfrastructureError(Exception):
     """The job could not run the stage at all. Cloud Run may retry the task once."""
+
+
+class StatusUnreadable(Exception):
+    """`sdd status --json` failed, or did not list the feature, after the stage ran."""
 
 
 def main() -> int:
@@ -256,7 +261,13 @@ def run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, action: 
     seconds = time.monotonic() - began
     feature = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"])
     log = stage_log(repo, feature_id)
-    outcome = classify(stage_status(repo, env, driver, feature_id), log.read_text() if log.exists() else "",
+    try:
+        status_row = stage_status(repo, env, driver, feature_id)
+    except StatusUnreadable as error:
+        # The stage ran; only reading its status failed. Its work still goes back to the laptop,
+        # where `pull` reads the status again, and exit 0 keeps Cloud Run from running it twice.
+        return Outcome("failed", f"{STATUS_CHECK} ({error})"), seconds
+    outcome = classify(status_row, log.read_text() if log.exists() else "",
                        sorted(stop_notes(feature.worktree) - notes_before))
     return outcome, seconds
 
@@ -271,8 +282,10 @@ def seconds_left(started: float, environ: dict, now: float) -> float | None:
 def stage_retry_allowed(outcome: Outcome, stage_seconds: float, seconds_left: float | None) -> bool:
     """Spec FR-31: retry only a failed step (a stop waits for a person, a usage limit would hit the
     same limit), and only if the time left is at least what the first try took (PROPOSAL; the plan
-    names a minimum it never defines, implementation-notes.md T023)."""
-    return outcome.result == "failed" and seconds_left is not None and seconds_left >= stage_seconds
+    names a minimum it never defines, implementation-notes.md T023). Never when only the status
+    check after the stage failed: the stage may have finished (T036 finding)."""
+    step_failed = outcome.result == "failed" and not outcome.detail.startswith(STATUS_CHECK)
+    return step_failed and seconds_left is not None and seconds_left >= stage_seconds
 
 
 def stage_log(repo: Path, feature_id: str) -> Path:
@@ -355,10 +368,22 @@ def secret_scan(repo: Path, inputs: dict, files: dict, folder: Path, credentials
 
 
 def stage_status(repo: Path, env: dict, driver: Path, feature_id: str) -> dict:
-    """The feature's row of `sdd status --json` after the stage."""
+    """The feature's row of `sdd status --json` after the stage. If it cannot be read, the call's
+    own error output goes to the job's log first, then StatusUnreadable says why in one line."""
     done = subprocess.run([sys.executable, str(driver), "status", "--json"], cwd=repo, env=env,
-                          capture_output=True, text=True, check=True)
-    return next(row for row in json.loads(done.stdout) if row["id"] == feature_id)
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        print(done.stderr, end="", file=sys.stderr)
+        last_line = (done.stderr.strip().splitlines() or ["no error output"])[-1]
+        raise StatusUnreadable(f"sdd status --json exited {done.returncode}: {last_line[:200]}")
+    try:
+        rows = json.loads(done.stdout)
+    except ValueError:
+        raise StatusUnreadable("sdd status --json printed no JSON") from None
+    for row in rows:
+        if row["id"] == feature_id:
+            return row
+    raise StatusUnreadable(f"sdd status --json does not list {feature_id}")
 
 
 def copy_or_empty(source: Path, target: Path) -> None:

@@ -87,6 +87,26 @@ def test_fr17_rewrites_the_worktree_path_each_way_and_uploads_no_local_path(tmp_
     assert packed_state["worktree"] == ".sdd/worktrees/F-900"
 
 
+def test_fr16_another_started_feature_reads_as_having_no_run_state_in_the_job(tmp_path):
+    """T036 finding (9 Dec 2026): `sdd status` reads the worktree of every started feature, so in
+    the job another feature's state with no worktree stopped it (KeyError: 'worktree'). The job
+    has no worktree for another feature: its state names the folder it would have, which is absent."""
+    laptop = tmp_path / "laptop"
+    make_driver_folders(laptop)
+    (laptop / ".sdd" / "state" / "F-901.json").write_text(json.dumps(
+        {"id": "F-901", "worktree": str(laptop / ".sdd" / "worktrees" / "F-901"), "run_id": "run9"}))
+    job = tmp_path / "job"
+
+    pack_state(FeatureState(laptop, FEATURE_ID, KEEP), tmp_path / "in.tar.gz", "to_job")
+    unpack_state(tmp_path / "in.tar.gz", FeatureState(job, FEATURE_ID, KEEP), "to_job")
+
+    other = json.loads((job / ".sdd" / "state" / "F-901.json").read_text())
+    assert other["worktree"] == str(job / ".sdd" / "worktrees" / "F-901")
+    assert not (job / ".sdd" / "worktrees" / "F-901").exists()
+    assert other["run_id"] == "run9"
+    assert str(laptop).encode() not in (tmp_path / "in.tar.gz").read_bytes()   # still no laptop folder
+
+
 def test_fr16_git_ignored_worktree_files_come_back_byte_for_byte(tmp_path):
     job = tmp_path / "job"
     job_worktree = make_driver_folders(job)

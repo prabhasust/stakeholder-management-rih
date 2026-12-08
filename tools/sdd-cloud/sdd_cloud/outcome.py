@@ -29,6 +29,10 @@ USAGE_LIMIT = re.compile(
 
 STOPS_FOLDER = "governance/stops"
 
+# The step a `failed` outcome names when the stage ran but `sdd status --json` could not be read
+# after it (T036 finding). The stage may have finished, so it is never retried for this.
+STATUS_CHECK = "status check"
+
 
 @dataclass(frozen=True)
 class Outcome:

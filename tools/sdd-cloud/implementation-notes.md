@@ -5,6 +5,31 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 
 ## Phase 2
 
+### T036 finding: the job's status check after a stage (9 Dec 2026)
+
+- **What happened (Observed by the coordinator in the cloud logs):** F-021's spec stage reached its
+  gate, then `sdd status --json` exited 1 in the job. The job crashed before it wrote its outcome,
+  Cloud Run's one retry ran the whole stage again, which crashed the same way, and the lease stayed
+  `running` with nothing in the bucket to pull.
+- **Cause (Observed in a reproduction on the laptop; Inferred for F-021, whose error output was
+  not logged):** the job receives other features' state without their worktree (it names a laptop
+  folder), and the driver's `run_state` reads `s["worktree"]` for every started feature, so
+  `sdd status` stopped with `KeyError: 'worktree'`. F-018 was started on the laptop. The phase 1
+  probe and the tests had no other started feature.
+- **Fix, in the module only (the driver is human-owned):** on arrival in the job, each other
+  feature's state names the worktree folder that feature would have there, which does not exist,
+  so the driver reads it as having no run state (`state_archive.context_state_for_job`). The
+  archive itself still names no laptop folder.
+- **If the status still cannot be read**, the job prints the status call's own error output to
+  its log, and the outcome is `failed` at the step `status check (<the error's last line>)`. That
+  is a classified result: the work is committed and uploaded, the lease is left `held`, the job
+  exits 0, and the stage is not retried (FR-31's retry skips it), because the stage may have
+  finished. `pull` then reads the feature's status on the laptop. **ASSUMPTION:** a `failed`
+  result with this step is the right one of FR-29's kinds; FR-29 has no kind for "the stage ran
+  but its status is unknown".
+- **Still open:** any other fault after a stage has run (an upload or bundle failure, say) is an
+  infrastructure fault, so Cloud Run's retry still runs the whole stage again.
+
 ### T021, T022: how a result is classified
 
 - **Limit messages:** only the ones seen or found, never guessed. "Credit balance is too low" was
