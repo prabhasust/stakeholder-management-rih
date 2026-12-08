@@ -160,7 +160,7 @@ test.describe("at 1440", () => {
     }
     // Every seeded cell has a band, so one is turned into a cell without a tint: its count is a plain number.
     const plain = matrix.locator(".risk-cell").first();
-    await plain.evaluate((cell) => { cell.className = "risk-cell home-tone-card"; });
+    await plain.evaluate((cell) => cell.setAttribute("class", "risk-cell home-tone-card"));
     await expect(plain.locator(".risk-cell-count")).toHaveCSS("color", await colourOf(page, "--color-text-heading"));
   });
 

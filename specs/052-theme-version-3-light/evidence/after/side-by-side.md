@@ -1,11 +1,16 @@
 # Pictures beside the target (F-052 T030; FR-020, FR-025)
 
-**Needs input.** 8 December 2026. Every screen of this branch is pictured and looked at. Four visible matters stay open
-(below), and the F-023 and F-041 changes on the base branch are not pictured, because the base is not merged yet.
+**Ready for review.** 8 December 2026. Every screen of the list is pictured, the F-023 risk screens included (taken
+after the base merge `0c66553e`). Four visible matters stay for the owner to look at (below). F-041 changes no screen.
+
+**Taken before the merge:** the pictures of every other screen. The merge brought F-023's changes to Home and to some
+register screens; those screens were not pictured again, and the standing theme checks ran on them after the merge.
+The six `shell-not-ready-risks-*` pictures show a page the merge replaced with the risk register: they are out of date
+and are not in the screen list.
 
 **How to find a picture.** `<screen>-<set>-<width>.png` in this folder: set `light`, `dark` or `contrast`; width `1440`
 or `390`. The More panel has its three phone pictures only. Open `../../design/target.html` beside it. Each
-`*.names.json` lists who the picture shows; `npm run evidence:names` checks them (80 screens, 0 problems, observed).
+`*.names.json` lists who the picture shows; `npm run evidence:names` checks them (83 screens, 0 problems, observed).
 
 The light pictures are the ordinary browser frame. Dark and contrast are chosen through the Teams frame, as F-051 did,
 so they have no product name, search box or "Create".
@@ -20,7 +25,7 @@ measured, not seen: `../layout/compare.md` and `../layout/triage.md`.
 | 1 | `shell-sign-in`, `sign-in-*` | §0 values | Met: T1, T4, T5 | A |
 | 2 | `shell-home` | 1, 2 | Met: T1 to T5, T7 | B |
 | 3 | `shell-cannot-find`, `shell-cannot-open` | §0 values | Met: T1, T3, T5 | B |
-| 4 | `shell-not-ready-*` (11) | §0 values | Met: T1, T3, T5 | B |
+| 4 | `shell-not-ready-*` (10) | §0 values | Met: T1, T3, T5 | B |
 | 5 | `shell-hub-unavailable`, `shell-privacy-notice` | §0 values | Met: T4, T5 | — |
 | 6 | `shell-more-panel`, `shell-user-menu`, `shell-command-palette` | 2, 4 | Met: T3, T7 | B, C |
 | 7 | `register-stakeholder-*` | 3, 4, 4b | Met: T1 to T7 | B |
@@ -39,7 +44,10 @@ measured, not seen: `../layout/compare.md` and `../layout/triage.md`.
 | 19 | `person-history*`, `organisation-history` | 5 | Met: T1 to T7 | B |
 | 20 | `ask-pane`, `ask-pane-answer` | §0 values | Met: T4, T5, T7 | — |
 | 21 | `style-guide`, `framework-*` | 3, 5 | Met: T1, T4 to T6 | D |
-| 22 | Risk screens (F-023) and the screens F-041 changes | nearest | **Not pictured** | Base merge needed (OI-F052-03) |
+| 27 | `risk-register-table` (F-023) | 3, 4 | Met: T1 to T7 | B |
+| 27 | `risk-page` | 5, 6 | Met: T1 to T6 | A, B |
+| 27 | `risk-new-form` | 4 (inputs) | Met: T4, T5, T7 (16 px inputs at 390) | B |
+| 27 | `home-risk-matrix`: Home scrolled to the 5 x 5 matrix; 20 px counts, 11 px band words, in the tint inks | 1, §0 values | Met: T4, T5 | — |
 
 ## Open matters
 

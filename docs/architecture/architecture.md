@@ -4316,7 +4316,7 @@ Revert the F-041 merge; the generic `mock-SYS-017` part returns; the earlier pac
 **Source**: `specs/052-theme-version-3-light/plan.md`, ADR-F052-01, ADR-F052-02, CR-F052-01, CR-F052-02, `design/target.html`.
 **Status**: Built; awaiting G5. This section supersedes the **look** described in §13 and §14 (serif titles, deep green
 sidebar, amber primary button, mint selection, warm canvas). Their components, flows, doors and boundaries are unchanged.
-**Not yet covered**: the F-023 risk screens, which join the branch with the next base merge.
+It also covers the look of the F-023 risk screens and Home's risk matrix (§15); F-041 (§16) has no screen.
 
 ### 17.1 Context (delta)
 
@@ -4334,7 +4334,9 @@ No new external system, door, service identity, direct call or data flow.
 ```text
 packages/design-tokens: token contract 2.2.0 (CR-F052-01): version 3 values in light and dark; contrast-set colours unchanged;
                         new roles color.text.heading, color.sidebar.current.bar, color.progress.track, color.band.ink,
-                        color.band.ink.risk, font.size.input.touch; resolveColour (the bar takes a profile's accent by default);
+                        color.band.ink.risk (the two band inks are in the contract but no screen draws them: the risk
+                        matrix is tinted and uses the tint text colours), font.size.input.touch;
+                        resolveColour (the bar takes a profile's accent by default);
                         contrast report 1.2.0 (7:1 in the contrast set; notChecked list)
 Profile schema:         tokenOverrides without font.size.body (a profile cannot set text size, ADR-F052-02); five new colours
 Web app

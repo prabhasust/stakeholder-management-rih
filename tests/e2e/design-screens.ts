@@ -291,15 +291,20 @@ const INTERACTION_STATE_ENTRIES: readonly DesignScreen[] = [
 
 
 /** F-023's risk screens, in the table's "any other screen" row. */
-const riskScreen = (id: string, state: string, path: () => string, shown: string): DesignScreen => ({
+const riskScreen = (id: string, state: string, path: () => string, shown: string, extra: Partial<DesignScreen> = {}): DesignScreen => ({
   id, row: 27, states: [state], feature: "F-023", user: riskPack().userIds.lead,
   open: async (page) => { await moveTo(page, path()); await expect(page.getByTestId(shown)).toBeVisible(); },
+  ...extra,
 });
+
+/** On a phone the matrix is below the first screenful of Home. */
+const scrollToRiskMatrix = (page: Page) => page.getByTestId("home-open-risks").evaluate((card) => card.scrollIntoView({ block: "center" }));
 
 const RISK_ENTRIES: readonly DesignScreen[] = [
   riskScreen("risk-register-table", "risk register", () => "/risks", "risk-table"),
   riskScreen("risk-page", "risk page", () => `/risks/${packRisk("RSK-READY").id}`, "risk-page"),
   riskScreen("risk-new-form", "new risk form", () => "/risks/new", "risk-form"),
+  riskScreen("home-risk-matrix", "Home risk matrix", () => "/", "home-open-risks", { thenScroll: scrollToRiskMatrix }),
 ];
 
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */

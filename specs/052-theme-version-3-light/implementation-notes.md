@@ -18,7 +18,16 @@
   token-use check allows `--margin-*` only in the theme folder and the check was not changed.
 - ASSUMPTION: the current item's tint in the bottom bar and More panel is widened with a shadow, not padding, so no
   item changes size (FR-011).
-- Risk count line box (T016): 58.8px, the base reading with `--font-size-title-1: 40px` on a planted grid.
+- Risk count line box: 29.4px, F-023's 20 px count at 1.47 (calculated from the version 2 tokens, not measured). It
+  replaced the 58.8px of the three-band grid, which the base merge removed.
+- ASSUMPTION (convergence feedback 2): on Home's risk matrix the count takes the number role (20 px, 500) and the band
+  word keeps chip size in regular weight; both take the ink of the cell's tint, and a cell with no tint has its count
+  in the heading colour.
+- ASSUMPTION (convergence feedback 2): the two band **component** tokens and their three contrast pairs are removed.
+  The semantic roles `color.band.ink` and `color.band.ink.risk` stay, because they are in the token and profile
+  contracts approved at G3; the contrast report lists them as not drawn.
+- ASSUMPTION: the F-023 register matrix and risk page also take the roles (medium weight, 11 px labels and axis words),
+  as FR-013 asks of every screen merged before G5 (OI-F052-03, option (a)).
 
 ## Failing runs seen before the code (test first)
 
@@ -35,6 +44,8 @@
 | T025 | `npm run test:e2e -- design-accessibility` | forced colours: the selected row had no mark |
 | T028 | `npm test -- tests/unit/theme-v3-design-document.test.ts` | 6 failures: version 2 words and breakpoints in `design-system.md` |
 | T030 | `npm test -- tests/unit/check-evidence-names.test.ts` | the module `scripts/check-evidence-names.ts` did not exist |
+| Merge fallout (T017) | `npm run test:e2e -- theme-v3-text-roles` | 4 failures: Home had 27 elements heavier than medium and a 13 px count; the register matrix axis and the risk page labels were 12 px |
+| Merge fallout (T013) | `npm test -- packages/design-tokens/contrast.test.ts packages/design-tokens/theme-tokens.test.ts` | 3 failures: band pairs still reported, not listed as undrawn, band component tokens still there |
 
 ## Failures on the unchanged product (found by new screen entries)
 
@@ -50,7 +61,8 @@ whole run is made at T018. The other failures of that run were the sidebar focus
 
 ## Failures still open at the end of phase 1
 
-Phase 2 closed the first two (below). The third is open: `evidence/layout/triage.md`.
+All closed. Phase 2 fixed the first two. The coordinator accepted the layout differences
+(`evidence/layout/coordinator-decision.md`).
 
 | Failure | Closes in |
 |---|---|
@@ -58,7 +70,8 @@ Phase 2 closed the first two (below). The third is open: `evidence/layout/triage
 | `design-accessibility.spec.ts` focus ring on `person-history`, `person-history-empty`, `organisation-history`, three themes (9 tests) | T021 |
 | `npm run layout:compare`: 239 failing differences, summarised in `evidence/phase1/defects.md` | T029 |
 
-The first two were seen on the unchanged product (table above). The layout items have not been sorted one by one.
+The first two were seen on the unchanged product (table above). The layout items were sorted in
+`evidence/layout/triage.md`.
 
 ## Tests of this feature corrected after they were written
 
@@ -81,6 +94,8 @@ The first two were seen on the unchanged product (table above). The layout items
 | `packages/design-tokens/theme-tokens.test.ts` | version 2 values, serif display family | version 3 values in all three sets, interface stack for titles | T010 |
 | `tokens.test.ts` and the three contract tests | token document and schema 2.1.0, report 1.1.0 | 2.2.0 and 1.2.0 | T008, T010 |
 | `packages/design-tokens/theme-tokens.test.ts` | pairs for the amber button; white counts on bands at 3:1; `PAIRS_LEFT_OUT` | band ink pairs as text; the "not checked" list is asserted in `contrast.test.ts` | T012 |
+| `theme-tokens.test.ts`, `contrast.test.ts` | band component tokens and band ink pairs as text | no band component token; the pairs are gone and both inks are listed as not drawn | merge fallout |
+| `tests/e2e/theme-v3-text-roles.spec.ts` | a planted three-band risk grid: 20 px count in the band ink, 58.8px line box | F-023's real matrix: 20 px count and 11 px word in the tint ink, 29.4px and 19.11px line boxes | merge fallout |
 | `tests/unit/design-tokens/contrast.test.ts` | nine F-010 pairs first; text needs 4.5 in every set | eight (secondary text on `surface.alt` is no longer drawn); 7 in the contrast set | T012 |
 | `tests/e2e/design-shell-theme.spec.ts` | page title in a serif family | page title in the interface family | T014 |
 | `tests/e2e/shell-colour-signals.spec.ts` | current item weight 700 | weight 500, with `aria-current` and the bar still asserted | T014 |
@@ -117,14 +132,21 @@ T027 read the test diff against `0f299759`: no assertion about behaviour, data, 
 - Follow-up, as before this feature: the command palette runs off the right edge at 390 px
   (`evidence/after/side-by-side.md`, C).
 
+## Last build round (convergence feedback 2)
+
+- The coordinator merged the base (`0c66553e`: F-023, F-041) and decided the layout triage (`bd702918`).
+- T029 ticked on `evidence/layout/coordinator-decision.md`. The comparison script and `before.json` are unchanged, so
+  the F-023 screens are checked by pictures and the theme checks, not by the comparison.
+- T030: pictures of `risk-register-table`, `risk-page`, `risk-new-form` and the new entry `home-risk-matrix`. The cast
+  check now also reads the owner and the linked people of the risk screens.
+- Six `shell-not-ready-risks-*` pictures (with their name lists) are out of date: the page no longer exists. Deleting
+  them was not permitted in this run.
+
 ## Not done, and why
 
-- **The base is not merged.** `chore/sdd-factory-setup` now holds F-023 and F-041. The merge was refused (it needs a
-  person's approval). So the risk screens are not themed-checked, measured or pictured (OI-F052-03), and at the merge
-  `risks.css` must use `--font-weight-medium` where it has `--font-weight-strong`.
-- **T029** asks for 0 differences; 230 are left, sorted in `evidence/layout/triage.md`.
-- So T029, T030, T031 and T033 are not ticked.
-- **One commit per task** was not kept (see "Decisions taken by default"). Files by task:
+- **One commit per task** was not kept. The feedback asked for it, but `git commit` was refused in the last round, and
+  a snapshot job commits the working tree while the builder runs (for example `8febb431` holds the risk matrix fix).
+  Files by task:
 
 | Task | Files |
 |---|---|
@@ -137,6 +159,9 @@ T027 read the test diff against `0f299759`: no assertion about behaviour, data, 
 | T029 | `base.css`, `layout.css`, `interactions.css`, `evidence/layout/` |
 | T030 | `scripts/check-evidence-names.ts`, `tests/unit/check-evidence-names.test.ts`, `theme-v3-screenshots.spec.ts`, `package.json`, `evidence/after/` |
 | T032 | `docs/architecture/architecture.md`, `docs/runbook-f052.md`, `docs/release-notes/f052.md` |
+| Merge fallout | `home.css`, `risks.css`, `layout.css`, `component-tokens.css`, `component-tokens.ts`, `token-pairs.ts`, their two tests, `theme-v3-text-roles.spec.ts` |
+| T030, last round | `design-screens.ts`, `theme-v3-screenshots.spec.ts`, `evidence/after/` |
+| T033, last round | `docs/architecture/architecture.md`, these notes, `review/impact.md`, the G5 pack |
 
 ## Phase 2 results (8 Dec 2026, observed)
 
@@ -199,7 +224,10 @@ None of these covers the F-023 and F-041 changes on the base.
 - `evidence/after/side-by-side.md` and the pictures beside it.
 - No dedicated speed run or load test was made, and no existing test was skipped (WVR-PERF-01; owner's decision of
   8 Dec 2026).
-- Open: OI-F052-01 (baseline change note, G7); OI-F052-03 (screens added at the base).
+- `evidence/layout/coordinator-decision.md`.
+- Open: OI-F052-01 (baseline change note, G7). OI-F052-03 (screens added at the base): done by option (a), except the
+  layout measurement, which the coordinator's decision leaves out; it closes at G5.
+- Follow-up, not in this feature (coordinator): the command palette runs off the right edge at 390 px.
 - At G5 the product owner opens the working app (SC-005).
 
 ## How to read this change
@@ -213,6 +241,7 @@ Read in this order. Nothing here changes what a screen does or says; it changes 
 4. `apps/web/src/shared/theme/layout.css`: the line boxes and margins. Text got smaller, so each rule that sets a text
    size also sets its old line height from here. That is why so many CSS files have a one-line change.
 5. `base.css`, then `shell.css` (current item, bottom bar, More panel), then the other style files (text roles only).
+   `home.css` and `risks.css` give F-023's risk matrix and risk screens the same roles.
 6. The only changes outside styles and tokens: `BottomBar.tsx` marks Home as the current page, and `apply-tokens.ts`
    chooses the product name's colour.
 7. The checks that keep the look: `theme-v3-look-checks.ts` (one function per rule, used on every screen by
@@ -221,7 +250,7 @@ Read in this order. Nothing here changes what a screen does or says; it changes 
 
 ## Plan documents updated
 
-- `docs/architecture/architecture.md` §16: from proposal to built (T032).
+- `docs/architecture/architecture.md` §17 (numbered 16 before the base merge): from proposal to built (T032, T033).
 - `specs/010-web-app-shell/contracts/design-tokens.schema.json`, `environment-profile.schema.json`,
   `contrast-report.schema.json` (CR-F052-01 A to C, T009).
 - `specs/010-web-app-shell/contracts/shell-ui.md`, `specs/050-design-system-and-modern/contracts/design-system-ui.md`,

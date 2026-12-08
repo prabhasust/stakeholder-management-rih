@@ -60,3 +60,16 @@ T019 to T033 are built. No approved document changes. These differ from what is 
 | `data-model.md` §3 (G3 approved, not edited) | It does not list `--size-privacy-notice` and `--size-remove-confirm`, added to keep two widths |
 | Phone top bar and command palette | Two layout matters as before F-052, left as follow-ups (`evidence/after/side-by-side.md` B and C) |
 | One task per commit | Not kept: the workflow takes snapshot commits and `prompts/apply-feedback.md` says not to commit. `implementation-notes.md` lists the files of each task |
+
+## Impact of convergence feedback 2 (8 Dec 2026)
+
+T029, T030, T031 and T033 are ticked. This closes the first two rows above. No approved document is edited.
+
+| Where | What differs (Reviewer note) |
+|---|---|
+| `spec.md` FR-002 table and FR-007, `contracts/theme-v3-ui.md` §2 (risk grid row) | They give counts on a meaning band the band ink. F-023's matrix is tinted, not banded, so its words take the tint text colours, which the report checks. The counts keep 20 px and 500 |
+| `data-model.md` §2 and §4, `spec.md` FR-018 | `component.band.ink` and `component.band.ink.risk` and their three pairs are removed. The semantic colours stay in the token and profile contracts (CR-F052-01) and are listed as not drawn. Removing them from the contracts would be a new change request; recommendation: leave them |
+| `data-model.md` §3 | `--line-box-risk-count` is 29.4px (F-023's count), not 58.8px |
+| `tasks.md` T016, T017 (ticked, unchanged) | They describe the three-band grid that no longer exists |
+| `evidence/after/` | Six `shell-not-ready-risks-*` pictures are out of date and could not be deleted in this run |
+| One task per commit | Asked for by the feedback, not kept: `git commit` was refused, and a snapshot job commits during the run |

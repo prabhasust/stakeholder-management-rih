@@ -46,7 +46,12 @@ async function namesShown(page: Page): Promise<string[]> {
       ".sidebar-user-name", ".register-name a", ".people-grid-name a", ".panel-name", ".preview-name", ".conversation-name",
       ".timeline-participants tbody th", "[data-testid='primary-owner']", "[data-testid='secondary-owners'] li",
       "td[data-column='primary-owner']", ...(onRecord ? [".record-header-name", ".title-row-name"] : []),
+      // The risk screens: the owner column of the table, and the people linked to a risk.
+      "[data-testid='risk-table'] tbody td:nth-of-type(3)", ".risk-entry a",
     ];
+    // A risk's header card and its phone card give the owner as a fact under the word "Owner".
+    const ownerFacts = [...document.querySelectorAll("dt")].filter((term) => term.textContent === "Owner")
+      .map((term) => term.nextElementSibling).filter((value) => value !== null);
     // Words these places hold when there is no name to show ("Hub user" is the app's own word for an unnamed owner).
     const noName = /^(|—|-|Hidden|None|Hub user|No primary owner.*|Not set)$/;
     // A name can be followed by a hidden copy of itself or by a button, so one piece of text is read, never all of it.
@@ -59,7 +64,7 @@ async function namesShown(page: Page): Promise<string[]> {
       }
       return texts;
     };
-    const names = [...document.querySelectorAll(selectors.join(", "))]
+    const names = [...document.querySelectorAll(selectors.join(", ")), ...ownerFacts]
       // The style guide shows its own sample people.
       .filter((element) => element.closest(".style-guide-preview") === null)
       .map((element) => textsOf(element)[0] ?? "")
