@@ -34,7 +34,7 @@
 | T037, T038 | 16:11 | `npm test -- background held-aside job-identity job-control contract-files-parse`: 24 files, 100 pass; `type-check` pass |
 | T039, T040 | 16:14 | `npm test -- saas- background held-aside`: 50 files, 316 pass; `type-check`, `lint` pass |
 | T041 to T044 | 16:23 | `npm test -- saas- door-inventory served-contracts record-door`: 325 pass, 2 of my own expectations corrected and re-run (connector member list now has `health`; one mode case needed an Australian location to reach the missing limit); `saas-modes saas-disabled saas-health saas-telemetry saas-tls` pass; `type-check`, `lint` pass. T-MODE-01 mutation (variable `CON23_BASE_URL` ignored) failed, then reverted |
-| T045 | not done | see "Stop note: T045" |
+| T045 | not ticked | see its later rows and "Stop note: T045" |
 | T046 | 16:25 | `npm test -- saas-offline`: 2 pass; `check_residency.py`, `check_graph_scopes.py` pass; gitleaks `not run` |
 | T047 | 16:25 | `npm test -- saas-contracts saas-connector saas-mock`: 45 pass |
 | T048 | 16:28 | documents only; the run book's send back (`202`, delivered once) and discard (`200`, never sent) match T-HLD-03 |
@@ -48,10 +48,13 @@
 | T056 | 8 Dec | T-READ-05 failed first (newest-first order kept the older copy); then pass |
 | T057 | 8 Dec | T-FLT-10 failed first, 2 of 2; then pass |
 | T050 to T057 together | 8 Dec | `npm test -- saas-`: 39 files, 296 pass; `build`, `type-check`, `lint` pass |
+| T045 (earlier run) | 8 Dec 16:55 | blocked then: the base was not merged. Re-run: `build`, `lint`, `type-check` pass; `npm test -- saas- tests/security/foundation-scan.test.ts background-item-alerts served-contracts door-inventory`: 43 files, 295 pass; residency, Graph scope and traceability checks pass. The coordinator then merged the base (`9b92d77d`) |
+| Full run, pack `2.13.0` | 8 Dec | `npm test -- --maxWorkers=3`, 980 files: no failed test in any. `tls-web-dev-server` did not run (4 skipped): port 5173 was already in use, also when run alone. I stopped the run while `risk-offline` was silent; run alone, its 7 tests pass (about 13 minutes). So no summary line exists for this run. Browser smoke set: 55 pass, 2 skipped; tracked `test-results/` unchanged |
+| T045 | 8 Dec | T-SEED-06 failed first; passes at `2.14.0`. `generate` (1885 items), `validate`, `reconcile`, `build`, `type-check`, `lint` pass. `npm test -- tests/unit tests/contract tests/security/foundation-scan.test.ts --maxWorkers=3`: 452 files pass, 3 fail (5218 pass, 27 skipped), all three with "The seed GEN-020 has no review record yet". **Not ticked**: see the stop note |
 
 ## Convergence feedback 1 (8 December 2026)
 
-**Not one commit per task.** The feedback asks for one commit for each task. This run's permissions refused `git commit` (and `prompts/apply-feedback.md` says not to commit), so the work is uncommitted. To split it, these are each task's files; `tasks.md` and these notes go with any of them.
+**Not one commit per task.** The feedback asks for one commit for each task. This run's permissions refused `git commit` (and `prompts/apply-feedback.md` says not to commit). The workflow's own snapshot commits (`561a28b7`, `a6831a52`) hold T050 to T057 together; T045 and the last document edits are not committed. These are each task's files, for reading or splitting; `tasks.md` and these notes go with any of them.
 
 | Task | Files |
 |---|---|
@@ -71,7 +74,8 @@
 - ASSUMPTION (T050): the ring-fenced scopes are read as the user who asked for the send, the only way without an identity that sees more than a user (P6). A hosted run needs a way to act for that user at delivery.
 - ASSUMPTION (T052): a refusal by the hub's own limit neither adds to the breaker's count nor clears it, because the product was not asked.
 - ASSUMPTION (T054): a simulated start refuses a `CON23_BASE_URL` that is not on this computer, and a limit below 1 (other than the retry limit) disables the connector (fail closed).
-| T045 (continuation run) | 16:55 | still blocked: base `1ca4c2e8` holds pack `2.12.0`, branch holds `2.11.0`, base not merged. Re-run: `build`, `lint`, `type-check` pass; `npm test -- saas- tests/security/foundation-scan.test.ts background-item-alerts served-contracts door-inventory`: 43 files, 295 pass; residency, Graph scope and traceability checks pass |
+
+## Notes from the first build
 
 **What the full run found** (both from this feature, neither seen by the filtered runs):
 - `foundation-scan`: names that read like a secret being assigned (`SERVICE_KEY_SECRET`, a wrong key `"wrong"`, a custom field called `secret`). Renamed, or marked `test-only-`; the scan is unchanged. No secret value was involved.
@@ -85,19 +89,20 @@ In T-HLD-02, "the source was removed" and "the user may no longer see it" are on
 
 `seed-routing.json` needed no change: events are routed on the item itself. Two existing tests gained a SYS-017 case: `seed-routing.test.ts` compares SaaS records with the SaaS derivation, and `framework-pack-items.test.ts` expects the events appended last.
 
-## Stop note: T045, the pack version (G01)
+## Stop note: T045, two seed review records (G01)
 
-**Blocked.** T045 is not done and not ticked. Every other task is finished without it. Nothing of T045 was started, so the branch stays in a state that builds and starts.
+**Needs input.** The pack is generated at `2.14.0`. Both directory seeds changed, so the system refuses to start until the product owner has reviewed them (`review/convergence-feedback-1.md`). No record was written by the agent.
 
-- **What blocks it** (Observed 8 December 2026): the base branch `chore/sdd-factory-setup` (at `1ca4c2e8`, 112 commits ahead of this branch) already uses pack `2.12.0` (F-016) and the review ids `GEN-018` and `GEN-009-R8`. The next version is `2.13.0`, and it must be generated **after** the base is merged in, or the new review ids collide with the base's. The merge is a commit, which this stage may not make.
-- **Also**: generating `2.13.0` changes the two directory seeds, and the system then refuses to start until a person writes the review records. An agent never writes them.
-- **Steps for a person**, in this order:
-  1. Commit the F-041 work on `sdd/F-041` first: it is not committed, and the base also changed some of the same files (`server.ts`, `access-settings-routes.ts`, `system-definition.ts`, `served-contracts.ts`, `started-system.ts`, `architecture.md`). Then merge `chore/sdd-factory-setup` into `sdd/F-041`. The base changes the access model, so run the full suite after the merge.
-  2. Run T045: set `BASE_PACK_VERSION` to `2.12.0` (or what the base holds then) and see T-SEED-06 fail; set `packVersion`; run `npm run generate`, `validate`, `reconcile`; update the version notes in the F-009 scenario.
-  3. Write the two review records for the new generation ids in `data/synthetic/directory/generation-log.json`: `governance/approvals/004-sign-in-with-entra/directory-review-<new GEN id>.yaml` (expected `GEN-019`) and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-<new id>.yaml` (expected `GEN-009-R9`).
-  4. Run `npm run generate` again and the full suite.
-- **Seed hashes**: not known yet. They are those of the seeds generated in step 2, and `generation-log.json` lists each beside its id. The hashes on this branch today (`2.11.0`: `GEN-017` `ab9720790a71…`, `GEN-009-R7` `ea9cad343665…`) will not be the ones to review.
-- **Who decides**: the repository owner.
+| Record to write | Seed | `generationId` | `seedSha256` |
+|---|---|---|---|
+| `governance/approvals/004-sign-in-with-entra/directory-review-GEN-020.yaml` | `data/synthetic/seeds/sys-001.json` | `GEN-020` | `e93da2eafc35d180726ce6a1fafe529df2635d3641e734e40002a27846f9fe9d` |
+| `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R10.yaml` | `data/synthetic/seeds/sys-001-changes.json` | `GEN-009-R10` | `80a583b944b217082d54477dad11392488facd631cd92c26c636942b27959f31` |
+
+**Observed** by word diff: in both seeds only the generation id and the pack version (`2.13.0` to `2.14.0`) differ.
+
+**After the records exist**: `npm run generate`; `npm test -- --maxWorkers=3` and the browser smoke set; tick T045; then the code gate. `tls-web-dev-server` needs port 5173 free.
+
+**Other features' files changed by the version raise**, as every earlier raise did: `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json` and `directory-change-records.schema.json`, and `tests/scenarios/f009/every-change-kind.yaml`.
 
 ## Security evidence (T046)
 
@@ -200,7 +205,7 @@ Two ideas explain most of the code:
 
 | Hand-off | Who |
 |---|---|
-| T045: merge the base, raise the pack version, write two review records (stop note above) | Repository owner |
+| T045: write the review records GEN-020 and GEN-009-R10 (stop note above) | Product owner |
 | gitleaks scan; Spectral lint of the three contracts (not installed) | A person |
 | The data class approval (DC-02) must name `customFields` | Compliance owner |
 | Durable stores before any hosted run; a reader of hub records for the send | Architect |
@@ -221,7 +226,7 @@ G3 shows as stale for these; that is expected, and a person re-approves them at 
 | `connector-specifications/CON-23.md` | T047 | error row (any 5xx, 408, breaker open); where the settings come from and what disables the connector |
 | `docs/architecture/architecture.md` §15 | T047 | status; the probe takes the webhook address from its plan file; webhook check order; secret unreadable path; rollback wording |
 
-Changed again by convergence feedback 1: `contracts/saas-ports.md` (T050: `requestedBy`), `connector-specifications/CON-23.md` (T051: error row back to FR-013), `data-model.md` §7 (T052: the hub's own limit), `mock-specifications/saas-mock.md` SM-06 (T055).
+Changed again by convergence feedback 1: `contracts/saas-ports.md` (T050: `requestedBy`), `connector-specifications/CON-23.md` (T051: error row back to FR-013), `data-model.md` §7 (T052: the hub's own limit), `mock-specifications/saas-mock.md` SM-06 (T055), `docs/architecture/architecture.md` §16 sequences S2 and S3.
 
 Also changed: `contracts/saas-bff.openapi.yaml` (T023: `X-Request-Id` is a UUID version 4, as every backend route requires); `contracts/saas-ports.md` (T021: `SendableRecord`).
 

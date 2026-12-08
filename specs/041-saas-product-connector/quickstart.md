@@ -4,7 +4,7 @@
 
 | Step | Command | Expected outcome |
 |---|---|---|
-| 1 Generate the pack | `npm run generate` then `npm run validate` | `data/synthetic/seeds/sys-017.json` names pack 2.14.0, holds ≥ 20 records, ≥ 4 webhook events, 4 plants, 2 fault fixtures (data-model §8) |
+| 1 Generate the pack | `npm run generate` then `npm run validate` | `data/synthetic/seeds/sys-017.json` names pack 2.11.0, holds ≥ 20 records, ≥ 4 webhook events, 4 plants, 2 fault fixtures (data-model §8) |
 | 2 Start everything | `npm run start:local` | `saas-product-mock` ready on `https://127.0.0.1:3448` within 5 minutes; no `mock-SYS-017` part |
 | 3 Send refused | As the seeded hub administrator, `POST /api/v1/saas/send-requests` `{ "sourceItemRef": "COM-001" }` with an `Idempotency-Key` UUID, on `https://127.0.0.1:4443` | `422 not_sent`; the mock's status view shows no `POST /saas/records` (Story 1 s1) |
 | 4 Change read | `GET /api/v1/saas/changes?changedSince=<T-1 day>` | `200` with product ids and change times only; the same `X-Request-Id` in the mock's request log (Story 6 s5) |

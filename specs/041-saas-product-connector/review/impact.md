@@ -66,7 +66,8 @@ None. **Observed**: the feature folder holds only `spec.md`, `clarifications-pen
 | `tasks.md` | T045 and T050 to T057 built; ticks only |
 | `contracts/saas-ports.md`, `data-model.md` §7, `connector-specifications/CON-23.md`, `mock-specifications/saas-mock.md` | Changed with the code; G3 stale for them until re-approved |
 | `spec.md` FR-009, `plan.md` and DEC-F041-14 | Still ask for the webhook address in the simulation settings. The product owner decided on the plan file (T053, `implementation-notes.md`). Not edited: they are approved text |
-| `test-strategy.md` T-SEED-01, T-SEED-06 and `quickstart.md` step 1 | Pack version 2.11.0 corrected to 2.14.0 |
+| `test-strategy.md` T-SEED-01 and T-SEED-06 | Pack version 2.11.0 corrected to 2.14.0 |
+| `quickstart.md` step 1 | Still names pack 2.11.0; it is 2.14.0. Not edited: G3 hashes it |
 | `docs/architecture/architecture.md` §16 | Sequences S2 and S3 updated |
 | `governance/packs/041-saas-product-connector/G5-pack.md`, `traceability.md` | Refreshed |
 | `governance/packs/041-saas-product-connector/G6-pack.md`, `uat.md` | Describe the code before Phase 10; converge runs again after the code gate |
