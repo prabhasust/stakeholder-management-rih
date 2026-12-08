@@ -101,8 +101,8 @@ export const DESIGN_SYSTEM_SURFACES: readonly RingFencingSurface[] = [
 
 /**
  * F-023's risk surfaces (FR-019; CR-F023-02 part C), as `ring-fencing-residency.md` lists them. Kept in their own list
- * for the same reason as F-014's. The Home card of that table is not built (OI-F023-12), so the matrix surface is the
- * register's matrix only.
+ * for the same reason as F-014's. The matrix surface is both the register's matrix and Home's "Open risks" card, which
+ * reads the same door; the card's counts are also checked by `tests/system/risk-home-card.test.ts`.
  */
 export const RISK_SURFACES: readonly RingFencingSurface[] = [
   { id: "risk-list", builtBy: "F-023", checkedBy: "tests/security/risk-ring-fence.test.ts",

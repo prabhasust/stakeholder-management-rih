@@ -448,3 +448,25 @@ reads, 25 owners were "Hub user" before one sync and 0 after it. Nothing of F-01
 
 **Follow-up for F-014.** `once` and `isFinal` in `services/bff/src/api/register-write-doors.ts` do not keep
 "could not confirm", so a retried create there can make a second record. Not changed here.
+
+**Two defects found and fixed while checking.** The card broke "Medium" across two lines at 390 px (a new browser case
+failed first). Registering the card at start put the first load 472 bytes over F-010's budget (`bundle-size` failed);
+it is now registered with Home's cards.
+
+**Failing first (Observed).** Before their code: the answer-key, loader, registry and Home page tests (6 failed); the
+retry and hidden-relation system tests (a second risk was made; 200 instead of 404); and the four browser cases for the
+badge, the long note, the retired role and "Apply". The person-link and card system cases passed at once.
+
+**Checks (Observed, simulated mode).** The temporary pack is 2.11.0, made as in the earlier rounds; the working tree is
+back at 2.13.0. Snapshot commits taken while it was in place (10:01, 10:16 and later) may hold it.
+
+| Check | Pack | Result |
+|---|---|---|
+| `npm test -- --changed chore/sdd-factory-setup --maxWorkers=3` | 2.11.0 | 427 files passed, 14 failed (3,978 tests passed, 18 failed). The failures state the pack version, are `risk-offline` running those, or are `tls-web-dev-server` (port 5173 in use). Run before the last two fixes |
+| `tests/security`, access and risk system suites, access model | 2.11.0 | 131 files, 1,163 tests passed. Run before the last two fixes |
+| Risk browser specs, smoke set, `design-home`, `shell-requests` (after the last change) | 2.11.0 | 204 passed, 49 skipped |
+| All `design-` browser specs (after the last change) | 2.11.0 | 749 passed, 225 skipped |
+| `tests/unit`, `apps/web`, `bundle-size`, risk pack and answer key (after the last change) | 2.13.0 | 381 files passed, 1 failed: `count-by-organisation-type` starts the system and stops at the missing GEN-018 review |
+| Build, lint, type check, `validate`, `reconcile`, residency, Graph scopes | 2.13.0 | pass (12 processing locations unrecorded) |
+| Secret scan | - | not run by this agent; the coordinator's covers up to `87653c5` |
+| Full `npm test`, full browser suite, speed check, gate check | - | not run |
