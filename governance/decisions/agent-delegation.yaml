@@ -10,7 +10,7 @@ role_delegated: >-
   Product owner gate decisions (approve or reject) for the features the product owner names,
   while the product owner is away. Includes restarting a run after a stop note (G10) and
   resolving base-branch merges (sdd mark-merged).
-features_named: [F-014, F-017, F-019, F-050, F-051, F-016, F-028, F-023, F-018, F-021, F-015]
+features_named: [F-014, F-017, F-019, F-050, F-051, F-016, F-028, F-023, F-018, F-021, F-015, F-052]
 not_delegated:
   - Constitution amendments, and any change to security controls, data handling, residency or cost.
     The agent records these as open items with the most restrictive interim option.
