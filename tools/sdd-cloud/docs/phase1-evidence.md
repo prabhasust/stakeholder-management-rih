@@ -1,9 +1,10 @@
 # sdd-cloud phase 1 evidence (T020)
 
 **Needs input.** Part A passed on the laptop's arm64 build (8 Dec 2026). The screenshot
-comparison (part B) waits for the owner's word on when to run it, and the owner's cloud steps
-(part C) follow. Phase 1 stops after this file is complete: the owner reviews it and decides Q13
-from the screenshot comparison before anything else is built.
+comparison (part B) runs when no feature is running tests on the laptop (owner, 8 Dec 2026: "Wait
+for tests"), and the owner's cloud steps (part C) follow. Phase 1 stops after this file is
+complete: the owner reviews it and decides Q13 from the screenshot comparison before anything else
+is built.
 
 Labels: **Observed** (run and seen), **not run yet**.
 
@@ -45,15 +46,36 @@ yours and stay out of git. Nothing here touches a real feature, branch or `.sdd/
    terraform init -backend-config="bucket=<terraform state bucket>"
    terraform apply -var-file=owner.tfvars -var=create_jobs=false
    ```
-3. **Build and push the image** in Australia (verification-notes.md item 4), then read its digest:
+3. **Build the image and plan the job** with one command (T064), from the repository root. Run
+   it again whenever the image changes, then apply as in step 5.
+   ```
+   export SDD_CLOUD_PROJECT=<project> SDD_CLOUD_BUCKET=<state bucket>
+   uv run tools/sdd-cloud/sdd-cloud.py image build --dry-run
+   uv run tools/sdd-cloud/sdd-cloud.py image build
+   ```
+   `--dry-run` prints every command and changes nothing. The real run refuses if a file the image
+   copies is not committed, and prints the commit it builds. It builds in Cloud Build in the region
+   from `sdd-cloud.yaml` (Australia only; verification-notes.md item 4), with the source staged in
+   `gs://<state bucket>/build/source`; the root `.gcloudignore` keeps `owner.tfvars` and
+   Terraform's working files off the upload. It checks the new digest's form, writes it into the
+   `image_digest` line of `owner.tfvars` (printing the old and new values), and runs
+   `terraform plan -var-file=owner.tfvars`. It never applies.
+
+   **By hand, if the command cannot be used:** submit the build, read its digest, and set
+   `image_digest` in `owner.tfvars` yourself:
    ```
    gcloud builds submit --project=<project> --region=australia-southeast1 --gcs-source-staging-dir=gs://<state bucket>/build/source --config=tools/sdd-cloud/image/cloudbuild.yaml .
    gcloud artifacts docker images describe australia-southeast1-docker.pkg.dev/<project>/sdd/sdd-cloud:build-<build ID> --format='value(image_summary.digest)'
    ```
 4. **Add the credential** (typed or pasted on standard input, then Ctrl-D; never in shell history):
    `gcloud secrets versions add sdd-claude-api-key --project=<project> --data-file=-`
-5. **Second apply, with the job:** set `image_digest` in `owner.tfvars`, then
-   `terraform apply -var-file=owner.tfvars`
+5. **Second apply, with the job:** after step 4, the apply command step 3 printed. `owner.tfvars`
+   already holds the new digest (set it by hand if you used the fallback). Terraform shows the plan
+   again and asks before it changes anything.
+   ```
+   cd tools/sdd-cloud/terraform
+   terraform apply -var-file=owner.tfvars
+   ```
 6. **Residency check after the apply:**
    ```
    terraform show -json > /tmp/sdd-cloud-show.json
@@ -97,10 +119,14 @@ execution metrics) and how long each step took.
   `guard_bash.py`, and named vendor files allowed in the image's secret scan.
 - Part B: not run yet.
 - Part C: not run yet (owner).
+- Secret scans run by the owner, 8 Dec 2026 (owner's words: "gitleaks clean on both"):
+  `gitleaks git --no-banner --log-opts="98b284cc..HEAD" .` and
+  `gitleaks dir --no-banner tools/sdd-cloud`, covering commits `60bd2abf`, `fc7ffe6e` and
+  `bd7e162d`.
 
 ## Sources used
 
 | Source | Version |
 |---|---|
-| `tools/sdd-cloud/docs/tasks.md` T004, T020; plan sections 4, 6, 10 | branch `chore/sdd-cloud` at `fc7ffe6e` |
+| `tools/sdd-cloud/docs/tasks.md` T004, T020, T063, T064; plan sections 4, 6, 10, 11 | branch `chore/sdd-cloud` at `8c094c15` |
 | `tools/sdd-cloud/docs/verification-notes.md` | `b3026c19` |

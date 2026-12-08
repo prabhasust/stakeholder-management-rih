@@ -1,5 +1,6 @@
 """The laptop side of sdd-cloud: `run` sends a feature's next stage to the cloud and `pull` brings
-the finished stage back (plan section 4; spec FR-13 to FR-20, FR-27).
+the finished stage back (plan section 4; spec FR-13 to FR-20, FR-27). `image build` is the owner's
+image build (image_build.py; tasks T064).
 
 Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
 deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it.
@@ -18,10 +19,11 @@ from pathlib import Path
 
 from sdd_cloud.actions import ActionRefused, choose_action, row_for
 from sdd_cloud.backends import open_store
-from sdd_cloud.config import CloudConfig, load_config
+from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, local_lease_copy, result_key
+from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
@@ -137,24 +139,33 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
 
 
 def main(argv: list[str]) -> int:
-    """`sdd-cloud run F-NNN` and `sdd-cloud pull F-NNN`, from anywhere in the repository."""
+    """`sdd-cloud run F-NNN`, `sdd-cloud pull F-NNN` and `sdd-cloud image build`, from anywhere in
+    the repository."""
     parser = argparse.ArgumentParser(prog="sdd-cloud", description="Run SDD feature stages as cloud jobs.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("run", help="send the feature's next stage to the cloud").add_argument("feature_id")
     commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
+    image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
+    build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
+                                           "run terraform plan; you apply")
+    build.add_argument("--dry-run", action="store_true", help="print each command; run and write nothing")
     args = parser.parse_args(argv)
+    name = "image build" if args.command == "image" else args.command
 
     repo = Path(run_git(Path.cwd(), "rev-parse", "--show-toplevel"))
-    config = load_config(repo / "sdd-cloud.yaml")
     try:
+        config = load_config(repo / "sdd-cloud.yaml")
+        if args.command == "image":
+            return build_image(repo, config, os.environ, dry_run=args.dry_run)
         store = open_store()
         if args.command == "run":
             run_id = run(repo, args.feature_id, config, store, repo / config.driver)
             print(f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}")
         else:
             print(pull(repo, args.feature_id, config, store, repo / config.driver))
-    except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError) as refusal:
-        print(f"sdd-cloud {args.command}: {refusal}", file=sys.stderr)
+    except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
+            ImageBuildRefusal) as refusal:
+        print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
         return 1
     return 0
 

@@ -9,6 +9,7 @@ so no test reaches Google Cloud. Project, bucket and digests are synthetic.
 """
 import json
 import os
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -194,7 +195,7 @@ def test_a_digest_of_the_wrong_form_is_refused_and_owner_tfvars_is_unchanged(rep
 def test_dry_run_prints_every_command_and_runs_and_writes_nothing(repo, tmp_path, capsys):
     assert main(["image", "build", "--dry-run"]) == 0
     output = capsys.readouterr().out
-    assert "gcloud " + " ".join(SUBMIT) in output
+    assert shlex.join(["gcloud", *SUBMIT]) in output     # quoted, so the owner can paste it
     assert "terraform plan -var-file=owner.tfvars" in output
     assert "terraform apply -var-file=owner.tfvars" in output
     assert cloud_calls(tmp_path) == []

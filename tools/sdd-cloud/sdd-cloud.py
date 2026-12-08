@@ -7,6 +7,8 @@
 
     tools/sdd-cloud/sdd-cloud.py run F-NNN     send the feature's next stage to the cloud
     tools/sdd-cloud/sdd-cloud.py pull F-NNN    bring the finished stage back
+    tools/sdd-cloud/sdd-cloud.py image build   build the job image in Cloud Build and run
+                                               terraform plan; you apply (--dry-run to preview)
 
 Like tools/sdd.py, this is a uv script: uv installs the pinned dependencies above on first use,
 in the launcher's own environment, never on the agent's PATH (ADR-SDDC-05). The owner's project

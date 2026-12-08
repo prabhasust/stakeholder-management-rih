@@ -91,6 +91,28 @@ bucket with Cloud Storage's precondition rules every time, and against the owner
   fail and name them. While diagnosing this, a command printed the Chromium key's bytes into the
   builder's session; the key is public vendor content and was not written anywhere.
 
+### T063, T064: the owner's image build command
+
+- **Asked by the owner, 8 Dec 2026:** "can you add these commands all into one executable CI
+  pipeline file so I can repeat the build when there are changes to image in future?", then "One
+  command I run (Recommended)" and "Pipeline plans, I apply (Recommended)". So there is no GitHub
+  Actions workflow and no build trigger (T055 stays in phase 5), and the command never applies.
+- **Project and bucket** come only from `SDD_CLOUD_PROJECT` and `SDD_CLOUD_BUCKET`, as for `run`
+  and `pull`. `sdd-cloud.yaml` holds no project or bucket (spec Q3), only the region.
+- **How the digest is read:** `gcloud builds submit --async` prints only the build ID; `gcloud
+  builds log --stream` shows the build; `gcloud builds describe` gives the result as JSON. Parsing
+  the synchronous submit instead would mix the build log with the result. If the log cannot be
+  followed, the command reads the build every 15 seconds until it finishes (at most 2 hours 10
+  minutes, the build's own timeout plus 10 minutes).
+- **Printed commands are shell-quoted** (`'--format=value(id)'`), so the owner can paste them from
+  `--dry-run`.
+- **`.gcloudignore`:** gcloud reads the root `.gitignore` it includes but never the `.gitignore`
+  files in subfolders, so the Terraform entries are repeated. `gcloud meta list-files-for-upload .`
+  (local, read-only) listed 4,637 files on 8 Dec 2026 with `.terraform/` present, none of them
+  under `.terraform/` or ending in `.tfvars` or `.tfstate` (Observed).
+- **Also changed:** `sdd-cloud.yaml` errors (for example a region outside Australia) now print as a
+  refusal for every command instead of a Python traceback.
+
 ### T014: choices in the phase 1 Terraform
 
 - **Provider pin:** `hashicorp/google` `8.12.0`, the newest release on the Terraform registry on
