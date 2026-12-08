@@ -26,8 +26,9 @@ before the screens are built (§13 rule 2). This is a change to F-051's design f
 - **"All contexts"**: one control before the groups. It is shown as chosen when both groups are "Any"; using it sets both
   to "Any" in one action.
 - **Persistence**: the choice is read from and written to `srih.roleLens`. Moving between pages keeps it; a reload in
-  the same tab keeps it; signing out clears it (FR-007). A role id that `getRoleLensChoices` no longer returns is
-  dropped from the choice and the words say nothing about it.
+  the same tab keeps it; signing out clears it (FR-007). The chosen ids are sent to `getRoleLensChoices`, so a chosen
+  role that is retired stays chosen, shown with "Retired" (W-04), until the user clears it (spec Edge Cases). Only a 400
+  `not_on_list` (the id is no role at all) removes it from the choice.
 - **Where it sits**: under the page header, where design §4 places "optional pill filters"; on the person and
   organisation pages under the tabs, as §12.1 places "Role lens pills", and it applies to both the "Summary" and
   "Interactions" tabs.
@@ -59,9 +60,14 @@ before the screens are built (§13 rule 2). This is a change to F-051's design f
 | W-15 | list incomplete (more than 5,000 links in a role) | This list may not show every record with the chosen role. Choose another filter to narrow it. |
 | W-16 | AI mark (visible) | AI suggested |
 | W-17 | AI mark (screen reader) | Role suggested by AI. Confirm it, choose another role or remove the person. |
-| W-18 | suggestions could not load (503) | Suggested people could not be loaded right now. You can add people by hand, or try again. |
+| W-18 | suggestions could not load (503, 429, no answer) | Suggested people could not be loaded, so this draft cannot be saved yet. Your changes are still here. Try again. (one action: "Try again", W-11) |
 | W-19 | save with an undecided suggestion | F-016's sentence, word for word: Every person needs a role. Choose a role or remove: (names). |
 | W-20 | confirm refused for a missing role | F-016's sentence, word for word: Each person needs a role before you can confirm. Add the missing roles. |
+| W-21 | form, `more` true | There are more suggested people. Save, then edit this draft again to see them. |
+
+**W-08 shows only when there is no next page.** A role-filtered timeline reads at most 3 store pages, so a page can be
+empty with more to come (`interaction-entry-kind.ts` `readUpTo`); then the timeline shows its own "more" control and no
+empty words.
 
 W-05 and W-06 use the role names from `getRoleLensChoices`. No sentence names or counts a record or link the user may not
 open.
@@ -92,7 +98,13 @@ facts other than the count tiles (FR-004, P-02).
   W-19 (FR-011).
 - On save the form sends, for each kept suggestion row, `suggestion: <suggestionId>` on its `LinkInput`, and the ids of
   removed suggestion rows in `rejectedSuggestions`. It never sends a role source.
-- 503 from `listRoleSuggestions`: W-18 above the people grid; the form works as F-016's form; no suggestion row.
+- `listRoleSuggestions` fails (503, 429, no answer): W-18 above the people grid with "Try again", which asks again; no
+  suggestion row; Save is not offered until the call answers, because a save would be refused (503 when the settings
+  cannot be read; `suggestion_not_decided` naming people with no row when only the load failed). What the user typed is
+  kept. This applies to the edit of a draft only.
+- `more` true: W-21 under the people grid.
+- Save order: the form sends the decisions for every suggestion row it shows. If the refusal is F-016's "too many
+  changes" sentence (hand-added changes on top), saving the decisions alone first always fits.
 - The mark is removed from a row once the saved link exists (the next load shows a normal row).
 
 ## 6. Pictures for P21 (constitution 1.5.0)
@@ -106,7 +118,7 @@ Captured by `tests/e2e/role-lens-screenshots.spec.ts` (`npm run test:e2e:shots-r
 | Person page (LS-01, LS-02) | All contexts; one external role chosen; a pair chosen; retired role chosen; empty (W-08); busy (W-10); loading | 1440×900, 390×844 | light all; dark and contrast for "one role chosen" |
 | Organisation page (LS-03, LS-04) | one role chosen; not complete (W-14) | 1440×900, 390×844 | light |
 | Removed list (LS-05) | one role chosen; empty | 1440×900, 390×844 | light |
-| Interaction form with suggestions | pre-filled row with mark; row with role null; save stopped (W-19); suggestions failed (W-18) | 1440×900, 390×844 | light; dark for the pre-filled row |
+| Interaction form with suggestions | pre-filled row with mark; row with role null; save stopped (W-19); suggestions failed (W-18); more waiting (W-21) | 1440×900, 390×844 | light; dark for the pre-filled row |
 | Confirm refused (W-20) | refused | 1440×900, 390×844 | light |
 | Keyboard focus on a pill and on "Confirm" | focus | 1440×900 | light, contrast |
 
@@ -124,20 +136,22 @@ Captured by `tests/e2e/role-lens-screenshots.spec.ts` (`npm run test:e2e:shots-r
 
 `tests/system/role-lens-coverage.test.ts`:
 
-1. **Contract part**: every read operation in the served contracts whose reply holds records of the six record types
-   must carry `x-srih-role-lens` with one of three values: `required` (the door takes the lens); `served-by:<operationId>`
-   (an "All contexts" read whose filtered form is another door, for example F-014's `getPersonRecord`, served by
-   `listLinkedRecords`); or `not-a-list` with `x-srih-role-lens-reason`. Each `required` operation must accept
-   `internalRole` and `externalRole` (query) or `lens` (body), and each `served-by` target must exist and be `required`.
-   A missing or wrong marker fails, naming the operation id.
+1. **Contract part**: **every** read door in the served contracts (each `get`, and each `post` not declared
+   `x-srih-door-kind: write`) must carry `x-srih-role-lens` with one of four values: `required` (the door takes the
+   lens); `served-by:<operationId>` (an "All contexts" read whose filtered form is another door, for example F-014's
+   `getPersonRecord`, served by `listLinkedRecords`); `not-a-list` with `x-srih-role-lens-reason`; or
+   `no-six-type-records`. Each `required` operation must accept `internalRole` and `externalRole` (query) or `lens`
+   (body), and each `served-by` target must exist and be `required`. A missing or wrong marker fails, naming the
+   operation id. Every existing door's value: CR-F015-02 part C.
 2. **Screen part**: every route from `scripts/list-routes.ts` is rendered in simulated mode with a recording client;
    a page that calls a `required` operation must show `data-testid="role-lens"`. A miss fails, naming the route.
 3. **Exclusions by name** (`LENS_EXCLUDED_SURFACES`, each with its reason): Home and its cards (OI-F015-02); the
    Interactions page; the stakeholder list and its panel; the interaction page people table; the form pick lists
    (`PeopleGrid` people search, `OwnerPicker`, `TopicChooser`, `SourceChooser`); the Ask sources list
    (`apps/web/src/features/ask/components/SourcesList.tsx`).
-4. **Self-test**: a fixture list of the six types with no lens fails the check; a fixture with the lens and its own role
-   filter passes (SC-005).
+4. **Self-test**: a fixture contract whose six-type list door **has no marker** fails the check, naming the door; a
+   fixture page that calls a `required` door with no lens fails; a fixture with the lens and its own role filter passes
+   (SC-005).
 
 ## Sources used
 

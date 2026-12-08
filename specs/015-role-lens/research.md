@@ -16,8 +16,9 @@ means reasoned from what was read. Every `NEEDS CLARIFICATION` of the Technical 
   (`services/bff/src/interactions/`, `apps/web/src/features/interactions/`) and `design/design-system.md` are not in this
   branch's working tree.
 - **Why not merge here**: the agent authority matrix (`governance/agentic/agent-authority-matrix.md:35`) lists "Merge"
-  under what an agent may never do. Bringing the base into the branch is therefore a person's or the coordinator's step:
-  **DEC-F015-01** (owner: coordinator; before `/speckit.tasks`, at the latest G4).
+  under what an agent may never do. Bringing the base into the branch was therefore the coordinator's step:
+  **DEC-F015-01, done** (plan feedback 1): the coordinator merged `b97e7df` into `sdd/F-015` as `9c46ed07`. The "Observed"
+  line above describes the branch as it was at the first plan round.
 - **One exception made in this stage**: `docs/architecture/architecture.md` in this branch was replaced by the base
   version (SHA-256 `a973dedd96a9`) and section 16 was added, so the system view describes F-016 and F-051, on which
   this feature builds (`prompts/plan-context.md` "Keep the system view current"). When the base is merged, the file
@@ -44,6 +45,10 @@ means reasoned from what was read. Every `NEEDS CLARIFICATION` of the Technical 
   shown people holds the role on a visible link (`services/bff/src/interactions/interaction-entry-kind.ts:110-114`,
   **Observed**). The lens on the timeline adds its chosen roles to that same post-filter. The other lists use one new
   shared module, `services/bff/src/role-lens/lens-match.ts`, with the same rule.
+- **Other timeline entry kinds** (review B2): the lens is not a timeline filter, so `kindsFor` would still add every
+  other registered kind. **Lens support is part of the entry-kind contract** (F-016 TB-01): a kind declares
+  `supportsLens: true` and then applies I-LENS-1 to its entries; with a lens set, `kindsFor` leaves out every kind that
+  does not declare it. Only the interaction kind declares it here (CR-F015-01 A).
 - **Two groups**: a record must hold the internal (client-side) role, if chosen, **and** the external
   (stakeholder-side) role, if chosen. The two roles may sit on different links of the record.
 - **Why the backend**: links the user may not open never leave the store (the store applies row security as the user;
@@ -87,23 +92,38 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
 - **Rule order** (FR-004 "before any cut"): candidate records = F-014's linked records **before** its 100-per-type cut
   (`linked-records.ts` `linkedListsOf`), filtered by the lens, then cut at 100 per type, `more` set when cut. The
   organisation's 300-people roll-up (`rollUpPeople`) is unchanged and `rollUpComplete` is returned as today.
+- **Reads**: the candidates' links are read by `artefact`, **30 ids a call** (`register-reads.ts`
+  `SHARED_VALUE_BATCH_SIZE`; only a read by record id takes 100).
 - **Alternatives**: two query parameters on `getPersonRecord` (rejected: one reply would mix filtered lists with an
   unfiltered Roles seen, and every lens change would reload the header); filtering in the browser (rejected: the 100
   cut happens in the backend, so the browser would filter a cut list, breaking SC-001).
 
-## R-06 — How the lens works on paged lists (removed list, proving lists)
+## R-06 — How the lens works on paged lists (removed list, proving lists and their search)
 
-- **Decision**: for `listRemovedInteractions` and `listRecords` (six-type tables only) the door first works out the
-  **matching set** with `lens-match.ts`: it reads, as the user, the links holding each chosen role (`listRecords("link",
-  {where: {role}})`, pages of 100, at most 5,000 links per role, the same read ceiling F-016 uses for the removed list),
-  keeps those whose artefact is of the list's table, and intersects the sets of the two groups. The list's own query then
-  runs over that set (`listIn(table, "id", …)` in chunks of 100), sorted and paged by the list's own rules. Paging is
-  applied after the lens (FR-004). When a role holds more than 5,000 visible links the reply says the list is incomplete
-  (`complete: false` on the removed list; `RoleLensIncomplete` note on `listRecords`).
-- **Store calls**: role links ≤ 50 pages per chosen role (≤ 100 for a pair) plus ≤ 1 page per 100 matching ids.
-  Measured in the end-to-end pass (WVR-PERF-01).
-- **Alternatives**: a new CON-08 list option `linkedRoleIn` (rejected now: a store contract change for two lists that
-  exist in simulated mode or are small; revisit with F-021 to F-024 if their lists need it, recorded as OI-F015-08).
+- **Matching set**: `lens-match.ts` reads, as the user, the links holding each chosen role
+  (`listAll("link", {where: {role}}, 50)`: `maxPages` **50** must be passed, because the default stops at 1,000 rows;
+  at most 5,000 links per role), takes their artefact ids and intersects the sets of the two groups.
+- **No id chunks**: the list is **not** re-read by id. The door reads its own query as today, all of it up to 5,000 rows,
+  keeps the rows in the matching set, then cuts the page. So one order covers the whole list and paging comes after the
+  lens (FR-004).
+
+| Door | Rows read before the lens | Order | What the cursor holds | Cursor is bound to |
+|---|---|---|---|---|
+| `listRemovedInteractions` | as today: `listAll` of the removed rows, `maxPages` 50 | as today: `removedOn` newest first, then id | as today: `removedOn` and id of the last row shown | as today, plus `internalRole`, `externalRole` |
+| `listRecords` with a lens | the store's own pages of 100, following the store cursor, at most 50 | the store's order for the asked `sort` and `order`, kept as read | with a lens: the id of the last row shown (without a lens: the store cursor, unchanged) | as today, plus `internalRole`, `externalRole` |
+| `searchRecords` with a lens | the store's search matches, pages of 100, at most 50 | the store's search order, kept as read | the id of the last row shown | as today, plus `lens` |
+
+- **A row that left the list** between two pages: if the cursor's id is no longer in the filtered rows, the door answers
+  400 naming `cursor`, as for any stale cursor, and the list starts again at page 1.
+- **Why search too**: the shared `RecordList` calls `searchRecords` in place of `listRecords` when a keyword is typed
+  (`RecordList.tsx:122-123`, **Observed**), so a lens on `listRecords` alone would be dropped by a search on LS-06 and
+  LS-07.
+- **Incomplete**: when a chosen role holds more than 5,000 visible links, or the list itself has more than 5,000 rows,
+  the reply says so (`complete: false` on the removed list; `lensComplete: false` on `listRecords` and `searchRecords`).
+- **Store calls**: ≤ 50 link pages per chosen role plus ≤ 50 list pages. Measured in the end-to-end pass (WVR-PERF-01).
+- **Alternatives**: re-reading the list by id in chunks (rejected: each chunk is sorted on its own, so the backend
+  would have to copy the store's sort order); a new CON-08 list option `linkedRoleIn` (rejected now: a store contract
+  change for lists that are small or simulated only; OI-F015-08).
 
 ## R-07 — Where the chosen role is kept (FR-007)
 
@@ -115,8 +135,11 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
   surface.
 - **Effects**: the choice stays while the user moves between pages and on a reload in the same tab; it is never sent
   to the backend except as the two lens parameters of a list read, never stored on a record, never shared with another
-  user (per-tab, per-browser storage). A role id that the next `getRoleLensChoices` no longer offers is dropped from
-  the mark (it would otherwise filter on a role the user cannot see named).
+  user (per-tab, per-browser storage).
+- **A chosen role that is retired stays chosen**, marked "Retired", until the user clears it (spec Edge Cases), even
+  when no link the user may open holds it: the web app sends the chosen ids to `getRoleLensChoices`, which then includes
+  them (R-08). Only an id that is no role at all (400 `not_on_list`, for example after the data was rebuilt) is removed
+  from the mark.
 - **Alternatives**: React state only (rejected: lost on reload, which users would read as "the filter cleared itself");
   the address (rejected: shared by copying a link, which FR-007 forbids); a server-side preference (rejected: a stored
   per-user setting, which FR-007 forbids).
@@ -127,6 +150,9 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
   roles in their configured order (F-014 FR-026 `role` reference list with `side`, CR-F016-07), then each retired role
   of that side that **a link the user may open** still holds, marked `retired: true`. The second part asks the store,
   as the user, for one link per retired role (`pageSize: 1`); the seed holds one retired role, so this is one call.
+- **The chosen roles**: the door takes optional `internalRole` and `externalRole`, the user's current choice, and always
+  includes each of them in its side's list (retired ones marked), held by a link or not. This tells the user nothing
+  about any link: the id is their own, and role names are reference data every business role may read.
 - **Why a new door and not `listReferenceValues("role")`**: that door lists reference rows, not "held by a visible
   link"; adding a link check to it would change F-014's door for every caller.
 - **Rename and retire** (Edge Cases): the choice is by role id, so a renamed role keeps the choice; a retired role still
@@ -165,7 +191,12 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
     required when `field` is `roles`), and `suggestedValue` = the suggested role id;
   - new store rule **RS-21**: a row with `suggestedPerson` set takes **the stricter sensitivity and the shared scope, or
     both scopes, of its target record and that person**, as a link does (RS-03); it is hidden with its target when the
-    target is another user's draft (as RS-20 hides links);
+    target is another user's draft (as RS-20 hides links). It refuses a create with `field` `roles` and no person, a
+    later change of `suggestedPerson` or `targetRecord`, and a change to an outcome already recorded;
+  - **RS-21 holds after a scope change** (review B1): the existing action `srih_ChangeScopeAndSensitivity` treats a
+    suggestion as a child of its target only (`scope-change.ts` `childrenOf`, `applyMove`, **Observed**). It is changed
+    to re-set by RS-21 every suggestion whose **target or `suggestedPerson`** is the record that moves, in the same
+    transaction, pending or decided. The real action is part of DEC-F015-03;
   - the backend also checks, as the user, that the person opens before it shows a suggestion (defence in depth, and the
     only check in simulated mode that the mock does not copy wrongly).
 - **Why a store rule**: only the store binds every reader, including report and AI sources that F-027 and F-028 build
@@ -185,6 +216,8 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
   on. Field modes are read from F-019's `srih_aifieldmode` rows for table `capture-item`, columns `people` and `roles`
   (`ai-enabled-fields.ts`; `ai-controls-routes.ts` `fieldModeRow`, default `suggest` when no row is set, **Observed**);
   the switch through `readAiSwitch` (`ai-switch.ts`, **Observed**).
+- **At most `cap` are shown** (review B4; derivation in R-12 "Size"): of those that pass, the first `cap` by suggestion
+  id. The rest stay pending, are not shown, and come up after the next save.
 - **Fail closed**: when the settings cannot be read, `listRoleSuggestions` answers 503 (nothing shown, retry); a save or
   confirm that would need to know whether a suggestion is shown answers 503 and changes nothing (FR-016 "no change is
   lost").
@@ -202,39 +235,70 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
   2. refuses 400 `people` with F-016's form sentence "Every person needs a role. Choose a role or remove: (names)."
      when a shown suggestion is neither on a row (`suggestion`) nor rejected — the names are of people the user may open,
      by construction (reason `suggestion_not_decided`);
-  3. refuses 400 `people` with one body, naming nothing, when a sent suggestion id is not a shown pending suggestion of
-     this draft (reason `suggestion_not_shown`), or `suggestion` is sent to `createInteraction` or on a confirmed
-     interaction;
+  3. refuses 400 `people` with one body, naming nothing (reason `suggestion_not_shown`), when a sent suggestion id is
+     not a shown pending suggestion of this draft; **is on a row for a different person; is on two rows; or is both kept
+     and rejected**; or `suggestion` or `rejectedSuggestions` is sent to `createInteraction` or on a confirmed
+     interaction. These checks run on the rows **as sent**, before F-016 folds rows with the same person and role into
+     one (`peopleOf`), which would otherwise lose a suggestion id;
   4. works out each row's **role source** itself: `ai-confirmed` when the row's role equals the suggested role,
      `user` otherwise; the body never carries a role source (FR-014 "AI confirmed MUST NOT be recorded without a shown
      pending suggestion");
   5. writes, in **one change set** with F-016's link writes: each new link with its role source, and on each shown
-     suggestion `action` (`accepted`, `edited`, `rejected`), `user` (the signed-in hub user) and `time` (the store's
-     now). All or none (FR-014 "saved together or not at all").
+     suggestion `action` (`accepted`, `edited`, `rejected`), `user` (the signed-in hub user) and `time`. **The backend
+     sets `time`** from its own clock: `srih_time` is a writable column that no store rule sets. All or none (FR-014
+     "saved together or not at all").
+- **Retry after a lost store reply**: if the change set applied and its reply was lost, the same send finds those
+  suggestions decided. When this key was already sent (`wasSent`, read before the checks), a refusal from steps 2 and 3
+  answers **`outcome_unknown`**, as F-016 does for a moved version (`interaction-write-doors.ts` `sentBefore`), never
+  400. If the earlier send wrote nothing, the suggestions are still pending and the retry saves normally.
 - **Two rows, one pair (P-11)**: rows with the same person and role become one link (F-016 pairs by person and role,
   `linkWrites`); its role source is `ai-confirmed` when any of those rows accepted its suggestion unchanged; each
   suggestion still gets its own outcome.
 - **Unchanged pairs keep their source**: F-016 writes nothing for a kept pair (`linkWrites`, **Observed**), so an
   `ai-confirmed` link stays so (Story 5 sc. 8).
-- **Size**: the change set limit of 60 writes (`MOST_WRITES`) now counts suggestion updates too. One interaction write,
-  up to 40 link writes and up to 40 suggestion writes can exceed 60; a save over 60 is refused with F-016's sentence
-  "That is too many changes to the people at once. Save some of them first, then make the rest.", unchanged, and
-  nothing is written. The Local pack's largest captured draft needs 9 writes (data-model §5).
+- **Size: how many suggestions are shown** (review B4; plan feedback 1). The change set limit is 60 writes
+  (`MOST_WRITES`) and now counts suggestion updates. FR-011 is unchanged (every shown suggestion is decided in one save;
+  no partial save), so the number **shown** is capped such that this save always fits:
+
+  | Part of one save that decides every shown suggestion | Most writes |
+  |---|---|
+  | the interaction row | 1 |
+  | topics: up to 10 taken off and 10 put on (`MOST_TOPICS`) | 20 |
+  | each link the draft already holds, kept (date moved) or removed | 1 each: `K` |
+  | extra for a held link with no role, which must be given a role or removed (archive, then create) | 1 each: `K0` |
+  | each shown suggestion: its link and its outcome | 2 each |
+
+  So `cap = max(0, floor((60 - 1 - 20 - K - K0) / 2)) = max(0, floor((39 - K - K0) / 2))`, where `K` and `K0` are
+  counted over the stored draft's links as the owner reads them. With no link or one link the cap is **19**. It also
+  keeps the form inside F-016's 40 people rows (`K + cap ≤ 40`). One function in `role-suggestions.ts` applies it, so
+  the list, the save and the confirm see the same set.
+  - More pending than the cap: after the save, the next load shows the next ones and a confirm waits for them (they are
+    then shown). The reply's `more` tells the form (W-21).
+  - A draft with 38 or more links has a cap of 0: its suggestions are never shown and block nothing.
+  - Hand-added people or role changes in the same save can still pass 60. F-016's sentence "That is too many changes to
+    the people at once. Save some of them first, then make the rest." then has a way out: save the suggestion decisions
+    alone first, which always fits.
+  - The spec's terms say a suggestion is shown "only while" its conditions hold; the cap is one more condition, so
+    `spec.md` is not changed.
 
 ## R-13 — The automated check that every list carries the lens (FR-005)
 
 - **Decision (ADR-F015-06)**: `tests/system/role-lens-coverage.test.ts`, run by `npm test`, has two parts:
-  1. **Contract part**: every read operation in the served contracts (`scripts/local-system/served-contracts.ts`) whose
-     reply holds records of the six types must carry `x-srih-role-lens`: `required` (and accept the two query
-     parameters or `lens` in the body), `served-by:<operationId>` (an "All contexts" read, such as F-014's
-     `getPersonRecord`, whose filtered form is the named door), or `not-a-list` with a reason. A missing marker fails
-     and names the operation.
+  1. **Contract part**: **every served read door carries `x-srih-role-lens`**. The test needs no knowledge of what a
+     reply holds: a read door is every operation in the served contracts (`scripts/local-system/served-contracts.ts`)
+     that is a `get`, or a `post` not declared `x-srih-door-kind: write`. The value is `required` (and the door accepts
+     the two query parameters or `lens` in the body), `served-by:<operationId>` (an "All contexts" read, such as
+     F-014's `getPersonRecord`, whose filtered form is the named door), `not-a-list` with a reason, or
+     `no-six-type-records`. A missing marker fails and names the operation. Every existing door's value is listed in
+     CR-F015-02 part C.
   2. **Screen part**: the started web app, in simulated mode, renders each registered route of the inventory
      (`scripts/list-routes.ts`) with a recording client; any page that calls a `required` operation must show the
      element `data-testid="role-lens"`. A miss fails and names the route.
   The exclusions of R-04 are a named constant in the test (`LENS_EXCLUDED_SURFACES`), with the reason per entry.
-- **Proof the check works** (SC-005): a fixture contract and page with a six-type list and no lens make it fail; a
-  fixture with the lens **and** its own role filter makes it pass.
+- **Proof the check works** (SC-005): a fixture contract with a six-type list door **that has no marker** makes it fail,
+  naming the door; so does a fixture page that calls a `required` door and shows no lens; a fixture with the lens **and**
+  its own role filter passes.
+- **What it cannot catch**: a door wrongly marked `no-six-type-records`. The marker is one reviewed line in the contract.
 - **Later lists** (F-021 to F-024, F-026) are caught by part 1 as soon as their contract is served.
 
 ## R-14 — OI-F015-05: does the pack have room for the new cases
@@ -249,9 +313,19 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
   §5). The pack's
   150 items are unchanged, so the Local counts still reconcile; and even if a reviewer counts F-015's 7 new rows against
   150, the result (157) stays within FR-020's limit. OI-F015-05 is closed by this count; no stop is needed.
-- **Role split of FR-018 item 1**: computed over the stakeholder-role links on the records this step creates (its 7
-  interactions), relative 5%: the step writes exactly 20 such links, Policy setter 7, Customer / developer 6, Owner 3,
-  Regulator 4 (35/30/15/20), and a unit test checks it.
+- **All six types are in the seed** (**Observed**, pack 2.12.0 `sys-006.json`: 213 interactions, 34 commitments, 132
+  issues, 18 risks, 1 document, 6 positions), so no record is added for FR-018 item 1 and **DEC-F015-04 is closed**.
+- **Role split of FR-018 item 1**: computed over the stakeholder-role links on **all records this step creates**, of any
+  type: exactly 20 such links, Policy setter 7, Customer / developer 6, Owner 3, Regulator 4 (35/30/15/20, so Owner is
+  15%, inside 14.25% to 15.75%). The records created are the 7 interactions and, only if no record without a link can be
+  reused for item 9, one document with no link (it adds no link). If a later change makes the step create a record that
+  has links, those links come **out of** the 20, never on top: the interactions carry fewer. A unit test counts the
+  links on every record the step creates.
+- **Links added to existing items** (data-model §5 gives the rule): taken only from items that no earlier answer key or
+  plan asserts anything about. **Observed**: 27 confirmed meetings, 9 external people, and at least one commitment,
+  issue, risk, document and position are named by none of F-016's, F-014's and F-051's keys and plans. The access answer
+  key and F-048's `answer-key.json` name every item; they give who may open an item and facts of `pack.json`, neither of
+  which an added link changes.
 
 ## R-15 — The lens and a list's own role filter (FR-022)
 

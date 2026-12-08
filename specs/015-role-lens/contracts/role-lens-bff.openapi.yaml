@@ -31,14 +31,19 @@ paths:
         externalRoles holds the stakeholder-side roles and internalRoles the client-side roles. Each list holds the
         active roles of that side in their configured order, then each retired role of that side that at least one link
         the user may open still holds, with retired true (P-01). A role the hub administrator adds is offered on the next
-        call with no release (FS-REG-08). Never says how many links hold a role. F-006 view on class reference is needed
-        (every business hub role has it; else 403, logged).
+        call with no release (FS-REG-08). internalRole and externalRole are the user's current choice: each is always
+        included in its side's list, marked retired when it is, whether or not a link holds it, so a chosen role that is
+        retired stays chosen. Never says how many links hold a role. F-006 view on class reference is needed (every
+        business hub role has it; else 403, logged).
+      security:
+        - HubUserToken: []
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
-      x-srih-role-lens: not-a-list
-      x-srih-role-lens-reason: Lists roles, not records of the six types.
+      x-srih-role-lens: no-six-type-records
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/InternalRole'
+        - $ref: '#/components/parameters/ExternalRole'
       responses:
         '200':
           description: The roles to offer.
@@ -66,6 +71,8 @@ paths:
         externalRole is required: with neither, the page uses the record read (All contexts) and this door answers 400
         naming internalRole. The record itself must be one the user may open (else 404). Outside simulated mode, until
         OI-F014-01 is confirmed, an organisation answers 503 with the standard body (F-014's one hierarchy fallback).
+      security:
+        - HubUserToken: []
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       x-srih-role-lens: required
@@ -109,10 +116,15 @@ paths:
         null when the suggested role is one F-016 FR-015 would not allow for that person (wrong side, retired): the form
         then shows the row with no role and no "AI suggested" mark. When the AI settings or the people cannot be read
         the door answers 503 and the form shows no suggestion (fail closed). No AI runs here. Changes nothing.
+        At most cap suggestions are given, the first by suggestion id, where cap = max(0, floor((39 - K - K0) / 2)),
+        K is the number of links the draft holds as the user reads them and K0 those with no role (at most 19), so that
+        one save deciding all of them fits the 60-write change set; more is true when further ones wait for the next
+        save.
+      security:
+        - HubUserToken: []
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
-      x-srih-role-lens: not-a-list
-      x-srih-role-lens-reason: Rows of one form, not a list of records (P-07).
+      x-srih-role-lens: no-six-type-records
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - name: id
@@ -161,7 +173,7 @@ components:
     RoleLensChoice:
       description: >
         The lens as a list read receives it (data-model §3, §4). Both absent is "All contexts". Used in a request body by
-        getTimeline (CR-F015-01 part A).
+        getTimeline (CR-F015-01 part A) and searchRecords (CR-F015-02 part A).
       type: object
       additionalProperties: false
       properties:
@@ -216,9 +228,13 @@ components:
     RoleSuggestionList:
       type: object
       additionalProperties: false
-      required: [suggestions]
+      required: [suggestions, more]
       properties:
-        suggestions: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/RoleSuggestion'}}
+        suggestions: {type: array, maxItems: 19, items: {$ref: '#/components/schemas/RoleSuggestion'}}
+        more:
+          type: boolean
+          description: True when further suggestions the user may be shown wait for the next save.
+          x-data-class: general
   responses:
     BadRequest:
       description: >
@@ -242,7 +258,8 @@ components:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
     NotFound:
-      description: Missing, hidden, removed, or another user's draft: one body (FS-ACC-04). Type urn:srih:problem:not_found.
+      description: >
+        Missing, hidden, removed, or another user's draft: one body (FS-ACC-04). Type urn:srih:problem:not_found.
       headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
       content:
         application/problem+json:

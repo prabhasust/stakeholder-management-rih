@@ -30,11 +30,19 @@ Table `srih_aisuggestion`, canonical `ai-suggestion`. One row proposes **one per
 | `sources` | text ≤ 4,000 | general | Written by F-020; not read here |
 | `action` | `accepted`, `edited`, `rejected` or null | general | Null while **pending** |
 | `user` | uuid | general-personal | The hub user who acted; null while pending |
-| `time` | date-time | general | When they acted (store time); null while pending |
+| `time` | date-time | general | When they acted; **set by the backend** in the save (no store rule sets it); null while pending |
 
 **Access (RS-21, new)**: a row with `suggestedPerson` set takes the stricter sensitivity of its target and that person,
 and their shared scope or both scopes, as a link does (RS-03). It is hidden with its target when the target is another
 user's draft (as RS-20 hides a link). A reader who may open the interaction but not the person does not see the row.
+
+**RS-21 on writes**: refused (400 `SRIH:RS-21:<column>`) are a create with `field` `roles` and no `suggestedPerson`, a
+change of `suggestedPerson` or `targetRecord` after the create, and any change of `action`, `user` or `time` once
+`action` is set.
+
+**RS-21 on a scope or sensitivity change** (F-006's `srih_ChangeScopeAndSensitivity`): every suggestion whose target
+**or** `suggestedPerson` is the record that moves is re-set by RS-21 from both ends as they now are, in the same
+transaction, whether it is pending or decided. The reply's `ChildrenReset` and the log entry count each such row once.
 
 ### States
 
@@ -43,7 +51,7 @@ pending (action null) --save: row kept with the suggested role--------> accepted
 pending              --save: row kept with another role-------------> edited     (link created, roleSource user)
 pending              --save: row removed (rejectedSuggestions)-------> rejected   (no link)
 pending              --not shown (I-SUG-2) and never acted on--------> pending    (forever; no outcome is ever recorded)
-accepted | edited | rejected : final; never changed again
+accepted | edited | rejected : final; never changed again (RS-21 refuses it)
 ```
 
 **Shown** (derived, never stored; FR-014 and FR-015). A pending role suggestion is shown to reader U only when all hold:
@@ -54,6 +62,7 @@ accepted | edited | rejected : final; never changed again
 | S2 | U may open `suggestedPerson` | read as U through CON-08 (and RS-21 in the store) |
 | S3 | the draft has no active link for `suggestedPerson` | links read as U |
 | S4 | the field modes `capture-item.people` and `capture-item.roles` are not `off`, and the AI switch is on | F-019 settings, read as U |
+| S5 | it is among the first `cap` by suggestion id of those passing S1 to S4, where `cap = max(0, floor((39 - K - K0) / 2))`, `K` the draft's links U reads and `K0` those with no role (research R-12 "Size") | `role-suggestions.ts` |
 
 When the suggested role is not one F-016 FR-015 allows for that person (wrong side or retired), the suggestion is still
 shown as a row, with `role: null` (no pre-filled role, no "AI suggested" mark; Story 5 sc. 9).
@@ -77,7 +86,9 @@ shown as a row, with `role: null` (no pre-filled role, no "AI suggested" mark; S
 
 Kept as the session mark `srih.roleLens` (JSON) in `sessionStorage` through `browser-marks.ts`; cleared at sign-out by
 `clearSessionMarks` and by MSAL's `sessionStorage.clear()`. Both null is **"All contexts"**. Never stored on a record,
-never sent to the backend except as the lens parameters of a list read (§4), never visible to another user.
+never sent to the backend except as the lens parameters of a list read (§4) and of `getRoleLensChoices`, never visible
+to another user. A chosen role that is retired stays in the mark until the user clears it (spec Edge Cases); only an id
+that is no role at all is removed.
 
 ## 4. The lens rule
 
@@ -93,13 +104,15 @@ never sent to the backend except as the lens parameters of a list read (§4), ne
 - **I-LENS-4 (side)**: `internalRole` must be a role whose `side` is `client` and `externalRole` one whose side is
   `stakeholder`, active or retired; else the door answers 400 naming the parameter (`role_side_mismatch`); an id that is
   no role is 400 `not_on_list`.
-- **Wire form**: on GET doors two query parameters `internalRole` and `externalRole`; on `getTimeline` the body property
-  `lens: {internalRole, externalRole}` (schema `RoleLensChoice`).
+- **Wire form**: on GET doors two query parameters `internalRole` and `externalRole`; on the POST reads `getTimeline`
+  and `searchRecords` the body property `lens: {internalRole, externalRole}` (schema `RoleLensChoice`).
+- **Timeline kinds**: with a lens set, only entry kinds that declare `supportsLens: true` add entries.
 
 ### Lens choices offered (FR-003)
 
 Per side: active roles in `order`; then each retired role of that side that at least one link U may open holds,
-`retired: true`. The reply never says how many links hold a role.
+`retired: true`. The user's currently chosen role of that side is always included, held by a link or not. The reply never
+says how many links hold a role.
 
 ## 5. Synthetic pack: the F-015 seed step (pack 2.13.0)
 
@@ -119,24 +132,47 @@ Persons come only from the cast; no new person. Seeded users are F-016's test-us
 | RL-CAPTURE-ACTIONS | network-cleared-2 | email | internal (client role) | 4 people: one to accept, one to change, one to remove, one to leave | 7 |
 | RL-CAPTURE-NOT-ALLOWED | network-cleared-2 | email | internal (client role), 1 external | retired role for person C (test picks another: `edited`); client role for external person D (wrong side; test removes: `rejected`) | 7 |
 | RL-CAPTURE-LINKED-HIDDEN | network-cleared | email | internal, external person E (Owner) | person E: Regulator (already linked: not shown); Retail-facing person F (owner may not open: not shown) | 7 |
-| RL-CAPTURE-OUTCOME-HIDDEN | network-cleared | email; **confirmed** after its seed outcome | internal, Retail-facing person G (Owner, `ai-confirmed`) | person G: Owner, `action: accepted`, `user` network-cleared | 7 (G2 condition: reader network-cleared-2 may open the interaction, not G) |
+| RL-CAPTURE-OUTCOME-HIDDEN | network-cleared | email, Network, general; **confirmed** after its seed outcome | internal, **Network person G at sensitivity sensitive** (Owner, `ai-confirmed`) | person G: Owner, `action: accepted`, `user` network-cleared | 7 (G2 condition: the owner is cleared for G; reader **network-general** may open the interaction, not G) |
 
-The stakeholder-role links on these 7 interactions number exactly 20, split Policy setter 7, Customer / developer 6,
-Owner 3, Regulator 4 (FR-018 item 1, relative 5%), balanced by the generator with extra external links on them.
+G is a Network person the owner may open, so the recorded acceptance is one the hub can produce (S2); the reader,
+cleared to general only, may open the interaction and neither G, G's link nor the suggestion row (the row is sensitive
+by RS-21).
+
+**Split (FR-018 item 1)**: the stakeholder-role links on **all records this step creates** number exactly 20, split
+Policy setter 7, Customer / developer 6, Owner 3, Regulator 4 (35%, 30%, 15%, 20%), balanced by the generator with extra
+external links on the 7 interactions. A record added with links (none is planned: research R-14) takes its links out of
+these 20, never on top, so Owner stays 15% (allowed 14.25% to 15.75%). The one record that may be added, a document with
+no link for item 9, adds none.
 
 ### Links added to existing items (no new record)
 
+**How the items are chosen, so that earlier answer keys stay true** (FR-018 last paragraph):
+
+1. A record or person is **eligible** only when neither its item id nor its record id appears in the answer key or the
+   plan of F-016 (`interaction-*`), F-014 (`register-*`) or F-051 (`design-system-*`), and, for a person, their
+   organisation and its parents are not a subject of those keys (their roll-up pages would change).
+2. Every added link joins an eligible record to an eligible external person, with both ends open to `network-cleared`
+   unless the case says otherwise. The generator takes the eligible items in item-id order, so two builds agree.
+3. `pack.json` items are not edited (the links are seed rows of this step), so SYN-CHK-08 and F-048's `answer-key.json`
+   are unchanged; an added link changes no record's scope or level, so the access answer key holds.
+4. The step fails, naming the case, if too few items are eligible. A test asserts rule 1 for every added link, and the
+   earlier answer-key suites run unchanged.
+
+**Observed** at plan time (pack 2.12.0, rule 1 without the organisation condition): 27 eligible confirmed meetings, 9
+eligible external people (5 of them Network), and eligible commitments (11), issues (120), risks (8), documents (1) and
+positions (6). The organisation condition is checked by the generator.
+
 | Key | What | FR-018 item |
 |---|---|---|
-| RL-ROLES-ON-TYPES | one link in each stakeholder role on one existing record of each six types (reuse first). Whether the seed holds a position row was not read in this session: if a type has no row, the step adds one record of that type, titled under WVR-002 (not an interaction, so outside R-14's count), and a generator test fails if any of the six types has no record (DEC-F015-04) | 1 |
-| RL-TWO-ROLES-MEETING ×6 | six confirmed meetings get a second link for an already-linked person in another stakeholder role | 2 |
-| RL-THREE-ROLES | one confirmed meeting where one person holds three roles | 2 |
+| RL-ROLES-ON-TYPES | one link in each stakeholder role on one existing eligible record of each six types (all six are in the seed) | 1 |
+| RL-TWO-ROLES-MEETING ×6 | six eligible confirmed meetings: an eligible person holds two stakeholder roles (the second link, or both, added) | 2 |
+| RL-THREE-ROLES | one more eligible confirmed meeting where one eligible person holds three roles | 2 |
 | RL-MULTI-ROLE-PEOPLE | at least 4 people hold two or more roles across their history (met by the cases above; checked) | 2 |
 | RL-CLIENT-ROLES | internal people linked in two client roles: the existing placeholder "Distributor" and one more placeholder client role named in `role-lens-plan.json` under WVR-002, labelled "(placeholder)" | 3 |
 | RL-RETIRED-ROLE | a link in the seed's retired stakeholder role on a confirmed record network-cleared may open | 4 |
 | RL-SCOPE-SPREAD | Regulator links on records in both scopes and at each sensitivity; a Retail-facing record with a canary phrase and a Regulator link; RL-HIDDEN-ONLY-LINK: a Network record network-cleared may open whose only Regulator link is to a Retail-facing person | 5 |
 | RL-ROLES-SEEN-DIFF | person B holds Owner on a confirmed meeting where person C holds Regulator | 8 |
-| RL-NO-LINK | a document with no person link (reused if the pack has one) | 9 |
+| RL-NO-LINK | a record of the six types with no person link: an existing one is reused; else one document is added with no link, titled under WVR-002 (the seed's one document has a link, **Observed**) | 9 |
 | RL-MIXED-TYPE | one person's linked commitments: some with a Regulator link, some without | 10 |
 
 Reused from F-016's seed step (with a new answer-key entry, no new item; FR-018 last paragraph): the draft with a
@@ -149,7 +185,8 @@ type with the chosen role for one person and 301 people for one organisation (FR
 ### Largest change set in the pack
 
 RL-CAPTURE-TWO-ROLES saved with all rows kept: 1 interaction write + 3 link writes (A twice, B) + 3 suggestion writes =
-7; RL-CAPTURE-ACTIONS: 1 + 3 + 4 = 8; with F-016's kept links, at most 9. Well under 60.
+7; RL-CAPTURE-ACTIONS: 1 + 3 + 4 = 8; with F-016's kept links, at most 9. Well under 60. The cap of S5 is tested with
+rows made at test time (TS-10), not from the seed.
 
 ## 6. Confirm: order of checks (F-016 FR-021 extended; FR-012)
 
@@ -171,14 +208,16 @@ interaction stays Draft.
 | Lens body property and schema | `lens`, `RoleLensChoice` |
 | Session mark key | `srih.roleLens` |
 | New read doors | `getRoleLensChoices`, `listLinkedRecords`, `listRoleSuggestions` |
-| Changed doors | `getTimeline`, `listRemovedInteractions`, `listRecords`, `updateInteraction`, `confirmInteraction` |
+| Changed doors | `getTimeline`, `listRemovedInteractions`, `listRecords`, `searchRecords`, `updateInteraction`, `confirmInteraction` |
+| Reply flags | `more` (`listRoleSuggestions`; `LinkedLists`), `lensComplete` (`listRecords`, `searchRecords`), `complete` (removed list) |
+| Entry-kind lens support | `supportsLens` |
 | Save inputs | `LinkInput.suggestion`, `InteractionChange.rejectedSuggestions` |
 | Suggestion outcome values | `accepted`, `edited`, `rejected` (field `action`) |
 | Role source values | `user`, `ai-confirmed` (field `roleSource`) |
 | Store answer fields | `HasHiddenLinks`, `HasHiddenLinksWithoutRole` |
-| New store column and rule | `suggestedPerson` (`srih_suggestedperson`), RS-21 |
+| New store column and rule | `suggestedPerson` (read `_srih_suggestedperson_value`, write `srih_suggestedperson@odata.bind`), RS-21 |
 | Refusal reasons | `confirm_rule_role_missing` (reused), `suggestion_not_decided`, `suggestion_not_shown`, `role_side_mismatch` (reused), `not_on_list` (reused) |
-| Contract marker | `x-srih-role-lens`: `required`, `served-by:<operationId>` or `not-a-list` (with `x-srih-role-lens-reason`) |
+| Contract marker | `x-srih-role-lens`: `required`, `served-by:<operationId>`, `not-a-list` (with `x-srih-role-lens-reason`) or `no-six-type-records`; on every served read door |
 | Surfaces | LS-01 to LS-08 (`research.md` R-04) |
 | Answer key file | `data/synthetic/answer-key/role-lens-answer-key.json` (schema `contracts/role-lens-answer-key.schema.json`) |
 
