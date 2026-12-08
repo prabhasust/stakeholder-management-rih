@@ -122,7 +122,7 @@ test("FR-017 Discard asks first, then removes the item", async ({ page }) => {
 test("TS-07 Add person opens the register's form, and the new person joins the review with what was typed kept", async ({ page }) => {
   await openSaved(page, "CAP-C02-unknown-sender");
   await page.getByLabel("Title (Required)").fill("Kept while adding a person");
-  await page.getByRole("button", { name: /^Add person/ }).click();
+  await page.getByRole("listitem").filter({ hasText: "gov-006@gov-sim.example" }).getByRole("button", { name: "Add person" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Add person" });
   await expect(dialog.getByLabel("Work email")).toHaveValue("gov-006@gov-sim.example");

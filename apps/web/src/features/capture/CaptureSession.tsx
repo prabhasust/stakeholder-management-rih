@@ -3,7 +3,7 @@
 // load of the app carries none of it.
 import { useEffect, useId, useMemo, useState } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
-import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { SecondaryButton, SECONDARY_BUTTON_CLASS } from "../../shared/components/SecondaryButton";
 import type { BackendDoorOptions } from "../../shared/records/backend-door";
 import { registerHeaderControl } from "../../shared/shell/header-controls";
 import { navigate } from "../../shared/shell/routing";
@@ -33,7 +33,7 @@ function useHeaderCount(client: CaptureClient): void {
     return registerHeaderControl({
       place: "capture-inbox",
       render: () => (
-        <InAppLink path={CAPTURE_INBOX_PATH} className="header-count">
+        <InAppLink path={CAPTURE_INBOX_PATH} className={`${SECONDARY_BUTTON_CLASS} header-count`}>
           {INBOX_WORDS.headerLink} <span className="kind-chip">{count}</span>
         </InAppLink>
       ),

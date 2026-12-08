@@ -24,6 +24,160 @@
   }
 }
 
+/* The review: headline, steps, the two cards, then the bar fixed at the foot (design-system.md 12.3). */
+.capture-review,
+.capture-fields,
+.capture-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.capture-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.capture-review-title {
+  margin: 0;
+  color: var(--component-title-text);
+  font-family: var(--component-type-display-family);
+  font-size: var(--font-size-title-2);
+  overflow-wrap: anywhere;
+}
+
+.capture-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.capture-note {
+  display: block;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+}
+
+.capture-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+@media (min-width: 1280px) {
+  .capture-cards {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.capture-original {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.capture-subject {
+  font-weight: var(--font-weight-strong);
+}
+
+.capture-facts div {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.capture-facts dt {
+  flex: 0 0 calc(var(--space-unit) * 10);
+  color: var(--color-text-muted);
+}
+
+.capture-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+/* Plain text with its own line breaks. */
+.capture-body {
+  margin: var(--space-2) 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.capture-files,
+.capture-choices,
+.capture-unmatched {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-files {
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.capture-choices,
+.capture-unmatched {
+  flex-direction: column;
+}
+
+.capture-choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.capture-unmatched li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.capture-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-sm) var(--density-pad);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+
+.capture-action-bar .form-error {
+  flex-basis: 100%;
+}
+
+.capture-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* On a phone the bar sits above the shell's bottom bar, as the interaction form's does. */
+@media (max-width: 767px) {
+  .capture-action-bar {
+    bottom: calc(var(--space-unit) * 7);
+  }
+}
+
 /* One column of settings cards that stays easy to read on a wide screen. */
 .capture-profile {
   display: flex;

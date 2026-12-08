@@ -72,11 +72,11 @@ export function DateField(props: FieldProps) {
 }
 
 /** Longer text; it grows with what is typed. */
-export function TextArea(props: Omit<FieldProps, "controlRef"> & { controlRef?: (element: HTMLTextAreaElement | null) => void }) {
-  const { value, onChange, controlRef } = props;
+export function TextArea(props: Omit<FieldProps, "controlRef"> & { controlRef?: (element: HTMLTextAreaElement | null) => void; maxLength?: number }) {
+  const { value, onChange, controlRef, maxLength } = props;
   return (
     <FormField {...props} control={(control) => (
-      <textarea {...control} className="form-control form-text-area" ref={controlRef} rows={3} value={value}
+      <textarea {...control} className="form-control form-text-area" ref={controlRef} rows={3} maxLength={maxLength} value={value}
         onChange={(event) => onChange(event.target.value)} />
     )} />
   );

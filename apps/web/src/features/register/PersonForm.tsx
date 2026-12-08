@@ -110,48 +110,48 @@ export function PersonForm({ inDialog }: { inDialog?: PersonFormInDialog }) {
 
   const cancel = inDialog?.onCancel ?? (() => navigate(STAKEHOLDERS_PATH));
   const form = (
-      <div data-testid="person-form">
-          <form
-            data-testid="record-form" aria-label="New person" noValidate
-            onSubmit={(event) => { event.preventDefault(); void onSave(); }}
-            className="register-form"
-          >
-            <FormSection title="About the person">
-              <FieldGrid narrow={narrow}>
-                <TextInput {...field("givenName")} />
-                <TextInput {...field("familyName")} />
-                <SelectField
-                  {...field("organisation")} placeholder={organisations.status === "loading" ? "Loading organisations" : "Choose an organisation"}
-                  choices={organisations.status === "ready" ? organisations.choices : []} busy={organisations.status === "loading"}
-                  hint={organisations.status === "failed" ? "The hub could not load the organisations. Try again later." : undefined}
-                />
-                <TextInput {...field("positionTitle")} />
-                <TextInput {...field("branch")} />
-                <TextInput {...field("workEmail")} type="email" />
-                <TextInput {...field("workPhone")} type="tel" />
-              </FieldGrid>
-            </FormSection>
-            <FormSection title="Who can see it and who looks after it">
-              <FieldGrid narrow={narrow}>
-                <SelectField {...field("team")} choices={TEAM_CHOICES} placeholder="Choose a team" />
-                <SelectField {...field("sensitivity")} choices={SENSITIVITY_CHOICES} />
-                <ReadOnlyOwner displayName={user.displayName} />
-              </FieldGrid>
-            </FormSection>
-            {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
-            {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
-            <ActionBar
-              secondary={<SecondaryButton label="Cancel" onClick={cancel} disabled={create.busy} />}
-              primary={<SaveButton saving={create.busy} />}
+    <div data-testid="person-form">
+      <form
+        data-testid="record-form" aria-label="New person" noValidate
+        onSubmit={(event) => { event.preventDefault(); void onSave(); }}
+        className="register-form"
+      >
+        <FormSection title="About the person">
+          <FieldGrid narrow={narrow}>
+            <TextInput {...field("givenName")} />
+            <TextInput {...field("familyName")} />
+            <SelectField
+              {...field("organisation")} placeholder={organisations.status === "loading" ? "Loading organisations" : "Choose an organisation"}
+              choices={organisations.status === "ready" ? organisations.choices : []} busy={organisations.status === "loading"}
+              hint={organisations.status === "failed" ? "The hub could not load the organisations. Try again later." : undefined}
             />
-          </form>
-        {create.matches !== undefined && (
-          <DuplicateWarning
-            matches={create.matches} saving={create.busy} onCancel={create.closeWarning}
-            onOpenExisting={(match) => navigate(recordPathOf(match.kind, match.id))} onSaveAnyway={() => void create.saveAnyway()}
-          />
-        )}
-      </div>
+            <TextInput {...field("positionTitle")} />
+            <TextInput {...field("branch")} />
+            <TextInput {...field("workEmail")} type="email" />
+            <TextInput {...field("workPhone")} type="tel" />
+          </FieldGrid>
+        </FormSection>
+        <FormSection title="Who can see it and who looks after it">
+          <FieldGrid narrow={narrow}>
+            <SelectField {...field("team")} choices={TEAM_CHOICES} placeholder="Choose a team" />
+            <SelectField {...field("sensitivity")} choices={SENSITIVITY_CHOICES} />
+            <ReadOnlyOwner displayName={user.displayName} />
+          </FieldGrid>
+        </FormSection>
+        {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
+        {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
+        <ActionBar
+          secondary={<SecondaryButton label="Cancel" onClick={cancel} disabled={create.busy} />}
+          primary={<SaveButton saving={create.busy} />}
+        />
+      </form>
+      {create.matches !== undefined && (
+        <DuplicateWarning
+          matches={create.matches} saving={create.busy} onCancel={create.closeWarning}
+          onOpenExisting={(match) => navigate(recordPathOf(match.kind, match.id))} onSaveAnyway={() => void create.saveAnyway()}
+        />
+      )}
+    </div>
   );
   // A dialog is its own card; on its own page the form sits in one.
   return inDialog ? form : <Page><Card>{form}</Card></Page>;

@@ -388,8 +388,8 @@ aside.detail-panel .detail-panel-close-words {
 /* A list in one card whose rows are chosen, one at a time (F-018 capture inbox): `ListRow` parts, hairlines between. */
 .select-list {
   margin: 0;
-  padding: 0;
-  overflow: hidden;
+  /* Room around each row for the focus ring, which sits outside it. */
+  padding: var(--space-1);
   list-style: none;
   background: var(--component-card-background);
   border: 1px solid var(--component-card-border);
@@ -414,14 +414,19 @@ aside.detail-panel .detail-panel-close-words {
   border-left-color: var(--component-toggle-selected-text);
 }
 
-.select-list-item:focus-visible {
-  outline: var(--component-focus-width) solid var(--component-focus-ring);
-  outline-offset: calc(var(--component-focus-width) * -1);
-}
-
 .select-list-item .kind-chip {
   display: inline-block;
   margin-left: var(--space-1);
+}
+
+/* A header button that is a link and carries a count chip, so it matches the buttons beside it. */
+.header-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-decoration: none;
+  white-space: nowrap;
+  font-weight: var(--font-weight-strong);
 }
 
 /* The steps of a short task (Stepper; design-system.md 12.3). */

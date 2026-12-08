@@ -14,6 +14,7 @@ import {
   openHubUnavailable, openMorePanel, openPrivacyNotice, openSignInMessage, openUserMenu, ownerPickerDialog, userWithRole,
   type DialogCase,
 } from "./design-screen-states";
+import { userOf } from "./capture-support";
 import { moveTo, signInAsSeeded } from "./framework-support";
 import { packRisk, riskPack } from "./risk-support";
 import { acceptPrivacyNoticeIfShown, signInButtonName } from "./support";
@@ -237,12 +238,29 @@ const RISK_ENTRIES: readonly DesignScreen[] = [
   riskScreen("risk-new-form", "new risk form", () => "/risks/new", "risk-form"),
 ];
 
+/** F-018's capture screens, in the same row: the inbox with a review open, and the user's profile page. */
+const captureScreen = (id: string, state: string, open: (page: Page) => Promise<void>): DesignScreen =>
+  ({ id, row: 27, states: [state], feature: "F-018", user: userOf("CAP-C35-se-lead-inbox-at-T"), open });
+
+const CAPTURE_ENTRIES: readonly DesignScreen[] = [
+  // Choosing an item selects it beside the list on a wide screen and opens its own page on a narrow one.
+  captureScreen("capture-inbox-review", "capture review", async (page) => {
+    await moveTo(page, "/capture-inbox");
+    await page.getByRole("option").first().click();
+    await expect(page.getByRole("region", { name: "Review record" })).toBeVisible();
+  }),
+  captureScreen("capture-profile", "profile", async (page) => {
+    await moveTo(page, "/profile");
+    await expect(page.getByRole("heading", { name: "Calendar matching" })).toBeVisible();
+  }),
+];
+
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
-  ...INTERACTION_ENTRIES, ...RISK_ENTRIES,
+  ...INTERACTION_ENTRIES, ...RISK_ENTRIES, ...CAPTURE_ENTRIES,
 ];
 
 /**

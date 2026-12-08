@@ -84,6 +84,19 @@ export const REVIEW_WORDS = {
   closed: "This item is no longer waiting. Open your capture inbox again.",
   loading: "Loading this item…",
   loadFailed: "The hub could not open this item.",
+  steps: ["Source", "Review", "Save"],
+  sender: "From",
+  recipients: "To",
+  organiser: "Organiser",
+  attendees: "Attendees",
+  time: "Time",
+  notSavedBecause: (reason: string) => `Not saved: ${reason}`,
+  emailSubtitle: (sender: string | undefined, day: string) => (sender === undefined ? `Email · ${day}` : `Email from ${sender} · ${day}`),
+  meetingSubtitle: (when: string) => `Meeting · ${when}`,
+  noteSubtitle: (day: string) => `Notes added ${day}`,
+  recordedClosed: (owner: string) => `Already recorded. ${owner} saved this as an interaction.`,
+  recordedNeedsOwner: (owner: string) => `Already recorded by ${owner}. Ask them to add you. You can dismiss this item.`,
+  unnamedOwner: "Another user",
 } as const;
 
 /** The refusals of confirm and dismiss, by the reason the problem's `field` names. */
