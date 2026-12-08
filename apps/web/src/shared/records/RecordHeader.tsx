@@ -1,7 +1,7 @@
 // The record page's header (F-013 FR-016, FR-018, FR-037; design reference §5): initials, the record's name (shortened
 // when long, full on focus and for a screen reader), its type, its status as icon and word, at most four key facts, and
 // for a Sensitive or Ministerial – restricted record the sensitivity badge with its lock.
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "../components/Avatar";
 import { Icon, type IconName } from "../components/Icon";
 import { InAppLink } from "../components/InAppLink";
@@ -53,35 +53,54 @@ interface TitleRowProps {
 }
 
 /**
+ * A record's actions: at most one primary button and a "More actions" menu. Shared by the title row and by a page that
+ * puts its actions in its header card (design-system.md 12.1).
+ */
+export function RecordActions({ primaryAction, moreActions = [] }: Pick<TitleRowProps, "primaryAction" | "moreActions">) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const menuButton = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      {primaryAction !== undefined && <PrimaryButton label={primaryAction.label} onClick={primaryAction.run} />}
+      {moreActions.length > 0 && (
+        <div className="more-actions">
+          <button ref={menuButton} type="button" className="button-secondary" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} onClick={() => setMenuOpen(!menuOpen)}>
+            More actions
+          </button>
+          {menuOpen && (
+            <ul role="menu" id={menuId} className="panel-list">
+              {moreActions.map((action) => (
+                <li key={action.label} role="none">
+                  <button type="button" role="menuitem" onClick={() => {
+                    // The item leaves the page with the menu, so focus moves to the menu's button first: a dialog
+                    // the action opens then has somewhere to give focus back to.
+                    menuButton.current?.focus();
+                    setMenuOpen(false);
+                    action.run();
+                  }}>{action.label}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
  * The title row (UI-20, FR-053): a back link, the name, the type in words, at most one primary button and a "More actions"
  * menu. There is no lock icon here: sensitivity is shown by the trust strip in the band, never in the title.
  */
-export function TitleRow({ listName, listPath, name, typeLabel, primaryAction, moreActions = [] }: TitleRowProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuId = useId();
+export function TitleRow({ listName, listPath, name, typeLabel, primaryAction, moreActions }: TitleRowProps) {
   return (
     <div className="title-row" data-testid="title-row">
       <InAppLink path={listPath}>{`Back to ${listName}`}</InAppLink>
       <div className="title-row-main">
         <h2 className="title-row-name" data-testid="record-name"><TruncatedText text={name} maxCharacters={NAME_PLACE} /></h2>
         <span data-testid="record-type">{typeLabel}</span>
-        {primaryAction !== undefined && <PrimaryButton label={primaryAction.label} onClick={primaryAction.run} />}
-        {moreActions.length > 0 && (
-          <div className="more-actions">
-            <button type="button" className="button-secondary" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} onClick={() => setMenuOpen(!menuOpen)}>
-              More actions
-            </button>
-            {menuOpen && (
-              <ul role="menu" id={menuId} className="panel-list">
-                {moreActions.map((action) => (
-                  <li key={action.label} role="none">
-                    <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); action.run(); }}>{action.label}</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        <RecordActions primaryAction={primaryAction} moreActions={moreActions} />
       </div>
     </div>
   );

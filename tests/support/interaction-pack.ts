@@ -51,7 +51,11 @@ export const interactionPlan = () => readJsonIfThere<InteractionPlan>(PATHS.inte
 
 /** The interaction rows of the records seed (fault fixtures left out). */
 export const interactionRows = (): Row[] => rowsOf("srih_interactions");
-export const linkRows = (): Row[] => rowsOf("srih_links");
+/** The link rows of the interaction history. A link to a risk (F-023) is not part of it; F-023's pack tests check those. */
+export const linkRows = (): Row[] => {
+  const riskIds = new Set(rowsOf("srih_risks").map((risk) => risk.srih_riskid));
+  return rowsOf("srih_links").filter((link) => !riskIds.has(link._srih_artefact_value));
+};
 
 /** The types the seeded setting `interaction.types` holds. */
 export function seededTypes(): PlanType[] {

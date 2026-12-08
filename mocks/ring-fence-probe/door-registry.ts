@@ -80,6 +80,9 @@ export const RECORD_DOORS = [
   "register-person-card", "register-organisation-card",
   // F-051 T012: the count read. It names no record, so a reply carrying a hidden one would be the leak.
   "register-counts",
+  // F-023 T032: the six risk read doors.
+  // Not "risk-contacts": restricted person items hold the store name "contacts", so the report guard would refuse it.
+  "risk-list", "risk-matrix", "risk-escalated", "risk-settings", "risk-contact-list", "risk-page",
   // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
   // when its handler is built (T017 `getTimeline`, T022 `getInteraction`, and the later tasks the rest).
   "getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource",
@@ -143,6 +146,12 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
     });
   }
   if (door === "register-counts") return send("GET", "/api/v1/register/summary/by-organisation-type", token);
+  if (door === "risk-list") return send("GET", "/api/v1/risks?status=all&includeArchived=true&pageSize=100", token);
+  if (door === "risk-matrix") return send("GET", "/api/v1/risks/matrix?status=all&includeArchived=true", token);
+  if (door === "risk-escalated") return send("GET", "/api/v1/risks/escalated", token);
+  if (door === "risk-settings") return send("GET", "/api/v1/risks/settings", token);
+  if (door === "risk-contact-list") return send("GET", "/api/v1/risks/settings/escalation-contacts/elt", token);
+  if (door === "risk-page") return send("GET", `/api/v1/risks/${id}`, token);
   // F-016's six read doors, at the paths of the interaction contract. Until a door's handler is built the path is not
   // routed and the reply is 404, a refusal; the door is then reported with no data behind it, as the register doors were.
   const recordType = target.table === "organisation" ? "organisation" : "person";

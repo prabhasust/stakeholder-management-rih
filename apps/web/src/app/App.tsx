@@ -11,6 +11,7 @@ import { createInteractionClient } from "../features/interactions/interaction-cl
 import { InteractionSessionProvider } from "../features/interactions/interaction-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
+import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
@@ -46,6 +47,8 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
+  // F-023: the risk screens sign in the same way; their client is built when one of them is opened.
+  const riskSignIn = useMemo(() => ({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }), [deps.client]);
   // F-016: the timeline building block's client, over the same sign-in client, so a timeline calls only the BFF too.
   const timeline = useMemo(
     () => createTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
@@ -78,7 +81,9 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
         <TimelineSessionProvider client={timeline}>
           <InteractionSessionProvider client={interactions}>
-            <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+            <RiskSessionProvider signIn={riskSignIn}>
+              <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+            </RiskSessionProvider>
           </InteractionSessionProvider>
         </TimelineSessionProvider>
       </RegisterSessionProvider>

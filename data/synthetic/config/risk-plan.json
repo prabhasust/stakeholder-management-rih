@@ -1,0 +1,142 @@
+{
+  "marker": "STATIC CONTENT - written by the build-time coding agent for F-023 under WVR-002, pending review (writing audit). Synthetic test data only.",
+  "testUserProfiles": {
+    "lead": { "holds": ["se_lead"], "clearance": { "network": "restricted", "retail-facing": "restricted" } },
+    "leadSensitive": { "holds": ["se_lead"], "clearance": { "network": "sensitive", "retail-facing": "sensitive" } },
+    "engagerOwner": { "holds": ["engager"], "clearance": { "network": "restricted" } },
+    "relOwner": { "holds": ["engager", "relationship_owner"], "clearance": { "network": "restricted" } },
+    "engagerGeneral": { "holds": ["engager"], "clearance": { "network": "general" } },
+    "retailEngager": { "holds": ["engager"], "clearance": { "retail-facing": "general" } },
+    "retailOwner": { "holds": ["engager"], "clearance": { "retail-facing": "restricted" } },
+    "steward": { "holds": ["data_steward"], "clearance": { "network": "restricted" } },
+    "execFull": { "holds": ["executive"], "clearance": { "network": "restricted", "retail-facing": "restricted" } },
+    "execSensitive": { "holds": ["executive"], "clearance": { "network": "sensitive", "retail-facing": "sensitive" } },
+    "execGeneral": { "holds": ["executive"], "clearance": { "network": "general", "retail-facing": "general" } },
+    "approver": { "holds": ["approver"], "clearance": { "network": "sensitive" } },
+    "relOwnerOnly": { "holds": ["relationship_owner"], "clearance": {} },
+    "admin": { "holds": ["hub_administrator"], "clearance": {} }
+  },
+  "categories": {
+    "parent": "Risk category",
+    "values": [
+      { "key": "regulatory", "name": "Regulatory change", "active": true },
+      { "key": "community", "name": "Community and reputation", "active": true },
+      { "key": "delivery", "name": "Delivery and timing", "active": true },
+      { "key": "legacy", "name": "Legacy program", "active": false }
+    ]
+  },
+  "matrix": {
+    "bands": [
+      { "id": "low", "name": "Low", "colourLevel": "green" },
+      { "id": "medium", "name": "Medium", "colourLevel": "amber" },
+      { "id": "high", "name": "High", "colourLevel": "red" }
+    ],
+    "bandsByLikelihoodThenConsequence": [
+      ["low", "low", "low", "medium", "medium"],
+      ["low", "low", "medium", "medium", "high"],
+      ["low", "medium", "medium", "high", "high"],
+      ["medium", "medium", "high", "high", "high"],
+      ["medium", "high", "high", "high", "high"]
+    ],
+    "testConfigurations": {
+      "cell-moved": { "likelihood": 2, "consequence": 2, "band": "high" },
+      "colour-changed": { "band": "medium", "colourLevel": "red" },
+      "band-without-level": { "band": "medium" },
+      "cell-unset": { "likelihood": 3, "consequence": 3 }
+    }
+  },
+  "contactLists": { "elt": ["execFull", "execGeneral", "lead"], "board": ["execSensitive", "approver"] },
+  "emptyContactListLevel": "board",
+  "canaryPhrase": "plum lighthouse register 0141",
+  "matrixRisks": [
+    { "title": "Consultation window may be too short", "actions": "Ask early for the draft timetable." },
+    { "title": "Meeting actions may not be followed up", "actions": "Check open actions every fortnight." },
+    { "title": "Contact changes may be missed", "actions": "Confirm contacts each quarter." },
+    { "title": "Briefing material may be out of date", "actions": "Review the briefing pack monthly." },
+    { "title": "Shared calendar may clash with sittings", "actions": "Check the sitting calendar before booking." },
+    { "title": "New reporting template may arrive late", "actions": "Prepare data in the current template." },
+    { "title": "Site visit may be postponed", "actions": "Offer two other dates." },
+    { "title": "Working group may change its terms", "actions": "Attend the next working group meeting." },
+    { "title": "Public forum may raise supply questions", "actions": "Prepare plain-English answers." },
+    { "title": "Policy review may reopen agreed points", "actions": "Keep the record of agreed points ready." },
+    { "title": "Directorate restructure may slow decisions", "actions": "Map the new decision makers." },
+    { "title": "Submission may miss the closing date", "actions": "Set an internal date one week early." },
+    { "title": "Community group may oppose the works plan", "actions": "Meet the group before works start." },
+    { "title": "Draft code change may add new duties", "actions": "Brief the leadership team on the draft." },
+    { "title": "Media interest may outpace our briefing", "actions": "Agree the message before comment." },
+    { "title": "Budget timing may delay a joint program", "actions": "Ask for the expected funding date." },
+    { "title": "Data request may exceed what we hold", "actions": "Agree the scope of the request." },
+    { "title": "Election period may pause engagement", "actions": "Move key meetings before the period." },
+    { "title": "Inquiry may ask for evidence at short notice", "actions": "Keep an evidence folder current." },
+    { "title": "Minister may seek a faster rollout", "actions": "Prepare options with their timing." },
+    { "title": "Planning approval may slip a season", "actions": "Raise the timing with the approver." },
+    { "title": "Joint statement may be released without us", "actions": "Ask for sight of drafts." },
+    { "title": "Agreed milestone may be publicly missed", "actions": "Warn early and offer a new date." },
+    { "title": "Rule change may stop a planned approach", "actions": "Prepare a second approach." },
+    { "title": "Loss of confidence in our reporting", "actions": "Reconcile figures before release." }
+  ],
+  "namedRisks": [
+    { "caseId": "RSK-ESC-ELT", "title": "Network upgrade timing may be questioned", "actions": "Brief the leadership team.", "scope": "network", "sensitivity": "general", "likelihood": 4, "consequence": 4, "category": "delivery", "owner": "engagerOwner",
+      "history": [{ "entryType": "set", "level": "elt", "by": "engagerOwner", "daysBeforeT": 30 }] },
+    { "caseId": "RSK-ESC-BOARD", "title": "Retail program may draw a formal complaint", "actions": "Prepare a response plan.", "scope": "retail-facing", "sensitivity": "sensitive", "likelihood": 5, "consequence": 4, "category": "community", "owner": "retailOwner",
+      "history": [{ "entryType": "set", "level": "board", "by": "lead", "daysBeforeT": 20 }] },
+    { "caseId": "RSK-ESC-RECENT", "title": "Regulator may bring a review forward", "actions": "Gather the review evidence now.", "scope": "network", "sensitivity": "sensitive", "likelihood": 4, "consequence": 5, "category": "regulatory", "owner": "engagerOwner",
+      "history": [{ "entryType": "set", "level": "elt", "by": "engagerOwner", "daysBeforeT": 3 }] },
+    { "caseId": "RSK-READY", "title": "Determination feedback may not be heard", "actions": "Request a meeting with the regulator.", "scope": "network", "sensitivity": "general", "likelihood": 3, "consequence": 4, "category": "regulatory", "owner": "engagerOwner", "history": [] },
+    { "caseId": "RSK-CLEARED", "title": "Consultation response may be late", "actions": "Track the response weekly.", "scope": "network", "sensitivity": "general", "likelihood": 3, "consequence": 3, "category": "delivery", "owner": "engagerOwner",
+      "history": [
+        { "entryType": "set", "level": "elt", "by": "engagerOwner", "daysBeforeT": 60 },
+        { "entryType": "clear", "level": "elt", "by": "lead", "daysBeforeT": 40, "note": "The response was lodged on time." }
+      ] },
+    { "caseId": "RSK-TWICE", "title": "Pricing submission may be challenged", "actions": "Review the submission with the team.", "scope": "network", "sensitivity": "sensitive", "likelihood": 4, "consequence": 4, "category": "regulatory", "owner": "engagerOwner",
+      "history": [
+        { "entryType": "set", "level": "elt", "by": "engagerOwner", "daysBeforeT": 90 },
+        { "entryType": "set", "level": "board", "by": "lead", "daysBeforeT": 70 },
+        { "entryType": "clear", "level": "board", "by": "lead", "daysBeforeT": 50, "note": "The challenge was withdrawn." }
+      ] },
+    { "caseId": "RSK-CLOSED", "title": "Old forum venue may be unavailable", "actions": "No further action.", "scope": "network", "sensitivity": "general", "likelihood": 2, "consequence": 2, "category": "delivery", "owner": "engagerOwner", "status": "closed",
+      "history": [
+        { "entryType": "set", "level": "elt", "by": "lead", "daysBeforeT": 120 },
+        { "entryType": "clear", "level": "elt", "by": "lead", "daysBeforeT": 100, "note": "A new venue was booked." }
+      ] },
+    { "caseId": "RSK-SOFTDEL", "title": "Duplicate entry about the venue", "actions": "No further action.", "scope": "network", "sensitivity": "general", "likelihood": 1, "consequence": 2, "category": "delivery", "owner": "engagerOwner", "archivedBy": "lead",
+      "history": [
+        { "entryType": "set", "level": "elt", "by": "lead", "daysBeforeT": 130 },
+        { "entryType": "clear", "level": "elt", "by": "lead", "daysBeforeT": 125, "note": "Raised in error." }
+      ] },
+    { "caseId": "RSK-ARCHIVED", "title": "Past inquiry may be reopened", "actions": "No further action.", "scope": "network", "sensitivity": "general", "likelihood": 2, "consequence": 3, "category": "regulatory", "owner": "engagerOwner", "status": "closed", "archivedBy": "steward",
+      "history": [
+        { "entryType": "set", "level": "board", "by": "lead", "daysBeforeT": 200 },
+        { "entryType": "clear", "level": "board", "by": "lead", "daysBeforeT": 180, "note": "The inquiry closed its report." }
+      ] },
+    { "caseId": "RSK-RETIRED-CAT", "title": "Earlier program commitments may be raised again", "actions": "Keep the closing letter ready.", "scope": "network", "sensitivity": "general", "likelihood": 2, "consequence": 4, "category": "legacy", "owner": "engagerOwner", "history": [] },
+    { "caseId": "RSK-OWNER-CHANGED", "title": "Handover may lose agreed next steps", "actions": "Write the next steps down.", "scope": "network", "sensitivity": "general", "likelihood": 3, "consequence": 2, "category": "delivery", "owner": "relOwner", "earlierOwner": "engagerOwner", "history": [] },
+    { "caseId": "RSK-OWN-ENGAGER", "title": "Follow-up meeting may not be booked", "actions": "Book it this week.", "scope": "network", "sensitivity": "general", "likelihood": 2, "consequence": 1, "category": "delivery", "owner": "engagerOwner", "history": [] },
+    { "caseId": "RSK-OWN-RELOWNER", "title": "Relationship may cool after staff moves", "actions": "Introduce the new contact.", "scope": "network", "sensitivity": "general", "likelihood": 3, "consequence": 5, "category": "community", "owner": "relOwner", "history": [] },
+    { "caseId": "RSK-OWN-SELEAD", "title": "Strategy message may be read two ways", "actions": "Agree one plain wording.", "scope": "network", "sensitivity": "general", "likelihood": 2, "consequence": 5, "category": "community", "owner": "lead", "history": [] },
+    { "caseId": "RSK-OWN-STEWARD", "title": "Contact records may fall out of date", "actions": "Run the quarterly check.", "scope": "network", "sensitivity": "general", "likelihood": 4, "consequence": 2, "category": "delivery", "owner": "steward", "history": [] },
+    { "caseId": "RSK-CANARY", "title": "Retail tariff feedback plum lighthouse register 0141", "actions": "Hold a feedback session.", "scope": "retail-facing", "sensitivity": "general", "likelihood": 4, "consequence": 3, "category": "community", "owner": "retailOwner", "history": [] }
+  ],
+  "links": [
+    { "linkCaseId": "regulator", "risk": "RSK-READY", "person": 1, "role": "Regulator" },
+    { "linkCaseId": "client-side", "risk": "RSK-READY", "person": 7, "role": "Distributor" },
+    { "linkCaseId": "retired-role", "risk": "RSK-CLEARED", "person": 1, "role": "retired" },
+    { "linkCaseId": "hidden-person", "risk": "RSK-2-1", "person": 3, "role": "Owner" },
+    { "linkCaseId": "policy-setter", "risk": "RSK-ESC-ELT", "person": 1, "role": "Policy setter" },
+    { "linkCaseId": "client-escalated", "risk": "RSK-ESC-ELT", "person": 7, "role": "Distributor" },
+    { "linkCaseId": "retail", "risk": "RSK-ESC-BOARD", "person": 4, "role": "Regulator" },
+    { "linkCaseId": "matrix-sensitive", "risk": "RSK-2-3", "person": 2, "role": "Regulator" },
+    { "linkCaseId": "closed", "risk": "RSK-CLOSED", "person": 1, "role": "Owner" },
+    { "linkCaseId": "soft-deleted", "risk": "RSK-SOFTDEL", "person": 2, "role": "Policy setter" },
+    { "linkCaseId": "archived", "risk": "RSK-ARCHIVED", "person": 1, "role": "Customer / developer" }
+  ],
+  "relations": [
+    { "risk": "RSK-READY", "table": "issue", "record": 1 },
+    { "risk": "RSK-READY", "table": "interaction", "record": 1 },
+    { "risk": "RSK-ESC-ELT", "table": "issue", "record": 3 },
+    { "risk": "RSK-ESC-ELT", "table": "interaction", "record": 2 },
+    { "risk": "RSK-CLOSED", "table": "issue", "record": 1 },
+    { "risk": "RSK-SOFTDEL", "table": "interaction", "record": 1 },
+    { "risk": "RSK-ARCHIVED", "table": "issue", "record": 1 }
+  ]
+}

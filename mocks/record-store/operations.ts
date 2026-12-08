@@ -11,8 +11,8 @@ import {
 import {
   API_BASE, canSeeStoredRow, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
 } from "./operation-context";
-import { checkAccessLogCreate, prepareCreate, refuseAccessLogWriter, refuseChange } from "./record-rules";
-import { refuseDeleteByPrivilege, refuseUpdateByPrivilege } from "./table-privileges";
+import { checkAccessLogCreate, prepareCreate, refuseAccessLogWriter, refuseChange, withRiskRating } from "./record-rules";
+import { refuseDeleteByPrivilege, refuseUpdateByPrivilege, refuseUpdateOfAppendOnly } from "./table-privileges";
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, type RecordStore, type StoredRow } from "./store";
 
@@ -235,13 +235,16 @@ function changeRecord(context: OperationContext, row: StoredRow, body: ColumnVal
   // RS-14 first: a role that may not make the change is told so before any other rule is read.
   const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body);
   if (refusal) return refusal;
-  context.store.change(row, body, context.userId);
+  context.store.change(row, withRiskRating(row.entitySet, body, row.columns), context.userId);
   return savedReply(context, row);
 }
 
 /** writeRecord: create (`If-None-Match: *`), change (`If-Match`) or archive (`statecode` 1). */
 export function writeRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
   if (headerText(context.headers["if-none-match"]) === "*") return createRecord(context, entitySet, id, body);
+  // RS-21 before the row is looked for: no user changes these rows, whether or not they can see one.
+  const appendOnly = refuseUpdateOfAppendOnly(entitySet);
+  if (appendOnly) return appendOnly;
   const row = findVisibleRow(context, entitySet, id);
   return row ? changeRecord(context, row, body) : notFoundReply();
 }

@@ -42,6 +42,8 @@ import {
 } from "./api/interaction-write-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
+import { serveRiskDoor } from "./api/risk-door-registry";
+import { riskOperationTakesBody, riskRouteOf, type RiskDoorServices } from "./api/risk-doors";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { groupsOfNamedUser } from "./directory-access/confirm-membership";
@@ -230,7 +232,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "record-list" | "record-one" | "record-search" | "register-read" | "register-write" | "assistant-ask" | "suggested-questions"
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
-  | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query";
+  | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
   if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
@@ -242,6 +244,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // "register-read" is any register door that takes no body (every GET, and archive, confirm and end secondary owner).
   const registerRoute = registerRouteOf(method, path);
   if (registerRoute) return registerOperationTakesBody(registerRoute.operation) ? "register-write" : "register-read";
+  // F-023's risk doors, split the same way.
+  const riskRoute = riskRouteOf(method, path);
+  if (riskRoute) return riskOperationTakesBody(riskRoute.operation) ? "risk-write" : "risk-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
   if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
   if (method === "POST" && INTERACTION_REMOVAL_PATH.test(path)) return "interaction-removal";
@@ -269,12 +274,14 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 /** The routes that take a JSON body; every other route refuses one. */
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
-  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query",
+  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write"];
+/** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
+const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -330,6 +337,7 @@ export function createBackendServer(options: BackendOptions): Server {
   const registerReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // F-016's interaction writes keep theirs the same way, apart from the register's.
   const interactionReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const riskReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
@@ -414,7 +422,8 @@ export function createBackendServer(options: BackendOptions): Server {
     // that takes one reads at most 4,000 characters of JSON.
     let body: unknown;
     if (BODY_ROUTES.includes(apiRoute)) {
-      const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
+      const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS
+        : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
       // naming `question`) and writes its one AI query entry (FR-007).
@@ -538,6 +547,20 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       // The register contract answers a stale If-Match with 412 (F-006's own routes keep 409).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
+    }
+    if (apiRoute === "risk-read" || apiRoute === "risk-write") {
+      const services: RiskDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: riskReplies,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = riskRouteOf(request.method, url.pathname)!;
+      const served = await serveRiskDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // A stale If-Match is 412 on the risk doors, as on the register's.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
     }
     if (apiRoute === "my-access") {
