@@ -65,6 +65,22 @@ Each fails with "`capture-answer-key.json` does not exist yet" (`tests/support/c
 
 ## Test evidence
 
+All **Observed** on 8 Dec in simulated mode. A run marked "before the fix" is followed by the rerun that cleared it.
+
+| Command | Result |
+|---|---|
+| T007 area run (the T007 line above) | 64 files passed, 1 failed; 1,024 tests passed, 1 failed (CAP-C36), 2 todo |
+| T008 area run (the T008 line above) | 131 files passed, 2 failed; 1,616 passed, 2 failed (CAP-C30, CAP-C36), 17 skipped, 2 todo |
+| T009 area run (the T009 line above) | 40 files passed, 1 failed; 337 passed, 2 failed (CAP-C14, CAP-C16) |
+| `npm run type-check`, `npm run lint`, `npm run build` | all passed |
+| `npm test -- tests/unit tests/contract packages --maxWorkers=3` | before the fix: 459 files passed, 5 failed; 5,453 tests passed, 6 failed (CAP-C14, CAP-C16, CAP-C30, served-contracts, two pack-items) |
+| the two pack-items files, after the fix | 37 passed |
+| `npm test -- tests/security --maxWorkers=2` | before the fix: 103 files passed, 2 failed; 707 passed, 2 failed (CAP-C36, foundation-scan), 2 todo |
+| foundation-scan and capture-access, after the fix | 36 passed, 1 failed (CAP-C30) |
+| `npm test -- tests/system/risk tests/system/record tests/system/access --maxWorkers=2` | 30 files, 311 tests, all passed |
+| `npm test -- services/bff scripts/check-token-use --maxWorkers=2` | 3 files, all passed |
+| `npm test -- apps/web packages/design-tokens --maxWorkers=2` | 58 files, 477 tests, all passed |
+
 
 ## How to read this change
 
