@@ -33,11 +33,13 @@ const dateAt = (day: number) => hubDaysBeforeT(-day).slice(0, 10);
 /** An empty column is left out of the row: the record store has no value for it, and not every column takes a null. */
 const withoutEmpty = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null));
 
-/** A capture record: the owner is its responsible person and the only one who may see it. */
+/**
+ * A capture record: the owner is its responsible person and the only seeded user who may see it (RS-21). The pack's
+ * viewer list stays the records seed's usual one, which decides nothing for a seeded user (F-006).
+ */
 function ownedRecord(kind: HubKind, number: number, owner: string, access: CaptureAccess | { scope: "hub-wide"; sensitivity: "general" }, day: number, row: Row): PackItem {
   const placement = { ...access, responsiblePersonId: owner, dateOffset: day };
-  const item = makeHubRecordItem(kind, number, { _srih_user_value: owner, ...withoutEmpty(row) }, placement, "general-personal");
-  return { ...item, permittedViewers: [owner] };
+  return makeHubRecordItem(kind, number, { _srih_user_value: owner, ...withoutEmpty(row) }, placement, "general-personal");
 }
 
 function accessOfOwner(owner: string, people: readonly RecordPerson[]): CaptureAccess {
@@ -188,6 +190,9 @@ function optInRecords(plan: CapturePlan, people: readonly CapturePerson[]): Pack
 
 const INTERNAL_RETAIL_PERSON = 8;
 
+// The plan types none of these "meeting": F-019's six-week answer lists every recent government meeting, and its
+// source limit must not move because capture seeded the records its confirmed items point to.
+
 function interactionRecords(plan: CapturePlan): PackItem[] {
   return plan.interactions.flatMap((planned, index) => {
     const responsiblePersonId = userIdOf(plan, planned.responsible);
@@ -200,7 +205,7 @@ function interactionRecords(plan: CapturePlan): PackItem[] {
       }
       : { srih_sourcetype: "synthetic" };
     const interaction = makeHubRecordItem("interaction", planned.number, {
-      srih_subject: planned.subject, srih_interactiontype: "meeting", srih_occurredat: hubDaysBeforeT(-planned.day),
+      srih_subject: planned.subject, srih_interactiontype: planned.type, srih_occurredat: hubDaysBeforeT(-planned.day),
       srih_status: "confirmed", srih_summary: planned.summary, _srih_responsibleperson_value: responsiblePersonId, ...source,
     }, placement, "sensitive");
     // F-016's rule for a confirmed interaction: at least one internal and one external person.

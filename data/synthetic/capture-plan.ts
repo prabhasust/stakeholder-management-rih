@@ -116,7 +116,7 @@ export interface CapturePlan {
   mail: PlannedMail[];
   meetings: PlannedMeeting[];
   notes: Array<{ noteId: string; quality: string; text: string }>;
-  interactions: Array<{ number: number; responsible: string; meeting: string | null; day: number; external: string; subject: string; summary: string }>;
+  interactions: Array<{ number: number; type: string; responsible: string;meeting: string | null; day: number; external: string; subject: string; summary: string }>;
   items: PlannedItem[];
   optInHistory: { user: string; decisions: Array<{ decision: "on" | "off"; day: number }> };
   inboxAtT: string;

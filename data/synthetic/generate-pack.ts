@@ -350,7 +350,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
   // F-018 (FR-036, SYN-KEY-04): the capture answer key first, from the plan's cases, then the items it describes.
   const captureKey = createCaptureAnswerKey(access.seededHubUsers, config.packVersion);
-  const captureItems = createCaptureItems(access.seededHubUsers, registerInputs.cast).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // The records are routed like every hub record. A message, meeting or attached letter already names its own seed (the
+  // letter is an email's attachment, so it must not be routed to the documents store).
+  const captureItems = createCaptureItems(access.seededHubUsers, registerInputs.cast)
+    .map((item) => (item.hubRecord ? { ...item, seedTargets: routeItem(item, routing) } : item));
   const captureGenerationLog: CaptureGenerationLog = {
     packVersion: config.packVersion,
     entries: [

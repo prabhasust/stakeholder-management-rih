@@ -137,7 +137,7 @@
     { "id": "CAP-CAL-C15-PRIVATE", "day": -4, "organiser": "EVO-007", "attendees": ["GOV-001"], "subject": "Private appointment with an officer", "body": "Private.", "detail": { "privacyMarking": "private" } },
     { "id": "CAP-CAL-C15-CONFIDENTIAL", "day": -5, "organiser": "EVO-007", "attendees": ["GOV-002"], "subject": "Confidential appointment with an officer", "body": "Confidential.", "detail": { "privacyMarking": "confidential" } },
     { "id": "CAP-CAL-C15-PERSONAL", "day": -6, "organiser": "EVO-007", "attendees": ["GOV-005"], "subject": "Personal appointment with an officer", "body": "Personal.", "detail": { "privacyMarking": "personal" } },
-    { "id": "CAP-CAL-C16", "day": -4, "organiser": "EVO-005", "attendees": ["EVO-003", "GOV-021"], "addresses": { "EVO-005": "evo-005@evo-sim.example" }, "scope": "retail-facing", "subject": "Household program coordination", "body": "Coordination of the household program." },
+    { "id": "CAP-CAL-C16", "day": -4, "organiser": "EVO-005", "attendees": ["EVO-001", "GOV-021"], "addresses": { "EVO-005": "evo-005@evo-sim.example" }, "scope": "retail-facing", "subject": "Household program coordination", "body": "Coordination of the household program." },
     { "id": "CAP-CAL-C17", "day": -3, "organiser": "EVO-005", "attendees": ["EVO-001", "GOV-021", "GOV-022"], "addresses": { "EVO-005": "evo-005@evo-sim.example" }, "scope": "retail-facing", "subject": "Hardship program design review", "body": "Review of the hardship program design." },
     { "id": "CAP-CAL-C18", "day": -3, "organiser": "GOV-001", "attendees": ["EVO-007"], "subject": "Optional industry briefing", "body": "An optional briefing.", "detail": { "responses": { "EVO-007": "declined" } } },
     { "id": "CAP-CAL-C19", "day": -15, "organiser": "EVO-001", "attendees": ["GOV-027"], "scope": "retail-facing", "subject": "Fleet charging check-in", "body": "Check-in on fleet charging." },
@@ -173,13 +173,13 @@
     }
   ],
   "interactions": [
-    { "number": 8001, "responsible": "EVO-005", "meeting": "CAP-CAL-C16", "day": -4, "external": "GOV-021", "subject": "Household program coordination", "summary": "Coordination of the household program, recorded from the capture inbox." },
-    { "number": 8002, "responsible": "EVO-005", "meeting": "CAP-CAL-C17", "day": -3, "external": "GOV-021", "subject": "Hardship program design review", "summary": "Review of the hardship program design, recorded with one of the two officers." },
-    { "number": 8003, "responsible": "EVO-001", "meeting": null, "day": -10, "external": "GOV-027", "subject": "Fleet charging planning call", "summary": "Planning call on fleet charging, recorded from the capture inbox." }
+    { "number": 8001, "type": "briefing", "responsible": "EVO-005", "meeting": "CAP-CAL-C16", "day": -4, "external": "GOV-021", "subject": "Household program coordination", "summary": "Coordination of the household program, recorded from the capture inbox." },
+    { "number": 8002, "type": "briefing", "responsible": "EVO-005", "meeting": "CAP-CAL-C17", "day": -3, "external": "GOV-021", "subject": "Hardship program design review", "summary": "Review of the hardship program design, recorded with one of the two officers." },
+    { "number": 8003, "type": "call", "responsible": "EVO-001","meeting": null, "day": -10, "external": "GOV-027", "subject": "Fleet charging planning call", "summary": "Planning call on fleet charging, recorded from the capture inbox." }
   ],
   "items": [
     { "ref": "C16-first", "owner": "EVO-005", "status": "confirmed", "meeting": "CAP-CAL-C16", "day": -4, "interaction": 8001, "rate": true },
-    { "ref": "C16-second", "owner": "EVO-003", "status": "new", "origin": "matched", "meeting": "CAP-CAL-C16", "day": -4, "rate": true },
+    { "ref": "C16-second", "owner": "EVO-001","status": "new", "origin": "matched", "meeting": "CAP-CAL-C16", "day": -4, "rate": true },
     { "ref": "C17-first", "owner": "EVO-005", "status": "confirmed", "meeting": "CAP-CAL-C17", "day": -3, "interaction": 8002, "rate": true },
     { "ref": "C17-second", "owner": "EVO-001", "status": "new", "origin": "matched", "meeting": "CAP-CAL-C17", "day": -3, "rate": true },
     { "ref": "C34-own", "owner": "EVO-001", "status": "confirmed", "meeting": "CAP-HIST-1", "day": -10, "interaction": 8003, "rate": true },
@@ -203,7 +203,7 @@
   "optInHistory": { "user": "EVO-001", "decisions": [{ "decision": "on", "day": -30 }, { "decision": "off", "day": -20 }, { "decision": "on", "day": -10 }] },
   "inboxAtT": "seLead",
   "captureRates": [
-    { "user": "EVO-001", "from": "T-90d", "to": "T", "matched": 4, "confirmed": 2, "rate": 50 },
+    { "user": "EVO-001", "from": "T-90d", "to": "T", "matched": 5, "confirmed": 2, "rate": 40 },
     { "user": "EVO-005", "from": "T-90d", "to": "T", "matched": 5, "confirmed": 3, "rate": 60 },
     { "user": "EVO-005", "from": "T-4d", "to": "T", "matched": 3, "confirmed": 2, "rate": 67 },
     { "user": "networkSensitive", "from": "T-90d", "to": "T", "matched": 0, "confirmed": 0, "rate": null }
@@ -246,8 +246,8 @@
     { "caseId": "CAP-C15-private-confidential-personal-events", "fr035Item": "A private, a confidential and a personal event with a known stakeholder", "seededInto": ["sys-021"], "sources": ["CAP-CAL-C15-PRIVATE@EVO-007", "CAP-CAL-C15-CONFIDENTIAL@EVO-007", "CAP-CAL-C15-PERSONAL@EVO-007"],
       "users": [{ "user": "EVO-007", "itemExpected": false }],
       "connectorTests": [{ "connector": "CON-03", "operation": "listEvents", "expected": "marked events are not returned" }] },
-    { "caseId": "CAP-C16-two-opted-in-first-links-everyone", "fr035Item": "A meeting of two opted-in engagers where the first links everyone", "seededInto": ["sys-021", "sys-006"], "sources": ["CAP-CAL-C16@EVO-005", "CAP-CAL-C16@EVO-003"],
-      "users": [{ "user": "EVO-005", "itemExpected": true, "matched": ["GOV-021"], "confirmOutcome": "confirmed", "alreadyRecorded": "none", "truthFrom": "CAP-CAL-C16" }, { "user": "EVO-003", "itemExpected": true, "matched": ["GOV-021"], "confirmOutcome": "already_recorded", "alreadyRecorded": "closed", "truthFrom": "CAP-CAL-C16" }] },
+    { "caseId": "CAP-C16-two-opted-in-first-links-everyone", "fr035Item": "A meeting of two opted-in engagers where the first links everyone", "seededInto": ["sys-021", "sys-006"], "sources": ["CAP-CAL-C16@EVO-005", "CAP-CAL-C16@EVO-001"],
+      "users": [{ "user": "EVO-005", "itemExpected": true, "matched": ["GOV-021"], "confirmOutcome": "confirmed", "alreadyRecorded": "none", "truthFrom": "CAP-CAL-C16" }, { "user": "EVO-001", "itemExpected": true, "matched": ["GOV-021"], "confirmOutcome": "already_recorded", "alreadyRecorded": "closed", "truthFrom": "CAP-CAL-C16" }] },
     { "caseId": "CAP-C17-two-opted-in-first-does-not", "fr035Item": "A meeting of two opted-in engagers where the first does not link everyone", "seededInto": ["sys-021", "sys-006"], "sources": ["CAP-CAL-C17@EVO-005", "CAP-CAL-C17@EVO-001"],
       "users": [{ "user": "EVO-005", "itemExpected": true, "matched": ["GOV-021", "GOV-022"], "confirmOutcome": "confirmed", "truthFrom": "CAP-CAL-C17" }, { "user": "EVO-001", "itemExpected": true, "matched": ["GOV-021", "GOV-022"], "marks": ["already_recorded_needs_owner"], "confirmOutcome": "not_offered", "dismissOutcome": "dismissed", "alreadyRecorded": "needs_owner", "truthFrom": "CAP-CAL-C17" }] },
     { "caseId": "CAP-C18-declined-meeting", "fr035Item": "A declined meeting", "seededInto": ["sys-021"], "sources": ["CAP-CAL-C18@EVO-007"], "users": [{ "user": "EVO-007", "itemExpected": false }] },

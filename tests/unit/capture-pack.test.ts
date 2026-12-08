@@ -216,7 +216,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
       expect(scopeOf(record.mockSeedForm), record.itemId).not.toBe("unknown");
       expect(record.mockSeedForm.srih_sensitivity, record.itemId).toBeDefined();
       expect(record.responsiblePersonId, record.itemId).toBe(record.mockSeedForm._srih_user_value);
-      expect(record.permittedViewers, record.itemId).toEqual([record.mockSeedForm._srih_user_value]);
+      // The usual records-seed viewer list: who may see a capture record is the owner rule (RS-21), not this list.
+      expect(record.permittedViewers, record.itemId).toEqual(["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"]);
       expect(typeof record.dateOffset, record.itemId).toBe("number");
     }
   });

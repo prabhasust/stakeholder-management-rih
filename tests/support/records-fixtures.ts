@@ -97,6 +97,13 @@ const CONFIGURATION_ENTITY_SETS: ReadonlySet<string> = new Set(["srih_roles", "s
 const ROLES_THAT_VIEW_BUSINESS: ReadonlySet<string> = new Set(["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"]);
 
 /**
+ * The one records-seed row that no seeded user may see, on purpose: F-018's CAP-C32 capture item. Only its owner
+ * could see it (RS-21), and the owner has lost the scope it is in. A test that expects every row to have a viewer
+ * leaves out this row by name and no other.
+ */
+export const ROW_ITS_OWNER_LOST_ACCESS_TO = "PACK-CAI-8014";
+
+/**
  * The seeded users who may see a row, worked out here from the rule in data-model.md (RS-09) and not by the mock's
  * own code, so a test can catch the mock getting it wrong. A row without its `mockSeedForm` is judged by scope and
  * clearance only.
