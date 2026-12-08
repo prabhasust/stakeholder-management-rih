@@ -1,18 +1,23 @@
-# Impact of spec gate feedback 1
+# Impact of spec gate feedback 1 and 2
 
 ## Files in this feature
 
-No `plan.md`, `research.md`, `data-model.md`, `contracts/`, `tasks.md` or `analysis.md` exists yet, so nothing downstream is out of date. `checklists/requirements.md` and `governance/packs/018-capture/G2-pack.md` were refreshed with this change. `reviews/spec-review.md` (pass 1) reviewed the earlier `spec.md`.
+No `plan.md`, `research.md`, `data-model.md`, `contracts/`, `tasks.md` or `analysis.md` exists yet, so nothing downstream is out of date. `checklists/requirements.md` and `governance/packs/018-capture/G2-pack.md` were refreshed with this change. `reviews/spec-review.md` (pass 2) reviewed the `spec.md` before feedback 2 was applied.
 
 ## What the plan must now carry
 
 | Change | Earlier feature touched | Spec |
 |---|---|---|
 | CON-03: shared meeting identity; read one chosen event for a user not opted in (change request) | F-017 | FR-020, FR-038, OI-09 |
-| Owner-only capture items in the access rule and record store mock | F-006, F-005 | FR-041, OI-10 |
+| **N1 interim**: F-016's write door accepts a "calendar event" source only from the confirming user's own capture item for that meeting; "View source" stays unavailable for meetings (DEC-F016-09, CR-F016-06 not taken up) | F-016 (write door) | FR-016, OI-11 |
+| Owner-only access rule and record store mock for capture items, opt-in records, read points, rate records and waiting attachment references, each with scope and sensitivity | F-006, F-005 | FR-041, OI-10 |
+| Access-log entry for reads of restricted or ring-fenced capture records | F-008 | FR-045 |
+| "Add notes" needs the column profile | F-006 (setting) | FR-025, FR-042 |
+| "Already recorded" check again at confirm | F-016 | FR-020 |
 | New fields and records: note text, shared identity, pointer, opt-in, read point, rate record, waiting references | F-005 (schema, ADR) | FR-019, FR-027, A-02 |
 | Shared identity on the interaction; "note" source type | F-016 | FR-020, Story 6 sc. 3 |
+| Capture's confirm is refused outside simulated mode wherever F-016's is (DEC-F016-CR09), so a person cannot run confirm in the sandbox until its conditions are met | F-016 | FR-016 |
 | Outlook add-in package and its sign-in registration | F-004 | FR-039, OI-02 |
 | No calendar subscriptions or notifications; matching only on the signed-in app's request | F-012, F-017 (operations unused) | FR-009 |
-| Retry for "label not applied" without a label call (may need a CON-05 change) | F-007 | FR-021 |
+| Retry for "label not applied" without a label call (may need a CON-05 change); document shown only to the confirming user until labelled | F-007 | FR-021 |
 | Profile page; "Capture" in the phone bottom bar | F-010 | FR-006, FR-026 |

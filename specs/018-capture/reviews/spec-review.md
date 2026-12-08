@@ -1,81 +1,61 @@
 # Independent review: spec gate
 
-Blocking findings: 3
+Blocking findings: 1
 
-Pass: 2
+Pass: 3
 
-Reviewed: `specs/018-capture/spec.md` (`a2e8ae8b8779`), `clarifications-pending.md`, `checklists/requirements.md`, `review/spec-feedback-1.md`, `review/impact.md` and `governance/packs/018-capture/G2-pack.md`, against E01 and the specify list of `prompts/author-self-check.md`. All pass 1 findings are fixed. N1 was missed by pass 1. N2 and N3 come from the new text.
+Reviewed: `specs/018-capture/spec.md` (`b7c507508356`), `clarifications-pending.md`, `checklists/requirements.md`, `review/spec-feedback-2.md`, `review/impact.md` and `governance/packs/018-capture/G2-pack.md`. All pass 2 findings are fixed. The one blocking finding comes from the new text that fixed N3.
 
 ## Blocking
 
-- **N1. A meeting cannot be confirmed or opened through F-016 as built (spec.md FR-016 line 296, A-01, coverage row FS-INT-05 line 461).**
-  - FR-016 confirms a meeting item under F-016's rules, with its source type and reference.
-  - F-016's write door checks every chosen source. For `calendar-event` the check always answers `not_openable` (`services/bff/src/interactions/source-view.ts:129`), and the save is refused 400 naming `source` (`services/bff/src/api/interaction-write-doors.ts:256`).
-  - "View source" on a calendar event always answers `source_unavailable`. This is DEC-F016-09 and CR-F016-06, still open with the product owner (`docs/roadmap.md` lines 135 and 143).
-  - The spec, the G2 pack and `impact.md` never mention either, and FS-INT-05 is marked "Covered".
-  - The plan would have to lift another feature's open restriction without a decision, or drop the meeting's source.
+- **R1. A hidden opt-in can come back to life and let the calendar be read again** (`spec.md` FR-006, FR-007, FR-041, P-19, and the edge case "An opt-in record the user can no longer read").
+  - An opt-in record takes all the user's team scopes and highest level at creation (FR-041). Losing any one of them hides it.
+  - While it is hidden, the hub may not read, change or delete it (FR-041). It still says "on".
+  - The user can then opt in again, which makes a second record, and later opt out of that one. FR-007's "discard the read point" cannot reach the hidden records.
+  - If the lost access returns (for example after a temporary team move), the old "on" record is readable again, next to the newer "off" one. The spec does not say which wins. A build that treats any readable "on" record as opted in reads the calendar of a user who opted out.
+  - The same happens with no second opt-in: matching was off, and it turns on again by itself. The edge case says no calendar is read "until they opt in again".
+  - This touches D5, NFR-PRV-03 ("Opt-out shall stop reads at once") and DC-07. No scenario covers access that returns.
 
-  Fix: decide and record one of these.
-  - (a) The product owner and security lead approve CR-F016-06. This is a calendar read, which DLG-001 does not delegate. Add it to OI-09 and cover "View source" for users who are not opted in or have opted out.
-  - (b) The restrictive interim. Confirming keeps the event reference taken from the user's own capture item, as a named change to F-016's write door. "View source" stays unavailable for meetings, FS-INT-05 is marked Partial, and an open item records it.
-
-- **N2. A capture user without the column profile cannot review or confirm their own pasted notes (FR-040 line 278, FR-042 line 301, US3 scenario 14).**
-  - FR-040 lets a Data Steward paste notes.
-  - The column profile roles are Engager, Relationship Owner and S&E Lead only (`data/synthetic/access-settings-seed.ts:32`).
-  - So a user whose only capture role is Data Steward sees their own text masked. FR-042 then says confirming carries it into the interaction's notes.
-  - F-016's door refuses a write that names a field hidden from the user (`interaction-write-doors.ts:61`, F-006 FR-003).
-  - The build must either bypass that control, saving text the person could not check, or leave an item that cannot be confirmed.
-
-  Fix: the restrictive rule is to refuse "Add notes" to a user without the column profile, with a plain message and a scenario. Say what happens to a waiting note item if the user later loses the profile (masked, dismiss only).
-
-- **N3. The new per-user records have no access rule (FR-006, FR-009, FR-024, FR-027 line 329, FR-041, A-02, OI-10).**
-  - Opt-in records, read points, rate records and waiting attachment references are new records in the record store.
-  - Only the rate record has "Nobody else MUST be able to read them". The explicit access-rule change (FR-041, OI-10) covers capture items only.
-  - None of the four is given a scope or sensitivity (DC-01, NFR-SEC-D03).
-  - Scope and sensitivity alone would let colleagues read a person's rate. This is the defect of pass 1 B2 again.
-  - Nothing says only the user may write their own opt-in. Another writer could cause a calendar to be read without consent (D5).
-
-  Fix: extend FR-041's scope, sensitivity and owner-only read and write rule to all four record types. Add them to OI-10, the ring-fencing test pack and a refusal scenario.
+  Fix: the restrictive rule, with one scenario (lose a scope, opt out or do nothing, regain it, no calendar read):
+  - the newest opt-in decision wins, and an older "on" record never turns matching back on;
+  - when a request from a capture user finds no readable opt-in, the hub records "off" under the user's current access, so that this newer record still wins after the access returns.
 
 ## Worth fixing
 
-- FR-041 and FR-043: items of a user cleared to restricted, or holding the ring-fenced scope, are restricted or ring-fenced records. FS-ACC-08 and F-016 FR-011 require their reads to be logged. FR-043 covers changes only, and FR-042 covers note text only. Require the log entry for inbox, review and count reads.
-- FR-041: the scope and sensitivity rule has no scenario that checks the values set at creation. Also, a user who loses a scope or clearance can no longer read old items, so duplicate detection would miss them (FR-003, FR-017) and offer the same source again. Say what is wanted.
-- FR-020, US4: require the "already recorded" check again at confirm. As written it runs when the item is opened, or for two confirms at the same moment. An item opened before the colleague confirmed could create a second interaction.
+- FR-021, FR-024 and P-19: a file already stored with "label not applied" whose waiting reference becomes unreadable is never labelled. Retries never run out, so support is never alerted, and no user sees it listed. The edge case and P-19 speak only of a file that was never stored. Say this case too, and alert UST support (no content) at the first "label not applied" result, not only when retries run out (FS-ACC-07, F-007 FR-035).
+- Key Entities, "Capture item": the new sentence about the four per-user records sits before "After dismissal it keeps only…", so "it" now reads as the waiting attachment reference. Move the new sentence to the end of the bullet.
 
 ## Checked and found sound
 
-Pass 1 blocking findings:
+Pass 2 findings:
 
 | Finding | Result |
 |---|---|
-| B1 meeting save and add-in package | Fixed (FR-038, FR-039; OI-09). See N1 for what happens at confirm |
-| B2 existing table, classes, owner-only items | Fixed for capture items (FR-019, FR-041, FR-042). See N2 and N3 |
-| B3 "Add me" | Fixed (FR-020). Recorded as not met (OI-07) |
-| B4 opting back in | Fixed (FR-007, US2 scenario 11, SC-004) |
-| B5 signed-in session | Fixed (FR-009, US2 scenarios 3 and 7, SC-002) |
-| B6 audit of create and dismiss | Fixed (FR-043) |
-| B7 email cases MSY-05, 08, 10 | Fixed (FR-020, FR-044, FR-035) |
-| B8 capture rate | Fixed (FR-027, US8). See N3 for enforcement |
-| B9 roles | Fixed (FR-040, US1 scenario 14) |
-| B10 Q2 and Q3 decisions | Fixed. No marker remains |
+| N1 meeting source at confirm | Fixed (FR-016, Story 3 sc. 19, OI-11). FS-INT-05 is Partial. It is in the G2 pack and `impact.md`. F-016's edit form does not send an existing source back, so later edits of such an interaction are not blocked by the source check |
+| N2 notes without the column profile | Fixed (FR-025, FR-042, Story 6 sc. 4 and 5) |
+| N3 access to the four per-user records | Fixed (FR-041, FR-028, OI-10, Story 3 sc. 16). See R1 for what follows when access is lost and returns |
+| Worth fixing: read logging | Fixed (FR-045, Story 3 sc. 18) |
+| Worth fixing: scope and level at creation; access lost later | Fixed (Story 3 sc. 17 and 20; known limit) |
+| Worth fixing: "already recorded" at confirm | Fixed (FR-020, Story 4 sc. 7) |
 
-- All fifteen pass 1 "worth fixing" points are applied.
 - `check_gate.py --baseline` and `--gate G1` pass.
 - The four hashes in the G2 pack match the files.
-- IT-07's scenario file, IT-09 and FS workflow 8.2 step 5 are quoted correctly.
-- Governance flags are answered. Nothing sends outside the organisation or adds out-of-scope functions.
-- ID coverage was checked by reading the table. My script for it was not permitted to run, so it is not a full traceability check.
+- No `[NEEDS CLARIFICATION]` marker is in `spec.md`.
+- The new coverage rows were checked by reading, not by a traceability script.
 
 ## Decisions for the approver
 
-The spec has no "(assumed - pending review)" line. These were decided by the coordinator under DLG-001.
+The spec has no "(assumed - pending review)" line. These are the coordinator's decisions under DLG-001, and the new proposal.
 
-| Question | Decision | Note |
+| Item | Decision | Note |
 |---|---|---|
-| Q1 | Add-in saves one chosen email or meeting | A meeting save lets CON-03 read an event without opt-in. The security lead decides at G3 (OI-09) |
+| Q1 | Add-in saves one chosen email or meeting | A meeting save without opt-in needs the security lead (OI-09) |
 | Q2 | Reads only on a request from the signed-in app | 30 minutes not met for signed-out users |
 | Q3 | Attachments take the user's chosen sensitivity | IT-06 not met |
 | Q4 | No AI | F-020 |
 | Q5 | References only | A deleted email loses the attachment |
 | B3 | "Already recorded" replaces "Add me" | Departs from the baseline until OI-07 is closed |
+| N1 | Keep the meeting's reference; "View source" unavailable | FS-INT-05 Partial (OI-11) |
+| N2 | "Add notes" refused without the column profile | - |
+| N3 | Four per-user records are owner-only | Security lead at G3 (OI-10) |
+| P-19 (proposal) | What follows when a user can no longer read their own records | Adds a second exception to "none lost" (NFR-AVL-11). See R1 |

@@ -31,8 +31,8 @@
 
 ## Notes
 
-- Validation run 2026-12-08, after spec gate feedback 1. 16 of 16 items pass.
-- Q1 to Q5 and findings B1 to B10 are marked "(decided - coordinator under DLG-001, 8 Dec 2026)". They are the delegate's decisions, not the product owner's own.
-- Parts of the baseline recorded as not met: IT-06 (seeded restricted letter), "Add me" (FS workflow 8.2 step 5, IT-09), the 30 minutes for signed-out users, and "none lost" for a deleted email.
+- Validation run 2026-12-08, after spec gate feedback 2. 16 of 16 items pass.
+- Q1 to Q5, findings B1 to B10 and N1 to N3 are marked "(decided - coordinator under DLG-001, 8 Dec 2026)". They are the delegate's decisions, not the product owner's own.
+- Parts of the baseline recorded as not met: IT-06 (seeded restricted letter), "Add me" (FS workflow 8.2 step 5, IT-09), the 30 minutes for signed-out users, "none lost" for a deleted email or a waiting reference its user can no longer read, and opening a meeting's source (FS-INT-05, Partial).
 - Catalogue names (`SYS-…`, `CON-…`) and the permission register's scope names are cited as identifiers of approved systems, not as design choices.
-- Every FR has at least one acceptance scenario or success criterion (checked FR-001 to FR-044 by hand).
+- Every FR has at least one acceptance scenario or success criterion (checked FR-001 to FR-045 by hand).

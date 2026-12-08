@@ -79,4 +79,17 @@ Raised at specify, 2026-12-08. **All five were decided at spec gate feedback 1**
 **Decision: A** (decided - coordinator under DLG-001, 8 Dec 2026). It meets IT-122's outcome without holding content, and keeps P20. Exception to "none lost": a deleted email loses the attachment. Time signed out uses up no retry, and storing uses the interaction's scope and sensitivity at that time.
 **If you pick B**: FR-024 changes, it depends on DEC-F012-02, and a retention limit is needed. **If you pick C**: FR-024 changes and IT-122 is recorded as not met.
 
+## Spec gate feedback 2 (pass 2 findings)
+
+Decided in `review/spec-feedback-2.md`, each the most restrictive option, each (decided - coordinator under DLG-001, 8 Dec 2026). None is a pending question.
+
+| Point | Options | Decision | Still open for a person |
+|---|---|---|---|
+| N1: F-016 refuses a calendar event as a source | (a) approve CR-F016-06; (b) keep the reference from the user's own capture item, "View source" unavailable | (b). FS-INT-05 is Partial | DEC-F016-09, CR-F016-06 (OI-11) |
+| N2: pasted notes of a user without the column profile | Refuse "Add notes"; or let them confirm text they cannot see | Refuse. A waiting note item of a user who loses the profile is dismiss only | - |
+| N3: access to the four new per-user records | Scope and sensitivity alone; or also owner-only | Owner-only read and write | Access-rule change (OI-10) |
+| Duplicates after a scope or clearance is lost | Read old items to detect them; or never read them and allow a new item | Never read them (known limit) | - |
+
+What follows from N3 and is not named in the feedback is a proposal (P-19 in `spec.md`), not a decision.
+
 assumed=0 open=0
