@@ -1,4 +1,20 @@
-# Impact of spec gate review changes — F-015
+# Impact of gate review changes — F-015
+
+## Plan feedback 1
+
+No task list exists yet, so none is invalidated. `spec.md` is unchanged, so G2 stays as it was. Each of the five
+blocking findings and every "Worth fixing" point is addressed; there is no reviewer note of disagreement.
+
+| Affected | What changed or follows | Who acts |
+|---|---|---|
+| `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`, `checklists/open-items.md` | Updated in this round | Done |
+| ADR-F015-04, -05, -06; CR-F015-01 to -04; D04, D05, D07, D11, D14; `architecture.md` §16 | Updated to match | Done |
+| G3 pack | Revision 2, new hashes | Done |
+| `tasks.md` (not yet written) | One CR per task, TS-01 first, TS-27 with CR-F015-03 A | Tasks stage |
+| Contracts of F-004, F-008, F-009, F-012, F-028 (and F-006, F-010, F-019) | Now touched: one marker line per read door (CR-F015-02 C) | Implement stage |
+| F-006 scope-change action, mock and real store | Now changed (CR-F015-03 A) | Implement stage; security lead (DEC-F015-03) |
+| Features that add a read door or a timeline entry kind (F-021 to F-026 and later) | A door needs an `x-srih-role-lens` marker; a kind needs `supportsLens` or it is left out while a role is chosen | Coordinator, at each specify |
+| F-020 | A captured draft may hold more suggestions than are shown at once (cap, research R-12) | Coordinator, at F-020 specify |
 
 ## Review 3
 

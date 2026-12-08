@@ -10,7 +10,8 @@ filtered or counted.
 | LS-01, LS-03 `listLinkedRecords` | linked commitments, issues, risks, documents and counts, by role | records and links read as the user (F-006, RS-03, RS-09) | F-006 per row, as F-014 today | yes / yes / yes (CR-F015-04) |
 | LS-02, LS-04, LS-08 `getTimeline` + `lens` | interactions by role | as F-016 (RS-20 drafts) | as F-016 | yes / yes / yes |
 | LS-05 `listRemovedInteractions` + lens | removed interactions by role | as F-016 (right holders, in scope) | as F-016 | yes / yes / yes |
-| LS-06, LS-07 `listRecords` + lens | issues, commitments by role (simulated only) | as F-013 | as F-013 | yes / yes / yes |
+| LS-06, LS-07 `listRecords` and `searchRecords` + lens | issues, commitments by role (simulated only) | as F-013 | as F-013 | yes / yes / yes |
+| Scope or sensitivity change of a person or an interaction | who may read a suggestion row afterwards | RS-21 re-applied by the action to rows whose target or person moves | real action: security lead review (DEC-F015-03) | mock: TS-27; real store by a person in sandbox |
 | `getRoleLensChoices` | role names; retired roles held by a visible link | reference data; retired roles checked through visible links | — | probe yes |
 | `listRoleSuggestions`, form rows | suggested person and role on the user's own draft | draft owner only; person must open; RS-21 | backend reads the person as the user | yes / yes / yes |
 | Confirm refusal | one sentence; one yes or no from the store | as the user; no name, count, id | access log entry per question | yes (TS-11) |

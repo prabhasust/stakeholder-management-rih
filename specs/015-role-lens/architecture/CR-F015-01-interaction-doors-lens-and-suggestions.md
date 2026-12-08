@@ -7,23 +7,26 @@ ADR-F015-05.
 
 | Part | For | Change |
 |---|---|---|
-| A | FR-004, FR-022; LS-02, LS-04, LS-08 | `TimelineQuery` gains optional `lens: {$ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/schemas/RoleLensChoice'}`. The interaction entry kind's role post-filter (`interaction-entry-kind.ts` `postFiltered`) keeps an entry only when it passes `filters.role` **and** I-LENS-1. A lens role on the wrong side is 400 naming `lens.internalRole` or `lens.externalRole` (`role_side_mismatch`); not a role, `not_on_list`. `getTimeline` gets `x-srih-role-lens: required`. `getTimelineFilterChoices` gets `x-srih-role-lens: not-a-list` (reason: lists filter values, not records); its choices are not narrowed by the lens |
-| B | FR-004 c; LS-05 | `listRemovedInteractions` gains query parameters `internalRole` and `externalRole` (`$ref` to F-015's `InternalRole`, `ExternalRole`) and `x-srih-role-lens: required`. The lens is applied before paging (research R-06); `complete` is false also when a chosen role holds more than 5,000 visible links |
-| C | FR-011, FR-014 | `LinkInput` gains optional `suggestion` (uuid, general): the shown suggestion the row came from. `InteractionChange` gains optional `rejectedSuggestions` (array of uuid, maxItems 40, uniqueItems). Both only on `updateInteraction` of a draft: on `createInteraction`, or on a confirmed interaction, either is 400 naming `people` (`suggestion_not_shown`). New 400 reasons on `people`: `suggestion_not_decided` (detail: "Every person needs a role. Choose a role or remove: (names)." with the names of the undecided shown suggestions' people, all of whom the user may open) and `suggestion_not_shown` (one body, names nothing). The door derives `roleSource` (`ai-confirmed` or `user`) and writes `action`, `user`, `time` on each shown suggestion in the same change set (data-model §2). `BadRequest` description lists the two new reasons |
+| A | FR-001, FR-004, FR-022; LS-02, LS-04, LS-08 | `TimelineQuery` gains optional `lens: {$ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/schemas/RoleLensChoice'}`. **Entry-kind contract** (TB-01: `timeline/entry-kinds.ts` and `contracts/timeline-building-block.md`): `TimelineEntryKind` gains optional `supportsLens`, `TimelineKindCall` gains `lens`, and with a lens set `kindsFor` **leaves out every kind that does not declare `supportsLens: true`**. The interaction kind declares it: its post-filter keeps an entry only when it passes `filters.role` **and** I-LENS-1, and a lens counts as post-filtered for the page limits. The timeline cursor is bound to the lens as well (`timeline-merge.ts`). A lens role on the wrong side is 400 naming `lens.internalRole` or `lens.externalRole` (`role_side_mismatch`); not a role, `not_on_list`. Filter choices are not narrowed by the lens |
+| B | FR-004 c; LS-05 | `listRemovedInteractions` gains query parameters `internalRole` and `externalRole` (`$ref` to F-015's `InternalRole`, `ExternalRole`). The door reads the removed rows as today, keeps those in the matching set, then pages: same order (`removedOn` newest first, then id), same cursor content, bound to the lens as well (research R-06). `complete` is false also when a chosen role holds more than 5,000 visible links |
+| C | FR-011, FR-014 | `LinkInput` gains optional `suggestion` (uuid, general): the shown suggestion the row came from. `InteractionChange` gains optional `rejectedSuggestions` (array of uuid, maxItems 19, uniqueItems). Both only on `updateInteraction` of a draft. New 400 reason `suggestion_not_decided` on `people` (detail: "Every person needs a role. Choose a role or remove: (names)." with the names of the undecided shown suggestions' people, all of whom the user may open) |
+| C2 | FR-014 | New 400 reason `suggestion_not_shown` on `people` (one body, names nothing) for: an id that is not a shown pending suggestion of this draft; a row whose person is not the suggestion's; one id on two rows; an id both kept and rejected; either input on `createInteraction` or on a confirmed interaction. Checked on the rows as sent, before `peopleOf` folds equal pairs. When this key was already sent, a refusal of C or C2 answers `outcome_unknown` instead (research R-12). The door derives `roleSource` (`ai-confirmed` or `user`) and writes `action`, `user`, `time` (backend clock) on each shown suggestion in the same change set (data-model §2). `BadRequest` description lists the two new reasons |
 | D | FR-012 | `confirmInteraction` checks in the order of data-model §6 (C1 to C4). C1 adds: a shown pending suggestion (as `listRoleSuggestions` would show it to the owner) and `HasHiddenLinksWithoutRole` (CR-F015-03 B), both answered with `confirm_rule_role_missing` and its fixed sentence. The description and the code comment of `confirm-rules.ts` say so. No new reply field |
-| E | FR-005 | Markers on F-016's other read doors: `getInteraction` `not-a-list` (one record); `listSourceDocuments` `not-a-list` (documents of the document store to pick from: a form pick list, P-07); `listInteractionTypes` `not-a-list`; `getInteractionSource` `not-a-list` |
+| E | FR-005 | The `x-srih-role-lens` markers on F-016's read doors, as listed in CR-F015-02 part C |
 | F | FR-015 | `updateInteraction` and `confirmInteraction` read the AI settings and the shown suggestions of a draft; a settings read that fails is 503 `unavailable`, nothing changed (FR-016) |
 
-**Code touched** (F-016 files): `services/bff/src/api/interaction-write-doors.ts` (C, D, F; calls F-015's
-`services/bff/src/role-lens/role-suggestions.ts` and `suggestion-outcomes.ts`), `services/bff/src/interactions/
-interaction-write-input.ts` (C), `services/bff/src/interactions/interaction-entry-kind.ts` and `api/interaction-doors.ts`
-(A), `services/bff/src/interactions/removal.ts` (B), `apps/web/src/shared/timeline/timeline-client.ts` and `Timeline.tsx`
-(A: send `lens` from `useRoleLens`), `apps/web/src/features/interactions/InteractionForm.tsx`, `PeopleGrid.tsx`,
+**Code touched** (F-016 files): `services/bff/src/api/interaction-write-doors.ts` (C, C2, D, F; calls F-015's
+`services/bff/src/role-lens/role-suggestions.ts` and `suggestion-outcomes.ts`),
+`services/bff/src/interactions/interaction-write-input.ts` (C, C2),
+`services/bff/src/interactions/interaction-entry-kind.ts`, `timeline/entry-kinds.ts`, `timeline/timeline-merge.ts` and
+`api/interaction-doors.ts` (A), `services/bff/src/api/interaction-removed-door.ts` (B),
+`apps/web/src/shared/timeline/timeline-client.ts` and `Timeline.tsx` (A: send `lens` from `useRoleLens`; no empty words
+while there is a next page), `apps/web/src/features/interactions/InteractionForm.tsx`, `PeopleGrid.tsx`,
 `interaction-client.ts` (C), `RemovedInteractionsPage.tsx` (B). Generated web types are regenerated by
 `npm run generate:api-types`.
 
 **Compatibility**: every 1.0.0 request stays valid and every 1.0.0 reply keeps its shape. A draft with no suggestion
-behaves exactly as before.
+behaves exactly as before. A timeline read with no lens includes every kind, as before.
 
 **Tests**: `tests/contract/interaction-bff-contract.test.ts` (1.1.0), `tests/system/role-lens-timeline.test.ts`,
 `tests/system/role-suggestion-save.test.ts`, `tests/system/role-lens-confirm.test.ts`, the five fault tests and the

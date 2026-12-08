@@ -16,6 +16,11 @@ only to a user who may open both, before and after the outcome. Reports and AI s
   and their shared scope or both scopes (as RS-03 for a link), and is hidden with its target when that is another user's
   draft (as RS-20). The real rule is reviewed by the security lead before it is built (DEC-F015-03); the records mock
   copies it as early warning (NFR-INT-11).
+- RS-21 refuses a role suggestion with no person, a later change of its person or target, and a change to a recorded
+  outcome.
+- **A later scope or sensitivity change keeps the rule**: `srih_ChangeScopeAndSensitivity` re-sets by RS-21 every
+  suggestion whose target **or** suggested person moves (today it copies the target's values and never looks at the
+  person). The real action is reviewed with the rule (DEC-F015-03).
 - The backend also checks, as the user, that the person opens before showing a suggestion (defence in depth).
 - F-020 writes `suggestedPerson` when it creates a role suggestion (OI-F015-06, carried to F-020).
 Change request: CR-F015-03 part A (canonical schema, table rules, CON-08, records mock, Dataverse column).

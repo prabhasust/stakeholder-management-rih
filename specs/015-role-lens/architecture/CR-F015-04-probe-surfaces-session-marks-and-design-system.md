@@ -5,7 +5,7 @@ surface list and canary sweep), F-050/F-051 (`browser-marks.ts`, `design/design-
 
 | Part | Artefact | Change | For |
 |---|---|---|---|
-| A | `mocks/ring-fence-probe/door-registry.ts` | Three read door ids: `getRoleLensChoices`, `listLinkedRecords`, `listRoleSuggestions`; and the lens variants of `getTimeline`, `listRemovedInteractions`, `listRecords` (probed with a lens role chosen) | FR-010, FR-017 |
+| A | `mocks/ring-fence-probe/door-registry.ts` | Three read door ids: `getRoleLensChoices`, `listLinkedRecords`, `listRoleSuggestions`; and the lens variants of `getTimeline`, `listRemovedInteractions`, `listRecords`, `searchRecords` (probed with a lens role chosen) | FR-010, FR-017 |
 | B | `tests/security/ring-fencing-surfaces.ts` | Surfaces LS-01 to LS-08 with a lens role chosen, `builtBy: "F-015"`; the interaction form's suggestion rows | FR-010 |
 | C | canary sweep (`tests/e2e` app canary sweep) | Repeated with each stakeholder role chosen on LS-01 to LS-08 | Story 2 sc. 3, IT-30 |
 | D | `scripts/local-system/served-contracts.ts` | Serve `specs/015-role-lens/contracts/role-lens-bff.openapi.yaml` | P10, FR-017 |

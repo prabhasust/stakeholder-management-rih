@@ -81,8 +81,8 @@ open.
 | LS-03 | Organisation page `/stakeholders/organisations/{id}`, Summary tab | linked lists; count tiles | `listLinkedRecords` (organisations) |
 | LS-04 | Organisation page, Interactions tab | timeline entries | `getTimeline` with `lens` |
 | LS-05 | `/interactions/removed?removal=archived` and `…=soft-deleted` | removed interactions | `listRemovedInteractions` + `internalRole`, `externalRole` |
-| LS-06 | `/framework/records/issue` (simulated only) | issues | `listRecords` + lens parameters |
-| LS-07 | `/framework/records/commitment` (simulated only) | commitments | `listRecords` + lens parameters |
+| LS-06 | `/framework/records/issue` (simulated only) | issues | `listRecords`, and `searchRecords` when a keyword is typed, with the lens |
+| LS-07 | `/framework/records/commitment` (simulated only) | commitments | `listRecords`, and `searchRecords` when a keyword is typed, with the lens |
 | LS-08 | `/framework/timeline` (simulated only) | timeline entries | `getTimeline` with `lens` |
 
 Not filtered on any page: the record header, the roles line ("Roles seen"), details, owners, the trust strip and key

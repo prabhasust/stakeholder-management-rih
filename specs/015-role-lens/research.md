@@ -68,8 +68,8 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
 | LS-03 | Organisation record page, "Summary" tab: linked lists and count tiles over its people and units' people | `/stakeholders/organisations/{id}` | commitment, issue, risk, document | none | `listLinkedRecords` (new) |
 | LS-04 | Organisation record page, "Interactions" tab: `Timeline` | same | interaction | yes | `getTimeline` + `lens` |
 | LS-05 | Removed interactions list (F-016 FR-035), each kind | `/interactions/removed?removal=archived`, `…=soft-deleted` | interaction | none | `listRemovedInteractions` + lens parameters |
-| LS-06 | F-013 proving list, issue (simulated mode only) | `/framework/records/issue` | issue | none | `listRecords` + lens parameters |
-| LS-07 | F-013 proving list, commitment (simulated mode only) | `/framework/records/commitment` | commitment | none | `listRecords` + lens parameters |
+| LS-06 | F-013 proving list, issue (simulated mode only) | `/framework/records/issue` | issue | none | `listRecords` and `searchRecords` + lens |
+| LS-07 | F-013 proving list, commitment (simulated mode only) | `/framework/records/commitment` | commitment | none | `listRecords` and `searchRecords` + lens |
 | LS-08 | F-016 proving timeline page (simulated mode only) | `/framework/timeline` | interaction (and the test entry kind) | yes | `getTimeline` + `lens` |
 
 **Excluded by name** (the FR-005 check holds this list; each is not a list of the six record types):
@@ -388,3 +388,15 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
 | `docs/architecture/architecture.md` on `b97e7df` | base | `a973dedd96a9` |
 | `governance/baseline/synthetic-data-spec.md` | v1.3 | `dcb73641ab2f` |
 | `governance/baseline/functional-spec.md` | v1.5 | `40af607252ed` |
+| `services/bff/src/timeline/entry-kinds.ts` | at `9c46ed07` | `3ff081dad527` |
+| `services/bff/src/timeline/timeline-merge.ts` | at `9c46ed07` | `53f7c0091e75` |
+| `services/bff/src/api/record-doors.ts` | at `9c46ed07` | `0b0df4a4d62e` |
+| `services/bff/src/api/interaction-removed-door.ts` | at `9c46ed07` | `3de52b6570b8` |
+| `services/bff/src/access/record-facts.ts` | at `9c46ed07` | `0e842095ced9` |
+| `services/bff/src/api/scope-change-route.ts` | at `9c46ed07` | `3d62ef543739` |
+| `mocks/record-store/scope-change.ts` | at `9c46ed07` | `d2655eff3c31` |
+| `mocks/record-store/record-rules.ts` | at `9c46ed07` | `03e55f788f7e` |
+| `mocks/record-store/draft-rule.ts` | at `9c46ed07` | `096db9c38304` |
+| `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` | at `9c46ed07` | `9a50350e572b` |
+| `apps/web/src/shared/records/RecordList.tsx` | at `9c46ed07` | `eff9e1ebe0e3` |
+| `scripts/local-system/served-contracts.ts` | at `9c46ed07` | `93485e072376` |

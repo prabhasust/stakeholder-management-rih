@@ -3938,8 +3938,9 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 ```
 
 No new external system, connector, identity or direct call. New for F-015: three read doors, lens inputs on four
-existing doors, suggestion decisions on F-016's save, a second yes-or-no on F-016's hidden-links question, one column
-and one rule (RS-21) on `srih_aisuggestion`.
+existing read doors (timeline, removed list, record list, record search), suggestion decisions on F-016's save, a second
+yes-or-no on F-016's hidden-links question, one column and one rule (RS-21) on `srih_aisuggestion`, kept by the
+scope-change action.
 
 ### 16.2 Containers (delta)
 
@@ -3957,12 +3958,15 @@ Backend-for-frontend
      --> register/linked-records (keep-predicate before the 100 cut), roll-up (F-014)
      --> interactions/interaction-entry-kind (role post-filter + lens), interaction-write-doors (save, confirm)
      --> assistant/ai-controls-routes (field-mode reader), ai-switch (F-019)
+     --> timeline/entry-kinds (supportsLens), timeline-merge (cursor bound to the lens)
+     --> api/record-doors (listRecords, searchRecords with the lens), api/interaction-removed-door
      --> F-006 access reads / changes / log
+Contracts: every served read door carries x-srih-role-lens (coverage check)
 Connectors
   CON-08: + ai-suggestion.suggestedPerson; hasHiddenLinks -> {hidden, hiddenWithoutRole}; change sets with ai-suggestion updates
 Mocks
-  records mock: + RS-21 (suggestion takes the stricter access of interaction and person; hidden with another's draft);
-                srih_HasHiddenLinks answers HasHiddenLinksWithoutRole
+  records mock: + RS-21 (suggestion takes the stricter access of interaction and person; kept by the scope-change
+                action; hidden with another's draft); srih_HasHiddenLinks answers HasHiddenLinksWithoutRole
 ```
 
 **Trust boundaries**: **B1** browser ↔ backend (user token; every door decides; the lens arrives as two role ids or a
@@ -3989,11 +3993,11 @@ Web app: user chooses "Regulator" in External role -> session mark srih.roleLens
 Web app -> Backend: GET /api/v1/register/people/P/linked-records?externalRole=R (token, X-Request-Id)
 Backend -> F-006: decide view; read person P as U (404 if not visible)
 Backend -> CON-08: P's links; their commitments, issues, risks, documents (as U)          [F-014 reads]
-Backend -> CON-08: links whereIn artefact [candidate ids] (as U, chunks of 100)
+Backend -> CON-08: links whereIn artefact [candidate ids] (as U, 30 ids a call, pages of 100)
 Backend -> Backend: keep records with a visible link holding R; then cut each list at 100 (more)
 Backend --> Web app: 200 LinkedRecordsView {linked, rollUpComplete}
 Web app -> Backend: POST /api/v1/timeline/query {recordType: person, recordId: P, lens: {externalRole: R}}
-Backend: F-016 timeline; role post-filter keeps entries with a visible link holding R
+Backend: F-016 timeline; only entry kinds that declare lens support; role post-filter keeps entries with a visible link holding R
 Web app: lists, tiles ("n with the chosen role"), W-05, W-07
 
 Failure paths:
@@ -4009,13 +4013,14 @@ Organisation with > 300 people -> rollUpComplete false -> W-14
 ```text
 Web app -> Backend: GET /api/v1/interactions/removed?removal=archived&externalRole=R&pageSize=25
 Backend -> F-006: right of the kind, in scope
-Backend -> CON-08: links where role = R (as U), pages of 100, at most 5,000 -> artefact ids of table interaction
-Backend -> CON-08: removed interactions whereIn id (as U, chunks of 100), sorted removedOn desc, id
-Backend -> Backend: page after the lens; cursor over the sorted set
-Backend --> Web app: 200 {items, pageSize, complete, nextCursor}
+Backend -> CON-08: links where role = R (as U), pages of 100, at most 50 pages -> matching record ids
+Backend -> CON-08: the list's own query (removed rows, or the proving list or search), at most 50 pages (as U)
+Backend -> Backend: keep matching rows in the list's own order; then page; cursor bound to the query and the lens
+Backend --> Web app: 200 {items, pageSize, complete or lensComplete, nextCursor}
 
 Failure paths:
-More than 5,000 visible links hold R -> complete false -> W-15
+More than 5,000 visible links hold R, or more than 5,000 rows -> flag false -> W-15
+Cursor from another lens, or its last row gone -> 400 cursor -> the list starts again
 User without the kind's right -> 403 (as today)
 Store fault -> 503 / 429 -> W-10; nothing partial
 ```
@@ -4028,13 +4033,13 @@ Backend -> CON-08: read D as U (404 if another's draft, hidden, removed)
 Backend -> F-019: field modes capture-item.people, capture-item.roles; AI switch (as U)
 Backend -> CON-08: ai-suggestion where targetRecord = interaction:D, field = roles, action null (as U; RS-21 applies)
 Backend -> CON-08: D's links; suggested people whereIn id (as U); roles whereIn id
-Backend -> Backend: keep S1-S4; role null when F-016 FR-015 would not allow it
-Backend --> Web app: 200 {suggestions}
-Web app: one row per suggestion; role pre-filled + "AI suggested" (or no role, no mark)
+Backend -> Backend: keep S1-S4; role null when F-016 FR-015 would not allow it; cut to the cap (research R-12)
+Backend --> Web app: 200 {suggestions, more}
+Web app: one row per suggestion; role pre-filled + "AI suggested" (or no role, no mark); more -> W-21
 
 Failure paths:
 A setting is off -> empty list -> no row; save and confirm not blocked
-Settings or store unreadable -> 503 -> W-18; form works without suggestion rows
+Settings or store unreadable -> 503 -> W-18 + Try again; typed input kept; no Save until the load succeeds
 Suggested person not openable -> left out (no name, no count)
 ```
 
@@ -4043,18 +4048,19 @@ Suggested person not openable -> left out (no name, no count)
 ```text
 Web app -> Backend: PATCH /api/v1/interactions/D {people: [{person, role, suggestion?}], rejectedSuggestions: [ids]} (If-Match, Idempotency-Key)
 Backend -> F-006: decide edit (owner only for a draft)
-Backend -> Backend: shown suggestions of stored D (S3 reads); each must be on a row or rejected
+Backend -> Backend: shown suggestions of stored D (S3 reads, capped); each must be on a row or rejected
 Backend -> Backend: role source per new link (ai-confirmed if role = suggested role, else user)
 Backend -> F-006: change log entry
-Backend -> CON-08: applyChangeSet [update D; create/archive links; update ai-suggestion action, user, time] (as U)
+Backend -> CON-08: applyChangeSet [update D; create/archive links; update ai-suggestion action, user, time (backend clock)] (as U)
 Backend --> Web app: 200 WriteResult
 
 Failure paths:
 A shown suggestion neither kept nor rejected -> 400 people suggestion_not_decided -> W-19; nothing saved
-A suggestion id not shown for D -> 400 people suggestion_not_shown (one body)
+An id not shown for D, a different person, one id twice, kept and rejected -> 400 people suggestion_not_shown (one body)
+The same key sent before and the first send may have applied -> outcome_unknown, not either 400
 Store fails inside the change set -> nothing written; suggestions stay pending -> F-016's busy message
 Stale version -> 412 (F-016)
-More than 60 writes -> 400 people with F-016's "too many changes" sentence
+Writes stay within 60 because the shown suggestions are capped
 ```
 
 **S5 — Confirm a draft with a hidden link that has no role**
@@ -4073,6 +4079,21 @@ Store question unavailable (sandbox/live before DEC-F015-02) -> 503; stays Draft
 All rules met -> 200; status confirmed
 ```
 
+**S6 — A scope or sensitivity change re-sets suggestions**
+
+```text
+Web app -> Backend: F-006 scope-change request for interaction D or person P (token, X-Request-Id)
+Backend -> F-006: decide the change; write the log entry
+Backend -> CON-08: srih_ChangeScopeAndSensitivity (as U)
+Store: moves the record; re-sets its children and links; then, in the same transaction, every suggestion whose
+       targetRecord or suggestedPerson is that record gets the stricter values of both ends (RS-21)
+Backend --> Web app: reply as today (ChildrenReset counts each suggestion once)
+
+Failure paths:
+Store fails part way -> the whole action is undone; record, links and suggestions keep their old values -> plain busy message
+Not allowed to change -> refused as today; nothing moves
+```
+
 ### 16.5 Processing locations added by F-015
 
 None new. All parts run in the browser, the backend-for-frontend and CON-08 already listed in §15.5; the records mock on
@@ -4081,8 +4102,8 @@ loopback in simulated mode.
 ### 16.6 Rollback (F-015)
 
 Revert the F-015 merge: the lens, the three doors and the lens inputs go; F-016's interaction contract returns to 1.0.0;
-the mock loses RS-21 and the second answer. The `suggestedPerson` column, if already added in a real store, stays
-unused (additive). Rebuild pack 2.12.0 with `npm run generate`. No data migration.
+the mock loses RS-21, its scope-change handling and the second answer. The `suggestedPerson` column, if already added in
+a real store, stays unused (additive); a real rule that is already there stays, as it only narrows who reads. Rebuild pack 2.12.0 with `npm run generate`. No data migration.
 
 ### 16.7 Sources
 

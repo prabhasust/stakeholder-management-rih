@@ -14,6 +14,7 @@ Live: not in this build (decision 2).
 | `hasHiddenLinks` → `{hidden, hiddenWithoutRole}` | changed (CR-F015-03 B) | `confirmInteraction` | signed-in user | yes | TS-17 | n/a (booleans) | TS-17 |
 | `ai-suggestion.suggestedPerson` column map | new column (CR-F015-03 A) | all suggestion reads | signed-in user | yes | TS-17 | TS-17 | — |
 | AI field modes and switch reads | reused (CR-F015-05 export) | suggestions read, save, confirm | signed-in user | yes | TS-17 | n/a | TS-17 |
+| `changeScopeAndSensitivity` | changed behaviour, same request and reply (CR-F015-03 A) | F-006's scope-change route | signed-in user | yes | TS-17 | n/a (no new field sent) | TS-17 |
 
 Every changed operation gives the same contract-test result in simulated and sandbox mode (FR-017): the contract tests
 are written once and run in both modes; the sandbox run is a person's (`sandbox-handoff` note at implement).
