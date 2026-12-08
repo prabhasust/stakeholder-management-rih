@@ -7,19 +7,109 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { COMPONENT_TOKENS, DESIGN_TOKENS, PAIRS_LEFT_OUT, TOKEN_PAIRS,TOKEN_SET_NAMES, buildContrastReport, contrastRatio } from "./index";
+import { COMPONENT_TOKENS, DESIGN_TOKENS, PAIRS_NOT_CHECKED, TOKEN_PAIRS, TOKEN_SET_NAMES, buildContrastReport, contrastRatio, resolveColour } from "./index";
 import { runContrastReport } from "./write-contrast-report";
+import { applyTokens } from "../../apps/web/src/shared/theme/apply-tokens";
 
 const DENSITIES = ["comfortable", "compact"] as const;
 const UI_CONTRACT = readFileSync("specs/050-design-system-and-modern/contracts/design-system-ui.md", "utf8");
 const report = buildContrastReport({ profileId: null });
 
+// ----- F-052 T012 (TS-04; data-model.md section 4) -----
+
+const on = (foreground: string, ...backgrounds: string[]) => backgrounds.map((background) => `color.${foreground} on color.${background}`);
+const SURFACES = ["surface", "canvas", "surface.alt"];
+const TINTS = [...SURFACES, "table.header", "brand.light", "avatar.background"];
+const MEANING = ["status.good", "status.steady", "status.cooling", "status.risk", "alert.overdue", "ai"];
+const CHARTS = [...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `chart.category.${n}`), ...[1, 2, 3, 4, 5].map((n) => `chart.sequence.${n}`)];
+
+const TEXT_PAIRS = [
+  ...on("text.heading", ...TINTS), ...on("text", ...TINTS), ...on("text.muted", "surface", "canvas"),
+  ...on("sidebar.text", "sidebar.background", "sidebar.hover"), ...on("sidebar.muted", "sidebar.background"),
+  ...on("sidebar.current.text", "sidebar.current.background"), ...on("link", ...SURFACES),
+  ...on("status.risk", "surface", "canvas"), ...on("brand.onPrimary", "brand.primary", "brand.dark"),
+  ...on("brand.primary", "brand.light"), ...on("brand.dark", "brand.light"),
+  ...["good", "warn", "bad", "neutral"].flatMap((tone) => on(`tint.${tone}.text`, `tint.${tone}.background`)),
+];
+const PART_PAIRS = [
+  ...on("border", ...SURFACES), ...on("focus.ring", ...SURFACES, "brand.light", "sidebar.background"),
+  ...on("sidebar.current.bar", "sidebar.current.background", "sidebar.background"),
+  ...on("brand.primary", "brand.light", "sidebar.background"), ...on("tile.icon", "tile.background"),
+  ...MEANING.flatMap((colour) => on(colour, "surface", "surface.alt")),
+  ...["status.good", "status.cooling", "status.steady"].flatMap((colour) => on(colour, "progress.track")),
+  ...CHARTS.flatMap((colour) => on(colour, "surface")),
+];
+/** Pairs of the base commit that no screen draws any more (data-model.md section 4, "Removed pairs"). */
+const REMOVED = [
+  ...on("text.muted", "surface.alt", "table.header", "brand.light", "avatar.background"),
+  ...on("sidebar.current.background", "sidebar.background"), ...on("brand.onAccent", "brand.accent", "brand.accentHover"),
+  ...on("brand.primary", "surface", "canvas"), ...on("brand.onPrimary", "status.good", "status.cooling", "status.risk"),
+  // The risk matrix is tinted (F-023), so its words are the tint pairs above.
+  ...on("band.ink", "status.good", "status.cooling"), ...on("band.ink.risk", "status.risk"),
+];
+
+const named = (pair: { foreground: string; background: string }) => `${pair.foreground} on ${pair.background}`;
+
+describe("theme version 3 pairs (F-052 FR-008, FR-018)", () => {
+  const rowsOf = (kind: string) => new Set(report.rows.filter((row) => row.kind === kind).map(named));
+
+  it("checks every text pair of the data model, and no removed pair", () => {
+    expect(TEXT_PAIRS.filter((pair) => !rowsOf("text").has(pair))).toEqual([]);
+    expect(report.rows.map(named).filter((pair) => REMOVED.includes(pair))).toEqual([]);
+  });
+
+  it("checks every interface part pair of the data model at 3 to 1", () => {
+    expect(PART_PAIRS.filter((pair) => !rowsOf("large-text-or-interface").has(pair))).toEqual([]);
+  });
+
+  it("requires 7 to 1 of text in the contrast set, 4.5 elsewhere, and 3 of every interface part", () => {
+    for (const row of report.rows) {
+      const expected = row.kind !== "text" ? 3 : row.set === "contrast" ? 7 : 4.5;
+      expect(row.required, `${row.set} ${named(row)}`).toBe(expected);
+    }
+  });
+
+  it("checks the selected-item bar against the sidebar in light and dark only: in contrast it lies on its item", () => {
+    const sets = report.rows.filter((row) => named(row) === "color.sidebar.current.bar on color.sidebar.background").map((row) => row.set);
+    expect([...new Set(sets)]).toEqual(["light", "dark"]);
+  });
+
+  it("lists what it does not check, with the reason", () => {
+    const listed = report.notChecked.map((entry) => `${named(entry)}${entry.set ? ` (${entry.set})` : ""}: ${entry.reason}`);
+    for (const expected of [
+      "color.border.hairline on color.surface: decorative", "color.border.hairline on color.canvas: decorative",
+      "color.sidebar.rule on color.sidebar.background: decorative",
+      "color.sidebar.current.background on color.sidebar.background: decorative",
+      "color.focus.ring on color.sidebar.current.background: not-drawn",
+      "color.sidebar.current.bar on color.sidebar.background (contrast): not-drawn",
+      "color.status.risk on color.surface.alt: not-drawn",
+    ]) expect(listed).toContain(expected);
+    const undrawn = ["band.ink", "band.ink.risk", "brand.line", "brand.accentHover", "brand.onAccent","kind.interaction", "kind.commitment", "kind.issue", "kind.risk"];
+    for (const name of undrawn) expect(report.notChecked.some((entry) => entry.foreground === `color.${name}` && entry.reason === "not-drawn"), name).toBe(true);
+    expect(report.notChecked.some((entry) => entry.reason === "disabled-exempt")).toBe(true);
+    for (const entry of report.notChecked) expect(entry.note.length).toBeGreaterThan(20);
+    expect(report.notChecked).toEqual(PAIRS_NOT_CHECKED);
+  });
+
+  it("gives the bar the colour the apply step gives it, for a profile that sets only the accent (T-52-03)", () => {
+    const overrides = { light: { "color.brand.accent": "#102030" } };
+    const written = new Map<string, string>();
+    const target = { style: { setProperty: (name: string, value: string) => written.set(name, value) } } as unknown as HTMLElement;
+    applyTokens("light", overrides, target);
+    expect(written.get("--color-sidebar-current-bar")).toBe(resolveColour("light", "color.sidebar.current.bar", overrides));
+    const row = buildContrastReport({ profileId: "accent", overrides }).rows
+      .find((candidate) => candidate.set === "light" && named(candidate) === "color.sidebar.current.bar on color.sidebar.current.background")!;
+    expect(row.ratio).toBe(contrastRatio("#102030", DESIGN_TOKENS.sets.light["color.sidebar.current.background"].value));
+  });
+});
+
 describe("the report holds a row for every used pair", () => {
-  it("has one row per pair x 3 sets x 2 densities, each with ratio, required, passes and usedBy", () => {
-    expect(report.rows).toHaveLength(TOKEN_PAIRS.length * TOKEN_SET_NAMES.length * DENSITIES.length);
+  it("has one row per pair x its sets x 2 densities, each with ratio, required, passes and usedBy", () => {
+    const sets = TOKEN_PAIRS.reduce((total, pair) => total + (pair.sets ?? TOKEN_SET_NAMES).length, 0);
+    expect(report.rows).toHaveLength(sets * DENSITIES.length);
     for (const row of report.rows) {
       expect(typeof row.ratio).toBe("number");
-      expect([3, 4.5]).toContain(row.required);
+      expect([3, 4.5, 7]).toContain(row.required);
       expect(typeof row.passes).toBe("boolean");
       expect(row.usedBy.length, `${row.foreground} on ${row.background}`).toBeGreaterThan(0);
     }
@@ -39,8 +129,8 @@ describe("the report holds a row for every used pair", () => {
   it("finds 0 colour component tokens whose semantic token is in no pair, and 0 listed pairs no component or primitive uses", () => {
     const inPairs = new Set(TOKEN_PAIRS.flatMap((pair) => [pair.foreground, pair.background]));
     const colourRefs = [...new Set(Object.values(COMPONENT_TOKENS).map((token) => token.ref))].filter((ref) => ref.startsWith("color.") && !ref.startsWith("color.chart."));
-    // F-051: the decorative colours are listed with their reason instead of in a pair (G3 decision 1).
-    const decorative = new Set<string>(PAIRS_LEFT_OUT.map((entry) => entry.token));
+    // F-051 and F-052: a colour in no pair is listed with its reason instead (report `notChecked`).
+    const decorative = new Set<string>(PAIRS_NOT_CHECKED.map((entry) => entry.foreground));
     expect(colourRefs.filter((ref) => !inPairs.has(ref as never) && !decorative.has(ref))).toEqual([]);
     expect(TOKEN_PAIRS.filter((pair) => pair.usedBy.length === 0)).toEqual([]);
   });

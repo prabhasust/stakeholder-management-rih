@@ -48,7 +48,7 @@ export function RiskDialog({ testId, title, confirm, door, situation, write, che
 
   return (
     <ModalCard labelledBy={headingId} testId={testId} onClose={onClose}>
-      <p id={headingId} className="register-panel-title">{title}</p>
+      <p id={headingId} className="register-panel-title risk-dialog-title">{title}</p>
       {children}
       {problem && (
         <div role="alert" data-testid="save-problem">

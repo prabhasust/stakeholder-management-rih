@@ -10,6 +10,7 @@ import { SHELL_MESSAGES } from "../../apps/web/src/shared/shell/shell-messages";
 import { moveTo, readerOf, seedRows } from "./framework-support";
 import { chooseTeam } from "./register-support";
 import { hubUser, noHubGroupUser, signInAs, signInButtonName } from "./support";
+import { openInteractionsTab } from "./timeline-support";
 
 /** The two waits of the profile this run's web app was built with, in milliseconds (web-settings.ts). */
 function waits(): { signInLimit: number; idleLimit: number } {
@@ -216,4 +217,157 @@ export function duplicateWarningDialog(): DialogCase {
       await page.evaluate(() => window.scrollTo(0, 0));
     },
   };
+}
+
+// ---- F-052: states of the stakeholder list and the create forms (FR-013) --------------------------------------------
+
+// The list is asked with or without a query, so the address is matched both ways.
+const answerList = (page: Page, handler: (route: Route) => unknown) => page.route(/\/api\/v1\/register\/stakeholders(\?|$)/, handler);
+const jsonReply = (body: unknown) => (route: Route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: "application/problem+json", body: "{}" });
+const stakeholderRows = (page: Page) => page.getByTestId("stakeholder-list").locator("[data-stakeholder-id]");
+const backToTop = (page: Page) => page.evaluate(() => window.scrollTo(0, 0));
+
+/** Chooses the first row of the table, or card of the cards view, so its detail panel opens. */
+export async function openStakeholderPanel(page: Page, view: "table" | "cards"): Promise<void> {
+  await moveTo(page, "/stakeholders");
+  if (view === "cards") await page.getByTestId("view-toggle").getByRole("button", { name: "Cards", exact: true }).click();
+  // A click on the row's name would follow its link, so the row is chosen from the keyboard.
+  await stakeholderRows(page).first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("detail-panel")).toBeVisible();
+  await backToTop(page);
+}
+
+/** The list while its reply is still on the way: the request is taken and never answered. */
+export async function openStakeholdersLoading(page: Page): Promise<void> {
+  await answerList(page, () => undefined);
+  await moveTo(page, "/stakeholders");
+  // The list's own bars, inside the page: the bars shown while the page's code loads would satisfy a looser wait.
+  await expect(page.getByTestId("stakeholder-list").getByTestId("skeleton")).toBeVisible();
+}
+
+export async function openStakeholdersEmpty(page: Page): Promise<void> {
+  await answerList(page, jsonReply({ cards: [], pageSize: 25 }));
+  await moveTo(page, "/stakeholders");
+  await expect(page.getByTestId("empty-state")).toBeVisible();
+}
+
+/** A search that matches nothing: the real search door answers. */
+export async function openStakeholdersNoMatch(page: Page): Promise<void> {
+  await moveTo(page, "/stakeholders");
+  await page.getByRole("searchbox", { name: "Search stakeholders" }).fill("zzzzqqqq");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("empty-state")).toBeVisible();
+}
+
+export async function openStakeholdersError(page: Page): Promise<void> {
+  await answerList(page, (route) => route.abort("connectionrefused"));
+  await moveTo(page, "/stakeholders");
+  await expect(page.getByTestId("stakeholder-list").getByRole("alert")).toBeVisible();
+}
+
+/** A create form saved empty, so every required field shows its error. */
+export function openFormWithErrors(path: string) {
+  return async (page: Page): Promise<void> => {
+    await moveTo(page, path);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator("[aria-invalid='true']").first()).toBeVisible();
+    // Focus goes to the first field at fault: back to the top, where the SIMULATED DATA tag is.
+    await backToTop(page);
+  };
+}
+
+// ---- F-052: states of F-016's screens -------------------------------------------------------------------------------
+
+/** The hub refuses the save (403), which the mocks cannot be asked to do for a user who may create. */
+export async function openLogFormRefused(page: Page): Promise<void> {
+  await page.route("**/api/v1/interactions", (route) => (route.request().method() === "POST" ? problem(403, "not_allowed")(route) : route.fallback()));
+  await moveTo(page, "/interactions/new");
+  const form = page.getByTestId("interaction-form");
+  await expect(form.getByLabel(/^Team/).locator("option").nth(1)).toBeAttached();
+  await form.getByLabel(/^Type/).selectOption({ index: 1 });
+  await form.getByLabel(/^Date and time/).fill("2026-11-02T10:00");
+  await form.getByLabel(/^Subject/).fill("Quarterly catch-up");
+  await form.getByLabel(/^Team/).selectOption({ index: 1 });
+  await form.getByLabel(/^Sensitivity/).selectOption({ index: 1 });
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByRole("alert").first()).toBeVisible();
+  await backToTop(page);
+}
+
+export async function openEditForm(page: Page, interaction: string): Promise<void> {
+  await moveTo(page, `/interactions/${interaction}/edit`);
+  await expect(page.getByLabel(/^Subject/)).not.toHaveValue("");
+}
+
+export async function openEditFormWithError(page: Page, interaction: string): Promise<void> {
+  await openEditForm(page, interaction);
+  await page.getByLabel(/^Subject/).fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("[aria-invalid='true']").first()).toBeVisible();
+  await backToTop(page);
+}
+
+/** The confirm step only: nothing is removed, so the mock's records stay as they were. */
+export async function openRemoveConfirmation(page: Page, interaction: string): Promise<void> {
+  await moveTo(page, `/interactions/${interaction}`);
+  await page.getByRole("button", { name: "Soft delete", exact: true }).click();
+  await expect(page.getByTestId("remove-confirm")).toBeVisible();
+  await backToTop(page);
+}
+
+export async function openRemovedListEmpty(page: Page): Promise<void> {
+  await page.route(/\/api\/v1\/interactions\/removed(\?|$)/,jsonReply({ items: [], pageSize: 25, complete: true }));
+  await moveTo(page, "/interactions/removed?removal=archived");
+  await expect(page.getByTestId("empty-state")).toBeVisible();
+}
+
+export async function openSourcePanel(page: Page, interaction: string, outcome: "opened" | "error"): Promise<void> {
+  if (outcome === "error") await page.route("**/api/v1/interactions/*/source", unavailable);
+  await moveTo(page, `/interactions/${interaction}`);
+  await page.getByRole("button", { name: "View source" }).click();
+  const panel = page.getByTestId("source-panel");
+  await expect(panel).toHaveAttribute("aria-busy", "false");
+  if (outcome === "opened") await expect(panel.getByTestId("source-title")).not.toBeEmpty();
+  await backToTop(page);
+}
+
+export async function openMissingInteraction(page: Page): Promise<void> {
+  await moveTo(page, "/interactions/00000000-0000-4000-8000-00000000dead");
+  await expect(page.getByTestId("record-not-found")).toBeVisible();
+}
+
+/** A record page's history tab; pressing the tab scrolls a narrow window down, so it goes back to the top. */
+async function openHistoryTab(page: Page, path: string): Promise<void> {
+  await moveTo(page, path);
+  await openInteractionsTab(page);
+  await expect(page.getByTestId("summary-column-timeline")).toBeVisible();
+  await backToTop(page);
+}
+
+export async function openHistory(page: Page, path: string): Promise<void> {
+  await openHistoryTab(page, path);
+  await expect(page.getByTestId("timeline-entry").first()).toBeVisible();
+  await expect(page.getByTestId("selected-item")).toBeVisible();
+  await backToTop(page);
+}
+
+export async function openHistoryEmpty(page: Page, path: string): Promise<void> {
+  await openHistoryTab(page, path);
+  await expect(page.getByText("No interactions yet.")).toBeVisible();
+}
+
+export async function openHistoryError(page: Page, path: string): Promise<void> {
+  await page.route("**/api/v1/timeline/query", unavailable);
+  await openHistoryTab(page, path);
+  await expect(page.getByTestId("summary-column-timeline").getByRole("button", { name: "Try again" })).toBeVisible();
+}
+
+export async function openHistoryNoMatch(page: Page, path: string): Promise<void> {
+  await openHistory(page, path);
+  await page.getByTestId("summary-column-timeline").getByLabel("Keyword").fill("zzzzqqqq");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("timeline-entry")).toHaveCount(0);
+  await backToTop(page);
 }

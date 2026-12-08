@@ -1,6 +1,7 @@
 /*
- * The shell frame (F-010 FR-001, FR-003; F-051 design-system.md 4, version 2): a full-height deep green sidebar on the
- * left; on the right the top bar, the page and the footer on the warm canvas. Tokens only, no colour of its own.
+ * The shell frame (F-010 FR-001, FR-003; F-051 design-system.md 4; F-052 theme version 3): a full-height pale sidebar
+ * on the left; on the right the top bar, the page and the footer on the canvas. Tokens only, no colour of its own.
+ * Every rule that sets a text size also sets its line box (--line-box-*), so no line changes height with the type.
  */
 .shell {
   display: grid;
@@ -45,11 +46,6 @@
   background: var(--component-sidebar-background);
 }
 
-/* The brand ink is invisible on the green, so the focus ring there is the sidebar's own light colour. */
-.shell-sidebar > * :focus-visible {
-  outline-color: var(--component-sidebar-text);
-}
-
 .sidebar-brand {
   display: flex;
   align-items: center;
@@ -67,7 +63,7 @@
   color: var(--component-mark-text);
   border: var(--component-focus-width) solid var(--component-mark-text);
   border-radius: var(--radius-small);
-  font-weight: bold;
+  font-weight: var(--font-weight-medium);
 }
 
 .sidebar-brand-words {
@@ -77,14 +73,17 @@
 }
 
 .shell-app-name {
-  font-size: var(--font-size-title-3);
-  font-weight: var(--font-weight-strong);
-  line-height: var(--line-height-title);
+  /* The heading colour, unless a profile brings its own sidebar (apply-tokens.ts). */
+  color: var(--color-sidebar-product-name);
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-app-name);
 }
 
 .sidebar-tagline {
   color: var(--component-sidebar-muted);
-  font-size: var(--component-type-chip-size);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-chip);
 }
 
 .shell-navigation {
@@ -100,10 +99,12 @@
   list-style: none;
 }
 
+/* A group heading is small, quiet text above its links, not a section title (FR-003). */
 .nav-group-title {
   margin: var(--space-sm) 0 var(--space-xs);
-  font-size: var(--component-type-chip-size);
-  font-weight: var(--font-weight-medium);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--component-type-meta-weight);
+  line-height: var(--line-box-chip);
 }
 
 .shell-navigation .nav-group-toggle {
@@ -115,6 +116,7 @@
   color: var(--component-sidebar-group-text);
   background: transparent;
   border: 0;
+  font-weight: var(--component-type-meta-weight);
 }
 
 .shell-navigation [data-collapsed="true"] ul {
@@ -137,21 +139,21 @@
   background: var(--component-sidebar-hover-background);
 }
 
-/* Bold, not the "strong" weight token: F-010's non-colour signal check reads weight 700 (NFR-UX-04). The short bar is
-   the second signal, so the mint pill is a help and never the only mark. */
+/* The current item is medium weight and has a short bar, so the pale fill is a help and never the only mark
+   (NFR-UX-04). */
 .shell-navigation a.nav-current,
 .shell-navigation a.nav-current:hover {
   color: var(--component-sidebar-current-text);
   background: var(--component-sidebar-current-background);
-  font-weight: bold;
+  font-weight: var(--font-weight-medium);
 }
 
 .nav-current-mark {
   position: absolute;
   left: var(--space-xs);
   width: var(--size-accent-line);
-  height: var(--font-size-body);
-  background: currentColor;
+  height: var(--size-current-bar);
+  background: var(--component-sidebar-current-bar);
   border-radius: var(--component-chip-radius);
 }
 
@@ -172,7 +174,9 @@
   color: var(--component-sidebar-muted);
   background: transparent;
   border: 0;
-  font-size: var(--component-type-chip-size);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--component-type-meta-weight);
+  line-height: var(--line-box-chip);
   text-align: left;
 }
 
@@ -191,6 +195,7 @@
   color: var(--component-sidebar-text);
   background: transparent;
   border: 0;
+  font-weight: var(--font-weight-regular);
   text-align: left;
 }
 
@@ -209,7 +214,8 @@
 
 .sidebar-user-role {
   color: var(--component-sidebar-muted);
-  font-size: var(--component-type-chip-size);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-chip);
 }
 
 .user-menu.sidebar-user [role="menu"] {
@@ -260,7 +266,8 @@
   border: 1px solid var(--component-card-border);
   border-radius: var(--space-xs);
   font-family: var(--font-family);
-  font-size: var(--component-type-chip-size);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-chip);
 }
 
 .header-place:empty {
@@ -319,7 +326,8 @@
   gap: var(--space-xs) var(--space-3);
   padding: var(--space-sm) var(--size-gutter);
   color: var(--color-text-muted);
-  font-size: var(--component-type-chip-size);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-chip);
   border-top: 1px solid var(--component-card-border);
 }
 
@@ -511,8 +519,9 @@
     display: block;
   }
 
+  /* The rail is narrow, so its menu button keeps the short line it had (FR-011). */
   .nav-collapsed .nav-collapse {
-    font-size: var(--space-1);
+    line-height: var(--line-box-collapsed-menu);
   }
 
   .shell-navigation.nav-collapsed a.nav-link {
@@ -623,6 +632,34 @@
     background: var(--component-card-background);
     border-top: 1px solid var(--component-card-border);
   }
+
+  .bottom-bar a,
+  .bottom-bar button {
+    color: var(--color-text);
+    font-weight: var(--font-weight-regular);
+  }
+
+  /* On Home: the tint, the current item's text colour (the heading slate, black on the contrast set's yellow), medium
+     weight and the bar. The tint is widened with a shadow, not padding, so the item keeps its size (FR-011). */
+  .bottom-bar a[aria-current="page"] {
+    position: relative;
+    color: var(--component-sidebar-current-text);
+    background: var(--component-nav-current-background);
+    box-shadow: calc(var(--space-sm) * -1) 0 0 var(--component-nav-current-background), var(--space-sm) 0 0 var(--component-nav-current-background);
+    border-radius: var(--radius-small);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .bottom-bar a[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: calc(50% - var(--size-current-bar) / 2);
+    left: calc(var(--space-1) * -1);
+    width: var(--size-accent-line);
+    height: var(--size-current-bar);
+    background: var(--component-sidebar-current-bar);
+    border-radius: var(--component-chip-radius);
+  }
 }
 
 /* ----- dialogs: More panel, privacy notice, command palette ----- */
@@ -653,9 +690,12 @@ dialog {
   list-style: none;
 }
 
+/* The panel is a white surface, so its text takes the page colours, not the sidebar's. */
 .more-panel .nav-group-title button {
+  color: var(--color-text-muted);
   background: transparent;
   border: 0;
+  font-weight: var(--component-type-meta-weight);
 }
 
 .more-panel [data-collapsed="true"] ul {
@@ -667,6 +707,21 @@ dialog {
   align-items: center;
   gap: var(--space-sm);
   min-height: var(--size-touch);
+  color: var(--component-nav-text);
+}
+
+/* The current item: the pale tint, widened sideways without moving anything, with the same bar as the sidebar. */
+.more-panel a.nav-current {
+  position: relative;
+  color: var(--component-sidebar-current-text);
+  background: var(--component-nav-current-background);
+  box-shadow: calc(var(--space-1) * -1) 0 0 var(--component-nav-current-background), var(--space-1) 0 0 var(--component-nav-current-background);
+  border-radius: var(--radius-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.more-panel .nav-current-mark {
+  left: calc(var(--space-xs) * -1.5);
 }
 
 .command-palette {
@@ -685,6 +740,14 @@ dialog {
   font: inherit;
 }
 
+/* After the rule above, which would otherwise win. A field's text on a phone is large enough that the browser does not
+   zoom the page on focus (F-052 FR-026). */
+@media (max-width: 767px) {
+  .command-palette input {
+    font-size: var(--component-type-input-touch);
+  }
+}
+
 .command-palette ul {
   margin: var(--space-1) 0 0;
   padding: 0;
@@ -697,12 +760,12 @@ dialog {
   cursor: pointer;
 }
 
-/* The active option is marked by an outline and bold text, not by colour alone (FR-021). */
+/* The active option is marked by an outline and medium text, not by colour alone (FR-021). */
 .command-palette [aria-selected="true"] {
   outline: var(--component-focus-width) solid var(--component-focus-ring);
   background: var(--component-toggle-selected-background);
   color: var(--component-toggle-selected-text);
-  font-weight: bold;
+  font-weight: var(--font-weight-medium);
 }
 
 /* Forced colours (Windows high contrast): system colours are used and the signals that are not colour stay (FR-021). */
@@ -742,11 +805,4 @@ dialog {
     background: var(--color-surface);
     border: var(--component-focus-width) solid var(--color-text);
   }
-}
-
-/* The notice stands alone before the hub, so its heading is that screen's title, in the title colour. */
-.privacy-notice h2 {
-  margin-top: 0;
-  color: var(--component-title-text);
-  font-size: var(--component-type-heading-size);
 }
