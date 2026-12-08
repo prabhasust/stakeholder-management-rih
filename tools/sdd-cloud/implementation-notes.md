@@ -242,6 +242,12 @@ Choices:
 - **The worktree must be clean first** (paths in `snapshot_exclude` aside), so it can be put back
   exactly: afterwards changed files are checked out again and new untracked files removed. Files
   git ignores (for example `node_modules/`, `test-results/`) are left alone.
+- **Checked against phase 1's numbers (Observed, 9 Dec 2026):** on the phase 1 pair
+  `register-duplicate-warning.dark.png` this module gives 78.54% changed, 3.29% beyond noise and box
+  (27, 34, 1236, 1049), the same as the Pillow comparison. Where the sizes differ it counts the rows
+  only one picture has as beyond noise, so `register-stakeholder-list.light.png` (1280x3201 against
+  1280x3157) gives 7.85% beyond noise and a box down to row 3201, where phase 1 gave 6.55%: a size
+  difference is a real difference. One pair took 2.5 to 6 seconds to read and compare.
 
 ## Phase 1
 

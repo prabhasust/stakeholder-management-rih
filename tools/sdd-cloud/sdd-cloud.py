@@ -14,6 +14,8 @@
     tools/sdd-cloud/sdd-cloud.py lease break F-NNN       give a stuck feature back (asks first)
     tools/sdd-cloud/sdd-cloud.py hold|release|cancel F-NNN
                                                stop or allow automatic next runs; cancel a run
+    tools/sdd-cloud/sdd-cloud.py pictures check F-NNN [--script NAME]
+                                               at the pr gate: compare the laptop's pictures with the cloud's
     tools/sdd-cloud/sdd-cloud.py image build   build the job image in Cloud Build and run
                                                terraform plan; you apply (--dry-run to preview)
 

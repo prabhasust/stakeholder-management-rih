@@ -2,8 +2,9 @@
 the finished stage back (plan section 4; spec FR-13 to FR-20, FR-27). `decide` records a gate
 decision and sends the next stage, and `records` commits the owner's records (plan section 13; spec
 FR-46 to FR-48). `audit`, `lease break`, `cancel`, `hold` and `release` are the owner's trail and
-lease commands (audit_trail.py, lease_commands.py; spec FR-21, FR-26, FR-52). `image build` is the
-owner's image build (image_build.py; tasks T064).
+lease commands (audit_trail.py, lease_commands.py; spec FR-21, FR-26, FR-52). `pictures check` is
+the laptop picture check at the pr gate (pictures.py; spec NFR-14). `image build` is the owner's
+image build (image_build.py; tasks T064).
 
 Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
 deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it, and
@@ -36,6 +37,7 @@ from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
+from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
 
 SDD_CLOUD_VERSION = "0.1.0"
@@ -198,6 +200,9 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     ]
     if outputs.get("conflicting_files"):
         lines.append(f"conflicting files: {', '.join(outputs['conflicting_files'])}")
+    reminder = pictures_reminder(row, feature.worktree, config.base_branch, feature_id)   # spec NFR-14
+    if reminder:
+        lines.append(reminder)
     if outputs.get("laptop_steps_pending"):   # spec FR-58
         lines.append("laptop steps pending (run these on the laptop before deciding the gate):")
         lines += [f"  {command}" for command in outputs["laptop_steps_pending"]]
@@ -296,14 +301,14 @@ def main(argv: list[str]) -> int:
     returns 1."""
     args = command_line().parse_args(argv)
     name = " ".join(filter(None, [args.command, getattr(args, "image_command", None),
-                                  getattr(args, "lease_command", None)]))
+                                  getattr(args, "lease_command", None), getattr(args, "pictures_command", None)]))
     repo = Path(run_git(Path.cwd(), "rev-parse", "--show-toplevel"))
     try:
         report = dispatch(args, repo, load_config(repo / "sdd-cloud.yaml"))
         if report:   # image build prints as it goes, and an empty audit has nothing to show
             print(report)
     except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
-            ImageBuildRefusal, AuditReadError) as refusal:
+            ImageBuildRefusal, AuditReadError, PicturesRefused) as refusal:
         print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
         return 1
     return 0
@@ -318,6 +323,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return records(repo, args.feature_id, args.files, config)
     if args.command == "audit":
         return "\n".join(json.dumps(event) for event in merged_audit(repo, args.feature_id))
+    if args.command == "pictures":
+        return check_pictures(repo, args.feature_id, config, scripts=args.scripts)
     store, driver = open_store(), repo / config.driver
     name, email = git_identity(repo)
     who = f"{name} <{email}>"   # logged by the lease commands (FR-26: who broke a lease)
@@ -375,6 +382,13 @@ def command_line() -> argparse.ArgumentParser:
     commands.add_parser("release", help="allow automatic next runs again").add_argument("feature_id")
     commands.add_parser("cancel", help="cancel a queued or running run; pull then gives the feature back"
                         ).add_argument("feature_id")
+    pictures = commands.add_parser("pictures", help="screen pictures").add_subparsers(dest="pictures_command",
+                                                                                     required=True)
+    check = pictures.add_parser("check", help="at the pr gate: take the feature's pictures again on the laptop and "
+                                              "compare them with the cloud's")
+    check.add_argument("feature_id")
+    check.add_argument("--script", action="append", dest="scripts", metavar="NAME",
+                       help="run only this package.json script (repeatable); default: every test:e2e:shots-* script")
     image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
     build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
                                            "run terraform plan; you apply")
