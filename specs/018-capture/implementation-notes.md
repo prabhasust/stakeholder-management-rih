@@ -127,6 +127,8 @@ All **Observed** on 8 Dec in simulated mode. A run marked "before the fix" is fo
 | `npm test -- apps/web packages/design-tokens --maxWorkers=2` | 58 files, 477 tests, all passed |
 | `npm test -- tests/integration tests/infra tests/scenarios --maxWorkers=2` | 261 files passed; 1,614 passed, 19 skipped, 2 todo |
 | `npm test --` the other `tests/system` files, `--maxWorkers=2` | 67 files, all passed (with the 30 above: all 97 system files) |
+| **After T017 (9 Dec)**: `npm test -- tests/unit tests/contract tests/security tests/system tests/integration --maxWorkers=3` | 914 files passed, 8 failed; 8,642 tests passed, 36 failed, 19 skipped, 4 todo. The 36: answer key missing (T020) 19 (parity 2, owner-only 1, access 1, roles 1, ring-fence 2, audit 6, access-log 6); doors not built or not yet listed 16; surface tests not yet written 1 |
+| **After T017**: `npm run type-check`, `npm run lint`, `npm run build` | all passed |
 
 Not run: `tests/performance`, browser (e2e) tests, a security scan (gitleaks needs a person), Spectral (see T002). Residency and Graph-scope checks were not run: no region, service or scope changed.
 
