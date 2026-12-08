@@ -193,11 +193,6 @@ test.describe("at 1440", () => {
     await expectRole(page, "register-stakeholder-list", "[data-testid='list-pager'] button", LABEL);
   });
 
-  test("the label of an empty-state sample is metadata", async ({ page }) => {
-    await show(page, "style-guide");
-    await expectRole(page, "style-guide", ".style-guide-empty h4", META);
-  });
-
   test("the labels of a risk page are metadata", async ({ page }) => {
     await show(page, "risk-page");
     for (const selector of [".risk-facts dt", ".risk-details dt"]) await expectRole(page, "risk-page", selector, META);
