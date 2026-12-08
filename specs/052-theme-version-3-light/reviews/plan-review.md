@@ -1,81 +1,64 @@
 # Independent review: plan gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 5
+Blocking findings: 0
 
-Verdict: E02 (architecture) not ready, 5 blocking. E03 (security) ready for human decision, no security finding.
+Verdict: E02 (architecture) ready for human decision. E03 (security) ready for human decision, no security finding.
 
-`spec.md` has not changed since G2: `check_gate.py --gate G2` passed.
+`spec.md` has not changed since G2: `check_gate.py --gate G2` and `--baseline` passed.
 
 ## Blocking
 
-- **B1. `plan.md` "Phase plan", tasks 1, 13 and 14; research R-06: many screens would have no "before" measurement.**
-  - Task 1 captures `before.json` from the route list. The list is only completed in tasks 13 and 14, after tokens and CSS have changed.
-  - `tests/e2e/design-screens.ts` lines 107 to 235 lacks many FR-013 states: the list with its detail panel open; list loading, empty, no match and error; the interactions engager view; log form error and refused; edit form; remove confirmation; source panel; interaction not found; person and organisation history states.
-  - SC-002 and FR-011 could not be proved for them. This includes a phase-1 screen.
-  - Fix: complete the route list (tasks 13 and 14) before task 1, then capture.
+None.
 
-- **B2. research R-04, R-05; `data-model.md` §3; contract §1 rules 2 and 3: the design misses sizes that follow the text size.** Pairing each `font-size` with a line box does not cover these:
-  - `theme-components.css` line 171: a fixed column `11ch`. It narrows when the text shrinks, against FR-011 "fixed column widths".
-  - Browser default margins are in `em`, and `shared/theme/` has no reset. For example, the privacy notice paragraphs (`PrivacyNotice.tsx` line 32) go from 15 to 12 px of margin. The bottom margin of its `h2` also shrinks (`shell.css` line 748 sets only the top).
-  - A heading that no rule sizes takes the browser's `em` size, which is none of the five roles (check, for example, `SourcePanel.tsx` line 38).
-  - Fix: add a plan rule and task that pins these to their base pixel values (margins, the `11ch` column) and gives every `h2` to `h4` a role. Do not leave it to be found at task 25.
+## Earlier findings
 
-- **B3. `data-model.md` §4 "Removed pairs"; research R-07: secondary text is still drawn on a tint.**
-  - A selected card in card view has the `#E3ECF7` fill (`register.css` line 75). It holds muted lines (`PeopleGrid.tsx` lines 53 and 61; `primitives.css` lines 228 and 229).
-  - `#667085` on `#E3ECF7` is about 4.2:1, which breaks FR-008 and NFR-UX-03.
-  - The plan removes that pair from the report as "not drawn". No task changes this CSS, and no listed test opens a selected card.
-  - Fix: list every place muted text can sit on a tint (selected, hover, header, pill). Re-colour each to `color.text` in a named task, and add a test for the selected card. Remove the pairs only after that.
-
-- **B4. `data-model.md` §4; contract §3 and §8; CR-F052-01 D: the sidebar focus ring and the second brand do not work as planned.**
-  - `shell.css` lines 48 to 51 override the sidebar focus ring with the sidebar text colour. FR-007 says the focus ring token applies "in the sidebar too", and FR-015 says it follows the brand. No task removes the override. The report would prove `color.focus.ring` on the sidebar while the screen draws another colour (threat T-52-03).
-  - The planned second-brand completion (sidebar text, muted, current text, bar "where needed") cannot pass the new pairs. Its light focus ring and product mark `#7A2E00` on its sidebar `#5A2200` are about 1.3:1. Its derived bar `#7FC9E0` on `#F6E7DD` is about 1.5:1.
-  - Fix: remove the override in task 9 and test the ring colour there. Decide how the second-brand profile changes, for example a light sidebar, or other focus ring and bar values.
-
-- **B5. `design/target.html`: the acceptance picture does not match FR-003 and FR-016.**
-  - `.panel-name` (line 106) is 13 px. FR-003 and contract §2 make the detail panel name a row title at 12 px.
-  - Panel 4 (390 wide) has no detail panel. FR-016 and Story 4 sc. 5 ask for the list with its detail panel at 1440 and 390. Below 1280 px the app shows it as a dialog over the list.
-  - Approving G3 accepts this picture, and the build is compared against it.
-  - Fix: set the name to 12 px, add the 390 panel, and update the pack hash.
+| Pass 1 finding | Result | What was checked |
+|---|---|---|
+| B1 no "before" measurement for many screens | Fixed | Tasks 1 and 2 complete the screen list and task 3 captures it. The "Screens" table names the FR-013 states that pass 1 found missing |
+| B2 sizes that follow the text size | Fixed | R-16, tasks 4 and 5, TS-18. The one `ch` length on the base is covered. The `fieldset` and `dialog` elements already set their own padding |
+| B3 secondary text on a tint | Fixed | R-17, tasks 6 and 7 before task 13, TS-19, V3-F. The selected card's two muted lines are both listed |
+| B4 sidebar focus ring and second brand | Fixed | Tasks 14 and 15, TS-07, data model §4. The binding light ratios of the second brand pass by hand calculation |
+| B5 design target | Fixed | Panel name is 12 px. Panel 4b is added with the app's words. The pack hash matches |
+| Phone page title, record name, 8 px text | Fixed | R-04, V3-A at 1440 and 390 |
+| Label-size users and pill colour | Fixed | The five users named in data model §2 match the code |
+| Phone inputs on every route | Fixed | V3-G, command palette included |
+| Error text as a text pair | Fixed in part | Surface and canvas are pairs. `surface.alt` is not: see below |
+| F-051 checks kept | Fixed | Contract §6, TS-08 |
+| Other `bold` literals | Fixed | All seven named in R-04 match the code |
+| Words and order tested | Fixed | The layout capture records text and document order |
+| R-15 sentence about profiles | Fixed | R-15 corrected |
 
 ## Worth fixing
 
-- **Page title on phones (FR-001, "at every width").**
-  - `base.css` line 38 sets the `h1` to `var(--space-4)`, 32 px. `register.css` line 165 sets the phone record name to 20 px.
-  - `shell.css` line 515 sets text to 8 px.
-  - None reads a font-size token, so R-01's rule does not find them.
-  - V3-A names no width, and today's check spec runs at 1280 only (`design-theme-checks.spec.ts` line 9).
-  - Fix: name the three lines, and run V3-A at 390 too.
-- **`component.type.label.size` re-point (`data-model.md` §2).** Several users of this token are metadata that must be 11 px: the Simulated data pill, `.kpi dt`, `.home-caption`, `.panel-facts dt`. They become 12 px unless each is moved to `component.type.meta.size`. Say so in task 11. The pill's colour also needs to move from brand primary to `color.text`.
-- **Phone inputs (SC-011, "100% of form fields").** TS-09 checks one form. `.command-palette input { font: inherit }` (`shell.css` line 685) outranks an element rule in `base.css`. Fix: check every field on every route at 390.
-- **Contrast pairs (FR-018).** Error text is 12 px in `color.status.risk` but is listed only as a 3:1 part. Add it as a text pair on surface, canvas and `surface.alt`.
-- **research R-10.** "Rewrite `design-theme-checks.spec.ts`" with V3-A to V3-E could drop F-051's capitals, untokened-value and card checks. Say they are kept.
-- **research R-04.** Only one `bold` literal is named. There are more (`shell.css` 70 and 705, `register.css` 12 and 17, `primitives.css` 209 and 242). TS-13 should find them, but the task should expect them.
-- **Story 2 sc. 5 (words and order unchanged).** No test compares them. The layout capture could record each element's text.
-- **research R-15, DEC-F052-01.** It says a profile that sets `color.text.heading` changes chip and tile ink "together". Those read their own tint and tile tokens, so they do not change. Correct the sentence.
+- **`checklists/open-items.md` OI-F052-04 (the approver decides).** Plan feedback 1 asked for error text on `surface.alt` as a checked pair. The plan lists it as "not drawn" instead.
+  - The reason holds: on the base, `surface.alt` is used for hover and current menu fills, and no error text sits on them. By hand, the ratio is about 4.41:1, and option (b) would give about 4.53:1.
+  - Option (a) is acceptable, because V3-F fails if error text ever lands on that tint. Record the choice in the G3 approval.
+- **research R-17, selected timeline entry (plan task 7).**
+  - Only the date and type line are re-coloured. The entry itself still sets `color: var(--component-toggle-selected-text)` (`timeline.css` line 63).
+  - So its summary and people names stay brand navy, while FR-003 makes them body text (`#596779`). Contrast is not affected.
+  - Fix: in task 7, set the selected entry's own colour to `color.text`, and have TS-19 check the summary.
 
 ## Assumed defaults for the approver
 
-| Question | Default | Reviewer's view |
+| Question | Default | State |
 |---|---|---|
-| Q6 / OI-F052-02: primary button in the dark set | Light navy-blue fill `#A9BCEB`, label `#101A33` | Sound. It adds no scope and weakens no control |
+| Q6 / OI-F052-02: primary button in the dark set | Light navy-blue fill `#A9BCEB`, label `#101A33` | Accepted in plan feedback 1. `spec.md` still says "assumed - pending review", as `review/impact.md` records |
 
 ## Checked and found sound
 
-- `check_gate.py --gate G2` and `--baseline` passed. The G3 check was not run.
-- The G3 pack hashes for `plan.md`, `research.md` (including its uncommitted edit), `data-model.md`, the UI contract, the test strategy, the threat model, quickstart, `target.html` and `architecture.md` match the files.
-- Every FR, NFR and SC maps to a plan section and a test set. The Constitution Check lists P1 to P21 with controls or reasons.
-- The five new colour roles agree across the data model, ADR-F052-01 and CR-F052-01. The three points carried from G2 are settled.
-- A separate bar token with one resolver is a simple answer to the contrast-set problem and fits ADR-F050-01.
-- Refusing `font.size.body` by schema and by the apply step is consistent with FR-027.
-- No new technology, dependency, door, connector, identity, data flow or processing location. Cost (zero, with reasons) and rollback are stated.
-- Architecture §16 has context, containers and two sequences with failure paths.
-- Security: profile colours stay hex-only, and each threat has a control and a test. There is no AI or access change.
-- The version 3 target uses cast names and shows no wording from the owner's reference that this review could detect. The reference is not in the repository, so it was not compared.
+- All 20 file hashes in section 1 of the G3 pack match the files on disk. `plan.md`, `open-items.md` and the pack have uncommitted edits.
+- The renumbered 33 tasks keep the order the fixes need: screen list, `before.json`, size pins, re-colouring, then tokens and the contrast report.
+- The two pairs moved to "not checked" (focus ring on the current fill; bar on the sidebar in the contrast set) are not drawn that way. CR-F052-01 C carries the optional `set` field for the second.
+- The second brand's deeper sidebar is a change to a test fixture only. The plan states it as its own choice (DEC-F052-09).
+- The changed brand-switch assertion (TS-12) leaves out only values that a role the profile does not override also holds. It is listed in CR-F052-01 D.
+- Security: the fixes add no data flow, permission, dependency or profile value type. T-52-03 now covers the sidebar focus ring.
+- Since the pass 1 commit, no human-owned file changed. The only change under `governance/` is the agent's G3 pack.
 
 ## Not run
 
-- Tests, build, the contrast script, schema compiles and a browser render of the target. The ratios above are hand calculations.
-- Findings about layout and CSS come from reading the code, not from a running screen.
+- Tests, build, the contrast script, schema compiles and a browser render of the target.
+- A ratio script of this review's own was refused permission. Ratios quoted here are hand calculations on selected pairs, not the whole pair list. The build's contrast report is the proof (FR-018).
+- The G3 gate check, as the review rules require.
 - Only this file was written.

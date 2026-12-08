@@ -6,36 +6,37 @@ Ready for review
 for the look decisions. **The G3 approval record should carry**:
 - acceptance or rejection of ADR-F052-01, ADR-F052-02, CR-F052-01 and CR-F052-02. The CRs change merged contracts: F-010's token, profile and contrast-report schemas, and the UI contract texts of F-010, F-050 and F-051;
 - acceptance of the **version 3 design target** (`specs/052-theme-version-3-light/design/target.html`) as the acceptance picture (FR-016);
-- the plan decisions DEC-F052-01 to DEC-F052-08;
-- OI-F052-02 (Q6, the dark-set primary button), if the approver wants to settle it now.
+- the plan decisions DEC-F052-01 to DEC-F052-10;
+- OI-F052-04 (error text on `surface.alt`): the one point of plan feedback 1 applied differently. OI-F052-02 (Q6) is closed: plan feedback 1 accepted the default.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
 | `specs/052-theme-version-3-light/spec.md` (unchanged since G2) | `fef2170da7a6e5dd0fca1041914c6f1e9f744a86da8ee56105bab6b52e78370e` |
-| `…/plan.md` | `d0d9e579a47e84f0b7b33bc31c6f4ff5d22a73b416f079ac9d662668725af5e7` |
-| `…/design/target.html` (**version 3 target**, FR-016) | `23740a71726af9b9fd1425c0cdad483f3f0b1423391b2cfe8283e74de0d10ec5` |
-| `…/research.md` | `a7511060270d39c6c42d93121887b7bc65681d3c5bba17f1f4ae58afc81b8ba0` |
-| `…/data-model.md` | `1b8d48aba08a8eb0d6e902a4740597e7b3ab86f38bf8e9700d89c7822eda6524` |
-| `…/quickstart.md` | `21af36fa2d75d9e7a87a9130dc961c95021759b09d4d3b18ae32d02cb6c8ad47` |
-| `…/contracts/theme-v3-ui.md` | `65e5b8a8f1c6f03925fc0df7109cfb290b356e318949cc0e813342673508a0f0` |
-| `…/architecture/ADR-F052-01-version-3-theme-as-token-values.md` | `0ec8d36fd56118c08a565cabcb431c73723715aa61900860a4944f2a71172ec8` |
+| `…/plan.md` | `da6822c0957f41c96b55b724a4b8f68ba39a59fbfcd2556923c06f622031f21e` |
+| `…/design/target.html` (**version 3 target**, FR-016) | `31c0059fa9c390a23f0485f6a94a270f38e3823b44f23e3f65193476b14a17f3` |
+| `…/research.md` | `fbe2e6114c152307abf4f084d99425b8979ca10cab05ad14cb2c60e5cfc67921` |
+| `…/data-model.md` | `8d5b8e04ea139a289f683616c1e08bc0400dbd65eb3652106b1828a4c656e6e1` |
+| `…/quickstart.md` | `58e570d861c197f0481b3828fd7edff4ff3a3bc1f2f2856a1378c3f6c36313fe` |
+| `…/contracts/theme-v3-ui.md` | `3b84adfbc26e2de77b4248f9c1a19fc174db0fed0f392408a8be8d96d08a4597` |
+| `…/architecture/ADR-F052-01-version-3-theme-as-token-values.md` | `c3d34e271d155a0d3cd09d67ac76969b22f13b0ca37980b9f8cc8046b9e1bafd` |
 | `…/architecture/ADR-F052-02-text-size-is-not-a-profile-setting.md` | `57d5ecf48a713f95792b3dfe16e4e19ba0856daf8b728c66a932c9e86934a8d2` |
-| `…/architecture/CR-F052-01-token-profile-and-contrast-contracts.md` | `9a71b145e9389469bdfc9794d8f5c414a10210951a21eb0e34135fd4b9af1af6` |
+| `…/architecture/CR-F052-01-token-profile-and-contrast-contracts.md` | `6cc5a54853cc09f4019adbf03d984b6b5a043809659ac3a4261152571231c481` |
 | `…/architecture/CR-F052-02-ui-contracts-current-item-and-theme-text.md` | `b495e5e43245e4983a84a7a98418d4b8b4e98987965ffd4e22906b262cf50f88` |
-| `…/threat-model.md` (D04) | `5815e9e9e3705da31efd6f8bba23c648ba96f530bad6d0fa7ad58f7801018005` |
+| `…/threat-model.md` (D04) | `d8da8455176faf8edc6aa7f0d64104043a7212277986b0cd789fe385ed66ebe7` |
 | `…/nfr-verification-plan.md` (D05) | `2b08dfaa22c08ad5694f0a6d8ea22ba9246671e6debea633d46467722e4e82bf` |
-| `…/test-strategy.md` (D07) | `5ce2baf69313f7fcd8431ab8100d038799e698d7a362106ffb2b3d54bf593021` |
+| `…/test-strategy.md` (D07) | `8aa9481ab87fb17bf564f96c389d227b12b8611028a9e80bd9884eba8eb2e2a3` |
 | `…/connector-impact.md` (D11) | `9b8fd8337f7ce2746997de576df1fab0162d0c7bf206ebf97cb6c576c92ba518` |
 | `…/cost-model.md` (D13) | `761652381cdb0826c3d25f0a2e79fd5e7e0fa9b463778459c352224b2bbe1493` |
-| `…/checklists/open-items.md` | `1cae4bbef075749f6b3ad699a1affc3aac15fd7cf5d3d8a83a019f131c59d510` |
+| `…/checklists/open-items.md` | `fbcb5b4e343d996fed6972cd474a7a03cf4077985c494368a56bbb540d4f808a` |
 | `…/checklists/spec-changes.md` | `d5e615b2278edddc2d386f1bd902cff0ab7069eba5ad9511fb189912b2a182d5` |
 | `…/checklists/requirements.md` (spec stage, unchanged) | `6d4150995a194f5552ffd5d67281527f200dfc87a7637dc483ea6b08704b6a84` |
 | `docs/architecture/architecture.md` (proposed change: new §16) | `a289b9b29be95e79ce3641da906754ec231da53c83c0efc80bcce79b70bebac6` |
 
 Inputs cited by hash: `governance/approvals/052-theme-version-3-light/G2.yaml` `75caa9c9c598…`; `reviews/spec-review.md`
-`369e3be37a73…`; `review/impact.md` `601c278ed067…`; constitution 1.5.0 `78ee5719561f…`; gate catalogue 2.7.0
+`369e3be37a73…`; `review/impact.md` `fef67979ab6c…`; `reviews/plan-review.md` `bf7d1648fd72…`;
+`review/plan-feedback-1.md` `e33a54aea684…`; `prompts/apply-feedback.md` `9f8c6b47dc2b…`; constitution 1.5.0 `78ee5719561f…`; gate catalogue 2.7.0
 `06b04dc70974…`; `design/design-system.md` `55dee2c4789c…`; `packages/design-tokens/tokens.ts` `8d58e3603e19…`, `base.ts`
 `7831b6abf10e…`, `token-pairs.ts` `aec616d78409…`, `component-tokens.ts` `439ee4297963…`, `semantic-names.ts` `af5974c747d8…`,
 `contrast.ts` `9c40c65852e0…`; `apps/web/src/shared/theme/apply-tokens.ts` `90ae62639e06…`, `base.css` `e196b7fbe604…`;
@@ -44,16 +45,16 @@ Inputs cited by hash: `governance/approvals/052-theme-version-3-light/G2.yaml` `
 (version 2, replaced) `cc6ae39ba3ba…`; `package.json` `3fd936bd89cd…`; `prompts/plan-context.md` `11be95e967fb…`;
 `prompts/author-self-check.md` `1bc0523273b1…`.
 
-Hashes are **Observed** (`shasum -a 256`; `check_gate.py --hash` gave the same values for `plan.md` and `target.html`). The
-pack itself is not hashed.
+Hashes are **Observed** (`shasum -a 256`, taken after plan feedback 1). The pack itself is not hashed.
 
 ### The version 3 target (FR-016, Story 4 sc. 5)
 
-Open `specs/052-theme-version-3-light/design/target.html` in a browser. It is this product's own picture, with seven panels:
+Open `specs/052-theme-version-3-light/design/target.html` in a browser. It is this product's own picture, with eight panels:
 1. Home at 1440.
 2. Home at 390, with the bottom bar's Home item current.
 3. Stakeholder list with the detail panel at 1440.
 4. Stakeholder list at 390, with **16 px inputs** (FR-026) and no bottom-bar item current.
+- 4b. The same list with its **detail panel** at 390: a dialog that covers the list.
 5. Person page at 1440.
 6. Person page at 390.
 7. The values in use, with the owner's values starred.
@@ -69,18 +70,18 @@ was **not run**: the headless render command needs approval in this session.
 - The change is token values plus small re-points, made through the shared CSS. Five new colour roles: heading, current bar, progress track and two band inks. One resolver gives the bar the profile's accent by default. Contrast-set colours do not change (ADR-F052-01).
 - Profiles can no longer set text size (ADR-F052-02). Three published schemas change by CR-F052-01; three UI contract texts change by CR-F052-02.
 - The proof: a contrast report with a 7:1 contrast-set floor; a standing version 2 value check; V3 look checks on every route; a one-off 0 px layout comparison against `0f299759`; 6 screenshots per screen beside the target.
-- 29 tasks in two phases, with the coordinator's review of the shell, Home, the list with its panel and the person page in between (FR-024). No new dependency, door, service or speed test. Cost is zero.
+- 33 tasks in two phases (the screen list and the "before" measurement come first), with the coordinator's review of the shell, Home, the list with its panel and the person page in between (FR-024). No new dependency, door, service or speed test. Cost is zero.
 
 ## 3. Trace coverage
 
-- **Covered**: FR-001 to FR-027, NFR-001, NFR-002 and SC-001 to SC-011. Each maps to a plan section and a test set ("Requirement-to-design map" in `plan.md`; TS-01 to TS-17 in `test-strategy.md`).
+- **Covered**: FR-001 to FR-027, NFR-001, NFR-002 and SC-001 to SC-011. Each maps to a plan section and a test set ("Requirement-to-design map" in `plan.md`; TS-01 to TS-19 in `test-strategy.md`).
 - **Missing**: none.
 - **Deferred by the spec's coverage table, not by the plan**: NFR-PERF-02 and NFR-PERF-11 (WVR-PERF-01), the NFR-UX-02 device matrix (F-036), and FE-31 and FE-32.
 - The traceability script was **not run**: no tasks exist yet.
 
 ## 4. Review results
 
-- No independent plan review (E02) has run yet.
+- Independent plan review pass 1 (`reviews/plan-review.md`): E02 not ready with 5 blocking findings, E03 ready. Plan feedback 1 asked for all five and every "Worth fixing" point; they are applied (section 6). **No second pass has run.**
 - The spec review (pass 2) had 0 blocking findings. The plan settles the three "Worth fixing" points the G2 record carried (`checklists/spec-changes.md`):
   - new roles with their contrast values: R-02 and CR-F052-01 A;
   - version 2 check (a) covers only values that differ: R-14;
@@ -92,9 +93,9 @@ was **not run**: the headless render command needs approval in this session.
 | Item | Owner | By |
 |---|---|---|
 | OI-F052-01: FS §9.2 departures. 12 px and `#596779` are the owner's values; the `#F2F6FC` canvas is the coordinator's decision. The baseline change note is not a blocker | product owner (baseline owner) | G7 |
-| OI-F052-02: Q6 dark-set primary button, `#A9BCEB` with a `#101A33` label (assumed, pending review) | product owner or delegate | G3, or at G5 from the screenshots |
+| OI-F052-04: error text on `surface.alt` (about 4.41:1) is listed as not drawn instead of checked | coordinator | G3 |
 | OI-F052-03: screens merged before G5 are added at the rebase | coordinator | G5 |
-| DEC-F052-01 to -08: plan decisions (`plan.md`) | architect | G3 |
+| DEC-F052-01 to -10: plan decisions (`plan.md`) | architect | G3 |
 | Ratios beyond the spec's early check | tech lead | G5 |
 
 The extra ratios were hand-checked with the WCAG formula and are **Inferred**. The script run needed approval and did not
@@ -103,6 +104,16 @@ run. The build's contrast report is the proof (FR-018).
 ## 6. Changes since last approval
 
 This is the first G3. `spec.md` is unchanged since G2: its hash matches the G2 record.
+
+Changes from plan feedback 1:
+- **B1**: the screen list is completed (tasks 1 and 2) before `before.json` (task 3).
+- **B2**: sizes that follow the text size are pinned and every `h2` to `h4` has a role (tasks 4 and 5; R-16).
+- **B3**: every place of secondary text on a tint is listed and re-coloured, with a selected-card test, before the pairs are removed (tasks 6, 7, 13; R-17). The two header rows take the heading colour (FR-003), not body.
+- **B4**: the sidebar focus-ring override is removed and tested (tasks 14 and 15). The second brand keeps a dark sidebar, **in a deeper shade**: on today's, no brand primary can pass both the mark and the selected-pill pairs (data model §4).
+- **B5**: target panel name at 12 px; panel 4b added.
+- **Worth fixing**: all eight applied; error text on `surface.alt` is OI-F052-04.
+- **Found by the author self-check**: two planned pairs would have failed the contrast set at 1:1 (focus ring on the current fill; bar on the sidebar), now `notChecked` as not drawn, so contract C's `notChecked` gains an optional `set`; the sidebar's secondary text was paired twice; F-051's brand-switch assertion would have failed because version 3 roles share values (TS-12).
+- The picture and FR-003 differ in three small details of the desktop frame; the frame is kept and the build follows FR-003 (`theme-v3-ui.md` §7).
 
 ## 7. Agent self-check
 
@@ -120,8 +131,8 @@ This is the first G3. `spec.md` is unchanged since G2: its hash matches the G2 r
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Run `/speckit.checklist`. Then open the version 3 target and approve G3 with ADR-F052-01 and -02 and CR-F052-01 and -02. In
-the same record, accept or change the Q6 default. After G3, `/speckit.tasks` writes tasks 1 to 29. Task 1, the layout
-`before` capture, must run before any style change.
+Run the second review pass and `/speckit.checklist`. Then open the version 3 target and approve G3 with ADR-F052-01 and -02 and
+CR-F052-01 and -02. In the same record, accept or change OI-F052-04. After G3, `/speckit.tasks` writes tasks 1 to 33. Tasks 1
+to 3 (screen list, then the layout `before` capture) must run before any style change.
 
 Waiting for human decision on G3.

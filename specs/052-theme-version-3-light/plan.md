@@ -385,6 +385,7 @@ added), style guide not in live mode (05; restyled only). ADR-F050-03 (preview c
 | `color.progress.track`, `color.band.ink`, `color.band.ink.risk` | FR-007 | re-use table header and onPrimary: values differ |
 | `font.size.input.touch` | FR-026 | a literal 16 px: against FR-014 |
 | `--line-box-*`, `--size-current-bar` | FR-004, FR-011 | unitless factors: drift and still per element |
+| `--margin-*`, `--size-status-count` | FR-004, FR-011 | leave the browser's `em` margins: spacing would shrink |
 | `compare-layout.ts`, gated capture spec | FR-021 | a standing test: the spec forbids it |
 | `check-evidence-names.ts` | FR-025 | manual reading: not repeatable |
 | `version-2-values.test.ts` | FR-007 | none: the spec asks for it |
@@ -396,18 +397,19 @@ Nothing is added without a requirement.
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/052-theme-version-3-light/spec.md` | G2 approved 8 Dec 2026 | `fef2170da7a6` |
-| `governance/approvals/052-theme-version-3-light/G2.yaml` | 8 Dec 2026 | see G3 pack |
-| `specs/052-theme-version-3-light/reviews/spec-review.md`; `review/impact.md` | pass 2; spec feedback 1 | see G3 pack |
-| `.specify/memory/constitution.md` | 1.5.0 | see G3 pack |
-| `governance/gates/gate-catalogue.yaml` | 2.7.0 | see G3 pack |
+| `governance/approvals/052-theme-version-3-light/G2.yaml` | 8 Dec 2026 | `75caa9c9c598` |
+| `specs/052-theme-version-3-light/reviews/spec-review.md`; `review/impact.md` | pass 2; after plan feedback 1 | `369e3be37a73`; `fef67979ab6c` |
+| `specs/052-theme-version-3-light/reviews/plan-review.md`; `review/plan-feedback-1.md` | pass 1; 8 Dec 2026 | `bf7d1648fd72`; `e33a54aea684` |
+| `.specify/memory/constitution.md` | 1.5.0 | `78ee5719561f` |
+| `governance/gates/gate-catalogue.yaml` | 2.7.0 | `06b04dc70974` |
 | `design/design-system.md` | version 3 section 0 | `55dee2c4789c` |
 | `governance/baseline/design-reference.md` | draft 30 Nov 2026 | `52f9b07ea5d1` |
 | `governance/baseline/functional-spec.md` | v1.5 | `40af607252ed` |
 | `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
 | `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` | 7 Dec 2026 | `a67fcde47a33` |
 | `specs/050-design-system-and-modern/architecture/ADR-F050-01` to `-05` | F-050 | `0d3518be7f87`, `fbc0fd5de29e`, `f3d18b96fcb2`, `edc262154216`, `89121332ad4b` |
-| `specs/051-design-system-families-for/plan.md`; `architecture/CR-F051-01`, `ADR-F051-02`; `design/target.html` | F-051 | see G3 pack |
+| `specs/051-design-system-families-for/plan.md`; `architecture/CR-F051-01`, `ADR-F051-02`; `design/target.html` | F-051 | `e9fecf067cea`, `be0333c5b111`, `9bfa3dd859bb`, `cc6ae39ba3ba` |
 | `specs/010-web-app-shell/contracts/design-tokens.schema.json`; `environment-profile.schema.json` | published | `f9c1c30dfa2a`; `900d8af6fdef` |
 | `packages/design-tokens/tokens.ts`, `base.ts`, `token-pairs.ts` | base `0f299759` | `8d58e3603e19`, `7831b6abf10e`, `aec616d78409` |
 | `apps/web/src/shared/shell/shell.css`; `apps/web/src/shared/theme/layout.css` | base `0f299759` | `2607d916e996`; `b4d72914e60e` |
-| `prompts/plan-context.md`; `prompts/author-self-check.md` | unversioned | see G3 pack |
+| `prompts/plan-context.md`; `prompts/author-self-check.md`; `prompts/apply-feedback.md` | unversioned | `11be95e967fb`; `1bc0523273b1`; `9f8c6b47dc2b` |
