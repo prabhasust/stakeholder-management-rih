@@ -53,6 +53,8 @@ describe("T-12 no body is stored", () => {
 
   it("fr_019 after a confirm of an email and of a meeting (green at T045)", async () => {
     system.records.reset();
+    // A confirm needs a colleague on the source, matched once the hub's internal people are in the register.
+    await system.runInternalPeopleSync();
     for (const { userId, reference, sourceType } of sources()) {
       const user = await captureUserOn(system, userId);
       const confirmed = await user.confirm(await user.saveAndOpen(reference, sourceType));

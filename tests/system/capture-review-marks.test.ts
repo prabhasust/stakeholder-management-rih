@@ -31,6 +31,8 @@ describe("TS-08 review marks", () => {
   });
 
   it("fr_005 CAP-C06 cannot be confirmed without a known person (green at T045)", async () => {
+    // The colleagues on this email are matched once the hub's internal people are in the register.
+    await system.runInternalPeopleSync();
     const { user, review } = await reviewOf("CAP-C06");
     const confirmed = await user.confirm(review);
     expect(confirmed.status, confirmed.text).toBe(400);

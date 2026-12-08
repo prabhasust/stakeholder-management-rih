@@ -6,6 +6,7 @@ import { canSeeRow } from "./access-rules";
 import { isAnotherUsersRow } from "./capture-owner-rule";
 import type { Sensitivity } from "./columns";
 import { isAnotherUsersDraft } from "./draft-rule";
+import type { Reply } from "./reply";
 import { accessOf, type RecordStore, type StoredRow } from "./store";
 
 export const API_BASE = "/api/data/v9.2";
@@ -24,6 +25,8 @@ export interface OperationContext {
   query: URLSearchParams;
   headers: IncomingHttpHeaders;
   faultMode: FaultMode;
+  /** Inside a change set: the rules that can only be judged once every write of it is in. */
+  atCommit?: Array<() => Reply | undefined>;
 }
 
 /** The text of a header the caller sent once, or nothing. */

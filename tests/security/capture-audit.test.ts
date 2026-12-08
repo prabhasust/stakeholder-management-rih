@@ -10,6 +10,7 @@ import { raiseCaptureAlert, withCaptureChangeRecorded } from "../../services/bff
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { captureCase } from "../support/capture-answer-key";
+import { captureUserOn } from "../support/capture-calls";
 import { engagerOf, readerAs } from "../support/capture-reader";
 import { captureSample } from "../support/capture-samples";
 import { createInMemorySecurityEventOutbox } from "../support/in-memory-elevation-store";
@@ -146,21 +147,15 @@ describe("TS-28 each way a capture item changes, through its door", () => {
   });
 
   it("fr_043 a confirm", async () => {
-    const { userId, reference, call } = await seeded("CAP-C01-letter-from-known-stakeholder");
-    const itemId = (await call("POST", "/saves", { body: { sourceType: "email", reference } })).body.itemId;
-    const review = await call("POST", `/items/${itemId}/review`);
-    const confirmed = await call("POST", `/items/${itemId}/confirm`, {
-      version: review.body.version,
-      body: {
-        type: "email", occurredAt: review.body.occurredAt, subject: review.body.title,
-        people: review.body.people.filter((person: { personId?: string }) => person.personId)
-          .map((person: { personId: string }) => ({ person: person.personId, role: "sponsor" })),
-        scope: review.body.scopeChoices[0], sensitivity: "general",
-        attachments: review.body.attachments.map((file: { attachmentKey: string }) => ({ attachmentKey: file.attachmentKey, keep: false })),
-      },
-    });
-    expect(confirmed.status).toBe(201);
-    await expectRecorded(confirmed.requestId, itemId, userId);
+    // The colleague on the letter is matched once the hub's internal people are in the register.
+    await system.runInternalPeopleSync();
+    const { userId, reference } = await seeded("CAP-C01-letter-from-known-stakeholder");
+    const user = await captureUserOn(system, userId);
+    // The save may find the item an earlier test of this file made.
+    const review = await user.saveAndOpen(String(reference));
+    const confirmed = await user.confirm(review);
+    expect(confirmed.status, confirmed.text).toBe(201);
+    await expectRecorded(confirmed.requestId, review.body.id, userId);
   });
 
   it("fr_043 a dismiss", async () => {

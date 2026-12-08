@@ -27,6 +27,12 @@ export interface ItemMaker extends CaptureRecording {
   userAddress: string;
 }
 
+/**
+ * What confirm and dismiss write to leave an item holding none of its values (FR-017; data-model §2.2). The two JSON
+ * columns take no null in the store's contract, so empty text empties them.
+ */
+export const EMPTIED_VALUES = { proposedMatches: "", proposedSummaryAndFields: "", noteText: null, sharedIdentity: null };
+
 /** Hashed, so no part of a sender's address is held in the identity. */
 export const sharedIdentityOf = (kind: Source["sourceType"], identity: string): string =>
   createHash("sha256").update(`${kind}:${identity}`).digest("hex");

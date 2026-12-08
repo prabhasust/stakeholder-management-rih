@@ -3,16 +3,18 @@
 // only after the hub's internal people are in the register, so the sync runs after each reset.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { entitySetOf } from "../../connectors/record-store/mapping";
+import { entitySetOf, fromRow } from "../../connectors/record-store/mapping";
 import { RecordStoreConnector } from "../../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS } from "../../connectors/record-store/settings";
 import { PLACEHOLDER_CLIENT_ROLE_ID } from "../../data/synthetic/hub-records";
-import { seededUsers } from "../../data/synthetic/seeded-users";
+import { seededUsers, type SeededUser } from "../../data/synthetic/seeded-users";
+import type { TableName } from "../../packages/canonical-model/types";
 import { createSimulatedAccessServices } from "../../scripts/simulated-access-services";
 import { createAccessSettingsReader } from "../../services/bff/src/access/access-settings-reader";
 import type { CaptureDoorServices } from "../../services/bff/src/api/capture-door-call";
 import { confirmCaptureItemDoor } from "../../services/bff/src/api/capture-write-doors";
 import { createIdempotentReplies } from "../../services/bff/src/api/idempotent-replies";
+import { attachmentKeyOf } from "../../services/bff/src/capture/fit-to-column";
 import { createAccessDiagnostics } from "../../services/bff/src/logging/access-diagnostics";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -35,6 +37,9 @@ beforeEach(async () => {
 });
 
 const countOf = (entitySet: string) => system.records.readRows(entitySet).length;
+const waitingRowsOf = (interactionId: string) => system.records.readRows("srih_waitingattachments")
+  .map((row): Record<string, unknown> => fromRow("waiting-attachment" as TableName, row))
+  .filter((row) => row.interaction === interactionId);
 const savedByAConfirm = () => [countOf(entitySetOf("interaction")), countOf(entitySetOf("link")), countOf("srih_waitingattachments")];
 
 /** CAP-C01's email saved by its owner and opened. */
@@ -79,8 +84,8 @@ describe("TS-21 one confirm, one interaction", () => {
       .toEqual(body.people.map((person) => [person.person, person.role]).sort());
     expect(storedItem(system, itemId)).toMatchObject({ srih_status: "confirmed", _srih_interaction_value: interactionId });
     expect(keptValuesOf(storedItem(system, itemId))).toEqual([]);
-    expect(system.records.readRows("srih_waitingattachments").filter((row) => row._srih_interaction_value === interactionId
-      || row.srih_interaction === interactionId)).toHaveLength(1);
+    expect(waitingRowsOf(interactionId).map((row) => [row.attachmentName, row.attachmentState]))
+      .toEqual([["letter-depot-connection-staging.txt", "waiting"]]);
     expect((await interactionWrites.get(system, user.token, interactionId)).body.version).toBe(reply.body.version);
   });
 
@@ -162,6 +167,51 @@ describe("TS-21 a matched meeting's rate record", () => {
     const before = (await user.get("/rate")).body?.confirmed;
     await confirm();
     expect((await user.get("/rate")).body?.confirmed).toBe(before + 1);
+  });
+});
+
+/** One confirm request as the door is given it, so a test can hand it another reader or another mailbox. */
+async function doorBelowHttp(user: SeededUser, itemId: string, body: unknown, mail?: unknown) {
+  const version = (await (await captureUserOn(system, user.hubUserId)).open(itemId)).body?.version
+    ?? system.records.readVersion("srih_captureitems", itemId);
+  const access = createSimulatedAccessServices("simulated", system.recordsMock)!;
+  const services: CaptureDoorServices = {
+    access: mail ? { ...access, sources: { mailFor: () => mail, documentsFor: () => undefined } as never } : access,
+    settingsReader: createAccessSettingsReader(), diagnostics: createAccessDiagnostics(() => undefined),
+    replies: { kept: createIdempotentReplies(), inFlight: new Map() }, cursorKey: undefined, calendarMatchingSwitchedOn: true,
+  };
+  const call = {
+    claims: { oid: user.hubUserId, groups: user.groupIds } as never, requestId: randomUUID(),
+    route: { operation: "confirmCaptureItem" as const, id: itemId, kind: "write" as const }, query: new URLSearchParams(),
+    body, headers: { idempotencyKey: randomUUID(), ifMatch: version as string },
+  };
+  const harness = { running: system.recordsMock } as unknown as RegisterStoreHarness;
+  return { services, call, harness };
+}
+
+// The mail seed holds at most 10 files a message, so a mailbox that answers with more stands in (data-model §9.2).
+describe("TS-49 more files than one change set holds", () => {
+  it("fr_021 every kept file gets its waiting row, and the remainder row is archived", async () => {
+    const user = engagerOf("network", "sensitive");
+    const itemId = await newItemFor(system, user, { sourceType: "email" });
+    const attachments = Array.from({ length: 70 }, (_, index) => ({
+      attachmentRef: `attachment-${index}`, name: `file-${index}.txt`, kind: "file", sizeBytes: 10, isInline: false,
+    }));
+    const mail = { readSavedMessage: async () => ({ status: "success", value: { attachments } }) };
+    const body = {
+      ...newInteractionBody(user.hubUserId, { scope: "network", sensitivity: "general" }),
+      attachments: attachments.map((file) => ({ attachmentKey: attachmentKeyOf(file.attachmentRef), keep: true })),
+    };
+    const { services, call, harness } = await doorBelowHttp(user, itemId, body, mail);
+
+    const reply = await confirmCaptureItemDoor(services, call, readerAs(harness, user));
+
+    expect(reply, JSON.stringify(reply).slice(0, 300)).toMatchObject({ kind: "ok", status: 201 });
+    const rows = waitingRowsOf((reply as { body: { interactionId: string } }).body.interactionId);
+    const references = rows.filter((row) => row.attachmentRef);
+    expect(references.map((row) => row.attachmentRef).sort()).toEqual(attachments.map((file) => file.attachmentRef).sort());
+    const remainder = rows.filter((row) => !row.attachmentRef);
+    expect(remainder.map((row) => [row.state, row.pendingFileKeys ?? null])).toEqual([["archived", null]]);
   });
 });
 
@@ -332,19 +382,8 @@ describe("a repeat of a confirm", () => {
   it("fr_018 is refused once the user has lost clearance for the level they chose", async () => {
     const cleared = engagerOf("network", "sensitive");
     const itemId = await newItemFor(system, cleared, { sourceType: "note", noteText: "Synthetic note." });
-    const version = (await (await captureUserOn(system, cleared.hubUserId)).open(itemId)).body.version as string;
-    const services: CaptureDoorServices = {
-      access: createSimulatedAccessServices("simulated", system.recordsMock)!, settingsReader: createAccessSettingsReader(),
-      diagnostics: createAccessDiagnostics(() => undefined), replies: { kept: createIdempotentReplies(), inFlight: new Map() },
-      calendarMatchingSwitchedOn: true,
-    };
-    const call = {
-      claims: { oid: cleared.hubUserId, groups: cleared.groupIds } as never, requestId: randomUUID(),
-      route: { operation: "confirmCaptureItem" as const, id: itemId, kind: "write" as const }, query: new URLSearchParams(),
-      body: newInteractionBody(cleared.hubUserId, { scope: "network", sensitivity: "sensitive" }),
-      headers: { idempotencyKey: randomUUID(), ifMatch: version },
-    };
-    const harness = { running: system.recordsMock } as unknown as RegisterStoreHarness;
+    const body = newInteractionBody(cleared.hubUserId, { scope: "network", sensitivity: "sensitive" });
+    const { services, call, harness } = await doorBelowHttp(cleared, itemId, body);
 
     const first = await confirmCaptureItemDoor(services, call, readerAs(harness, cleared));
     expect(first, JSON.stringify(first)).toMatchObject({ kind: "ok", status: 201 });
@@ -356,7 +395,7 @@ describe("a repeat of a confirm", () => {
 
   it("fr_041 with the same key from another user is their own not found", async () => {
     const { itemId, version, body, key } = await confirmedMeetingWithKey();
-    const other = await captureUserOn(system, firstOf("CAP-C01").userId);
+    const other = await captureUserOn(system, firstOf("CAP-C35").userId);
     const reply = await other.confirmWith(itemId, version, body, key);
     expect(reply.status, reply.text).toBe(404);
     expect(reply.body.interactionId).toBeUndefined();

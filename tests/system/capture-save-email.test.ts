@@ -82,6 +82,8 @@ describe("TS-04 save an email", () => {
 
   it("fr_003 after a confirm, save answers already_confirmed with the interaction (green at T045)", async () => {
     const { userId, reference } = firstOf("CAP-C01");
+    // A confirm needs a colleague on the email, matched once the hub's internal people are in the register.
+    await system.runInternalPeopleSync();
     const user = await captureUserOn(system, userId);
     const confirmed = await user.confirm(await user.saveAndOpen(reference));
     expect(confirmed.status, confirmed.text).toBe(201);

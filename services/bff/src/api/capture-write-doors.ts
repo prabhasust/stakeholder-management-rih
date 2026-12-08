@@ -8,6 +8,8 @@ import type { ConnectorFailureResult } from "../../../../connectors/shared/resul
 import {
   currentDecision, runMatching, setDecision, type MatchingContext, type MatchingDecision,
 } from "../capture/calendar-matching";
+import { confirmCapture, decideConfirm } from "../capture/confirm-capture";
+import { dismissCapture, readItemToDismiss } from "../capture/dismiss-capture";
 import { saveEmail, saveMeeting, type SaveContext, type SaveOutcome, type SaveRefusal } from "../capture/save-to-inbox";
 import {
   NOT_BUILT, undeclaredPropertyOf, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices,
@@ -120,11 +122,33 @@ export const saveToCaptureInboxDoor: CaptureDoor = async (services, call, reader
 export const addNotesToCaptureInboxDoor: CaptureDoor = async (_services, call) =>
   headerProblem(call, false) ?? notesBodyProblem(call.body) ?? NOT_BUILT;
 
-export const confirmCaptureItemDoor: CaptureDoor = async (_services, call) =>
-  itemIdProblem(call) ?? headerProblem(call, true) ?? confirmBodyProblem(call.body) ?? NOT_BUILT;
+/** POST /capture/items/{id}/confirm. Access is decided before `once()`; the item's state and version inside it. */
+export const confirmCaptureItemDoor: CaptureDoor = async (services, call, reader) => {
+  const invalid = itemIdProblem(call) ?? headerProblem(call, true) ?? confirmBodyProblem(call.body);
+  if (invalid) return invalid;
+  const itemId = call.route.id!.toLowerCase();
+  const decided = await decideConfirm(reader, itemId, call.body as object);
+  if ("refusal" in decided) return decided.refusal;
+  const key = call.headers.idempotencyKey!;
+  const send = { claims: call.claims, operation: call.route.operation, id: itemId, key };
+  const { mail, securityEvents, now } = saveContextOf(services, call, reader);
+  return once(services, call, key, () =>
+    confirmCapture({ reader, mail, securityEvents, now }, decided, { version: versionOf(call)!, send, services }));
+};
 
-export const dismissCaptureItemDoor: CaptureDoor = async (_services, call) =>
-  itemIdProblem(call) ?? headerProblem(call, true) ?? NOT_BUILT;
+/** POST /capture/items/{id}/dismiss. The item is read as the user before `once()`. */
+export const dismissCaptureItemDoor: CaptureDoor = async (services, call, reader) => {
+  const invalid = itemIdProblem(call) ?? headerProblem(call, true);
+  if (invalid) return invalid;
+  const itemId = call.route.id!.toLowerCase();
+  const found = await readItemToDismiss(reader, itemId);
+  if ("refusal" in found) return found.refusal;
+  const key = call.headers.idempotencyKey!;
+  const send = { claims: call.claims, operation: call.route.operation, id: itemId, key };
+  const { securityEvents, now } = saveContextOf(services, call, reader);
+  return once(services, call, key, () =>
+    dismissCapture({ reader, securityEvents, now }, found.item, { version: versionOf(call)!, send, services }));
+};
 
 /** The contract's CalendarMatching. */
 export const replyOfDecision = (decision: MatchingDecision): RegisterDoorOutcome =>

@@ -115,7 +115,7 @@ describe("a repeat of a dismiss", () => {
     const { user, itemId, version } = await openedMeeting();
     const key = randomUUID();
     await user.dismiss(itemId, version, key);
-    const other = await captureUserOn(system, firstOf("CAP-C01").userId);
+    const other = await captureUserOn(system, firstOf("CAP-C35").userId);
     const reply = await other.dismiss(itemId, version, key);
     expect(reply.status, reply.text).toBe(404);
     expect(reply.body.id).toBeUndefined();
