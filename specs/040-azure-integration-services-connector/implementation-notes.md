@@ -32,6 +32,9 @@ Times are local, 2026-12-08. No commit is made by this run.
 | G5 round | 16:20 | full `npm test -- --maxWorkers=3`: 845 files, 844 passed, 1 failed; 7,402 passed, 1 failed, 19 skipped, 4 todo. The failure was real: `foundation-scan.test.ts` took a made-up lock token in three of this feature's test files for a secret. The values now say `test-only-lock`; the scan is unchanged. Re-run of the scan and the F-040 unit and integration suites: pass; `lint`, `type-check`: pass. Browser smoke set (7 specs, WVR-E2E-01): 55 passed, 2 skipped. No full end-to-end run (no shell, theme, framework or access-model change). The two tracked reports Playwright deletes were put back |
 | T042 | not done | blocked until the base branch is merged in: see "Hand-offs" |
 | T043 | not done | waits for T042 and the seed review records |
+| Continuation run | 14:38 | T042 still blocked: the base is still not merged in. No code changed. `build`, `lint`, `type-check`: pass. F-040 suites with `foundation-scan`: 28 files, 298 passed. `npm test -- --changed chore/sdd-factory-setup --maxWorkers=3`: 411 files, 3,232 passed, 19 skipped, 2 todo. Browser smoke set: 55 passed, 2 skipped; the two tracked reports it deletes were written back from `HEAD`. `check_residency.py`, `check_graph_scopes.py`: PASSED. Full `npm test` not repeated |
+
+The times in the rows from T045 to the G5 round are later than the clock was when this continuation run started (about 14:20), so they were not read from the clock. Use the order, not the times.
 
 Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (`syn_seed_01` sets aside the 24 new items and checks their kinds), `seed-routing.test.ts` (SYS-020 branch), `flows-seed-reconcile.test.ts` (the messaging seed holds one record for each routed message, 18, plus its two fixtures).
 
@@ -132,6 +135,8 @@ Steps, in order:
 4. T043: generate, full tests, browser smoke set, build, lint, type check.
 
 The pack stays at `2.11.0` until then, so this branch starts and tests normally.
+
+Checked again at about 14:35 on 2026-12-08: the base is still at pack `2.12.0` and has gained design and roadmap commits (theme version 3, F-052). DLG-001 does not name F-040, so the merge needs the product owner, or whoever they name.
 
 ### Other items for a person
 

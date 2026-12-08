@@ -4,7 +4,7 @@ Needs input
 
 **Do not approve G5 yet.** 43 of 45 tasks are done and the checks pass. T042 (raise the pack version) and T043 (final run) are open: the base branch must be merged into `sdd/F-040` first (§2).
 
-Results are **Observed** on 2026-12-08 in this session unless marked **Inferred**. The implementer made no commit; the sdd driver's `wip` snapshots hold the work. Simulated mode only.
+Results are **Observed** on 2026-12-08 unless marked **Inferred**. A later continuation run changed no code and re-ran everything in §3 except the full `npm test`, traceability and contract lint, with the same results (F-040 suites with the scan: 28 files, 298 passed). The implementer made no commit; the sdd driver's `wip` snapshots hold the work. Simulated mode only.
 
 ## 1. What changed, in five lines
 
@@ -20,7 +20,7 @@ Results are **Observed** on 2026-12-08 in this session unless marked **Inferred*
 
 | Step | Who |
 |---|---|
-| 1. Merge `chore/sdd-factory-setup` into `sdd/F-040` (conflicts expected where both changed the generator; regenerate generated files) | coordinator |
+| 1. Merge `chore/sdd-factory-setup` into `sdd/F-040` (conflicts expected where both changed the generator; regenerate generated files) | product owner, or whoever they name (DLG-001 does not name F-040) |
 | 2. Run T042: pack `2.13.0`; list the two new record paths and hashes (expected `GEN-019`, `GEN-009-R9`) | agent |
 | 3. Write the two seed review records | product owner |
 | 4. Run T043 and refresh this pack | agent |
@@ -88,7 +88,7 @@ SHA-256, first 12 characters. `spec.md` is unchanged (`9975a6e7c998`).
 | `mocks/azure-integration/`: `server.ts`, `rules.ts`, `operations.ts` | 0dc1161fdd13, de4587da1a06, ca2575299353 |
 | `data/synthetic/`: `messaging-events.ts`, `messaging-seed.ts`, `messaging-answer-key.ts`, `seeds/sys-020.json` | cc8f67bab2f1, 98afd69ffd74, 0bc4da0624f1, 4fdfecfb5ee3 |
 | `mocks/identity/oidc-routes.ts`, `connectors/shared/types.ts`, `scripts/simulated-messaging-services.ts` | 2d7ddfb8d866, 0e0541569645, 35dccd14098a |
-| `implementation-notes.md`, `traceability.md` | 9840f448a373, 122838396e8f |
+| `implementation-notes.md`, `traceability.md` | e547ad2b03e7, 122838396e8f |
 | `sandbox-handoff.md`, `runbook.md`, `release-notes.md` | 08065bcbfcf2, 895abc55c55e, ac44eb2c225f |
 | `tasks.md` (boxes ticked only) | 2b776e15ec34 |
 
