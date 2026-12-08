@@ -33,6 +33,7 @@ Times are local, 2026-12-08. No commit is made by this run.
 | T042 | not done | blocked until the base branch is merged in: see "Hand-offs" |
 | T043 | not done | waits for T042 and the seed review records |
 | Continuation run | 14:38 | T042 still blocked: the base is still not merged in. No code changed. `build`, `lint`, `type-check`: pass. F-040 suites with `foundation-scan`: 28 files, 298 passed. `npm test -- --changed chore/sdd-factory-setup --maxWorkers=3`: 411 files, 3,232 passed, 19 skipped, 2 todo. Browser smoke set: 55 passed, 2 skipped; the two tracked reports it deletes were written back from `HEAD`. `check_residency.py`, `check_graph_scopes.py`: PASSED. Full `npm test` not repeated |
+| Fix-failures run | 14:52 | Asked to fix a failed verification, but `.sdd-verify/verify.log` shows no failure: `lint` and `type-check` ran, then full `npm test` (started 14:37:22): 845 files passed; 7,403 tests passed, 19 skipped, 4 todo. The log was still being written when this run began, and no `.sdd-verify/verify.exit` was there at the last check, so the command's exit code and the reason it was reported as failed are not known. No code or test changed, and no test re-run |
 
 The times in the rows from T045 to the G5 round are later than the clock was when this continuation run started (about 14:20), so they were not read from the clock. Use the order, not the times.
 

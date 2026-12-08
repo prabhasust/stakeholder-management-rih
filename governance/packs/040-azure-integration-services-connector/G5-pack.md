@@ -88,7 +88,7 @@ SHA-256, first 12 characters. `spec.md` is unchanged (`9975a6e7c998`).
 | `mocks/azure-integration/`: `server.ts`, `rules.ts`, `operations.ts` | 0dc1161fdd13, de4587da1a06, ca2575299353 |
 | `data/synthetic/`: `messaging-events.ts`, `messaging-seed.ts`, `messaging-answer-key.ts`, `seeds/sys-020.json` | cc8f67bab2f1, 98afd69ffd74, 0bc4da0624f1, 4fdfecfb5ee3 |
 | `mocks/identity/oidc-routes.ts`, `connectors/shared/types.ts`, `scripts/simulated-messaging-services.ts` | 2d7ddfb8d866, 0e0541569645, 35dccd14098a |
-| `implementation-notes.md`, `traceability.md` | e547ad2b03e7, 122838396e8f |
+| `implementation-notes.md`, `traceability.md` | e8d2c4cd9218, 122838396e8f |
 | `sandbox-handoff.md`, `runbook.md`, `release-notes.md` | 08065bcbfcf2, 895abc55c55e, ac44eb2c225f |
 | `tasks.md` (boxes ticked only) | 2b776e15ec34 |
 
