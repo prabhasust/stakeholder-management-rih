@@ -89,8 +89,10 @@ def test_fr31_a_failed_step_is_retried_once_when_time_remains(tmp_path):
 def test_fr31_no_retry_when_the_time_left_is_too_short(tmp_path):
     home, store, run_id = queued_run(tmp_path)
 
+    # 0s: no time left at all. (1s was not enough to make the point: the stub stage takes well under
+    # a second, so a retry still fitted.)
     job = run_job(tmp_path, tmp_path / "bucket", run_id,
-                  SDD_STUB_FAILURES=failures(tmp_path, 1), SDD_TASK_TIMEOUT="1s")
+                  SDD_STUB_FAILURES=failures(tmp_path, 1), SDD_TASK_TIMEOUT="0s")
 
     assert job.returncode == 0, job.stdout + job.stderr   # a failed step is an answer, not a crash
     outcome = attempt_outcome(store, run_id)

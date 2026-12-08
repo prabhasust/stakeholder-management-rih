@@ -52,6 +52,12 @@ resource "google_cloud_run_v2_job" "step" {
           name  = "SDD_CLOUD_PROJECT"
           value = var.project_id
         }
+        # Cloud Run does not tell a task its timeout; the job needs it to decide whether a failed
+        # step can be retried in the time left (spec FR-31; tasks T024).
+        env {
+          name  = "SDD_TASK_TIMEOUT"
+          value = var.heavy_timeout
+        }
 
         # The credential, read from Secret Manager when the task starts. Never a plain value.
         dynamic "env" {

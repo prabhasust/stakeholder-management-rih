@@ -2,18 +2,22 @@
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
 put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30).
 
-It has steps 1 to 5, 8, 10, 11 and 13 to 15 of plan section 6. Step 10 classifies the stage's
-result (outcome.py, FR-29). The job exits 0 for every classified result and 1 only for an
-infrastructure fault, so Cloud Run's single retry is used only for those (FR-30).
+It has steps 1 to 5, 8 to 11 and 13 to 15 of plan section 6. Step 10 classifies the stage's
+result (outcome.py, FR-29), and step 9 retries a failed step once when time allows (FR-31). The
+job exits 0 for every classified result and 1 only for an infrastructure fault, so Cloud Run's
+single retry is used only for those (FR-30). That second attempt never replaces a finished result
+(FR-32).
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
@@ -33,12 +37,16 @@ from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state,
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
 DEFAULT_PACKAGE_DIR = "/opt/sdd-cloud/sdd-package"
 
+# Cloud Run's form for a timeout, which Terraform passes as SDD_TASK_TIMEOUT: seconds and "s".
+TIMEOUT_FORM = re.compile(r"^([0-9]+)s$")
+
 
 class InfrastructureError(Exception):
     """The job could not run the stage at all. Cloud Run may retry the task once."""
 
 
 def main() -> int:
+    started = time.monotonic()   # the task's clock, for the stage retry (FR-31)
     run_id, feature_id = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"]
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
     attempt = int(os.environ.get("CLOUD_RUN_TASK_ATTEMPT", "0")) + 1   # Cloud Run counts retries from 0
@@ -46,14 +54,21 @@ def main() -> int:
     store = open_store()
     try:
         lease = start_lease(store, feature_id, run_id, execution, attempt)
+        if store.list(result_key(feature_id, run_id)):
+            hold_finished_run(store, lease, feature_id, run_id)
+            return 0
         inputs = download_with_manifest(store, input_folder(feature_id, run_id), work / "inputs")
         repo = restore(inputs, work / "inputs", work / "repo")
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
         notes_before = stop_notes_now(repo, inputs)
-        driver = run_stage(repo, inputs, env)
-        outcome = finish(store, lease, repo, inputs, env, driver, execution, attempt, notes_before)
+        driver = driver_path(repo, inputs)
+        outcome, stage_seconds = run_and_classify(repo, inputs, env, driver, inputs["action"], notes_before)
+        retry_used = stage_retry_allowed(outcome, stage_seconds, seconds_left(started, os.environ, time.monotonic()))
+        if retry_used:   # step 9
+            outcome, _ = run_and_classify(repo, inputs, env, driver, "retry", notes_before)
+        finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
     except InfrastructureError as error:
         print(f"sdd-cloud job: infrastructure-error: {error}", file=sys.stderr)
         return Outcome("infrastructure-error").exit_code()
@@ -70,6 +85,14 @@ def start_lease(store, feature_id: str, run_id: str, execution: str, attempt: in
     if lease.data["state"] == "running":
         return lease   # attempt 2 after a crash: the lease already says running
     raise InfrastructureError(f"the lease for {feature_id} is {lease.data['state']}, not queued or running")
+
+
+def hold_finished_run(store, lease, feature_id: str, run_id: str) -> None:
+    """Spec FR-32: an earlier attempt wrote the run's result, then died before it moved the lease.
+    Its result stands: this attempt runs nothing and only leaves the lease `held` for `pull`."""
+    finished = json.loads(store.read(result_key(feature_id, run_id))[0])
+    move_lease(store, lease, "held", execution=finished["execution"], attempt=finished["attempt"])
+    print(f"sdd-cloud job: run {run_id} already has a result from attempt {finished['attempt']}; nothing to run")
 
 
 def restore(inputs: dict, downloads: Path, repo: Path) -> Path:
@@ -143,25 +166,54 @@ def stop_notes_now(repo: Path, inputs: dict) -> set[str]:
     return stop_notes(feature.worktree if feature.worktree.exists() else repo)
 
 
-def run_stage(repo: Path, inputs: dict, env: dict) -> Path:
-    """Step 8: one driver action. Its own log goes to .sdd/logs/<F-NNN>.log as on the laptop."""
-    driver = driver_path(repo, inputs)
-    done = subprocess.run([sys.executable, str(driver), inputs["action"], inputs["feature"]], cwd=repo, env=env,
+def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str) -> None:
+    """Step 8 (and step 9's `retry`): one driver action. Its own log goes to .sdd/logs/<F-NNN>.log
+    as on the laptop."""
+    done = subprocess.run([sys.executable, str(driver), action, feature_id], cwd=repo, env=env,
                           capture_output=True, text=True)
     print(done.stdout, end="")
     print(done.stderr, end="", file=sys.stderr)
-    return driver
+
+
+def run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, action: str,
+                     notes_before: set[str]) -> tuple[Outcome, float]:
+    """Steps 8 and 10: run the action, then classify what it left. Also returns how long it took."""
+    feature_id = inputs["feature"]
+    began = time.monotonic()
+    run_stage(repo, env, driver, action, feature_id)
+    seconds = time.monotonic() - began
+    feature = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"])
+    log = stage_log(repo, feature_id)
+    outcome = classify(stage_status(repo, env, driver, feature_id), log.read_text() if log.exists() else "",
+                       sorted(stop_notes(feature.worktree) - notes_before))
+    return outcome, seconds
+
+
+def seconds_left(started: float, environ: dict, now: float) -> float | None:
+    """The task's time left, from the timeout Terraform passes (Cloud Run does not tell a task its
+    own). None when the job was not told: it then never retries."""
+    match = TIMEOUT_FORM.match(environ.get("SDD_TASK_TIMEOUT", ""))
+    return int(match.group(1)) - (now - started) if match else None
+
+
+def stage_retry_allowed(outcome: Outcome, stage_seconds: float, seconds_left: float | None) -> bool:
+    """Spec FR-31: retry only a failed step (a stop waits for a person, a usage limit would hit the
+    same limit), and only if the time left is at least what the first try took (PROPOSAL; the plan
+    names a minimum it never defines, implementation-notes.md T023)."""
+    return outcome.result == "failed" and seconds_left is not None and seconds_left >= stage_seconds
+
+
+def stage_log(repo: Path, feature_id: str) -> Path:
+    return repo / ".sdd" / "logs" / f"{feature_id}.log"
 
 
 def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, execution: str, attempt: int,
-           notes_before: set[str]) -> Outcome:
-    """Steps 10, 11, 13 and 14: classify the stage, commit its work, upload the outputs, write the
-    result once, and leave the lease `held` for `pull`."""
+           outcome: Outcome, retry_used: bool) -> None:
+    """Steps 11, 13 and 14: commit the stage's work, upload the outputs, write the result once, and
+    leave the lease `held` for `pull`."""
     feature_id, run_id = inputs["feature"], inputs["run_id"]
     feature = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"])
-    log = repo / ".sdd" / "logs" / f"{feature_id}.log"
-    outcome = classify(stage_status(repo, env, driver, feature_id), log.read_text() if log.exists() else "",
-                       sorted(stop_notes(feature.worktree) - notes_before))
+    log = stage_log(repo, feature_id)
     if outcome.result == "infrastructure-error":
         raise InfrastructureError(outcome.detail)   # nothing is uploaded; Cloud Run retries from the same inputs
     commit_wip(feature.worktree, f"wip({feature_id}): cloud {inputs['stage']} {execution} ({outcome.text()})",
@@ -179,7 +231,7 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
             "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
             "action": inputs["action"], "stage": inputs["stage"],
             "result": outcome.result, "detail": outcome.detail, "result_text": outcome.text(),
-            "stop_note": outcome.stop_note, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),
+            "stop_note": outcome.stop_note, "stage_retry_used": retry_used, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),
             "tree_hash": tree_hash(feature.worktree, inputs["settings"]["snapshot_exclude"]),
             "driver": str(driver), "driver_sha256": sha256_file(driver),
             "run_environment": run_environment(execution, os.environ),   # the values the stage saw
@@ -193,7 +245,6 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
         raise InfrastructureError(f"run {run_id} already has a result; this attempt's outputs are kept apart") from None
     move_lease(store, lease, "held", execution=execution, attempt=attempt)
     print(f"sdd-cloud job: {feature_id} {outcome.text()} (run {run_id}, attempt {attempt})")
-    return outcome
 
 
 def stage_status(repo: Path, env: dict, driver: Path, feature_id: str) -> dict:
