@@ -63,6 +63,21 @@ references.
 - **Values the owner did not give:** the exact navy value, the canvas and border values, and the dark and contrast sets.
   - Each is sampled from the reference or derived from it, and shown to the owner in the spec.
   - Each is proved by the contrast report: AA for 11px and 12px text, and for white on navy.
+- **Values sampled from the reference by the coordinator (PROPOSAL, 8 Dec 2026).** The owner's values in 0.2 win over
+  these. F-052's spec shows them to the owner.
+
+  | Role | Sampled value |
+  |---|---|
+  | Primary button (navy) | `#28375D` (hover derived darker) |
+  | Canvas | `#F2F6FC` |
+  | Card | `#FFFFFF` |
+  | Card border and dividers | `#E6E9EF` |
+  | Table header row | `#ECEFF5` |
+  | Role chip background | `#EDF0F6` |
+  | Selected filter pill | `#E3ECF7` (the owner's selected value; the reference shows `#DDE7F3`) |
+  | Selected menu item edge | a thin warm accent bar, `#DF9271` |
+  | Attention status pill background | `#FBF1D7` (text colour derived for contrast) |
+  | Progress bars: good, warning, neutral, track | `#64B46E`, `#FAB14D`, `#9BA6B6`, `#E8EEF2` |
 - **Line heights:** keep each text's row height. Line-height tokens change only where a smaller size needs it to hold
   the same row height.
 - **Brand:** the brand setting may still change the brand and accent colours. The product mark stays the placeholder.
