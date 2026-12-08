@@ -75,6 +75,12 @@
 - ASSUMPTION (T052): a refusal by the hub's own limit neither adds to the breaker's count nor clears it, because the product was not asked.
 - ASSUMPTION (T054): a simulated start refuses a `CON23_BASE_URL` that is not on this computer, and a limit below 1 (other than the retry limit) disables the connector (fail closed).
 
+## Convergence feedback 2 (8 December 2026)
+
+**Decision, product owner** (`review/convergence-feedback-2.md` item 4), **record store down at delivery**: keep it as built. The ring-fenced scopes cannot be read, so the send ends `not_sent` (detail `no_field_passes`), support gets one alert, and nothing is sent. No change request.
+
+**Reviewer note (one part of item 4 does not match the build).** The item also says support can send it back. It cannot. `not_sent` is final (data-model §4.3), nothing is held aside, and a send-back answers `409` (T-HLD-02). When the record store is back, a hub administrator asks for the send again with `POST /api/v1/saas/send-requests` and a new `Idempotency-Key`. If a send-back is wanted instead, that changes data-model §4.2 and §4.3 and the code; it is not made here.
+
 ## Notes from the first build
 
 **What the full run found** (both from this feature, neither seen by the filtered runs):

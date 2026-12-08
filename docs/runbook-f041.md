@@ -23,8 +23,9 @@ named, and only the simulated mode runs.
 
 ## A support alert about an item
 - **Category `forbidden` on a `saas-send` item that is not in the held-aside list**: the send was stopped because the
-  approved classes, the location or the source record changed after it was asked for. It is final. Ask for a new send
-  if one is still wanted.
+  approved classes, the location or the source record changed after it was asked for, or the record store could not be
+  read at delivery, so the ring-fenced scopes were unknown. It is final and cannot be sent back. Ask for a new send
+  (with a new `Idempotency-Key`) if one is still wanted, once the record store answers again.
 - **Any other alert**: the item is held aside. It was tried three times, or the failure was one a retry cannot mend.
 
 Held-aside items are listed at `GET /v1/held-aside-items` on the background service, for a hub administrator.

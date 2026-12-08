@@ -10,7 +10,7 @@ Evidence from the mock is early warning, never proof of a real product (NFR-INT-
 
 | UAT ID | AC / FR IDs | Persona | Steps | Expected result | Test data (generated only) |
 |---|---|---|---|---|---|
-| UAT-041-01 | Story 1 s1; FR-010, FR-012 | Hub administrator | Ask for a send: `POST /api/v1/saas/send-requests` `{ "sourceItemRef": "COM-001" }` with a new `Idempotency-Key` | Nothing is sent. The answer is `404` or `422 not_sent` (see note 1) and the mock's status view shows no offer | `COM-001` |
+| UAT-041-01 | Story 1 s1; FR-010, FR-012 | Hub administrator | Ask for a send: `POST /api/v1/saas/send-requests` `{ "sourceItemRef": "COM-001" }` with a new `Idempotency-Key` | Nothing is sent. The answer is `422 not_sent` (see note 1) and the mock's status view shows no offer | `COM-001` |
 | UAT-041-02 | Story 1 s2; FR-001 | Hub administrator | `GET /api/v1/saas/changes?changedSince=` a time 30 days ago | Record ids and change times only, no title or person; each record once | SaaS seed |
 | UAT-041-03 | FR-012, FR-018 | Hub user who is not an administrator | Call the send, changes and health routes | Each is refused (`403`) and nothing happens | Any seeded non-administrator |
 | UAT-041-04 | Story 2 s1, s5; FR-005, FR-007 | Hub administrator | Mock control `deliver`: `SAAS-EVT-001`, variant `repeat` | Both deliveries answer `202`; after the read-back job there is one outcome | `SAAS-EVT-001` |
