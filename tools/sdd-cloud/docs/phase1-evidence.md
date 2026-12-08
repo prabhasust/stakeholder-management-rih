@@ -1,10 +1,9 @@
 # sdd-cloud phase 1 evidence (T020)
 
-**Needs input.** Part A passed on the laptop's arm64 build (8 Dec 2026). The screenshot
-comparison (part B) runs when no feature is running tests on the laptop (owner, 8 Dec 2026: "Wait
-for tests"), and the owner's cloud steps (part C) follow. Phase 1 stops after this file is
-complete: the owner reviews it and decides Q13 from the screenshot comparison before anything else
-is built.
+**Needs input.** Part A passed on the laptop's arm64 build, and part B, the screenshot comparison,
+ran on 8 Dec 2026 (owner: "run part B now"). The owner's cloud probe (part C) found two defects,
+now fixed, and is to be run again. Phase 1 stops after this file is complete: the owner reviews it
+and decides Q13 from the screenshot comparison before anything else is built.
 
 Labels: **Observed** (run and seen), **not run yet**.
 
@@ -22,12 +21,45 @@ Labels: **Observed** (run and seen), **not run yet**.
 once in the image (Playwright's Chromium, Roboto). Pictures side by side, each difference listed,
 each run's browser recorded.
 
+**Observed, 8 Dec 2026, at commit `663ab9f7`.** The owner said to run it while two features were
+testing ("run part B now"); the laptop's load was about 20 (F-041 and F-052 running vitest). The
+screen list now has 53 screens in 3 sets, so each run made 159 pictures. The 36 committed F-050
+pictures are older and were put back from git afterwards.
+
 | Run | Browser | Pictures | Result |
 |---|---|---|---|
-| Laptop | not run yet | | |
-| Image | not run yet | | |
+| Laptop (macOS, arm64) | Google Chrome 158.0.8127.108, the installed browser (`playwright.config.ts` picks the `chrome` channel when Google Chrome is installed) | 159 | 160 tests passed in 4.3 min |
+| Image (`sdd-cloud:local`, Linux arm64) | Playwright's headless shell, Chrome for Testing 159.0.8154.6 (no channel set; no Google Chrome in the image) | 159 | 160 tests passed in 2.7 min; peak memory 2,605,797,376 bytes (about 2.4 GiB, `npm ci` included) |
 
-Differences: not run yet.
+Every pair is listed, with its numbers, in [`phase1-partb-comparison.md`](phase1-partb-comparison.md).
+The pictures and the side-by-side sheets (laptop | image | differences in red) are outside git in
+`.local/sdd-cloud-phase1-partb/` (`compare/` has one sheet per pair; `preview/` has four small
+ones).
+
+Differences, by kind:
+
+1. **Fonts, in every picture.** The product's text stack starts with `system-ui`: on the laptop that
+   is macOS's San Francisco, and in the image Roboto (`fc-match system-ui`). The display titles use
+   `ui-serif, "New York", Georgia, Cambria, "Times New Roman", serif`: on the laptop that is New York;
+   the image has none of these, and fontconfig offers DejaVu Serif for Georgia and Liberation Serif
+   for Times New Roman (which one Chromium drew was not checked). All 159 pairs differ: pixels beyond
+   noise are 0.44% at least, 3.3% at the median, 4.8% at the 90th percentile. In the pairs looked at
+   by eye (`shell-user-menu.light`, `register-stakeholder-list.light`), layout, colours and data are
+   the same; only the letter shapes and widths differ.
+2. **Line wrapping, from the wider or narrower letters.** 27 pictures (9 screens, 3 sets each) differ
+   in height: 1 pixel for `framework-record`, `register-archive-dialog`, `register-confirm-dialog`,
+   `register-person-details`, `register-person-roles-seen` and `style-guide`; 22 for
+   `register-organisation-cards`; 44 for `register-stakeholder-list` (names such as a long
+   organisation title wrap differently); 83 for `shell-more-panel` (the 375-pixel mobile width).
+3. **Timing on the busy laptop, not the browser.** On the laptop, `framework-list` in dark and
+   contrast was taken while the list was still loading (placeholder rows; 900 pixels tall, against
+   1,689 in the image, which shows the loaded list), and `shell-more-panel` in contrast (the set
+   looked at) lacks the "35 Stakeholders" card the image shows, so its height difference is part
+   wrapping, part timing. The screenshot spec does not wait for those to load; under
+   load the laptop lost the race. These pairs are no evidence about the browser.
+
+No difference was found that only the browser version could explain: with the fonts and the
+timing set aside, the screens match. The owner decides Q13 from this.
 
 ## C. Owner: the cloud round trip
 
@@ -135,7 +167,10 @@ execution metrics) and how long each step took.
 - Part A: passed (Observed, 8 Dec 2026). Two owner decisions changed T004's checks for this image;
   both are in implementation-notes.md, T004: one hook test allowed to fail while DLG-001 relaxes
   `guard_bash.py`, and named vendor files allowed in the image's secret scan.
-- Part B: not run yet.
+- Part B: ran (Observed, 8 Dec 2026). The laptop and image pictures differ in fonts everywhere
+  (San Francisco and New York on macOS; Roboto and a substitute serif in the image), which changes
+  line wrapping on 9 screens; at least 3 laptop pictures were taken before their data loaded. No difference
+  that only the browser could explain. For the owner's Q13 decision.
 - Part C, first probe (owner, 8 Dec 2026; reported by the coordinator, not seen by the builder):
   - Steps 1 to 6 passed. The residency check found every resource in Australia. `terraform init`
     succeeded against the state bucket; the first plan stopped only because the retention values
