@@ -39,7 +39,7 @@ const PAGES_PER_LIST = 2;
 
 /** How each table's rows are named in the related list. */
 const RELATED_TITLE: Record<RelatedTable, string> = { issue: "title", interaction: "subject" };
-const relatedTableOf = (stored: unknown): RelatedTable => (stored === "srih_interaction" ? "interaction" : "issue");
+export const relatedTableOf = (stored: unknown): RelatedTable => (stored === "srih_interaction" ? "interaction" : "issue");
 
 const textOrNull = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 

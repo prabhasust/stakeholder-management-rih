@@ -104,6 +104,7 @@ F-014's risks list (`LinkedRecordsSection`, risks part) gains an "Open risks onl
 | M-25 | `matrix_invalid`, `contact_not_hub_user` (no screen here; F-034) | "That setting could not be saved. Check the {field} and try again." |
 | M-26 | `not_on_this_risk`, or the risk is gone (404) | F-013's not-found words, with Reload |
 | M-27 | text over its limit: title 200, description and actions 4,000, clearing note 2,000. Said before anything is sent; what was typed or pasted is kept | "The {field} can be up to {n} characters. Shorten it." |
+| M-28 | `complete: false` on Home's "Open risks" card, which has no filter | "This may not show every matching risk. Open the risk register to narrow it." |
 
 ## Sources used
 

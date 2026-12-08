@@ -11,6 +11,7 @@ import type { TableName } from "../../../../packages/canonical-model/types";
 import type { AccessSettingsReader } from "../access/access-settings-reader";
 import { logRefusal, type RefusalLogDependencies } from "../access/refusal-log";
 import type { VerifiedClaims } from "../auth/token-verifier";
+import type { SourceGateways } from "../interactions/source-gateways";
 import type { RecordsGateway } from "../records/records-gateway";
 
 /** The access services the server is given. Absent, every F-006 route replies 503 (fail closed). */
@@ -37,6 +38,11 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * register doors that need them answer 503 (fail closed, CR-F014-01).
    */
   registerStore?: RegisterStorePort;
+  /**
+   * F-016: the mail and document gateways "View source" and the source chooser read through, as the signed-in user.
+   * Absent, those doors answer 503 (fail closed).
+   */
+  sources?: SourceGateways;
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

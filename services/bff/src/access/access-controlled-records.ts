@@ -12,13 +12,13 @@
 // - access-changes.ts: create, edit, archive, approve, and the role step for a kind with no table;
 // - access-scope-change.ts: the scope change (T077, AM-07), whose entry the store's bound action writes.
 import type {
-  ListQuery, RecordFields, ScopeChangeResult, SearchHit, SearchOptions, StoredRecord,
+  ListQuery, RecordFields, Relationship, ScopeChangeResult, SearchHit, SearchOptions, StoredRecord,
 } from "../../../../connectors/record-store/port";
 import type { ChangeHistoryEntry } from "../../../../connectors/record-store/mapping";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import type { Action, KindClass, ScopeChangeTarget } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
-import { approveRecord, archiveRecord, createRecord, decideWithoutRecord, updateRecord } from "./access-changes";
+import { approveRecord, archiveRecord, associateRecord, createRecord, decideWithoutRecord, disassociateRecord, updateRecord } from "./access-changes";
 import { changesSince, exportRows, listRecords, readChangeHistory, readOne, searchRecords } from "./access-reads";
 import { createAccessRequest, type AccessCaller, type AccessControlledRecordsDependencies } from "./access-request";
 import { changeScopeAndSensitivity } from "./access-scope-change";
@@ -37,6 +37,10 @@ export interface AccessControlledRecords {
   create(table: TableName, fields: RecordFields): Promise<ConnectorResult<{ id: string; version: string }>>;
   update(table: TableName, id: string, version: string, changes: RecordFields): Promise<ConnectorResult<{ version: string }>>;
   archive(table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>>;
+  /** F-016 CR-F016-02 D: puts a record on a relationship (an interaction's topic); decided as an edit, logged first. */
+  associate(table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>>;
+  /** F-016 CR-F016-02 D: takes a record off a relationship; decided and logged as `associate` is. */
+  disassociate(table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>>;
   /** The approval decision only; the approval workflow is F-022's. */
   approve(table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>>;
   /** The role step for a kind no store table holds (job actions, run history): allowed only by the roles' rights. */
@@ -68,6 +72,8 @@ export function createAccessControlledRecords(
         create: (table, fields) => createRecord(request, table, fields),
         update: (table, id, version, changes) => updateRecord(request, table, id, version, changes),
         archive: (table, id, version) => archiveRecord(request, table, id, version),
+        associate: (table, id, relationship, targetId) => associateRecord(request, table, id, relationship, targetId),
+        disassociate: (table, id, relationship, targetId) => disassociateRecord(request, table, id, relationship, targetId),
         approve: (table, id, version) => approveRecord(request, table, id, version),
         decideWithoutRecord: (action, kindClass) => decideWithoutRecord(request, action, kindClass),
         changeScopeAndSensitivity: (table, id, version, target) => changeScopeAndSensitivity(request, table, id, version, target),

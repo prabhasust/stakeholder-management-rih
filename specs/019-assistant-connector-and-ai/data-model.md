@@ -32,7 +32,7 @@ The assistant's own 401 or 403 is never passed through: a hub `401` would tell t
 |---|---|---|
 | `AskQuestion` | `questionText` (1 to 2,000 characters, after trim), `requestIdentifier` (UUID v4) | No other field; no hub record field (FR-015) |
 | `AssistantCitation` | `kind`: `record` \| `document` \| `unknown`; `record?`: `{table, id}`; `document?`: `{driveId, itemId}` | Built only by `mapping.ts` (§9) |
-| `AssistantReply` | `kind`: `message` \| `no_message` \| `write_refused`; `answerText?` (0 to 20,000 characters, `message` only); `citations?` (0 to 50, distinct, `message` only) | The connector maps the vendor shape only (plan feedback 2 item 10, CF-04). It never turns a reply into `no_sources_found`: the BFF's `answer-view.ts` answers `no_sources_found` for `no_message` and for a `message` with empty text or no citation, so an answer always has ≥ 1 source (FR-003) |
+| `AssistantReply` | `kind`: `message` \| `no_message` \| `write_refused`; `answerText?` (0 to 20,000 characters, `message` only); `citations?` (0 to 167, CR-F016-10; distinct, `message` only) | The connector maps the vendor shape only (plan feedback 2 item 10, CF-04). It never turns a reply into `no_sources_found`: the BFF's `answer-view.ts` answers `no_sources_found` for `no_message` and for a `message` with empty text or no citation, so an answer always has ≥ 1 source (FR-003) |
 | `AssistantFailure` | `category`: `throttled` \| `timeout` \| `bad_data` \| `unavailable` \| `unauthorised` \| `forbidden`; `retryAfterMilliseconds?` | F-002 `ConnectorFailureResult` (**Observed** `connectors/shared/result.ts:35`) |
 
 ## 3. The reply the caller receives (`contracts/assistant-bff.openapi.yaml` `AssistantAnswer`)
@@ -43,7 +43,7 @@ The assistant's own 401 or 403 is never passed through: a hub `401` would tell t
 | `requestId` | UUID | always |
 | `aiGenerated` | `true` | only with `answered` |
 | `answerText` | string ≤ 20,000 | only with `answered` |
-| `sources[]` | 1 to 50 of `{kind: record \| document, table?, recordId?, driveId?, itemId?, title, link}`; `kind: record` requires `table` and `recordId`, `kind: document` requires `driveId` and `itemId`, and neither may carry the other kind's fields (contract `AnswerSource` `allOf` / `if` / `then`) | only with `answered` |
+| `sources[]` | 1 to 167 (CR-F016-10) of `{kind: record \| document, table?, recordId?, driveId?, itemId?, title, link}`; `kind: record` requires `table` and `recordId`, `kind: document` requires `driveId` and `itemId`, and neither may carry the other kind's fields (contract `AnswerSource` `allOf` / `if` / `then`) | only with `answered` |
 
 `title` comes from the hub's own read of the source as the user (the record's display name, or the document's name), never from the assistant's text. `link` is built by one function from the hub's record page route (F-013) or document route (F-024). No other property is allowed.
 

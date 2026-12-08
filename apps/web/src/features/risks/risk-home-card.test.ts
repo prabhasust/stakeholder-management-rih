@@ -28,7 +28,7 @@ describe("the open risks grid", () => {
   });
 
   it("fr_024 says when the counts may be short, and when no matrix is set up", async () => {
-    expect((await loadOpenRisks(doorsFor({ complete: false }))).notes).toEqual(["This may not show every matching risk. Add a filter to narrow it."]);
+    expect((await loadOpenRisks(doorsFor({ complete: false }))).notes).toEqual(["This may not show every matching risk. Open the risk register to narrow it."]);
     const grid = await loadOpenRisks(doorsFor({ cells: cellsWith(null) }, null));
     expect(grid.notes).toEqual(["The risk matrix is not set up yet. An administrator sets it."]);
     expect(grid.cells[0]).toMatchObject({ bandWord: "No band set", tone: "card" });

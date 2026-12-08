@@ -73,3 +73,17 @@ These earlier or approved artifacts no longer agree with the code, or must be re
 | G5 and G6 packs | Predate this feedback (FR-031, test counts, hashes; no secret scan after `87653c5`) | closing round |
 | `traceability.md` | Does not list T101 | closing round (T091) |
 | `evidence/screens/` | No Home card picture; this round's screen changes are not shown | T098 |
+
+# Impact of pr feedback 2 and 3 (closing round)
+
+The last three rows above are done: G5 pack refreshed, G6 pack marked out of date, T101 in `traceability.md`, pictures
+retaken.
+
+| Artifact | What differs | Who changes it |
+|---|---|---|
+| The merge with F-016 | Staged, not committed (refused) | coordinator |
+| `governance/approvals/` | GEN-019 and GEN-009-R9 reviews are missing, so nothing starts on pack 2.13.0 | a person |
+| `contracts/risk-screens-ui.md` (G3) | New message M-28; G3 shows stale | a person re-approves |
+| `tasks.md` (G4) | Ticks and the converge phases; G4 shows stale | a person re-approves |
+| `governance/packs/.../G6-pack.md` | Round 2's record; converge runs again after G5 | converge |
+| F-005, F-006, F-009, F-048 contracts | Hold F-016's and F-023's additions together, pack 2.13.0 | no further change |

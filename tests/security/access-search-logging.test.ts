@@ -25,7 +25,8 @@ beforeEach(() => {
 
 const interaction = (scope: string, sensitivity: string, subject: string) => world.store.put("interaction", {
   scope, sensitivity, responsiblePerson: reader.hubUserId, subject, interactionType: "meeting",
-  occurredAt: "2026-01-05T00:00:00.000Z", status: "draft",
+  // F-016 CR-F016-02 A: confirmed, because another user's draft is missing to the searcher, not a hit they may not see.
+  occurredAt: "2026-01-05T00:00:00.000Z", status: "confirmed",
 });
 const readEntriesNaming = (id: string) => world.log.entries.filter((entry) => entry.action === "read" && JSON.stringify(entry).includes(id));
 

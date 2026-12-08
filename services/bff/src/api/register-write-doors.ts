@@ -21,6 +21,7 @@
 import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import type { VerifiedClaims } from "../auth/token-verifier";
 import { decideAction, refusal, type Decision, type RecordFacts } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { refuse, withChangeLogged } from "../access/access-logging-steps";
@@ -90,12 +91,10 @@ function isFinal(outcome: RegisterDoorOutcome): boolean {
 /**
  * Serves one change once per caller, operation, record and key: a repeat gets the kept reply; a repeat sent while the
  * first is still being served waits for the first and gets its reply (FR-010, FR-027 "in flight").
+ * F-016's interaction doors use it too, so it asks only for what it reads: the caller and the operation's route.
  */
 export async function once(
-  services: RegisterDoorServices,
-  // Only who asks and what they change: the risk doors share this (F-023).
-  call: { claims: RegisterDoorCall["claims"]; route: { operation: string; id?: string } },
-  key: string, change: () => Promise<RegisterDoorOutcome>,
+  services: Pick<RegisterDoorServices, "replies">, call: { claims: VerifiedClaims; route: { operation: string; id?: string } }, key: string, change: () => Promise<RegisterDoorOutcome>,
 ): Promise<RegisterDoorOutcome> {
   const replies = services.replies!;
   const caller = call.claims.oid;

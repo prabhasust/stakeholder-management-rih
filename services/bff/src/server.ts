@@ -33,6 +33,13 @@ import { createCursorKey, type CursorKey } from "./api/record-cursor";
 import {
   getRecordDoor, listRecordsDoor, searchRecordsDoor, type RecordDoorCall, type RecordDoorOutcome, type RecordDoorServices,
 } from "./api/record-doors";
+import { getInteractionDoor, getTimelineDoor, getTimelineFilterChoicesDoor } from "./api/interaction-doors";
+import { getInteractionSourceDoor, listSourceDocumentsDoor } from "./api/interaction-source-doors";
+import { listInteractionTypesDoor } from "./api/interaction-type-doors";
+import { listRemovedInteractionsDoor } from "./api/interaction-removed-door";
+import {
+  confirmInteractionDoor, createInteractionDoor, refuseHardDeleteDoor, removeInteractionDoor, restoreInteractionDoor, updateInteractionDoor,
+} from "./api/interaction-write-doors";
 import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type RegisterDoorServices } from "./api/register-doors";
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { serveRiskDoor } from "./api/risk-door-registry";
@@ -188,6 +195,29 @@ const LOG_EXPORTS_PATH = "/api/v1/access-log/exports";
 const RECORD_LIST_PATH = /^\/api\/v1\/records\/([^/]+)$/;
 const RECORD_ONE_PATH = /^\/api\/v1\/records\/([^/]+)\/([^/]+)$/;
 const RECORD_SEARCH_PATH = /^\/api\/v1\/records\/([^/]+)\/search$/;
+// F-016's two interaction form writes (createInteraction, updateInteraction). They carry the four text fields, so
+// they alone take a body of up to 32,000 characters (CR-F016-05, FR-013); every other route keeps 4,000.
+const INTERACTIONS_PATH = "/api/v1/interactions";
+// `removed`, `source-documents` and `types` are their own operations, not the id of an interaction.
+const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/(?!removed$|source-documents$|types$)([^/]+)$/;
+const MAX_INTERACTION_BODY_CHARACTERS = 32_000;
+// confirmInteraction takes no body (a body is refused), so it is a route of its own, outside BODY_ROUTES.
+const INTERACTION_CONFIRM_PATH = /^\/api\/v1\/interactions\/([^/]+)\/confirm$/;
+// The two source reads (T029): "View source" for one interaction, and the documents a source may be chosen from.
+const INTERACTION_SOURCE_PATH = /^\/api\/v1\/interactions\/([^/]+)\/source$/;
+const SOURCE_DOCUMENTS_PATH = "/api/v1/interactions/source-documents";
+// The interaction types a user may pick (T043): like the two source reads, no body and no query.
+const INTERACTION_TYPES_PATH = "/api/v1/interactions/types";
+// The removal doors (T035): remove takes a small body (the kind), restore takes none, and the restore list takes a query.
+const INTERACTION_REMOVAL_PATH = /^\/api\/v1\/interactions\/([^/]+)\/removal$/;
+const INTERACTION_RESTORE_PATH = /^\/api\/v1\/interactions\/([^/]+)\/restore$/;
+const REMOVED_LIST_PATH = "/api/v1/interactions/removed";
+
+// F-016's person timeline read (getTimeline). It takes a body, like the search, so it keeps the 4,000-character limit.
+const TIMELINE_QUERY_PATH = "/api/v1/timeline/query";
+// getTimelineFilterChoices takes a body of the same size and is served by the same branch (F-016 T027).
+const TIMELINE_CHOICES_PATH = "/api/v1/timeline/filter-choices";
+
 // F-019's ask route (contracts/assistant-bff.openapi.yaml `askAssistant`).
 const ASSISTANT_ASK_PATH = "/api/v1/assistant/questions";
 // F-028's one route: the Ask pane's suggested questions (contracts/ask-pane-bff.openapi.yaml `readSuggestedQuestions`).
@@ -199,9 +229,10 @@ const AI_FIELD_MODES_PATH = "/api/v1/ai/field-modes";
 const AI_FIELD_MODE_PATH = /^\/api\/v1\/ai\/field-modes\/([^/]+)\/([^/]+)$/;
 
 type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | "scope-change" | "log-entries" | "log-export"
-  | "record-list" | "record-one" | "record-search" | "register-read" | "register-write" | "risk-read" | "risk-write"
-  | "assistant-ask" | "suggested-questions"
-  | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change";
+  | "record-list" | "record-one" | "record-search" | "register-read" | "register-write" | "assistant-ask" | "suggested-questions"
+  | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
+  | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
+  | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
   if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
@@ -216,6 +247,16 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-023's risk doors, split the same way.
   const riskRoute = riskRouteOf(method, path);
   if (riskRoute) return riskOperationTakesBody(riskRoute.operation) ? "risk-write" : "risk-read";
+  if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
+  if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
+  if (method === "POST" && INTERACTION_REMOVAL_PATH.test(path)) return "interaction-removal";
+  if (method === "POST" && INTERACTION_RESTORE_PATH.test(path)) return "interaction-restore";
+  if (method === "GET" && path === REMOVED_LIST_PATH) return "interaction-removed";
+  if (method === "GET" && (path === SOURCE_DOCUMENTS_PATH || INTERACTION_SOURCE_PATH.test(path))) return "interaction-source";
+  if (method === "GET" && path === INTERACTION_TYPES_PATH) return "interaction-types";
+  // getInteraction, and the always-refused hard delete: neither takes a body or a query.
+  if ((method === "GET" || method === "DELETE") && INTERACTION_ONE_PATH.test(path)) return "interaction-read";
+  if (method === "POST" && (path === TIMELINE_QUERY_PATH || path === TIMELINE_CHOICES_PATH)) return "timeline-query";
   if (method === "POST" && RECORD_SEARCH_PATH.test(path)) return "record-search";
   if (method === "GET" && RECORD_LIST_PATH.test(path)) return "record-list";
   if (method === "GET" && RECORD_ONE_PATH.test(path)) return "record-one";
@@ -232,13 +273,15 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 
 /** The routes that take a JSON body; every other route refuses one. */
 const BODY_ROUTES: readonly ApiRoute[] = [
-  "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "risk-write", "assistant-ask",
-  "ai-switch-change", "ai-field-mode-change",
+  "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
+  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write",
 ];
+/** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write"];
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
 const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "risk-read"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -292,6 +335,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const idempotentReplies = createIdempotentReplies();
   // F-014's register write doors keep their replies the same way, with the sends still being served (FR-010, FR-027).
   const registerReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  // F-016's interaction writes keep theirs the same way, apart from the register's.
+  const interactionReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const riskReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
@@ -377,13 +422,13 @@ export function createBackendServer(options: BackendOptions): Server {
     // that takes one reads at most 4,000 characters of JSON.
     let body: unknown;
     if (BODY_ROUTES.includes(apiRoute)) {
-      const read = await readJsonBody(request, apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS);
-      // The search door names its body when it is over the limit or not JSON (contract BadRequest, threat T-16).
+      const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS
+        : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
+      const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
       // naming `question`) and writes its one AI query entry (FR-007).
       if (!read.ok && apiRoute !== "assistant-ask") {
-        const namesBody = apiRoute === "record-search" || apiRoute === "register-write" || apiRoute === "risk-write";
-        return refuse(response, "bad_request", "bad_request", requestId, undefined, namesBody ? "body" : undefined);
+        return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
       }
       body = read.ok ? read.value : undefined;
     } else if (apiRoute !== "me" && hasBody(request)) {
@@ -393,6 +438,67 @@ export function createBackendServer(options: BackendOptions): Server {
     authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
     if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
     if (!access) return sendProblem(response, "unavailable", requestId);
+
+    // F-016's interaction doors: the two form writes (a body of up to 32,000 characters), the page, and the refused delete.
+    if (apiRoute === "interaction-write" || apiRoute === "interaction-read" || apiRoute === "interaction-confirm" || apiRoute === "interaction-removal" || apiRoute === "interaction-restore") {
+      const services: RegisterDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: interactionReplies,
+      };
+      const id = (INTERACTION_CONFIRM_PATH.exec(url.pathname) ?? INTERACTION_REMOVAL_PATH.exec(url.pathname) ?? INTERACTION_RESTORE_PATH.exec(url.pathname) ?? INTERACTION_ONE_PATH.exec(url.pathname))?.[1];
+      const operation = apiRoute === "interaction-confirm" ? "confirmInteraction"
+        : apiRoute === "interaction-removal" ? "removeInteraction"
+          : apiRoute === "interaction-restore" ? "restoreInteraction"
+            : request.method === "POST" ? "createInteraction" : request.method === "PATCH" ? "updateInteraction" : "refuseHardDelete";
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const door = { claims: outcome.claims, requestId, body };
+      let served: RegisterDoorOutcome;
+      if (request.method === "GET") served = await getInteractionDoor(services, { ...door, id: id ?? "" });
+      else if (operation === "createInteraction") served = await createInteractionDoor(services, { ...door, operation, headers });
+      else if (operation === "confirmInteraction") served = await confirmInteractionDoor(services, { ...door, operation, id, headers });
+      else if (operation === "updateInteraction") served = await updateInteractionDoor(services, { ...door, operation, id, headers });
+      else if (operation === "removeInteraction") served = await removeInteractionDoor(services, { ...door, operation, id, headers });
+      else if (operation === "restoreInteraction") served = await restoreInteractionDoor(services, { ...door, operation, id, headers });
+      else served = await refuseHardDeleteDoor(services, { ...door, operation: "refuseHardDelete", id, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      // The interaction contract answers a stale If-Match with 412, as the register's does.
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412, detail });
+    }
+
+    // F-016's restore list (T035): the interactions of one removal kind, for the holders of that kind's right.
+    if (apiRoute === "interaction-removed") {
+      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const served = await listRemovedInteractionsDoor(services, { claims: outcome.claims, requestId, body: undefined, query: url.searchParams });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+
+    // F-016's two source reads and its type list. None takes a body or a query.
+    if (apiRoute === "interaction-source" || apiRoute === "interaction-types") {
+      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const door = { claims: outcome.claims, requestId, body: undefined };
+      let served: RegisterDoorOutcome;
+      if (apiRoute === "interaction-types") served = await listInteractionTypesDoor(services, door);
+      else if (url.pathname === SOURCE_DOCUMENTS_PATH) served = await listSourceDocumentsDoor(services, door);
+      else served = await getInteractionSourceDoor(services, { ...door, id: INTERACTION_SOURCE_PATH.exec(url.pathname)?.[1] ?? "" });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+
+    if (apiRoute === "timeline-query") {
+      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const timelineDoor = url.pathname === TIMELINE_CHOICES_PATH ? getTimelineFilterChoicesDoor : getTimelineDoor;
+      const served = await timelineDoor(services, { claims: outcome.claims, requestId, body });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
 
     if (apiRoute === "assistant-ask") {
       // Without CON-11 or the outbox no question can be asked and logged: 503, nothing sent (fail closed).
@@ -441,7 +547,7 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       // The register contract answers a stale If-Match with 412 (F-006's own routes keep 409).
-      return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
     }
     if (apiRoute === "risk-read" || apiRoute === "risk-write") {
       const services: RiskDoorServices = {
@@ -455,7 +561,7 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale If-Match is 412 on the risk doors, as on the register's.
-      return sendProblem(response, kind, requestId, retryAfterSeconds, field, 412);
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

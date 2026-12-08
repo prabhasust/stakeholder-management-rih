@@ -31,6 +31,12 @@
 /* A row's icon and type word stay beside the title; a long title wraps in its own space. */
 .risk-name { display: inline-flex; gap: var(--space-sm); align-items: center; }
 .risk-title { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; min-width: 0; }
+/* A phone's title column is narrow: a long level ("Ministerial – restricted") keeps one line and the table scrolls. */
+.risk-level { white-space: nowrap; }
+/* The escalation flag's few words stay together too; the title column gives up the room. A phone lets them wrap, so
+   more of the flag is seen before scrolling. */
+.risk-escalation { white-space: nowrap; }
+@media (max-width: 767px) { .risk-escalation { white-space: normal; } }
 
 /* The filters sit in a card, as on the stakeholder list. The shared toolbar keeps its own bottom margin, so the card
    adds only the rest of its padding below. */

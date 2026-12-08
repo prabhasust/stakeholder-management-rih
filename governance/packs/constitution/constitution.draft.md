@@ -1,5 +1,21 @@
 <!--
 Sync impact report
+- Version: 1.4.0 -> proposed 1.5.0 (MINOR; F-051 replanning).
+- Added principle: P21 (A screen is built when it is seen). A screen a feature adds or changes
+  follows the accepted design reference and counts as built only when pictures of the started
+  system, in each named state, were compared with that reference and every difference was fixed
+  or recorded. Earned by F-050 (PR feedback 1, visual defects no test caught) and F-051
+  (convergence T041 to T043 and T045, coordinator phase-1 review, PR feedback 1 item 5 and PR
+  feedback 3 item 3), all found from pictures after the tests passed. No principle was modified
+  or loosened.
+- Templates reviewed: plan-template ✅ (Constitution Check is derived from this file);
+  spec-template ✅; tasks-template ⚠ could add a "pictures compared with the design reference"
+  task per changed screen (PROPOSAL; no edit made, governance step 3).
+- Affected open features: every later feature that adds or changes a screen (F-015, F-016,
+  F-018, F-021, F-025, F-030 and later), from its G3 Constitution Check. Merged features are not
+  re-opened.
+
+Earlier report (1.4.0):
 - Version: 1.3.0 -> proposed 1.4.0 (MINOR; wave W1 replanning).
 - Modified principles (titles unchanged, nothing loosened):
   - P3 (The simplest approved solution) gains a reuse rule. A plan reuses the mapping, value
@@ -28,7 +44,7 @@ Sync impact report
 -->
 # Stakeholder Relationship Intelligence Hub (SRIH) Constitution
 
-**Version:** 1.4.0 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-04
+**Version:** 1.5.0 | **Ratified:** 2026-11-30: set from the G1 approval record | **Last amended:** 2026-12-08
 **Owners:** Tech lead and architect (G1 approvers); security lead (consulted)
 
 **Status:** Proposal for G1 review. This draft does not constitute approval.
@@ -177,6 +193,28 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
   business records; temporary data and approved exports follow the baseline.
   *(Source: BI-15, D12, NFR-ARC-01 and NFR-ARC-12; checked in the data-flow and architecture
   review under GTE-ARCH-02.)*
+- **P21. A screen is built when it is seen.** A feature that adds or changes a screen follows the
+  design reference the product owner has accepted (today `design/design-system.md`) and reuses
+  its tokens, shared components and screen patterns (P3). Such a screen counts as built only when
+  all of these hold:
+  - the system started by the project's one start command shows it in simulated mode (P10);
+  - the evidence holds pictures of it, taken from that started system, at the viewports and in
+    the themes and named states (for example loading, empty, no match, error, masked field) that
+    the plan lists;
+  - someone compared each picture with the design reference, and each difference is fixed or
+    recorded as a decision with its reason.
+
+  A screen whose tests pass while its pictures differ from the reference is reported as a gap,
+  never as done. A check on a screen is not moved to another size, theme or state to make it
+  pass; a case that cannot be met is recorded with its cause for the code gate to decide.
+  *(Source: NFR-UX-01, FR-064 and FR-065 of F-051, and `design/design-system.md` version 2
+  ("the design reference for every feature that changes a screen"). The rule comes from the
+  F-051 replanning: F-050 PR feedback 1 (overflow, sensitivity shown twice, two titles) and F-051
+  convergence T041 to T043 and T045, the phase-1 coordinator review, PR feedback 1 item 5 and PR
+  feedback 3 item 3 (a page name cut off at 1280 px and a check moved to 1440 px) were all found
+  from pictures after the tests had passed. Checked in the plan review (screens, viewports,
+  themes and states listed) and at E06/G5 (pictures and the side-by-side comparison). The gate
+  catalogue has no dedicated design-conformance control, so this is review-only.)*
 
 ## Part B — Agentic harness
 
@@ -282,6 +320,7 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
 | 1.3.0 | 2026-12-04 | P7 gains a kept-reply rule: every request, a repeat included, is decided against the current access settings. A kept or cached reply goes only to a caller that this decision allows, and a refused repeat is refused and logged. Earned by F-006: a repeated Idempotency-Key skipped the access decision (PR review pass 2 blocking 3). The first fix still let a failed input check reach the kept reply (pass 3 blocking 1). F-012's merged background service has the same pattern (Inferred). BE-13 and API-08 make every later write route keep replies | F-049 (not started); F-012 (merged, Inferred non-conforming); F-006 and F-008 (merged, conforming) | F-049 and later: G3 (Constitution Check); F-012: G3 of the backlog fix's carrier |
 | 1.4.0 | 2026-12-04 | P3 gains a reuse rule: one definition per shared concept, reused from merged features. A second definition goes through a change request, and the Constitution Check names what was reused. Earned across wave W1: two group-to-role mappings (F-010, F-006), two door values and one rule id used twice, RS-14 (F-008, F-006), and two separate fail-closed choices (F-008, F-012) | F-013, F-049, F-009 and later W2 features; merged duplicates stay as roadmap decisions | G3 (Constitution Check) of each W2 feature |
 | 1.4.0 | 2026-12-04 | P10 gains a served-when-started rule: a new route, door, job or mock is built only when the started system serves it in simulated mode and a test reaches it through the start path. Record doors are also run by the access probe. Earned across wave W1: F-007 T098 and F-006 T120 were both convergence gaps of this kind | F-013, F-049, F-009 and later W2 features | G4 (tasks name the start-path test); G5 evidence |
+| 1.5.0 | 2026-12-08 | P21 added: a screen a feature adds or changes follows the accepted design reference and is built only when pictures of the started system, in each listed state, were compared with that reference and each difference was fixed or recorded. A screen check is not moved to another size, theme or state to pass. Earned by F-050 (PR feedback 1) and F-051 (convergence T041 to T043 and T045, phase-1 coordinator review, PR feedback 1 item 5, PR feedback 3 item 3): screen gaps found only from pictures after the tests passed | Every later feature that adds or changes a screen (F-015, F-016, F-018, F-021, F-025, F-030 and later); merged features are not re-opened | G3 (Constitution Check lists screens, viewports, themes and states); G5 evidence |
 
 ## Sources used
 
@@ -295,6 +334,11 @@ Unresolved choices are marked as proposals or TODOs; this draft makes no approva
 | `specs/006-access-model/reviews/pr-review.md` (pass 3) and `implementation-notes.md` (revise rounds 2 and 3) | As merged in `e38e2d4` | see git `e38e2d4` |
 | `services/background/src/api/routes.ts` (lines 54-61, F-012) | As merged | see git `dc7845d` |
 | `prompts/wave-replan.md`, `prompts/replan.md` | Unversioned | see `amendment-notes.md` |
+| `specs/051-design-system-families-for/tasks.md` (Phase 3: Convergence, T041 to T045) | As merged in `792650c` | see `amendment-notes.md` |
+| `specs/051-design-system-families-for/review/` (coordinator-review-phase1, pr-feedback-1 to -4, owner-acceptance) | As merged in `792650c` | see `amendment-notes.md` |
+| `specs/051-design-system-families-for/implementation-notes.md` | As merged in `792650c` | see `amendment-notes.md` |
+| `design/design-system.md` | Version 2 | see `amendment-notes.md` |
+| F-050 replanning notes (`governance/packs/constitution/amendment-notes.md` at `3b34a47`) | As committed | see git `3b34a47` |
 | `specs/007-document-store-connector/tasks.md` (T098) | As merged in `915bc11` | `610b6a5f47ed` |
 | `specs/006-access-model/tasks.md` (T120, T121) and `implementation-notes.md` (door value, RS-14, hub-roles) | As merged in `e38e2d4` | `54690420476a`, `8528a64a8334` |
 | `AGENTS.md` | A2 2.7.0 | `11f4e7fbbbf2` |

@@ -1,0 +1,146 @@
+/*
+ * The interaction history of design-system.md 12.1: a date block, then the entry on a vertical line with its type icon
+ * as the node on that line. Tokens only, so a second brand reaches it with no change here.
+ */
+.timeline-list,
+.timeline-people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The history card on the left and the chosen entry on its right; one column on a narrower screen. */
+.timeline-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  min-width: 0;
+}
+.timeline-layout.has-selected { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.timeline-history, .timeline-selected { min-width: 0; }
+.timeline-selected { position: sticky; top: var(--space-2); }
+.timeline-layout .timeline-title {
+  margin: 0 0 var(--space-sm);
+  color: var(--component-title-text);
+  font-family: var(--component-type-display-family);
+  font-size: var(--font-size-title-2);
+}
+/* The groups inside the history card are not cards of their own. */
+.timeline-history section + section { margin-top: var(--space-2); }
+.timeline-selected-subject { margin: 0 0 var(--space-2); font-weight: var(--font-weight-strong); }
+.timeline-note { margin: 0 0 var(--space-sm); color: var(--component-text-muted); font-size: var(--font-size-small); }
+
+/* "Participants and roles"; a long name wraps, and the table scrolls by itself before the page does. */
+.timeline-participants { overflow-x: auto; margin-bottom: var(--space-sm); }
+.timeline-participants table { width: 100%; border-collapse: collapse; font-size: var(--font-size-small); }
+.timeline-participants caption { margin-bottom: var(--space-xs); text-align: left; font-weight: var(--font-weight-strong); }
+.timeline-participants th, .timeline-participants td {
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--component-card-border);
+}
+.timeline-participants thead th { background: var(--component-table-header); padding-left: var(--space-xs); }
+.timeline-participants tbody th { padding-left: var(--space-xs); font-weight: var(--font-weight-strong); }
+
+/* Only where the panel is below the history is there somewhere to go back to. */
+.timeline-layout .timeline-back { display: none; }
+
+@media (max-width: 1023px) {
+  .timeline-layout.has-selected { grid-template-columns: minmax(0, 1fr); }
+  .timeline-selected { position: static; }
+  .timeline-layout .timeline-back { display: inline-flex; }
+}
+
+.timeline-entry {
+  display: grid;
+  grid-template-columns: var(--size-tile) minmax(0, 1fr);
+  gap: var(--space-2);
+  border-radius: var(--component-card-radius);
+}
+/* The chosen entry is tinted; its "Details" button says the same with aria-pressed (never colour alone). */
+.timeline-entry[data-selected="true"] { background: var(--component-toggle-selected-background); color: var(--component-toggle-selected-text); }
+.timeline-entry[data-selected="true"] .timeline-date,
+.timeline-entry[data-selected="true"] .timeline-type { color: var(--component-toggle-selected-text); }
+.timeline-entry [data-testid="entry-details"][aria-pressed="true"] { font-weight: var(--font-weight-strong); text-decoration: underline; }
+
+.timeline-subject { font-weight: var(--font-weight-strong); }
+/* At most two lines on the entry (FR-002); the whole summary is on the interaction's page. */
+.timeline-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+}
+.timeline-footer { align-items: flex-start; }
+
+.timeline-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: var(--space-1);
+  color: var(--component-text-muted);
+  font-size: var(--font-size-small);
+}
+.timeline-date-day {
+  color: var(--component-title-text);
+  font-size: var(--font-size-title-2);
+  font-weight: var(--font-weight-strong);
+}
+
+/* The line is the entry's left border; the node sits across it. */
+.timeline-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-1) 0 var(--space-2) var(--space-3);
+  border-left: 1px solid var(--component-card-border);
+}
+.timeline-type { color: var(--component-text-muted); }
+.timeline-node .icon { margin: 0; }
+.timeline-node {
+  position: absolute;
+  top: var(--space-1);
+  left: 0;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--size-icon) * 2);
+  height: calc(var(--size-icon) * 2);
+  color: var(--component-avatar-brand-text);
+  background: var(--component-avatar-brand-background);
+  border-radius: var(--radius-pill);
+}
+
+.timeline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* "Show more" while its page loads: marked unavailable, still focusable. */
+.button-secondary[aria-disabled="true"] {
+  color: var(--component-text-muted);
+  cursor: default;
+}
+
+/* Space between the filter words, the actions and the history card, so no button touches the next thing. */
+[data-testid="timeline-filters"],
+[data-testid="timeline-places"] {
+  margin-bottom: var(--space-2);
+}
+
+.timeline-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+}

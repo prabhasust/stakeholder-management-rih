@@ -7,4 +7,4 @@ export type IconName =
   | "risks" | "accountability" | "dashboards" | "briefings" | "data-quality" | "admin"
   | "search" | "menu" | "chart" | "refresh" | "question" | "grid" | "list" | "close" | "back"
   | "lock" | "ai" | "source" | "good" | "steady" | "cooling" | "risk" | "overdue" | "error"
-  | "hub" | "directory" | "email" | "calendar" | "imported" | "expand" | "collapse" | "follow";
+  | "hub" | "directory" | "email" | "calendar" | "imported" | "expand" | "collapse" | "follow" | "phone" | "workshop";

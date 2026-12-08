@@ -1,100 +1,102 @@
 # G5 pack — F-023 risk and escalation register — prepared by agent for human review
 
-**Needs input.** 91 of 94 tasks are ticked. **T018, T089 and T091 are open**, so this is not yet the final pack:
+**Needs input.** 96 of 98 tasks are ticked. The feature is built, merged with F-016 and tested, but it **cannot start on
+its own pack (2.13.0) until a person writes two data review records**. T018 and T091 stay open for that reason.
 
-- T018 and T091 run in a short round after F-016 merges (coordinator instruction, 8 Dec). T018 takes pack 2.13.0.
-- T089's secret scan is done: **Observed by the coordinator** (section 5).
-- **This pack predates pr feedback 1** apart from the secret scan. The Home card (FR-031) is now built and other points
-  are fixed; see `specs/023-risk-and-escalation-register/implementation-notes.md`. The closing round refreshes the pack.
-- There is a test-first gap for you to decide (section 3).
-- Three screen differences are now fixed, but **the pictures in section 7 still show them** (retaking was refused).
+Before you decide, in this order:
+
+1. **Commit the merge** (`git commit --no-edit`). The agent was refused. The merge of `b97e7df` is staged.
+2. **Write the two review records** (section 1.1), then run `npm test` on 2.13.0.
+3. **Run the secret scan** over everything after `87653c5`.
 
 ## 1. What you are approving
 
-The files of `sdd/F-023`. The workflow's snapshot commits hold the work; the agent made no commit. The 08:31 and 08:46
-snapshots hold a temporary test pack (2.11.0); the working tree is back at 2.13.0.
-
-Paths are under `specs/023-risk-and-escalation-register/` unless they start with another folder.
+The files of `sdd/F-023` with the merge committed. Paths are under `specs/023-risk-and-escalation-register/` unless they
+start with another folder.
 
 | File | SHA-256 (first 12) |
 |---|---|
 | `spec.md` (not changed) | `48f3da5ac64c` |
-| `plan.md` | `a35a59826a70` |
-| `tasks.md` (ticks, and the converge step's Phase 12) | `ca86033595e0` |
-| `implementation-notes.md` | `91a125a68d72` |
-| `traceability.md` | `1727f0c83102` |
+| `plan.md` | `41caed86347a` |
+| `tasks.md` | `243b4d78d117` |
+| `implementation-notes.md` | `a1e7e1598443` |
+| `traceability.md` | `3133a78628ef` |
+| `quickstart.md` | `6ff02df58807` |
 | `contracts/risk-bff.openapi.yaml` | `e24640e6265a` |
+| `contracts/risk-screens-ui.md` | `6e32b48f0cdb` |
+| `contracts/risk-answer-key.schema.json` | `d60c96f7f20c` |
 | `sandbox-handoff.md` | `241dfbc90e81` |
+| `evidence/defects.md` | `414a8c1d8b96` |
 | `docs/runbook-f023.md` | `0ed656a6c8c8` |
-| `docs/release-notes/F-023.md` | `d3023e81253a` |
-| `data/synthetic/seeds/sys-001.json` (for review GEN-018) | `031260978463` |
-| `data/synthetic/seeds/sys-001-changes.json` (for review GEN-009-R8) | `bdd177f537f3` |
+| `docs/release-notes/F-023.md` | `edff569b5f76` |
+| `data/synthetic/answer-key/risk-answer-key.json` | `6da52211293e` |
+
+### 1.1 Review records needed
+
+| Record to write | Seed | seedSha256 |
+|---|---|---|
+| `governance/approvals/004-sign-in-with-entra/directory-review-GEN-019.yaml` | `data/synthetic/seeds/sys-001.json` | `b9abd79abd6c5362a95d5f55ee94fb05d1379377d140dc11754dfb3282b4b495` |
+| `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R9.yaml` | `data/synthetic/seeds/sys-001-changes.json` | `7bf91592b4feb7e52e35b9c37a9cef44a55b4daa23810b6ff54c1b0caec7e862` |
+
+Both seeds differ from the approved GEN-018 and GEN-009-R8 only in the pack version and record ids (**Observed**).
 
 ## 2. Summary
 
 1. A risk register with table and matrix views, a risk page, create and edit, owner change, close and archive.
 2. Escalation to ELT or Board and clearing it, with history and one event per escalation; people, issue and interaction
    links.
-3. One new right (the S&E lead may escalate; a risk's owner may too) and three new record tables, in the mock only.
-4. The pack is 2.13.0 with 59 risks, 3 escalated.
-5. Everything ran in simulated mode, with synthetic data.
+3. Home's "Open risks" card (FR-031, T101).
+4. One new right (the S&E lead may escalate; a risk's owner may too) and three new record tables, in the mock only.
+5. The pack is 2.13.0 with 59 risks, 3 escalated. Everything ran in simulated mode, with synthetic data.
 
-**This round (convergence):**
-
-| Task | Result |
-|---|---|
-| T092 | Test-first gap reported (section 3) |
-| T093 | All 735 expected allow and refuse results in the answer key run through their doors; all match |
-| T094 | 47 escalation events, 79 ratings (and 60 refusals) and 16 linked person pages match the key |
-| T095 | Text over the limit is now named beside its field: "The title can be up to 200 characters. Shorten it." These words are new; **please confirm them** |
-| T096 | Screenshots beside their targets (section 7) |
-| T097 | A role-filtered request now shows that a hidden link never makes a match |
+**This round:** merged F-016 (both features kept in every shared file); fixed what the merge broke; retook the screens
+and fixed two wrapping labels; gave the Home card its own "may not show every risk" words (M-28).
 
 ## 3. Test-first gap (Constitution P10) — your decision
 
-For these tests no failing run was seen before the code they test. None was recorded after the fact.
+For these tests no failing run was seen before the code they test.
 
-| Task | Test | What happened |
+| Task | Test | Later proof run: code undone |
 |---|---|---|
-| T030 | `tests/system/risk-read.test.ts` | Only a passing run is recorded |
-| T067 | `tests/system/risk-owner-change.test.ts` | First run against doors already built |
-| T068 | `tests/system/risk-lifecycle.test.ts` | First run against doors already built |
-| T072 | `tests/e2e/risk-page.spec.ts` | No failing run recorded before the page was built |
-| T077 | `tests/e2e/risk-links.spec.ts` | The dialogs were built with T073, before the spec ran |
+| T030 | `tests/system/risk-read.test.ts` | every case failed (in two steps) |
+| T067 | `tests/system/risk-owner-change.test.ts` | every case failed |
+| T068 | `tests/system/risk-lifecycle.test.ts` | all failed except one that tests an absence |
+| T072 | `tests/e2e/risk-page.spec.ts` | 3 of 4 failed |
+| T077 | `tests/e2e/risk-links.spec.ts` | 6 of 6 failed |
 
-The tests of T093, T094 and T097 also check behaviour already built. Each failed against a planted fault, which shows it
-can fail; it is not a test-first record.
+The proof runs show each test can fail, not that it was written first. The tests of T093, T094 and T097 also check
+behaviour already built; each failed against a planted fault.
 
 ## 4. Trace coverage
 
-- Every requirement has a task and every task a trace id.
-- `check_traceability.py --stage implement` **fails** (run in this round): no test cites FS-NOT-04, FS-POS-02,
-  FS-R2-02, FS-RPT-01 or FS-SOC-03. They are carried to other features. No empty citation was added.
-- **FR-031, Story 2 scenario 6, SC-011 and TS-39 are not met** (OI-F023-12). The script does not show this.
+- Every requirement has a task and every task a trace id. T101 is listed.
+- `check_traceability.py --stage implement` **fails**: no test cites FS-NOT-04, FS-POS-02, FS-R2-02, FS-RPT-01 or
+  FS-SOC-03. They are carried to other features. No empty citation was added.
 
-## 5. Check results (Observed)
+## 5. Check results (Observed, 8 Dec, simulated mode)
 
 No independent E-review was run by the builder (A1 rule 11).
 
-**Test pack:** at 2.13.0 the system does not start until the review records exist. System and browser tests ran on a
-temporary 2.11.0, whose identity seeds have exactly the hashes a person approved (GEN-017, GEN-009-R7).
+**Test pack.** Anything that starts the system ran on a temporary **2.12.0**, whose identity seeds are the ones a person
+has reviewed. **No system or browser test has run on 2.13.0.**
 
 | Check | Pack | Result |
 |---|---|---|
-| Changed-file tests (`--changed chore/sdd-factory-setup`) | 2.11.0 | 423 files passed, **13 failed** (19 tests) |
-| ...the 12 of those that state the pack version, run again | 2.13.0 | all pass (225 tests) |
-| ...the thirteenth, `risk-offline` | 2.13.0 | Its run list was missing the new suites: fixed, and that case passes. **The suite as a whole has not passed**: it needs the system at 2.13.0 (T018) |
-| Risk browser specs and the smoke set | 2.11.0 | 166 passed, 47 skipped |
-| `tests/security` | 2.11.0 | 527 passed |
-| Build; lint; type check; `validate`; `reconcile` | 2.13.0 | pass |
+| Full `npm test -- --maxWorkers=3`, including every access test | 2.12.0 | 934 files passed, **5 failed** (8,648 tests passed, 5 failed, 19 skipped, 4 todo) |
+| ...four of those, real merge faults | 2.12.0 | Fixed; each passes alone |
+| ...`interaction-form-recovery` | 2.12.0 | Load only; passes alone (DEC-TEST-LOAD-01) |
+| Full `npm run test:e2e` | 2.12.0 | 1,370 passed, 387 skipped, **1 failed** |
+| ...`register-tree` "the move dialog lists only organisations the user may open" | 2.12.0 | Passes alone, 4 of 4 (DEC-TEST-LOAD-01) |
+| Risk specs and pictures after the last screen change | 2.12.0 | 94 passed; 47 passed |
+| `tests/unit`, `tests/contract`, pack, answer-key and size tests | 2.13.0 | 450 files passed, **11 failed**: one real leftover, fixed and passing; 10 stop at the missing GEN-019 record |
+| Build; lint; type check; `generate`; `validate`; `reconcile` | 2.13.0 | pass |
 | Residency; Graph scopes | 2.13.0 | pass (12 processing locations unrecorded, none added) |
-| Gate G4 | - | G3 stale only for documents the tasks told the builder to update |
-| Secret scan, **Observed by the coordinator**, 8 Dec 09:44 to 09:45 local, gitleaks 8.30.1 with `.gitleaks.toml` | - | `chore/sdd-factory-setup..HEAD`, 34 commits to `87653c5`: no leaks. The then uncommitted G6 pack, `tasks.md`, `uat.md` and `reviews/pr-review.md`: no leaks. Changes made after that time are not covered |
-| Full `npm test` | - | **not run this round**; it runs with the final pack |
-| Speed check | 2.10.0 (earlier round) | 2 passed; the 95% measure is deferred (WVR-PERF-01) |
+| Gate G4 | - | **stale**: G3 for `plan.md`, `quickstart.md`, `risk-answer-key.schema.json`, `risk-screens-ui.md`; G4 for `tasks.md` |
+| Secret scan | - | **not run by the agent.** The coordinator's covers up to `87653c5` only |
+| Speed check | 2.10.0 (earlier) | 2 passed; the 95% measure is deferred (WVR-PERF-01) |
 
-An earlier full browser run (2.10.0) had one failure, `register-tree` "a renamed unit" (an F-014 spec,
-`route.fetch: Test ended`). It passed alone. Whether it happens without F-023 was not checked.
+The full runs came before the last small edits (two style rules, one config id, comments and schema titles); the rows
+after them say what was run again.
 
 Not shown by this evidence: access rules, column security and the real record store. The mocks are early warning only;
 see `sandbox-handoff.md`.
@@ -103,20 +105,20 @@ see `sandbox-handoff.md`.
 
 | Item | Owner |
 |---|---|
-| After F-016 merges: T018 (pack 2.13.0, with GEN-018 and GEN-009-R8 reviews), then T091 with the full `npm test` | coordinator, product owner |
-| Scan the commits made after `87653c5` for secrets before the merge | coordinator |
+| Commit the merge; write the two review records; run `npm test` on 2.13.0; then tick T018 and T091 | coordinator, product owner |
+| Secret scan of everything after `87653c5` | coordinator |
 | Decide the test-first gap (section 3) | code owners |
-| Retake the pictures and look at the fixed screens (section 7) | coordinator, product owner |
-| Confirm the new "too long" messages (T095) | product owner |
-| Re-approve G3 for `plan.md`, `quickstart.md`, `risk-answer-key.schema.json`, `risk-screens-ui.md` | coordinator |
-| Accept that FR-031 is not met, or plan the Home card (OI-F023-12) | product owner |
+| Approve CR-F023-06: Home's card is a 5 × 5 grid with counts only and no trust facts | product owner, F-051's owner |
+| Confirm the new words: "too long" (M-27) and the Home card's (M-28) | product owner |
+| Re-approve G3 and G4 (section 5) | coordinator |
 | DEC-F023-15: a risk is marked by icon tile and the word "Risk", not a type strip | product owner |
-| Spec wording: FR-030 "type strip", FR-031, the "duplicate" edge case | product owner |
-| Allow the word "rating" in the risk screens only; add a "Risk matrix" pattern | design-system owner |
+| Spec wording: FR-030 "type strip"; SC-011 "0 counts" (the card shows no count); the "duplicate" edge case | product owner |
+| Accept the five baseline ids with no test | tech lead |
+| Allow the word "rating" in the risk screens only; add a "Risk matrix" pattern; two phone follow-ups (section 7) | design-system owner |
 | E09 writing audit of the agent-written pack text in `data/synthetic/config/risk-plan.json` (OI-F023-06) | reviewer |
-| Screens show "Hub user" for an owner until the internal-people sync has run, and for an administrator with no other role | code owners; F-034 |
-| Slow tests close to or over the 5 s limit | code owners |
-| `tests/unit/zz-debug-t016.test.ts` is on the base and writes `test-results/debug-t016.txt`. Not F-023's; left as is | code owners |
+| "Hub user" shows for an owner until the internal-people sync has run, and for an administrator with no other role | code owners; F-034 |
+| A retried create in F-014 can make a second record after "could not confirm" | F-014's owner |
+| The G6 pack is out of date and says so; converge again after G5 | coordinator |
 | Other open items OI-F023-01 to -11 (`plan.md`) and every `ASSUMPTION:` in the notes | their owners |
 
 ## 7. Screens beside their targets (FR-030, SC-010)
@@ -125,36 +127,30 @@ The target is `specs/051-design-system-families-for/design/target.html` with `de
 draws only Home and the stakeholder list, so each screen is set beside F-051's accepted picture of the same pattern
 (`specs/051-design-system-families-for/evidence/after/`, 1280 px wide; F-023's are 1440 px).
 
-F-023's pictures were taken before the final F-051 merge, which changed the top bar's widths and the stakeholder table's
-chip spacing. They were not retaken: the capture needs a setting this run was refused. Phone pictures (390 px) are in
-`specs/023-risk-and-escalation-register/evidence/screens/` and are not set side by side.
+All 46 pictures were retaken after the F-016 merge. Owners and "Escalated by" show synthetic people's names. The builder
+looked at every screen and dialog, though not at each file (not every one at both widths and in every colour set).
+Phone pictures (390 px) are in `specs/023-risk-and-escalation-register/evidence/screens/`.
 
 ### Differences seen
 
-Seen by the builder in the register table, matrix, escalated list, risk page, new risk and escalate dialog. The other
-pictures were not looked at again in this round.
-
 | # | Difference | State |
 |---|---|---|
-| 1 | Register: the filters sat on the canvas, not in a white card as on the stakeholder list | **Fixed** after the pictures |
-| 2 | Risk form: Description and Actions had no space above them | **Fixed** after the pictures |
-| 3 | Register: a "Sensitive" badge could drop under the row's icon | **Fixed** after the pictures |
-| 4 | The matrix has no target picture; no pattern exists for it yet | Design-system owner to accept |
-
-Each of 1 to 3 has a browser case that failed before the fix and passes after it. **Nobody has looked at the fixed
-screens**: the pictures below are the old ones. To retake them, on a pack the system can start:
-`RISK_SHOTS=take npm run test:e2e -- risk-screenshots`.
-
-**Latest run, after the fixes** (this replaces the browser row in section 5): risk specs and the smoke set on the
-temporary 2.11.0, 169 passed, 47 skipped. Build, lint, type check, `validate`, `reconcile`, residency and Graph scopes
-pass at 2.13.0. Web, risk unit, design and security tests at 2.13.0: 139 files passed, **13 failed**, all in
-`tests/security`; four run again stop at the missing GEN-018 review (the same for the other nine is inferred). The 09:16
-snapshot commit also holds the temporary pack.
+| 1 | Register filters sat on the canvas, not in a card | Fixed |
+| 2 | Description and Actions had no space above them | Fixed |
+| 3 | A "Sensitive" badge could drop under the row's icon | Fixed |
+| 4 | Long sensitivity and escalation labels wrapped into tall ovals | Fixed (the escalation flag still wraps on a phone, so more of it shows) |
+| 5 | The Home card had no picture at 1440 px, and said "Add a filter" | Fixed |
+| 6 | The matrix has no target picture; no pattern exists for it yet | Design-system owner to accept |
+| 7 | Phone: a long word in a title can break mid-word | Left: the title is the shared record header's. Follow-up |
+| 8 | Phone: tables scroll sideways; the matrix's table twin wraps "2 risks" and its Band column starts off-screen | Left: the shared list table. A phone card view would be a new pattern. Follow-up |
+| 9 | Phone full-page pictures show the bottom bar part way down | Not a fault: it is fixed to the window |
+| 10 | The Home card's grid has no row or column numbers, only "Likelihood across, consequence up" | Left, as F-051's card has none; the register's matrix has them |
 
 ### Light
 
 | Screen and target section | F-023 | Target |
 |---|---|---|
+| Home "Open risks" card — §10 | ![Home card](../../../specs/023-risk-and-escalation-register/evidence/screens/home-open-risks-light-1440.png) | ![Home](../../../specs/051-design-system-families-for/evidence/after/shell-home-light.png) |
 | Register, table — §9 list; target panel 2 | ![Risk register table](../../../specs/023-risk-and-escalation-register/evidence/screens/register-table-light-1440.png) | ![Stakeholder list](../../../specs/051-design-system-families-for/evidence/after/register-stakeholder-list-light.png) |
 | Register, matrix — §9 frame, §6 colours | ![Risk matrix](../../../specs/023-risk-and-escalation-register/evidence/screens/register-matrix-light-1440.png) | ![Stakeholder list](../../../specs/051-design-system-families-for/evidence/after/register-stakeholder-list-light.png) |
 | Escalated risks — §9 list | ![Escalated risks](../../../specs/023-risk-and-escalation-register/evidence/screens/escalated-risks-light-1440.png) | ![Stakeholder list](../../../specs/051-design-system-families-for/evidence/after/register-stakeholder-list-light.png) |
@@ -185,13 +181,15 @@ snapshot commit also holds the temporary pack.
 
 ## 8. Changes to earlier features and tests
 
-Listed under "Decisions taken by default" and "How to read this change" in the notes. The ones to look at:
-
 - Test expectations changed where F-023 changes the fact they state: table count, the S&E lead's `approve` right, the
   quick-create menu, F-014's category list.
-- The F-013 probe test's time limit went from 4 to 7 minutes.
+- Time limits raised: the F-013 probe test (4 to 7 minutes, then 10 after the merge) and the access offline child run
+  (7 to 15 minutes). Assertions are unchanged.
 - Shared web code: F-013's "More actions" focus, `RecordActions`, `useMayCreate`, the request sender, F-014's owner
-  picker and person page ("Open risks only"), and now an optional focus handle on the shared `TextArea`.
+  picker and person page ("Open risks only"), an optional focus handle on the shared `TextArea`, and the Home card
+  registry.
+- F-051's `data-model.md` §2.2 and `contracts/families-ui.md` (CR-F023-06).
+- One hand edit to the data generation log, explained in the notes under "The temporary pack, and one hand edit".
 
 ## How to read this change
 
@@ -201,9 +199,9 @@ Listed under "Decisions taken by default" and "How to read this change" in the n
 4. A read: `api/risk-door-registry.ts` → `api/risk-doors.ts` → `risks/risk-lists.ts` or `risks/risk-page.ts`.
 5. A write: `api/risk-write-call.ts` holds the shared steps; then the write, escalation and link doors.
 6. Screens: `apps/web/src/features/risks/`, starting at `RiskRegisterPage.tsx` and `RiskRecordPage.tsx`.
-7. Test data: `data/synthetic/config/risk-plan.json`.
-8. This round: `fieldProblems` in `risk-form-values.ts`; `tests/support/risk-outcomes.ts` turns each answer-key outcome
-   into a request, and the two `tests/system/risk-answer-key-*.test.ts` files compare the replies.
+7. Home card: `risk-home-card.ts` and `use-open-risks-card.tsx`.
+8. Test data: `data/synthetic/config/risk-plan.json`.
+9. The merge with F-016: the file-by-file table in the notes.
 
 An escalation writes the risk, its history row and its event row together or not at all. A hidden record and a missing
 record get the same reply everywhere.
@@ -212,7 +210,7 @@ record get the same reply everywhere.
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
-| `.specify/memory/constitution.md` | as on the branch | `973481983343` |
-| `governance/baseline/BASELINE-MANIFEST.md` | as on the branch | `11ac1faacfb9` |
-| `design/design-system.md` | as on the branch | `36081df7bf72` |
+| `.specify/memory/constitution.md` | as merged | `78ee5719561f` |
+| `governance/baseline/BASELINE-MANIFEST.md` | as merged | `11ac1faacfb9` |
+| `design/design-system.md` | as merged | `36081df7bf72` |
 | `specs/023-risk-and-escalation-register/spec.md` | approved | `48f3da5ac64c` |

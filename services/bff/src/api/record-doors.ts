@@ -10,6 +10,9 @@
 //     No logging is done here: there is one logging path, F-006's;
 //   3 turns each row into a RecordView with only the fields asked for, the masked fields named, and the actions F-006
 //     allows on that record now (FR-017). The scope is read for the decision and never returned (FS 9.6).
+//
+// A removed (soft-deleted or archived) interaction is missing on these doors too, and its source link is never returned
+// (F-016 FR-035, FR-023). Search needs no step of its own: the record store's search finds no archived record.
 import { decideAction, type Action } from "../../../../packages/access-model";
 import type { ListQuery, RecordFields } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
@@ -20,6 +23,7 @@ import { createAccessRequest, userAccess, type AccessRequest } from "../access/a
 import type { AccessSettingsReader } from "../access/access-settings-reader";
 import { factFieldsOf, factsOf, hiddenFieldsOf, opinionFieldsOf } from "../access/record-facts";
 import type { VerifiedClaims } from "../auth/token-verifier";
+import { isRemoved } from "../interactions/interaction-view";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
 import { WHO_CAN_SEE_FALLBACK } from "../config/environment-profile";
 import { recordDoorFieldsOf, type RecordDoorFields, type SortOrder } from "../records/record-door-fields";
@@ -83,8 +87,12 @@ const MAX_KEYWORD = 100;
 const MAX_PAGE_SIZE = 100;
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_SETTING = "records.listPageSize";
-/** Fields a door never returns: the scope is read for the decision only (FS 9.6), and the owning team tells it. */
-const NEVER_RETURNED = ["scope", "owningTeam"];
+/**
+ * Fields a door never returns: the scope is read for the decision only (FS 9.6), and the owning team tells it. The
+ * interaction's `removal` (F-016 CR-F016-04) is read only by F-016's own removed list; a record page never asks for it.
+ * Its `sourceLink` stays in the backend: "View source" opens the original as the user (F-016 FR-023).
+ */
+const NEVER_RETURNED = ["scope", "owningTeam", "removal", "sourceLink"];
 /** The actions a record page may offer (F-006 Action, less `create`, which is not an action on a record). */
 const RECORD_ACTIONS: readonly Action[] = ["view", "edit", "approve", "export", "delete"];
 
@@ -314,8 +322,10 @@ export async function listRecordsDoor(services: RecordDoorServices, call: Record
   const storeCursor = asked.cursor === undefined ? undefined : readCursor(services.cursorKey, asked.cursor, bound);
   if (asked.cursor !== undefined && storeCursor === undefined) return refused("cursor");
 
+  // Every archived interaction is a removed one, which only F-016's own removed list shows (F-016 FR-035).
+  const includeArchived = name === "interaction" ? false : asked.includeArchived;
   const query: ListQuery = {
-    where: asked.where, fields: storeFieldsOf(name, door, asked.fields), includeArchived: asked.includeArchived,
+    where: asked.where, fields: storeFieldsOf(name, door, asked.fields), includeArchived,
     pageSize, cursor: storeCursor, orderBy: { field: asked.sort.field, direction: asked.sort.order },
   };
   const listed = await readList(request, name, query);
@@ -345,6 +355,7 @@ export async function getRecordDoor(services: RecordDoorServices, call: RecordDo
 
   const read = await readOne(request, name, call.id, storeFieldsOf(name, door, fields.value!));
   if (read.status === "failure") return problemOf(doorRequest, read, "one");
+  if (name === "interaction" && isRemoved(read.value)) return failedWith({ kind: "not_found" });
   const view = viewOf(whoCanSeeOf(services), request, name, door, read.value, fields.value!);
   const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, [view]);
   if (!shown.ok) return problemOf(doorRequest, shown.failure, "one");

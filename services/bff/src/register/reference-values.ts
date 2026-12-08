@@ -8,7 +8,8 @@
 //   Risk categories are the rows under "Risk category" (F-023): they belong to the risk register, not to this list.
 import type { TableName } from "../../../../packages/canonical-model/types";
 
-export const REFERENCE_LISTS = ["stakeholder-group", "role", "category", "organisation-type", "organisation-status"] as const;
+// F-016 CR-F016-03 B: `topic` is the sixth list, the topics an interaction can be on (its own table, retired by `active`).
+export const REFERENCE_LISTS = ["stakeholder-group", "role", "category", "organisation-type", "organisation-status", "topic"] as const;
 export type ReferenceList = typeof REFERENCE_LISTS[number];
 
 /** The names of the two parent categories that hold the organisation types and statuses (DEC-F014-05). */
@@ -25,6 +26,8 @@ export interface ReferenceRow {
   /** Only a category has a parent. */
   parent: string | null;
   active: boolean;
+  /** Only a role has a side. */
+  side?: "stakeholder" | "client";
 }
 
 /** One value of a list (contract ReferenceValue). */
@@ -34,6 +37,8 @@ export interface ReferenceValue {
   name: string;
   active: boolean;
   version: string;
+  /** The role list only: which people the role is for (F-016 CR-F016-07). */
+  side?: "stakeholder" | "client";
 }
 
 /** A stored reference as a view shows it (contract ReferenceValueRef). */
@@ -51,6 +56,7 @@ export function isReferenceList(text: string): text is ReferenceList {
 export function tableOfList(list: ReferenceList): TableName {
   if (list === "stakeholder-group") return "stakeholder-group";
   if (list === "role") return "role";
+  if (list === "topic") return "topic";
   return "category";
 }
 
@@ -74,7 +80,7 @@ export function rowsOfList(list: ReferenceList, rows: readonly ReferenceRow[]): 
 export function valuesOfList(list: ReferenceList, rows: readonly ReferenceRow[], includeRetired: boolean): ReferenceValue[] {
   return rowsOfList(list, rows)
     .filter((row) => includeRetired || row.active)
-    .map((row) => ({ id: row.id, list, name: row.name ?? "", active: row.active, version: row.version }))
+    .map((row) => ({ id: row.id, list, name: row.name ?? "", active: row.active, version: row.version, ...(row.side === undefined ? {} : { side: row.side }) }))
     .sort((first, second) => first.name.localeCompare(second.name) || first.id.localeCompare(second.id));
 }
 

@@ -28,11 +28,11 @@ function Row({ risk }: { risk: RiskRow }) {
           <span className="kind-chip">Risk</span>
           <span className="risk-title">
             <InAppLink path={riskPathOf(risk.id)}>{risk.title}</InAppLink>
-            {risk.sensitivity !== "general" && <SensitivityBadge level={risk.sensitivity} />}
+            {risk.sensitivity !== "general" && <span className="risk-level"><SensitivityBadge level={risk.sensitivity} /></span>}
           </span>
         </span>
       </th>
-      <td><EscalationPill level={risk.escalation?.level} /></td>
+      <td className="risk-escalation"><EscalationPill level={risk.escalation?.level} /></td>
       <td>{risk.escalation?.by.displayName}</td>
       <td>{risk.escalation === null ? "" : formatDate(risk.escalation.on)}</td>
       <td><RatingChip rating={risk.rating} band={risk.band} /></td>

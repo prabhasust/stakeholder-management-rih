@@ -71,6 +71,8 @@ export interface RiskLayout {
 
 /** Risk rows are numbered from 7001, clear of every earlier feature's rows. */
 const FIRST = 7001;
+/** Link rows share one table with F-016's, which are numbered from 7001, so the risk links have their own range. */
+const FIRST_LINK = 9001;
 const SCOPES = ["network", "retail-facing"] as const;
 const LEVELS: readonly Sensitivity[] = ["general", "sensitive", "restricted"];
 const higherOf = (first: Sensitivity, second: Sensitivity) => (LEVELS.indexOf(first) >= LEVELS.indexOf(second) ? first : second);
@@ -147,7 +149,7 @@ export function layoutRisks(users: readonly SeededHubUserEntry[], plan: RiskPlan
   for (const [name, number] of Object.entries(ROLE_NUMBER)) roleIds[name] = hubRowId("role", number);
 
   // Running numbers for the rows that hang from a risk.
-  const next = { history: FIRST, event: FIRST, link: FIRST, relation: FIRST };
+  const next = { history: FIRST, event: FIRST, link: FIRST_LINK, relation: FIRST };
 
   const risks = [...plannedMatrixRisks(plan), ...plan.namedRisks].map((planned, index): LaidRisk => {
     const number = FIRST + index;

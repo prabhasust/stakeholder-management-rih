@@ -11,6 +11,7 @@ import { tableOfEntitySet } from "../../connectors/record-store/mapping";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { canSeeRecord, isColumnHiddenFrom, withSettingsAccess } from "../../mocks/record-store/access-rules";
 import { canonicalFieldOf, columnNamesOf } from "../../mocks/record-store/columns";
+import { hidesDraftInteraction } from "../../mocks/record-store/role-rights-copy";
 import { findSeededUser } from "../../mocks/shared/persona";
 import {
   accessOf, decideAction, kindClassOf, type Action, type KindClass, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
@@ -49,10 +50,26 @@ beforeAll(async () => {
 const hubUserOf = (hubUserId: string): UserAccess => accessOf(key.seededHubUsers.find((user) => user.hubUserId === hubUserId)!.groupIds, settings, hubUserId);
 const mockUserOf = (hubUserId: string) => withSettingsAccess(findSeededUser(hubUserId)!);
 
+/**
+ * F-016 CR-F016-02 A: the draft interaction a seed record is, or points at (a link): its status and owner, if it is one.
+ */
+function draftOf(record: { entitySet: string; mockSeedForm: Record<string, unknown> }): { status: unknown; owner: unknown } | undefined {
+  const interaction = record.entitySet === "srih_interactions" ? record
+    : record.entitySet === "srih_links" ? recordsById.get(String(record.mockSeedForm._srih_artefact_value ?? "")) : undefined;
+  return interaction?.entitySet === "srih_interactions"
+    ? { status: interaction.mockSeedForm.srih_status, owner: interaction.mockSeedForm._srih_responsibleperson_value } : undefined;
+}
+
 /** The facts of one seed record, as the BFF gives them to the decision. */
-function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensitivity }): RecordFacts {
+function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensitivity; mockSeedForm: Record<string, unknown> }): RecordFacts {
   const table = storeTableOf(tableOfEntitySet(record.entitySet));
-  return { table, kindClass: kindClassOf(table)!, scope: record.scope, sensitivity: record.sensitivity, hasParent: false, isLink: record.entitySet === "srih_links" };
+  const draft = draftOf(record);
+  const isLink = record.entitySet === "srih_links";
+  return {
+    table, kindClass: kindClassOf(table)!, scope: record.scope, sensitivity: record.sensitivity, hasParent: false, isLink,
+    ...(record.entitySet === "srih_interactions" ? { status: String(draft?.status), responsiblePerson: String(draft?.owner) } : {}),
+    ...(isLink && draft?.status === "draft" ? { linkedDraftOwner: String(draft.owner) } : {}),
+  };
 }
 
 /** The hidden fields of one record's table that the mock returns as null to this user, by canonical name. */
@@ -70,7 +87,9 @@ describe("T-PAR-01 the hub decision and the mock's copy on every recordVisibilit
       const hub = hubUserOf(row.hubUserId);
       const mock = mockUserOf(row.hubUserId);
       const hubVisible = decideAction(hub, "view", factsOf(record)).allowed;
-      const mockVisible = canSeeRecord(mock, record.entitySet, record.scope, record.sensitivity);
+      const draft = draftOf(record);
+      const mockVisible = canSeeRecord(mock, record.entitySet, record.scope, record.sensitivity)
+        && !(draft !== undefined && hidesDraftInteraction(draft.status, draft.owner, row.hubUserId));
       // The hub's empty fields for this record: its hidden fields that belong to the record's table.
       const hubEmpty = hub.hiddenFields.filter((field) => field.startsWith(`${tableOfEntitySet(record.entitySet)}.`));
       const expectedEmpty = [...row.emptyFields].sort().join();
@@ -90,10 +109,13 @@ function factsForOutcome(row: Outcome, user: SeededHubUserEntry): RecordFacts {
   return {
     table, kindClass: row.kindClass as KindClass, scope: user.scopes[0] ?? "hub-wide", sensitivity: "general", hasParent: false, isLink: row.kind === "srih_links",
     responsiblePerson: row.qualifier === "own" || row.qualifier === "owned-stakeholder" ? user.hubUserId : OTHER_USER,
-    status: row.qualifier === "in-review" ? "in-review" : "draft",
+    // F-016 CR-F016-02 A: shaped as T-ACT-02 shapes it, a confirmed interaction, so the row is about the role's right.
+    status: row.qualifier === "in-review" ? "in-review" : (row.kind === "srih_interactions" ? "confirmed" : "draft"),
     submittedBy: row.qualifier === "own-draft" ? user.hubUserId : OTHER_USER,
     // F-014 CR-F014-06: the data steward's confirm right is about an unverified stakeholder.
     ...(row.qualifier === "unverified-stakeholder" ? { verified: false } : {}),
+    // F-016 CR-F016-02 B: the hub's `delete` of an interaction is its archive kind (access-changes `archiveRecord`).
+    ...(row.action === "delete" && row.kind === "srih_interactions" ? { removalKind: "archive" as const } : {}),
   };
 }
 

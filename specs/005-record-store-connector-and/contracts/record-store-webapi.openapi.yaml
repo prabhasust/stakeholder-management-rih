@@ -1,8 +1,16 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.3.0
+  version: 1.4.0
   description: |
+    F-016 (CR-F016-01, version 1.4.0 as the change request says): the interaction type is a code checked against the setting `interaction.types` (an
+    enum becomes a pattern, `x-default-types` holds the six defaults used while the setting is absent); the optional
+    `srih_removal` column; a restore of a removed interaction (a `statecode` 0 change that also clears
+    `srih_removal`); `$filter` forms for people, topics, text, a time range and drafts; a two-column `$orderby`;
+    `GET` of a record's related rows and `DELETE` of one association; and change sets of 2 to 60 writes that may
+    also associate and disassociate. [Confirm, OI-F016-01, OI-F016-02] each of these against the vendor in the
+    sandbox run.
+
     1.3.0 (F-014 CR-F014-01): change sets (`$batch`, one atomicity group of 2 to 10 writes), the directory sync's
     upsert of an internal person by its hub user, the `In`, `Above` and `Under` filter functions, the audit entry's
     `changedata` (given to the audit call context only, RS-19), and the organisation's source, verified, earlier name
@@ -89,6 +97,40 @@ paths:
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorised"}
         "403": {$ref: "#/components/responses/Forbidden"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /{entitySet}({id})/{navigationProperty}:
+    parameters:
+      - $ref: "#/components/parameters/EntitySet"
+      - $ref: "#/components/parameters/RecordId"
+      - $ref: "#/components/parameters/ClientRequestId"
+      - name: navigationProperty
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [srih_interaction_topic]
+    get:
+      operationId: listRelated
+      tags: [records]
+      summary: "F-016: the rows related to one record on a many-to-many relationship (an interaction's topics)"
+      description: |
+        One page of the related rows the user may see (RS-09, RS-10), one row for each association, with the chosen
+        columns. A record the user may not see, and one that does not exist, return 404 with the same body.
+      x-rate-limit: "As listRecords"
+      parameters:
+        - $ref: "#/components/parameters/Select"
+        - $ref: "#/components/parameters/Prefer"
+      responses:
+        "200":
+          description: One page of related rows
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RecordPage"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/Throttled"}
         "503": {$ref: "#/components/responses/Unavailable"}
   /{entitySet}({id}):
@@ -211,6 +253,27 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/Throttled"}
+    delete:
+      operationId: disassociateRecords
+      tags: [records]
+      summary: "F-016: take one record off a many-to-many relationship (an interaction's topic)"
+      description: |
+        The related record is named by the `$id` query parameter, as Dataverse does. An association that does not
+        exist, and a record the user may not see, return 404 with the same body, and nothing changes.
+      x-rate-limit: "As listRecords"
+      parameters:
+        - name: $id
+          in: query
+          required: true
+          schema: {type: string, maxLength: 300, pattern: "^(?:https://[^/]+)?(?:/api/data/v9\\.2)?/[a-z_]+\\([0-9a-f-]{36}\\)$"}
+      responses:
+        "204": {description: Disassociated}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorised"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/Throttled"}
+        "503": {$ref: "#/components/responses/Unavailable"}
   /$batch:
     parameters:
       - $ref: "#/components/parameters/ClientRequestId"
@@ -414,7 +477,11 @@ components:
         OData filter. The mock supports: eq, ne, gt, ge, lt, le, and, or, contains(), and any() on srih_links for role
         filters (FR-019); and (F-014) Microsoft.Dynamics.CRM.In with 1 to 100 values, and Microsoft.Dynamics.CRM.Above
         and Under on accounts by accountid. Above and Under return only rows the user may see and no count of the rest.
-        The longer limit is for an In of 100 ids.
+        The longer limit is for an In of 100 ids. F-016: `srih_links/any(l:Microsoft.Dynamics.CRM.In(...) and
+        l/statecode eq 0)` for the interactions with an active link to any of 1 to 100 people;
+        `srih_interaction_topic/any(t:t/srih_topicid eq <id>)` for an interaction's topic; `contains()` joined by `or`
+        for a text over the subject, summary and notes; a date-time written without quotes; and `srih_removal eq '<kind>'`.
+        A `statecode` inside `any()` does not make the outer rows include archived ones.
       schema: {type: string, maxLength: 8000}
     OrderBy:
       name: $orderby
@@ -423,8 +490,9 @@ components:
       description: >
         F-013 CR-F013-01: one column and its direction, then the table's id column ascending, so paging never shows a
         record twice. A column hidden from the caller is refused 400 (SRIH:RS-10:<column>). Any other form is 400.
+        F-016 CR-F016-01: up to two columns, each with its direction, then the id column ascending.
         [Confirm, OI-F013-01] Dataverse $orderby with paging.
-      schema: {type: string, maxLength: 200, pattern: "^[a-z_0-9]+ (asc|desc),[a-z_0-9]+ asc$"}
+      schema: {type: string, maxLength: 200, pattern: "^[a-z_0-9]+ (asc|desc)(,[a-z_0-9]+ (asc|desc))?,[a-z_0-9]+ asc$"}
     DeltaToken:
       name: $deltatoken
       in: query
@@ -657,23 +725,34 @@ components:
         requests:
           type: array
           minItems: 2
-          maxItems: 10
+          maxItems: 60
           items:
             type: object
             additionalProperties: false
-            required: [id, atomicityGroup, method, url, body]
+            required: [id, atomicityGroup, method, url]
+            description: >
+              A PATCH of one record (create or change, with a Record body); F-016: a POST to a record's
+              `.../{navigationProperty}/$ref` (associate, body `@odata.id`), or a DELETE of
+              `.../{navigationProperty}/$ref?$id=<address>` (disassociate, no body).
             properties:
               id: {type: string, maxLength: 10, x-data-class: general}
               atomicityGroup: {type: string, maxLength: 40, x-data-class: general}
-              method: {type: string, const: PATCH, x-data-class: general}
-              url: {type: string, maxLength: 300, x-data-class: general}
+              method: {type: string, enum: [PATCH, POST, DELETE], x-data-class: general}
+              url: {type: string, maxLength: 600, x-data-class: general}
               headers:
                 type: object
                 additionalProperties: false
                 properties:
                   If-Match: {type: string, maxLength: 64, x-data-class: general}
                   If-None-Match: {type: string, const: "*", x-data-class: general}
-              body: {$ref: "#/components/schemas/Record"}
+              body:
+                oneOf:
+                  - $ref: "#/components/schemas/Record"
+                  - type: object
+                    additionalProperties: false
+                    required: ["@odata.id"]
+                    properties:
+                      "@odata.id": {type: string, maxLength: 300, x-data-class: general}
     ChangeSetResponse:
       type: object
       additionalProperties: false
@@ -681,7 +760,7 @@ components:
       properties:
         responses:
           type: array
-          maxItems: 10
+          maxItems: 60
           items:
             type: object
             additionalProperties: false
@@ -826,7 +905,7 @@ components:
       properties:
         srih_interactionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
         srih_subject: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: subject}
-        srih_interactiontype: {type: string, enum: [meeting, email, call, briefing, workshop, informal], x-data-class: general, x-canonical: interactionType, x-setting: true}
+        srih_interactiontype: {type: string, pattern: "^[a-z][a-z0-9-]{0,49}$", x-default-types: [meeting, email, call, briefing, workshop, informal], x-data-class: general, x-canonical: interactionType, x-setting: true}
         srih_occurredat: {type: string, format: date-time, x-data-class: general, x-canonical: occurredAt}
         srih_sourcetype: {type: string, maxLength: 50, x-data-class: general, x-canonical: sourceType}
         srih_sourcelink: {type: string, maxLength: 2000, x-data-class: general, x-canonical: sourceLink}
@@ -837,6 +916,7 @@ components:
         srih_notes: {$ref: "#/components/schemas/Text4000", x-data-class: opinion, x-secured: true, x-canonical: notes}
         srih_stakeholderviews: {$ref: "#/components/schemas/Text4000", x-data-class: opinion, x-secured: true, x-canonical: stakeholderViews}
         srih_sentiment: {type: [string, "null"], enum: [positive, neutral, negative, null], x-data-class: opinion, x-secured: true, x-canonical: sentiment, x-setting: true}
+        srih_removal: {type: [string, "null"], enum: [archived, soft-deleted, null], x-data-class: general, x-canonical: removal}
     Link:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]

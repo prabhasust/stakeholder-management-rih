@@ -11,6 +11,7 @@ import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms";
+import { createInteractionItems } from "../../data/synthetic/interaction-items";
 import { createRiskItems } from "../../data/synthetic/risk-items";
 
 const ARCHIVED = 1;
@@ -85,12 +86,12 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
     // F-017 appends its mail and calendar items after these, and F-019 one item after those, its `ai.enabled` setting
     // row (SYN-SEED-01: added last again); F-028 then adds a record with a trap in its summary and the
-    // `assistant.suggestedQuestions` setting row, again last. The framework items come right before the Outlook block.
-    // F-023 appends its risk register rows after all of these (SYN-SEED-01).
-    const riskItemIds = createRiskItems().map((item) => item.itemId);
-    const packItems = builtLocalPack().pack.items;
-    const allItems = packItems.slice(0, -riskItemIds.length);
-    expect(packItems.slice(allItems.length).map((item) => item.itemId)).toEqual(riskItemIds);
+    // `assistant.suggestedQuestions` setting row, F-016 its interaction items and F-023 its risk register rows, each
+    // time last (SYN-SEED-01). The framework items come right before the Outlook block.
+    const everyItem = builtLocalPack().pack.items;
+    const addedLast = [...createInteractionItems(), ...createRiskItems()].map((item) => item.itemId);
+    const allItems = everyItem.slice(0, everyItem.length - addedLast.length);
+    expect(everyItem.slice(allItems.length).map((item) => item.itemId)).toEqual(addedLast);
     const [aiSwitch, recordTrap, suggestedQuestions] = allItems.slice(-3);
     expect(aiSwitch.realInterfaceForm.srih_key).toBe(AI_ENABLED_SETTING.key);
     expect(recordTrap.hubRecord?.table).toBe("interaction");

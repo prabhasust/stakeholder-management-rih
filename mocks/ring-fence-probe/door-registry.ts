@@ -83,6 +83,11 @@ export const RECORD_DOORS = [
   // F-023 T032: the six risk read doors.
   // Not "risk-contacts": restricted person items hold the store name "contacts", so the report guard would refuse it.
   "risk-list", "risk-matrix", "risk-escalated", "risk-settings", "risk-contact-list", "risk-page",
+  // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
+  // when its handler is built (T017 `getTimeline`, T022 `getInteraction`, and the later tasks the rest).
+  "getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource",
+  // F-016 T043 (CR-F016-07): the list of interaction types.
+  "listInteractionTypes",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -147,6 +152,17 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "risk-settings") return send("GET", "/api/v1/risks/settings", token);
   if (door === "risk-contact-list") return send("GET", "/api/v1/risks/settings/escalation-contacts/elt", token);
   if (door === "risk-page") return send("GET", `/api/v1/risks/${id}`, token);
+  // F-016's six read doors, at the paths of the interaction contract. Until a door's handler is built the path is not
+  // routed and the reply is 404, a refusal; the door is then reported with no data behind it, as the register doors were.
+  const recordType = target.table === "organisation" ? "organisation" : "person";
+  if (door === "getTimeline") return send("POST", "/api/v1/timeline/query", token, { recordType, recordId: target.id, pageSize: 100 });
+  if (door === "getTimelineFilterChoices") return send("POST", "/api/v1/timeline/filter-choices", token, { recordType, recordId: target.id });
+  if (door === "getInteraction") return send("GET", `/api/v1/interactions/${id}`, token);
+  // The door requires the kind of removal (T035); without it the reply is 400 and the door would count as not tested.
+  if (door === "listRemovedInteractions") return send("GET", "/api/v1/interactions/removed?removal=soft-deleted&pageSize=100", token);
+  if (door === "listSourceDocuments") return send("GET", "/api/v1/interactions/source-documents", token);
+  if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
+  if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 
@@ -165,6 +181,39 @@ export function classifyRecordReply(reply: DoorReply | "timeout", target: Record
   return "not-tested";
 }
 
+/**
+ * Asks a door, and asks again after a wait while the backend says it is throttled (429). The backend allows 120
+ * requests a minute from one address, counted in a fixed one-minute window, and the probe asks every door for every
+ * target, so a run with many doors would otherwise report the last ones as not tested. The waits add up to a little
+ * over one window, so only the first throttled call waits long; the window then starts again. A reply that is still
+ * 429 after the tries is classified as it is.
+ */
+const THROTTLE_TRIES = 14;
+const THROTTLE_WAIT_MILLISECONDS = 5000;
+async function askRecordDoorPaced(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
+  let reply = await askRecordDoor(send, door, token, target);
+  for (let attempt = 1; attempt < THROTTLE_TRIES && reply.status === 429; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, THROTTLE_WAIT_MILLISECONDS));
+    reply = await askRecordDoor(send, door, token, target);
+  }
+  return reply;
+}
+
+/**
+ * F-016's two doors that take an interaction's id. They are asked only for a hidden interaction: any other kind of id is
+ * a 404 whatever the ring fence does, which would prove nothing.
+ */
+const INTERACTION_ID_DOORS: readonly RecordDoorId[] = ["getInteraction", "getInteractionSource"];
+
+/**
+ * One attempt's result. A 200 from a door by interaction id is a leak by itself: the source door answers with what the
+ * source holds and need not name the interaction.
+ */
+function attemptResult(door: RecordDoorId, reply: DoorReply, target: RecordDoorTarget): AttemptResult {
+  if (INTERACTION_ID_DOORS.includes(door) && reply.status === 200) return "reached";
+  return classifyRecordReply(reply, target);
+}
+
 /** Tries every record door, as each user, for every record that user may not open. */
 export async function probeRecordDoors(input: {
   send: RecordDoorSender;
@@ -176,8 +225,9 @@ export async function probeRecordDoors(input: {
   for (const personaId of input.users) {
     const token = await input.tokenFor(personaId);
     for (const target of input.targetsFor(personaId)) {
-      for (const door of RECORD_DOORS) {
-        attempts.push({ personaId, door, result: classifyRecordReply(await askRecordDoor(input.send, door, token, target), target) });
+      const doors = RECORD_DOORS.filter((door) => target.table === "interaction" || !INTERACTION_ID_DOORS.includes(door));
+      for (const door of doors) {
+        attempts.push({ personaId, door, result: attemptResult(door, await askRecordDoorPaced(input.send, door, token, target), target) });
       }
     }
   }

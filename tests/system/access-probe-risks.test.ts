@@ -43,6 +43,11 @@ describe("TS-03 the access probe runs every risk read door (FR-019)", () => {
     const users: RecordDoorPlan["users"] = [];
     for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), targets });
     expect(users.length).toBeGreaterThan(2);
+    // F-016's two doors by interaction id are asked only about an interaction, and a run that never asks a door fails
+    // closed, so one user's hidden interaction from the system's own plan is asked as well.
+    const withInteraction = base.users.find((entry) => entry.targets.some((target) => target.table === "interaction"));
+    if (!withInteraction) throw new Error("The record-door plan holds no hidden interaction.");
+    users.push({ ...withInteraction, targets: withInteraction.targets.filter((target) => target.table === "interaction").slice(0, 1) });
     const planPath = join(mkdtempSync(join(tmpdir(), "srih-risk-door-plan-")), "risk-door-plan.json");
     writeFileSync(planPath, JSON.stringify({ ...base, users }), { mode: 0o600 });
     const lines: string[] = [];

@@ -112,8 +112,16 @@ test.describe("TS-16 header, action bar, tabs, sections, status bar and layout",
 
   test("an unfilled column is not shown", async ({ page }) => {
     const organisation = seedRows("accounts")[0];
-    await signInAsSeeded(page, readerOf(String(organisation.accountid))!);
+    const user = readerOf(String(organisation.accountid))!;
+    await signInAsSeeded(page, user);
     await openRecord(page, "organisation", String(organisation.accountid));
+    await expect(page.getByTestId("summary-column-key-details")).toBeVisible();
+    // F-016 (FR-008) fills the organisation's timeline column.
+    await expect(page.getByTestId("summary-column-timeline")).toHaveCount(1);
+    await expect(page.getByTestId("summary-column-assistant")).toHaveCount(0);
+    // So the empty timeline column is checked on an interaction's record, which no feature fills.
+    const interaction = seedRows("srih_interactions").find((row) => readerOf(String(row.srih_interactionid), (candidate) => candidate.hubUserId === user) !== undefined)!;
+    await openRecord(page, "interaction", String(interaction.srih_interactionid));
     await expect(page.getByTestId("summary-column-key-details")).toBeVisible();
     await expect(page.getByTestId("summary-column-timeline")).toHaveCount(0);
     await expect(page.getByTestId("summary-column-assistant")).toHaveCount(0);
@@ -233,7 +241,8 @@ test.describe("TS-21 quick create, why I can see this, and the palette", () => {
     if (mayCreate) {
       await page.getByRole("button", { name: "Create" }).click();
       // The register adds "Person" and "Organisation" (F-014 CR-F014-03), listed under the same business `create` right.
-      await expect(page.getByRole("menuitem")).toHaveText(["Person", "Organisation", "Risk", "New issue (proving)"]);
+      // F-016 CR-F016-04 adds "Log an interaction" and F-023 "Risk", under the same right.
+      await expect(page.getByRole("menuitem")).toHaveText(["Person", "Organisation", "Log an interaction", "Risk", "New issue (proving)"]);
     }
   });
 

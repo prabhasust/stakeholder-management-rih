@@ -50,4 +50,7 @@ export const ICON_PATHS: Record<IconName, string> = {
   expand: "M6 9l6 6 6-6",
   collapse: "M9 6l6 6-6 6",
   follow: "M12 4l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z",
+  // Kinds of interaction that no icon above already draws.
+  phone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z",
+  workshop: "M4 4h16v11H4zM12 15v3M8 21l4-3 4 3M8 11l3-3 2 2 3-3",
 };

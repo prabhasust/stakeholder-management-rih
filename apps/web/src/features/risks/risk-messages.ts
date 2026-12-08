@@ -21,6 +21,8 @@ export const RISK_WORDS = {
   matrixNotSetUp: "The risk matrix is not set up yet. An administrator sets it.",
   noBand: "No band set",
   mayNotBeComplete: "This may not show every matching risk. Add a filter to narrow it.",
+  // Home's card has no filter, so it sends the user to the register, which has them.
+  mayNotBeCompleteOnHome: "This may not show every matching risk. Open the risk register to narrow it.",
   listsCutOff: "Some lists on this page show only the first 200 entries.",
   noneYet: "None yet.",
   ownerCannotOwn: "This person can't own this risk. The owner must be able to open the risk and update risks — an engager, an S&E lead or a data steward.",

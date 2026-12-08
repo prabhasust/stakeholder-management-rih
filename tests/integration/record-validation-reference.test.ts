@@ -73,9 +73,10 @@ describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no clie
     // F-019 adds `ai.enabled`, seeded true so the simulated suite can ask (F-019 data-model section 4).
     expect(allSettings.filter((setting) => setting.key === "ai.enabled").map((setting) => setting.value)).toEqual(["true"]);
     // F-028 adds `assistant.suggestedQuestions` (the pane's suggested questions, FR-026); T-PANE tests check it.
+    // F-016 (FR-005) adds `interaction.types`, which holds the interaction types; F-016's own tests check it.
     // F-023 adds the risk matrix and the two escalation contact lists; its own pack tests check them.
     const riskKeys = ["risks.matrix", "risks.escalationContacts.elt", "risks.escalationContacts.board"];
-    const otherFeatureKeys: readonly string[] = [...accessKeys, "records.listPageSize", "ai.enabled", "assistant.suggestedQuestions", ...riskKeys];
+    const otherFeatureKeys: readonly string[] = [...accessKeys, "records.listPageSize", "interaction.types", "ai.enabled", "assistant.suggestedQuestions", ...riskKeys];
     const settings = allSettings.filter((setting) => !otherFeatureKeys.includes(String(setting.key)));
     expect(Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))).toEqual({
       "statusRating.scale": "Strong, Steady, Cooling, At risk",

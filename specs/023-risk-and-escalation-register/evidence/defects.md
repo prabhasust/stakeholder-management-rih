@@ -18,15 +18,31 @@ removed the spec's skip line for each capture and put it back afterwards.
 | 4 | The matrix cells' visible words ran together ("2 risksHigh") for assistive technology | A space between the two parts |
 | 5 | People's names on a risk page were 22 px tall, under the 32 px minimum for a control | As tall as a control |
 
+## Closing round, 8 December (T098): all pictures retaken
+
+Take them again with `npm run test:e2e:shots-risks`. The picture run syncs internal people first, so owners and
+"Escalated by" show synthetic people's names (the run fails if any picture says "Hub user").
+
+| # | What was wrong | Fix |
+|---|---|---|
+| 6 | On a phone, "Ministerial – restricted" wrapped into a tall oval in the register | One line (`risks.css`); browser case failed first |
+| 7 | On a desktop, "Escalated to ELT" wrapped into an oval in the register | One line from 768 px up; browser case failed first |
+| 8 | The 1440 px Home picture did not reach the "Open risks" card | The picture scrolls to the card |
+| 9 | Home's card said "Add a filter to narrow it", and has no filter | Its own words, M-28 |
+
 ## Seen and left as it is
 
-- **"Hub user" instead of a name** in several pictures. The local system names internal people only after its directory
-  sync has run (F-014's behaviour). Checked at the doors: before the sync they answer "Hub user", after it the person's
-  name. Not a fault in these screens.
 - **On a phone the register tables scroll sideways** inside their card, as the shared list table does. A card view for
   risks on a phone would be a new pattern for the design-system owner.
 - **In the full-page phone pictures the bottom bar appears part way down.** It is fixed to the window; the picture is
   taller than the window.
-- **A long "Escalated to Board" pill or sensitivity badge wraps** to a second line in a narrow column.
-- **Dialogs sit at the top of the window**, as the shared dialog card does everywhere in the hub.
+- **On a phone a long word in a risk's title can break in the middle** ("Determinatio-n"). The title and its icon tile
+  are the shared record header's, which F-023 does not restyle. **Follow-up for the design-system owner.**
+- **On a phone the matrix's table twin wraps "2 risks" and its Band column starts off-screen.** It is the shared list
+  table, which scrolls sideways. **Follow-up** with the card view below.
+- **On a phone the escalation flag still wraps**, so that more of it is seen before scrolling sideways.
+- **A sensitivity badge sits under a long title** and beside a short one: the title column wraps it.
+- **Dialogs sit at the top of the window**, as F-051's confirm dialog does.
+- **The Home card's grid has no row or column numbers**, only "Likelihood across, consequence up", as F-051's card
+  illustration has none. The register's matrix carries the numbers.
 - **Dark and contrast** are shown by applying the app's own token values: a browser frame draws light only (F-010).

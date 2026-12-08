@@ -21,6 +21,8 @@ export interface PackItem {
     | "hub-document"
     // F-014 (T014): the register's owner assignments and classification values.
     | "relationship-assignment" | "category"
+    // F-016 (T012): the interaction topics.
+    | "topic"
     // F-023 (T017): a risk's escalation history, escalation events and related records.
     | "risk-escalation" | "escalation-event" | "risk-relation";
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */

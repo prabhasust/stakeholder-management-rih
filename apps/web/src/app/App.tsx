@@ -7,6 +7,8 @@ import { Shell } from "../features/shell/components/Shell";
 import { StatusStrip } from "../features/shell/components/StatusStrip";
 import { useShellSession } from "../features/shell/hooks/useShellSession";
 import { SignInPage } from "../features/sign-in/components/SignInPage";
+import { createInteractionClient } from "../features/interactions/interaction-client";
+import { InteractionSessionProvider } from "../features/interactions/interaction-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
@@ -18,6 +20,8 @@ import { clearListViewStates } from "../shared/records/list-view-state";
 import { createRecordsClient } from "../shared/records/records-client";
 import { RecordsSessionProvider } from "../shared/records/records-context";
 import type { Situation } from "../shared/situation";
+import { createTimelineClient } from "../shared/timeline/timeline-client";
+import { TimelineSessionProvider } from "../shared/timeline/timeline-session";
 
 export type { AppDeps };
 
@@ -45,6 +49,16 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   );
   // F-023: the risk screens sign in the same way; their client is built when one of them is opened.
   const riskSignIn = useMemo(() => ({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }), [deps.client]);
+  // F-016: the timeline building block's client, over the same sign-in client, so a timeline calls only the BFF too.
+  const timeline = useMemo(
+    () => createTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
+  // F-016: the interaction screens' client (the page, the form), over the same sign-in client.
+  const interactions = useMemo(
+    () => createInteractionClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
   // F-028: the Ask pane asks through the same backend client, so the pane calls only the BFF too.
   const askBff = useMemo(() => (deps.bff.send ? { ...deps.bff, send: deps.bff.send } : undefined), [deps.bff]);
   // Kept list views belong to this session only: sign-out drops them (F-013 FR-015, R-15).
@@ -65,9 +79,13 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   return (
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
-        <RiskSessionProvider signIn={riskSignIn}>
-          <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
-        </RiskSessionProvider>
+        <TimelineSessionProvider client={timeline}>
+          <InteractionSessionProvider client={interactions}>
+            <RiskSessionProvider signIn={riskSignIn}>
+              <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+            </RiskSessionProvider>
+          </InteractionSessionProvider>
+        </TimelineSessionProvider>
       </RegisterSessionProvider>
     </RecordsSessionProvider>
   );

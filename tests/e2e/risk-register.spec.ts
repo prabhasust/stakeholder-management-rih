@@ -181,6 +181,25 @@ test("fr_030 a sensitivity badge that wraps stays beside the row's icon, not und
   }
 });
 
+test("fr_030 on a phone a sensitivity badge keeps its words on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRegister(page);
+  const heights = await page.locator('[data-testid="risk-table"] th .chip').evaluateAll(
+    (badges) => badges.map((badge) => badge.getBoundingClientRect().height / parseFloat(getComputedStyle(badge).lineHeight || "0")));
+  expect(heights.length).toBeGreaterThan(0);
+  // Under two line heights, padding included: the words did not wrap.
+  expect(heights.filter((lines) => !(lines < 2))).toEqual([]);
+});
+
+test("fr_030 the escalation flag keeps its words on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openRegister(page);
+  // The first rows are the escalated ones. One line of words is far under the height of a control.
+  const flag = rows(page).first().locator("td").last().locator("> *");
+  await expect(flag).toContainText("Escalated to");
+  expect((await flag.boundingBox())!.height).toBeLessThan(36);
+});
+
 test("fr_020 a user sees only the risks of their own teams", async ({ page }) => {
   await openAs(page, "retailEngager", "/risks");
   await expect(rows(page).first()).toBeVisible();

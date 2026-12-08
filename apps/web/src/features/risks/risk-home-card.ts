@@ -9,7 +9,7 @@ import { RISKS_PATH } from "./risk-paths";
 
 export async function loadOpenRisks(client: Pick<RiskClient, "getRiskMatrix" | "getRiskSettings">): Promise<HomeRiskGrid> {
   const matrix = await client.getRiskMatrix({ status: "open" });
-  const notes: string[] = matrix.complete ? [] : [RISK_WORDS.mayNotBeComplete];
+  const notes: string[] = matrix.complete ? [] : [RISK_WORDS.mayNotBeCompleteOnHome];
   // Cells have no band either because no matrix is set up or because the matrix leaves them out; only the settings
   // tell which, so they are read only when no cell has a band.
   const noBands = matrix.total > 0 && matrix.cells.every((cell) => cell.band === null);

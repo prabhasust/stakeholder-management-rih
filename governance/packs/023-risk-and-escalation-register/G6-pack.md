@@ -4,6 +4,11 @@
 
 Approver: tech lead (held by the product owner under WVR-001). Date: 2026-12-08.
 
+> **Added by the closing implement round, 8 Dec: this pack is out of date; do not decide G6 on it.** Since it was
+> written, the Home "Open risks" card is built (FR-031, SC-011, T101), T099 and T100 are done, the screens are retaken
+> (T098), F-016 is merged in and the full test run has been made. Current state: `G5-pack.md`. Converge runs again after
+> G5; the text below is round 2's record and is not rewritten.
+
 ## 1. Outcome
 
 Round 1's tasks T092 to T097 are built. **Three small tasks are appended** as Phase 13. Do not approve G6 yet.

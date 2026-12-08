@@ -42,14 +42,14 @@ function Row({ risk, rowProps }: { risk: RiskRow; rowProps: RowProps }) {
           {/* Grouped, so a badge with no room beside the title drops under the title and not under the icon. */}
           <span className="risk-title">
             <InAppLink path={riskPathOf(risk.id)}>{risk.title}</InAppLink>
-            {risk.sensitivity !== "general" && <SensitivityBadge level={risk.sensitivity} />}
+            {risk.sensitivity !== "general" && <span className="risk-level"><SensitivityBadge level={risk.sensitivity} /></span>}
           </span>
         </span>
       </th>
       <td><RatingChip rating={risk.rating} band={risk.band} /></td>
       <td><RiskStatusPills status={risk.status} archived={risk.archived} /></td>
       <td>{risk.owner.displayName}</td>
-      <td><EscalationPill level={risk.escalation?.level} /></td>
+      <td className="risk-escalation"><EscalationPill level={risk.escalation?.level} /></td>
     </tr>
   );
 }

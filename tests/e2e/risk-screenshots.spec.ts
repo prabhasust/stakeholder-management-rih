@@ -52,6 +52,8 @@ for (const [width, height] of SIZES) {
         await openAs(page, "lead", screen.path());
         await expect(page.getByTestId(screen.testId).first()).toBeVisible();
         if (set !== "light") await wearValueSet(page, set);
+        // Home's card sits below the first screenful on a desktop, so the picture scrolls to its end.
+        if (screen.id === "home-open-risks") await page.getByTestId(screen.testId).getByRole("link").last().scrollIntoViewIfNeeded();
         await shoot(page, pictureOf(screen.id, set, width));
       });
     }
