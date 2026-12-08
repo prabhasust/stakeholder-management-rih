@@ -20,7 +20,9 @@ export interface PackItem {
     // F-006 (T032): a hub-only Document row, kept apart from the pack's documents, which the files mock holds (R4).
     | "hub-document"
     // F-014 (T014): the register's owner assignments and classification values.
-    | "relationship-assignment" | "category";
+    | "relationship-assignment" | "category"
+    // F-016 (T012): the interaction topics.
+    | "topic";
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
   hubRecord?: HubRecordMeta;
   /** The seeded hub user accountable for a hub-only record (FR-021). */

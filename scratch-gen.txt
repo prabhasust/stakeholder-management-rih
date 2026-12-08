@@ -1,0 +1,10 @@
+
+> generate
+> npm run generate:names && tsx data/synthetic/generate-pack.ts --fixed-seed 2026-12-01 --config data/synthetic/config/pack.json --output data/synthetic/generated
+
+
+> generate:names
+> tsx data/synthetic/directory/derive-invented-names.ts
+
+Generated srih-local-pack 2.8.0: 40 government people, 12 Evoenergy accounts, 150 interactions; list: test list; not cleared for a client showcase
+{"operation":"generate-pack","count":1727,"outcome":"success"}

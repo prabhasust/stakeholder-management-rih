@@ -66,6 +66,17 @@ describe("FR-026 listReferenceValues", () => {
     }
   }, 120_000);
 
+  // F-016 CR-F016-07 (FR-015): the interaction form offers a person only the roles of their side.
+  it("fr_015 each role carries the side the seed gives it, and no other list carries a side", async () => {
+    const token = await system.tokenFor(keyUsers()[0]);
+    const seededSides = new Map(seedTable("srih_roles").map((row) => [row.id, row.row.srih_side]));
+    const roles = await allReferenceValues(system, token, "role", true);
+    expect(roles.map((role) => (role as { side?: string }).side)).toEqual(roles.map((role) => seededSides.get(role.id)));
+    expect(roles.some((role) => (role as { side?: string }).side === "client")).toBe(true);
+    const groups = await allReferenceValues(system, token, "stakeholder-group", true);
+    expect(groups.filter((group) => "side" in group)).toEqual([]);
+  }, 60_000);
+
   it("fr_026 each page is valid against the contract", async () => {
     const token = await system.tokenFor(keyUsers()[0]);
     for (const list of REFERENCE_LISTS) {

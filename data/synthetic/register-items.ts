@@ -102,7 +102,7 @@ const isoDate = (daysBeforeT: number) => hubDaysBeforeT(daysBeforeT).slice(0, 10
 
 const BUSINESS_VIEW_ROLES = ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"];
 
-export function resolveTestUser(profileKey: string, people: readonly RecordPerson[], plan: RegisterPlan): RecordPerson {
+export function resolveTestUser(profileKey: string, people: readonly RecordPerson[], plan: Pick<RegisterPlan, "testUserProfiles">): RecordPerson {
   const profile = plan.testUserProfiles[profileKey];
   if (!profile) throw new Error(`register-plan-unknown-test-user ${profileKey}`);
   const fits = people.filter((person) => {

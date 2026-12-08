@@ -151,20 +151,25 @@ export function HeaderBand({ name, positionTitle, organisation, status, owners =
 }
 
 interface RecordHeaderProps {
-  record: RecordView;
+  /** `trust` may be absent: a screen whose read gives no trust facts shows no strip (F-016: an interaction's page). */
+  record: Omit<RecordView, "trust"> & Partial<Pick<RecordView, "trust">>;
   /** The record's type in words: "Issue". */
   typeLabel: string;
   statusField?: string;
   facts: readonly HeaderFact[];
+  /** A symbol for the kind of record, in place of the name's initials (F-016 UI-01). Not read out: the type word says it. */
+  icon?: ReactNode;
+  /** Marks after the status, for a screen with no trust strip to carry them (F-016: the sensitivity badge). */
+  marks?: ReactNode;
 }
 
-export function RecordHeader({ record, typeLabel, statusField, facts }: RecordHeaderProps) {
+export function RecordHeader({ record, typeLabel, statusField, facts, icon, marks }: RecordHeaderProps) {
   const name = record.displayName ?? typeLabel;
   const status = statusField === undefined || record.maskedFields.includes(statusField) ? undefined : record.fields[statusField];
   return (
     <header data-testid="record-header" className="record-header">
       <span data-testid="record-icon" aria-hidden="true" className="avatar">
-        {initialsOf(name) || "•"}
+        {icon ?? (initialsOf(name) || "•")}
       </span>
       <div className="record-header-body">
         <h2 data-testid="record-name" className="record-header-name"><TruncatedText text={name} maxCharacters={NAME_PLACE} /></h2>
@@ -173,6 +178,7 @@ export function RecordHeader({ record, typeLabel, statusField, facts }: RecordHe
           {typeof status === "string" && status !== "" && (
             <span data-testid="record-status"><StatusChip tone={workStatusTone(status)} word={statusWord(status)} /></span>
           )}
+          {marks}
         </p>
         {facts.length > 0 && (
           <dl className="record-header-facts">

@@ -10,9 +10,12 @@ const seed = loadRecordsSeed();
 const contract = loadContract();
 const schemaByEntitySet = (contract.document.components.schemas.Record as { "x-schema-by-entity-set": Record<string, string> })["x-schema-by-entity-set"];
 
-/** A seed row carries `@srih.entitySet` as metadata; the mock removes it before serving the row. */
+/**
+ * A seed row carries `@srih.entitySet` as metadata; the mock removes it before serving the row. F-016 adds `@srih.topics`
+ * (an interaction's topic ids, which the mock turns into associations): it is metadata too.
+ */
 function withoutSeedMetadata(form: Record<string, unknown>): Record<string, unknown> {
-  const { "@srih.entitySet": _entitySet, ...row } = form;
+  const { "@srih.entitySet": _entitySet, "@srih.topics": _topics, ...row } = form;
   return row;
 }
 

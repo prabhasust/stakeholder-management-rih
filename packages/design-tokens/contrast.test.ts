@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { COMPONENT_TOKENS, DESIGN_TOKENS, TOKEN_PAIRS, TOKEN_SET_NAMES, buildContrastReport, contrastRatio } from "./index";
+import { COMPONENT_TOKENS, DESIGN_TOKENS, PAIRS_LEFT_OUT, TOKEN_PAIRS,TOKEN_SET_NAMES, buildContrastReport, contrastRatio } from "./index";
 import { runContrastReport } from "./write-contrast-report";
 
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -39,7 +39,9 @@ describe("the report holds a row for every used pair", () => {
   it("finds 0 colour component tokens whose semantic token is in no pair, and 0 listed pairs no component or primitive uses", () => {
     const inPairs = new Set(TOKEN_PAIRS.flatMap((pair) => [pair.foreground, pair.background]));
     const colourRefs = [...new Set(Object.values(COMPONENT_TOKENS).map((token) => token.ref))].filter((ref) => ref.startsWith("color.") && !ref.startsWith("color.chart."));
-    expect(colourRefs.filter((ref) => !inPairs.has(ref as never))).toEqual([]);
+    // F-051: the decorative colours are listed with their reason instead of in a pair (G3 decision 1).
+    const decorative = new Set<string>(PAIRS_LEFT_OUT.map((entry) => entry.token));
+    expect(colourRefs.filter((ref) => !inPairs.has(ref as never) && !decorative.has(ref))).toEqual([]);
     expect(TOKEN_PAIRS.filter((pair) => pair.usedBy.length === 0)).toEqual([]);
   });
 });

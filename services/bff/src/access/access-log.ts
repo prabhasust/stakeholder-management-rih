@@ -11,6 +11,12 @@ import { queryAccessLog, type AccessLogQuery, type AccessLogQueryResult, type Ac
 /** At most this many record ids go in one entry; more are written as linked parts (R-04). */
 export const IDS_PER_ENTRY = 100;
 
+/**
+ * The record table of an entry whose records are from more than one table: one read request has one entry (F-016
+ * FR-011). A search for one record still finds it by the record's id (access-log-query.ts).
+ */
+export const SEVERAL_TABLES = "several_tables";
+
 const TABLE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

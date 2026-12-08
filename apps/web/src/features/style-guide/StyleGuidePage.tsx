@@ -6,11 +6,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PreviewLoaderProvider, type PreviewData, type PreviewLoader } from "../../shared/components/preview-context";
 import { PERSON_STATUS_TONES } from "../../shared/components/status-tones";
 import { applyTokens } from "../../shared/theme/apply-tokens";
+import { Card } from "../../shared/theme-components/Card";
+import { Page } from "../../shared/theme-components/Page";
 import type { TokenSetName } from "../../../../../packages/design-tokens";
 import { CommonPatternsSection, type BuildState } from "./sections/CommonPatternsSection";
 import { PeopleDirectorySection } from "./sections/PeopleDirectorySection";
 import { PrimitivesSection } from "./sections/PrimitivesSection";
 import { TokensSection } from "./sections/TokensSection";
+import { UseTheTheme } from "./sections/UseTheTheme";
 import { organisationOf, personOf, trustFactsOf, type BuildStateValue, type Feature } from "./style-guide-sample";
 import "./style-guide.css";
 
@@ -70,26 +73,30 @@ export default function StyleGuidePage() {
 
   return (
     <PreviewLoaderProvider value={sampleLoader}>
-      <p>Synthetic sample content only. The controls change this page and nothing else.</p>
-      <form className="style-guide-controls" aria-label="Style guide controls" onSubmit={(event) => event.preventDefault()}>
-        <Choice name="Value set" options={SET_LABELS} value={set} onChange={setSet} />
-        <Choice name="Density" options={DENSITY_LABELS} value={density} onChange={setDensity} />
-        {FEATURES.map((feature) => (
-          <Choice
-            key={feature}
-            name={`${feature} build state`}
-            options={BUILD_STATE_LABELS}
-            value={buildState[feature]}
-            onChange={(next) => setBuildState({ ...buildState, [feature]: next })}
-          />
-        ))}
-      </form>
-      <div ref={preview} className="style-guide-preview" data-testid="style-guide-preview" data-set={set} data-density={density}>
-        <TokensSection set={set} />
-        <PrimitivesSection />
-        <CommonPatternsSection buildState={buildState} />
-        <PeopleDirectorySection />
-      </div>
+      <Page description="Synthetic sample content only. The controls change this page and nothing else.">
+        <Card>
+          <form className="style-guide-controls" aria-label="Style guide controls" onSubmit={(event) => event.preventDefault()}>
+            <Choice name="Value set" options={SET_LABELS} value={set} onChange={setSet} />
+            <Choice name="Density" options={DENSITY_LABELS} value={density} onChange={setDensity} />
+            {FEATURES.map((feature) => (
+              <Choice
+                key={feature}
+                name={`${feature} build state`}
+                options={BUILD_STATE_LABELS}
+                value={buildState[feature]}
+                onChange={(next) => setBuildState({ ...buildState, [feature]: next })}
+              />
+            ))}
+          </form>
+        </Card>
+        <div ref={preview} className="style-guide-preview" data-testid="style-guide-preview" data-set={set} data-density={density}>
+          <UseTheTheme />
+          <TokensSection set={set} />
+          <PrimitivesSection />
+          <CommonPatternsSection buildState={buildState} />
+          <PeopleDirectorySection />
+        </div>
+      </Page>
     </PreviewLoaderProvider>
   );
 }

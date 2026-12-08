@@ -258,7 +258,7 @@ components:
         sources:
           type: array
           minItems: 1
-          maxItems: 50
+          maxItems: 167
           items: { $ref: '#/components/schemas/AnswerSource' }
           description: Present only when outcome is answered.
       allOf:

@@ -1,0 +1,12 @@
+gate: G2
+feature: 016-interaction-history
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-06"
+conditions: []
+artifacts:
+  - path: specs/016-interaction-history/spec.md
+    sha256: "5e899892bce670730a75ca930dffe2db30ae3305f1383a8c24b6d8211fa0b400"
+notes: "G2 approved for F-016 by the coordinator agent under DLG-001 (as amended f0d00dc), 6 Dec 2026. Spec review pass 2: 0 blocking findings, and every pass 1 item fixed (Observed in reviews/spec-review.md). Q1 to Q5 are accepted. Q6 (option A, the literal FS 2.2 reading) is accepted as the coordinator's interim choice. The product owner confirms or changes it before the plan gate.\n\nCorrection for the record: spec.md says \"a person decided\" the archive and soft delete requirement. The coordinator agent decided it under DLG-001. The product owner reviews it before any push and before G7. Fix the wording the next time spec.md is edited.\n\nConditions for the plan:\n1. FR-035's list of archived and soft-deleted interactions is a new surface. Add it to the ring-fencing test pack, the access probe and the canary sweep.\n2. Say how the acting role is recorded for restore, and what happens when the person who acted changes role.\n3. Make the reorders the review suggests (Story 11 and SC-013 order; Story 3 sc. 10 points to Story 11) the next time spec.md is edited. No other spec change.\n4. A-05: the plan compares the rebuilt timeline requirements with the approved F-013 Story 5 and FR-029 text, and lists any difference."

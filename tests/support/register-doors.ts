@@ -29,6 +29,7 @@ export const BUILT_READ_DOORS = [
 export const REGISTER_PROBE_DOORS = [
   "register-list", "register-search", "register-person", "register-organisation", "register-organisation-people", "register-reference-values",
   "register-duplicate-check", "register-organisation-tree", "register-person-card", "register-organisation-card",
+  "register-counts",
 ] as const;
 
 /**
@@ -119,11 +120,19 @@ const ID_COLUMN: Record<string, string> = {
 
 export interface SeedRow { id: string; entitySet: string; row: Row; record: SeedRecord }
 
+// The seed does not change during a run, and F-016 made it several times larger, so each table is worked out once: tests
+// call this inside loops, and a slow loop between requests lets the started backend close an idle connection.
+const seedTables = new Map<string, SeedRow[]>();
+
 /** The seed rows of one table (fault fixtures left out), each with its id. */
 export function seedTable(entitySet: string): SeedRow[] {
-  return recordsSeed().records
+  const known = seedTables.get(entitySet);
+  if (known) return known;
+  const rows = recordsSeed().records
     .filter((record) => !record.itemId.startsWith("FAULT-") && record.mockSeedForm["@srih.entitySet"] === entitySet)
     .map((record) => ({ id: String(record.mockSeedForm[ID_COLUMN[entitySet]]), entitySet, row: record.mockSeedForm, record }));
+  seedTables.set(entitySet, rows);
+  return rows;
 }
 
 /** One seed row by id, from any of the tables above. */

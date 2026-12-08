@@ -131,6 +131,15 @@ export function alternateKeyOf(entitySet: string): string[] {
   return (schemaOf(entitySet)["x-alternate-key"] as string[] | undefined) ?? [];
 }
 
+/**
+ * The interaction types the contract names as the defaults (`x-default-types` on `srih_interactiontype`): the list in
+ * force while the setting `interaction.types` does not exist (F-016 CR-F016-01 part A).
+ */
+export function defaultInteractionTypes(): string[] {
+  const column = columnsOf("srih_interactions").srih_interactiontype as { "x-default-types"?: string[] } | undefined;
+  return column?.["x-default-types"] ?? [];
+}
+
 /** True for a column the store sets (the contract marks it read only); a writer may not send it. */
 export function isReadOnlyColumn(entitySet: string, column: string): boolean {
   return (columnsOf(entitySet)[column] as { readOnly?: boolean } | undefined)?.readOnly === true;

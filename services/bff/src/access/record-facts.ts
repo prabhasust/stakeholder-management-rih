@@ -12,7 +12,9 @@ import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-mod
 /** The fields a decision reads about a record; never a value it shows (port section 1). */
 // F-014 CR-F014-04: `personType`, so an internal person's create, edit and delete are refused (directory_owned).
 // F-014 CR-F014-06: `verified`, so only an unverified organisation or person can be confirmed.
-const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy", "personType", "verified"];
+// F-016 CR-F016-02: `removal`, so a restore is decided by the kind that removed the interaction; `artefact`, so a link
+// to another user's draft can be found.
+const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy", "personType", "verified", "removal", "artefact"];
 
 /** The store's own table name (`srih_interaction`), which the access model's tables are keyed by. */
 export function storeTableOf(table: TableName): string {
@@ -37,7 +39,7 @@ export function withFactFields(table: TableName, fields: readonly string[] | und
 }
 
 /** The facts of one stored or proposed record, as the access model reads them. Missing values stay undefined. */
-export function factsOf(table: TableName, record: RecordFields): RecordFacts {
+export function factsOf(table: TableName, record: RecordFields, linkedDraftOwner?: string): RecordFacts {
   const storeTable = storeTableOf(table);
   const text = (value: unknown) => (typeof value === "string" ? value : undefined);
   const kindClass = kindClassOf(storeTable) ?? "technical";
@@ -57,7 +59,14 @@ export function factsOf(table: TableName, record: RecordFields): RecordFacts {
     personType: text(record.personType),
     // Anything but a stored true or false is "not known", which the confirm grant treats as verified.
     verified: typeof record.verified === "boolean" ? record.verified : undefined,
+    removal: record.removal === "archived" || record.removal === "soft-deleted" ? record.removal : undefined,
+    linkedDraftOwner,
   };
+}
+
+/** The same facts with the owners of the stakeholders an interaction is linked to (CR-F016-02 C), read as the user. */
+export function withLinkedStakeholderOwners(facts: RecordFacts, owners: readonly string[]): RecordFacts {
+  return { ...facts, linkedStakeholderOwners: owners };
 }
 
 /** The facts AM-07 reads: those of any decision, and whether the record takes its scope from a parent. */

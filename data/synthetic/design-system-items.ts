@@ -95,7 +95,7 @@ export type PinnedGroup = "overdue" | "due-soon" | "rest";
 
 export interface LaidOutPerson { caseId: string; given: string; family: string; name: string; positionTitle: string; rowId: string; verified: boolean }
 export interface LaidOutRecord { caseId: string; rowId: string; scope: string; sensitivity: Sensitivity }
-export interface LaidOutCapture extends LaidOutRecord { source: "email" | "calendar"; checked: "ai-suggested" | "confirmed"; subject: string; daysBeforeT: number }
+export interface LaidOutCapture extends LaidOutRecord { source: "email" | "calendar"; checked: "ai-suggested" | "confirmed"; subject: string; daysBeforeT: number; ownerId: string }
 export interface LaidOutCommitment extends LaidOutRecord {
   title: string; status: string; dueDate: string; boardColumn: BoardColumn; pinnedGroup: PinnedGroup;
 }
@@ -257,7 +257,8 @@ function build(people: readonly RecordPerson[], plan: DesignSystemPlan): BuiltDe
       srih_sourcetype: entry.source, srih_status: entry.checked === "ai-suggested" ? "draft" : "confirmed",
       srih_interactiontype: entry.source === "email" ? "email" : "meeting",
     });
-    return { ...entry, rowId, scope: unit.placement.scope, sensitivity: "general" };
+    const ownerId = ownerOf(unit.placement.scope, people).hubUserId;
+    return { ...entry, rowId, scope: unit.placement.scope, sensitivity: "general", ownerId };
   });
 
   // Commitments in each board column, from the source interaction above; due dates are counted from the reference date.

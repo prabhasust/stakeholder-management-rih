@@ -21,9 +21,10 @@ import { describeRecordStoreMock, type RecordStoreMockDescription } from "./desc
 import { replyForFault } from "./faults";
 import { readAuditedChangeHistory, searchOperation, readChangeHistory } from "./lookups";
 import { listAccessLogEntries } from "./access-log-list";
+import { hasHiddenLinks } from "./hidden-links";
 import {
-  associateRecords, countRecordsByScope, createAccessLogEntry, deleteRecord, listRecords, readRecord, writeRecord,
-  type AccessLogCaller,
+  associateRecords, countRecordsByScope, createAccessLogEntry, deleteRecord, disassociateRecords, listRecords, listRelated, readRecord,
+  writeRecord, type AccessLogCaller,
 } from "./operations";
 import { API_BASE, type OperationContext } from "./operation-context";
 import { accessLogChangeRefusal } from "./record-rules";
@@ -42,6 +43,7 @@ export const RECORD_STORE_MOCK_ROUTES: readonly string[] = [
   "/{entitySet}",
   "/{entitySet}({id})",
   "/{entitySet}({id})/{navigationProperty}/$ref",
+  "/{entitySet}({id})/{navigationProperty}",
   "/audits",
   "/query",
   "/$batch",
@@ -53,9 +55,13 @@ const AUDITS_ROUTE = new RegExp(`^${API_BASE}/audits$`);
 const LIST_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)$`);
 const RECORD_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)$`);
 const ASSOCIATE_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/([a-z_]+)/\\$ref$`);
+// F-016: the rows related to one record (an interaction's topics).
+const RELATED_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/([a-z_]+)$`);
 const LOG_LIST_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}$`);
 const LOG_ENTRY_ROUTE = new RegExp(`^${API_BASE}/${ACCESS_LOG_ENTITY_SET}\\((${ID})\\)$`);
 const COUNT_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)/\\$count$`);
+// F-016 CR-F016-09: the bound function that says whether a link of an interaction is hidden from the caller.
+const HIDDEN_LINKS_ROUTE = new RegExp(`^${API_BASE}/srih_interactions\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.srih_HasHiddenLinks\\(\\)$`);
 // F-006's bound action (RS-14). A user route: the backend service identity is refused it like every other.
 const SCOPE_CHANGE_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.srih_ChangeScopeAndSensitivity$`);
 // F-014: a change set (a user route), and the directory sync's upsert by hub user (its only route, RS-18).
@@ -137,6 +143,8 @@ export interface RecordStoreMock {
   /** Test hooks: read the run's tables directly, bypassing access rules. */
   rowCount(runId: string, entitySet: string): number;
   readRow(runId: string, entitySet: string, id: string): ColumnValues | undefined;
+  /** The version (`If-Match` text) of one row, for a test that sends a change to a row no door reads back (F-016 T032). */
+  readVersion(runId: string, entitySet: string, id: string): string | undefined;
   /** Every row of one table, as copies (F-006: the tests read every access log entry a suite wrote). */
   readRows(runId: string, entitySet: string): ColumnValues[];
   auditActions(runId: string, id: string): string[];
@@ -169,6 +177,7 @@ function findOperation(method: string, pathname: string): Operation | undefined 
   const list = LIST_ROUTE.exec(pathname);
   const record = RECORD_ROUTE.exec(pathname);
   const associate = ASSOCIATE_ROUTE.exec(pathname);
+  const related = RELATED_ROUTE.exec(pathname);
   if (method === "POST" && pathname === SEARCH_PATH) return { name: "searchRecords", run: searchOperation };
   if (method === "GET" && audits) return { name: "readChangeHistory", run: (context) => readChangeHistory(context) };
   if (method === "GET" && list && isKnownEntitySet(list[1])) {
@@ -183,6 +192,18 @@ function findOperation(method: string, pathname: string): Operation | undefined 
   if (method === "POST" && associate && isKnownEntitySet(associate[1])) {
     const [, entitySet, id, navigation] = associate;
     return { name: "associateRecords", run: (context, body) => associateRecords(context, entitySet, id.toLowerCase(), navigation, body) };
+  }
+  if (method === "DELETE" && associate && isKnownEntitySet(associate[1])) {
+    const [, entitySet, id, navigation] = associate;
+    return { name: "disassociateRecords", run: (context) => disassociateRecords(context, entitySet, id.toLowerCase(), navigation, context.query.get("$id")) };
+  }
+  if (method === "GET" && related && isKnownEntitySet(related[1])) {
+    const [, entitySet, id, navigation] = related;
+    return { name: "listRelated", run: (context) => listRelated(context, entitySet, id.toLowerCase(), navigation) };
+  }
+  const hiddenLinks = HIDDEN_LINKS_ROUTE.exec(pathname);
+  if (method === "GET" && hiddenLinks) {
+    return { name: "hasHiddenLinks", run: (context) => hasHiddenLinks(context, hiddenLinks[1].toLowerCase()) };
   }
   const scopeChange = SCOPE_CHANGE_ROUTE.exec(pathname);
   if (method === "POST" && scopeChange && isKnownEntitySet(scopeChange[1])) {
@@ -320,7 +341,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       bodyProblem = (error as Error).message;
     }
     const entitySet = LIST_ROUTE.exec(url.pathname)?.[1] ?? RECORD_ROUTE.exec(url.pathname)?.[1] ?? ASSOCIATE_ROUTE.exec(url.pathname)?.[1]
-      ?? SCOPE_CHANGE_ROUTE.exec(url.pathname)?.[1];
+      ?? RELATED_ROUTE.exec(url.pathname)?.[1] ?? SCOPE_CHANGE_ROUTE.exec(url.pathname)?.[1];
     const receivedFields = [...Object.keys(body), ...url.searchParams.keys()];
     const finish = (reply: Reply): void => {
       manager.recordRequest(run.runId, {
@@ -441,6 +462,10 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     readRow: (runId, entitySet, id) => {
       const row = storeOf(runId)?.find(entitySet, id);
       return row ? { ...row.columns } : undefined;
+    },
+    readVersion: (runId, entitySet, id) => {
+      const row = storeOf(runId)?.find(entitySet, id);
+      return row ? `W/"${row.version}"` : undefined;
     },
     readRows: (runId, entitySet) => (storeOf(runId)?.rowsOf(entitySet) ?? []).map((row) => ({ ...row.columns })),
     auditActions: (runId, id) => storeOf(runId)?.auditActionsOf(id) ?? [],

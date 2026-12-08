@@ -41,3 +41,11 @@ A person rejected the gate and told you what to change. That instruction is your
 the files listed for the gate. Do not run the gate check first and do not stop because an approval
 is stale: at the plan, convergence and pr gates some earlier approvals are expected to be stale, and
 the person re-approves them when they approve this gate. Make the edits, then say what you changed.
+
+## Which tests to run (waiver WVR-E2E-01)
+
+Build, lint, type check and the security scan always run in full. For tests:
+- **Every round** (implement, convergence, applying feedback): run `npx vitest run --changed <base branch>`, the browser specs this feature adds or changes, and the smoke set: `sign-in.spec.ts`, `shell-frame.spec.ts`, `shell-navigation.spec.ts`, `route-guard.spec.ts`, `register-list-and-pages.spec.ts`, `framework-form.spec.ts`, `style-guide-access.spec.ts`. A change under `packages/access-model/`, `services/bff/src/api/` or a mock's access rules also runs those areas' tests in full.
+- **Once, in the round that writes the G5 pack:** the full `npm test` (DEC-TEST-LOAD-01 applies), plus the browser set above. A feature that changes the shell, the design system or theme, the record screens framework or the access model also runs the full `npm run test:e2e` once in that round.
+- Do not re-run a full suite to get a cleaner result; re-run only the failed files on their own.
+- In the pack and status block, say which of these ran. A reviewer judges test evidence against this section, not against full runs every round.

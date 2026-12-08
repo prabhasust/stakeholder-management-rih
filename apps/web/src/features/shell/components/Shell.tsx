@@ -10,6 +10,7 @@ import type { WebSettings } from "../../../shared/config/web-settings";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
+import { registerInteractionPages } from "../../interactions/interaction-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
@@ -31,6 +32,9 @@ import { Navigation } from "./Navigation";
 import { PageArea } from "./PageArea";
 import { PageErrorBoundary } from "./PageErrorBoundary";
 import { PrivacyNotice, PrivacyNoticePanel } from "./PrivacyNotice";
+import { SidebarBrand } from "./SidebarBrand";
+import { UserMenu } from "./UserMenu";
+import { greetingOf } from "./pages/greeting";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { NotReadyYetPage } from "./pages/NotReadyYetPage";
@@ -58,15 +62,24 @@ const STYLE_GUIDE_PAGE = {
   ),
 };
 
+interface HomeFacts { displayName: string; allowedKeys: readonly string[]; appName: string }
+
+/** `name` is what the breadcrumb and the browser tab say, when the title on the page says something else. */
+interface ShellPage { title: string; name?: string; content: ReactNode }
+
 /**
  * The title and the content of the page a decision names, at this address. F-014 (CR-F014-03): a built item shows the
  * page a feature registered for it; with none registered it still shows "not ready yet". A registered page that has no
  * page at this address (it returns `null`) gives the shell's own not-found page.
  */
-export function pageFor(decision: RouteDecision, path: string): { title: string; content: ReactNode } {
+export function pageFor(decision: RouteDecision, path: string, home: HomeFacts = { displayName: "", allowedKeys: [], appName: "" }): ShellPage {
   switch (decision.kind) {
+    // F-051 FR-039: Home's title is the greeting; the breadcrumb and the browser tab still say Home.
     case "home":
-      return { title: "Home", content: <HomePage /> };
+      return {
+        title: greetingOf(new Date(), home.displayName), name: "Home",
+        content: <HomePage allowedKeys={home.allowedKeys} appName={home.appName} />,
+      };
     case "item_page": {
       const registration = featurePageOf(decision.item.itemKey);
       if (!registration) return { title: decision.item.title, content: <NotReadyYetPage /> };
@@ -88,6 +101,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
   useState(registerRegisterPages);
   useEffect(() => registerRegisterPages(), []);
+  // F-016 (CR-F016-04): the Interactions item's page and its quick create entry, registered the same way.
+  useState(registerInteractionPages);
+  useEffect(() => registerInteractionPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
@@ -109,7 +125,7 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
         askBff ? <AskPaneProvider bff={askBff}>{frame}</AskPaneProvider> : frame
       ) : (
         // Nothing of the hub until the notice is accepted: the strip, and the panel once the notice is closed.
-        <div className="shell">
+        <div className="shell shell-notice">
           {status}
           {!notice.open && <PrivacyNoticePanel onReopen={notice.show} />}
         </div>
@@ -131,7 +147,9 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const proving = decision.kind === "not_found" ? provingRouteOf(path, settings.environmentMode) : undefined;
   // F-050 FR-045: the style guide, in simulated and sandbox mode only; elsewhere its address stays not found.
   const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
-  const page = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : pageFor(decision, path);
+  const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : pageFor(decision, path, home);
+  const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
   // F-028: signing out first aborts any question in flight and empties the pane, so nothing arrives later (T-MEM-02).
@@ -150,23 +168,27 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
 
   // The browser tab names the page and the app (FR-020).
   useEffect(() => {
-    document.title = `${page.title} – ${settings.shell.appName.value}`;
-  }, [page.title, settings.shell.appName.value]);
+    document.title = `${pageName} – ${settings.shell.appName.value}`;
+  }, [pageName, settings.shell.appName.value]);
 
   return (
     // `hub-content` is F-004's name for "the hub is showing": the route-guard tests look for it before and after sign-in.
     <div className={host === "teams" ? "shell shell-in-teams" : "shell"} data-testid="hub-content">
       <a className="skip-link" href="#main-content" data-testid="skip-link">Skip to main content</a>
-      <Header shell={settings.shell} view={session.view} onSignOut={signOut} status={status} host={host} />
-      <div className="shell-body">
+      {/* The stylesheet places the sidebar on the left; it follows the header here so the Tab order stays F-010's. */}
+      <Header shell={settings.shell} view={session.view} onSignOut={signOut} status={status} host={host} pageTitle={pageName} />
+      <div className={collapsed ? "shell-sidebar sidebar-collapsed" : "shell-sidebar"}>
+        {/* Teams shows its own brand, so the tab has none (F-010 FR-028). */}
+        {host !== "teams" && <SidebarBrand shell={settings.shell} />}
         <Navigation allowedKeys={session.allowedItemKeys} currentPath={path} collapsed={collapsed} onToggleCollapse={toggle} />
-        <PageArea title={page.title}>
-          {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
-          <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
-        </PageArea>
-        {/* The pane's code is fetched when it is first opened, so it does not add to the first load (F-010's budget). */}
-        {ask?.isOpen && <Suspense fallback={null}><AskPane /></Suspense>}
+        <UserMenu view={session.view} onSignOut={signOut} variant="sidebar" />
       </div>
+      <PageArea title={page.title}>
+        {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
+        <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
+      </PageArea>
+      {/* The pane's code is fetched when it is first opened, so it does not add to the first load (F-010's budget). */}
+      {ask?.isOpen && <Suspense fallback={null}><AskPane /></Suspense>}
       <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
       <MorePanel
         open={moreOpen}

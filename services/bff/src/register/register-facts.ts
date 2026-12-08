@@ -106,6 +106,11 @@ export function primaryOwnerIdOf(assignments: readonly StoredRecord[], now: Date
  */
 export const UNNAMED_HUB_USER = "Hub user";
 
+/** The name on an internal person's record, or an empty string when it holds none. */
+export function internalPersonName(row: StoredRecord): string {
+  return text(row.fullName)?.trim() || [text(row.givenName), text(row.familyName)].filter(Boolean).join(" ");
+}
+
 /**
  * How each hub user is named: from their internal person record (every internal person is hub-wide and general, so
  * every role holder may read them, G2 decision 1).
@@ -116,7 +121,7 @@ export async function hubUserNamesOf(reader: RegisterReader, hubUserIds: readonl
     const read = await reader.listIn("person", "hubUser", hubUserIds, { fields: ["fullName", "givenName", "familyName", "hubUser"], where: { personType: "internal" } });
     if (!read.ok) return read;
     for (const row of read.value) {
-      const name = text(row.fullName)?.trim() || [text(row.givenName), text(row.familyName)].filter(Boolean).join(" ");
+      const name = internalPersonName(row);
       if (typeof row.hubUser === "string" && name) names.set(row.hubUser, name);
     }
   }

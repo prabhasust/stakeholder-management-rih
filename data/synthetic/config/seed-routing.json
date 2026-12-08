@@ -6,7 +6,7 @@
     {"ruleId": "R3", "kinds": ["meeting"], "seedTargets": ["SYS-021"]},
     {"ruleId": "R4", "kinds": ["document"], "seedTargets": ["SYS-004"]},
     {"ruleId": "R7", "kinds": ["commitment"], "sensitivity": "general", "seedTargets": ["SYS-017", "SYS-016", "SYS-026"]},
-    {"ruleId": "R10", "kinds": ["organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "issue", "risk", "relationship-assignment", "category"], "seedTargets": ["SYS-006"]},
+    {"ruleId": "R10", "kinds": ["organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "issue", "risk", "relationship-assignment", "category", "topic"], "seedTargets": ["SYS-006"]},
     {"ruleId": "R11", "kinds": ["audit-event", "document-labels"], "seedTargets": ["SYS-010"]}
   ],
   "plantRules": {"access": "R5", "filter": "R6", "writeAttempt": "R8", "faultFixture": "R9"},

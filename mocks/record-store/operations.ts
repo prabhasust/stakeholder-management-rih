@@ -19,6 +19,10 @@ import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, typ
 // A record's address, with or without the host and the Web API path, as the real service accepts it.
 const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?(?:\/api\/data\/v9\.2)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
 const NAVIGATIONS = ["srih_interaction_topic", "srih_commitment_consulted", "srih_commitment_informed"];
+// The table each relationship leads to, so a related row can be found from the address the association stored.
+const NAVIGATION_TARGET_SET: Record<string, string> = {
+  srih_interaction_topic: "srih_topics", srih_commitment_consulted: "contacts", srih_commitment_informed: "contacts",
+};
 
 // RS-10: a column the caller may not read reads as null, in a filter as in a reply, so a filter on a
 // hidden column cannot be used to find out its value.
@@ -80,13 +84,17 @@ function hierarchyReader(store: RecordStore): (direction: "Above" | "Under", id:
 function matchingRows(context: OperationContext, entitySet: string, includeArchived: boolean): StoredRow[] {
   const filterText = context.query.get("$filter");
   const predicate: RowPredicate | undefined = filterText === null ? undefined : parseFilter(filterText);
-  // Archived records are left out unless the filter itself asks about the state (RS-12).
-  const keepsArchived = includeArchived || (filterText?.includes("statecode") ?? false);
+  // Archived records are left out unless the filter itself asks about the state (RS-12). A `statecode` that names a
+  // member of a collection (`l/statecode` inside `any()`) is about that member, not about the outer row.
+  const keepsArchived = includeArchived || (filterText !== null && /(?<![/\w])statecode/.test(filterText));
   const idColumn = idColumnOf(entitySet);
   const filterContext = {
+    // RS-09 and RS-20: the links the caller may see, so a link to another user's draft is not matched.
     linksOf: (row: ColumnValues) => context.store.linksOfArtefact(row[idColumn] as string)
-      .filter((link) => canSeeRow(context.user, accessOf(link)))
+      .filter((link) => canSeeStoredRow(context, link))
       .map((link) => viewOf(link, context)),
+    relatedOf: (navigation: string, row: ColumnValues) => relatedRows(context, navigation, row[idColumn] as string)
+      .map((related) => viewOf(related, context)),
     hierarchyOf: entitySet === "accounts" ? hierarchyReader(context.store) : undefined,
   };
   return context.store.rowsOf(entitySet)
@@ -140,10 +148,13 @@ function orderedRows(context: OperationContext, entitySet: string, rows: StoredR
   if (orderByText === null) return rows;
   const idColumn = idColumnOf(entitySet);
   const orderBy = parseOrderBy(orderByText, idColumn);
-  if (!columnNamesOf(entitySet).includes(orderBy.column)) throw new QueryError(`Could not find a property named '${orderBy.column}'.`);
-  const hidden = isColumnHiddenFrom(context.user, entitySet, orderBy.column)
-    || rows.some((row) => isColumnHiddenFrom(context.user, entitySet, orderBy.column, row.columns));
-  if (hidden) throw new HiddenSortError(orderBy.column);
+  const sortColumns = [orderBy.column, ...(orderBy.then ? [orderBy.then.column] : [])];
+  for (const column of sortColumns) {
+    if (!columnNamesOf(entitySet).includes(column)) throw new QueryError(`Could not find a property named '${column}'.`);
+    const hidden = isColumnHiddenFrom(context.user, entitySet, column)
+      || rows.some((row) => isColumnHiddenFrom(context.user, entitySet, column, row.columns));
+    if (hidden) throw new HiddenSortError(column);
+  }
   return sortRows(rows, (row, column) => (column === idColumn ? row.id : row.columns[column]), orderBy, idColumn);
 }
 
@@ -161,13 +172,26 @@ export function listRecords(context: OperationContext, entitySet: string): Reply
     const prefer = parsePrefer(headerText(context.headers.prefer));
     const deltaToken = context.query.get("$deltatoken");
     const entries = deltaToken === null
-      ? orderedRows(context, entitySet, matchingRows(context, entitySet, false)).map((row) => shapeRow(row, selected, context))
+      ? orderedRows(context, entitySet, matchingRows(context, entitySet, false)).map((row) => expanded(context, row, shapeRow(row, selected, context)))
       : changeEntries(context, entitySet, selected, parseCounterToken(deltaToken));
     return pageReply(context, entitySet, entries, prefer);
   } catch (error) {
     if (error instanceof QueryError || error instanceof HiddenSortError) return badRequestReply(error.message);
     throw error;
   }
+}
+
+/**
+ * F-016 CR-F016-09: `$expand` of an interaction's topics on a list, the one expansion the mock serves. Each row gets the
+ * topics the caller may see, with the columns asked for.
+ */
+function expanded(context: OperationContext, row: StoredRow, shaped: ColumnValues): ColumnValues {
+  const expand = context.query.get("$expand");
+  if (expand === null) return shaped;
+  const asked = /^srih_interaction_topic\(\$select=([a-z_,]+)\)$/.exec(expand);
+  if (!asked || row.entitySet !== "srih_interactions") throw new QueryError("This $expand is not supported.");
+  const columns = asked[1].split(",");
+  return { ...shaped, srih_interaction_topic: relatedRows(context, "srih_interaction_topic", row.id).map((topic) => shapeRow(topic, columns, context)) };
 }
 
 /** readRecord: one row by id. A hidden record and a missing one get the same 404 (RS-09). */
@@ -243,6 +267,48 @@ export function associateRecords(context: OperationContext, entitySet: string, i
   if (typeof target !== "string" || !ASSOCIATION_TARGET.test(target)) return badRequestReply("@odata.id must name the record to associate.");
   context.store.associate(row, navigation, target);
   return { status: 204 };
+}
+
+/**
+ * disassociateRecords (F-016 CR-F016-01 part D): takes one record off a many-to-many relationship. The related record is
+ * named by `$id`, as Dataverse does. A pair that is not associated is 404, the same answer as a record the caller
+ * may not see, so nothing is learned from it.
+ */
+export function disassociateRecords(context: OperationContext, entitySet: string, id: string, navigation: string, target: string | null): Reply {
+  if (!NAVIGATIONS.includes(navigation)) return notFoundReply();
+  const row = findVisibleRow(context, entitySet, id);
+  if (!row) return notFoundReply();
+  if (target === null || !ASSOCIATION_TARGET.test(target)) return badRequestReply("$id must name the record to disassociate.");
+  return context.store.disassociate(row, navigation, target) ? { status: 204 } : notFoundReply();
+}
+
+/** The rows on one many-to-many relationship of one record that the caller may see (RS-09, RS-10, RS-20). */
+function relatedRows(context: OperationContext, navigation: string, id: string): StoredRow[] {
+  const targetSet = NAVIGATION_TARGET_SET[navigation];
+  if (!targetSet) return [];
+  return context.store.associatedIds(id, navigation).flatMap((targetId) => {
+    const target = context.store.find(targetSet, targetId);
+    return target && canSeeStoredRow(context, target) ? [target] : [];
+  });
+}
+
+/** listRelated (F-016 CR-F016-01 part D): one page of the rows related to a record, such as an interaction's topics. */
+export function listRelated(context: OperationContext, entitySet: string, id: string, navigation: string): Reply {
+  if (context.faultMode === "bad_data") return malformedPage(context.store.malformedFixture());
+  const targetSet = NAVIGATION_TARGET_SET[navigation];
+  // Only an interaction's topics are served; any other pair is not a route the contract declares.
+  if (navigation !== "srih_interaction_topic" || entitySet !== "srih_interactions" || !targetSet) return notFoundReply();
+  try {
+    const selected = selectedColumns(context, targetSet);
+    const prefer = parsePrefer(headerText(context.headers.prefer));
+    const owner = findVisibleRow(context, entitySet, id);
+    if (!owner) return notFoundReply();
+    const entries = relatedRows(context, navigation, owner.id).map((row) => shapeRow(row, selected, context));
+    return pageReply(context, targetSet, entries, prefer);
+  } catch (error) {
+    if (error instanceof QueryError) return badRequestReply(error.message);
+    throw error;
+  }
 }
 
 // ----- the access log (F-006, RS-15) -----
