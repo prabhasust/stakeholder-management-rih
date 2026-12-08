@@ -127,4 +127,13 @@ Read in this order. Nothing here changes what a screen does or says; it changes 
   (open, above). The whole browser run was not repeated after those two style fixes. On the final code: `npm run build`,
   `npm run type-check`, `npm run lint` (token-use 0 findings) pass, and the web app, token package, unit, security,
   bundle size and theme contract tests give 5181 passed, 0 failed.
+- Verification failure, 8 Dec (`prompts/fix-failures.md`): no code or test changed. Full `npm test` in
+  `.sdd-verify/verify.log`: 902 files, 3 failed; 8306 tests passed, 3 failed, 19 skipped, 4 todo. Under DEC-TEST-LOAD-01
+  the three files were run again on their own, one at a time: 3 files, 22 tests passed.
+  - `tests/integration/access-offline.test.ts`: the child run ended with status 143 (terminated).
+  - `tests/integration/register-offline.test.ts`: the child run had one 5000 ms timeout, in
+    `tests/unit/register-pack-items.test.ts`.
+  - `tests/unit/register/count-by-organisation-type.test.ts`: 5000 ms timeout.
+  - The full run began on `2cb5b3e5`; `f6b36cb2`, committed before the re-run finished, adds only the stop note and
+    the phase-1 review.
 
