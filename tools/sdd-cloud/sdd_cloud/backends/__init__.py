@@ -10,8 +10,14 @@ from sdd_cloud.backends.localfs import FolderObjectStore
 
 def open_store() -> ObjectStore:
     """The object store named by the environment: SDD_CLOUD_FOLDER for a folder (tests and the
-    local container test). The Google Cloud Storage backend arrives with T019."""
+    local container test), or SDD_CLOUD_BUCKET (with SDD_CLOUD_PROJECT) for Cloud Storage. The
+    project and bucket are the owner's values, so they come from the environment, never a file in
+    the repository (spec Q3)."""
     folder = os.environ.get("SDD_CLOUD_FOLDER")
     if folder:
         return FolderObjectStore(folder)
-    raise RuntimeError("No object store: set SDD_CLOUD_FOLDER. The Google Cloud backend comes with T019.")
+    bucket = os.environ.get("SDD_CLOUD_BUCKET")
+    if bucket:
+        from sdd_cloud.backends.gcp import open_gcs_store   # Google libraries load only when used
+        return open_gcs_store(os.environ.get("SDD_CLOUD_PROJECT"), bucket)
+    raise RuntimeError("No object store: set SDD_CLOUD_BUCKET and SDD_CLOUD_PROJECT (or SDD_CLOUD_FOLDER for tests).")

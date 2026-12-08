@@ -10,9 +10,22 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 | Check | Command | Why it differs from tasks.md |
 |---|---|---|
 | build | `uv run --python 3.11 python -m compileall -q tools/sdd-cloud` | The laptop's `python3` is 3.9; the module needs 3.10 or later, like `tools/sdd.py`. |
-| test | `uv run --python 3.11 --with pytest --with pyyaml pytest tools/sdd-cloud/tests -q` | The settings file is YAML, read with PyYAML, which the driver already uses. |
+| test | `uv run --python 3.11 --with pytest --with pyyaml --with google-cloud-storage==3.17.3 --with google-cloud-run==0.16.3 pytest tools/sdd-cloud/tests -q` | The settings file is YAML, read with PyYAML, which the driver already uses. The Google libraries are the launcher's pins (T019). |
 | lint, type check | `terraform fmt -check -recursive`, `terraform validate` in `tools/sdd-cloud/terraform` | From T013; nothing to check before it. |
 | security scan | `gitleaks dir tools/sdd-cloud` and `gitleaks git --log-opts="<task commit>^!"` | As tasks.md. |
+
+### T019: the Google Cloud libraries (ADR-SDDC-05)
+
+| Package | Version | Licence | Used for |
+|---|---|---|---|
+| `google-cloud-storage` | 3.17.3 | Apache-2.0 | the object store, with generation preconditions |
+| `google-cloud-run` | 0.16.3 | Apache-2.0 | executing jobs with overrides, listing and cancelling executions |
+
+Versions and licences read from PyPI on 8 Dec 2026 (Observed). They are pinned in
+`sdd-cloud.py`'s inline metadata and imported only in `sdd_cloud/backends/gcp.py`. The project and
+bucket come from `SDD_CLOUD_PROJECT` and `SDD_CLOUD_BUCKET`. The contract suite runs against a fake
+bucket with Cloud Storage's precondition rules every time, and against the owner's bucket only when
+`SDD_CLOUD_TEST_BUCKET` is set (T020).
 
 ### T018: what the phase 1 round trip does and leaves for later
 

@@ -22,16 +22,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud
 
 from sdd_cloud.backends import open_store                                          # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists                                  # noqa: E402
+from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
 from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, result_key  # noqa: E402
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
-
-# Claude credentials, in the order a job prefers them. The job keeps the first one set and removes
-# the rest, so it is always clear which account pays (plan section 7.3).
-CREDENTIAL_VARIABLES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_VERTEX")
-OTHER_CLAUDE_CREDENTIALS = ("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK")
 
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
 DEFAULT_PACKAGE_DIR = "/opt/sdd-cloud/sdd-package"
@@ -91,11 +87,7 @@ def restore(inputs: dict, downloads: Path, repo: Path) -> Path:
 
 def job_environment(repo: Path, inputs: dict, execution: str) -> dict:
     """Step 5: the environment the driver runs in."""
-    env = dict(os.environ)
-    kept = next((name for name in CREDENTIAL_VARIABLES if env.get(name)), None)
-    for name in (*CREDENTIAL_VARIABLES, *OTHER_CLAUDE_CREDENTIALS):
-        if name != kept:
-            env.pop(name, None)
+    env = keep_only(dict(os.environ), mode_in(os.environ))   # one credential only (plan section 7.3)
     env.pop("SRIH_BROWSER_CHANNEL", None)   # the tests then use Playwright's Chromium (spec Q14)
     name, email = inputs["git_identity"]
     env.update(
