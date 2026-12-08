@@ -3925,3 +3925,91 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 | `specs/051-design-system-families-for/plan.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
+
+## 16. F-052 theme version 3, light slate theme on every screen (proposal, plan stage)
+
+**Source**: `specs/052-theme-version-3-light/plan.md`, ADR-F052-01, ADR-F052-02, CR-F052-01, CR-F052-02, `design/target.html`.
+**Status**: Proposal for G3. This section supersedes the **look** described in §13 and §14 (serif titles, deep green sidebar,
+amber primary button, mint selection, warm canvas). Their components, flows, doors and boundaries are unchanged.
+
+### 16.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --> (unchanged doors and connectors)
+        | every screen: theme version 3 - slate text roles (18/13/12/11/20 px, 400 and 500), no serif,
+        |               pale sidebar #F1F6FB with #E3ECF7 current item and a warm bar, navy primary buttons, #F2F6FC canvas
+        | layout, words, doors and access: unchanged
+```
+
+No new external system, door, service identity, direct call or data flow.
+
+### 16.2 Containers (delta)
+
+```text
+packages/design-tokens: token contract 2.2.0 (CR-F052-01): version 3 values in light and dark; contrast-set colours unchanged;
+                        new roles color.text.heading, color.sidebar.current.bar, color.progress.track, color.band.ink,
+                        color.band.ink.risk, font.size.input.touch; resolveColour (the bar takes a profile's accent by default);
+                        contrast report 1.2.0 (7:1 in the contrast set; notChecked list)
+Profile schema:         tokenOverrides without font.size.body (a profile cannot set text size, ADR-F052-02); five new colours
+Web app
+  shared/theme/layout.css  --line-box-* and --size-current-bar (structure; not overridable)
+  shared/shell/*           current item: aria-current, weight 500, warm bar; bottom bar Home item current on Home
+  shared/* CSS             every text mapped to the five roles; each size paired with its line box
+```
+
+**Trust boundaries**: unchanged. **B1** browser ↔ backend and **B2** backend ↔ connectors carry nothing new. The profile is
+still validated at load, and the apply step still sets only hex colours and allowed tokens (T-08).
+
+### 16.3 Data flows
+
+1. Theme (build): token package → token document 2.2.0 and contrast report 1.2.0; the build fails on any failing pair.
+2. Theme (start): profile → loader (schema validation) → `apply-tokens.ts` with `resolveColour` → CSS custom properties → every
+   component. Unchanged in shape from §13 and §14; values and one resolver change.
+
+### 16.4 Text sequences (each with its failure path)
+
+**S1: Apply the theme at start**
+
+```text
+Web app start: read the profile's shell.theme (light | dark | contrast overrides)
+Loader: validate the profile against environment-profile.schema.json (tokenOverrides without font.size.body)
+apply-tokens: for each semantic token: resolveColour(set, name, overrides) -> style.setProperty(--name, value)
+  color.sidebar.current.bar: bar override, else the profile's accent if set, else the package value
+apply-tokens: for each component token: the value of its semantic token
+Screens draw with the properties (no value of their own)
+
+Failure paths:
+Profile sets font.size.body -> schema validation refuses the profile at load (as any non-overridable token); the app does not start with it
+Profile colour is not #RRGGBB (for example url(...)) -> refused at load; the apply step would also skip it (isSafeTokenValue)
+Profile overrides a surface but not the text on it -> its contrast report fails and names the pair (build or profile check), before use
+```
+
+**S2: Prove the theme in the build**
+
+```text
+CI: npm test -> version-2-values.test.ts (no version 2 value in any set), token value tests, contract tests
+CI: npm run tokens:contrast [--profile <file>] -> every pair in 3 sets x 2 densities through resolveColour
+CI: npm run test:e2e -> V3 look checks on every route (title, sidebar, current item, primary button, no serif, simulated pill)
+
+Failure paths:
+A pair under its threshold (4.5 text, 3 parts, 7 text in contrast) -> report allPass false -> the build fails, naming set, pair and ratio
+A version 2 value planted back -> the value check fails, naming the role and the set
+A route draws a serif title, a wrong sidebar or a dark label on the primary button -> the V3 check fails and names the route
+```
+
+### 16.5 Processing locations added by F-052
+
+None. Front-end values only, in the web app (F-011 hosting).
+
+### 16.6 Rollback (F-052)
+
+Revert the F-052 merge: token contract 2.1.0, the profile's `font.size.body` override, contrast report 1.1.0, the version 2
+values and the UI contract texts return. No data migration and no pack change.
+
+### 16.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/052-theme-version-3-light/plan.md` | plan stage | see G3 pack |
+| `specs/052-theme-version-3-light/design/target.html` | version 3 target | see G3 pack |
+| `design/design-system.md` | version 3 section 0 | `55dee2c4789c` |

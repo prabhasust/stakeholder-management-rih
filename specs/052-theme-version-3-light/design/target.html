@@ -1,0 +1,418 @@
+<!doctype html>
+<!--
+  F-052 design target, theme version 3 (product owner brief, 8 Dec 2026; design/design-system.md section 0).
+  Static picture only: not product code, and not loaded by the app.
+  FR-016: panels for Home, the stakeholder list with its detail panel, and the person page, in light, at 1440 and 390 wide,
+  on the #F2F6FC canvas. The layout is today's (F-051 evidence: shell-home-light, panel-light-1440, person-page-light-1440,
+  list-table-light-390); only type and colour change (FR-011, FR-012).
+  Every person and organisation name is from the synthetic pack's cast (data/synthetic/generated/pack.json): Madhav Ishikawa,
+  Adele Garrick, Adele Lyndon, Adele Mercer, Agus Boonmee, Alice Puri; Planning Coordination Branch, Economic Policy Branch,
+  Building Services Section, Gas Transition Section. Counts, and the rows for Adele Garrick and Adele Lyndon, are those of the
+  F-051 evidence screenshots; the Adele Mercer and Agus Boonmee rows pair cast names with cast organisations for illustration.
+  No name, logo or wording of the owner's reference is used.
+  Values: owner's (FR-001, FR-005, FR-006) and the FR-007 light column. Line boxes are today's (FR-004).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F-052 design target, theme version 3</title>
+<style>
+  :root {
+    /* Text roles (FR-001, owner) */
+    --heading: #465469; --body: #596779; --muted: #667085;
+    /* Surfaces (FR-005 owner; FR-007 proposals) */
+    --canvas: #F2F6FC; --card: #FFFFFF; --alt: #EDF0F6; --border: #E6E9EF; --edge: #7A8499; --thead: #ECEFF5; --avatar: #E8ECF4;
+    --side: #F1F6FB; --side-hover: #E9F0F9; --current: #E3ECF7; --bar: #B7785D;
+    /* Brand (FR-006 owner; FR-007) */
+    --navy: #28375D; --navy-dark: #1C2745; --on-navy: #FFFFFF;
+    /* Chips, pills, meaning colours (FR-007, FR-009) */
+    --chip: #EDF0F6; --chip-text: #465469; --warn-bg: #FBF1D7; --warn-text: #6B4A0B;
+    --good: #53955B; --warning: #B07D36; --neutral: #7F8895; --track: #E8EEF2;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #C9CED6; font-family: var(--sans); color: var(--body); font-size: 12px; line-height: 22.05px; }
+  h2.panel { font-size: 14px; line-height: 20px; margin: 24px 16px 8px; color: #1B1F24; font-weight: 600; }
+  p.note { margin: 0 16px 8px; color: #1B1F24; font-size: 13px; line-height: 19px; max-width: 1100px; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.s { width: 16px; height: 16px; }
+
+  /* ---------- frame ---------- */
+  .app { display: grid; grid-template-columns: 264px 1fr; width: 1440px; min-height: 900px; margin: 0 16px 8px; background: var(--canvas); overflow: hidden; }
+  .phone { width: 390px; min-height: 844px; margin: 0 16px 8px; background: var(--canvas); position: relative; display: flex; flex-direction: column; }
+  .side { background: var(--side); border-right: 1px solid var(--border); padding: 20px 14px; display: flex; flex-direction: column; }
+  .brand { display: flex; gap: 12px; align-items: center; padding: 0 6px 24px; }
+  .mark { width: 40px; height: 40px; border-radius: 10px; border: 2px solid var(--navy); color: var(--navy); display: grid; place-items: center; font-weight: 500; font-size: 13px; }
+  .brand b { display: block; color: var(--heading); font-size: 13px; line-height: 19.2px; font-weight: 500; }
+  .brand small { display: block; color: var(--muted); font-size: 11px; line-height: 20.58px; }
+  .collapse { color: var(--body); padding: 6px 16px 18px; font-weight: 500; }
+  .grp { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; line-height: 20.58px; padding: 10px 12px 6px; }
+  .nav { position: relative; display: flex; gap: 12px; align-items: center; height: 44px; padding: 0 14px; border-radius: 12px; color: var(--body); }
+  .nav.on { background: var(--current); color: var(--heading); font-weight: 500; }
+  .nav.on::before { content: ""; position: absolute; left: 4px; width: 3px; height: 15px; background: var(--bar); border-radius: 999px; }
+  .grow { flex: 1; }
+  .user { display: flex; gap: 12px; align-items: center; padding: 14px 6px 0; border-top: 1px solid var(--border); }
+  .user b { display: block; color: var(--heading); font-weight: 500; } .user small { color: var(--muted); font-size: 11px; line-height: 20.58px; }
+  .av { width: 40px; height: 40px; border-radius: 50%; background: var(--current); color: var(--navy-dark); display: grid; place-items: center; font-weight: 500; font-size: 11px; flex: none; }
+  .top { height: 80px; display: flex; align-items: center; gap: 16px; padding: 0 32px; border-bottom: 1px solid var(--border); }
+  .crumb { color: var(--body); } .crumb b { color: var(--heading); font-weight: 500; }
+  .search { display: flex; gap: 10px; align-items: center; height: 40px; width: 380px; padding: 0 14px; margin-left: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--muted); }
+  .kbd { margin-left: auto; font-size: 11px; line-height: 20.58px; border: 1px solid var(--edge); border-radius: 6px; padding: 0 5px; color: var(--muted); }
+  .sim { background: var(--current); color: var(--body); border-radius: 999px; padding: 4px 12px; font-size: 11px; line-height: 19.11px; }
+  .btn2 { display: inline-flex; gap: 8px; align-items: center; height: 44px; padding: 0 16px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--heading); font-weight: 500; }
+  .btn { display: inline-flex; gap: 8px; align-items: center; height: 44px; padding: 0 18px; background: var(--navy); color: var(--on-navy); border-radius: 10px; font-weight: 500; }
+  .main { padding: 32px; display: grid; gap: 24px; align-content: start; }
+  .ph { display: flex; justify-content: space-between; align-items: flex-start; }
+  .title { margin: 0; font-size: 18px; line-height: 48px; font-weight: 500; color: var(--heading); }
+  .sub { color: var(--muted); font-size: 11px; line-height: 20.58px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+  .ct { margin: 0 0 12px; font-size: 13px; line-height: 24px; font-weight: 500; color: var(--heading); }
+  .kpis { display: flex; padding: 24px; }
+  .kpi { flex: 1; padding: 0 24px 0 0; } .kpi + .kpi { padding-left: 12px; border-left: 1px solid var(--border); }
+  .kpi b { display: block; font-size: 20px; line-height: 38.4px; font-weight: 500; color: var(--heading); font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--muted); font-size: 11px; line-height: 20.58px; }
+  .tilecard { display: inline-flex; gap: 14px; align-items: center; width: 226px; padding: 16px 24px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; color: var(--heading); font-weight: 500; }
+  .tile { width: 44px; height: 44px; border-radius: 12px; background: var(--alt); color: var(--heading); display: grid; place-items: center; flex: none; }
+  .tile svg.i { width: 20px; height: 20px; }
+  .empty { display: flex; gap: 16px; align-items: center; padding: 16px; border: 1px dashed var(--border); border-radius: 12px; color: var(--body); }
+  .cols { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; align-items: start; }
+  .stack { display: grid; gap: 24px; }
+  .bars .row { display: grid; grid-template-columns: 120px 1fr 32px; gap: 12px; align-items: center; height: 32px; }
+  .track { height: 8px; background: var(--track); border-radius: 999px; } .fill { height: 8px; border-radius: 999px; }
+  .pills { display: flex; gap: 10px; align-items: center; } .pills .lbl { color: var(--heading); font-weight: 500; margin-right: 6px; }
+  .pill { display: inline-flex; align-items: center; height: 44px; padding: 0 22px; background: var(--card); border: 1px solid var(--border); border-radius: 999px; color: var(--heading); font-weight: 500; }
+  .pill.on { background: var(--current); border-color: var(--navy); color: var(--navy); }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .field label { color: var(--heading); font-weight: 500; }
+  .input { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; color: var(--body); }
+  .input.touch { font-size: 16px; }
+  .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .toggle { display: inline-flex; border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; margin-left: auto; }
+  .toggle span { width: 44px; height: 42px; display: grid; place-items: center; background: var(--card); color: var(--body); }
+  .toggle .on { background: var(--current); color: var(--navy); }
+  .check { width: 32px; height: 32px; border: 1px solid var(--edge); border-radius: 4px; background: var(--card); }
+  .split { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
+  .count { color: var(--muted); font-size: 11px; line-height: 20.58px; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { height: 36px; padding: 0 12px; text-align: left; background: var(--thead); color: var(--heading); font-weight: 500; }
+  td { height: 88px; padding: 0 12px; border-top: 1px solid var(--border); }
+  tr.sel td { background: var(--current); } tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--navy); }
+  .namecell { display: flex; gap: 12px; align-items: center; color: var(--heading); font-weight: 500; }
+  .namecell .av { background: var(--avatar); color: var(--heading); }
+  .chip { display: inline-flex; gap: 6px; align-items: center; padding: 2px 10px; border-radius: 999px; background: var(--chip); color: var(--chip-text); font-size: 11px; line-height: 19.11px; font-weight: 500; border: 1px solid var(--good); }
+  .chip.plain { border-color: var(--edge); background: var(--card); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warning); }
+  .panel-head { display: flex; gap: 14px; align-items: flex-start; }
+  .panel-name { margin: 0; color: var(--heading); font-size: 13px; line-height: 24px; font-weight: 500; }
+  .meta { color: var(--muted); font-size: 11px; line-height: 20.58px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 16px 0; }
+  .facts dt { color: var(--muted); font-size: 11px; line-height: 20.58px; } .facts dd { margin: 0; }
+  .counts { display: flex; border-top: 1px solid var(--border); padding-top: 12px; }
+  .counts div { flex: 1; } .counts div + div { border-left: 1px solid var(--border); padding-left: 12px; }
+  .counts b { display: block; color: var(--heading); font-size: 20px; line-height: 38.4px; font-weight: 500; }
+  .link { color: var(--navy); text-decoration: underline; }
+  .rec { display: flex; gap: 24px; align-items: flex-start; }
+  .rec .big { width: 96px; height: 96px; font-size: 20px; }
+  .rec-name { margin: 0; color: var(--heading); font-size: 18px; line-height: 48px; font-weight: 500; }
+  .h1line { margin: 0 0 8px; color: var(--muted); font-size: 11px; line-height: 22.05px; font-weight: 400; }
+  .tabs { display: flex; gap: 8px; }
+  .tab { height: 32px; padding: 0 22px; display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--heading); font-weight: 500; }
+  .tab.on { background: var(--current); box-shadow: inset 0 -2px 0 var(--navy); }
+  .two { display: grid; grid-template-columns: 1fr 364px; gap: 16px; align-items: start; }
+  .tiles3 { display: grid; grid-template-columns: 1.4fr 1fr 0.9fr; gap: 12px; }
+  .foot { padding: 16px 32px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; line-height: 20.58px; }
+  /* phone */
+  .ptop { height: 80px; display: flex; gap: 8px; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  .iconbtn { width: 44px; height: 44px; display: grid; place-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--body); }
+  .pmain { padding: 24px 16px 96px; display: grid; gap: 16px; align-content: start; flex: 1; }
+  .ptitle { margin: 0; color: var(--heading); font-size: 18px; line-height: 38.4px; font-weight: 500; }
+  .bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; justify-content: space-around; align-items: center; background: var(--card); border-top: 1px solid var(--border); }
+  .bitem { position: relative; display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 10px; color: var(--body); }
+  .bitem.on { background: var(--current); color: var(--heading); font-weight: 500; }
+  .bitem.on::before { content: ""; position: absolute; left: 4px; width: 3px; height: 15px; background: var(--bar); border-radius: 999px; }
+  /* values key */
+  .key { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; width: 1440px; margin: 0 16px 32px; padding: 24px; background: var(--card); color: #1B1F24; font-size: 12px; line-height: 18px; }
+  .sw { display: flex; gap: 10px; align-items: center; } .sw i { width: 28px; height: 20px; border-radius: 4px; border: 1px solid #C9CED6; flex: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="inbox" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 2 5 5"/></symbol>
+  <symbol id="org" viewBox="0 0 24 24"><path d="M4 21V5h9v16M13 9h7v12M7 9h3M7 13h3M7 17h3"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h12v8H9l-5 4z"/><path d="M16 9h4v8l-3-2h-6"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16v1"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="scale" viewBox="0 0 24 24"><path d="M12 4v16M5 20h14M5 8h14M7 8l-3 6h6zM17 8l-3 6h6z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></symbol>
+</svg>
+
+<p class="note"><b>How to read this target.</b> Six panels: Home, the stakeholder list with its detail panel, and the person page, each at
+1440 and 390 wide, in the light set. The layout, sizes and words are today's screens (F-051 evidence); only type and colour follow
+theme version 3. The last panel lists every value used. At 390 the form inputs are 16 px (FR-026), and the bottom bar's Home item is
+marked current only on Home (FR-005). The canvas is <code>#F2F6FC</code>, not white (OI-F052-01).</p>
+
+<!-- ============ 1. Home, 1440 ============ -->
+<h2 class="panel">1. Home, 1440 × 900</h2>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="mark">S</span><div><b>Stakeholder Hub (placeholder)</b><small>Relationship intelligence</small></div></div>
+    <div class="collapse">Collapse menu</div>
+    <div class="grp">My work <span>⌄</span></div>
+    <div class="nav on" aria-current="page"><svg class="i"><use href="#home"/></svg>Home</div>
+    <div class="nav"><svg class="i"><use href="#inbox"/></svg>Capture inbox</div>
+    <div class="nav"><svg class="i"><use href="#check"/></svg>My commitments</div>
+    <div class="grp">Relationships <span>⌄</span></div>
+    <div class="nav"><svg class="i"><use href="#people"/></svg>Stakeholders</div>
+    <div class="nav"><svg class="i"><use href="#org"/></svg>Organisations</div>
+    <div class="nav"><svg class="i"><use href="#map"/></svg>Priority map</div>
+    <div class="grp">Engagement <span>⌄</span></div>
+    <div class="nav"><svg class="i"><use href="#chat"/></svg>Interactions</div>
+    <div class="nav"><svg class="i"><use href="#alert"/></svg>Issues</div>
+    <div class="nav"><svg class="i"><use href="#doc"/></svg>Positions</div>
+    <div class="nav"><svg class="i"><use href="#flag"/></svg>Risks</div>
+    <div class="grow"></div>
+    <div class="user"><span class="av">MI</span><div><b>Madhav Ishikawa</b><small>SRIH Engager</small></div></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="crumb">Workspace / <b>Home</b></div>
+      <div class="search"><svg class="i s"><use href="#search"/></svg>Search people, records and topics<span class="kbd">Ctrl K</span></div>
+      <span class="sim">Simulated data</span>
+      <span class="btn2"><svg class="i s"><use href="#spark"/></svg>Ask</span>
+      <span class="btn2">+ Create</span>
+      <span class="av">MI</span>
+    </div>
+    <div class="main">
+      <div><h1 class="title">Good morning, Madhav</h1><div class="sub">Stakeholder Hub (placeholder) · Your overview</div></div>
+      <div class="card kpis"><div class="kpi"><b>35</b><span>Stakeholders</span></div><div class="kpi"><b>28</b><span>Organisations</span></div></div>
+      <div><span class="tilecard"><span class="tile"><svg class="i"><use href="#people"/></svg></span>Find a stakeholder</span></div>
+      <div class="cols">
+        <div class="stack">
+          <div class="card"><h3 class="ct">Needs your attention</h3><div class="empty"><span class="tile"><svg class="i"><use href="#alert"/></svg></span>Overdue items and records due for review will appear here.</div></div>
+          <div class="card"><h3 class="ct">Recent interactions</h3><div class="empty"><span class="tile"><svg class="i"><use href="#chat"/></svg></span>Your recent interactions with stakeholders will appear here.</div></div>
+        </div>
+        <div class="stack">
+          <div class="card"><h3 class="ct">Upcoming engagement</h3><div class="empty"><span class="tile"><svg class="i"><use href="#cal"/></svg></span>Your next meetings with stakeholders will appear here.</div></div>
+          <div class="card"><h3 class="ct">Weekly digest</h3><div class="empty"><span class="tile"><svg class="i"><use href="#book"/></svg></span>A weekly summary of what changed will appear here.</div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ 2. Home, 390 ============ -->
+<h2 class="panel">2. Home, 390 × 844 (bottom bar: Home is current)</h2>
+<div class="phone">
+  <div class="ptop"><span class="iconbtn"><svg class="i s"><use href="#search"/></svg></span><span class="sim">Simulated data</span><span class="btn2">+ Create</span><span class="av" style="margin-left:auto">MI</span></div>
+  <div class="pmain">
+    <div><h1 class="ptitle">Good morning, Madhav</h1><div class="sub">Stakeholder Hub (placeholder) · Your overview</div></div>
+    <div class="card kpis"><div class="kpi"><b>35</b><span>Stakeholders</span></div><div class="kpi"><b>28</b><span>Organisations</span></div></div>
+    <div><span class="tilecard"><span class="tile"><svg class="i"><use href="#people"/></svg></span>Find a stakeholder</span></div>
+    <div class="card"><h3 class="ct">Needs your attention</h3><div class="empty"><span class="tile"><svg class="i"><use href="#alert"/></svg></span>Overdue items and records due for review will appear here.</div></div>
+    <div class="card"><h3 class="ct">Upcoming engagement</h3><div class="empty"><span class="tile"><svg class="i"><use href="#cal"/></svg></span>Your next meetings with stakeholders will appear here.</div></div>
+  </div>
+  <nav class="bottom" aria-label="Quick"><span class="bitem on" aria-current="page">Home</span><span class="btn2">More</span></nav>
+</div>
+
+<!-- ============ 3. Stakeholder list with the detail panel, 1440 ============ -->
+<h2 class="panel">3. Stakeholders, table view with the detail panel open, 1440 × 900</h2>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="mark">S</span><div><b>Stakeholder Hub (placeholder)</b><small>Relationship intelligence</small></div></div>
+    <div class="collapse">Collapse menu</div>
+    <div class="grp">My work <span>⌄</span></div>
+    <div class="nav"><svg class="i"><use href="#home"/></svg>Home</div>
+    <div class="nav"><svg class="i"><use href="#inbox"/></svg>Capture inbox</div>
+    <div class="nav"><svg class="i"><use href="#check"/></svg>My commitments</div>
+    <div class="grp">Relationships <span>⌄</span></div>
+    <div class="nav on" aria-current="page"><svg class="i"><use href="#people"/></svg>Stakeholders</div>
+    <div class="nav"><svg class="i"><use href="#org"/></svg>Organisations</div>
+    <div class="nav"><svg class="i"><use href="#map"/></svg>Priority map</div>
+    <div class="grp">Engagement <span>⌄</span></div>
+    <div class="nav"><svg class="i"><use href="#chat"/></svg>Interactions</div>
+    <div class="nav"><svg class="i"><use href="#alert"/></svg>Issues</div>
+    <div class="nav"><svg class="i"><use href="#doc"/></svg>Positions</div>
+    <div class="nav"><svg class="i"><use href="#flag"/></svg>Risks</div>
+    <div class="grow"></div>
+    <div class="user"><span class="av">MI</span><div><b>Madhav Ishikawa</b><small>SRIH Engager</small></div></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="crumb">Workspace / <b>Stakeholders</b></div>
+      <div class="search"><svg class="i s"><use href="#search"/></svg>Search people, records and topics<span class="kbd">Ctrl K</span></div>
+      <span class="sim">Simulated data</span><span class="btn2">+ Create</span><span class="av">MI</span>
+    </div>
+    <div class="main">
+      <div class="ph"><div><h1 class="title">Stakeholders</h1><div class="sub">People and organisations you can open</div></div><span class="btn">New person</span></div>
+      <div class="pills"><span class="lbl">Show</span><span class="pill on">All</span><span class="pill">People</span><span class="pill">Organisations</span></div>
+      <div class="card" style="padding:16px">
+        <div class="toolbar">
+          <span class="input" style="width:220px"><svg class="i s"><use href="#search"/></svg>Search stakeholders</span><span class="btn2">Search</span>
+          <span style="margin-left:auto;display:inline-flex;gap:8px;align-items:center"><span class="check"></span>Include archived</span>
+          <span class="toggle" style="margin-left:0"><span class="on"><svg class="i s"><use href="#list"/></svg></span><span><svg class="i s"><use href="#grid"/></svg></span></span>
+        </div>
+        <div class="toolbar" style="margin-top:8px">
+          <div class="field"><label>Filter by organisation</label><span class="input">Any</span></div>
+          <div class="field"><label>Filter by owner</label><span class="input">Any</span></div>
+          <div class="field"><label>Filter by role seen</label><span class="input">Any</span></div>
+          <div class="field"><label>Filter by status</label><span class="input">Any</span></div>
+        </div>
+      </div>
+      <div class="split">
+        <div>
+          <div class="count">More than 25 stakeholders</div>
+          <div class="card" style="padding:4px">
+            <table>
+              <tr><th>Name</th><th>Organisation</th><th>Status</th></tr>
+              <tr class="sel" aria-selected="true"><td><span class="namecell"><span class="av">AG</span>Adele Garrick</span></td><td>Planning Coordination Branch</td><td><span class="chip">✓ Active</span></td></tr>
+              <tr><td><span class="namecell"><span class="av">AL</span>Adele Lyndon</span></td><td>Economic Policy Branch</td><td><span class="chip">✓ Active</span></td></tr>
+              <tr><td><span class="namecell"><span class="av">AM</span>Adele Mercer</span></td><td>Gas Transition Section</td><td><span class="chip">✓ Active</span></td></tr>
+              <tr><td><span class="namecell"><span class="av">AB</span>Agus Boonmee</span></td><td>Building Services Section</td><td><span class="chip warn">▲ Unverified</span></td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="panel-head"><span class="av">AG</span><div style="flex:1"><h2 class="panel-name">Adele Garrick</h2><div class="meta">Project Officer · Planning Coordination Branch</div><span class="chip">✓ Active</span></div><span>✕</span></div>
+          <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:12px">General <span class="meta">People in the first team area can see this.</span><br><span class="meta">⌂ Entered in the hub · Entered by a person</span></div>
+          <dl class="facts"><div><dt>Organisation</dt><dd>Planning Coordination Branch</dd></div><div><dt>Roles seen</dt><dd>Former Liaison</dd></div><div><dt>Owner</dt><dd>No primary owner</dd></div><div><dt>Last contact</dt><dd>None yet</dd></div></dl>
+          <div class="counts"><div><b>0</b><span class="meta">Commitments</span></div><div><b>0</b><span class="meta">Issues</span></div><div><b>0</b><span class="meta">Risks</span></div></div>
+          <div style="margin-top:16px"><span class="btn2">Open full record</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ 4. Stakeholder list, 390 ============ -->
+<h2 class="panel">4. Stakeholders, 390 × 844 (inputs at 16 px; no bottom bar item is current off Home)</h2>
+<div class="phone">
+  <div class="ptop"><span class="iconbtn"><svg class="i s"><use href="#search"/></svg></span><span class="sim">Simulated data</span><span class="btn2">+ Create</span><span class="av" style="margin-left:auto">MI</span></div>
+  <div class="pmain">
+    <div><h1 class="ptitle">Stakeholders</h1><div class="sub">People and organisations you can open</div></div>
+    <div><span class="btn">New person</span></div>
+    <div class="pills"><span class="lbl">Show</span><span class="pill on">All</span><span class="pill">People</span><span class="pill">Organisations</span></div>
+    <div class="card" style="padding:16px;display:grid;gap:10px">
+      <div class="toolbar"><span class="input touch" style="flex:1"><svg class="i s"><use href="#search"/></svg>Search stakeholders</span><span class="btn2">Search</span></div>
+      <div class="toolbar"><span style="display:inline-flex;gap:8px;align-items:center"><span class="check"></span>Include archived</span><span class="toggle" style="margin-left:0"><span class="on"><svg class="i s"><use href="#list"/></svg></span><span><svg class="i s"><use href="#grid"/></svg></span></span></div>
+      <div class="toolbar"><div class="field"><label>Filter by organisation</label><span class="input touch">Any</span></div><div class="field"><label>Filter by owner</label><span class="input touch">Any</span></div></div>
+    </div>
+    <div class="count">More than 25 stakeholders</div>
+    <div class="card" style="padding:4px"><table><tr><th>Name</th><th>Organisation</th></tr><tr><td><span class="namecell"><span class="av">AG</span>Adele Garrick</span></td><td>Planning Coordination Branch</td></tr></table></div>
+  </div>
+  <nav class="bottom" aria-label="Quick"><span class="bitem">Home</span><span class="btn2">More</span></nav>
+</div>
+
+<!-- ============ 5. Person page, 1440 ============ -->
+<h2 class="panel">5. Person page, 1440 × 900</h2>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="mark">S</span><div><b>Stakeholder Hub (placeholder)</b><small>Relationship intelligence</small></div></div>
+    <div class="collapse">Collapse menu</div>
+    <div class="grp">My work <span>⌄</span></div>
+    <div class="nav"><svg class="i"><use href="#home"/></svg>Home</div>
+    <div class="nav"><svg class="i"><use href="#inbox"/></svg>Capture inbox</div>
+    <div class="nav"><svg class="i"><use href="#check"/></svg>My commitments</div>
+    <div class="grp">Relationships <span>⌄</span></div>
+    <div class="nav"><svg class="i"><use href="#people"/></svg>Stakeholders</div>
+    <div class="nav"><svg class="i"><use href="#org"/></svg>Organisations</div>
+    <div class="nav"><svg class="i"><use href="#map"/></svg>Priority map</div>
+    <div class="grp">Engagement <span>⌄</span></div>
+    <div class="nav"><svg class="i"><use href="#chat"/></svg>Interactions</div>
+    <div class="nav"><svg class="i"><use href="#alert"/></svg>Issues</div>
+    <div class="nav"><svg class="i"><use href="#doc"/></svg>Positions</div>
+    <div class="nav"><svg class="i"><use href="#flag"/></svg>Risks</div>
+    <div class="nav"><svg class="i"><use href="#scale"/></svg>Accountability</div>
+    <div class="grow"></div>
+    <div class="user"><span class="av">MI</span><div><b>Madhav Ishikawa</b><small>SRIH Engager</small></div></div>
+  </aside>
+  <main>
+    <div class="top">
+      <div class="crumb">Workspace / <b>Person</b></div>
+      <div class="search"><svg class="i s"><use href="#search"/></svg>Search people, records and topics<span class="kbd">Ctrl K</span></div>
+      <span class="sim">Simulated data</span><span class="btn2">+ Create</span><span class="av">MI</span>
+    </div>
+    <div class="main">
+      <div><span class="link">Back to Stakeholders</span><p class="h1line">Person</p></div>
+      <div class="card">
+        <div class="rec">
+          <span class="av big">AG</span>
+          <div style="flex:1">
+            <div style="display:flex;gap:12px;align-items:center"><h2 class="rec-name">Adele Garrick</h2><span class="chip">✓ Active</span></div>
+            <div class="meta">Project Officer · <span class="link">Planning Coordination Branch</span></div>
+            <div class="meta">Relationship owner: No primary owner</div>
+          </div>
+          <span class="btn2">Edit</span>
+        </div>
+        <div style="margin-top:20px;display:flex;gap:12px;align-items:center"><b style="color:var(--heading);font-weight:500">Roles across linked records</b><span class="chip plain">Former Liaison · 1</span></div>
+      </div>
+      <div class="two">
+        <div class="stack" style="gap:16px">
+          <div class="tabs"><span class="tab on">Summary</span><span class="tab">Details</span><span class="tab">Roles seen</span></div>
+          <div class="card"><h3 class="ct">Commitments</h3>No commitments are linked.</div>
+          <div class="card"><h3 class="ct">Issues</h3>No issues are linked.</div>
+          <div class="card"><h3 class="ct">Risks</h3>No risks are linked.</div>
+        </div>
+        <div class="stack" style="gap:16px">
+          <div class="tiles3"><div class="card" style="padding:16px"><div class="counts" style="border:0;padding:0"><div><b>0</b><span class="meta">Commitments</span></div></div></div><div class="card" style="padding:16px"><b style="display:block;color:var(--heading);font-size:20px;line-height:38.4px;font-weight:500">0</b><span class="meta">Issues</span></div><div class="card" style="padding:16px"><b style="display:block;color:var(--heading);font-size:20px;line-height:38.4px;font-weight:500">0</b><span class="meta">Risks</span></div></div>
+          <div class="card"><h3 class="ct">Key facts</h3>Last contact: None yet<br>General <span class="meta">People in the first team area can see this.</span><br><span class="meta">⌂ Entered in the hub · Entered by a person</span></div>
+          <div class="card"><h3 class="ct">Owners</h3>Primary owner: No primary owner<div style="margin-top:12px"><span class="btn2">Add secondary owner</span></div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ 6. Person page, 390 ============ -->
+<h2 class="panel">6. Person page, 390 × 844</h2>
+<div class="phone">
+  <div class="ptop"><span class="iconbtn"><svg class="i s"><use href="#search"/></svg></span><span class="sim">Simulated data</span><span class="btn2">+ Create</span><span class="av" style="margin-left:auto">MI</span></div>
+  <div class="pmain">
+    <div><span class="link">Back to Stakeholders</span><p class="h1line">Person</p></div>
+    <div class="card">
+      <div class="rec" style="gap:14px"><span class="av" style="width:44px;height:44px">AG</span><div><h2 class="rec-name" style="line-height:38.4px">Adele Garrick</h2><span class="chip">✓ Active</span></div></div>
+      <div class="meta" style="margin-top:8px">Project Officer · <span class="link">Planning Coordination Branch</span></div>
+      <div class="meta">Relationship owner: No primary owner</div>
+      <div style="margin-top:12px"><span class="btn2">Edit</span></div>
+    </div>
+    <div class="tabs"><span class="tab on">Summary</span><span class="tab">Details</span><span class="tab">Roles seen</span></div>
+    <div class="card"><h3 class="ct">Commitments</h3>No commitments are linked.</div>
+  </div>
+  <nav class="bottom" aria-label="Quick"><span class="bitem">Home</span><span class="btn2">More</span></nav>
+</div>
+
+<!-- ============ 7. Values in use ============ -->
+<h2 class="panel">7. Values in use (light set). Owner's values marked ★; the rest are the FR-007 and FR-009 proposals</h2>
+<div class="key">
+  <div class="sw"><i style="background:#465469"></i>★ Heading text #465469 (18/13/12/20 px, 500)</div>
+  <div class="sw"><i style="background:#596779"></i>★ Body text #596779 (12 px, 400)</div>
+  <div class="sw"><i style="background:#667085"></i>★ Secondary text #667085 (11 px; on white, canvas, sidebar only)</div>
+  <div class="sw"><i style="background:#F1F6FB"></i>★ Sidebar #F1F6FB</div>
+  <div class="sw"><i style="background:#E3ECF7"></i>★ Selected item #E3ECF7</div>
+  <div class="sw"><i style="background:#28375D"></i>★ Navy button #28375D, white label; hover #1C2745</div>
+  <div class="sw"><i style="background:#F2F6FC"></i>Canvas #F2F6FC (decided, OI-F052-01)</div>
+  <div class="sw"><i style="background:#FFFFFF"></i>Card #FFFFFF</div>
+  <div class="sw"><i style="background:#E6E9EF"></i>Card border #E6E9EF</div>
+  <div class="sw"><i style="background:#7A8499"></i>Control edge #7A8499</div>
+  <div class="sw"><i style="background:#ECEFF5"></i>Table header #ECEFF5</div>
+  <div class="sw"><i style="background:#EDF0F6"></i>Chips, tiles, surface.alt #EDF0F6</div>
+  <div class="sw"><i style="background:#B7785D"></i>Warm bar #B7785D (sampled #DF9271 fails 3:1)</div>
+  <div class="sw"><i style="background:#FBF1D7"></i>Attention pill #FBF1D7, text #6B4A0B</div>
+  <div class="sw"><i style="background:#E8EEF2"></i>Progress track #E8EEF2</div>
+  <div class="sw"><i style="background:#53955B"></i>Good #53955B (sampled #64B46E)</div>
+  <div class="sw"><i style="background:#B07D36"></i>Warning #B07D36 (sampled #FAB14D)</div>
+  <div class="sw"><i style="background:#7F8895"></i>Neutral #7F8895 (sampled #9BA6B6)</div>
+  <div class="sw" style="grid-column: span 2"><span class="bars" style="flex:1"><span class="row"><span>Good</span><span class="track"><span class="fill" style="display:block;width:60%;background:var(--good)"></span></span><b>·</b></span><span class="row"><span>Warning</span><span class="track"><span class="fill" style="display:block;width:35%;background:var(--warning)"></span></span><b>·</b></span><span class="row"><span>Neutral</span><span class="track"><span class="fill" style="display:block;width:20%;background:var(--neutral)"></span></span><b>·</b></span></span></div>
+  <div class="sw" style="grid-column: span 2">Bars are shown with their word and count, never colour alone (NFR-UX-04). The widths here are illustration only, not data.</div>
+</div>
+</body>
+</html>
