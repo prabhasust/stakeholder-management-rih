@@ -132,9 +132,12 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     copy.unlink()
     release_lease(store, lease)
     row = row_for(driver_status(repo, config, driver), feature_id)
+    # Printed only: the review pack already states the environment, and pull never edits a pack (R17).
+    environment = outputs.get("run_environment", {})
     return "\n".join([
         f"{feature_id}: {row['status']} {row['detail']}".strip(),
-        f"run environment: {outputs.get('run_environment', 'not recorded')}",
+        f"result: {outputs.get('result_text', 'not recorded')}",
+        f"run environment: {environment.get('summary', 'not recorded')}",
     ])
 
 

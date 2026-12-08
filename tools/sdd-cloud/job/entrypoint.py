@@ -2,17 +2,15 @@
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
 put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30).
 
-Phase 1 has steps 1 to 5, 8, 11 and 13 to 15 of plan section 6. It exits 0 whenever the stage
-ran, whatever the stage's answer, and 1 only for an infrastructure fault, so Cloud Run's single
-retry is used only for those (FR-30).
+It has steps 1 to 5, 8, 10, 11 and 13 to 15 of plan section 6. Step 10 classifies the stage's
+result (outcome.py, FR-29). The job exits 0 for every classified result and 1 only for an
+infrastructure fault, so Cloud Run's single retry is used only for those (FR-30).
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
 import os
-import platform
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,6 +27,7 @@ from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash      
 from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, result_key  # noqa: E402
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
+from sdd_cloud.outcome import Outcome, classify, run_environment, stop_notes             # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
@@ -52,12 +51,13 @@ def main() -> int:
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
+        notes_before = stop_notes_now(repo, inputs)
         driver = run_stage(repo, inputs, env)
-        finish(store, lease, repo, inputs, env, driver, execution, attempt)
+        outcome = finish(store, lease, repo, inputs, env, driver, execution, attempt, notes_before)
     except InfrastructureError as error:
         print(f"sdd-cloud job: infrastructure-error: {error}", file=sys.stderr)
-        return 1
-    return 0
+        return Outcome("infrastructure-error").exit_code()
+    return outcome.exit_code()   # step 15: 0 for every classified result (FR-30)
 
 
 def start_lease(store, feature_id: str, run_id: str, execution: str, attempt: int):
@@ -95,20 +95,11 @@ def job_environment(repo: Path, inputs: dict, execution: str) -> dict:
     name, email = inputs["git_identity"]
     env.update(
         SDD_CLOUD_JOB="1", SDD_HOME=str(repo), SDD_MANIFEST=str(repo / inputs["settings"]["manifest"]),
-        SDD_AUDIT_FILE=f".sdd/audit.d/{execution}.jsonl", SDD_RUN_ENVIRONMENT=run_environment(execution),
+        SDD_AUDIT_FILE=f".sdd/audit.d/{execution}.jsonl", SDD_RUN_ENVIRONMENT=run_environment(execution, os.environ)["summary"],
         DISABLE_UPDATES="1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
         GIT_AUTHOR_NAME=name, GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_NAME=name, GIT_COMMITTER_EMAIL=email,
     )
     return env
-
-
-def run_environment(execution: str) -> str:
-    """Where the stage ran and with which browser and font, for the pack (adapter A6; FR-57)."""
-    playwright = os.environ.get("SDD_PIN_PLAYWRIGHT", "version not recorded")
-    font = "not checked"
-    if shutil.which("fc-match"):
-        font = subprocess.run(["fc-match", "sans-serif"], capture_output=True, text=True).stdout.strip()
-    return f"cloud job {execution}; {platform.system()}; browser: Playwright Chromium (Playwright {playwright}); sans-serif: {font}"
 
 
 def deny_laptop_only_scripts(patterns: list) -> None:
@@ -145,6 +136,13 @@ def driver_path(repo: Path, inputs: dict) -> Path:
     return Path(os.environ.get("SDD_PACKAGE_DIR", DEFAULT_PACKAGE_DIR)) / "tools" / "sdd.py"
 
 
+def stop_notes_now(repo: Path, inputs: dict) -> set[str]:
+    """The stop notes before the stage, so step 10 sees only the ones it added. A feature with no
+    worktree yet gets one from the base branch, so the base's notes are the ones already there."""
+    feature = FeatureState(repo, inputs["feature"], inputs["settings"]["worktree_ignored_keep"])
+    return stop_notes(feature.worktree if feature.worktree.exists() else repo)
+
+
 def run_stage(repo: Path, inputs: dict, env: dict) -> Path:
     """Step 8: one driver action. Its own log goes to .sdd/logs/<F-NNN>.log as on the laptop."""
     driver = driver_path(repo, inputs)
@@ -155,14 +153,18 @@ def run_stage(repo: Path, inputs: dict, env: dict) -> Path:
     return driver
 
 
-def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, execution: str, attempt: int) -> None:
-    """Steps 11, 13 and 14: commit the stage's work, upload the outputs, write the result once, and
-    leave the lease `held` for `pull`."""
+def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, execution: str, attempt: int,
+           notes_before: set[str]) -> Outcome:
+    """Steps 10, 11, 13 and 14: classify the stage, commit its work, upload the outputs, write the
+    result once, and leave the lease `held` for `pull`."""
     feature_id, run_id = inputs["feature"], inputs["run_id"]
     feature = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"])
-    status = stage_status(repo, env, driver, feature_id)
-    answer = f"{status['status']} {status['detail']}".strip()
-    commit_wip(feature.worktree, f"wip({feature_id}): cloud {inputs['stage']} {execution} ({answer})",
+    log = repo / ".sdd" / "logs" / f"{feature_id}.log"
+    outcome = classify(stage_status(repo, env, driver, feature_id), log.read_text() if log.exists() else "",
+                       sorted(stop_notes(feature.worktree) - notes_before))
+    if outcome.result == "infrastructure-error":
+        raise InfrastructureError(outcome.detail)   # nothing is uploaded; Cloud Run retries from the same inputs
+    commit_wip(feature.worktree, f"wip({feature_id}): cloud {inputs['stage']} {execution} ({outcome.text()})",
                inputs["settings"]["snapshot_exclude"], identity=tuple(inputs["git_identity"]))
 
     with tempfile.TemporaryDirectory() as folder:
@@ -171,15 +173,16 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
                  "log.txt": folder / "log.txt", "audit.jsonl": folder / "audit.jsonl"}
         create_bundle(repo, files["repo.bundle"], [feature_branch(feature_id)])
         pack_state(feature, files["state.tar.gz"], TO_LAPTOP)
-        copy_or_empty(repo / ".sdd" / "logs" / f"{feature_id}.log", files["log.txt"])
+        copy_or_empty(log, files["log.txt"])
         copy_or_empty(repo / env["SDD_AUDIT_FILE"], files["audit.jsonl"])
         upload_with_manifest(store, attempt_folder(feature_id, run_id, attempt), files, {
             "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
-            "action": inputs["action"], "stage": inputs["stage"], "status": status["status"],
-            "detail": status["detail"], "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),
+            "action": inputs["action"], "stage": inputs["stage"],
+            "result": outcome.result, "detail": outcome.detail, "result_text": outcome.text(),
+            "stop_note": outcome.stop_note, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),
             "tree_hash": tree_hash(feature.worktree, inputs["settings"]["snapshot_exclude"]),
             "driver": str(driver), "driver_sha256": sha256_file(driver),
-            "run_environment": env["SDD_RUN_ENVIRONMENT"],
+            "run_environment": run_environment(execution, os.environ),   # the values the stage saw
             "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         })
 
@@ -189,7 +192,8 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
     except AlreadyExists:
         raise InfrastructureError(f"run {run_id} already has a result; this attempt's outputs are kept apart") from None
     move_lease(store, lease, "held", execution=execution, attempt=attempt)
-    print(f"sdd-cloud job: {feature_id} {answer} (run {run_id}, attempt {attempt})")
+    print(f"sdd-cloud job: {feature_id} {outcome.text()} (run {run_id}, attempt {attempt})")
+    return outcome
 
 
 def stage_status(repo: Path, env: dict, driver: Path, feature_id: str) -> dict:
