@@ -116,7 +116,7 @@ describe("TS-25 every capture read asks for the caller's own rows (FR-041)", () 
       diagnostics: { record: () => undefined },
     } as unknown as AccessControlledRecordsDependencies;
     const tokenGroups = [GROUP.engagers, GROUP.networkTeam, GROUP.networkGeneral];
-    const request = createAccessRequest(dependencies, { objectId: ME, tokenGroups, requestId: "capture-reads", signedInUser: { reference: ME, token: "unused" } });
+    const request = createAccessRequest(dependencies, { objectId: ME, tokenGroups, requestId: "capture-reads", signedInUser: { reference: ME, token: "test-only-unused" } });
     return { request, asked };
   }
 
