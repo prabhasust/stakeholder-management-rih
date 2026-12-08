@@ -23,16 +23,18 @@ The admin area opens on Reference lists. Sections are `Tabs` (`role="tablist"`),
 
 ## 2. Reference lists section
 
-- **Choosing a list:** a list picker offers the nine lists of `data-model.md` §1. The three CR-03 lists are offered only once their tables exist: the picker reads which lists the door accepts.
+- **Choosing a list:** a list picker offers the nine lists of `data-model.md` §1.
+- **Reading a list:** the screen asks with `includeRetired=true` and `pageSize=100` and follows `nextCursor` until there is none, so it holds the whole list before it offers any action.
 - **The table** (`RecordList`) shows every value, active and retired, in set order, with only the columns FS §5.2 gives that list. State is a `StatusChip`: "Active" (icon `check`) or "Retired" (icon `archive`), in words and an icon, never by colour alone.
 - **Actions per value:**
   - **Rename**;
   - **Edit details**: description, side, parent, live from release, internal only, as the list has them;
-  - **Move up** and **Move down**, only on `role`, `status-rating` and `sentiment`;
+  - **Move up** and **Move down**, only on `role`, `status-rating` and `sentiment`. On a list of more than 200 values they are not shown, and the page says "This list has more than 200 values, so its order cannot be changed here.";
   - **Retire** or **Reinstate**.
 - **Add value** opens a `RecordForm` with the list's fields. It is hidden on `status-rating`; instead the words "This scale has exactly four values." are shown.
 - **Before sending,** the browser checks:
-  - the name is 1 to 200 characters after trimming;
+  - the name is 1 to 200 characters after trimming, and a description at most 1,500;
+  - in `category`, the name is not "Organisation type" or "Organisation status" ("This name is reserved.");
   - no other value of the list has the name, ignoring case. A retired match gives "A retired value has this name. Reinstate it instead."
 - **Mapping a server refusal to words** (`data-model.md` §7):
 
@@ -66,11 +68,16 @@ The admin area opens on Reference lists. Sections are `Tabs` (`role="tablist"`),
   - `channel`: radio group of the allowed values. Words: "Teams", "Email", "Teams and email", "Weekly digest", "Daily Teams summary", "None". "None" is not offered for Risk escalated;
   - `day-and-time`: day select and time input, labelled "Canberra time";
   - `list` of days: up to 5 number inputs;
-  - `list` of text: up to 5 text areas;
+  - `list` of text: up to 5 text areas of at most 300 characters;
   - `fixed-text`: one text area, replaced as a whole;
-  - `on-off`: switch, saved through `PUT /api/v1/ai/switch` for `ai.enabled`.
+  - `on-off`: switch.
+- **The AI switch** (`ai.enabled`) is read only:
+  - the card shows "On" or "Off" and "Changed only through the AI controls (F-019)";
+  - it has no switch, button or form, and the admin area never calls `PUT /api/v1/ai/switch`;
+  - when a feature registers the section `ai-controls` (`registerAdminSection`), the card links to it with "Open AI controls". F-019 has built no screen yet (**Observed**: no caller in `apps/web`), so no link shows and the card adds "There is no screen for it yet."
 - **Before sending,** the browser checks the definition's kind and limits. The words say what to change, for example "Enter a whole number of days from 1 to 365." A server `field: value` refusal shows the same words.
-- **Read-only settings** show their reason in words: "Changed only with the access settings", or "Changed in Reference lists".
+- **Read-only settings** show their reason in words: "Changed only with the access settings", "Changed in Reference lists", or the AI words above.
+- **The Use target** accepts only 100 and says "The target stays at 100% unless the product owner decides otherwise."
 - **"Cannot be read" settings** show the words "This setting cannot be read. It has been reported for support." with no value and no editor.
 
 ## 4. Usage section
@@ -113,16 +120,23 @@ The admin area opens on Reference lists. Sections are `Tabs` (`role="tablist"`),
 
 - **Period:** "From" and "To" date-time inputs and **Show report**. The request is `GET /bff/v1/security/access-report?from&to&pageSize=50` through the shared client (CR-07).
 - **Table:** a `RecordList` table with the columns of `data-model.md` §10, oldest submission first. **Next page** and **Previous page** use `nextPageToken` and a kept stack of earlier tokens.
-- **F-008's 400 refusals,** shown beside the period:
+- **Checks before asking:** both fields hold a date and time ("Enter a date and time."), and the start is not after the end ("The start must be before the end."). Nothing is sent otherwise.
+- **F-008's 400 refusals** (`bad_request` with a title and no code), shown beside the period:
 
-| F-008 refusal | Words |
+| F-008 title (**Observed** `elevation-routes.ts`) | Words |
 |---|---|
-| `outside_retention` | "Choose a start date within the retention period." |
-| `from_after_to` | "The start must be before the end." |
-| `not_a_date` | "Enter a date and time." |
+| "The period starts before the retention period" | "Choose a start date within the retention period." |
+| "from must not be after to" | "The start must be before the end." |
+| "from and to must be dates and times" | "Enter a date and time." |
+| any other title | "The hub could not show this period. Check the dates and try again." |
 
 - **Empty period:** "No access report entries for this period."
 - **No export control** (A-07).
+
+## 6a. Changes to existing screens
+
+- **Register list filter** (F-014, CR-13): "role seen" offers the active roles, plus the retired roles in the page's `retiredRolesSeen`, marked "(no longer in use)" as today. A selected retired role stays offered while it is selected.
+- **Record page** (F-013, CR-15): for `interactionType`, `sentiment` and `category`, show `referenceNames[field].name`, followed by "(Retired)" when retired; without an entry, the stored value.
 
 ## 7. Accessibility and keyboard (FR-030, FR-036; WCAG 2.1 AA)
 

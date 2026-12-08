@@ -31,11 +31,14 @@ paths:
   /api/v1/admin/settings:
     get:
       operationId: listAdminSettings
+      security: [{HubUserToken: []}]
       summary: Every non-access setting with its definition and current value (FR-009, FR-012)
       description: >
-        Hub administrator only (F-006 configuration edit). Every other caller 403, logged. The seven access settings
-        are never listed. A row that cannot be read for its kind, or with no definition, is listed with state
-        cannot-be-read and no value. Not paged: the catalogue holds at most 200 definitions.
+        Hub administrator only (F-006 configuration edit). Every other caller 403, logged. While the access settings
+        are unusable every caller is 403, F-006's repair group included. The seven access settings are never listed.
+        A defined key with no row, or whose row cannot be read for its kind, is a SettingView with state
+        cannot-be-read and no value. A row whose key has no definition is an UnknownSettingView (key and state only).
+        Not paged: at most 200 entries.
       x-srih-door-kind: read
       x-srih-access-probe: backend-for-frontend
       parameters:
@@ -57,14 +60,16 @@ paths:
   /api/v1/admin/settings/{key}:
     put:
       operationId: changeAdminSetting
+      security: [{HubUserToken: []}]
       summary: Change one setting; used from the next read (FR-009 to FR-011, FR-024)
       description: >
         Hub administrator only. The key must have a definition with change "here". An access-setting key or a
-        read-only key is refused 403 and logged for every caller, the administrator included (FR-013). A key whose
-        definition names another door (ai.enabled) is 400 field key. The value is checked against the definition's
-        kind and limits; anything else is 400 field value and nothing changes (FR-010). The change is logged with the
-        old and new stored text before the store call; if the entry cannot be written nothing changes (503
-        log_unavailable). One admin.action event follows (CR-02). A stale If-Match is 412.
+        read-only key (ai.enabled included, which only F-019's own control changes) is refused 403 and logged for
+        every caller, the administrator included (FR-013). A key with no definition is 404. The value is checked
+        against the definition's kind and limits; anything else is 400 field value and nothing changes (FR-010). The
+        change is logged with the old and new stored text before the store call; if the entry cannot be written
+        nothing changes (503 log_unavailable). One admin.action event follows a successful change (CR-02). A stale
+        If-Match is 412. The body is at most 4,000 characters of JSON (the backend's body limit).
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -95,11 +100,13 @@ paths:
   /api/v1/settings/{key}:
     get:
       operationId: readSetting
+      security: [{HubUserToken: []}]
       summary: Read one non-access setting (Story 3 independent test; FR-011 "the next read")
       description: >
         Any hub role (F-006 configuration view). An access-setting key is 403 and logged for every caller; F-006's
-        GET /api/v1/access/settings stays the only read of those. A key with no row is 404. A row that cannot be
-        read for its kind is 200 with state cannot-be-read and no value. Not logged when allowed (general data).
+        GET /api/v1/access/settings stays the only read of those. A key with no definition, or with no row, is 404.
+        A row that cannot be read for its kind is 200 with state cannot-be-read and no value. Not logged when allowed
+        (general data).
       x-srih-door-kind: read
       x-srih-access-probe: backend-for-frontend
       parameters:
@@ -123,6 +130,7 @@ paths:
   /api/v1/admin/usage:
     get:
       operationId: readUsageReport
+      security: [{HubUserToken: []}]
       summary: Whole-hub usage figures for one week (FR-019 to FR-022)
       description: >
         Hub administrator only (F-006 view of kind hub-totals, class totals, CR-01). Every figure is a whole-hub count;
@@ -154,6 +162,7 @@ paths:
   /api/v1/admin/success-measures:
     get:
       operationId: readSuccessMeasures
+      security: [{HubUserToken: []}]
       summary: The six FS section 11 measures against their targets (FR-023 to FR-028)
       description: >
         Hub administrator only (view of hub-totals). Six measures in the fixed order. A measure whose defining
@@ -180,10 +189,13 @@ paths:
   /api/v1/admin/success-measures/{measure}/results:
     post:
       operationId: addManualMeasureResult
+      security: [{HubUserToken: []}]
       summary: Enter a manual measure result; kept, never overwritten (FR-027)
       description: >
-        Hub administrator only (create on srih_measureresult, class totals). Logged with the values before the store
-        call (no entry, no action); one admin.action event. A repeat with the same Idempotency-Key within 24 hours is
+        Hub administrator only (create on srih_measureresult, class totals). The backend chooses the result's id,
+        then writes one log entry naming it with the new values before the store call (no entry, no action); one
+        admin.action event follows a successful create. Text holds no control character other than tab, line feed
+        and carriage return. A repeat with the same Idempotency-Key within 24 hours is
         decided again first and, if allowed, gets the first reply; one result is stored.
       x-srih-door-kind: write
       parameters:
@@ -242,11 +254,20 @@ components:
       description: The value in the form of its kind. Number kinds are integers; channel and fixed-text are strings; on-off is a boolean; day-and-time is DayAndTime; list is an array of integers (days) or of strings (text).
       oneOf:
         - {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
-        - {type: string, minLength: 1, maxLength: 2000, x-data-class: general}
+        - {type: string, minLength: 1, maxLength: 4000, x-data-class: general}
         - {type: boolean, x-data-class: general}
         - {$ref: '#/components/schemas/DayAndTime'}
         - {type: array, minItems: 1, maxItems: 5, items: {type: integer, minimum: 0, maximum: 90, x-data-class: general}, x-data-class: general}
         - {type: array, minItems: 1, maxItems: 5, items: {type: string, minLength: 1, maxLength: 2000, x-data-class: general}, x-data-class: general}
+    SettingChangeValue:
+      description: A value that may be sent. Narrower than SettingValue, which also shows values stored before these limits.
+      oneOf:
+        - {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        - {type: string, minLength: 1, maxLength: 500, x-data-class: general}
+        - {type: boolean, x-data-class: general}
+        - {$ref: '#/components/schemas/DayAndTime'}
+        - {type: array, minItems: 1, maxItems: 5, items: {type: integer, minimum: 0, maximum: 90, x-data-class: general}, x-data-class: general}
+        - {type: array, minItems: 1, maxItems: 5, items: {type: string, minLength: 1, maxLength: 300, x-data-class: general}, x-data-class: general}
     SettingLimits:
       type: object
       additionalProperties: false
@@ -273,9 +294,8 @@ components:
         unit: {type: string, maxLength: 50, x-data-class: general}
         limits: {$ref: '#/components/schemas/SettingLimits'}
         fsDefault: {$ref: '#/components/schemas/SettingValue'}
-        change: {type: string, enum: [here, read-only, door], x-data-class: general}
+        change: {type: string, enum: [here, read-only], x-data-class: general}
         readOnlyReason: {type: string, maxLength: 200, description: Shown in words, for example "Changed only with the access settings"., x-data-class: general}
-        changedThrough: {type: string, maxLength: 100, description: For change door, the owning door (PUT /api/v1/ai/switch)., x-data-class: general}
         userMayMute: {type: boolean, description: Notification defaults only; false for FS-NOT-04, fixed., x-data-class: general}
         state: {type: string, enum: [readable, cannot-be-read], x-data-class: general}
         value: {$ref: '#/components/schemas/SettingValue'}
@@ -286,7 +306,22 @@ components:
       additionalProperties: false
       required: [settings]
       properties:
-        settings: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/SettingView'}, x-data-class: general}
+        settings:
+          type: array
+          maxItems: 200
+          x-data-class: general
+          items:
+            oneOf:
+              - {$ref: '#/components/schemas/SettingView'}
+              - {$ref: '#/components/schemas/UnknownSettingView'}
+    UnknownSettingView:
+      description: A stored row whose key has no definition (spec edge case). No value is returned.
+      type: object
+      additionalProperties: false
+      required: [key, state]
+      properties:
+        key: {type: string, maxLength: 100, x-data-class: general}
+        state: {type: string, const: cannot-be-read, x-data-class: general}
     SettingValueView:
       type: object
       additionalProperties: false
@@ -302,7 +337,7 @@ components:
       additionalProperties: false
       required: [value]
       properties:
-        value: {$ref: '#/components/schemas/SettingValue'}
+        value: {$ref: '#/components/schemas/SettingChangeValue'}
     Week:
       type: object
       additionalProperties: false

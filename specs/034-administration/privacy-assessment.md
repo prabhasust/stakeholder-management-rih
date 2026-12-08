@@ -6,7 +6,7 @@
 
 | Data | About whom | Class | Where | Who sees it | Purpose |
 |---|---|---|---|---|---|
-| Weekly activity mark: week, hub user id, "held a business role", "opened" | Hub staff (pilot users) | general-personal | `srih_weeklyactivity` (Dataverse, SYS-006) | Nobody through a screen or door; counted only | "N of M pilot users active" (FS-ADM-03, FS §11 Use) |
+| Weekly activity mark: week, directory object id, mark kind ("held a business role" or "opened") | Hub staff (pilot users) | general-personal | `srih_weeklyactivity` (Dataverse, SYS-006) | Nobody through a screen or door; counted only | "N of M pilot users active" (FS-ADM-03, FS §11 Use) |
 | Manual measure result "who checked" | The person who checked an answer or ran permission tests | general-personal | `srih_measureresult` | The hub administrator; the compliance reviewer through the log | FS §11 six-week question and permission tests |
 | Change log entry: acting administrator | Hub administrators | security | F-006 access log | The compliance reviewer only | NFR-SEC-L01 |
 | Access-report entries: requester and approver ids | Support staff and client approvers | security | F-008 (shown, not held) | The compliance reviewer only | FS-ACC-10 |
@@ -15,7 +15,7 @@ No opinion, score or rank about a person is shown or kept. No automated decision
 
 ## 2. Necessity and minimisation (NFR-PRV-02, DC-06, constitution P8)
 
-- **Grain:** the activity mark holds one row per user per week with two flags. It does not hold the time, the number of opens, the pages, the device or the IP address. A coarser grain cannot give "N of M" for a week, because a distinct count needs the user.
+- **Grain:** at most two activity marks per user per week, one per kind, created and never changed. No field holds the time, the number of opens, the pages, the device or the IP address. The store's own creation time exists on every row, as on any Dataverse row; the hub reads it nowhere. A coarser grain cannot give "N of M" for a week, because a distinct count needs the user.
 - **Readers:** no user token can read the rows. Counts come back as numbers only.
 - **Purpose:** the rows are used for nothing else (FR-022). No door, report or AI source reads them, and T-AUSE-09 checks this.
 - **"Who checked":** a free-text name typed by the administrator, 1 to 200 characters.
@@ -38,7 +38,8 @@ No opinion, score or rank about a person is shown or kept. No automated decision
 
 | Risk | Rating (proposed) | Control | Residual |
 |---|---|---|---|
-| A record of who opened the hub each week is monitoring of staff use | Medium | Week-level flags; no reader; purpose bound (T-AUSE-09) | Accepted only by the compliance owner |
+| A record of who opened the hub each week is monitoring of staff use | Medium | Week-level marks; no reader; purpose bound (T-AUSE-09) | Accepted only by the compliance owner |
+| The store's creation time on an `opened` mark shows when a person first opened the hub that week, to someone with direct store administration | Low | No hub door, query or report reads it; the real store's roles give no user read of the table | For the compliance owner with the retention decision |
 | "N of M" in a tiny pilot lets the administrator guess who was inactive | Low to medium | No names or split | Residual R-34-02 |
 | A typed "who checked" name in the log | Low | Administrator and compliance reviewer only | — |
 

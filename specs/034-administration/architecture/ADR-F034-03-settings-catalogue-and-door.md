@@ -24,9 +24,8 @@ FR-012 adds that a setting a later feature adds must appear with no change to th
    - `GET /api/v1/admin/settings`: the administrator's list, definitions with values;
    - `PUT /api/v1/admin/settings/{key}`: change a `change: here` key, checked against kind and limits;
    - `GET /api/v1/settings/{key}`: any hub role reads one non-access value.
-3. **Keys the generic door refuses:**
-   - **access keys and read-only keys:** 403, logged;
-   - **`ai.enabled`:** declared `change: door` and changed through F-019's `PUT /api/v1/ai/switch` from the same screen. The generic door refuses it with 400 `field: key`.
+3. **Keys the generic door refuses with 403, logged:** access keys and read-only keys.
+   - **`ai.enabled` is read only here** (plan feedback 1, B4). The screen shows it and has no control for it; F-019's own control is the only way to change it. No change request on F-019. FR-009 is not met for this key.
 4. **Kinds:** FR-010's eight, plus `whole-number` and `on-off` for two existing rows (Proposal under P-03; DEC-F034-04).
 
 ## Consequences
@@ -35,6 +34,7 @@ FR-012 adds that a setting a later feature adds must appear with no change to th
 - **A later feature adds one definition file and one index line.** The admin area renders it from the reply.
 - **No schema change for settings.**
 - **One change path per setting:** access settings through F-006, the AI switch through F-019, everything else through this door.
+- **Text limits are set so every allowed value fits** the stored column and the log (`data-model.md` §4), which lowers F-028's per-question limit to 300 characters through this door.
 
 ## Alternatives considered
 

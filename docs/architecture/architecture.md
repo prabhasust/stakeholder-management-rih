@@ -27,7 +27,7 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-028, plan stage):** F-028 adds the Ask pane to the web app (header, Teams bar and phone bottom bar), a non-modal side region whose questions and replies live only in browser memory; a `declined` outcome from the assistant's decline topics through CON-11, the ask route and the AI query entry; a read route for the suggested questions held in one setting row; and the assistant's configuration as a versioned file in `assistant/` that a person loads into the real agent in the sandbox. It adds no connector, mock, store, region, permission or direct call. See "13. F-028 Ask pane and assistant configuration" below.
 
-**Proposal (F-034, plan stage):** F-034 fills F-010's Admin item with the admin area: reference lists through F-014's reference-value doors (extended), a settings catalogue (`packages/settings-catalogue/`) with a generic settings door that never touches access settings, a whole-hub usage report and the success-measures page (count-only queries by the backend service identity after the administrator's view of a new `totals` class), and an access-report page for the compliance reviewer over F-008's existing door. It adds four Dataverse tables (two only if CR-03 is accepted at G3), two access-log value columns, and a weekly usage mark written on `GET /api/me` and by the directory pick-up. No connector, region, licence, permission or direct call is added. See "15. F-034 Administration" below.
+**Proposal (F-034, plan stage):** F-034 fills F-010's Admin item with the admin area: reference lists through F-014's reference-value doors (extended), a settings catalogue (`packages/settings-catalogue/`) with a generic settings door that never touches access settings, a whole-hub usage report and the success-measures page (count-only queries by the backend service identity after the administrator's view of a new `totals` class), and an access-report page for the compliance reviewer over F-008's existing door. It adds four Dataverse tables, two access-log value columns, and create-only weekly usage marks written on `GET /api/me` and after the directory pick-up. It also limits retired reference values to the hub administrator and adds current names of codes to record views. No connector, region, licence, permission or direct call is added. See "15. F-034 Administration" below.
 
 ## 2. Repository layout
 
@@ -103,8 +103,8 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | SYS-009 conversation transcripts (90 days) | **Not recorded** (the client's environment, to confirm; F-028 DEC-F028-09) | Sandbox and live only, by a person; nothing kept in simulated mode |
 | `apps/web/src/features/admin`, `apps/web/src/features/access-report` | The user's device; served as `apps/web` | F-034 proposal; nothing kept in browser storage |
 | `services/bff/src/admin`, `packages/settings-catalogue` | As `services/bff` | F-034 proposal; settings, usage, measures, manual results, usage marks; count-only service queries |
-| Dataverse tables `srih_interactiontype`, `srih_ratingvalue` (after CR-03), `srih_measureresult`, `srih_weeklyactivity`; access-log columns `srih_oldvalue`, `srih_newvalue` | Australia geography (SYS-006) | F-034 proposal; reached through CON-08; records mock in simulated mode; not created in this build |
-| `scripts/migrations/cr03-reference-values.ts` | A person's workstation against the sandbox; the records mock in simulated mode | F-034 proposal (CR-03); never run by an agent outside simulated mode |
+| Dataverse tables `srih_interactiontype`, `srih_ratingvalue` (CR-03), `srih_measureresult`, `srih_weeklyactivity`; access-log columns `srih_oldvalue`, `srih_newvalue` | Australia geography (SYS-006) | F-034 proposal; reached through CON-08; records mock in simulated mode; not created in this build |
+| `scripts/migrations/f034-existing-environment.ts` | A person's workstation against the sandbox; the records mock in simulated mode | F-034 proposal (CR-03); never run by an agent outside simulated mode |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -3558,7 +3558,7 @@ migration.
 
 ## 15. F-034 Administration (proposal, plan stage)
 
-**Source:** `specs/034-administration/` (spec approved at G2, `b3e4a85065f0`; plan, data model, contracts, ADR-F034-01 to ADR-F034-07, CR-01 to CR-12). Identifiers (lists, setting keys, kinds, measure ids, rules RS-20 to RS-23, test ids) are those of the F-034 data model. **CR-03 (interaction types and rating values) is decided at G3; the parts marked "after CR-03" are built only if it is accepted.**
+**Source:** `specs/034-administration/` (spec approved at G2, `b3e4a85065f0`; plan, data model, contracts, ADR-F034-01 to ADR-F034-07, CR-01 to CR-15). Identifiers (lists, setting keys, kinds, measure ids, rules RS-20 to RS-23, test ids) are those of the F-034 data model. **CR-03 (interaction types and rating values) was accepted at plan feedback 1.**
 
 ### 15.1 Context (delta)
 
@@ -3573,17 +3573,19 @@ migration.
  Backend-for-frontend
     |-- F-014 reference-value doors (extended, CR-06) --as the user--> CON-08 --> srih_role, srih_stakeholdergroup,
     |                                                                    srih_topic, srih_category,
-    |                                                                    srih_interactiontype, srih_ratingvalue (after CR-03)
+    |                                                                    srih_interactiontype, srih_ratingvalue (CR-03)
+    |-- F-014 register list (retiredRolesSeen, CR-13) and F-013 record doors (referenceNames, CR-15) --as the user--> CON-08
     |-- F-034 doors: settings (3), usage, success measures, manual results
     |        --as the user--> CON-08 --> srih_setting, srih_measureresult
     |        --service identity, count-only--> CON-08 $count --> capture items, AI suggestions, commitments, weekly activity
-    |-- GET /api/me (F-004) --service identity, once a week--> srih_weeklyactivity (opened)      [CR-10]
-    |-- directory pick-up (F-009) --service identity--> srih_weeklyactivity (heldBusinessRole)    [CR-09]
+    |-- GET /api/me (F-004) --service identity, create only--> srih_weeklyactivity (held-business-role, opened) [CR-10]
+    |-- after the directory pick-up (F-009) --service identity, create only--> srih_weeklyactivity (held-business-role) [CR-09]
     |-- F-008 GET /bff/v1/security/access-report (unchanged) --> elevation records
     |-- F-006 access log (service writer): oldValue/newValue for configuration and totals only [CR-05]
     '-- F-006 security events: admin.action for each admin change [CR-02] --> outbox --> SYS-011 (F-008)
 
- A person (sandbox/client only) --runs--> scripts/migrations/cr03-reference-values.ts --as the hub administrator--> CON-08
+ A person (sandbox/client only) --runs--> scripts/migrations/f034-existing-environment.ts
+        prepare, archive: as the hub administrator --> CON-08 ; check: service identity, count-only --> CON-08
 ```
 
 No direct call (NFR-INT-06). No new connector, mock, region, licence or permission. New tables live in SYS-006 (Dataverse); in simulated mode, in the records mock.
@@ -3607,7 +3609,7 @@ No direct call (NFR-INT-06). No new connector, mock, region, licence or permissi
        v                              v count / mark      v (existing)
   CON-08 -> records mock :3443 / SYS-006 (Australia)     access log, outbox -> SYS-011
 
- B7 (new): a person runs the CR-03 migration in a sandbox or client environment (never by an agent outside simulated mode)
+ B7 (new): a person runs the migration in a sandbox or client environment (never by an agent outside simulated mode)
 ```
 
 **Trust boundaries:**
@@ -3616,10 +3618,12 @@ No direct call (NFR-INT-06). No new connector, mock, region, licence or permissi
 - **B7 is new:** the person who runs the migration.
 
 **Data flows added:**
-1. A reference or setting change, as the user. The log entry, with the old and new configuration value, is written first; then the store; then `admin.action`.
-2. A usage mark: written once a week per business-role holder on `GET /api/me`, and by the directory pick-up. It is never read by a user token.
+1. A reference or setting change, as the user. One log entry per change, with the old and new configuration value, is written first; then the store; then, only on success, `admin.action`.
+2. A usage mark: created (never updated) per week, user and kind, on `GET /api/me` and after the directory pick-up. It is never read by a user token.
 3. Usage and measures: a decision on `totals`, then counts. The reply is numbers only.
 4. The access report: F-008's door, read through the BFF. F-034 stores nothing.
+5. Retired role names to the register filter and current names of codes to record views, as the user, from rows the user may open.
+6. The migration check: counts only, as the service identity; field names and numbers in its report.
 
 ### 15.3 Processing locations
 
@@ -3637,14 +3641,15 @@ All are in Australia. In simulated mode the elevation store is loaded from the p
 
 ```text
 Admin -> Web app: Rename "<value>" (list role) ; Save
-Web app -> Web app: name 1..200 after trim; not equal (ignore case) to another value of the loaded list
+Web app -> Web app: name 1..200 after trim; not equal (ignore case) to another value of the loaded list; not a reserved category name
 Web app -> BFF: PATCH /api/v1/register/reference-values/role/{id} {name} (Idempotency-Key K, If-Match V, X-Request-Id R)
 BFF -> BFF: request id, rate limit, token, body rule (F-006 steps); list, id, headers, body checked (contract 1.2.0)
 BFF -> F-006: decideAction(user, edit, configuration srih_role)            => allowed (hub_administrator)
 BFF -> BFF: key K seen? no ; rules: duplicate? no ; last active? n/a ; parent cycle? n/a
 BFF -> Access log (service writer): edit srih_role id, oldValue {"name":"A"}, newValue {"name":"B"}   => written
 BFF -> CON-08 (as user): updateRecord(role, id, V, {name})                  => version V2
-BFF -> Events: admin.action (detail action=edit;table=srih_role;door=backend-for-frontend;requestId=R)
+BFF -> Events: admin.action (record {srih_role, id}; detail door;requestId=R;rows=1;adminRole;action=edit)
+(an add is the same: the BFF chooses the new id before the log entry, which names it)
 BFF --> Web app: 200 ReferenceValue {id, list, name B, active, side, order, version V2}
 Web app -> User: "Saved. Users see the change on their next pick list."
 
@@ -3653,7 +3658,8 @@ not hub_administrator -> 403 not_allowed, refusal logged, access.denied ; nothin
 duplicate name / own ancestor / last active / status-rating add -> 400 with field (name|parent|active|list) ; nothing written
 stale V -> 412 conflict -> "Someone changed this first. Nothing was changed." + Reload
 log unwritable -> 503 log_unavailable ; no store call ; "The hub could not record this change. Nothing was changed."
-store down -> 503 ; a failed entry follows the allowed one ; input kept on screen
+store down -> 503 ; a failed entry follows the allowed one ; no admin.action ; input kept on screen
+event send fails -> the change and its entry stand
 same K repeated -> decided again first; allowed -> first reply, no second write; refused -> 403 logged
 DELETE on the door -> refused (no such method) ; DELETE at the store -> RS-20 403 ; value unchanged
 ```
@@ -3664,14 +3670,15 @@ DELETE on the door -> refused (no such method) ; DELETE at the store -> RS-20 40
 Admin -> Web app: Move up "<value>" (role)
 Web app -> BFF: POST /api/v1/register/reference-values/role/order {values:[{id,version}...all]} (K, R)
 BFF -> F-006: edit configuration srih_role => allowed
-BFF -> BFF: same id set as the stored list? yes
-BFF -> Access log: one entry per changed value (old/new order)                => written
-BFF -> CON-08 (as user): applyChangeSet([update order ...])                   => all or nothing
-BFF -> Events: admin.action per changed value
+BFF -> BFF: same id set as the stored list, at most 200? yes
+BFF -> Access log: one entry per changed value (old/new order), all first     => written
+BFF -> CON-08 (as user): applyChangeSet([update order ...], up to 200)        => all or nothing
+BFF -> Events: admin.action per changed value, after success
 BFF --> Web app: 200 ReferenceValuePage in the new order
 
-Failure paths: a missing or extra id -> 400 field values ; any stale version -> 412, no order changed ;
-list without set order -> 400 field list ; log or store failure -> 503, nothing changed
+Failure paths: a missing or extra id, or more than 200 values -> 400 field values ; any stale version -> 412, no order changed ;
+list without set order -> 400 field list ; an entry cannot be written -> "failed" entries for those written, no store call, 503 ;
+store failure -> "failed" entries, 503, nothing changed ; other role -> 403 logged
 ```
 
 **S3: change a setting (and read it back)**
@@ -3690,11 +3697,11 @@ Engager -> BFF: GET /api/v1/settings/stale.days => 200 {key, kind days, state re
 
 Failure paths:
 access key (e.g. access.hiddenFields) or sensitivity.levels -> 403 for every caller, logged ; F-006's door unchanged
-ai.enabled -> 400 field key (the page uses PUT /api/v1/ai/switch, F-019)
+ai.enabled -> read only on the page, no control ; PUT -> 403 logged ; only F-019's own control changes it
 0, negative, text, > limit, risk escalation "none" -> 400 field value ; value unchanged
 row text does not parse for its kind -> listed "cannot-be-read", no editor ; diagnostic setting_unreadable (key, reason)
 stale V -> 412 ; log unwritable -> 503, nothing changed ; non-administrator -> 403 logged
-access settings unusable -> repair group may list (read only) ; every write 403
+access settings unusable -> every admin door 403, repair group included ; only F-006's repair route works
 ```
 
 **S4: usage marks**
@@ -3703,11 +3710,14 @@ access settings unusable -> repair group may list (read only) ; every write 403
 User (business role) -> Web app: open the hub
 Web app -> BFF: GET /api/me
 BFF --> Web app: 200 (unchanged reply)
-BFF -> BFF: (week W, user U) in this process's marked set? no
-BFF -> CON-08 (service): markWeeklyActivity({weekStart W, user U, opened true, heldBusinessRole true}) => ok ; add to set
-Directory pick-up (F-009, hourly) -> CON-08 (service): markWeeklyActivity({W, each business-role holder, heldBusinessRole true})
+BFF -> BFF: (week W, user U, mark) in this process's marked set? no
+BFF -> CON-08 (service, create only): markWeeklyActivity({weekStart W, user U, mark held-business-role}) => created ; add to set
+BFF -> CON-08 (service, create only): markWeeklyActivity({W, U, mark opened})                            => created ; add to set
+After each directory pick-up (F-009 hook) -> CON-08 (service): markWeeklyActivity({W, each business-role holder, held-business-role})
 
 Failure paths:
+mark already there (412 on If-None-Match: *) -> ignored, success ; nothing is updated
+first mark fails -> opened is not written
 store down -> /api/me reply unchanged ; diagnostic weekly_activity_unwritten (no user id) ; usage undercounts (D05)
 user without a business role (e.g. hub_administrator) -> no mark
 user token reads srih_weeklyactivities -> no class -> refused ; mock RS-23 403
@@ -3720,7 +3730,7 @@ Admin -> Web app: Usage (current week first) ; Previous week
 Web app -> BFF: GET /api/v1/admin/usage?week=2026-11-23
 BFF -> BFF: week is a Monday, not after the current week, within 104 weeks
 BFF -> F-006: decideAction(user, view, totals hub-totals)          => allowed (hub_administrator only, CR-01)
-BFF -> CON-08 (service, count-only) x 8: weekly activity (held; held+opened), capture items (created in W;
+BFF -> CON-08 (service, count-only) x 8: weekly activity (held marks; opened marks), capture items (created in W;
         confirmed and modified in W), AI suggestions (time in W; by action x3)      => numbers only
 BFF --> Web app: 200 UsageReport {week, pilotUsers M, activeUsers N, captures, confirmations, aiSuggestions{...}, hasActivity}
 Web app -> User: "N of M pilot users active", tiles ; no names
@@ -3742,7 +3752,7 @@ BFF -> BFF: capture-rate, briefing-time, ai-lines -> not-measured-yet, measuredB
 BFF --> Web app: 200 {measures[6]} ; Commitments "Not met" (one migrated commitment without a due date)
 Admin -> Web app: Enter result (six-week question): met, date, who checked, note
 Web app -> BFF: POST /api/v1/admin/success-measures/six-week-question/results (K, R)
-BFF -> F-006: create totals srih_measureresult => allowed ; Access log (values) ; CON-08 create ; admin.action
+BFF -> F-006: create totals srih_measureresult => allowed ; choose id ; Access log (id, values) ; CON-08 create(id) ; admin.action
 BFF --> Web app: 201 ManualResult ; page shows "Last checked <date> by <who>: Met"
 
 Failure paths:
@@ -3761,34 +3771,71 @@ BFF --> Web app: 200 {from, to, entries[<=50] oldest first, nextPageToken}
 Web app -> User: table of F-008's fields (ids for requester and approver) ; Next page
 
 Failure paths:
-other role (the administrator included) -> nav item hidden ; address -> RefusedPage ; door 403 logged (access.denied)
-outside retention / start after end / not a date -> F-008 400 -> words beside the period ; no entries
+other role (the administrator included) -> nav item hidden ; address -> RefusedPage ; a direct call -> 403, access.denied event
+    queued, no F-006 log entry (F-008's door)
+start after end / not a date -> stopped in the browser, nothing sent
+outside retention -> F-008 400 bad_request -> title mapped to words beside the period ; no entries
 no entries -> "No access report entries for this period." ; door down -> F-013 read words
 simulated only: the elevation store is loaded from the pack inputs at start (CR-08); sandbox and live load nothing
 ```
 
-**S8: CR-03 migration (after CR-03 is accepted)**
+**S8: migration of an existing environment (three steps; owner: tech lead)**
 
 ```text
-Person -> script: cr03-reference-values.ts --target <sandbox|mock> (signed in as the hub administrator)
-script -> CON-08: read statusRating.scale (4 names), sentiment.scale (3 names)       => as expected
-script -> CON-08: create srih_ratingvalue rows by position (strong..at-risk; positive..negative), skip existing
-script -> CON-08: create srih_interactiontype rows for the six FS-INT-01 codes, skip existing
-script -> CON-08: count records per code in use ; every code has a row                => yes
-script -> CON-08: archive the two setting rows
+Person -> script: f034-existing-environment.ts --target <sandbox|mock> --step prepare (as the hub administrator)
+script -> CON-08: read statusRating.scale (4), sentiment.scale (3), commitment.reminders      => as expected
+script -> CON-08: create srih_ratingvalue and srih_interactiontype rows ; the 14 new setting rows ; skip existing
+script -> CON-08: set commitment.reminders to [7,1,0]
+Person -> script: --step check
+script -> CON-08 (service identity, count-only): per field, count(set) and the sum of count(code) over known codes => equal
+script -> Person: report of field names and numbers
+Person -> script: --step archive --check-report <file> (as the hub administrator)
+script -> CON-08: archive the two scale setting rows
 Result: no interaction or assessment written ; counts per code unchanged ; a second run writes nothing
 
 Failure paths:
-a scale row with another number of names -> stop "scale row not as expected", nothing written
-a code in use with no row -> stop "code without a reference row", nothing archived
-store failure mid-run -> stop ; rerun is safe (idempotent)
+a row not as expected -> stop "row not as expected", nothing written
+totals differ -> check fails, naming the field and two numbers ; archive refuses ; nothing archived
+store failure mid-step -> stop ; rerun is safe (idempotent)
+```
+
+**S9: retired roles in the register filter (CR-13)**
+
+```text
+User (business role) -> Web app: open the register
+Web app -> BFF: GET register list ; GET /api/v1/register/reference-values/role (active only)
+BFF -> CON-08 (as user): people page, their links and interactions (already read for last contact)
+BFF -> BFF: roles-seen rule over those links ; keep the retired ones
+BFF --> Web app: 200 cards + retiredRolesSeen [{id, name, retired}]
+Web app -> User: filter offers active roles and those retired ones, marked "(no longer in use)"
+
+Failure paths:
+includeRetired=true by anyone but the hub administrator -> 403 logged, access.denied
+role list read fails -> the register still lists people ; F-014's words for the filter
+no retired role seen on the page -> none offered
+```
+
+**S10: current names of codes on a record (CR-15)**
+
+```text
+User -> Web app: open an interaction or issue record
+Web app -> BFF: GET record (F-013 door)
+BFF -> F-006: view the record => allowed ; mask fields the user may not see
+BFF -> CON-08 (as user): reference rows for the unmasked code fields
+BFF --> Web app: 200 RecordView + referenceNames {field: {name, retired}}
+Web app -> User: current name, "(Retired)" where retired
+
+Failure paths:
+record not allowed -> F-013's refusal, no names read
+field masked -> no entry for it
+reference read fails, or no row for a code -> record returned ; the screen shows the stored value
 ```
 
 ### 15.5 Rollback (F-034)
 
 - **Revert the F-034 merge.** This removes the pages, the doors, the catalogue, the CR edits and the generator extension. It restores the base pack version and seeds (`npm run generate`) and the "not ready yet" Admin page.
 - **This build:** no tenant or cloud resource changes.
-- **If CR-03 ran in a sandbox:** a person un-archives the two setting rows. Business records were not touched.
+- **If the migration ran in a sandbox:** a person un-archives the two scale rows and restores the reminder row's FS §5.4 text. New rows and tables may stay. The migration touched no business record; a record given a newly added type or sentiment since then is re-coded by a person first.
 
 ### 15.6 Sources
 

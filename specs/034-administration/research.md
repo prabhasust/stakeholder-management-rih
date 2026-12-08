@@ -12,7 +12,8 @@
   - lists: `topic`, `interaction-type`, `status-rating`, `sentiment`;
   - fields: description, order, parent, live-from-release, "internal only";
   - actions: reinstate (`active: true` is refused today, `:66-67`);
-  - rules: duplicate name, own ancestor, last active value, no new status rating;
+  - rules: duplicate name, reserved category name, own ancestor, last active value, no new status rating;
+  - a change set big enough for a reorder (10 writes today) and a body limit above 4,000 characters for it;
   - ordering: values come back by name, not in set order (`reference-values.ts:75`);
   - a side filter.
 - **Alternatives:** new `/api/v1/admin/reference-lists/...` doors. That is a second definition of the same rule and the same log path, which P3 forbids without a CR anyway.
@@ -27,16 +28,17 @@
     - Sources: `packages/canonical-model/schemas/interaction.schema.json`, `assessment.schema.json`; F-005 contract `record-store-webapi.openapi.yaml:823,833,987,988`, marked `x-setting: true`.
   - The display names live in two `srih_setting` rows as comma-separated text (`statusRating.scale`, `sentiment.scale`; `data/synthetic/hub-records.ts:223-224`). Only a test reads them (`tests/integration/record-validation-reference.test.ts:79-80`).
   - Nothing holds an interaction type's name, active state or "internal only" mark. The mock reads `interaction.internalOnlyTypes`, but no seed row holds it (`mocks/record-store/record-rules.ts:20`).
-- **Decision (proposed, decided at G3 with ADR-F034-02):**
+- **Decision (accepted at plan feedback 1, with ADR-F034-02):**
   - **Two new reference tables, keyed by the code the records already hold:**
     - `srih_interactiontype`: code, name, internal only, active;
     - `srih_ratingvalue`: scale, code, name, order, active.
   - **Records are not rewritten.** A rename changes only the name row, so every record "shows the new name" with no write to a business record.
   - **The canonical `interactionType` and both `sentiment` fields change from a closed enum to a code pattern**, checked against the new table by the store rule RS-21. This lets an administrator add a type or a sentiment value. `statusRating` stays a closed enum because the status scale gains no value (FR-002).
-  - **The migration (script `scripts/migrations/cr03-reference-values.ts`)** does three things:
-    - creates one row per code;
-    - takes names from the two setting rows, by position, and the six FS-INT-01 names;
-    - archives the two setting rows.
+  - **The migration (script `scripts/migrations/f034-existing-environment.ts`, `data-model.md` §2.4):**
+    - creates one row per code, taking names from the two setting rows, by position, and the six FS-INT-01 names;
+    - adds the 14 new setting rows and rewrites the reminder row;
+    - checks by count-only queries, as the service identity, that no record holds a code without a row;
+    - then archives the two scale rows.
   - **Migration safety:**
     - it changes no interaction or assessment;
     - it is idempotent;
@@ -66,7 +68,7 @@
     - `PUT /api/v1/admin/settings/{key}` (administrator);
     - `GET /api/v1/settings/{key}`, which any hub role uses to read one non-access setting (Story 3 independent test).
   - **Access keys** are never listed and are refused for every caller (FR-013).
-  - **`ai.enabled`** is changed through F-019's own door from the same screen, so there is one change path (P3).
+  - **`ai.enabled`** is shown read only (plan feedback 1, B4). F-019's own control stays the only change path.
 - **Alternatives:**
   - **Kind and limits as new `srih_setting` columns.** A schema change for metadata that is product code, not client data.
   - **Widen F-006's `PUT` to every key.** It would mix access rules with general settings, and F-006's self-grant and impact checks would run on keys they do not apply to.
@@ -98,10 +100,11 @@
   - The `signin` security event is never sent.
   - Role holding is known only from the current token or the current directory pick-up (F-009, in memory).
 - **Decision (ADR-F034-04):**
-  - **A small new table, `srih_weeklyactivity`:** one row per (week start, hub user), with two flags, `heldBusinessRole` and `opened`. Nothing else: no time of day, no page, no device, no count of opens.
-  - **Who writes it**, always as the backend service identity, create or update only (P6 system-owned record):
-    - The BFF writes `opened = true` the first time in a week that a business-role holder's `GET /api/me` succeeds. That route runs each time the web app opens. This is CR-10.
-    - F-009's directory pick-up writes `heldBusinessRole = true` for every business-role holder, on each run in the week. This is CR-09.
+  - **A small new table, `srih_weeklyactivity`:** one row per week start, user (directory object id) and mark kind (`held-business-role`, `opened`). Nothing else: no time of day, no page, no device, no count of opens.
+  - **Who writes it**, always as the backend service identity, **create only** (P6 system-owned record); the row id is derived from the three values, so a duplicate create is refused by the store and ignored:
+    - A successful `GET /api/me` by a business-role holder creates `held-business-role` and then `opened`. That route runs each time the web app opens. This is CR-10.
+    - After F-009's directory pick-up, a listener on its existing hook creates `held-business-role` for every business-role holder. This is CR-09.
+  - **Set aside:** one row with two flags set by update. P6 allows the service identity to create, not update, so it would need a waiver (plan feedback 1, B6).
   - **Counting:** N and M are counted by a count-only query. No user token can read the table: it is in no access class, so F-006 refuses it (fail closed, **Observed** `kind-classes.ts`).
 - **Why:**
   - It meets FR-021 ("held a business role in the week", including leavers for the weeks they held one) and FR-022 (only the fact of opening and the week).
@@ -146,7 +149,7 @@
 - FS §8.4: "A commitment past its due date and not Done **shows** Overdue". So Overdue is a state shown on an Open or In progress commitment, not a separate lifecycle state.
 - **Decision (DEC-F034-08):**
   - **Counted set:** commitments that are not archived and whose status is `open`, `in-progress`, `done` or `overdue`.
-  - **Left out:** `cancelled` and any other value. An unknown value is reported as a diagnostic and left out of both numerator and denominator.
+  - **Left out:** `cancelled` and any other value, from both numerator and denominator. No diagnostic is promised for an unknown value: a count-only query cannot name one (plan feedback 1).
   - **Numerator:** commitments in the counted set with `responsiblePerson` set and `dueDate` set.
 - **Alternative:** leaving `overdue` out. That would drop open commitments from the measure, against FS §8.4.
 
@@ -187,7 +190,9 @@
   - F-006 already sends it for a settings repair (`services/bff/src/access/security-events.ts:85`).
   - Allowed creates and edits send no event (`:75-77`).
   - So the spec's statement that the sender "sends only four types today" is out of date. It does not change the need.
-- **Decision (CR-02):** `buildAccessEvents` sends one `admin.action` for an allowed `create` or `edit` whose table is in class `configuration` or `totals`.
+- **Also observed:** `withChangeLogged` (`access-logging-steps.ts`) sends no event at all, and F-008 accepts only listed `detail` keys.
+- **Decision (CR-02):** `buildAccessEvents` gives one `admin.action` for an allowed `create` or `edit` whose table is in class `configuration` or `totals`, and the logged-change step sends it after the store call succeeds.
+  - The table travels in the event's `record`, not in `detail`.
   - Access settings keep `permission.change` (action `settings-change`, unchanged).
   - No change to F-008.
   - F-006's answer-key schema enum gains `admin.action`.
@@ -223,7 +228,7 @@
   - **CR-07 (F-010):** the shared client accepts `/bff/` paths and sends the request id as `x-correlation-id` on them, and the development proxy forwards `/bff`.
   - **CR-08 (F-008), simulated mode only:**
     - the start path loads the pack's elevation inputs into the in-memory elevation store as completed requests;
-    - the generator gives each input a submitted time as an offset from T;
+    - the generator gives each input a submitted time as an offset from the run week's Monday (`data-model.md` §5.1a), so periods and weeks follow one rule;
     - F-034's answer key holds the expected report for each period, worked out by the generator with F-008's own `getAccessReport` rules from the same inputs. These are reused, not copied (FR-033).
   - **Requester and approver are shown as the ids F-008 returns** (DEC-F034-13). Looking up names would add data to the page, which FR-035 forbids.
 
@@ -246,9 +251,8 @@
   - F-014's list door returns retired values to every role holder when `includeRetired=true` (contract `register-bff.openapi.yaml:590`).
   - The register's people filter uses this so that a retired role "still shows on records" (F-014 FR-017; `apps/web/src/features/register/StakeholderListPage.tsx:41`).
   - F-034 FR-008: "The full list, retired values included, MUST be returned only to the hub administrator."
-- **Decision:** two approved artefacts conflict, so the plan does not choose (A4 rule 4).
-  - It raises a G02 report, `review/G02-FR-008-vs-F014-FR-017.md`, for the product owner (DEC-F034-11).
-  - **Interim:** F-014's behaviour is unchanged, and FR-008's last sentence is **not met** until the decision. It is not marked satisfied.
+- **Decision (product owner, plan feedback 1; G02 option B):** `includeRetired=true` is the hub administrator's only. F-014's filter takes retired roles from the roles seen on the listed records (CR-13). FR-008 stays as approved.
+- **Set aside:** keeping F-014's behaviour with FR-008 unmet (option A); an exception for the role list (option C).
 
 ## R-18 Test data for the new items (FR-033, FR-034)
 
@@ -267,8 +271,8 @@
 
 - **Decision:**
   - **Inside the feature:** quick speed checks only, a few loads of each admin page and the access-report page against the 3-second budget.
-  - **Deferred:** the repeated-load 95% run moves to the single end-to-end pass before F-036. This is the product owner's standing decision of 7 Dec 2026, waiver WVR-PERF-01.
-  - **Waiver status:** WVR-PERF-01 is drafted by the coordinator and not yet recorded in `governance/decisions/` (**Observed**: no file names it). So P12 is a **Condition**, not a pass, and SC-008 is not claimed until the pass runs.
+  - **Deferred:** the repeated-load 95% run moves to the single end-to-end pass before F-036.
+  - **Waiver status:** WVR-PERF-01 is an owner decision of 7 Dec 2026, record pending (**Observed**: no file under `governance/decisions/` names it). So P12 is a **Condition**, not a pass, and SC-008 is not claimed until the pass runs.
 
 ## Sources used
 

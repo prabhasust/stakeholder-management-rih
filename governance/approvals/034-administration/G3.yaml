@@ -1,0 +1,32 @@
+gate: G3
+feature: 034-administration
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/034-administration/cost-model.md
+    sha256: "857a5cbf896f72d8174b60ae228a1070eb9f05effe73f51e36801c60ae760c01"
+  - path: specs/034-administration/data-model.md
+    sha256: "b157d6b40dd63d569b06cfa9c6df05a134047f24ad65c6eb3047f5dadca66f4d"
+  - path: specs/034-administration/plan.md
+    sha256: "ceb6d5ddbe744357ef091a2f4ce5df461f46b4c7d86cb4a7e6c99420fadc4ee1"
+  - path: specs/034-administration/quickstart.md
+    sha256: "d64b0cd8e309abaf10e30adf3a469d84063e9df7524a50b9a7d7bd3102f4cb26"
+  - path: specs/034-administration/research.md
+    sha256: "4c02cfcb965f482e7264538f386d2787e0992ddccfc40092229d2611051ffc20"
+  - path: specs/034-administration/threat-model.md
+    sha256: "4cbc24c98eb9af6dc36ec9fa1839409efa5dc4564b09d4066b23eed19ab59fa0"
+  - path: specs/034-administration/contracts/admin-answer-key.schema.json
+    sha256: "fe017ae009fa13c3568fde9d0cb7117823e549e00c72d85eb7b85d677a6b05b8"
+  - path: specs/034-administration/contracts/admin-area-ui.md
+    sha256: "de430796fbc718b80f335f1bfca57f70eaae3aa13aa718e7a2023db4d5999ebf"
+  - path: specs/034-administration/contracts/admin-bff.openapi.yaml
+    sha256: "efc15ffa53f9fdee815618a4c6025aeb83ce3c526a78dc94dec8092d14432e75"
+  - path: specs/034-administration/contracts/cross-feature-deltas.md
+    sha256: "3b6322fd5d98cf505d96528117c61a121fb2bba1d852d380e9e325557005a58a"
+  - path: specs/034-administration/contracts/setting-definition.schema.json
+    sha256: "3553ad24c4a2ddc4b64368dc2ae4df0a3a346abf0a53cd378e12b750c4c84e66"
+notes: "G3 approved for F-034 by the product owner (also security lead and compliance owner under WVR-001), 8 Dec 2026. Plan review pass 2: 0 blocking; the eleven pass 1 findings are fixed. Contract lint: run by the coordinator before this approval (result in the G3 pack). Confirmed as the plan states: FR-024 Use target locked at 100; FR-009 AI switch read only; CR-13 retired-role filter rule; FR-010 limits (1,500 and 300); the \"Not met by this plan\" list; DEC-F034-06. Still open, owner as compliance owner: DEC-F034-07 (how long usage marks and results are kept), R-34-01 and R-34-02; the most restrictive reading applies until decided. DEC-F034-14 and -15 stay open (no feature carries the AI spend cap or AI controls screens). DEC-F034-23 (TS-06 red until the first implement task) accepted. Carry these six items into tasks.md as the first tasks, each updating the named plan document: (1) D-13 and CR-13: drop includeRetired=true from the ring-fence probe request in mocks/ring-fence-probe/door-registry.ts and add the file to CR-13; (2) D-15 item 1: class referenceNames.sentiment as opinion, not general; (3) data-model 2.4 check: state the column permission the service identity needs for sentiment and statusRating, and require the tech lead to compare the report totals with expected non-zero counts before archive; (4) data-model 2.4 and architecture S8: the check step runs where the backend already holds the service identity, not from a workstation; (5) test-strategy \"Not tested\" and plan \"F-005 Record store\": add create-only on srih_weeklyactivity to the sandbox role checks; (6) plan \"Not met by this plan\" and G3 pack 3: add issue category, with its carrying feature. Tests follow WVR-E2E-01."

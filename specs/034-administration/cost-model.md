@@ -17,9 +17,9 @@ Build cost to a client environment: **zero**. No resource, licence or store is c
 
 | Item | Core or client | FO-06 tag | Licence (register) | Pilot | Year 1 | Year 3 | Unit cost | Why |
 |---|---|---|---|---|---|---|---|---|
-| Four new Dataverse tables and two log columns | client-specific | usage | LIC-003 "Dataverse capacity (database, file, log)", `held: to_confirm` | rows: weekly activity ≈ pilot users × weeks; results ≈ a few a month; types and scale values < 50 | same order | same order | `<...>` | Tiny next to the business tables. Sized under NFR-CAP-01 with the rest of the store. No new licence type |
+| Four new Dataverse tables and two log columns | client-specific | usage | LIC-003 "Dataverse capacity (database, file, log)", `held: to_confirm` | rows: weekly activity ≤ 2 × pilot users × weeks; results ≈ a few a month; types and scale values < 50 | same order | same order | `<...>` | Tiny next to the business tables. Sized under NFR-CAP-01 with the rest of the store. No new licence type |
 | Count queries from the usage and measures pages | core | configuration of a cloud service | LIC-007 Azure hosting (existing BFF) | **0 additional** | 0 | 0 | — | Runs in the existing backend; at most 12 `$count` calls per page view |
-| Usage marks on `/api/me` and in the directory pick-up | core | configuration of a cloud service | LIC-007, LIC-003 | **0 additional** licence | 0 | 0 | — | One write per user per week |
+| Usage marks on `/api/me` and in the directory pick-up | core | configuration of a cloud service | LIC-007, LIC-003 | **0 additional** licence | 0 | 0 | — | At most two creates per user per week (duplicates after a restart are refused by the store and ignored) |
 
 **Three-year run cost attributable to F-034 as built: zero.** Simulated mode uses no tenant or licence. In a client environment the only usage is Dataverse capacity under LIC-003, already held for the hub's store, with quantities too small to change its tier. This is a reasoned zero, not an unknown; the cost owner confirms it. **New licence types: none.**
 

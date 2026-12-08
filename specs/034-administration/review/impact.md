@@ -58,6 +58,66 @@ must also carry:
 | F-016 | Tech lead | Note only: if CR-03 changes how an interaction's type is held, F-016's interaction recording reads it from there |
 | A-07 (export) | Product owner, security lead | Feedback 2 repeats "with F-008's export"; confirm A-07 at G2 or raise a change request on F-008 |
 
+# Impact of plan feedback 1 — F-034 Administration
+
+Feedback: `review/plan-feedback-1.md` (2026-12-08). `spec.md` is not changed. No `tasks.md` or code exists
+yet, so nothing built is invalidated.
+
+## Artefacts changed
+
+`plan.md`, `research.md`, `data-model.md`, `quickstart.md`; `contracts/` (all five files); `architecture/`
+(change requests, ADR-F034-01 to -05 and -07); `threat-model.md`, `privacy-assessment.md`,
+`ring-fencing-residency.md`, `nfr-verification-plan.md`, `test-strategy.md`, `cost-model.md`,
+`connector-and-mock-changes.md`; `checklists/spec-changes.md`, `checklists/open-items.md` (new);
+`review/G02-FR-008-vs-F014-FR-017.md`; `docs/architecture/architecture.md` §1 and §15;
+`governance/packs/034-administration/G3-pack.md`.
+
+## What the tasks stage must carry
+
+| Change | Task consequence |
+|---|---|
+| CR-13 (retired values administrator only) | F-014 door, list reply, filter and five F-014 test files change together |
+| CR-14 (one clock rule) | Before any usage test: records mock seeding and `weeks.ts` |
+| CR-15 (names on record views) | F-013 contract, door and proving pages |
+| CR-02, CR-05 (event sender; one entry per add) | Existing F-006 and F-014 expectations of "no event" change in the same task |
+| CR-06 (change set up to 200) | Connector and mock together |
+| Create-only usage marks | New row shape in CR-04, CR-09, CR-10 |
+| Migration in three steps | One script, with T-AMIG-01 and T-AMIG-02 |
+| Task cap (DEC-F034-18: 40) | Three more change requests; the tasks stage keeps the cap or asks the owner |
+
+## Other features and files (for a person)
+
+| Item | Owner | Action |
+|---|---|---|
+| F-014 | Its code owner | Review CR-13: other users now get 403 on `includeRetired=true` |
+| F-016 | Tech lead | Show topic, type and sentiment names with "Retired" on the product interaction screen |
+| F-025 | Tech lead | Show status rating and sentiment names with "Retired" on assessments |
+| F-019 | Product owner | The AI switch has no screen (DEC-F034-15) |
+| F-006, F-008 | Product owner | Only if wanted: repair-group reads, or an F-006 log entry for a refused access report |
+| WVR-PERF-01 | Product owner | Record it under `governance/decisions/` |
+
+# Impact of tasks feedback 1 — F-034 Administration
+
+**Needs input.** Feedback: `review/tasks-feedback-1.md` (2026-12-08). `spec.md`, `plan.md` and the contracts are not changed. No code exists yet.
+
+## Left for a person or the coordinator: the base merge (B1)
+
+The commit and the merge were refused by the agent's permissions (**Observed**), so neither was done. The plan-stage files and `G3.yaml` are **staged, not committed**.
+
+1. Commit the staged files, for example `chore(F-034): plan-stage files and G3 approval record`.
+2. `git merge chore/sdd-factory-setup` (read at `1e2000b`).
+3. `docs/architecture/architecture.md` is expected to conflict (feedback B1; **not tried**). Keep every section. F-034 stays **§15**: the base's highest number is 14 (used by F-028 and by F-051), so 15 is the next free one (**Observed**). Keep F-034's §1 paragraph and §3 rows. `tasks.md` already says §15.
+
+Checked on the base without merging (**Observed**): pack version 2.11.0 (T015 takes the next free minor); RS-20 and above unused; the navigation list does not yet hold `access-report`, so T017's 15 to 16 stands; the only `includeRetired=true` callers are the ones D-13 and T001 already name.
+
+## Artefacts changed
+
+`tasks.md`, `analysis.md`, `traceability.md` (regenerated), `governance/packs/034-administration/G4-pack.md` and `analysis-report.md`.
+
+## Plan documents the tasks now tell the implementer to update
+
+`contracts/admin-answer-key.schema.json` and `data-model.md` §11 gain `retiredRoleFilter` (T014, B3). They are listed in `implementation-notes.md` and re-approved at G5.
+
 # Impact of spec feedback 3 — F-034 Administration
 
 Feedback: `review/spec-feedback-3.md` (2026-12-05; headed "Spec feedback 2" in its own text). It decides

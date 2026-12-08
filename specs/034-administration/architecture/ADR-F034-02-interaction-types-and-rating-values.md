@@ -1,6 +1,6 @@
 # ADR-F034-02: Interaction types and rating-scale values in two reference tables keyed by code (CR-03)
 
-**Status:** Proposed. **The G3 decision on CR-03** (tech lead and product owner; spec FR-001, A-08, Q6; G2 approval conditions). **Owner:** architect. **Date:** 2026-12-08.
+**Status:** **Accepted** with CR-03 (product owner, also tech lead; `review/plan-feedback-1.md`, 8 Dec 2026; spec FR-001, A-08, Q6). **Owner:** architect. **Date:** 2026-12-08.
 
 ## Context
 
@@ -25,14 +25,14 @@ Spec feedback 3 keeps these in F-034, makes their storage change request CR-03 o
 3. **Field changes on business tables:**
    - the canonical `interactionType` and both `sentiment` fields change from a closed enum to a code pattern;
    - the store checks that a code set on create, or changed, names an **active** row (rule RS-21), as RS-07 does for links;
-   - `statusRating` stays a closed enum, because the status scale gains no value (FR-002, FS §9.2 four tokens). Its colours stay keyed by code.
-4. **Migration (`scripts/migrations/cr03-reference-values.ts`):**
-   - creates the rows from the two setting rows (names by position) and the six FS-INT-01 names;
-   - checks that every code in use has a row;
-   - archives the two setting rows;
-   - is idempotent and stops with no change if a setting row is not as expected;
-   - writes no interaction or assessment.
-   - A person runs it in sandbox and client environments. In simulated mode the generator emits the migrated pack, and a test runs the script on the pre-migration seed (T-AMIG-01).
+   - `statusRating` stays a closed enum, because the status scale gains no value (FR-002, FS §9.2 four tokens). Its colours stay keyed by code. RS-21 checks it too, so a retired status is not given to a new assessment.
+4. **Migration (`scripts/migrations/f034-existing-environment.ts`, `data-model.md` §2.4), three steps:**
+   - `prepare` (hub administrator): creates the rows from the two setting rows (names by position) and the six FS-INT-01 names, with the new setting rows;
+   - `check` (backend service identity, count-only; owner tech lead): for each field, the number of records with it set equals the sum over the known codes;
+   - `archive` (hub administrator): archives the two scale rows, only with a passing check;
+   - each step is idempotent and stops with no change if a row is not as expected; no interaction or assessment is written.
+   - A person runs it in sandbox and client environments. In simulated mode the generator emits the migrated pack, and tests run the script on the pre-migration seed (T-AMIG-01, T-AMIG-02).
+5. **Names on screens:** F-013's record views carry the current name and "Retired" for `interactionType`, `sentiment` and issue `category` (CR-15). Names on assessments and topics are not shown anywhere yet (F-025, F-016).
 
 ## Consequences
 
@@ -41,7 +41,7 @@ Spec feedback 3 keeps these in F-034, makes their storage change request CR-03 o
 - **One definition of each scale after migration** (P3); the setting rows are archived, not deleted, so rollback can restore them.
 - **F-016 (not built) reads interaction types from the new table.** This is noted for F-016 (spec impact note).
 - **The mock's unseeded key `interaction.internalOnlyTypes` is replaced** by the table's `internalOnly`.
-- If a person refuses CR-03 at G3, that person decides where the interaction-type and scale parts of FR-001, FR-002 and FR-005 go (spec A-08). Nothing for them is built before the decision.
+- **Rollback:** a record given a type or sentiment added after the migration is re-coded by a person before the closed enum returns.
 
 ## Alternatives considered
 

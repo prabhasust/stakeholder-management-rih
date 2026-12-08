@@ -23,12 +23,12 @@ Every choice is a named decision `DEC-F034-nn` with an owner and a gate. Nothing
    - set order and a one-step reorder;
    - reinstate;
    - the duplicate, own-ancestor and last-active rules.
-2. **Interaction types and rating-scale values** in two small reference tables keyed by the codes records already hold (CR-03, ADR-F034-02), with an idempotent migration from today's setting rows. **Decided at G3**; nothing for them is built before.
+2. **Interaction types and rating-scale values** in two small reference tables keyed by the codes records already hold (CR-03, ADR-F034-02), with an idempotent migration from today's setting rows. **Accepted** (plan feedback 1).
 3. **Settings:** a new shared module `packages/settings-catalogue/` (kind, limits, FS default per key), a generic settings door for the administrator, and a read door for every hub role (ADR-F034-03).
    - Access settings are never shown or changed (FR-013).
-   - The AI switch stays on F-019's door.
+   - The AI switch is shown, **not changed**, here (plan feedback 1).
 4. **Usage report and success measures:** whole-hub counts by a count-only service identity, after the administrator's view of a new `totals` class (CR-01). The counts come from:
-   - a minimal weekly activity mark (week, user, two flags; ADR-F034-04);
+   - a minimal, create-only weekly activity mark (week, user, mark kind; ADR-F034-04);
    - an append-only table for manual results (ADR-F034-06).
 5. **Change log values and `admin.action`:** old and new configuration values in F-006's log, guarded so that no business value can enter (CR-05), and one `admin.action` per change (CR-02) (ADR-F034-05).
 6. **Access report page** over F-008's existing door (CR-07, CR-08; ADR-F034-07), shown to the compliance reviewer only, with no export.
@@ -36,13 +36,33 @@ Every choice is a named decision `DEC-F034-nn` with an owner and a gate. Nothing
 
 Simulated mode only. No connector, region, licence, scope or direct call is added.
 
+## Not met by this plan
+
+Each is stated here and in the G3 pack, and none is claimed.
+
+| What | Why | Who carries it |
+|---|---|---|
+| Spec edge case "access settings are unreadable … reference lists and settings still open … only to read them" | It would widen an access rule: the repair group would gain reads it does not have. Every admin door refuses while the settings are unusable; F-006's repair route still works (plan feedback 1) | Product owner, if wanted: a change request on F-006 |
+| FR-009 for `ai.enabled`: not changeable in the admin area | Plan feedback 1: the screen only shows it. F-019 has no screen yet, so there is nothing to link to | DEC-F034-15 (the AI controls screen) |
+| FR-003 and FR-005 display on **assessments** (renamed or retired status rating and sentiment) | No door or screen returns assessments | F-025 |
+| The same display for **topics** on interactions, and on a product interaction screen (types and sentiment show only on F-013's simulated-mode record page) | No such door or screen yet | F-016 |
+| Story 9 scenario 4, "refused and logged (F-006)" | F-008's door queues an `access.denied` event and writes no F-006 log entry; F-034 does not change that door | Product owner, if wanted: a change request on F-008 |
+| FR-024 for the Use measure: its target cannot be lowered | Plan feedback 1: 100% until the product owner sets a lower value in writing | Product owner (DEC-F034-09) |
+| SC-008 (95% speed run) | Deferred to the end-to-end pass | DEC-F034-16 |
+| Retention of usage marks and manual results | Not decided | Compliance owner (DEC-F034-07) |
+
+**Reviewer notes** (where this plan differs from a feedback point's wording):
+- **B4:** the feedback asks the screen to link to F-019's own control. **Observed:** F-019 has a door and no screen. The card says so, and links as soon as a feature registers the `ai-controls` section.
+- **Access report:** the browser can check dates and their order before asking, but not retention, whose years it does not hold. That refusal is mapped from F-008's title.
+- **Found while applying the feedback:** F-014's change set takes at most 10 writes and the backend's body limit is 4,000 characters, so reordering a longer list needs both raised (CR-06).
+
 ## G2 carry-ins (first step of this stage)
 
 `governance/approvals/034-administration/G2.yaml` (`3941add87bf1`) records `conditions: []` but carries three items to G3 in its notes. All three are handled here:
 
-1. **CR-03 and its ADR decided at the plan gate:** ADR-F034-02 and CR-03 (`architecture/change-requests.md`, `contracts/cross-feature-deltas.md` D-03). **The decision is the tech lead's and the product owner's at G3.**
+1. **CR-03 and its ADR decided at the plan gate:** ADR-F034-02 and CR-03 (`architecture/change-requests.md`, `contracts/cross-feature-deltas.md` D-03). **Decision: accepted** by the product owner, also tech lead (plan feedback 1).
 2. **The F-006 change request for `admin.action` accepted at G3:** CR-02 (ADR-F034-05). **Observed:** `admin.action` already exists in F-008's event list and is sent for repairs; CR-02 maps allowed admin creates and edits to it.
-3. **Existing `srih_interactiontype` text and `srih_setting` scale values migrate without loss:** the migration in `data-model.md` §2.4 writes no business record; test T-AMIG-01 compares per-code counts before and after.
+3. **Existing `srih_interactiontype` text and `srih_setting` scale values migrate without loss:** the migration in `data-model.md` §2.4 writes no business record, and a count-only check by the service identity (owner: tech lead) must pass before anything is archived; T-AMIG-01 and T-AMIG-02.
 
 ## Technical Context
 
@@ -57,7 +77,7 @@ Simulated mode only. No connector, region, licence, scope or direct call is adde
 **F-034 adds no package.** `package-lock.json` is unchanged. The `generate:api-types` script gains one output (`apps/web/src/features/admin/admin-types.ts`); that is the only `package.json` change.
 
 **Storage**: Dataverse (SYS-006) through CON-08:
-- four new tables: `srih_interactiontype` and `srih_ratingvalue` (CR-03, if accepted), `srih_measureresult` and `srih_weeklyactivity` (CR-04);
+- four new tables: `srih_interactiontype` and `srih_ratingvalue` (CR-03), `srih_measureresult` and `srih_weeklyactivity` (CR-04);
 - two new log columns (CR-05);
 - new rows in `srih_setting`.
 
@@ -69,7 +89,7 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
 
 **Project Type**: web app feature (React SPA pages), BFF doors, additive changes to F-005, F-006, F-010, F-013, F-014, F-043 and F-048 artefacts through CRs, a generator extension and one migration script.
 
-**Performance Goals**: 95% of admin page loads within 3 s in simulated mode with the Local pack (NFR-PERF-02, FR-030). **Quick check in F-034; the 95% run is deferred** to the end-to-end pass (WVR-PERF-01, DEC-F034-16).
+**Performance Goals**: 95% of admin page loads within 3 s in simulated mode with the Local pack (NFR-PERF-02, FR-030). **Quick check in F-034; the 95% run is deferred** to the end-to-end pass (WVR-PERF-01, an owner decision of 7 Dec 2026, record pending; DEC-F034-16).
 
 **Constraints**: synthetic data only; no direct call; access settings untouched; totals only for the administrator; simulated mode only.
 
@@ -96,7 +116,8 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
 | Start everything (simulated) | `npm run start:local` |
 | Ring-fence probe | `npm run probe` |
 | Residency check / Graph scope check | `python3 governance/scripts/check_residency.py` / `python3 governance/scripts/check_graph_scopes.py` |
-| CR-03 migration (simulated, after CR-03 accepted) | `npx tsx scripts/migrations/cr03-reference-values.ts --target mock` (new script; no new npm script) |
+| Migration of an existing environment (simulated) | `npx tsx scripts/migrations/f034-existing-environment.ts --target mock --step prepare`, then `--step check`, then `--step archive --check-report <file>` (new script; no new npm script) |
+| Contract lint (as CI) | `npx --yes @stoplight/spectral-cli@6.17.1 lint <contract files> --ruleset .spectral.yaml` |
 | Secret scan | `gitleaks` (**not installed** in this checkout; a person runs it by G5) |
 
 ## Constitution Check
@@ -109,19 +130,19 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
 | P2 Readable by the pair | GTE-READ-01 | One web feature folder per page; one catalogue; glossary names; rule ids (RS-20 to RS-23) and DEC ids in code comments | Project Structure; `data-model.md` | PASS at plan; confirmed at G5 (E06) |
 | P3 Simplest approved solution (reuse rule) | No catalogue control | See the three lists below this table | "Simplicity check"; `architecture/change-requests.md` | PASS (E06 at G5) |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Web app → BFF → CON-08 only; the access report through the same BFF (`/bff/` path); no direct call | "Integration decisions"; architecture §15 | PASS |
-| P5 Contracts before implementation | GTE-ARCH-03 | `admin-bff.openapi.yaml` 1.0.0, `setting-definition.schema.json`, `admin-answer-key.schema.json` and the deltas D-01 to D-12 written before code; a contract test first for each (T-ACTR-01, T-ACTR-02) | `contracts/` | **Condition**: parsed, references resolved and `x-data-class` checked by a tool in this session (**Observed**, DEC-F034-20); **Spectral lint not run** (not installed); TS-06 red until the first implement task (DEC-F034-23) |
+| P5 Contracts before implementation | GTE-ARCH-03 | `admin-bff.openapi.yaml` 1.0.0, `setting-definition.schema.json`, `admin-answer-key.schema.json` and the deltas D-01 to D-15 written before code; a contract test first for each (T-ACTR-01, T-ACTR-02) | `contracts/` | **Condition**: **Spectral lint not run** (DEC-F034-20); TS-06 red until the first implement task (DEC-F034-23) |
 | P6 Identity and security by default | GTE-SEC-03 (G3); GTE-SEC-01, -02, -04 (G5) | See "P6 service-identity uses" below this table | `threat-model.md`; T-AUSE-09, T-ACTR-01 | GTE-SEC-03: evidence ready for the security lead |
-| P7 One access rule on every surface | GTE-RF-01 | Every request decided by F-006, a repeat included; five new ring-fencing surfaces; fail closed for unclassed tables and unreadable settings; totals only; access settings refused to all | `ring-fencing-residency.md`; T-AACC-01 to -05 | **Condition**: simulated early warning only (P18); real store roles in the sandbox. FR-008's last sentence **not met** pending G02 (DEC-F034-11) |
+| P7 One access rule on every surface | GTE-RF-01 | Every request decided by F-006, a repeat included; five new ring-fencing surfaces; fail closed for unclassed tables and unreadable settings; totals only; access settings refused to all | `ring-fencing-residency.md`; T-AACC-01 to -05 | **Condition**: simulated early warning only (P18); real store roles in the sandbox. FR-008 met by CR-13 (G02 option B) |
 | P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | Usage marks minimal and purpose-bound; no score, rank or opinion; no AI behaviour | `privacy-assessment.md` | **Condition**: retention of usage marks open (DEC-F034-07, compliance owner); residual risks R-34-01 and R-34-02 for the compliance owner |
 | P9 Data stays in Australia | GTE-RES-01 | Every component's location recorded; only SYS-006 (Australia) | "Processing location" | PASS (check_residency not affected: no new region or service) |
 | P10 Test first, synthetic data, served when started | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Every test fails first; data only from the generator; every new door in `served-contracts.ts`, reached through `startSystem()` and run by the probe (CR-11) | `test-strategy.md` | PASS at plan; GTE-TEST-01 parity job `not_built` |
 | P11 Resilience and clear failure | No catalogue control | F-013's failure words; input kept; usage marks never block sign-in; a failed event send never undoes the log | "Performance and reliability" | PASS |
-| P12 Performance within budget | GTE-PERF-01 | Quick check T-ASPD-01 | `nfr-verification-plan.md` | **Condition**: the 95% run deferred under WVR-PERF-01, which is **drafted, not recorded**; SC-008 not claimed |
+| P12 Performance within budget | GTE-PERF-01 | Quick check T-ASPD-01 | `nfr-verification-plan.md` | **Condition**: the 95% run deferred under WVR-PERF-01 (owner decision of 7 Dec 2026, record pending); SC-008 not claimed |
 | P13 Accessibility | GTE-A11Y-01 | WCAG 2.1 AA with F-013 and F-050 components; axe at three widths; keyboard script | T-AUX-01, T-AUX-02 | PASS at plan; catalogue control `not_built`; independent audit F-036 |
 | P14 Cost is a design input | GTE-COST-01 | No licence; run cost zero beyond existing LIC-003 capacity; the AI spend cap is **not** in this spec (DEC-F034-14) | `cost-model.md` | PASS for F-034's scope; the cap carrier is open |
 | P15 Approved technology only | GTE-ARCH-04 | Only pinned radar items | `package.json` (no change to dependencies) | PASS |
 | P16 Client-neutral core | GTE-ARCH-02 | Client values are settings and reference rows; definitions are code; nothing client-specific in code | `data-model.md` §3, §4 | PASS |
-| P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` gains §15 (context, containers, boundaries, eight sequences with failure paths), a §1 paragraph and §3 rows | architecture §15 | PASS |
+| P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` gains §15 (context, containers, boundaries, ten sequences with failure paths), a §1 paragraph and §3 rows | architecture §15 | PASS |
 | P18 Connector and mock for every backend | GTE-INT-01, -02, -03, -06 | No new backend; CON-08 and its mock change together (D11 and D15 deltas); access evidence from real services by a person | `connector-and-mock-changes.md` | PASS for simulated scope |
 | P19 Nothing leaves on its own | GTE-INT-04 | Notification defaults are settings only; sending is F-032 | — | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | New tables in Dataverse; no copy of business records; the access report is not stored | `data-model.md` | PASS |
@@ -133,7 +154,7 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
   - F-005's `countRecords` and service context;
   - F-013's building blocks, `useSave`, `problemMessage`, door conventions, `startSystem` and `served-contracts.ts`;
   - F-010's catalogue, `registerFeaturePage`, `RefusedPage` and shared client;
-  - F-019's AI switch door;
+  - F-009's `afterSuccessfulPickup` hook;
   - F-008's access-report door and elevation inputs;
   - F-043's probe;
   - F-003 and F-048's generator, name screening and reconcile;
@@ -146,20 +167,19 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
   - the measure rules;
   - the `CountQuery`;
   - rules RS-20 to RS-23.
-- **Changed through CRs:** CR-01 to CR-12. No new package.
+- **Changed through CRs:** CR-01 to CR-15. No new package.
 
 **P6 service-identity uses:**
 - **No new service identity.** Every read and write of a value, setting or result is as the signed-in user.
 - **The existing backend service identity** (`ServiceCallContext`) gains two listed uses, both refused to user tokens:
-  1. `countRecords` with `CountQuery`: count-only, no content, allowed tables only (CR-04);
-  2. `markWeeklyActivity`: create or set flags on a system-owned record (CR-04, CR-09, CR-10).
+  1. `countRecords` with `CountQuery`: count-only, no content, allowed tables only (CR-04). The migration's "nothing lost" check is the same use, run as its own step, owner tech lead;
+  2. `markWeeklyActivity`: **create only** on a system-owned record, as P6 allows; a duplicate create is ignored; no update and no waiver (CR-04, CR-09, CR-10).
 - **Existing writers:** F-006's access-log writer and F-008's outbox writer write the entries and events.
 - No secret in browser code; no new scope.
 
 **Contract parse** (P5, this session): see DEC-F034-20 under Decisions and waivers.
 
-**Post-design re-check**: no breach found; no waiver requested by this plan (no F13). Conditions, not passes: P5 (lint), P7 (simulated; G02), P8 (retention), P12 (deferred speed run). Independent reviews (E02, E03, E04, E06, E07, E12, E14) are the coordinator's to arrange; a builder does not arrange its own.
-
+**Post-design re-check**: no breach found; no waiver requested by this plan (no F13). Conditions, not passes: P5 (lint), P7 (simulated), P8 (retention), P12 (deferred speed run). The independent plan review (`reviews/plan-review.md`) and plan feedback 1 are applied in this version; the next review is the coordinator's to arrange.
 ## Cross-feature dependencies
 
 **F-014 Stakeholder register** (the main reuse):
@@ -169,8 +189,7 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
   - the `retired_value` refusal on stakeholder writes;
   - `applyChangeSet`;
   - `IfMatch` and the 412 `Conflict` response, which are its first definitions.
-- **Changed through CR-06.**
-- **Needed and in conflict:** `includeRetired` for every role holder (F-014 FR-017) against F-034 FR-008. See G02 (DEC-F034-11).
+- **Changed through CR-06 and CR-13.** CR-13 settles G02: `includeRetired=true` is the administrator's only, and F-014's filter takes retired roles from `roles-seen.ts`. F-014's code owner reviews it.
 
 **F-005 Record store:**
 - **Consumed:**
@@ -179,7 +198,7 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
   - RS-07;
   - `countRecords` and `ServiceCallContext`;
   - the records mock.
-- **Changed through:** CR-03 (if accepted) and CR-04.
+- **Changed through:** CR-03, CR-04 and CR-14.
 - **Needed and missing:** the real Dataverse solution (DEC-F005-02). Real security roles (no delete on reference rows, create-only results) are set there; a person checks them in the sandbox.
 
 **F-006 Access model:**
@@ -214,15 +233,17 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
 - RDC-01 to RDC-13;
 - `startSystem()`;
 - `served-contracts.ts` (CR-11);
-- the door inventory test.
+- the door inventory test;
+- the record doors and proving record pages (CR-15: names of codes).
 
 **F-004 Sign-in:** `GET /api/me` (CR-10: usage mark).
 
 **F-009 Joiners, movers and leavers:** the directory pick-up (CR-09: business-role holders marked each week).
 
 **F-019 Assistant connector and AI controls:**
-- `PUT /api/v1/ai/switch` reused for `ai.enabled`.
+- `ai.enabled` is read and shown. F-034 calls no F-019 door to change it, and raises no change request on F-019.
 - **Not provided by F-019, nor by F-034:**
+  - a screen for the AI switch itself (**Observed**: no caller of `/api/v1/ai/switch` in `apps/web`);
   - a screen for AI field modes (FS-AIG-01). F-019 says "admin screen is F-034"; F-034's spec (Q4) says "the section F-019 fills". Neither builds it (DEC-F034-15).
   - the AI spend cap (DEC-F034-14).
 
@@ -235,7 +256,7 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
 **F-050 Design system:** components and tokens. The F-051 theme families are not merged here. The screens use F-050's components and are checked by screenshot (DEC-F034-19).
 
 **Features that will read what F-034 defines** (nothing is built for them):
-- F-016 reads interaction types from `srih_interactiontype` (after CR-03).
+- F-016 reads interaction types from `srih_interactiontype`, and shows topic and type names with "Retired".
 - F-018 and F-020 publish the capture and AI-suggestion definitions that replace DEC-F034-06.
 - F-021 owns the commitment lifecycle the Commitments measure counts.
 - F-030 publishes briefing time and AI-lines definitions.
@@ -263,10 +284,10 @@ specs/034-administration/
 │   ├── admin-area-ui.md                 # pages, words, test ids
 │   ├── setting-definition.schema.json   # the catalogue entry
 │   ├── admin-answer-key.schema.json     # the answer key
-│   └── cross-feature-deltas.md          # D-01 to D-12, exact
+│   └── cross-feature-deltas.md          # D-01 to D-15, exact
 ├── architecture/
 │   ├── ADR-F034-01 … ADR-F034-07
-│   └── change-requests.md          # CR-01 to CR-12
+│   └── change-requests.md          # CR-01 to CR-15
 ├── review/G02-FR-008-vs-F014-FR-017.md
 ├── connector-and-mock-changes.md   # D11 / D15 deltas
 ├── threat-model.md                 # D04
@@ -275,7 +296,7 @@ specs/034-administration/
 ├── nfr-verification-plan.md        # D05
 ├── test-strategy.md                # D07
 ├── cost-model.md                   # D13
-└── checklists/spec-changes.md      # none
+└── checklists/                     # requirements.md, spec-changes.md, open-items.md
 ```
 
 ### Source Code (repository root)
@@ -296,22 +317,25 @@ packages/settings-catalogue/                       # NEW shared module
   ├── index.ts, kinds.ts (parse and check per kind), definitions/{f005,f013,f019,f028,f034}.ts
 services/bff/src/admin/                            # NEW
   ├── admin-routes.ts                              # the six operations
-  ├── settings-door.ts, usage-report.ts, success-measures.ts, measure-results.ts, weeks.ts
+  ├── settings-door.ts, usage-report.ts, success-measures.ts, measure-results.ts
   └── usage-marks.ts                               # markOpened (CR-10), markRoleHolders (CR-09)
-services/bff/src/api/register-reference-doors.ts, register/reference-values.ts, api/register-doors.ts   # CR-06
-services/bff/src/server.ts, api/me-route.ts, directory-access/*   # CR-10, CR-09, CR-11
-services/bff/src/access/access-log.ts, security-events.ts          # CR-05, CR-02
-packages/access-model/{vocabulary,kind-classes,role-rights}.ts     # CR-01
-packages/canonical-model/{types.ts,table-rules.ts,schemas/*}       # CR-03, CR-04, CR-05
-connectors/record-store/{port.ts,record-store-connector.ts}        # CR-04
-mocks/record-store/{record-rules.ts,description.ts,role-rights-copy.ts,SPEC.md}   # CR-03, CR-04
+services/bff/src/api/register-reference-doors.ts, register/{reference-values,roles-seen}.ts, api/register-doors.ts   # CR-06, CR-13
+services/bff/src/server.ts, api/me-route.ts, api/record-doors.ts   # CR-09, CR-10, CR-11, CR-15
+services/bff/src/access/{access-log,access-logging-steps,security-events,record-facts}.ts   # CR-01, CR-02, CR-05
+services/bff/src/records/records-gateway.ts                        # CR-05
+apps/web/src/features/register/{StakeholderListPage.tsx,register-client.ts,register-types.ts}   # CR-06, CR-13
+apps/web/src/shared/records/FieldValue.tsx; features/framework-proving/ProvingRecordPage.tsx    # CR-15
+packages/access-model/{vocabulary,kind-classes,role-rights,areas}.ts   # CR-01
+packages/canonical-model/{types.ts,table-rules.ts,weeks.ts,schemas/*}  # CR-03, CR-04, CR-05, CR-14
+connectors/record-store/{port.ts,record-store-connector.ts}        # CR-04, CR-05, CR-06
+mocks/record-store/{store.ts,change-set.ts,record-rules.ts,description.ts,role-rights-copy.ts,SPEC.md}   # CR-03, CR-04, CR-06, CR-14
 mocks/ring-fence-probe/door-registry.ts; tests/security/ring-fencing-surfaces.ts  # CR-11
 packages/navigation-catalogue/*; apps/web/src/shared/{api,config}/*; apps/web/vite.config.ts   # CR-07
 scripts/simulated-elevation-services.ts; data/synthetic/elevation-inputs.ts       # CR-08
-scripts/migrations/cr03-reference-values.ts        # NEW (CR-03)
+scripts/migrations/f034-existing-environment.ts    # NEW (CR-03)
 scripts/local-system/served-contracts.ts           # CR-11
 data/synthetic/admin-items.ts, admin-answer-key.ts # NEW; generate-pack.ts, config/pack.json, seeds/* (CR-12)
-specs/{005,006,010,014}-*/contracts/*              # deltas D-01 to D-07
+specs/{005,006,010,013,014}-*/contracts/*          # deltas D-01 to D-07, D-13, D-15
 tests/{unit,contract,integration,security}/admin-*; tests/e2e/admin-*.spec.ts, access-report-*.spec.ts
 ```
 
@@ -324,15 +348,15 @@ tests/{unit,contract,integration,security}/admin-*; tests/e2e/admin-*.spec.ts, a
 
 | Requirement | Plan section / component | Verification (D07) |
 |---|---|---|
-| FR-001 | Lists and fields (`data-model.md` §1); CR-06; CR-03 tables (after G3); migration | T-AREF-01, T-AREF-05, T-AREF-09, T-AMIG-01 |
-| FR-002 | Add, rename, details, reorder; no status-rating add; pick list from the next request | T-AREF-02, T-AREF-04, T-AREF-10 |
-| FR-003 | Name rows only; log `oldValue`/`newValue` (CR-05) | T-AREF-03, T-ALOG-03 |
-| FR-004 | Name, duplicate, parent and cycle rules (`data-model.md` §7) | T-AREF-06, T-AREF-07 |
-| FR-005 | Retire; RS-07 and RS-21; carriers keep values | T-ARET-01 to T-ARET-03, T-ARET-07 |
+| FR-001 | Lists and fields (`data-model.md` §1); CR-06; CR-03 tables; migration | T-AREF-01, T-AREF-05, T-AREF-09, T-AMIG-01, T-AMIG-02 |
+| FR-002 | Add (last), rename, details, reorder; no status-rating add; pick list from the next request | T-AREF-02, T-AREF-04, T-AREF-10, T-AREF-13, T-AREF-14 |
+| FR-003 | Name rows only; doors and screens of `data-model.md` §1.2 (CR-15); log `oldValue`/`newValue` (CR-05). **Assessments and topics: not met** | T-AREF-03, T-ALOG-03 |
+| FR-004 | Name, reserved-name, duplicate, parent and cycle rules (`data-model.md` §7) | T-AREF-06, T-AREF-07, T-AREF-13 |
+| FR-005 | Retire; RS-07 and RS-21; carriers keep values; "Retired" per §1.2. **Assessments and topics: not met** | T-ARET-01 to T-ARET-03, T-ARET-07 |
 | FR-006 | Reinstate (`active: true`); RS-20; no delete method | T-ARET-04, T-ARET-05 |
 | FR-007 | Last-active rule | T-ARET-06 |
-| FR-008 | Pick list = `listReferenceValues` active, set order, `side`; **last sentence pending G02** | T-AREF-02, T-AREF-11; T-AREF-08 (skipped until G02) |
-| FR-009 | Settings catalogue; `listAdminSettings`, `changeAdminSetting`, `readSetting` | T-ASET-01 to T-ASET-03, T-ASET-10 |
+| FR-008 | Pick list = `listReferenceValues` active, set order, `side`; retired values to the administrator only (CR-13) | T-AREF-02, T-AREF-08, T-AREF-11, T-AREF-12 |
+| FR-009 | Settings catalogue; `listAdminSettings`, `changeAdminSetting`, `readSetting`. **`ai.enabled` shown only: not met for that key** | T-ASET-01 to T-ASET-03, T-ASET-10 |
 | FR-010 | Kinds and limits (`data-model.md` §4); fixed text whole | T-ASET-04, T-AMEA-03 |
 | FR-011 | Notification defaults; digest; risk escalation | T-ASET-05, T-ASET-06 |
 | FR-012 | Definitions per feature; the UI renders by kind | T-ASET-08 |
@@ -340,14 +364,14 @@ tests/{unit,contract,integration,security}/admin-*; tests/e2e/admin-*.spec.ts, a
 | FR-014 | F-006 decision (configuration edit, totals create) | T-AACC-01 |
 | FR-015 | Navigation by role; `RefusedPage`; no admin call | T-AACC-02 |
 | FR-016 | Reply schemas; count-only totals | T-AACC-03 |
-| FR-017 | Log before store; `oldValue`/`newValue`; `admin.action`; compliance reviewer reads | T-ALOG-01 to T-ALOG-04 |
+| FR-017 | One entry per change, before the store call; `oldValue`/`newValue`; `admin.action` after success; compliance reviewer reads | T-ALOG-01 to T-ALOG-05 |
 | FR-018 | Idempotency, decide before replay, 412, input kept | T-AACC-05, T-AACC-06, T-AUX-03 |
 | FR-019 | `readUsageReport` (`data-model.md` §5.3) | T-AUSE-01, T-AUSE-02, T-AUSE-05 |
 | FR-020 | Totals only; class `totals` (CR-01) | T-AUSE-03, T-AUSE-04, T-AACC-03 |
 | FR-021 | `srih_weeklyactivity`; CR-09, CR-10 | T-AUSE-06, T-AUSE-07 |
-| FR-022 | Two flags per week; no reader | T-AUSE-06, T-AUSE-09 |
+| FR-022 | At most two create-only marks per user and week; no reader | T-AUSE-06, T-AUSE-09 |
 | FR-023 | `readSuccessMeasures`; fixed order; words and icons | T-AMEA-01 |
-| FR-024 | Target settings; status recomputed | T-AMEA-02, T-AMEA-03 |
+| FR-024 | Target settings; status recomputed. **Use target held at 100** | T-AMEA-02, T-AMEA-03 |
 | FR-025 | Commitments rule (R-09); Use rule | T-AMEA-04, T-AMEA-05 |
 | FR-026 | `not-merged` with `measuredBy`; `no-data` | T-AMEA-06 |
 | FR-027 | `srih_measureresult`; `addManualMeasureResult` | T-AMEA-07 |
@@ -357,22 +381,24 @@ tests/{unit,contract,integration,security}/admin-*; tests/e2e/admin-*.spec.ts, a
 | FR-031 | `admin-section-registry.ts`; hidden when empty | T-ASHL-01 |
 | FR-032 | `served-contracts.ts`, door inventory, probe (CR-11) | T-APRB-01 |
 | FR-033 | `admin-items.ts`; CR-08; CR-12 | T-APAK-01, T-APAK-03 |
-| FR-034 | `admin-answer-key.ts`; key first; not loaded | T-ADKEY-01 to T-ADKEY-03, T-APAK-02 |
+| FR-034 | `admin-answer-key.ts`; key first; not loaded; weeks and periods by the clock rule (CR-14) | T-ADKEY-01 to T-ADKEY-03, T-APAK-02, T-ACLK-01 |
 | FR-035 | Access-report page over F-008's door (CR-07, CR-08) | T-AREP-02 to T-AREP-07 |
 | FR-036 | Navigation item for the compliance reviewer; WCAG; probe | T-AREP-01, T-AUX-01, T-APRB-01 |
 | SC-001 to SC-011 | As `test-strategy.md` "Success criteria to tests" (SC-008 quick check only) | same |
 
 ## Architecture views
 
-Context and container views, trust boundaries, data flows, and eight sequences, each with its failure path, are in `docs/architecture/architecture.md`, section "15. F-034 Administration" (added in this step). They cover:
+Context and container views, trust boundaries, data flows, and ten sequences, each with its failure path, are in `docs/architecture/architecture.md`, section "15. F-034 Administration" (added in this step). They cover:
 - reference change;
-- retire and reinstate;
+- reorder;
 - setting change;
 - usage marks;
 - usage report;
 - success measures and manual result;
 - access report;
-- CR-03 migration.
+- the migration;
+- retired roles in the register filter (CR-13);
+- names of codes on a record (CR-15).
 
 This step also adds a §1 scope paragraph and §3 processing-location rows.
 
@@ -387,7 +413,7 @@ This step also adds a §1 scope paragraph and §3 processing-location rows.
 | Usage and measure counts | SYS-006 | CON-08 `countRecords` (service, count-only) | BFF + connector | "hub access rules applied" (totals class); "Sensitive or higher, or ring-fenced" (counts span every scope); "application-only permission" (service identity) | Yes | as above | `admin-bff.openapi.yaml`; D-04 | §15 S5, S6 |
 | Usage marks | SYS-006 | CON-08 `markWeeklyActivity` (service) | BFF + connector | "application-only permission" | Yes | as above | D-04 | §15 S4 |
 | Manual results | SYS-006 | CON-08 (as the user) | BFF + connector | "hub access rules applied" | Yes | as above | `admin-bff.openapi.yaml` | §15 S6 |
-| AI switch (from the settings section) | SYS-006 | CON-08 through F-019's door | BFF + connector (unchanged) | as F-019 | Yes | as F-019 | F-019 `assistant-bff.openapi.yaml` | existing |
+| Register filter and record names | SYS-006 | CON-08 (as the user) | BFF + connector (F-014 and F-013 doors) | "hub access rules applied" | Yes | as above | D-13, D-15 | §15 S9, S10 |
 | Access report | SYS-006 (F-008 elevation records) | CON-08 through F-008 | BFF + connector (F-008's door, unchanged) | "Sensitive or higher" (security class); "hub access rules applied" | Yes (simulated store, CR-08) | By a person | F-008 `elevation-api.openapi.yaml` 1.1.0 | §15 S7 |
 | Change log entries and events | SYS-006 log; SYS-011 via outbox | CON-08 (service writer); CON-13 (F-008) | existing | "application-only permission" | Yes | as F-006 and F-008 | F-006 (D-05) | §15 S1 |
 
@@ -402,7 +428,7 @@ None. The web app calls only the backend-for-frontend (`/api/…` and F-008's `/
 **Permissions**: no Graph scope or other permission is added. `check_graph_scopes.py` is unaffected.
 
 **Caches (IA-12)**: one, named:
-- **What:** the BFF's in-memory set of (week, user) pairs already marked "opened", per process.
+- **What:** the BFF's in-memory set of (week, user, mark) already created, per process.
 - **Maximum age:** the current week; it is cleared when the week changes.
 - **Use:** it saves writes only and is never used for an access decision or a reply.
 
@@ -429,11 +455,12 @@ No reply is cached (`Cache-Control: no-store` on every door).
   - `configuration` `create`/`edit` for values and settings;
   - `totals` `create` for results.
   - Every refusal is logged with `access.denied`.
-- **Reads of usage and measures:** `totals` `view`, which only the hub administrator holds (CR-01).
+- **Reads of usage and measures:** `totals` `view`, which only the hub administrator holds (CR-01). Totals and results are hub-wide and General.
 - **Pick list and one setting:** `configuration` `view` (every role holder; general data).
+- **Retired reference values:** `includeRetired=true` needs `configuration` `edit`, so the hub administrator only (CR-13).
 - **Access settings:** never through F-034's doors, for anyone. Changed only through F-006's doors, with F-006's checks.
 - **No business record:** the administrator gets counts only. The service identity counts and returns numbers.
-- **Unreadable access settings:** F-006's repair group may read the admin settings list and the reference lists; nobody may write (T-ASET-11).
+- **Unreadable access settings:** every admin door and the reference-list door refuse, the repair group included; no new read is given to anyone. F-006's repair route still works. The spec edge case is not met (T-ASET-11).
 - **Access report:** F-008 decides (compliance reviewer only); the page adds nothing.
 - **Change log:** read by the compliance reviewer through F-006's door. The administrator is refused.
 
@@ -451,15 +478,16 @@ Full model: `threat-model.md`. Top items:
 | Business values leak into the log through the new fields | Writer guard by class and key | T-ALOG-04 |
 | Totals or replies reveal a restricted record or a person | Count-only; schemas without such fields; reply sweep; residual R-34-01 | T-AACC-03, T-AUSE-04 |
 | Usage marks read or kept too long | Unclassed (fail closed); RS-23; retention open (DEC-F034-07) | T-AUSE-09 |
-| Migration mis-maps a scale value | Position map with exact counts; no record written; idempotent | T-AMIG-01 |
+| Migration mis-maps or loses a value | Position map; count-only check before archiving; no record written; idempotent | T-AMIG-01, T-AMIG-02 |
+| Retired values or masked names reach someone not allowed | Administrator-only `includeRetired`; names only for unmasked fields; retired roles only from links the user may open | T-AREF-08, T-AREF-03, T-AREF-12 |
 | Simulated elevation seed reaches sandbox | Loaded only in simulated mode | T-AREP-08 |
 
 ## Performance and reliability
 
 | Budget or target | How it is met | How it is tested |
 |---|---|---|
-| NFR-PERF-02: 95% of admin page loads within 3 s | Small replies; at most 12 `$count` calls per usage or measures page; reference lists of at most 200 values; settings not paged (≤ 200) | T-ASPD-01 (quick check); the 95% run deferred (WVR-PERF-01) |
-| IA-11 headroom | One page view at most 12 counts; marks once per user per week | Reviewed; F-036 capacity pass |
+| NFR-PERF-02: 95% of admin page loads within 3 s | Small replies; at most 12 `$count` calls per usage or measures page; reference lists read 100 at a time; settings not paged (≤ 200) | T-ASPD-01 (quick check); the 95% run deferred (WVR-PERF-01, owner decision of 7 Dec 2026, record pending) |
+| IA-11 headroom | One page view at most 12 counts; at most two mark creates per user per week and process; a reorder at most 200 writes in one change set; `referenceNames` at most three reference reads per record request | Reviewed; F-036 capacity pass |
 
 | Dependency down | What still works | What the user is told |
 |---|---|---|
@@ -467,7 +495,8 @@ Full model: `threat-model.md`. Top items:
 | Access log unwritable | Reads | "The hub could not record this change. Nothing was changed. Try again later." (no change completes) |
 | Security-event sender down | Every change (the log is the record) | Nothing (the event is retried by F-008's outbox) |
 | Store down when a user opens the hub | Sign-in and the shell | Nothing; the usage mark is lost (undercount, stated on D05) |
-| Access settings unusable | Read-only admin lists for the repair group | F-006's refusal for others |
+| Access settings unusable | F-006's repair route only; every admin door refuses, the repair group included | F-006's refusal words |
+| A reference read fails while showing a record | The record, with stored codes | Nothing |
 | F-008's report door down or refusing | The rest of the shell | F-013's read words |
 
 ## Cost, run and support impact
@@ -483,7 +512,7 @@ Full model: `threat-model.md`. Top items:
 - **Rollback:**
   - **What a revert removes:** reverting the feature's merge commit removes the admin area, the access-report page, the catalogue, the new doors, the CR edits and the generator extension together. It restores the pack's base version and seeds (then `npm run generate` to confirm) and the navigation item's "not ready yet".
   - **Store and tenant:** in this build, no tenant, cloud resource or real store changes. The new tables exist only in the records mock and the contract.
-  - **If CR-03 has run in a sandbox:** a person un-archives the two setting rows. Business records are unchanged by the migration, so nothing else is undone. The new tables can stay unused.
+  - **If the migration has run in a sandbox:** a person (tech lead) un-archives the two scale rows and puts the FS §5.4 prose back in `commitment.reminders`. The 14 new setting rows and new tables can stay unused. Business records are unchanged by the migration. A record that has since been given a type or sentiment added after the migration is re-coded by a person before the closed enum returns.
   - **Not supported:** a partial rollback (keeping the pack, removing the pages), because the seeds, answer key and tests move together.
 
 ## Decisions and waivers
@@ -492,42 +521,44 @@ Owners are roles. Under WVR-001 the product owner holds the tech lead, architect
 
 | ID | Summary | Owner | Gate | Status |
 |---|---|---|---|---|
-| G2 carry-ins | CR-03 with its ADR; CR-02; migration without loss | Product owner | G3 | **Addressed** (ADR-F034-02, ADR-F034-05, T-AMIG-01); the decisions are G3's |
+| G2 carry-ins | CR-03 with its ADR; CR-02; migration without loss | Product owner | G3 | **Addressed** (ADR-F034-02, ADR-F034-05, T-AMIG-01, T-AMIG-02) |
 | ADR-F034-01 | Reference lists through F-014's doors, extended (CR-06) | Architect | G3 | Proposed |
-| ADR-F034-02 / CR-03 | Two reference tables keyed by code; enum → pattern; migration | **Tech lead and product owner** | **G3** | Proposed; **nothing built before the decision** |
+| ADR-F034-02 / CR-03 | Two reference tables keyed by code; enum → pattern; migration | Tech lead and product owner | G3 | **Accepted** (plan feedback 1) |
 | ADR-F034-03 | Settings catalogue and generic door | Architect | G3 | Proposed |
 | ADR-F034-04 | Weekly activity mark; `totals` class; count-only service use | Architect; security lead; compliance owner | G3 | Proposed |
 | ADR-F034-05 | Log values with a class guard; `admin.action` mapping | Architect; security lead | G3 | Proposed |
 | ADR-F034-06 | Append-only manual results | Architect | G3 | Proposed |
 | ADR-F034-07 | Access-report page through the shared client; simulated elevation seed | Architect; security lead | G3 | Proposed |
-| CR-01 to CR-12 | Changes to F-003, F-004, F-005, F-006, F-008, F-009, F-010, F-013, F-014, F-043, F-048 artefacts | Architect (G3); each owner accepts at G5 | G3, G5 | Proposed |
+| CR-01 to CR-15 | Changes to F-003, F-004, F-005, F-006, F-008, F-009, F-010, F-013, F-014, F-043, F-048 artefacts | Architect (G3); each owner accepts at G5 (F-014's code owner for CR-13) | G3, G5 | CR-03 accepted; CR-13 decided (option B); the rest Proposed |
 | DEC-F034-01 | Pack version: the next free minor at rebase (DEC-F028-01 rule). The first generator task re-reads the base `pack.json` (**Observed** 2.10.0 today) and tests never hard-code the new version | Coordinator under DLG-001 | Before implement; G5 | Proposed (the coordinator's standing rule) |
-| DEC-F034-04 | Setting kinds: FR-010's eight plus `whole-number` and `on-off` (P-03); limits table `data-model.md` §4 | Product owner | G3 | Proposed |
-| DEC-F034-05 | `commitment.reminders` stored as `[7,1,0]`; "then weekly while overdue" fixed | Product owner | G3 | Proposed |
-| DEC-F034-06 | Captures by created date, confirmations by last change of a confirmed item (**Assumption**), AI suggestions by time; replaced by F-018's and F-020's published definitions | Product owner | G3; F-018/F-020 | Proposed |
+| DEC-F034-04 | Setting kinds: FR-010's eight plus `whole-number` and `on-off` (P-03); limits table `data-model.md` §4 | Product owner | G3 | **Accepted** (plan feedback 1) |
+| DEC-F034-05 | `commitment.reminders` stored as `[7,1,0]`; "then weekly while overdue" fixed | Product owner | G3 | **Accepted** (plan feedback 1) |
+| DEC-F034-06 | Captures by created date, confirmations by last change of a confirmed item (**Assumption**), AI suggestions by time; replaced by F-018's and F-020's published definitions | Product owner | G3; F-018/F-020 | **Accepted** (plan feedback 1) |
 | DEC-F034-07 | Retention of weekly activity marks and manual results | Compliance owner | Before any sandbox run; G7 at the latest | **Open** (not claimed; nothing deleted in simulated mode) |
-| DEC-F034-08 | The stored `overdue` status counts as not Done and not Cancelled (FS §8.4) | Product owner | G3 | Proposed |
-| DEC-F034-09 | The Use target is a percentage, default 100 (= FR-025's N = M) | Product owner | G3 | Proposed |
-| DEC-F034-10 | Pack choices: `briefing` internal only; `informal` retired; `cooling` retired on two new assessments; existing retired role and group reused | Product owner | G3 | Proposed |
-| DEC-F034-11 | G02: FR-008's last sentence against F-014 FR-017 (`review/G02-FR-008-vs-F014-FR-017.md`); interim option A, FR-008's last sentence **not met** | Product owner; architect | By G4 | **Open** |
-| DEC-F034-12 | Simulated elevation store loaded from pack inputs (CR-08) | Tech lead; security lead | G3 | Proposed |
-| DEC-F034-13 | The access report shows requester and approver ids, as F-008 returns them | Product owner | G3 | Proposed |
+| DEC-F034-08 | The stored `overdue` status counts as not Done and not Cancelled (FS §8.4) | Product owner | G3 | **Accepted** (plan feedback 1) |
+| DEC-F034-09 | The Use target is a percentage that **stays 100**, so "Met" means N = M; lowered only on the product owner's written decision | Product owner | G3 | **Decided** (plan feedback 1) |
+| DEC-F034-10 | Pack choices: `briefing` internal only; `informal` retired; `cooling` retired on two new assessments; existing retired role and group reused | Product owner | G3 | **Accepted** (plan feedback 1) |
+| DEC-F034-11 | G02: FR-008 against F-014 FR-017. **Option B** (CR-13); replaces the interim | Product owner | G3 | **Decided** (plan feedback 1) |
+| DEC-F034-12 | Simulated elevation store loaded from pack inputs (CR-08) | Tech lead; security lead | G3 | **Accepted** (plan feedback 1) |
+| DEC-F034-13 | The access report shows requester and approver ids, as F-008 returns them | Product owner | G3 | **Accepted** (plan feedback 1) |
 | DEC-F034-14 | **AI spend cap** (NFR-AI-09, IT-76): F-019 and the roadmap name F-034 as the proposed carrier, but F-034's approved spec does not include it. Not built; the product owner names the carrier (a spec change to F-034 at G2, or another feature) | Product owner; cost owner | Next replanning | **Open** |
 | DEC-F034-15 | **AI field modes screen** (FS-AIG-01): F-019's spec names F-034; F-034's spec (Q4) names F-019. Neither builds it. F-034 provides only the section registry | Product owner | Next replanning | **Open** |
-| DEC-F034-16 | Speed: quick check in F-034; the 95% run at the end-to-end pass, under the product owner's standing decision of 7 Dec 2026 (WVR-PERF-01). **The waiver is drafted, not recorded in `governance/decisions/`**; SC-008 not claimed until it runs | Product owner | Waiver recorded by G5; run before F-036 | **Open** (waiver to record) |
-| DEC-F034-17 | 412 for stale versions on F-034's writes (F-013, F-014); F-006's 409 unchanged | Architect | G3 | Proposed |
+| DEC-F034-16 | Speed: quick check in F-034; the 95% run at the end-to-end pass, under WVR-PERF-01, which **is an owner decision of 7 Dec 2026, record pending** (nothing under `governance/decisions/` names it); SC-008 not claimed until it runs | Product owner | Record by G5; run before F-036 | **Open** (record pending) |
+| DEC-F034-17 | 412 for stale versions on F-034's writes (F-013, F-014); F-006's 409 unchanged | Architect | G3 | **Accepted** (plan feedback 1) |
 | DEC-F034-18 | Tasks stage: 40 tasks or fewer (coordinator's cap); no task edits `spec.md` after G3 | Product owner | G4 | Proposed |
 | DEC-F034-19 | Visible check: screenshots at 1440×900 and 390×844 reviewed before G5; screens use F-050 components (F-051's families when merged) | Product owner | G5 | Proposed |
-| DEC-F034-20 | Contract lint (Spectral) not installed; a person runs it by G5. **Observed** in this session: a temporary Vitest check (deleted after the run) found that `admin-bff.openapi.yaml` parses, every `$ref` resolves (6 operations), and every own property carries `x-data-class` after one fix. The two JSON schemas compile with Ajv 2020. F-013's RDC check covers the file only once it is served (T-ACTR-02, first implement task) | Tech lead | G5 | **Open** (lint) |
+| DEC-F034-20 | **Contract lint not run.** Plan feedback 1 asks for it before return. The CI command (`npx --yes @stoplight/spectral-cli@6.17.1 …`) needed an approval the authoring session could not get (**Observed**). The ruleset's own rules were checked by reading `admin-bff.openapi.yaml`; that is not the lint (**Inferred**). A person runs the command in "Commands" | Tech lead | Before G3 approval | **Open** (lint) |
 | DEC-F034-23 | **Observed:** adding `admin-bff.openapi.yaml` makes `tests/contract/served-contracts.test.ts` (TS-06 "no OpenAPI file under specs/ is left unlisted") fail on this branch until CR-11 lists it. The plan does not edit code. **The first implement task adds it** to `SERVED_CONTRACTS` (or to `EXCLUDED_CONTRACTS` with a reason, until served) | Tech lead | First implement task | **Open** (known red test) |
-| DEC-F034-21 | "Who checked" is text (the administrator cannot read people) | Product owner | G3 | Proposed |
-| DEC-F034-22 | Notification channel values (`teams`, `email`, `teams-and-email`, `weekly-digest`, `daily-teams-summary`, `none`); risk escalation refuses `none`; "users may mute" fixed per default | Product owner | G3 | Proposed |
+| DEC-F034-21 | "Who checked" is text (the administrator cannot read people) | Product owner | G3 | **Accepted** (plan feedback 1) |
+| DEC-F034-22 | Notification channel values (`teams`, `email`, `teams-and-email`, `weekly-digest`, `daily-teams-summary`, `none`); risk escalation refuses `none`; "users may mute" fixed per default | Product owner | G3 | **Accepted** (plan feedback 1) |
 | A-03, A-04, A-06, A-07 | Spec assumptions, confirmed at G2 | Product owner | G2 | Confirmed by G2 approval |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 
 DEC-F034-02 and DEC-F034-03 are not used: those choices are recorded as ADR-F034-01 and ADR-F034-02.
 
-No new waiver is requested by this plan. WVR-PERF-01 is the product owner's own standing decision, still to be recorded (DEC-F034-16).
+**Open for the owner:** DEC-F034-07 (retention, compliance owner), DEC-F034-14 (AI spend cap), DEC-F034-15 (AI controls screens), and the residual privacy risks R-34-01 and R-34-02 (`privacy-assessment.md`). They are listed with options in `checklists/open-items.md`.
+
+No new waiver is requested by this plan. WVR-PERF-01 is an owner decision of 7 Dec 2026, record pending (DEC-F034-16).
 
 ## Simplicity check
 
@@ -535,6 +566,9 @@ No new waiver is requested by this plan. WVR-PERF-01 is the product owner's own 
 |---|---|---|
 | `apps/web/src/features/admin/` and `access-report/` | FR-029 to FR-031, FR-035, FR-036 | None: the pages are the feature |
 | CR-06 on F-014's doors (+ one reorder operation) | FR-001 to FR-008 | New admin doors (a second definition, P3); reorder by two PATCHes (not atomic) |
+| `retiredRolesSeen` on F-014's list (CR-13) | FR-008 with F-014 FR-017 | Dropping retired roles from the filter (loses F-014 behaviour) |
+| `referenceNames` on record views (CR-15) | FR-003, FR-005 | Letting the browser look names up (needs retired values, now administrator only) |
+| Whole-week seed shift (CR-14) | FR-034, SC-005 | Fixed dates in tests (fail on another weekday) |
 | Two CR-03 tables | FR-001, FR-002, FR-005 | Lookup columns (rewrite every record); JSON settings (no per-value version) |
 | `packages/settings-catalogue/` | FR-009, FR-010, FR-012 | New setting columns (schema change); per-feature doors |
 | Three settings doors | FR-009, FR-011, FR-013 | Widen F-006's `PUT` (mixes access rules) |
@@ -597,5 +631,9 @@ No constitution violation; nothing to justify.
 | `features.yml` | draft backlog | `11669a7267aa` |
 | `docs/roadmap.md` | current | `16748d34976d` |
 | `package.json` (observed only) | merged | `98ef4c10c8d3` |
+| `specs/034-administration/review/plan-feedback-1.md` | 2026-12-08 | `fc3c6ba3c232` |
+| `specs/034-administration/reviews/plan-review.md` | 2026-12-08 | `5969230ea31e` |
+| `specs/013-record-screens-framework/contracts/records-bff.openapi.yaml` | merged | `ec1c3b45e5d9` |
+| `prompts/apply-feedback.md` | Unversioned | `47bed2215f50` |
 | `prompts/plan-context.md` | Unversioned | `11be95e967fb` |
 | `prompts/author-self-check.md` | Unversioned | `1bc0523273b1` |

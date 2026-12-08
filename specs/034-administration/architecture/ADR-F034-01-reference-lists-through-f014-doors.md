@@ -16,7 +16,7 @@ The roadmap describes F-034 as "the admin screens over F-014's two reference-val
 ## Decision
 
 1. Extend F-014's doors through CR-06 (`contracts/cross-feature-deltas.md` D-06):
-   - lists: `topic` now; `interaction-type`, `status-rating` and `sentiment` once CR-03 is accepted;
+   - lists: `topic`, and with CR-03 (accepted) `interaction-type`, `status-rating` and `sentiment`;
    - the FS §5.2 fields;
    - reinstate (`active: true`);
    - set order and the `side` filter;
@@ -24,13 +24,15 @@ The roadmap describes F-034 as "the admin screens over F-014's two reference-val
    - one new operation, `reorderReferenceValues`, which writes a list's order in one change set.
 2. The admin area is a client of these doors. F-034 adds no second reference-value door.
 3. A refusal carries F-006's problem type and `field` only, as F-014 does. The admin area turns the field into words (research R-14).
+4. **Retired values go to the hub administrator only** (G02 option B, plan feedback 1; CR-13): `includeRetired=true` is 403 for anyone else. F-014's register filter takes retired roles from `retiredRolesSeen` on its own list reply, built with `roles-seen.ts`.
+5. A new value of an ordered list goes last. A reorder writes the whole order in one change set of at most 200 writes (the limit is 10 today).
 
 ## Consequences
 
 - One rule set and one log path for every reference value, whichever screen changes it.
-- **F-014's contract goes to 1.2.0.** The role list's sort order changes from name to set order, which F-014's register filter will show. This is the only visible change to a merged screen, and F-014's code owner accepts it at G5.
+- **F-014's contract goes to 1.2.0.** Two visible changes to its register filter: roles come in set order, and a retired role is offered only when someone on the shown page was seen in it. F-014's code owner reviews both.
 - **Reorder is atomic:** a stale value refuses the whole reorder (412), so two administrators cannot interleave orders.
-- **Open:** FR-008's "full list only to the administrator" conflicts with F-014 FR-017. This is G02 `review/G02-FR-008-vs-F014-FR-017.md`. Until a person decides, the door keeps F-014's behaviour.
+- **A list of more than 200 values cannot be reordered** here; the screen says so.
 
 ## Alternatives considered
 

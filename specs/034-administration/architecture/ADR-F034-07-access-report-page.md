@@ -14,8 +14,9 @@ FR-035 and FR-036 add an "Access report" page for the SRIH Compliance Reviewer. 
 ## Decision
 
 1. **CR-07 (F-010):** the shared client accepts `/bff/` paths and sends the request id as `x-correlation-id` on them; the development proxy forwards `/bff`. The page calls `GET /bff/v1/security/access-report` and nothing else.
-2. **CR-08 (F-008), simulated mode only:** the start path loads the pack's elevation inputs into the in-memory elevation store as completed requests, each with a submitted time from T. F-034's answer key holds the expected entries for each period it lists, worked out by the generator with F-008's own report rules from the same inputs.
+2. **CR-08 (F-008), simulated mode only:** the start path loads the pack's elevation inputs into the in-memory elevation store as completed requests, each with a submitted time counted from the run week's Monday (`data-model.md` §5.1a). F-034's answer key holds the expected entries for each period it lists, worked out by the generator with F-008's own report rules from the same inputs.
 3. **What the page shows:** F-008's fields as returned, with requester and approver as ids (DEC-F034-13). There is no export control (A-07).
+4. **Refusals:** the page checks the dates and their order before asking, and maps F-008's `bad_request` titles to words. A refused caller leaves an `access.denied` event and **no F-006 log entry**, because F-008's door writes none (Story 9 scenario 4 is met only in part).
 
 ## Consequences
 

@@ -20,10 +20,10 @@ They also say:
 
 ## Decision
 
-1. **New table `srih_weeklyactivity`** (CR-04): one row per (week, hub user), with two flags only, `heldBusinessRole` and `opened`.
-   - **Written only by the backend service identity** (create, or set a flag to true):
-     - `opened` on the first successful `GET /api/me` of the week by a business-role holder (CR-10);
-     - `heldBusinessRole` by F-009's directory pick-up for every business-role holder (CR-09).
+1. **New table `srih_weeklyactivity`** (CR-04): one row per week, user (directory object id) and mark kind, `held-business-role` or `opened`.
+   - **Create only, by the backend service identity** (P6; plan feedback 1, B6). The row id is derived from the three values; a duplicate create is ignored; nothing is updated or deleted.
+     - `held-business-role` then `opened` on a successful `GET /api/me` by a business-role holder (CR-10);
+     - `held-business-role` after each directory pick-up, through F-009's existing hook (CR-09).
    - It is in no access class, so every user token is refused (fail closed).
 2. **New access class `totals`** (CR-01, the spec's CR-01), with the virtual kind `hub-totals`. Only the hub administrator may view it.
 3. **How the usage and measures doors work:**
@@ -31,6 +31,7 @@ They also say:
    - then they count as the service identity with `countRecords(…, CountQuery)` (CR-04), which returns a number only;
    - they reply with totals.
 4. **Week and time zone:** a week is Monday to Monday, Canberra time.
+5. **One clock rule for test data** (CR-14; `data-model.md` §5.1a): the usage seed moves by whole weeks, and the mock keeps seeded `createdon` and `modifiedon`, so the answer key's weeks hold on any start day.
 
 ## Consequences
 
@@ -38,7 +39,7 @@ They also say:
 - **What the administrator sees:** no person, record or id. The per-user rows never leave the store.
 - **What the table holds:** monitoring of staff use, at the smallest grain the measure needs. The privacy assessment (D12) covers it. **Retention is open** (DEC-F034-07, compliance owner, before any sandbox run). Simulated mode deletes nothing, and the plan does not claim a retention rule is met.
 - **Undercount risk:** a failed mark is a diagnostic, and sign-in is never blocked (P11). The usage report can undercount if the store is down when a user opens the hub. This is stated on the D05 plan.
-- **Writer:** F-009's pick-up becomes a writer of usage marks (CR-09, F-009's code owner).
+- **Writer:** a listener after F-009's pick-up writes usage marks (CR-09, F-009's code owner); the pick-up itself is unchanged.
 
 ## Alternatives considered
 

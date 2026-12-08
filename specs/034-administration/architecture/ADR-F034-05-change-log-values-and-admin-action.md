@@ -21,7 +21,8 @@ The spec decides (spec feedback 1) that reference and setting values are configu
    - it accepts the fields only when the entry's table is in class `configuration` or `totals` and the setting key is not an access key;
    - otherwise it refuses the entry, and the action does not complete;
    - this keeps F-006 FR-017's bar for every business record and every access setting.
-3. **New event mapping** (CR-02): `buildAccessEvents` sends one `admin.action` for an allowed `create` or `edit` on a `configuration` or `totals` table. Access-setting changes keep `permission.change`. There is no change to F-008.
+3. **New event mapping and sender** (CR-02): `buildAccessEvents` gives one `admin.action` for an allowed `create` or `edit` on a `configuration` or `totals` table. The logged-change step (`access-logging-steps.ts`), which sends no event today, sends it after the store call succeeds. `detail` uses only keys F-008 accepts; the table travels in `record`. Access-setting changes keep `permission.change`. There is no change to F-008.
+5. **One entry per change:** for an add, the backend chooses the new record's id before logging, so one entry names it, holds the values and carries the event. A reorder writes one entry per moved value before its single store call.
 4. **Reader:** the compliance reviewer reads the values through F-006's existing `GET /api/v1/access-log/entries`, whose `AccessLogEntry` gains the two fields. The administrator is still refused (F-006 FR-017).
 
 ## Consequences
