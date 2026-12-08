@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
+import { RecordStore } from "../../mocks/record-store/store";
 import { compileJsonSchema, loadJsonSchema } from "../helpers/contract-validator";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { CASE_CHECKS } from "../support/capture-pack-cases";
@@ -16,7 +17,7 @@ import {
   captureItems, DAY, eventsOf, fieldsOf, key, KEY_PATH, messagesOf, notes, optedIn, outlookRecords, packFile, PLAN_PATH,
   seedFile, T, userOf, type Address, type CalendarEvent, type Message, type OutlookRecord,
 } from "../support/capture-pack-seeds";
-import { hubUsers, readJsonIfThere, recordsOf, rowsOf, scopeOf, sensitivityOf } from "../support/register-pack";
+import { hubUsers, identitySeed, PATHS, readJsonIfThere, recordsOf, rowsOf, scopeOf, sensitivityOf } from "../support/register-pack";
 
 /** The commit this branch started from: pack 2.14.0, whose items earlier features rely on. */
 const BASE_COMMIT = "171a6f2528dfa62d9716a87972055a7e3baa8949";
@@ -47,6 +48,22 @@ describe("TS-42 the answer key (FR-036; SYN-KEY-01, 02, 04, 06)", () => {
     for (const entry of key().cases) {
       if (!entry.caseId.startsWith("CAP-C13-")) expect(entry.sourceRefs?.length, entry.caseId).toBeGreaterThan(0);
       expect((entry.sourceRefs ?? []).filter((reference) => !known.has(reference)), entry.caseId).toEqual([]);
+    }
+  });
+
+  it("fr_036 each person the key expects to be matched is in the register, under the organisation it names", () => {
+    const contacts = new Map(rowsOf("contacts").map((row) => [row.contactid, row._parentcustomerid_value]));
+    const expected = key().cases.flatMap((entry) => entry.users.flatMap((user) => user.matchedPeople ?? []));
+    expect(expected.length).toBeGreaterThan(0);
+    for (const match of expected) expect(contacts.get(match.personId), match.personId).toBe(match.organisationId);
+  });
+
+  it("fr_035 the Evoenergy addresses of the plan are the users' own directory addresses", () => {
+    const { directoryMail } = readJsonIfThere<{ directoryMail: Record<string, string> }>(PLAN_PATH)!;
+    const { castToHubUser } = readJsonIfThere<{ outlook: { castToHubUser: Record<string, string> } }>(PATHS.packConfig)!.outlook;
+    for (const [castId, address] of Object.entries(directoryMail)) {
+      const account = identitySeed().records.find((record) => record.realInterfaceForm.id === castToHubUser[castId]);
+      expect(account?.realInterfaceForm.mail, castId).toBe(address);
     }
   });
 
@@ -125,6 +142,16 @@ describe("TS-42 the seeded capture records (data-model sections 2 to 5)", () => 
     }
   });
 
+  it("syn_tim_01 the records mock moves the times inside a capture item with the rest of the seed", () => {
+    const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as ConstructorParameters<typeof RecordStore>[0];
+    const meeting = captureItems().find((row) => row.srih_status === "new" && row.srih_sourcetype === "calendar-event")!;
+    const tenDaysAfterT = new RecordStore(seed, new Date(T + 10 * DAY));
+    const stored = tenDaysAfterT.find("srih_captureitems", String(meeting.srih_captureitemid))!;
+    const later = (value: unknown) => new Date(Date.parse(String(value)) + 10 * DAY).toISOString();
+    const seeded = JSON.parse(String(meeting.srih_proposedsummaryandfields)) as { occurredAt: string; endsAt: string };
+    expect(fieldsOf(stored.columns)).toMatchObject({ occurredAt: later(seeded.occurredAt), endsAt: later(seeded.endsAt) });
+  });
+
   it("fr_017 a waiting item holds its values; a confirmed or dismissed one holds none of them", () => {
     expect(captureItems().length).toBeGreaterThan(0);
     for (const row of captureItems()) {
@@ -179,8 +206,9 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
 
   it("syn_saf_09 no prohibited identifier or content is in the capture records, messages, meetings or notes", () => {
     expect(captureRecords().length).toBeGreaterThan(0);
-    const result = validatePackSafety({ items: [...captureRecords(), ...capturedOutlook(), ...notes()] } as never);
+    const result = validatePackSafety({ items: [...captureRecords(), ...capturedOutlook()], texts: notes().map((note) => note.text) });
     expect(result).toMatchObject({ reasons: [] });
+    for (const note of notes()) expect(note.text, note.noteId).toContain("SIMULATED DATA");
   });
 
   it("fr_037 every capture record carries its scope, level, responsible person, viewers and date offset", () => {

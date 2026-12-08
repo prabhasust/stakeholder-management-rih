@@ -43,6 +43,8 @@ import { addSaasAnswerKey } from "./saas-answer-key";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
 import { layoutRisks, RISK_PLAN_PATH } from "./risk-layout";
+import { createCaptureAnswerKey, type CaptureAnswerKey } from "./capture-answer-key";
+import { createCaptureItems } from "./capture-items";
 import { riskItemsOf } from "./risk-items";
 import { createRiskAnswerKey, type RiskAnswerKey } from "./risk-answer-key";
 import {
@@ -126,6 +128,8 @@ export interface BuiltPack {
   interaction: { answerKey: InteractionAnswerKey; generationLog: InteractionGenerationLog };
   /** F-023: the risk answer key, written before the risk items, and the log of that order. */
   risks: { answerKey: RiskAnswerKey; generationLog: RiskGenerationLog };
+  /** F-018: the capture answer key, made before the capture items, and the log of that order (SYN-KEY-04). */
+  capture: { answerKey: CaptureAnswerKey; generationLog: CaptureGenerationLog };
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
@@ -142,6 +146,7 @@ export interface InteractionGenerationLog { packVersion: string; entries: Array<
 
 /** data/synthetic/generated/risk-generation-log.json: each risk step, in the order written, with its hash. */
 export interface RiskGenerationLog { packVersion: string; entries: Array<{ step: "risk-answer-key" | "risk-items"; order: number; sha256: string }> }
+export interface CaptureGenerationLog { packVersion: string; entries: Array<{ step: "capture-answer-key" | "capture-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/seeded-hub-users.json (data-model section 11). */
 export interface SeededHubUsersFile { packVersion: string; accountCounts: AccountCounts; seededHubUsers: SeededHubUserEntry[] }
@@ -343,7 +348,17 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     };
     return { recordsSeed: seedOf("SYS-006"), documentsSeed: seedOf("SYS-004"), plants: placed.plants, users: access.loadedForm, names };
   };
-  const firstQuestionInputs = questionInputsWithout([...itemsBeforeSuggestions, ...historyItems, ...riskItems]);
+  // F-018 (FR-036, SYN-KEY-04): the capture answer key first, from the plan's cases, then the items it describes.
+  const captureKey = createCaptureAnswerKey(access.seededHubUsers, config.packVersion);
+  const captureItems = createCaptureItems(access.seededHubUsers, registerInputs.cast).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const captureGenerationLog: CaptureGenerationLog = {
+    packVersion: config.packVersion,
+    entries: [
+      { step: "capture-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(captureKey)}\n`) },
+      { step: "capture-items", order: 2, sha256: hashCanonicalJson(captureItems) },
+    ],
+  };
+  const firstQuestionInputs = questionInputsWithout([...itemsBeforeSuggestions, ...historyItems, ...riskItems, ...captureItems]);
   const suggestedQuestions = [
     SIX_WEEK_QUESTION,
     ...suggestableKnownQuestions({ ...firstQuestionInputs, questionSet: buildAssistantQuestionSet(firstQuestionInputs) }, 2),
@@ -356,8 +371,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    // F-016's interaction items, then F-023's risk items, then F-041's webhook events go last, so no earlier item moves.
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions)],
+    // F-016's interaction items, then F-023's risk items, F-041's webhook events and F-018's capture items go last, so
+    // no earlier item moves.
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -528,7 +544,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -557,7 +573,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...designSystemBuilt.inventedNameItemIds,
       ...interactionInventedTextItemIds(access.seededHubUsers, interactionInputs),
       ...riskItems.map((item) => item.itemId),
+      // F-018: the coding agent wrote every capture message, meeting, note and record title under WVR-002.
+      ...captureItems.map((item) => item.itemId),
     ])), report, simulation, additions,
+    capture: { answerKey: captureKey, generationLog: captureGenerationLog },
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
     interaction: { answerKey: interactionKey, generationLog: interactionGenerationLog },
     risks: { answerKey: riskKey, generationLog: riskGenerationLog },
@@ -783,6 +802,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.outputPath, "interaction-generation-log.json"), built.interaction.generationLog);
   file(join(places.answerKeyPath, "risk-answer-key.json"), built.risks.answerKey);
   file(join(places.outputPath, "risk-generation-log.json"), built.risks.generationLog);
+  // F-018 (FR-036): the capture answer key, before the items it describes, and its log.
+  file(join(places.answerKeyPath, "capture-answer-key.json"), built.capture.answerKey);
+  file(join(places.outputPath, "capture-generation-log.json"), built.capture.generationLog);
   // F-050 (FR-051, FR-052, SYN-KEY-01): the design-system answer key, again before the items; then its log and the sample.
   file(join(places.answerKeyPath, "design-system-answer-key.json"), built.designSystem.answerKey);
   file(join(places.outputPath, "design-system-generation-log.json"), built.designSystem.generationLog);

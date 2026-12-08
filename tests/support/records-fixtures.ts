@@ -112,7 +112,10 @@ export function expectedViewers(row: { scope: string; sensitivity: keyof typeof 
     if (CONFIGURATION_ENTITY_SETS.has(entitySet)) return roles.length > 0;
     return true;
   };
+  // F-018 (RS-21): a capture record names its user and is seen by that user alone.
+  const owner = row.mockSeedForm?._srih_user_value;
   return seededUsers()
+    .filter((user) => owner === undefined || user.hubUserId === owner)
     .filter((user) => roleAllows(user.roles))
     .filter((user) => {
       if (row.scope === "hub-wide") return clearedTo(user.hubWideClearance);

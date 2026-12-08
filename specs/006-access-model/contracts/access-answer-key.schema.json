@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["packVersion", "seededHubUsers", "accessExpectations"],
   "properties": {
-    "packVersion": { "type": "string", "const": "2.14.0", "description": "The pack version the generator writes: 2.4.0 at F-006 (shared with F-007 after the merge; pr feedback 1 item 1), raised to the same 2.5.0 by both F-009 (F-009 plan.md) and F-013 (GEN-010, CR-F013-03), then to 2.6.0 by F-014 (DEC-F014-06), to 2.7.0 by F-017 (CR-F017-05), to 2.8.0 by F-019 (CR-F019-06), and to 2.9.0 by F-050 (mid-build decision 1), to 2.10.0 by F-028 (pr decision 2, DEC-F028-01), to 2.11.0 by F-051 (pr feedback 2 section 2), to 2.12.0 by F-016 (pr feedback 3), to 2.13.0 by F-023 (DEC-F023-07), and to 2.14.0 by F-041 (DEC-F041-09)" },
+    "packVersion": { "type": "string", "const": "2.14.0", "description": "The pack version the generator writes: 2.4.0 at F-006 (shared with F-007 after the merge; pr feedback 1 item 1), raised to the same 2.5.0 by both F-009 (F-009 plan.md) and F-013 (GEN-010, CR-F013-03), then to 2.6.0 by F-014 (DEC-F014-06), to 2.7.0 by F-017 (CR-F017-05), to 2.8.0 by F-019 (CR-F019-06), and to 2.9.0 by F-050 (mid-build decision 1), to 2.10.0 by F-028 (pr decision 2, DEC-F028-01), to 2.11.0 by F-051 (pr feedback 2 section 2), to 2.12.0 by F-016 (pr feedback 3), to 2.13.0 by F-023 (DEC-F023-07), to 2.14.0 by F-041 (DEC-F041-09), and to 2.15.0 by F-018 (DEC-F018-09)" },
     "seededHubUsers": { "type": "array", "minItems": 39, "maxItems": 100, "items": { "$ref": "#/$defs/SeededHubUser" } },
     "accessExpectations": {
       "type": "object",

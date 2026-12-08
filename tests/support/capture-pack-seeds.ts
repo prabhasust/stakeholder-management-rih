@@ -15,6 +15,7 @@ export interface UserExpectation {
   itemExpected: boolean;
   saveOutcome?: string;
   itemScope?: string;
+  matchedPeople?: Array<{ personId: string; organisationId: string }>;
 }
 export interface KeyCase { caseId: string; sourceRefs?: string[]; users: UserExpectation[] }
 export interface Rate { userId: string; from: string; to: string; matched: number; confirmed: number; rate: number | null }

@@ -146,7 +146,8 @@ describe("TS-25 CAP-C36 the planted item of another user", () => {
     const rows = seedRowsOf("srih_captureitems");
     expect(rows.length, "the records seed holds no capture item").toBeGreaterThan(0);
     for (const user of planted.users) {
-      const listed = ok(await harness.connector.listRecords(harness.as(user.userId), "capture-item", { pageSize: 100 }));
+      // The user column is asked for: a list returns only the id and version otherwise.
+      const listed = ok(await harness.connector.listRecords(harness.as(user.userId), "capture-item", { pageSize: 100, fields: ["user"] }));
       const seededIds = rows.map((record) => String(record.mockSeedForm.srih_captureitemid));
       const sees = listed.records.some((record) => seededIds.includes(record.id) && record.user === user.userId);
       expect(sees, user.userId).toBe(user.itemExpected);

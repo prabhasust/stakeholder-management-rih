@@ -12,14 +12,18 @@ import { createAccessDiagnostics } from "../../services/bff/src/logging/access-d
 import { createRegisterReader, type RegisterReader } from "../../services/bff/src/register/register-reads";
 import { captureSample } from "../support/capture-samples";
 import { ok } from "../support/records-model-fixtures";
-import { startRegisterStoreHarness, type RegisterStoreHarness } from "../support/register-store-harness";
+import { seedRowsOf, startRegisterStoreHarness, type RegisterStoreHarness } from "../support/register-store-harness";
 
 const NOW = new Date("2026-12-08T01:00:00.000Z");
 
-/** A seeded engager of the network team only, at this clearance. */
+/** Whether the pack seeds an opt-in decision for the user (F-018 T020); these tests start from none. */
+const hasSeededDecision = (hubUserId: string) => seedRowsOf("srih_calendaroptins")
+  .some((record) => record.mockSeedForm._srih_user_value === hubUserId);
+
+/** A seeded engager of the network team only, at this clearance, with no seeded decision. */
 function networkEngager(level: string): SeededUser {
   const found = seededUsers().find((user) => user.roles.includes("engager") && user.scopes.length === 1
-    && user.scopes[0] === "network" && user.clearance.network === level);
+    && user.scopes[0] === "network" && user.clearance.network === level && !hasSeededDecision(user.hubUserId));
   if (!found) throw new Error(`No seeded network engager is cleared to ${level}.`);
   return found;
 }
