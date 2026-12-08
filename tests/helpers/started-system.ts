@@ -24,7 +24,7 @@ import type { WebhookDoorPlan } from "../../mocks/ring-fence-probe/webhook-door-
 import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
 import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
-import type { MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
+import type { GraphMessage, MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
 import type { CalendarStore, GraphEvent } from "../../mocks/outlook-calendar/calendar-store";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
@@ -145,6 +145,8 @@ export interface StartedSystem {
   copyMailMessage(fromUserId: string, toUserId: string, messageId: string): void;
   /** F-018 (TS-15): changes one event in a user's calendar on the calendar mock, as its owner would in Outlook. */
   changeCalendarEvent(userId: string, eventId: string, change: (event: GraphEvent) => void): void;
+  /** F-018 (TS-21): changes one message in a user's mailbox on the mail mock. `resetMocks()` undoes it. */
+  changeMailMessage(userId: string, messageId: string, change: (message: GraphMessage) => void): void;
   readySeconds: number;
   stop(): Promise<void>;
 }
@@ -412,6 +414,12 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const message = store?.find(fromUserId, messageId);
       if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${fromUserId}.`);
       store.add(toUserId, structuredClone(message), "scenario-engine");
+    },
+    changeMailMessage(userId, messageId, change) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const message = manager.getBackendState<MailboxStore>(outlook.mail.runId)?.find(userId, messageId);
+      if (message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${userId}.`);
+      change(message);
     },
     changeCalendarEvent(userId, eventId, change) {
       const outlook = context.outlook as StartedOutlookMocks;

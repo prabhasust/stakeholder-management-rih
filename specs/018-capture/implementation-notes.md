@@ -68,6 +68,8 @@
 - T032 to T034, 9 Dec: the nine new files and `event-catalogue.test.ts` — 71 passed, 3 failed, each waiting for a later task (below) (**Observed**).
 - Planted faults, 9 Dec (**Observed**): the doors ignoring the switch, `currentDecision` ignoring the access a decision was made under, and offering declined or cancelled meetings, together failed 10 tests (TS-48, TS-14, TS-15); removed again. This also showed that TS-14 counted calendar reads across paths; each path now counts from its own start.
 
+- Whole suite after T034, 9 Dec, `npm test -- --maxWorkers=3` (**Observed**): 1,004 files passed, 12 failed; 9,435 tests passed, 32 failed, 19 skipped, 4 todo. All 32 are capture tests: waiting for a later task (31) or for the pack label of T020 (1). `npm run type-check`, `lint` and `build` passed; residency and Graph scope checks passed. Secret scan **not run** (needs a person).
+
 ### Still failing after US2, by the task that turns it green
 
 | Test | Task |
