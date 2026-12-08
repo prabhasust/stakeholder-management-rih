@@ -1,0 +1,30 @@
+gate: G3
+feature: 018-capture
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/018-capture/cost-model.md
+    sha256: "78ea5b839b779bec6bea9221194c19ea77b2717e974a4250893bab47a9bd0d65"
+  - path: specs/018-capture/data-model.md
+    sha256: "446f61370f83104ecc3a1529dc354a077bbcdebf8ad1ffe048408408c50529a3"
+  - path: specs/018-capture/plan.md
+    sha256: "5b47c4b0a002758943c930cfa2ec8a71f313bae2f8a8b5e66dc6bf3857fdbcba"
+  - path: specs/018-capture/quickstart.md
+    sha256: "ec19b15fca44fc5733e63e79c41b914371bfe2cd1ba805f2042fb9c40e752d90"
+  - path: specs/018-capture/research.md
+    sha256: "b1b2ce0c756558cdd73c0bfd2343e3e6854a209e47af0266a87063e6f3acbb44"
+  - path: specs/018-capture/threat-model.md
+    sha256: "59cfc98b4483a39bcb247a2d6e601e42a55a508c38185b4d301d0dfad4f198d6"
+  - path: specs/018-capture/contracts/capture-answer-key.schema.json
+    sha256: "9b3abaeab374250c63b7d97b7f5327a59df1a134cbd31e6cd68bd29c53cf648a"
+  - path: specs/018-capture/contracts/capture-bff.openapi.yaml
+    sha256: "a9d4001b141f18f6d6ba67d41506c968232c8ebb8eb41c60eeceda5e77d0bc12"
+  - path: specs/018-capture/contracts/capture-ports.md
+    sha256: "4383573fc5c0851b3fc2c04c0072020e3bda922c3c04707e48633452ce0aaac1"
+  - path: specs/018-capture/contracts/capture-screens-ui.md
+    sha256: "a35e06a99936c493aab29b827d54c8098b057b7b5304c56fe60a47383cee191c"
+notes: "G3 (plan) approved for F-018 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 8 Dec 2026.\n\nReview pass 3: 0 blocking. All earlier blocking findings are fixed (plan feedback 1 and 2).\n\nSpectral, run by the coordinator at 15:36 on capture-bff.openapi.yaml with .spectral.yaml: 16 errors and 22 warnings.\n- All 16 errors are one rule, srih-operation-declares-security (API-05). The file declares security only at the top level.\n- **Binding for the tasks stage:** the first contract task gives every operation its own security requirement, and Spectral must then show 0 errors.\n\nThe security lead's decisions stay open. Each is built in its restrictive interim; DLG-001 does not cover them:\n- DEC-F018-27: calendar matching under the opt-in access rule. Interim: matching switched off.\n- DEC-F018-05: a hand-saved meeting reads one event without opt-in. Interim: no meeting save.\n- DEC-F018-13 and OI-02: the Outlook add-in and the app registration letting Teams and Outlook clients request hub tokens. Interim: no add-in.\n- OI-10: owner-only enforcement in the real store.\nWith all of them open, only pasted notes and seeded items reach the inbox.\n\nCarried to the tasks stage: the four \"Worth fixing\" points of pass 3, including the TS-49 change-set split (60, 60, 60, 60 and 54)."
