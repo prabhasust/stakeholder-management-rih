@@ -1,16 +1,21 @@
 # Pictures beside the target (F-052 T030; FR-020, FR-025)
 
-**Ready for review.** 8 December 2026. Every screen of the list is pictured, the F-023 risk screens included (taken
-after the base merge `0c66553e`). Four visible matters stay for the owner to look at (below). F-041 changes no screen.
+**Ready for review.** Retaken 9 December 2026 (follow-up FU-F052-01, branch `chore/f052-followup`): **every** picture
+was taken again on the merged base `210910b7`, which holds F-052, F-023 and F-041. `npm run test:e2e:shots-theme-v3-after`:
+575 passed, 4 skipped (Observed). All 17 F-023 risk screens and dialogs are in the screen list and pictured. Four
+visible matters stay for the owner to look at (below). F-041 changes no screen.
 
-**Taken before the merge:** the pictures of every other screen. The merge brought F-023's changes to Home and to some
-register screens; those screens were not pictured again, and the standing theme checks ran on them after the merge.
-The six `shell-not-ready-risks-*` pictures show a page the merge replaced with the risk register: they are out of date
-and are not in the screen list.
+The six `shell-not-ready-risks-*` pictures, of a page the risk register replaced, are deleted.
+
+**Looked at by the coordinator, 9 Dec:** `risk-register-table`, `risk-register-matrix` and `risk-page` (light, 1440),
+`home-risk-matrix` (dark, 1440), `risk-edit-form` and `risk-clear-escalation-dialog` (light, 390). Each shows the
+version 3 look: slate canvas, pale menu with the warm current-item bar, navy main button, chips with an icon and a word,
+16 px fields on a phone. The other risk pictures were not opened one by one; their theme checks are in
+`implementation-notes.md` (follow-up section).
 
 **How to find a picture.** `<screen>-<set>-<width>.png` in this folder: set `light`, `dark` or `contrast`; width `1440`
 or `390`. The More panel has its three phone pictures only. Open `../../design/target.html` beside it. Each
-`*.names.json` lists who the picture shows; `npm run evidence:names` checks them (83 screens, 0 problems, observed).
+`*.names.json` lists who the picture shows; `npm run evidence:names` checks them (96 screens, 0 problems, observed 9 Dec).
 
 The light pictures are the ordinary browser frame. Dark and contrast are chosen through the Teams frame, as F-051 did,
 so they have no product name, search box or "Create".
@@ -48,6 +53,10 @@ measured, not seen: `../layout/compare.md` and `../layout/triage.md`.
 | 27 | `risk-page` | 5, 6 | Met: T1 to T6 | A, B |
 | 27 | `risk-new-form` | 4 (inputs) | Met: T4, T5, T7 (16 px inputs at 390) | B |
 | 27 | `home-risk-matrix`: Home scrolled to the 5 x 5 matrix; 20 px counts, 11 px band words, in the tint inks | 1, §0 values | Met: T4, T5 | — |
+| 27 | `risk-register-matrix` | 3, 4 | Met: T1, T3 to T5, T7 | B |
+| 27 | `risk-edit-form` | 4 (inputs) | Met: T4, T5, T7 (16 px inputs at 390) | B |
+| 27 | `risk-escalated-list` | 3, 4 | Theme checks only (not opened) | B |
+| 27 | Risk dialogs: `risk-escalate-dialog`, `risk-clear-escalation-dialog`, `risk-close-dialog`, `risk-archive-dialog`, `risk-change-owner-dialog`, `risk-add-person-dialog`, `risk-remove-person-dialog`, `risk-link-issue-dialog`, `risk-link-interaction-dialog`, `risk-unlink-dialog` | 4 (inputs) | `risk-clear-escalation-dialog` met: T4, T5, T7 (16 px note box at 390); the others theme checks only (not opened) | B |
 
 ## Open matters
 
