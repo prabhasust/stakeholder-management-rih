@@ -78,7 +78,7 @@ export function lockedMessageReply(sequenceNumber: number, lockedUntil = new Dat
     headers: {
       "content-type": "application/json",
       BrokerProperties: JSON.stringify({
-        MessageId: `MSG-STUB-${sequenceNumber}`, LockToken: "33333333-3333-4333-8333-333333333333", SequenceNumber: sequenceNumber,
+        MessageId: `MSG-STUB-${sequenceNumber}`, LockToken: "test-only-lock", SequenceNumber: sequenceNumber,
         DeliveryCount: 1, EnqueuedTimeUtc: new Date().toUTCString(), LockedUntilUtc: lockedUntil.toUTCString(),
       }),
     },

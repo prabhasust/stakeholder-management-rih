@@ -61,7 +61,7 @@ describe("t_flt_04 what is retried", () => {
 
 describe("t_ret_01 a 410 on a retried delete or unlock", () => {
   const settle = (settlement: "done" | "give_back", lockedFor: number) => stub.connector({ variables: { CON22_ATTEMPT_TIMEOUT_MS: "300" } }).settle({
-    source: "queue", messageId: "MSG-STUB-1", sequenceNumber: 1, lockToken: "33333333-3333-4333-8333-333333333333",
+    source: "queue", messageId: "MSG-STUB-1", sequenceNumber: 1, lockToken: "test-only-lock",
     lockedUntil: new Date(Date.now() + lockedFor).toISOString(), settlement,
   });
   const thenGone = (first: StubReply) => stub.script((_call, index) => (index === 0 ? first : { status: 410 }));

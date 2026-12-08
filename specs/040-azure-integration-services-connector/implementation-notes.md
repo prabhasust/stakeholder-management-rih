@@ -29,6 +29,7 @@ Times are local, 2026-12-08. No commit is made by this run.
 | T039 | 15:05 | documents against the code; quickstart steps recorded below |
 | T040 | 15:15 | hand-off documents (`sandbox-handoff.md`, `runbook.md`, `release-notes.md`); no test |
 | T041 | 15:35 | `build`, `lint`, `type-check`: pass. `npm test -- --changed chore/sdd-factory-setup --maxWorkers=3`: 411 files, 3,232 passed, 19 skipped, 2 todo. Traceability: see below |
+| G5 round | 16:20 | full `npm test -- --maxWorkers=3`: 845 files, 844 passed, 1 failed; 7,402 passed, 1 failed, 19 skipped, 4 todo. The failure was real: `foundation-scan.test.ts` took a made-up lock token in three of this feature's test files for a secret. The values now say `test-only-lock`; the scan is unchanged. Re-run of the scan and the F-040 unit and integration suites: pass; `lint`, `type-check`: pass. Browser smoke set (7 specs, WVR-E2E-01): 55 passed, 2 skipped. No full end-to-end run (no shell, theme, framework or access-model change). The two tracked reports Playwright deletes were put back |
 | T042 | not done | blocked until the base branch is merged in: see "Hand-offs" |
 | T043 | not done | waits for T042 and the seed review records |
 

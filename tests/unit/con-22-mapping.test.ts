@@ -64,7 +64,7 @@ describe("t_out_01 only the targets named in settings", () => {
     expect(failureOf(await connector.receive({ from: "held_aside_queue" as never }))).toBe("forbidden entity_not_in_settings");
     const settled = await connector.settle({
       source: "another-queue" as never, messageId: "MSG-A", sequenceNumber: 1,
-      lockToken: "11111111-1111-4111-8111-111111111111", lockedUntil: new Date().toISOString(), settlement: "done",
+      lockToken: "test-only-lock", lockedUntil: new Date().toISOString(), settlement: "done",
     });
     expect(failureOf(settled)).toBe("forbidden entity_not_in_settings");
     expect(harness.mock.requestLog(harness.runId)).toEqual([]);
