@@ -26,12 +26,20 @@ function signInSituations(): string[] {
 const NAMED_STATES: Record<number, readonly string[]> = {
   1: ["first visit", ...signInSituations()],
   6: NAVIGATION_CATALOGUE.filter((item) => !item.built).map((item) => item.itemKey),
-  12: ["card view", "table view"],
+  // F-052 (FR-013): the theme is checked on every state a person can meet, not only the loaded one.
+  12: ["card view", "table view", "detail panel", "card selected", "loading", "empty", "no match", "error"],
   13: ["card view", "table view"],
   14: ["summary", "details", "roles seen", "linked records", "owners"],
   15: ["people", "tree", "owners"],
+  16: ["error"],
+  17: ["error"],
   24: ["list", "record", "page"],
   25: ["empty", "answer"],
+  26: [
+    "engager view", "form error", "form refused", "form foot", "edit form", "edit form error", "remove confirmation",
+    "removed empty", "source panel", "source panel error", "interaction not found", "person history",
+    "person history empty", "person history error", "person history no match", "organisation history",
+  ],
 };
 
 function missing(screens: readonly DesignScreen[], notOnTheBase: readonly number[]): string[] {

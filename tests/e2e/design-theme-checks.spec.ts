@@ -92,7 +92,7 @@ const untokened = (page: Page) => page.evaluate(() => {
 for (const screen of DESIGN_SCREENS) {
   test(`${screen.id} wears the theme`, async ({ page }) => {
     await showInBrowser(page, screen);
-    await waitUntilLoaded(page);
+    await waitUntilLoaded(page, screen);
 
     const sidebar = await sidebarColour(page);
     if (sidebar !== null) expect.soft(sidebar, "(a) sidebar").toBe(await resolved(page, "background-color", "--component-sidebar-background"));

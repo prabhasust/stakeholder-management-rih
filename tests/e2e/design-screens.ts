@@ -8,10 +8,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { Situation } from "../../apps/web/src/shared/situation";
 import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
 import { pageIds, userWithMostRecords } from "../helpers/framework-key";
-import { keyPersonTimelines } from "../support/interaction-doors";
+import { keyPersonTimelines, keyTimelines } from "../support/interaction-doors";
+import { keyRemovalCases, openedSourceCase } from "../support/interaction-writes";
 import {
   archiveDialog, confirmDialog, duplicateWarningDialog, moveDialog, openAccessRefused, openCommandPalette,
   openHubUnavailable, openMorePanel, openPrivacyNotice, openSignInMessage, openUserMenu, ownerPickerDialog, userWithRole,
+  openEditForm, openEditFormWithError, openFormWithErrors, openHistory, openHistoryEmpty, openHistoryError, openHistoryNoMatch,
+  openLogFormRefused, openMissingInteraction, openRemoveConfirmation, openRemovedListEmpty, openSourcePanel,
+  openStakeholderPanel, openStakeholdersEmpty, openStakeholdersError, openStakeholdersLoading, openStakeholdersNoMatch,
   type DialogCase,
 } from "./design-screen-states";
 import { moveTo, signInAsSeeded } from "./framework-support";
@@ -41,6 +45,10 @@ export interface DesignScreen {
   userMenuCovered?: boolean;
   /** True when every control of the screen is switched off while it waits, so the keyboard has nowhere to go. */
   nothingToFocus?: boolean;
+  /** True when the screen is the wait itself: its loading bars never go, so no spec waits for them to. */
+  staysLoading?: boolean;
+  /** What to do once the SIMULATED DATA tag has been seen, when the part to look at is further down the page. */
+  thenScroll?: (page: Page) => Promise<void>;
 }
 
 interface RegisterKeyEntry { caseId: string; seededUser: string; tree?: { focus: string } }
@@ -224,6 +232,60 @@ const INTERACTION_ENTRIES: readonly DesignScreen[] = [
     (page) => page.getByTestId("removed-interactions").or(page.getByTestId("empty-state"))),
 ];
 
+// F-052 (FR-013): the remaining states of the stakeholder list, the create forms and F-016's screens.
+const register = (id: string, row: number, state: string, open: DesignScreen["open"], extra: Partial<DesignScreen> = {}): DesignScreen =>
+  ({ id, row, states: [state], feature: "F-014", user: REGISTER_USER, open, ...extra });
+
+// Below 1280 px the detail panel is a modal over the list, so it covers the user menu.
+const REGISTER_STATE_ENTRIES: readonly DesignScreen[] = [
+  register("register-stakeholder-panel", 12, "detail panel", (page) => openStakeholderPanel(page, "table"), { userMenuCovered: true }),
+  register("register-stakeholder-card-selected", 12, "card selected", (page) => openStakeholderPanel(page, "cards"), { userMenuCovered: true }),
+  register("register-stakeholder-loading", 12, "loading", openStakeholdersLoading, { staysLoading: true }),
+  register("register-stakeholder-empty", 12, "empty", openStakeholdersEmpty),
+  register("register-stakeholder-no-match", 12, "no match", openStakeholdersNoMatch),
+  register("register-stakeholder-error", 12, "error", openStakeholdersError),
+  register("register-new-person-form-error", 16, "error", openFormWithErrors("/stakeholders/people/new")),
+  register("register-new-organisation-form-error", 17, "error", openFormWithErrors("/stakeholders/organisations/new")),
+];
+
+const interactionState = (id: string, state: string, user: string, open: DesignScreen["open"], extra: Partial<DesignScreen> = {}): DesignScreen =>
+  ({ id, row: 26, states: [state], feature: "F-016", user, open, ...extra });
+
+const SOURCE = openedSourceCase("email");
+const REMOVAL = keyRemovalCases().find((entry) => entry.caseId === "INT-14-1")!;
+const answeredTimelines = keyPersonTimelines().filter((timeline) => timeline.expect === "ok");
+const HISTORY = [...answeredTimelines].sort((a, b) => b.entries.length - a.entries.length)[0];
+const NO_HISTORY = answeredTimelines.find((timeline) => timeline.entries.length === 0)!;
+const ORGANISATION_HISTORY = keyTimelines().find((timeline) => timeline.recordType === "organisation" && timeline.expect === "ok" && timeline.entries.length > 0)!;
+const personPath = (id: string) => `/stakeholders/people/${id}`;
+const scrollToFoot = async (page: Page): Promise<void> => { await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); };
+const scrollToSource = async (page: Page): Promise<void> => { await page.getByTestId("source-panel").evaluate((panel) => panel.scrollIntoView({ block: "center" })); };
+
+const INTERACTION_STATE_ENTRIES: readonly DesignScreen[] = [
+  interactionState("interactions-home-engager", "engager view", userWithRole("engager"),
+    async (page) => { await moveTo(page, "/interactions"); await expect(page.getByTestId("page-title")).toHaveText("Interactions"); }),
+  interactionState("interaction-new-form-error", "form error", userWithRole("engager"), openFormWithErrors("/interactions/new")),
+  interactionState("interaction-new-form-refused", "form refused", userWithRole("engager"), openLogFormRefused),
+  interactionState("interaction-new-form-foot", "form foot", userWithRole("engager"),
+    async (page) => { await moveTo(page, "/interactions/new"); await expect(page.getByTestId("interaction-form")).toBeVisible(); }, { thenScroll: scrollToFoot }),
+  interactionState("interaction-edit-form", "edit form", SOURCE.seededUser, (page) => openEditForm(page, SOURCE.interaction)),
+  interactionState("interaction-edit-form-error", "edit form error", SOURCE.seededUser, (page) => openEditFormWithError(page, SOURCE.interaction)),
+  interactionState("interaction-remove-confirmation", "remove confirmation", REMOVAL.seededUser,
+    (page) => openRemoveConfirmation(page, REMOVAL.steps[0].interaction)),
+  interactionState("interaction-removed-list-empty", "removed empty", userWithRole("data_steward"), openRemovedListEmpty),
+  interactionState("interaction-source-panel", "source panel", SOURCE.seededUser,
+    (page) => openSourcePanel(page, SOURCE.interaction, "opened"), { thenScroll: scrollToSource }),
+  interactionState("interaction-source-panel-error", "source panel error", SOURCE.seededUser,
+    (page) => openSourcePanel(page, SOURCE.interaction, "error"), { thenScroll: scrollToSource }),
+  interactionState("interaction-not-found", "interaction not found", HISTORY.seededUser, openMissingInteraction),
+  interactionState("person-history", "person history", HISTORY.seededUser, (page) => openHistory(page, personPath(HISTORY.recordId))),
+  interactionState("person-history-empty", "person history empty", NO_HISTORY.seededUser, (page) => openHistoryEmpty(page, personPath(NO_HISTORY.recordId))),
+  interactionState("person-history-error", "person history error", HISTORY.seededUser, (page) => openHistoryError(page, personPath(HISTORY.recordId))),
+  interactionState("person-history-no-match", "person history no match", HISTORY.seededUser, (page) => openHistoryNoMatch(page, personPath(HISTORY.recordId))),
+  interactionState("organisation-history", "organisation history", ORGANISATION_HISTORY.seededUser,
+    (page) => openHistory(page, `/stakeholders/organisations/${ORGANISATION_HISTORY.recordId}`)),
+];
+
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [
   { row: 27, what: "any other screen: scripts/list-routes.ts finds none" },
@@ -231,7 +293,7 @@ export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceF
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
-  ...INTERACTION_ENTRIES,
+  ...INTERACTION_ENTRIES, ...REGISTER_STATE_ENTRIES, ...INTERACTION_STATE_ENTRIES,
 ];
 
 /**
@@ -243,19 +305,26 @@ async function endLastVisit(page: Page): Promise<void> {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 }
 
+/** Opens the screen, waits for the SIMULATED DATA tag, then scrolls to the part the screen is about. */
+async function openAndCheck(page: Page, screen: DesignScreen): Promise<void> {
+  await screen.open(page);
+  await expect(page.getByTestId("simulated-data-marker")).toBeInViewport();
+  await screen.thenScroll?.(page);
+}
+
 /** Shows a screen again in a page that has shown it: a full load signs the cached account in again (support.ts openSignedIn). */
 export async function reshowScreen(page: Page, screen: DesignScreen, set: ValueSet): Promise<void> {
   await endLastVisit(page);
   await page.goto(`/?host=teams&theme=${THEME_OF_SET[set]}`);
   if (screen.user !== null) await acceptPrivacyNoticeIfShown(page);
-  await screen.open(page);
-  await expect(page.getByTestId("simulated-data-marker")).toBeInViewport();
+  await openAndCheck(page, screen);
 }
 
 /**
  * Waits until the loading bars of the page are gone. The style guide shows loading bars as a sample, which stay.
  */
-export async function waitUntilLoaded(page: Page): Promise<void> {
+export async function waitUntilLoaded(page: Page, screen?: DesignScreen): Promise<void> {
+  if (screen?.staysLoading) return;
   await expect(page.locator("[data-testid='skeleton']:not(.style-guide-preview *)")).toHaveCount(0, { timeout: 20_000 });
 }
 
@@ -266,8 +335,7 @@ export async function showInBrowser(page: Page, screen: DesignScreen): Promise<v
     await signInAsSeeded(page, screen.user);
     await acceptPrivacyNoticeIfShown(page);
   }
-  await screen.open(page);
-  await expect(page.getByTestId("simulated-data-marker")).toBeInViewport();
+  await openAndCheck(page, screen);
 }
 
 /**
@@ -281,6 +349,5 @@ export async function showScreen(page: Page, screen: DesignScreen, set: ValueSet
     await signInAsSeeded(page, screen.user);
     await acceptPrivacyNoticeIfShown(page);
   }
-  await screen.open(page);
-  await expect(page.getByTestId("simulated-data-marker")).toBeInViewport();
+  await openAndCheck(page, screen);
 }

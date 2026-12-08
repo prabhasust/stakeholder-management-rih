@@ -1,0 +1,12 @@
+gate: G4
+feature: 052-theme-version-3-light
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/052-theme-version-3-light/tasks.md
+    sha256: "85c7568a2002a219cc7d553008a750aed743c3d6471a9f4a249f9960f950e086"
+notes: "G4 (tasks) approved for F-052 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 8 Dec 2026, 15:41.\n\nReview pass 3: 0 blocking. All earlier findings are fixed.\n\nBuild notes:\n- No speed run or load test (owner, 8 Dec 2026).\n- Existing tests inside npm test and test:e2e still run.\n- F-052 changes the shared shell, so run the full browser suite once at the end, under WVR-E2E-01.\n- Do the mid-build screen check (Q4) after the token and shell tasks. The coordinator reviews the pictures.\n- Run the full npm test once, at G5, with --maxWorkers=3."
