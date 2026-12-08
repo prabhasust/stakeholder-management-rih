@@ -1,12 +1,15 @@
 # sdd-cloud phase 1 evidence (T020)
 
 **Needs input.** Part A passed on the laptop's arm64 build, and part B, the screenshot comparison,
-ran on 8 Dec 2026 (owner: "run part B now"). The owner's cloud probe (part C) found two defects,
-now fixed, and is to be run again. The owner decided Q13 from part B on 8 Dec 2026: cloud
-pictures are accepted, with a laptop check at each pr gate. Phase 1 stops after this file is
-complete: the owner reviews it before anything else is built.
+ran on 8 Dec 2026 (owner: "run part B now"). The owner decided Q13 from part B on 8 Dec 2026: cloud
+pictures are accepted, with a laptop check at each pr gate. The owner's first cloud probe (part C)
+found two defects, both fixed. The rerun on 8 Dec 2026 completed the round trip: the spec stage in
+the cloud, a local G2 decision, then the plan stage in the cloud. It found one new defect (defect 3:
+the agent's `python3` in the image has no PyYAML), which the owner decides on. Two values are still
+to be recorded: each execution's peak memory. Phase 1 stops here: the owner reviews this file
+before anything else is built.
 
-Labels: **Observed** (run and seen), **not run yet**.
+Labels: **Observed** (run and seen), **Inferred** (reasoned, not run), **not run yet**.
 
 ## A. Builder: inside the built image
 
@@ -201,6 +204,65 @@ execution metrics) and how long each step took.
   - It also found a probe-only issue: F-900's number 1 made `specs/001-probe-feature` beside the
     real `specs/001-…`. Step 8 now takes the real spec folders out of the probe branch.
   - Not yet recorded for this run: the peak memory and step times (Cloud Run console).
+- Part C, rerun (owner, 8 Dec 2026). The owner ran steps 3, 5 and 8 to 10 with a git-ignored script
+  on the laptop that logs each step's time; the builder read its results files and the probe clone
+  `/tmp/sdd-cloud-probe-2` (Observed, unless marked).
+  - Image build in Cloud Build at `f39c88d2`: 334 s. Apply with the new digest: 110 s.
+  - Spec stage: run `F-900-20261208T095621-380d`, execution `sdd-step-775sh`, 250 s; the stage
+    itself ran 09:57:08 to 10:00:36 UTC (its audit file). `pull`: 5 s. Branch `sdd/F-900` at
+    `f1a6013e`, tree `6b005a37d677…`; `sdd status`: F-900 awaiting spec. Specify ran on Opus 5.5
+    and the spec review on Sonnet 5.5. The review, which stopped on credit in the first probe,
+    completed (the owner uses the subscription token since 8 Dec 2026).
+  - Local decision: the owner approved G2 at 10:02:40 UTC with `sdd approve F-900 spec`. `run`
+    committed the approval record as `ad60cf22` ("local changes before cloud run") and sent it
+    to the job.
+  - Plan stage: run `F-900-20261208T100242-3e07`, execution `sdd-step-79fg2`, 300 s; the stage
+    ran 10:03:13 to 10:07:49 UTC. `pull`: 5 s. Branch at `c8d40746`, tree `81af7b05d0f0…`;
+    `sdd status`: F-900 awaiting plan. Plan on Opus 5.5, plan review on Sonnet 5.5.
+  - Each execution's log ends "Status: failed" at its `gate-*` step. That is how the driver stops
+    at a gate (`tools/sdd.py`, `status_of`), as on the laptop; `sdd status` reads it as awaiting.
+  - Each pull cleared the lease (`.sdd/cloud/leases` is empty) and brought back the execution's
+    audit file (`.sdd/audit.d/sdd-step-775sh.jsonl`, `sdd-step-79fg2.jsonl`).
+  - Defect 2's fix holds: both stages ran `check_gate.py` through the repository's allow list (the
+    stage log). The plan stage's setup script (`.specify/scripts/bash/setup-plan.sh`) was refused,
+    so the agent filled the plan template by hand. That script is not on the allow list, so a
+    laptop run is refused the same way (Inferred: `tools/agent_stage.py` passes no permission
+    flags).
+  - **Defect 3, new, not fixed.** The plan stage could not run the residency and Graph-scope
+    checks ("PyYAML isn't installed here"). The agent's `python3` in the image is Debian's
+    `/usr/bin/python3` 3.11.2, which has no PyYAML (Observed in `sdd-cloud:local`); only the
+    driver's venv has it (Dockerfile, the venv step). The laptop's `python3` has PyYAML
+    (Observed). So `check_residency.py`, `check_graph_scopes.py`, `check_registers.py` and
+    `check_skills.py` run on the laptop but fail in a job, and `check_gate.py` falls back to its
+    reader without PyYAML. This breaks SC-01 ("match what the same stage would have left on the
+    laptop") for every stage that runs those checks. For this documents-only probe it changed only
+    the plan's checks line. The hooks do not import PyYAML, so the guards are not affected.
+    PROPOSAL: add Debian's `python3-yaml` to the image's packages, and a self-test line that the
+    agent's `python3` imports `yaml`. It is an image dependency, so a decision record under spec
+    Q9 if the owner wants one. The owner decides whether it is fixed before the phase 1 stop or in
+    phase 2.
+  - Not yet recorded: each execution's peak memory (Cloud Run console, execution metrics).
+  - Not run yet: the refusal case. `sdd-cloud run F-900` while the plan gate waits should refuse,
+    saying F-900 is waiting for a person to decide the plan gate (`actions.py`; unit-tested in
+    `tests/test_actions.py`, case F-911).
+- Builder's review of the probe's spec and G2 pack (8 Dec 2026, asked for after the owner had
+  approved G2; Observed against the files in the probe clone):
+  - Sound for a synthetic probe; the approval stands. The pack's four hashes match the files,
+    `spec.md` is unchanged since approval, every file the probe changed is in F-900's spec or pack
+    folder apart from finding 1, and the three assumed defaults (no product behaviour, no
+    baseline ID, specify and plan only) match the phase 1 row of `plan.md`.
+  - Findings, none of which depends on where the stage ran:
+    1. The probe spec's FR-005 and SC-003 allow changes in three places, but `sdd approve` writes
+       `governance/approvals/001-probe-feature/G2.yaml`, so SC-003 fails as written. That record
+       holds the approver's name and GitHub login, so the probe branch is never pushed.
+    2. The spec's "Sources used" gives `0b7a6401bcca` for `tools/sdd-cloud/docs/plan.md`; the file
+       is `0b7a6401bccc`. The spec review reported that hash as checked and matching.
+    3. The G2 pack says no independent spec review ran, but `reviews/spec-review.md` is in the
+       same commit: the pack was written before the review and not updated.
+    4. The probe spec's SC-002 refusal case was not shown (see "Not run yet" above).
+  - The plan stage's own review found findings 1 and 2 independently (its PD-01 and the hash).
+- Secret scan by the builder, 8 Dec 2026: `gitleaks git --no-banner --log-opts="main..HEAD" .` at
+  `f39c88d2`, 179 commits, no leaks (Observed).
 - Secret scans run by the owner, 8 Dec 2026 (owner's words: "gitleaks clean on both"):
   `gitleaks git --no-banner --log-opts="98b284cc..HEAD" .` and
   `gitleaks dir --no-banner tools/sdd-cloud`, covering commits `60bd2abf`, `fc7ffe6e` and
@@ -212,3 +274,5 @@ execution metrics) and how long each step took.
 |---|---|
 | `tools/sdd-cloud/docs/tasks.md` T004, T020, T063 to T068; plan sections 4, 6, 10, 11 | branch `chore/sdd-cloud` at `36df9729` |
 | `tools/sdd-cloud/docs/verification-notes.md` | `b3026c19` |
+| Rerun: probe clone `/tmp/sdd-cloud-probe-2` (branch `probe/sdd-cloud` at `c66bcb4c`, `sdd/F-900` at `c8d40746`), its `.sdd/logs/F-900.log` and audit files; the owner's results files | 8 Dec 2026 |
+| `tools/sdd.py` `status_of`; `tools/sdd-cloud/sdd_cloud/actions.py`; `tools/sdd-cloud/image/Dockerfile`; `.claude/settings.json` allow list | branch `chore/sdd-cloud` at `f39c88d2` |
