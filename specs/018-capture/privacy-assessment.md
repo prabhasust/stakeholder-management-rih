@@ -22,7 +22,8 @@ calendar matching and capture as NFR-PRV-01 asks; the privacy review is signed b
 - No body of any email or meeting is kept (Source: FR-011, FR-019).
 - At most 25 people per item; the rest only counted (DEC-F018-15). The user is listed like any other participant,
   because they are proposed on the interaction (FR-004).
-- An attachment is named on the item by a short hash of its reference and a cut name; no content.
+- An attachment is named on the item by a short hash of its reference and a cut name; no content. Files that do not
+  fit the confirm write are held only as those hashes until their references are written (data-model §9.2).
 - Matches to register people are worked out at each open, never stored (Source: FR-004).
 - The shared identity is a SHA-256 hash, so no sender domain or address is kept on the record (ADR-F018-06).
 - Dismissal empties every value except status, source type, source reference, user, time, scope and sensitivity
@@ -31,6 +32,8 @@ calendar matching and capture as NFR-PRV-01 asks; the privacy review is signed b
 
 ## 3. Choice and notice
 
+- Calendar matching is **not switched on** until the security lead records yes to DEC-F018-27: until then it reads no
+  calendar and writes no opt-in record (data-model §3.1). The rest of this section applies once it is.
 - Calendar matching is **off** until the user turns it on (Source: FS-CAP-02; P-02). One action turns it on or off.
 - **R1 (Decided, G2)**: the newest decision wins; an older "on" never turns matching back on; when no readable record
   exists, the hub records "off" first. Opt-out stops reads at once and discards the read point (Source: NFR-PRV-03).

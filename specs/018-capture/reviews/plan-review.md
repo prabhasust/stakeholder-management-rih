@@ -1,83 +1,56 @@
 # Independent review: plan gate
 
-Blocking findings: 2
+Blocking findings: 0
 
-Pass: 2. Feature F-018, 8 Dec 2026. Reviewed the working tree after plan feedback 1 (not yet committed).
-Verdict: **Needs input**. All seven pass 1 blocking findings are addressed. Both findings below need a recorded decision
-by a person; neither needs a redesign if the answer is yes.
+Pass: 3. Feature F-018, 8 Dec 2026. Reviewed the working tree after plan feedback 2 (not yet committed).
+Verdict: **Ready for review**. N1 and N2 are fixed. The security lead's decisions listed below are still open, each with
+a restrictive interim.
 
-`spec.md` has not changed since G2 (`check_gate.py --feature 018 --gate G2` and `--baseline` passed, Observed). The file
-hashes I recomputed match G3 pack §1 (Observed). I did not lint or parse the OpenAPI file: the coordinator still has to
-(P5 open).
+`spec.md` has not changed since G2. `check_gate.py --feature 018 --gate G2`, `--baseline`, the residency check and the
+Graph scope check passed. The file hashes I recomputed match G3 pack §1 (all Observed). The Spectral lint and a parse of
+the OpenAPI file have **not** run (my parse attempt needed approval too): the coordinator still has to run the lint (P5
+open).
+
+**Before approving**: unless the security lead says yes to DEC-F018-27, calendar matching ships switched off. If
+DEC-F018-05 is also left open, no meeting can be saved by hand. If DEC-F018-13 is left open, there is no Outlook add-in.
+With all three open, no email or meeting can be saved or matched in a normal start: only pasted notes and seeded items
+reach the inbox.
 
 ## Blocking
 
-- **N1. `data-model.md` §3, DEC-F018-27 (`plan.md` "G2 approval note" 1; G3 pack §5): the plan builds a departure from
-  the approved spec before the security lead has decided it.**
-  - FR-041 says opt-in records take the same scope and sensitivity rule as capture items. Story 3 sc. 17 tests it. The
-    plan labels them `hub-wide` and `general` and builds that as the interim ("built as A").
-  - The reason is sound: with FR-041's labels, the move-away-and-back path of pass 1 B1 reads the calendar again. So
-    FR-041 and G2 condition R1 cannot both be met as written. Plan feedback 1 ("needs no new approval") does not cover
-    this, as the plan itself says.
-  - It is a security control and data handling, which DLG-001 does not delegate. The most restrictive interim is option
-    C (matching not switched on), not A. The pack's "Built as recommended: no calendar is read" is misleading: under A,
-    calendars of opted-in users are read.
-  - It also drops these rows out of the access log (`ring-fencing-residency.md`, "Opt-in" row).
-
-  Fix: the owner, as security lead, records yes or no to DEC-F018-27 (not the coordinator), and FR-041 and Story 3
-  sc. 17 are noted as amended for this table. Until then, change the interim to C. (FR-041, R1)
-
-- **N2. `data-model.md` §2.2, DEC-F018-15 (`plan.md` decisions table; G3 pack §3): files beyond 20 on one email are
-  never stored.**
-  - FR-021 requires each kept file attachment to be stored. FR-030 allows no lost attachment beyond FR-024's two
-    exceptions. This is a third case, and the spec is not changed.
-  - Plan feedback 1 B3 said "No attachment may be lost". Its "not proposed, add by hand" rule (B2) covers people only.
-    The table nevertheless marks the cap **Decided** by that feedback.
-  - Telling the user to keep the files in Outlook does not store them. The user cannot add them to the interaction in
-    this feature.
-
-  Fix: either the product owner and compliance owner record this as an accepted exception to FR-021 and FR-030 in the G3
-  approval (and mark it so, not as already decided), or the design lets every storable file be ticked and stored within
-  the 60 writes. (FR-004, FR-021, FR-030)
+None.
 
 ## Worth fixing
 
-- `data-model.md` §2.2 "It fits 4,000" (B2): the sum does not hold at the worst case. Names are cut "as written" but the
-  title is only limited to 200 characters. An entry is about 172 characters, not 170, and a title of 200 quote marks
-  takes the column to about 4,007 (Inferred). TS-24 would catch it. Cut the title as written too, or drop entries until
-  the measured JSON fits, as §2.1 does.
-- `test-strategy.md` TS-25: it still expects a two-scope user's records, all five tables, to get the combined scope.
-  Say what opt-in rows get, to match the N1 answer.
-- `data-model.md` §4: "At any `off` row" the read point is discarded. After `access_changed`, the old read point may
-  carry a label the user can no longer read, so it cannot be changed. Say that only a readable one is discarded and any
-  other is left unused.
-- `threat-model.md` R-08: the residual also covers a user who loses the capture role and gets it back with the same
-  scopes. Feedback B1 said any change means "off". List R-08 beside DEC-F018-27 in G3 pack §5 so the security lead sees
-  it.
-- `capture-bff.openapi.yaml`, `ConfirmRequest.people`: the unquoted description inside `{…}` holds a comma, so YAML cuts
-  it at "link" and reads the rest as a stray key (Inferred). Quote it before the lint.
-- `data-model.md` §2.2 and contract `confirmCaptureItem`: say what happens when a kept attachment key is not found in
-  the message read at confirm. It should refuse and save nothing, not drop the file.
+All four come from the revision 3 changes. None needs another plan round; they can be carried into tasks.
 
-## Pass 1 findings
+- `test-strategy.md` TS-49 (and `data-model.md` §9.2 "Largest case"): the integration case asks for "a rate record and
+  250 kept files". Only a matched meeting has a rate record, and only an email has files, so confirm can never meet both.
+  Fix: through the door, expect change sets of 60, 60, 60, 60 and 54 (20 references in the confirm set). Keep the
+  rate-record case (…55) as a unit test of `confirmChangeSets`, as the old TS-21 did. (Inferred)
+- `data-model.md` §9.2: it does not say what happens when a pending key is no longer in the message at a follow-up (the
+  email is still there, but the file was removed from it). Fix: say that the file ends as "could not be stored", is
+  counted in the line the user sees and is never dropped from the row unnoticed; add the case to TS-49. (FR-024, FR-030)
+- `capture-screens-ui.md` §3: there are no words for the source outcome `matching_off`. As shipped, every matched
+  meeting item shows it, and FR-007 says the review "says why". Fix: add one line for "switched off by the user" and one
+  for "not switched on yet" (the second must not ask the user to turn it on).
+- `capture-screens-ui.md` §3, CAP-12: confirm now tries at most 10 files, so file 11 onwards waits while the document
+  store is healthy, yet reads "It will be stored when the document store is back." Fix: use wording that is true in both
+  cases, for example "Not stored yet. It will be stored while you are signed in." The row "Files without a reference
+  yet" also cites an e2e test that TS-49 (unit and integration) does not have.
+
+## Pass 2 findings
 
 | Finding | Status |
 |---|---|
-| B1 older "on" turns matching on | Fixed for the three paths, in TS-14. The label change it needs is N1 |
-| B2 columns too small | Fixed; see the title case above |
-| B3 change set over 60 | Fixed: 27 + 10 + 20 + 3 = 60. F-016's create writes only the interaction, links and topics (Observed). The file cap is N2 |
-| B4 user dropped | Fixed; TS-30 |
-| B5 no origin | Fixed |
-| B6 retries used up in an outage | Fixed; TS-33 long outage |
-| B7 two items | Fixed; one source lock; TS-04, TS-17; DEC-F018-08 |
-| W1 real-store owner-only | Fixed; with OI-10, residual R-07 |
-| W2 delegation and G3 list | Fixed for DEC-F018-13 and the lists; see N1 for the new DEC-F018-27 |
-| W3 `note` type | Fixed |
-| W4, W5 state and attachment writes | Fixed |
-| W6 contract mismatches | Fixed |
-| W7 tests and wiring | Fixed; `getCaptureSettings`, TS-47, TS-34 |
-| W8, W9 threats and container view | Fixed |
-| W10 cross-references | Fixed |
+| N1 departure from FR-041 built before the decision | Fixed. Interim C: a constant, off; no calendar read and no opt-in row (data-model §3.1; TS-48). DEC-F018-27 is the security lead's yes or no; FR-041 and Story 3 sc. 17 are noted as amended only on a yes |
+| N2 files beyond 20 never stored | Fixed. Every storable file must be named at confirm; references that do not fit are held on a remainder row saved in the same change set (data-model §9.2; TS-49) |
+| 4,000 characters at the worst case | Fixed; title and names cut as written, size measured; TS-24 |
+| TS-25 opt-in labels | Fixed |
+| Read point the user cannot read | Fixed |
+| R-08 not listed with DEC-F018-27 | Fixed; G3 pack §5 |
+| Unquoted description in the contract | Fixed; no inline description with a comma is left unquoted (Observed by reading) |
+| Kept key missing at confirm | Fixed; refuses and saves nothing; TS-21 |
 
 ## Assumed defaults for the approver
 
@@ -86,22 +59,27 @@ hashes I recomputed match G3 pack §1 (Observed). I did not lint or parse the Op
 | DEC-F018-02, -03 | 10-minute tick; matching limits | No objection |
 | DEC-F018-04, -06 | 4,000-character notes; hourly after 8 attempts | No objection |
 | DEC-F018-07, -10, -11 | Alerts through F-008; reply prefixes; page 25 | No objection |
-| DEC-F018-12 | Combined scope, lowest clearance | No objection; opt-in rows are N1 |
-| DEC-F018-14 | No Teams library | Proved only in the sandbox |
-| DEC-F018-15 | 25 people, 20 files, 27 links | People and links: no objection. Files: N2 |
+| DEC-F018-12, -14 | Combined scope, lowest clearance; no Teams library | No objection; Teams proved only in the sandbox |
+| DEC-F018-15 | 25 people and 20 attachment entries on the item; 27 links | No file is capped. People beyond 25 are not proposed or compared (against FR-004, FR-011) |
+| DEC-F018-15 | Files with no reference yet show as one count, not by name | Accepting this relaxes FR-024's "each such attachment" while they wait, or if they fail |
+| ADR-F018-04 | At most 10 files tried at confirm, 10 per tick after | 250 files take about 4 hours signed in; a deleted email loses the rest (FR-024 exception 1) |
 | DEC-F018-16, -17 | Open is a POST; rate range | No objection |
-| DEC-F018-05 interim | Meeting saves need the opt-in | Story 1 sc. 8 Partial |
-| DEC-F018-13 interim | No add-in built | FR-039 and saving from Outlook are **not delivered**: no screen can save an email until it is approved |
+| DEC-F018-27 interim | Matching not switched on | FR-006, FR-008, FR-009, FR-012, SC-002 and Story 2 **not delivered** |
+| DEC-F018-05 interim | No one-event read without opt-in | With matching off, FR-038 and Story 1 sc. 8 to 10 **not delivered** |
+| DEC-F018-13 interim | No add-in built | FR-039 and saving from Outlook **not delivered** |
 | Plan assumptions | Hidden-tab timers; seeded opt-in at T − 30 days; `occurredAt` | No objection |
 
-Still for a person at G3: DEC-F018-27 (N1), the file cap (N2), DEC-F018-05, DEC-F018-13, OI-02 and OI-10.
+Still for a person at G3: DEC-F018-27 (with R-08), DEC-F018-05, DEC-F018-13, OI-02 and OI-10.
 
 ## Checked and found sound
 
-- Pass 1's sound items still hold: no new package, Graph scope, service identity, subscription, stored token or
-  background read; clients call only the backend-for-frontend.
-- The store's 60-write limit is unchanged in connector and mock (Observed).
-- The people column is filled by measuring the written JSON, so it fits.
-- Attachment keys must belong to the item and are looked up only in its own message; threat T-24 and TS-21 cover it.
-- Storing uses one change set with a fixed document id, so a retry cannot make a second row.
-- `docs/architecture/architecture.md` changes stay within §16. No human-owned file outside the F-018 pack changed.
+- No new package, Graph scope, service identity, subscription, stored token or background read.
+- The switch is a constant, not a setting; the test option is refused outside the simulated harness; TS-48 proves the
+  shipped default.
+- Follow-up arithmetic is right for the case as stated (60, 60, 60, 60, 55), and 250 keys of 16 characters fit 4,000.
+- A reference's creation and the removal of its key are one change set, so a retry cannot double or lose one.
+- The store's change set takes a client-made id and can archive by an update, and its related-rows read can return 250
+  documents (Observed in the connector).
+- The new limits agree across contract, change request and threat model (250 attachments, 48,000-character confirm
+  body).
+- No human-owned file outside the F-018 pack is among the uncommitted changes.

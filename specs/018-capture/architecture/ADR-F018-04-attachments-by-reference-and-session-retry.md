@@ -14,8 +14,11 @@ held; time signed out uses no retries. F-007 Q3: CON-05 keeps no queue. **Observ
 
 ## Decision
 
-1. At confirm, one waiting reference per kept storable attachment, in the confirm change set (no content).
-2. After commit, one attempt each: `readAttachment` (CON-02) → `storeDocument` (CON-05) with the reference's
+1. At confirm, one waiting reference per kept storable attachment, in the confirm change set (no content). Those that
+   do not fit are held as keys on one remainder row in that same set, and written by follow-up change sets after the
+   commit, by confirm or by the session retry (data-model §9.2). A reference's id comes from the item and the
+   attachment, so writing it again cannot double it.
+2. Then at most 10 attempts, the rest at the next ticks: `readAttachment` (CON-02) → `storeDocument` (CON-05) with the reference's
    `hubDocumentId`, target = the interaction's scope and sensitivity read now.
 3. Retries on `retryWaitingAttachments` (session tick), at most 10 per request (DEC-F018-06). A service that is
    unavailable, slow or throttling never ends them: 10 minutes apart, then one support alert at the 8th attempt and

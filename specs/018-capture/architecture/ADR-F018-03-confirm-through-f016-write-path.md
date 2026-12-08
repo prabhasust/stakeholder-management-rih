@@ -17,9 +17,10 @@ change sets of up to 60 writes. **Observed**: F-016's `checkSource` answers `not
 2. F-016's own doors pass `checked-by-f016` only. Capture passes `own-capture-item` (after checking the reference
    equals its own `new` item's), `checked-by-f016` for email, or `note`.
 3. One change set: interaction (`confirmed`), links, topics, the item (`confirmed`, pointer, values emptied, with
-   `If-Match`), the rate record, and the waiting attachment references. Caps of 27 links, 10 topics and 20 references
-   keep the largest set at 60 writes; the store's limit is not raised (data-model §9). Attachments are tried after it
-   commits.
+   `If-Match`), the rate record, and the waiting attachment references. Caps of 27 links and 10 topics leave room for
+   at least 20 waiting rows; when the kept files need more, one of them is a remainder row and follow-up change sets
+   write the rest (data-model §9.2). The store's limit of 60 is not raised and no file is dropped. Attachments are
+   tried after the commit.
 4. `sourceType` gains `note` (P-14); `viewSource` answers `no_source` for it.
 
 ## Options considered

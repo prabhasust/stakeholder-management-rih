@@ -1,4 +1,16 @@
-# Impact of plan gate feedback 1 (8 Dec 2026)
+# Impact of plan gate feedback 2 (8 Dec 2026)
+
+- `spec.md` is unchanged. No `tasks.md` or `analysis.md` exists, so nothing later is out of date.
+- Plan, data model, contracts, quickstart, research, ADR-F018-02 to -04, change requests, test strategy, threat model,
+  privacy, ring-fencing, NFR plan, checklists, architecture §16 and the G3 pack were updated.
+- **For tasks**: TS-48 and TS-49 are new; the calendar matching switch comes before any matching or opt-in task; if the
+  security lead says yes, one task sets the constant to `true`.
+- **For the next spec edit**: FR-041 and Story 3 sc. 17 are amended for the opt-in table **if the security lead says
+  yes** (DEC-F018-27). The file cap no longer departs from FR-021; the caps on people remain against FR-004 and FR-011.
+- **Not delivered while DEC-F018-27 has no yes**: FR-006, FR-008, FR-009, FR-012, SC-002 (built and tested, not
+  switched on).
+
+# Impact of plan gate feedback 1 (8 Dec 2026, history)
 
 - `spec.md` is unchanged. No `tasks.md` or `analysis.md` exists, so nothing later is out of date.
 - The G3 pack, `docs/architecture/architecture.md` §16, the threat model, privacy, ring-fencing, connector, cost and NFR

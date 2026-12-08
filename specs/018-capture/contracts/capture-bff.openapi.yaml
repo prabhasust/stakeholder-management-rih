@@ -27,7 +27,9 @@ info:
     meeting_not_saved: 404 not_found. "This meeting could not be saved from your calendar. Private meetings are never saved."
     meeting_not_ended: 409 conflict. "This meeting has not ended yet. Save it after it ends."
     meeting_cancelled: 409 conflict. "This meeting was cancelled, so it was not saved."
-    calendar_matching_off: 409 conflict. "To save meetings, turn on calendar matching on your profile page." (only while DEC-F018-05 is not approved)
+    calendar_matching_off: 409 conflict. "To save meetings, turn on calendar matching on your profile page." (only while DEC-F018-05 is not approved and matching is switched on)
+    calendar_matching_not_available: 409 conflict. "Calendar matching is not switched on yet." (while DEC-F018-27 has no recorded yes)
+    meeting_save_not_available: 409 conflict. "Saving meetings is not switched on yet." (while matching is not switched on and DEC-F018-05 is not approved; no calendar is read)
     notes_too_long: 400 bad_request. "Notes can be up to 4,000 characters."
     item_closed: 409 conflict. "This item is no longer waiting. Open your capture inbox again."
     already_recorded: 409 conflict. "This is already recorded as an interaction. Open the item again to see it." A plain Problem; nothing was saved (FR-020). openCaptureItem then gives the AlreadyRecorded outcome.
@@ -55,15 +57,16 @@ paths:
       operationId: getCaptureSettings
       summary: What the web app needs to run its session tick (FR-009)
       description: >
-        The setting capture.sessionTickMinutes (default 10, allowed 5 to 15; DEC-F018-02). Returns no record. Read by the
-        web app at sign-in, before the first tick.
+        The setting capture.sessionTickMinutes (default 10, allowed 5 to 15; DEC-F018-02), and whether calendar matching
+        is switched on in this build (data-model section 3.1; not a setting anyone can change). Returns no record. Read by
+        the web app at sign-in, before the first tick.
       x-srih-door-kind: read
       x-srih-access-probe: capture
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
       responses:
         '200':
-          description: The tick interval.
+          description: The tick interval and whether calendar matching is switched on.
           headers:
             X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
             Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
@@ -82,7 +85,8 @@ paths:
         Sent by the Outlook add-in with the open item's reference only. Email - read once as the user through CON-02
         readSavedMessage from their own mailbox; not_found (missing or another user's) gives source_not_found. Meeting -
         read once as the user through CON-03 readEvent (opted in) or readChosenEvent (not opted in; CR-F018-03 part B,
-        built only if DEC-F018-05 approves it, else calendar_matching_off); a private, confidential or personal event is
+        built only if DEC-F018-05 approves it, else calendar_matching_off, or meeting_save_not_available while calendar
+        matching is not switched on; then nobody is opted in and nothing is read); a private, confidential or personal event is
         answered not_found by the connector, so every unreadable meeting gets meeting_not_saved; a meeting whose end is
         after now gives meeting_not_ended; a cancelled one meeting_cancelled; nothing of it is stored. A reference the
         user already has as a new item answers 200 already_saved; one already confirmed 200 already_confirmed with the
@@ -92,7 +96,8 @@ paths:
         written (FR-043). Throttled after the connector's retries gives source_throttled and nothing is created
         (FR-003). "Look for an item, then create" runs inside the per-user source lock that matching also takes, so two
         saves at once, or a save during a matching run, give one item (data-model section 9.1). The item's origin is
-        saved. A retry with the same Idempotency-Key returns the first reply.
+        saved. An email with more than 250 attachments (outside CON-02's contract) gives source_unavailable and nothing
+        is created. A retry with the same Idempotency-Key returns the first reply.
       x-srih-door-kind: write
       x-srih-access-probe: capture
       parameters:
@@ -252,7 +257,8 @@ paths:
       summary: Read the original email or meeting live, as the user, to show beside the review (FR-014)
       description: >
         Only for a new item (else item_closed). Email - CON-02 readSavedMessage as the user (header, body text,
-        attachment list). Meeting - CON-03 readEvent with the current opt-in, when the user is opted in; when not, an item
+        attachment list: every attachment of the message, which is the list the user chooses from; a message with more
+        than 250 gives outcome unavailable). Meeting - CON-03 readEvent with the current opt-in, when the user is opted in; when not, an item
         of origin saved is read with readChosenEvent (only if DEC-F018-05 approves it) and an item of origin matched is
         never read: outcome matching_off (FR-007). Nothing read here is kept.
         A cancelled meeting stores the mark meeting_cancelled on the item (FR-008). An email that has left the mailbox
@@ -287,17 +293,19 @@ paths:
         The item must be the user's and new (else 404 or item_closed). A note item without the column profile gives
         note_masked. Under the per-identity lock (ADR-F018-06) the Already-recorded check runs again: if it finds an
         interaction the user may open, nothing is created and the answer is 409 already_recorded (FR-020). Every
-        attachment of the item that can be stored is named exactly once in attachments, with keep true or false, and no
-        other key is accepted (attachment_not_listed). The
+        storable attachment of the message, read now, is named exactly once in attachments, with keep true or false, and
+        no other key is accepted; a key not found in that message, or a storable file not named, gives
+        attachment_not_listed and nothing is saved, so no file is dropped. The
         source is checked: email through F-016's check (CON-02 read as the user; source_gone when it left the mailbox,
         source_unavailable while the mail cannot be read); meeting by comparing the reference with the item's own, with
         no calendar read (CR-F018-04 part B); note has none. F-016's confirm rules apply (role per person, an internal
         person, an external person unless the type is internal only). Then one change set of at most 60 writes
         (data-model section 9): interaction confirmed, at most 27 links, topics, item confirmed and emptied, rate record
         confirmed, one waiting attachment reference per kept storable attachment (the full reference found by its key
-        in the message read now). Then each attachment is tried once under the user's attachment lock (CON-02 read,
-        CON-05 store); a failure
-        there never undoes the interaction, and the reply lists each attachment's state. Audit entry and record.change
+        in the message read now). When they do not all fit, the set holds those that fit and one remainder row, and
+        follow-up change sets write the rest straight after (data-model section 9.2). Then at most 10 attachments are
+        tried under the user's attachment lock (CON-02 read, CON-05 store); the rest, and any failure, are left to the
+        session retry. A failure there never undoes the interaction, and the reply lists each kept attachment's state. Audit entry and record.change
         event (FR-043). Outside simulated mode refused wherever F-016's confirm is (DEC-F016-CR09). A retry with the same
         Idempotency-Key returns the first reply.
       x-srih-door-kind: write
@@ -309,7 +317,7 @@ paths:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
-        description: At most 32,000 characters of JSON (the body limit F-016's create door has, CR-F016-05, applied to this door by CR-F018-04 part D).
+        description: At most 48,000 characters of JSON (CR-F018-04 part D; the 32,000 of F-016's create door, CR-F016-05, plus room for 250 attachment choices of about 50 characters each).
         content:
           application/json:
             schema: {$ref: '#/components/schemas/ConfirmRequest'}
@@ -361,7 +369,8 @@ paths:
       description: >
         On only when the newest record is on and was written under the access the user holds now. An on record written
         under other access, or no record at all, answers off and first writes an off record under the current access
-        (G2 condition R1, DEC-F018-01; data-model section 3). Never reads a calendar.
+        (G2 condition R1, DEC-F018-01; data-model section 3). Never reads a calendar. While calendar matching is not
+        switched on (data-model section 3.1) it answers off and reads and writes nothing.
       x-srih-door-kind: read
       x-srih-access-probe: capture
       parameters:
@@ -387,7 +396,8 @@ paths:
         ones in the same change set. On - also creates the read point for this opt-in (empty).
         Off - also discards the user's read point in the same change set, so no further matching call
         is made and a run under way creates no further item (it re-reads the decision before each create). Audit entry
-        with who, what and when (FR-006). Sending the current state again changes nothing and answers 200.
+        with who, what and when (FR-006). Sending the current state again changes nothing and answers 200. While calendar
+        matching is not switched on, on gives calendar_matching_not_available and off answers 200; nothing is written.
       x-srih-door-kind: write
       x-srih-access-probe: capture
       parameters:
@@ -408,6 +418,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/WriteUnavailable'}
   /api/v1/capture/calendar-matching/runs:
@@ -415,8 +426,8 @@ paths:
       operationId: runCalendarMatching
       summary: Match the user's ended meetings since their read point, on a request from their own signed-in app (FR-007 to FR-012)
       description: >
-        The only door that lists a calendar, and only with the caller's own token (Q2; FR-009). Off - answers state off
-        and reads nothing. On - lists events through CON-03 listEvents (opted_in) in windows of at most 31 days from the
+        The only door that lists a calendar, and only with the caller's own token (Q2; FR-009). Off, or calendar matching
+        not switched on - answers state off and reads nothing. On - lists events through CON-03 listEvents (opted_in) in windows of at most 31 days from the
         later of the current opt-in and the read point up to now; offers each meeting that ended in that span, is not
         cancelled, was not declined by the user, and has an organiser or attendee (not declined) whose work email matches
         an external person the user may open; one capture item and one rate record per meeting per user (an item the
@@ -447,7 +458,8 @@ paths:
       operationId: retryWaitingAttachments
       summary: Try once more to store the user's waiting attachments that are due (FR-021, FR-024)
       description: >
-        Own waiting references only, due now (nextAttemptAt passed), at most 10 per request. For each - read the
+        Own waiting references only, due now (nextAttemptAt passed). First, any due remainder row has its missing
+        references written (data-model section 9.2). Then at most 10 files per request, oldest due first. For each - read the
         attachment again from the user's own mailbox (CON-02, as the user), then store it through CON-05 in the folder
         for the interaction's scope and sensitivity read now, repeating the same hubDocumentId so it is stored once and
         a missing label is applied again; capture makes no label call. Stored with label - one change set creates the
@@ -539,7 +551,8 @@ paths:
         The interaction is read as the user first (404 when they may not open it). Its documents through the
         relationship srih_interaction_document (CR-F018-01 part D), each decided by F-006 (a document the user may not
         open is absent and not counted). Only documents stored with their label are listed; a file waiting or without
-        its label is shown to the user who confirmed through getMyAttachmentStatus only. At most 50.
+        its label is shown to the user who confirmed through getMyAttachmentStatus only. At most 250, the most one
+        email can bring, so every stored file is listed (FR-021).
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -626,9 +639,10 @@ components:
     CaptureSettings:
       type: object
       additionalProperties: false
-      required: [sessionTickMinutes]
+      required: [sessionTickMinutes, calendarMatchingAvailable]
       properties:
         sessionTickMinutes: {type: integer, minimum: 5, maximum: 15, x-data-class: general}
+        calendarMatchingAvailable: {type: boolean, description: False until DEC-F018-27 has a recorded yes., x-data-class: general}
     SaveRequest:
       type: object
       additionalProperties: false
@@ -696,7 +710,7 @@ components:
         sizeBytes: {type: integer, minimum: 0, x-data-class: general}
         storable: {type: boolean, x-data-class: general}
         notSavedReason: {type: [string, 'null'], enum: [attached_item, link, too_large, null], x-data-class: general}
-        tickedByDefault: {type: boolean, description: True for a storable file that is not an inline image (P-06, P-12)., x-data-class: general}
+        tickedByDefault: {type: boolean, description: 'True for a storable file that is not an inline image (P-06, P-12).', x-data-class: general}
     AlreadyRecorded:
       type: object
       additionalProperties: false
@@ -725,7 +739,7 @@ components:
         noteText: {type: [string, 'null'], maxLength: 4000, description: Only with the column profile; null otherwise (FR-042)., x-data-class: opinion}
         marks: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/ReviewMark'}}
         alreadyRecorded: {$ref: '#/components/schemas/AlreadyRecorded'}
-        canConfirm: {type: boolean, description: False for needs_owner, note_masked, source_gone and a closed item., x-data-class: general}
+        canConfirm: {type: boolean, description: 'False for needs_owner, note_masked, source_gone and a closed item.', x-data-class: general}
         scopeChoices: {type: array, maxItems: 2, description: The user's team scopes; pre-selected only when there is exactly one (FR-015)., items: {$ref: '#/components/schemas/TeamScope'}}
         sensitivityChoices: {type: array, maxItems: 3, description: Levels the user is cleared for; none pre-selected (FR-015)., items: {$ref: '#/components/schemas/Sensitivity'}}
     CaptureSource:
@@ -739,8 +753,9 @@ components:
         sentAt: {type: string, format: date-time, x-data-class: general}
         start: {type: string, format: date-time, x-data-class: general}
         end: {type: string, format: date-time, x-data-class: general}
-        bodyText: {type: string, maxLength: 100000, description: Plain text only (HTML is turned into text and never rendered as HTML); shown, never kept., x-data-class: sensitive}
+        bodyText: {type: string, maxLength: 100000, description: 'Plain text only (HTML is turned into text and never rendered as HTML); shown, never kept.', x-data-class: sensitive}
         openInOutlookUrl: {type: [string, 'null'], maxLength: 2000, description: Only an https address on an Outlook host (F-016 openUrlOf rule)., x-data-class: general}
+        attachments: {type: array, maxItems: 250, description: 'Email only: every attachment of the message, read now.', items: {$ref: '#/components/schemas/ProposedAttachment'}}
     ConfirmAttachmentChoice:
       type: object
       additionalProperties: false
@@ -757,11 +772,11 @@ components:
         occurredAt: {type: string, format: date-time, x-data-class: general}
         subject: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
         fields: {$ref: '#/components/schemas/InteractionFields'}
-        people: {type: array, maxItems: 27, description: One entry per link; a person with two roles is sent as two entries (the role is on the link, D2). 27 keeps the change set within 60 writes., items: {$ref: '#/components/schemas/LinkInput'}}
+        people: {type: array, maxItems: 27, description: 'One entry per link; a person with two roles is sent as two entries (the role is on the link, D2). 27 keeps the change set within 60 writes.', items: {$ref: '#/components/schemas/LinkInput'}}
         topics: {type: array, maxItems: 10, uniqueItems: true, items: {$ref: '#/components/schemas/Uuid'}}
         scope: {$ref: '#/components/schemas/TeamScope'}
         sensitivity: {$ref: '#/components/schemas/Sensitivity'}
-        attachments: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/ConfirmAttachmentChoice'}}
+        attachments: {type: array, maxItems: 250, items: {$ref: '#/components/schemas/ConfirmAttachmentChoice'}}
     AttachmentStatus:
       type: object
       additionalProperties: false
@@ -776,7 +791,7 @@ components:
       properties:
         interactionId: {$ref: '#/components/schemas/Uuid'}
         version: {type: string, maxLength: 64, x-data-class: general}
-        attachments: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/AttachmentStatus'}}
+        attachments: {type: array, maxItems: 250, items: {$ref: '#/components/schemas/AttachmentStatus'}}
     CalendarMatching:
       type: object
       additionalProperties: false
@@ -811,7 +826,16 @@ components:
       additionalProperties: false
       required: [attachments]
       properties:
-        attachments: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/AttachmentStatus'}}
+        attachments: {type: array, maxItems: 250, items: {$ref: '#/components/schemas/AttachmentStatus'}}
+        moreFiles: {$ref: '#/components/schemas/FilesWithoutReference'}
+    FilesWithoutReference:
+      description: Present only while a remainder row exists (data-model section 9.2); these files have no name here yet.
+      type: object
+      additionalProperties: false
+      required: [count, state]
+      properties:
+        count: {type: integer, minimum: 1, maximum: 250, x-data-class: general}
+        state: {$ref: '#/components/schemas/AttachmentState'}
     CaptureRate:
       type: object
       additionalProperties: false
@@ -837,7 +861,7 @@ components:
       additionalProperties: false
       required: [documents]
       properties:
-        documents: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/InteractionDocument'}}
+        documents: {type: array, maxItems: 250, items: {$ref: '#/components/schemas/InteractionDocument'}}
   responses:
     BadRequest:
       description: Input outside its limits or an undeclared property (field named), notes_too_long, range_too_long, too_many_links, attachment_not_listed, or a confirm rule (F-016 words). Type urn:srih:problem:bad_request.
@@ -864,7 +888,7 @@ components:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
     Conflict:
-      description: meeting_not_ended, meeting_cancelled, calendar_matching_off, item_closed, source_gone, or already_recorded (detail plain; for already_recorded the client reopens the item to show the AlreadyRecorded outcome). Nothing was written. Type urn:srih:problem:conflict.
+      description: meeting_not_ended, meeting_cancelled, calendar_matching_off, calendar_matching_not_available, meeting_save_not_available, item_closed, source_gone, or already_recorded (detail plain; for already_recorded the client reopens the item to show the AlreadyRecorded outcome). Nothing was written. Type urn:srih:problem:conflict.
       headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
       content:
         application/problem+json:

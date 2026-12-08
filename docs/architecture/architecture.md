@@ -4052,6 +4052,7 @@ Failure paths:
 Private / confidential / personal or unreadable -> not_found -> 404 meeting_not_saved; nothing stored
 Not ended -> 409 meeting_not_ended; cancelled -> 409 meeting_cancelled
 Not opted in and DEC-F018-05 not approved -> 409 calendar_matching_off, no calendar read
+Matching not switched on and DEC-F018-05 not approved -> 409 meeting_save_not_available, no calendar read
 Item already new or confirmed (also from matching) -> 200 already_saved / already_confirmed
 ```
 
@@ -4059,6 +4060,8 @@ Item already new or confirmed (also from matching) -> 200 already_saved / alread
 
 ```text
 Web -> Backend: GET /api/v1/capture/calendar-matching
+Matching not switched on (until DEC-F018-27 has a recorded yes): answer off; PUT on -> 409
+  calendar_matching_not_available; nothing is read or written. Otherwise:
 Backend -> CON-08: newest opt-in row not archived (user eq me; rows are hub-wide, DEC-F018-27)
   none -> create {decision: off, recordedBy: no_readable_record} -> answer off
   on, written under other access -> change set [row off access_changed; archive older rows] -> answer off
@@ -4076,6 +4079,7 @@ Access changed and changed back, with a request in between -> the "off" row wins
 
 ```text
 Web (sign-in, then every 10 min) -> Backend: POST /api/v1/capture/calendar-matching/runs (user's token)
+Backend: matching not switched on -> answer off, no store or calendar read
 Backend: per-user run lock (second request -> running)
 Backend -> CON-08: current decision (R1); off -> answer off, no read
 Backend -> CON-08: read point for the current opt-in
@@ -4127,10 +4131,13 @@ Backend: withIdentityLock(sharedIdentity)
   Backend: Already-recorded check again -> found -> 409 already_recorded, nothing saved
   Backend: source check (email: CON-02 read as the user; meeting: reference = item's own, no read; note: none)
   Backend: F-016 confirm rules
-  Backend -> CON-08: change set [interaction confirmed; links; topics; item confirmed+emptied; rate; waiting refs]
+  Backend -> CON-08: change set [interaction confirmed; links; topics; item confirmed+emptied; rate; waiting refs
+    that fit; one remainder row if some do not] (<= 60 writes)
 end lock
 Backend -> F-008: audit + record.change
-under the user's attachment lock, for each waiting ref: CON-02 readAttachment -> F-007 gateway storeDocument
+under the user's attachment lock:
+  while a remainder row has keys: change set [<= 59 waiting refs (ids from item id + key); remainder row keys removed]
+  for at most 10 waiting refs: CON-02 readAttachment -> F-007 gateway storeDocument
   stored with label -> change set [create srih_document (id = hubDocumentId); associate; archive ref]
 Backend --> Web: 201 {interactionId, attachments[state]}
 
@@ -4138,6 +4145,8 @@ Failure paths:
 Rule not met -> 400 with F-016's words, nothing saved; edits kept on screen
 Email gone -> 409 source_gone; mail down -> 503 source_unavailable; nothing saved
 Store down or timeout after send -> 503 / outcome_unknown; change set all or nothing; item stays new
+Attachment named that is not in the message, or a storable one not named -> 400 attachment_not_listed, nothing saved
+Follow-up change set fails -> interaction saved; remainder row keeps the keys; the session retry writes them
 Documents down -> interaction saved; attachment "Not stored yet" (owner only)
 Label not applied -> "Stored, label not applied"; no document row; flow.failed alert at the first result
 ```
@@ -4146,7 +4155,8 @@ Label not applied -> "Stored, label not applied"; no document row; flow.failed a
 
 ```text
 Web (tick) -> Backend: POST /api/v1/capture/waiting-attachments/retries
-Backend -> CON-08: own waiting refs due now (<= 10)
+Backend -> CON-08: own due remainder rows -> write their missing refs (follow-up change sets, as S6)
+Backend -> CON-08: own waiting refs due now (<= 10, oldest due first)
 for each: Backend -> CON-08: interaction readable by the user?
           Backend -> CON-02: readAttachment as the user
           Backend -> F-007 gateway: storeDocument(same hubDocumentId; folder for scope and level now)

@@ -29,10 +29,11 @@ for the copies of one meeting in each attendee's calendar. `mapping.ts` stays th
 
 It reads exactly one event the signed-in user chose, from their own calendar, with no opt-in state. The privacy skip
 runs first, as on every route. It is used only by `saveToCaptureInbox` (a meeting the user saves) and by
-`getCaptureItemSource` for a hand-saved item. `capabilities()` gains `"readChosenEvent"`. The mock serves the same
+`getCaptureItemSource` for a hand-saved item. It does not depend on the calendar matching switch. `capabilities()` gains `"readChosenEvent"`. The mock serves the same
 `GET /me/events/{id}` path, so no Graph slice changes. Until DEC-F018-05 is approved, the operation does not exist,
 `saveToCaptureInbox` answers a not-opted-in user's meeting with `calendar_matching_off`, and the source of a hand-saved
-meeting is read only while the user is opted in (else outcome `matching_off`). CR-F016-06 (`readEventOpenedByUser`,
+meeting is read only while the user is opted in (else outcome `matching_off`). While calendar matching is not switched
+on nobody can be opted in, so without DEC-F018-05 a meeting save answers `meeting_save_not_available`. CR-F016-06 (`readEventOpenedByUser`,
 F-016) asks for the same kind of read; the two are decided together (OI-11).
 
 ## 2. Capture modules (backend, `services/bff/src/capture/`)
@@ -44,17 +45,19 @@ Domain modules import no vendor name (BE-03). Each is one job, named for it (P2)
 | `capture-access.ts` | `mayUseCapture(user)`, `captureAccessOf(user) → {scope, sensitivity}` (data-model §8), `mayAddNotes(user)` | FR-040, FR-041, FR-025 |
 | `capture-records.ts` | `ownItems`, `ownItem`, `ownOptInDecision`, `ownReadPoint`, `ownRateRecords`, `ownWaitingAttachments`: every read with `user eq me` | FR-041 |
 | `source-people.ts` | `sourcePeopleOfMessage`, `sourcePeopleOfEvent` (the user kept in; listed by data-model §2.1) | FR-004, FR-011, FR-020 |
-| `fit-to-column.ts` | `fitSourcePeople`, `fitProposedFields`, `attachmentKeyOf(ref)`: the caps and cutting rules that keep both columns within 4,000 (data-model §2.1, §2.2) | FR-019 |
+| `fit-to-column.ts` | `fitSourcePeople`, `fitProposedFields`, `attachmentKeyOf(ref)`: the caps and cutting rules (measured as written) that keep both columns within 4,000 (data-model §2.1, §2.2) | FR-019 |
+| `calendar-matching-switch.ts` | `CALENDAR_MATCHING_SWITCHED_ON` (`false` until DEC-F018-27 has a recorded yes), `isMatchingSwitchedOn(testSwitch)`; the backend start option `calendarMatchingTestSwitch` is refused outside the simulated test harness (data-model §3.1) | FR-006, FR-007 |
+| `confirm-writes.ts` | `confirmChangeSets(input, rateRecord, keptFiles) → {confirm, followUps}`: the arithmetic of data-model §9 and §9.2, a pure function | FR-016, FR-021 |
 | `capture-locks.ts` | `withSourceLock(user, identity, work)` (save **and** matching), `withAttachmentLock(user, work)` (confirm and retries), `withRunLock(user, work)`; in memory, one process (data-model §9.1) | FR-003, FR-012, FR-024 |
 | `people-matching.ts` | `matchPeople(sourcePeople, onDate, reader) → ProposedPerson[]` over people the user may open; shared addresses never matched | FR-004, FR-044 |
 | `review-marks.ts` | `marksOf(item, matches, settings)`; automatic reply by subject prefix (setting `capture.automaticReplyPrefixes`, DEC-F018-10) | FR-005, FR-008 |
 | `save-to-inbox.ts` | email and meeting save (dedupe, create, audit, event) | FR-001 to FR-003, FR-038 |
 | `notes-to-inbox.ts` | note item | FR-025, FR-042 |
 | `already-recorded.ts` | `findRecorded(sharedIdentity, matchedPeople, reader)` → `closed` \| `needs_owner` \| `none`; `withIdentityLock(identity, work)` | FR-020; ADR-F018-06 |
-| `confirm-capture.ts` | the confirm sequence and its change set (data-model §9) through F-016's `writeConfirmedInteraction` (CR-F018-04 part B) | FR-016, FR-018, FR-021 |
+| `confirm-capture.ts` | the confirm sequence and its change sets (data-model §9) through F-016's `confirmedInteractionWrites` (CR-F018-04 part B) | FR-016, FR-018, FR-021 |
 | `dismiss-capture.ts` | dismissal (emptying in one update) | FR-017 |
 | `calendar-matching.ts` | `currentDecision` (R1 and the access test, data-model §3), `setDecision`, `runMatching` (windows, selection, dedupe, re-check, read point, failed-run count) | FR-006 to FR-012 |
-| `waiting-attachments.ts` | `tryStore(reference)`, `retryDue(user)`, state changes, support alerts | FR-021, FR-024 |
+| `waiting-attachments.ts` | `writePendingReferences(remainderRow)`, `tryStore(reference)`, `retryDue(user)`, state changes, support alerts | FR-021, FR-024 |
 | `capture-rate.ts` | `rateOf(user, from, to)` | FR-027 |
 | `capture-logging.ts` | access-log entries for restricted or ring-fenced capture reads (F-006 `logged-read`), audit and `record.change` (F-008) | FR-043, FR-045 |
 

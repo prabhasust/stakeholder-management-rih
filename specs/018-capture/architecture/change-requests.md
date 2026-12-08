@@ -23,7 +23,8 @@ architect, tech lead, security lead and compliance owner roles until 2027-03-31)
 - **B** `interaction.schema.json`: new column `sharedIdentity` (`^[0-9a-f]{64}$`, general), optional, so every existing
   interaction stays valid.
 - **C** four new schemas: `calendar-opt-in`, `calendar-read-point`, `capture-rate`, `waiting-attachment`
-  (data-model §3 to §6), each `x-scope-rule: no-parent`, `x-owner-column: user`, `x-includes: ["common"]`; kind class
+  (data-model §3 to §6; `waiting-attachment` includes `pendingFileKeys`, ≤ 4,000, and lets the file columns be empty on
+  a remainder row), each `x-scope-rule: no-parent`, `x-owner-column: user`, `x-includes: ["common"]`; kind class
   `business` in `kind-classes.ts`; CON-08 `TableName` gains them.
 - **D** relationship `srih_interaction_document` (interaction ↔ document), served by the existing `associate` and
   `listRelated` (CR-F016-01 part D).
@@ -67,8 +68,8 @@ architect, tech lead, security lead and compliance owner roles until 2027-03-31)
   (`contracts/capture-ports.md` §3); F-016's doors unchanged in behaviour; F-016's suites must pass unchanged.
 - **C** Interaction page: a "Documents" section (from `listInteractionDocuments`) and, for the user who confirmed, their
   waiting attachments (from `getMyAttachmentStatus`), through a page slot.
-- **D** Per-route body limits: 16,000 characters for `addNotesToCaptureInbox` and 32,000 for `confirmCaptureItem`
-  (the CR-F016-05 mechanism).
+- **D** Per-route body limits: 16,000 characters for `addNotesToCaptureInbox` and 48,000 for `confirmCaptureItem`
+  (the CR-F016-05 mechanism; room for 250 attachment choices).
 
 ## CR-F018-05 — F-010 shell and F-051 Home
 
@@ -82,7 +83,11 @@ architect, tech lead, security lead and compliance owner roles until 2027-03-31)
 - User actions `save-to-hub` (route `proxy`, calls `saveToCaptureInbox` as the named user) and
   `capture-session-tick` (calls `runCalendarMatching` then `retryWaitingAttachments` as the named user).
 - Scenario files `tests/scenarios/capture/it-07-meeting-ends.yaml`, `it-08-private-events.yaml`,
-  `it-09-two-attendees.yaml`, `it-10-dismiss.yaml`, `it-114-signed-out-gap.yaml`, `it-122-documents-down.yaml`.
+  `it-09-two-attendees.yaml`, `it-10-dismiss.yaml`, `it-114-signed-out-gap.yaml`, `it-122-documents-down.yaml`. The
+  engine's own command starts no backend (**Observed** `mocks/scenario-engine/local-environment.ts`), so these are
+  played by `tests/integration/capture-scenarios.test.ts` against the started system.
+- Test harness: `tests/helpers/started-system.ts` and `tests/e2e/global-setup.ts` can pass the backend start option
+  `calendarMatchingTestSwitch` (data-model §3.1); off unless a test asks.
 - Probe door ids under a new door kind `capture`: `capture-items`, `capture-item`, `capture-count`,
   `capture-source`, `calendar-matching`, `attachment-status`, `capture-rate`, `capture-settings`. The door `interaction-documents` is an
   interaction-record door and goes under the existing kind `records-interface` (as F-016's read doors).

@@ -12,13 +12,13 @@ appears (FR-031). Every status and sensitivity has a word or icon as well as col
 | Capture inbox (S2) | `/capture-inbox` (navigation item `capture-inbox`, set `built: true` by CR-F018-05) | List of own new items on the left, the review of the selected item on the right; "Add notes" button in the page header | FR-013, FR-014, FR-025 |
 | Review screen | Inside the inbox (≥ 1024 px, beside the list); full page with a back link below 1024 px | §12.3 layout (§2 below) | FR-014 to FR-017, FR-020 |
 | Add notes form | Dialog from "Add notes" | One text area (at most 4,000 characters, a live count "{n} of 4,000"), "Add to capture inbox", "Cancel" | FR-025 |
-| Profile page (S20, capture part) | `/profile`, from the header's user menu "Your profile" (CR-F018-05) | "Calendar matching" card: switch, notice, last change time; "Your capture rate" card: date range, matched, confirmed, rate | FR-006, FR-027 |
+| Profile page (S20, capture part) | `/profile`, from the header's user menu "Your profile" (CR-F018-05) | "Calendar matching" card: switch, notice, last change time (while matching is not switched on: the line of CAP-18 and no switch); "Your capture rate" card: date range, matched, confirmed, rate | FR-006, FR-027 |
 | Header count | Header control registered by capture (F-010 `registerHeaderControl`) | "Capture inbox" with the count of own new items ("999+" above 999); hidden at 0 | FR-013 |
 | Home card | F-051 `registerHomeCard`, registered from Home's lazy chunk (bundle budget) | "To confirm": the count and "Open capture inbox" | FR-013 |
 | Timeline place "Save an email" | F-016 `registerTimelineQuickAction` | "Save an email from Outlook": short help text ("In Outlook, open the email and choose Save to Hub.") and "Open capture inbox" | FR-013; F-016 FR-025 |
 | Bottom bar (below 768 px) | F-010 reserved `capture` place | "Capture" link to the inbox | FR-026; FS 9.7 |
 | Quick log on a phone | F-016 quick action "Log an interaction" | First action on Home and in the bottom bar's More panel below 768 px | FR-026 |
-| Interaction page | F-016 page; documents section added (CR-F018-04 part C) | "Documents" list (`listInteractionDocuments`); to the user who confirmed only: each own waiting attachment with its state words | FR-021, FR-024 |
+| Interaction page | F-016 page; documents section added (CR-F018-04 part C) | "Documents" list (`listInteractionDocuments`); to the user who confirmed only: each own waiting attachment with its state words, and one line for files that have no reference yet | FR-021, FR-024 |
 | Outlook add-in pane | `outlook-add-in/save.html` | "Saving to the hub…", then one of the outcome lines (§3) | FR-001, FR-038, FR-039 |
 
 ## 2. Review screen (§12.3, without AI until F-020; Q4)
@@ -37,15 +37,17 @@ appears (FR-031). Every status and sensitivity has a word or icon as well as col
    "Who can see this" (team choice, pre-selected only with one team) and "Sensitivity" (no pre-selection);
    "Attachments to keep" (tick boxes, inline images unticked, unstorable ones listed "Not saved" with the reason).
    For a note the type select starts empty and the user chooses it. When the item leaves people out, the people
-   section says "{n} more people are not listed. Add them with Add someone."; when it leaves files out, the
-   attachments section says "{n} more files are not listed and will not be stored. Keep them in Outlook."
+   section says "{n} more people are not listed. Add them with Add someone.". "Attachments to keep" lists every file of
+   the opened original; while the item leaves files out and the original has not opened, it says "{n} more files are
+   not listed yet. Open the original to choose them." and "Confirm and save" is off.
    No "AI-generated" chip and no follow-up callout.
 5. **Action bar**, fixed at the foot: "Nothing is saved until you confirm", "Review source", "Discard" (secondary,
    asks "Discard this item? Nothing from it will be kept.") and "Confirm and save" (primary, amber).
 
 Edits are kept in the page only; they are never saved to the item (FR-015). A failed confirm keeps them (FR-030).
 While DEC-F018-13 is not approved there is no add-in, so the empty inbox says "Nothing to confirm. Add notes, or wait
-for calendar matching." and the timeline place says "Saving from Outlook is not switched on yet."
+for calendar matching." (while matching is not switched on either: "Nothing to confirm. Add notes to start.") and the
+timeline place says "Saving from Outlook is not switched on yet."
 
 ## 3. States and their words
 
@@ -59,7 +61,7 @@ for calendar matching." and the timeline place says "Saving from Outlook is not 
 | Paste-notes form | Add notes dialog | CAP-06 |
 | Confirm refused (role missing) | "Each person needs a role before you can confirm. Add the missing roles." (F-016 words) with the person named | CAP-07 |
 | Masked field | "Hidden" in notes and stakeholder views (F-013 `MaskedValue`) | CAP-08 |
-| Source unavailable | "The original can't be opened right now. Try again later. You can still review and confirm." | CAP-09 |
+| Source unavailable | "The original can't be opened right now. Try again later. You can still review and confirm." (While files are not listed, the line of §2 point 4 also shows and confirm waits for the original.) | CAP-09 |
 | Confirmed | "Saved as an interaction." with "Open the interaction" | CAP-10 |
 | Already recorded (closed) | "Already recorded. {Owner} saved this as an interaction." with "Open the interaction" | CAP-11 |
 | Already recorded (needs owner) | "Already recorded by {owner}. Ask them to add you. You can dismiss this item." Confirm hidden | CAP-11b |
@@ -69,6 +71,8 @@ for calendar matching." and the timeline place says "Saving from Outlook is not 
 | Profile page | Calendar matching card (off, with the notice) and the capture rate card | CAP-15 |
 | Automatic reply / No known stakeholder | A chip "Automatic reply" / "No known stakeholder" and "Dismiss" first | CAP-16 |
 | Meeting cancelled | Chip "Meeting cancelled" and "Dismiss" first | CAP-17 |
+| Calendar matching not switched on | Profile card: "Calendar matching is not switched on yet. Your calendar is not being matched." No switch | CAP-18 |
+| Files without a reference yet | On the interaction: "{n} more files: Not stored yet." (final states: "{n} more files could not be stored.") | (e2e, TS-49 words) |
 | Calendar matching notice | "Calendar matching reads your own calendar's meetings: the subject, times, and attendees' names and work emails. It offers meetings with known stakeholders in your capture inbox after they end. Private meetings are never read. You can turn it off at any time." | (in CAP-15) |
 | No rate | "No matched meetings in this period." | (in CAP-15) |
 | Save outcomes (add-in) | "Saved to your capture inbox." / "Already in your capture inbox." / "Already recorded as an interaction." / §`x-srih-reasons` words | AI-01 (sandbox, by a person) |
@@ -76,10 +80,12 @@ for calendar matching." and the timeline place says "Saving from Outlook is not 
 
 ## 4. Pictures (P21; FR-032; SC-012)
 
-Taken from the system started by `npm run start:local` (simulated mode) by `npm run test:e2e:shots-capture` (new
-script, `CAPTURE_SHOTS=1 playwright test --config tests/e2e/playwright.config.ts capture-screenshots.spec.ts`):
+Taken from the system as `npm run start:local` starts it (simulated mode) by `npm run test:e2e:shots-capture` (new
+script: `CAPTURE_SHOTS=1 playwright test --config tests/e2e/playwright.config.ts capture-screenshots.spec.ts`, then the
+same with `CAPTURE_SHOTS=shipped`). The first run has the calendar matching test switch on (CAP-01 to CAP-17); the
+second leaves it as shipped, off, and takes CAP-18.
 
-- every state CAP-01 to CAP-17 at **1440×900** and **390×844**, light theme;
+- every state CAP-01 to CAP-18 at **1440×900** and **390×844**, light theme;
 - CAP-03, CAP-04 and CAP-15 also in the **dark** and **contrast** themes at 1440×900 (F-050's three sets);
 - written to `specs/018-capture/evidence/pictures/`, with `comparison.md` listing each picture against §12.3 and each
   difference as fixed or recorded with its reason, before G5.

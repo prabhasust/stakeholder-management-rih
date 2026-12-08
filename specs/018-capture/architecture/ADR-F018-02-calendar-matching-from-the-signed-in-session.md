@@ -29,6 +29,9 @@ decision win. CON-03 1.0.0 offers `listEvents`, `readEvent` and `readChanges` wi
    the per-user source lock that a save from Outlook takes (data-model §9.1), so the two never make two items. Both
    locks hold in one backend process only (DEC-F018-08).
 8. The background service plays no part. No subscription is made, so F-017's notification route is not built (Q2).
+9. **Not switched on** until the security lead records yes to DEC-F018-27 (plan feedback 2, N1). A constant, not a
+   setting, holds this; tests turn it on in the simulated harness only. While off, decisions 1 to 7 read and write
+   nothing (data-model §3.1). A hand-saved meeting (FR-038) does not depend on the switch.
 
 ## Options considered
 

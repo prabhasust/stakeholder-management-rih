@@ -18,7 +18,8 @@ is refused by each connector's factory (F-002). Mocks exist for all four.
 Operations used: `readSavedMessage` (save, source view, confirm check), `readAttachment` (store and retry). Values
 used: `stableIdentity` (hashed into `SharedIdentity`), attachment `kind`, `sizeBytes`, `isInline`, `contentStatus`.
 **Observed** `connectors/outlook-mail/port.ts`. Refusals and the attachment ceiling are F-017's (DEC-F017-19). Fault
-modes exercised end to end by TS-37 and TS-06.
+modes exercised end to end by TS-37 and TS-06. A message has at most 250 attachments in CON-02's contract; capture
+checks that itself and refuses a longer list, and stores every kept file up to it (data-model §9.2; TS-49).
 
 ## CON-03 Outlook calendar (CalendarPort 1.1.0)
 

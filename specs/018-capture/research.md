@@ -98,14 +98,16 @@ documentation is not cited as a source, as F-017 Decision Q8), **Proposal**, **A
 
 ## R-17 Fitting the item's two 4,000-character columns and the 60-write change set
 
-- **Decision**: cap and cut, with no wider column and no higher limit (plan feedback 1, B2 and B3): 25 people filled
-  while the written JSON stays within 4,000; 20 attachments held as a 16-hex key and a cut name; 27 links, 10 topics and
-  20 waiting references, so the largest confirm is 60 writes (data-model §2.1, §2.2, §9).
-- **Rationale**: full attachment references (up to 512 characters each) cannot fit; the message is read again at
-  confirm anyway, so a key is enough to find them. **Observed**: CON-02 puts no limit on a message's attachment count
-  (`connectors/outlook-mail/port.ts`), so a limit has to be stated and shown to the user.
-- **Alternatives**: wider columns (a larger schema change); waiting references created after the change set (a crash
-  between the two could lose one).
+- **Decision**: no wider column on the item and no higher store limit (plan feedback 1, B2 and B3): up to 25 people and
+  20 attachment entries held on the item, filled while the written JSON stays within 4,000; 27 links. **No file is
+  dropped** (plan feedback 2, N2): the user chooses from the live attachment list; references that do not fit the
+  confirm set are written by follow-up change sets, tracked by one remainder row saved inside the confirm set
+  (data-model §2.2, §9.2).
+- **Rationale**: full attachment references (up to 512 characters each) cannot fit on the item, but 250 keys of 16
+  characters fit 4,000 exactly. **Observed**: CON-02's contract allows at most 250 attachments a message
+  (`outlook-mail-graph.openapi.yaml`).
+- **Alternatives**: wider columns (a larger schema change); follow-up references with no remainder row (a crash between
+  the two writes would lose them); a cap on files with an exception to FR-021 (refused by the coordinator).
 
 ## R-18 Where an opt-in row can always be read (G2 R1; plan feedback 1, B1)
 
@@ -113,7 +115,9 @@ documentation is not cited as a source, as F-017 Decision Q8), **Proposal**, **A
   (data-model §3; DEC-F018-27).
 - **Rationale**: with the FR-041 labels, a user who moves scope and back returns to an old "on" row that matches their
   access again, and the "off" written in between is unreadable to them.
-- **Alternatives**: FR-041 labels with the access test only (fails that path); no calendar matching.
+- **Alternatives**: FR-041 labels with the access test only (fails that path); no calendar matching, which is the
+  interim until the security lead decides (plan feedback 2, N1; data-model §3.1). The switch is a constant, not a
+  setting, so that no administrator can turn on what the security lead has not approved.
 
 ## R-09 Where "the interaction's documents" are listed
 
