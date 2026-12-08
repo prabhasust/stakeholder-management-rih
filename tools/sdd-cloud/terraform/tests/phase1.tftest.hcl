@@ -2,7 +2,15 @@
 # They run with a mock Google provider: no credentials, no project, nothing is created.
 # Run from tools/sdd-cloud/terraform: terraform init -backend=false && terraform test
 
-mock_provider "google" {}
+mock_provider "google" {
+  # The mock would invent a random member, which the provider's IAM resources refuse.
+  mock_resource "google_service_account" {
+    defaults = {
+      email  = "sdd-agent@sdd-test-project.iam.gserviceaccount.com"
+      member = "serviceAccount:sdd-agent@sdd-test-project.iam.gserviceaccount.com"
+    }
+  }
+}
 
 # Synthetic test values. The owner's real values live only in their own *.tfvars file (spec Q3).
 variables {

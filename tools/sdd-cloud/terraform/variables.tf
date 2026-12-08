@@ -1,0 +1,142 @@
+# Inputs for the phase 1 sdd-cloud infrastructure (plan section 10.2).
+# The owner's values live in their own owner.tfvars, which git ignores (spec Q3). Every location is
+# checked here, because the repository's residency check knows only Azure regions (spec R8, NFR-05).
+
+variable "project_id" {
+  description = "The owner's Google Cloud project ID."
+  type        = string
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
+    error_message = "project_id must be a Google Cloud project ID (6 to 30 lowercase letters, digits or hyphens)."
+  }
+}
+
+variable "region" {
+  description = "Where every regional resource lives."
+  type        = string
+  default     = "australia-southeast1"
+  validation {
+    condition     = startswith(var.region, "australia-")
+    error_message = "region must be an Australian region (australia-*), spec NFR-05."
+  }
+}
+
+variable "secondary_region" {
+  description = "The second replica of the credential secret."
+  type        = string
+  default     = "australia-southeast2"
+  validation {
+    condition     = startswith(var.secondary_region, "australia-")
+    error_message = "secondary_region must be an Australian region (australia-*), spec NFR-05."
+  }
+}
+
+variable "image_digest" {
+  description = "The job image's digest, printed by the image build. Never a tag (plan section 10.3)."
+  type        = string
+  validation {
+    condition     = can(regex("^sha256:[0-9a-f]{64}$", var.image_digest))
+    error_message = "image_digest must be a digest (sha256: and 64 hex characters), not a tag."
+  }
+}
+
+variable "auth_mode" {
+  description = "How the job signs in to Claude: api_key, oauth_token or vertex (plan section 7.3)."
+  type        = string
+  default     = "api_key"
+  validation {
+    condition     = contains(["api_key", "oauth_token", "vertex"], var.auth_mode)
+    error_message = "auth_mode must be api_key, oauth_token or vertex."
+  }
+}
+
+variable "vertex_region" {
+  description = "Vertex AI region, used only when auth_mode is vertex."
+  type        = string
+  default     = "australia-southeast1"
+  validation {
+    condition     = startswith(var.vertex_region, "australia-")
+    error_message = "vertex_region must be an Australian region (australia-*), spec NFR-05."
+  }
+}
+
+# Sizes the owner accepted for the heavy class (spec Q11, ADR-SDDC-06).
+variable "heavy_cpu" {
+  description = "vCPUs for the heavy step job."
+  type        = string
+  default     = "8"
+}
+
+variable "heavy_memory" {
+  description = "Memory for the heavy step job."
+  type        = string
+  default     = "16Gi"
+}
+
+variable "heavy_timeout" {
+  description = "Longest run of one heavy execution, in seconds with an s (24 hours)."
+  type        = string
+  default     = "86400s"
+  validation {
+    condition     = can(regex("^[0-9]+s$", var.heavy_timeout))
+    error_message = "heavy_timeout must be a number of seconds followed by s, for example 86400s."
+  }
+}
+
+variable "bucket_name" {
+  description = "Name of the state bucket (bundles, state, leases, queue, events). Globally unique."
+  type        = string
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$", var.bucket_name))
+    error_message = "bucket_name must be 3 to 63 lowercase letters, digits, dots, hyphens or underscores."
+  }
+}
+
+# Retention. The plan sets no numbers, so the owner chooses them (example file).
+variable "noncurrent_days" {
+  description = "Days an overwritten or deleted object version is kept in the state bucket."
+  type        = number
+  validation {
+    condition     = var.noncurrent_days >= 1 && floor(var.noncurrent_days) == var.noncurrent_days
+    error_message = "noncurrent_days must be a whole number of days, 1 or more. Set it in owner.tfvars."
+  }
+}
+
+variable "run_retention_days" {
+  description = "Days a run's inputs and outputs (features/<F-NNN>/runs/) are kept."
+  type        = number
+  validation {
+    condition     = var.run_retention_days >= 1 && floor(var.run_retention_days) == var.run_retention_days
+    error_message = "run_retention_days must be a whole number of days, 1 or more. Set it in owner.tfvars."
+  }
+}
+
+variable "event_retention_days" {
+  description = "Days the events/ folder is kept."
+  type        = number
+  validation {
+    condition     = var.event_retention_days >= 1 && floor(var.event_retention_days) == var.event_retention_days
+    error_message = "event_retention_days must be a whole number of days, 1 or more. Set it in owner.tfvars."
+  }
+}
+
+variable "image_keep" {
+  description = "How many of the newest images the repository keeps."
+  type        = number
+  validation {
+    condition     = var.image_keep >= 1 && floor(var.image_keep) == var.image_keep
+    error_message = "image_keep must be a whole number, 1 or more. Set it in owner.tfvars."
+  }
+}
+
+variable "labels" {
+  description = "Labels added to every resource that takes them."
+  type        = map(string)
+  default     = {}
+}
+
+variable "create_jobs" {
+  description = "false on the very first apply if a job cannot be created before its secret has a value (plan risk K9)."
+  type        = bool
+  default     = true
+}

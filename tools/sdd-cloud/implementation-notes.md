@@ -14,6 +14,29 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 | lint, type check | `terraform fmt -check -recursive`, `terraform validate` in `tools/sdd-cloud/terraform` | From T013; nothing to check before it. |
 | security scan | `gitleaks dir tools/sdd-cloud` and `gitleaks git --log-opts="<task commit>^!"` | As tasks.md. |
 
+### T014: choices in the phase 1 Terraform
+
+- **Provider pin:** `hashicorp/google` `8.12.0`, the newest release on the Terraform registry on
+  8 Dec 2026 (Observed). **PROPOSAL** for the owner to confirm at the phase 1 review; the plan asks
+  for a pin but names no version. The lock file holds the laptop's checksum and the registry's
+  checksums for every platform.
+- **Image name:** `<region>-docker.pkg.dev/<project>/sdd/sdd-cloud@<digest>`. The plan names the
+  repository `sdd` but not the image; T004's build pushes the same name.
+- **Retention:** the plan gives no numbers for `noncurrent_days`, `run_retention_days`,
+  `event_retention_days` or `image_keep`, so they are required variables. The example file's zeros
+  are refused by the checks until the owner chooses.
+- **Run retention rule:** Cloud Storage lifecycle rules take no wildcards, so "delete
+  `features/*/runs/` after `run_retention_days`" (plan section 10.1) is a rule on the prefix
+  `features/` and the file names a run writes (plan section 5.1). A new file name in a run folder
+  must be added to `run_file_names` in `storage.tf`.
+- **Phase 1 only:** one job (`sdd-step`) and one identity (`sdd-agent`), as T014 lists. The light,
+  coordinate, dispatch and nightly jobs, the launcher role, Scheduler and the log routing come in
+  later tasks.
+- **Deletion protection:** Cloud Run jobs keep the provider's default (protected), so
+  `terraform destroy` needs `deletion_protection = false` set first.
+- **Mock identity in the tests:** the mock provider invents a random `member` for the service
+  account, which the provider's IAM resources refuse, so the test file sets a synthetic one.
+
 ### T016: which stage an action runs
 
 `stage_classes` in `sdd-cloud.yaml` names stages, but `sdd status` gives a status and a gate or
