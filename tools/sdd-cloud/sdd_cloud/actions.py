@@ -72,6 +72,10 @@ def choose_action(row: dict, config: CloudConfig, local_process: str | None = No
         reason = REFUSAL_FOR_STATUS.get(status, "its status is {status} {detail}")
         raise ActionRefused(f"{feature_id} cannot run in the cloud: "
                             + reason.format(status=status, detail=detail))
+    if status == "failed" and detail == "run state missing":
+        # The driver's own words when it cannot find the run to retry: there is no step to resume.
+        raise ActionRefused(f"{feature_id} cannot run in the cloud: its run state is missing. "
+                            "Look at it on the laptop with sdd status first.")
     stage = stage_after(status, detail)
     return Choice(action=ACTION_FOR_STATUS[status], stage=stage, stage_class=class_of(stage, config))
 

@@ -8,9 +8,65 @@ region: australia-southeast1
 driver_inputs: [features.yml, workflows/, prompts/, tools/, agent.env, .specify/, .claude/, governance/]
 snapshot_exclude: [test-results/]
 worktree_ignored_keep: [.specify/feature.json, .specify/workflows/runs/, .sdd-verify/]
-stage_classes:            # the stage that the next action runs -> heavy or light (ADR-SDDC-06)
-  heavy: [implement, convergence, "revise:pr", "retry:implement", "retry:verify", "retry:fix", "retry:converge"]
-  light: [specify, plan, tasks, "revise:spec", "revise:plan", "revise:tasks", finish]
+# The stage the next action runs -> heavy or light (ADR-SDDC-06). A retry runs from the failed step
+# to the next gate, and a revision runs to the gate after it, so a stage is heavy when that stretch
+# builds or tests the product. Every stage `sdd-cloud run` can choose must be listed:
+# tools/sdd-cloud/tests/test_stage_classes.py derives them from the workflows the driver launches.
+stage_classes:
+  heavy:
+    - implement                      # after the tasks gate
+    - convergence                    # round 2, after the convergence gate
+    - "revise:convergence"
+    - "revise:pr"
+    - "retry:build"                  # sdd-feature.yml's build loop
+    - "retry:implement"
+    - "retry:verify"
+    - "retry:repair"
+    - "retry:fix"
+    - "retry:reverify"
+    - "retry:converge"
+    - "retry:converge-check"
+    - "retry:round2-needed"          # may start round 2
+    - "retry:round2"
+    - "retry:implement-2"
+    - "retry:verify-2"
+    - "retry:repair-2"
+    - "retry:fix-2"
+    - "retry:reverify-2"
+    - "retry:converge-2"
+    - "retry:review-pr"              # the pr review runs the full test suite once
+  light:
+    - specify
+    - plan
+    - tasks
+    - finish
+    - "revise:spec"
+    - "revise:plan"
+    - "revise:tasks"
+    - "revise:constitution"
+    - "revise:replan"
+    - "retry:stage-specify"
+    - "retry:specify"
+    - "retry:expect-specify"
+    - "retry:clarify"
+    - "retry:review-spec"
+    - "retry:stage-plan"
+    - "retry:plan"
+    - "retry:expect-plan"
+    - "retry:checklist"
+    - "retry:resolve-checklist"
+    - "retry:review-plan"
+    - "retry:stage-tasks"
+    - "retry:tasks"
+    - "retry:expect-tasks"
+    - "retry:analyze"
+    - "retry:review-tasks"
+    - "retry:finish"
+    - "retry:constitution"           # the constitution and replanning runs (C-0, R-*)
+    - "retry:roadmap"
+    - "retry:review-constitution"
+    - "retry:revise-constitution"
+    - "retry:update-roadmap"
 timeouts: {heavy: 24h, light: 6h}          # spec Q11
 slots: {total: 3, heavy: 2}                # spec Q11
 records: []                                # owner-record destinations: the owner names them (plan section 3)

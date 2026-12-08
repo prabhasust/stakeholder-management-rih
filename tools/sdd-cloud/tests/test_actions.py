@@ -88,8 +88,9 @@ def test_fr27_a_failed_build_step_is_retried_in_the_heavy_class(step):
 
 
 @pytest.mark.parametrize("status, detail, stage", [
-    ("rejected", "convergence", "revise:convergence"),
-    ("failed", "reverify", "retry:reverify"),
+    # Names no workflow has: every real stage is classified (test_stage_classes.py, T065).
+    ("rejected", "no-such-gate", "revise:no-such-gate"),
+    ("failed", "no-such-step", "retry:no-such-step"),
 ])
 def test_fr27_a_stage_missing_from_stage_classes_is_refused(status, detail, stage):
     with pytest.raises(ActionRefused, match=f"stage {stage} is in neither class of stage_classes"):
