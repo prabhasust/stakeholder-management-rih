@@ -22,6 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud
 
 from sdd_cloud.backends import open_store                                          # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists                                  # noqa: E402
+from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
+                                       trust_repository)
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
 from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, result_key  # noqa: E402
@@ -49,6 +51,7 @@ def main() -> int:
         repo = restore(inputs, work / "inputs", work / "repo")
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
+        apply_repository_settings(repo, env)
         driver = run_stage(repo, inputs, env)
         finish(store, lease, repo, inputs, env, driver, execution, attempt)
     except InfrastructureError as error:
@@ -121,6 +124,16 @@ def deny_laptop_only_scripts(patterns: list) -> None:
             deny.append(rule)
     settings_file.parent.mkdir(parents=True, exist_ok=True)
     settings_file.write_text(json.dumps(settings, indent=2))
+
+
+def apply_repository_settings(repo: Path, env: dict) -> None:
+    """Step 5, spec FR-05: trust the restored repository as the laptop trusts its main checkout, so
+    the repository's own .claude/settings.json applies; then check before the stage starts."""
+    trust_repository(Path.home(), repo)   # the same home as deny_laptop_only_scripts
+    try:
+        check_repository_settings_apply(repo, env)
+    except RepositorySettingsIgnored as error:
+        raise InfrastructureError(str(error))
 
 
 def driver_path(repo: Path, inputs: dict) -> Path:

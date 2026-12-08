@@ -113,6 +113,28 @@ bucket with Cloud Storage's precondition rules every time, and against the owner
 - **Also changed:** `sdd-cloud.yaml` errors (for example a region outside Australia) now print as a
   refusal for every command instead of a Python traceback.
 
+### T067, T068: the repository's Claude Code settings in the job
+
+- **Found by the phase 1 probe** (part C, 8 Dec 2026): both stages logged "Ignoring 17
+  permissions.allow entries from .claude/settings.json: this workspace has not been trusted", and
+  the specify agent then did by hand what `create-new-feature.sh` would have done.
+- **Observed in the image** (Claude Code 2.1.334, no credential): the warning prints before
+  "Not logged in", so the check costs nothing. Started in a git worktree, Claude Code names the
+  main repository's path. Trusting that exact path in `~/.claude.json` removes the warning;
+  trusting only the worktree, or the parent folder `/work`, does not.
+- **Observed on the laptop:** `~/.claude.json` has `hasTrustDialogAccepted: true` for the main
+  checkout. So the job doing the same for the repository it restored is FR-05 as written ("apply
+  inside it exactly as on the laptop"). It changes no requirement and no ADR.
+- **What the job does** (entrypoint step 5, `sdd_cloud/claude_settings.py`): it trusts exactly
+  the restored repository in the job user's own `~/.claude.json`, keeping what the file already
+  holds. Then it starts Claude Code once with every credential removed, and stops with an
+  infrastructure error if the warning appears. It adds no allow entry and uses no bypass mode.
+- **The image's self-test** runs the same check with the pinned Claude Code, in a throwaway home:
+  untrusted must warn (so a new Claude Code that words the warning differently fails the build
+  rather than passing the check silently), and trusted must not. Observed passing on 8 Dec 2026
+  with the new code mounted into the T004 image. The cloud image needs a rebuild: the owner runs
+  `sdd-cloud image build` and applies.
+
 ### T014: choices in the phase 1 Terraform
 
 - **Provider pin:** `hashicorp/google` `8.12.0`, the newest release on the Terraform registry on
