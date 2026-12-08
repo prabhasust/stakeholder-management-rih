@@ -84,6 +84,27 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **`result.json` now also records** `result` and `outputs` (the folder). `pull` still reads only
   `attempt` for any other result, so results written by the phase 1 image still pull.
 
+### T029, T030: the commit guard
+
+- **The hooks path is absolute**, to the `hooks` folder of the module that ran `run`. The plan's
+  relative `tools/sdd-cloud/hooks` is read from inside the feature worktree, which has that folder
+  only if the feature branched after the module was merged into the base branch. Without it git
+  runs no hook and says nothing, so the guard would silently be off.
+- **The hook asks the lease copy** (`.sdd/cloud/leases/<feature>.json` in the main checkout), not
+  just the hooks path, so a hooks path left behind never blocks a feature the laptop owns again.
+  It uses the driver's own refusal text ("held by the cloud. Bring it back first: sdd-cloud pull").
+- **Per-worktree settings must be on.** Observed on git 2.50.1: `git config --worktree` is refused
+  without `extensions.worktreeConfig`, and works with it on a format-0 repository. The product
+  repository has it on (plan D14). `run` refuses, before committing or uploading, when it is off,
+  and names the one command that turns it on; it does not change the repository's settings
+  itself. **Note for the owner:** a fresh `git clone` does not copy this setting, so a probe clone
+  like phase 1's needs that command once before `run` on a feature that has started.
+- **Before `start`** the laptop has no worktree, so `run` sets no guard; `pull` creates the
+  worktree without one. `pull` removes the guard only after the branch and state are back; a
+  `secret-found` refusal leaves it on, since the cloud still holds the feature.
+- `git commit --no-verify` skips any hook. The guard is for people and laptop scripts
+  (`snapshot-all.sh`, K8); agents cannot commit at all (`git commit` is denied in `agent.env`).
+
 ## Phase 1
 
 ### How the checks run on this laptop

@@ -3,7 +3,8 @@ the finished stage back (plan section 4; spec FR-13 to FR-20, FR-27). `image bui
 image build (image_build.py; tasks T064).
 
 Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
-deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it.
+deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it, and
+the commit guard refuses commits in its worktree (commit_guard.py).
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from sdd_cloud.actions import ActionRefused, choose_action, row_for
 from sdd_cloud.backends import open_store
+from sdd_cloud.commit_guard import remove_commit_guard, set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
@@ -100,6 +102,10 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
     refuse_dirty_driver_inputs(repo, config)
     if read_lease(store, feature_id):
         raise CliRefusal(f"{feature_id} already has a lease: the cloud holds it.")
+    if feature.worktree.exists() and not worktree_settings_on(repo):
+        raise CliRefusal("per-worktree git settings are off in this repository, so the commit guard cannot be set "
+                         "on the feature's worktree (spec FR-25). Turn them on once with: "
+                         "git config extensions.worktreeConfig true")
 
     run_id = new_run_id(feature_id)
     branches = [config.base_branch]
@@ -133,6 +139,8 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
     copy = local_lease_copy(repo, feature_id)
     copy.parent.mkdir(parents=True, exist_ok=True)
     copy.write_text(json.dumps(lease.data, indent=2))
+    if feature.worktree.exists():   # before `start`, the laptop has no worktree yet
+        set_commit_guard(feature.worktree)
     return run_id
 
 
@@ -165,6 +173,7 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
         unpack_state(folder / "state.tar.gz", feature, TO_LAPTOP)
         keep_log_and_audit(repo, feature_id, outputs, folder)
 
+    remove_commit_guard(feature.worktree)
     copy.unlink()
     release_lease(store, lease)
     row = row_for(driver_status(repo, config, driver), feature_id)
