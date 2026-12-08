@@ -1,12 +1,12 @@
 # sdd-cloud: specification
 
-**Ready for review.** A draft for the product owner. Nothing is built until the owner confirms this
-document, `plan.md` and `tasks.md`.
+**Needs input.** The owner answered the open questions on 8 December 2026 (section 9). Phase 1
+starts when the owner has signed the ADRs in [`adr/`](adr/README.md) and confirmed Q13.
 
 | | |
 |---|---|
 | Module | `tools/sdd-cloud/`: run the SDD driver's feature stages as Google Cloud Run jobs |
-| Status | Draft 1.1, 8 December 2026 (draft 1 brought up to date with the new base) |
+| Status | Draft 2, 8 December 2026: the owner's answers recorded (section 9). Draft 1.1 brought draft 1 up to date with the new base |
 | Base | branch `chore/sdd-cloud`, cut from `chore/sdd-factory-setup` at `7203d19`: constitution 1.5.0 (adds P21) and DEC-F016-CR10. Draft 1 was written at `16097cf`; "Sources used" lists what changed since |
 | Owner | Product owner. Drafted by a coding agent |
 | Companion documents | [`plan.md`](plan.md) (how), [`tasks.md`](tasks.md) (build order) |
@@ -57,7 +57,7 @@ and merged into the local checkout, which stays the single source of truth.
 | SC-05 | Nothing is lost or silently overwritten. A local change made while the cloud holds a feature is refused or detected. A retry never replaces a result that was already completed. |
 | SC-06 | `terraform plan` run twice with the same variables shows no changes after the first apply. A destroy and a re-apply give the same setup; only the secret values must be added again by the owner. |
 | SC-07 | No secret value is found in Terraform state, the image, the repository, a log, a bundle or a state archive (secret-scan evidence for each). |
-| SC-08 | Every resource and every stored object is in an Australian region. The only exception is where Claude processes prompts, which the owner decides (Q5). |
+| SC-08 | Every resource and every stored object is in an Australian region. The only exception is where Claude processes prompts: the Anthropic API, outside Australia, as today (owner decision Q5). |
 | SC-09 | Another repository that uses the same SDD driver can use the module by editing only its `sdd-cloud.yaml` and the Terraform variables. |
 | SC-10 | One command shows, for every feature in the cloud, its stage, progress, last outcome and the next action, at most one refresh interval old. |
 
@@ -112,7 +112,8 @@ the result back, as if it had run on the laptop.
 ### US-05 Failures retry once and are reported (P2)
 
 1. **Given** a job fails for an infrastructure reason (network, upload, container crash), **then**
-   it is retried once from the same inputs and the owner is alerted if the retry fails too.
+   it is retried once from the same inputs, and if the retry fails too, `status` and `watch` show
+   the failure before anything else (no push notification: owner decision Q6).
 2. **Given** a Spec Kit step fails inside the job (an agent error), **then** the job runs
    `sdd retry` once in the same execution, and reports `failed at <step>` if that fails too.
 3. **Given** the agent reports a usage or rate limit, **then** the job stops without retrying,
@@ -141,30 +142,30 @@ the result back, as if it had run on the laptop.
 1. **Given** the nightly schedule fires and the base branch in the bucket has changed since the
    last clean run, **then** `sdd-nightly` runs the full `npm run test:e2e` on it and stores the
    result for `.sdd/coordinator/nightly/` (WVR-E2E-01 compensating control).
-2. **Given** the nightly run fails, **then** the owner is alerted with the commit tested and the
+2. **Given** the nightly run fails, **then** `status` shows it first, with the commit tested and the
    failing files.
 
 ### US-09 Coordinator agent at a gate (P3)
 
 1. **Given** a feature reaches a gate, **then** the coordinator job reads the review pack and the
    independent review, and drafts a decision: approve, or reject with feedback.
-2. **Given** draft mode (the default), **then** the draft is stored and the owner is notified with
-   the exact `decide` command.
-3. **Given** the owner has allowed cloud decisions (Q8), the feature is named in DLG-001, DLG-001
-   has not expired, the gate is not excluded by DLG-001 and the review has 0 blocking findings,
-   **then** the coordinator job approves as `claude-coordinator`, logs the decision, and queues the
-   next stage.
+2. **Given** draft mode, **then** the draft is stored, and `status` and `watch` show it with the
+   exact `decide` command.
+3. **Given** delegated mode (the owner allowed cloud decisions, Q8), the feature is named in
+   DLG-001, DLG-001 has not expired, the gate is not excluded by DLG-001 and the review has 0
+   blocking findings, **then** the coordinator job approves as `claude-coordinator`, logs the
+   decision, and queues the next stage. If any of these does not hold, it writes a draft instead.
 
 ### US-10 Repeatable setup (P1)
 
 1. **Given** a Google Cloud project and a variables file, **when** the owner runs
    `terraform apply`, **then** the artifact registry, state bucket, secrets (without values),
-   service accounts, jobs, schedules, event topic, log routing and alerts exist as described.
+   service accounts, jobs, schedules and log routing exist as described.
 2. **When** they run `terraform plan` again with the same variables, **then** no change is shown.
 
 ### US-11 Choose the Claude credential (P1)
 
-1. **Given** `auth_mode = api_key` (the default), **then** jobs read the Anthropic API key from
+1. **Given** `auth_mode = api_key` (the default, chosen by the owner: Q2), **then** jobs read the Anthropic API key from
    Secret Manager at run time and pass only that credential to Claude Code.
 2. **Given** `auth_mode = oauth_token`, **then** jobs pass `CLAUDE_CODE_OAUTH_TOKEN` instead.
 3. **Given** `auth_mode = vertex`, **then** jobs use Claude on Vertex AI through the job's own
@@ -194,8 +195,8 @@ the result back, as if it had run on the laptop.
 | ID | Requirement |
 |---|---|
 | FR-06 | Terraform creates the setup once. Runs are started by the CLI, Cloud Scheduler or the dispatcher, never by Terraform. |
-| FR-07 | Terraform creates: an Artifact Registry repository; a Cloud Build configuration for the image; the state bucket with versioning and lifecycle rules; Secret Manager secrets without versions; least-privilege service accounts; the jobs `sdd-step` (heavy), `sdd-step-light`, `sdd-dispatch`, `sdd-coordinate` and `sdd-nightly`; Cloud Scheduler entries; a Pub/Sub event topic; regional log storage; and alerts to a notification channel. |
-| FR-08 | Variables include project, region (default `australia-southeast1`), job sizes, task timeouts, slot limits, the auth mode, the notification channel and the schedules. Repository specifics live only in `sdd-cloud.yaml`. |
+| FR-07 | Terraform creates: an Artifact Registry repository; a Cloud Build configuration for the image; the state bucket with versioning and lifecycle rules; Secret Manager secrets without versions; least-privilege service accounts; the jobs `sdd-step` (heavy), `sdd-step-light`, `sdd-dispatch`, `sdd-coordinate` and `sdd-nightly`; Cloud Scheduler entries; and regional log storage. No event topic, notification channel or alert policy (owner decision Q6). |
+| FR-08 | Variables include project, region (default `australia-southeast1`), job sizes, task timeouts, slot limits, the auth mode and the schedules. Repository specifics live only in `sdd-cloud.yaml`. |
 | FR-09 | The same variables always give the same setup: pinned provider versions with a committed lock file, the image referenced by digest, and no time-based or random values without a fixed key. |
 | FR-10 | A region outside Australia is refused by a Terraform validation rule. |
 | FR-11 | The jobs retry a failed task at most once (`max_retries = 1`). |
@@ -236,7 +237,7 @@ the result back, as if it had run on the laptop.
 | FR-31 | For `failed at <step>`, the job runs `sdd retry` once in the same execution if enough of its time remains. |
 | FR-32 | A retry attempt starts again from the same inputs and writes its outputs under its own attempt number. It never overwrites a completed result. |
 | FR-33 | The job accepts `MERGE_REFS` (refs to merge into the feature branch first) and `MERGE_ON_CONFLICT` (`stop`, the default, or `builder`), as in US-06. |
-| FR-34 | Before uploading, the job removes the Claude credential's literal value from every log and file it uploads, and runs gitleaks on the commits it made. If a secret is found, the outputs go to a quarantine folder, the result is `secret-found`, and the owner is alerted. |
+| FR-34 | Before uploading, the job removes the Claude credential's literal value from every log and file it uploads, and runs gitleaks on the commits it made. If a secret is found, the outputs go to a quarantine folder, the result is `secret-found`, and `status` shows it first. |
 | FR-35 | While the stage runs, the job writes a progress record at a fixed interval: the Spec Kit step, the tasks ticked and the time since the last change. |
 
 ### Scheduling and monitoring (owner capability 3)
@@ -245,13 +246,13 @@ the result back, as if it had run on the laptop.
 |---|---|
 | FR-36 | The dispatcher starts queued runs within a total-slot limit and a heavy-slot limit, by priority and then queue time. A stage is heavy or light by the class set for it in `sdd-cloud.yaml` (for example implement and convergence rounds are heavy). |
 | FR-37 | The dispatcher runs when the CLI queues a run and on a Cloud Scheduler interval, so queued work starts while the laptop is off. Only one dispatcher acts at a time. |
-| FR-38 | The dispatcher compares leases with Cloud Run's list of executions, marks a lease whose execution ended without a result as `failed`, and alerts. |
-| FR-39 | Each execution publishes events (started, gate reached, failed, done, usage limit) to the Pub/Sub topic and writes the same event as an object in the bucket. |
+| FR-38 | The dispatcher compares leases with Cloud Run's list of executions, marks a lease whose execution ended without a result as `failed`, and writes an event. |
+| FR-39 | Each execution writes its events (started, gate reached, failed, done, usage limit) as objects in the bucket. |
 | FR-40 | `sdd-nightly` runs the full browser suite on the newest base in the bucket, skips a commit that already has a clean result, and stores the result for `.sdd/coordinator/nightly/`. |
 | FR-41 | `sdd-cloud status` shows the table in US-03. `--json` gives the same data for the coordinator agent. |
 | FR-42 | `sdd-cloud logs F-NNN [--follow] [--execution <name>]` shows an execution's log from Cloud Logging while it runs, and from the bucket afterwards. |
 | FR-43 | `sdd-cloud watch` prints events as they arrive, with the next command for each. |
-| FR-44 | An alert reaches the notification channel when an execution fails, a lease is marked failed, a secret is found, a usage limit is hit, or the nightly suite fails. A gate reached is also notified. |
+| FR-44 | No push notification (owner decision Q6). `status` lists first, and `watch` prints as it happens: a failed execution, a lease marked failed, a secret found, a usage limit hit, a failed nightly suite, and a gate reached. The coordinator agent reports them in the Claude Code chat. |
 | FR-45 | `sdd-cloud peek F-NNN` fetches the newest progress checkpoint of a running execution into a read-only ref for inspection. It changes no local branch or state. |
 
 ### Coordination and approvals (owner capability 4)
@@ -262,7 +263,7 @@ the result back, as if it had run on the laptop.
 | FR-47 | When run from an agent session, `decide` accepts only `--by claude-coordinator`, only for a feature named in DLG-001, only before DLG-001 expires, and never for a gate or change that DLG-001 does not delegate. |
 | FR-48 | `sdd-cloud records F-NNN <files>` places owner records into the feature's worktree at the destinations set in `sdd-cloud.yaml` and commits them under the owner's git identity. It refuses while the cloud holds the feature, and refuses in an agent session. |
 | FR-49 | `sdd-coordinate` runs after a gate event for a feature listed for coordination. It writes a decision draft (approve or reject, with the feedback text and its reasons) to the bucket. |
-| FR-50 | In draft mode (default) the owner is notified with the exact `decide` command and the draft's location. In delegated mode (only if the owner allows it, Q8) the coordinator job approves as `claude-coordinator` within DLG-001 and queues the next stage. Every coordinator decision is logged like `.sdd/coordinator/overnight-decisions.md` and in the audit events. |
+| FR-50 | In draft mode, `status` and `watch` show the exact `decide` command and the draft's location. In delegated mode (allowed by the owner, Q8; set in `sdd-cloud.yaml`) the coordinator job approves as `claude-coordinator` within DLG-001 and queues the next stage, and writes a draft instead whenever DLG-001 has expired or does not cover the feature or gate. Every coordinator decision is logged like `.sdd/coordinator/overnight-decisions.md` and in the audit events. |
 | FR-51 | `sdd-cloud run|pull|status|logs|watch|decide|records|audit|lease|image|nightly` work the same for the owner in a terminal and for the coordinator agent in Claude Code desktop, which uses them as its tools. |
 | FR-52 | `sdd-cloud hold F-NNN` and `release F-NNN` stop and allow automatic next runs for a feature; `cancel F-NNN` cancels a queued or running execution and leaves the lease `held` for a pull. |
 
@@ -283,11 +284,11 @@ the result back, as if it had run on the laptop.
 | NFR-03 | Security | No secret in the image, the repository, Terraform state, a log, a bundle or an event. Secret values are added only by the owner. |
 | NFR-04 | Security | The state bucket is private, with uniform access and public access prevention. Versioning keeps overwritten and deleted objects for the retention period. |
 | NFR-05 | Residency | Every resource and every stored byte is in an Australian region: the bucket, registry, jobs, secrets' replicas, event message storage, logs, the build and its staging files. The repository's residency check knows only Azure regions, so the module checks Google Cloud regions itself (Terraform validation and a test). |
-| NFR-06 | Residency | Where Claude processes prompts is the owner's decision (Q5). The default keeps today's behaviour: the Anthropic API, outside Australia. |
+| NFR-06 | Residency | Claude processes prompts through the Anthropic API, outside Australia, as today (owner decision Q5). |
 | NFR-07 | Reliability | Every upload is checked by SHA-256. A run and a pull can each be repeated safely: the second attempt finds the first one's result and does not duplicate it. |
 | NFR-08 | Reliability | A job that dies without a result is found by the dispatcher within one scheduler interval and reported. |
 | NFR-09 | Observability | Every execution writes structured log lines with the feature, run ID, execution, attempt, stage and step. Logs are kept for a set retention period in an Australian log bucket. |
-| NFR-10 | Cost | Light stages run on a small job size and heavy stages on a large one. Slot limits cap parallel spend. A budget alert on the project is set by the owner (Q3). |
+| NFR-10 | Cost | Light stages run on a small job size and heavy stages on a large one. Slot limits cap parallel spend. A budget alert ($25) is set by the owner on the billing account (Q3); it reports spend and does not stop jobs. |
 | NFR-11 | Governance | No change to a human-owned file. `tools/sdd.py` changes are limited to the adapter in `plan.md` section 9. Merges into the base stay local and need the human code-owner review (G5). |
 | NFR-12 | Readability | Code follows `governance/standards/code-readability-standard.md`: plain Python, glossary names, comments that say why, one task per commit. |
 | NFR-13 | Portability | The cloud-specific layer stays thin (FR-54), so an Azure adapter is a new file, not a rewrite. |
@@ -303,7 +304,8 @@ the result back, as if it had run on the laptop.
 - Building the Azure Container Apps adapter (only the interface is designed).
 - Changing `tools/sdd.py` beyond the adapter, or any human-owned file (`AGENTS.md`, `CLAUDE.md`,
   `.claude/**`, `.github/**`, `governance/**` registers and decisions, `features.yml`, `prompts/**`).
-- A web dashboard. The command line and notifications are the interface.
+- A web dashboard, and push notifications (Q6). The command line, used by the owner or by the
+  coordinator agent in the Claude Code chat, is the interface.
 - More than one human owner, or approvals from outside the laptop under the owner's identity.
 
 ## 8. Assumptions
@@ -325,69 +327,28 @@ the result back, as if it had run on the laptop.
 - ASSUMPTION A8: One owner and one laptop. The lease protects against the laptop and the cloud
   writing at once, not against two laptops.
 
-## 9. Open questions for the owner
+## 9. Owner decisions
 
-Each has a recommended default. The plan is written for the defaults.
+The owner answered every open question on 8 December 2026. The questions as first asked, with
+their reasoning, are in commit `ef560cb`. Decisions D1 to D14 of `plan.md` section 18, and the
+platform choice that `AGENTS.md` requires a record for, are written as ADRs in [`adr/`](adr/README.md)
+for the owner to sign before phase 1 (Q9).
 
-1. **Q1 Transport.** `[NEEDS CLARIFICATION: GCS bundles or GitHub branches?]` Recommended: **git
-   bundles and a state archive in a private bucket in Australia**. The cloud then needs no GitHub
-   token, the coordinator agent never pushes (DLG-001), code stays in Australia, and the laptop
-   stays the source of truth. The alternative, feature branches on GitHub, needs a write token in
-   the cloud and puts every intermediate state on GitHub.
-2. **Q2 Claude credential.** `[NEEDS CLARIFICATION: API key, subscription token or Vertex AI?]`
-   Recommended: **an Anthropic API key from the owner's account** (`auth_mode = api_key`). A
-   subscription token (`claude setup-token`) is documented for CI and scripts but shares the
-   plan's usage limits, which have already paused builds (`resume-1601.sh`, 4 Dec). Vertex AI needs
-   no secret but bills through Google Cloud and needs Claude enabled in the project.
-3. **Q3 Project and billing.** `[NEEDS CLARIFICATION: Google Cloud project ID, billing account and
-   budget alert amount]`. No default; the plan uses placeholders.
-4. **Q4 Policy.** `[NEEDS CLARIFICATION: does UST policy allow Google Cloud for build tooling, and
-   storing this repository's content in it?]` Note: the baseline names the real client (finding in
-   the techno-functional architecture hand-over note), so the bucket would hold that name.
-   Recommended default: no build until this is confirmed in writing.
-5. **Q5 Where Claude processes prompts.** `[NEEDS CLARIFICATION: Anthropic API outside Australia
-   (as today), or Claude on Vertex AI in australia-southeast1?]` Source (Google Vertex AI
-   locations page, read 8 Dec 2026): `australia-southeast1` is listed for partner models, but the
-   page also says endpoints "don't guarantee data residency". Per-model availability there was not
-   checked. Recommended: keep the Anthropic API (no change from today) and test Vertex in
-   Australia as a later option.
-6. **Q6 Notifications.** `[NEEDS CLARIFICATION: email or Google Chat, and the address?]`
-   Recommended: **email** to the owner (no webhook secret needed).
-7. **Q7 Test waivers.** `[NEEDS CLARIFICATION: keep WVR-E2E-01 and DEC-TEST-LOAD-01 for cloud
-   runs, or end them?]` Both expire by their own words "when builds move to a machine or CI runner
-   that runs each feature's suites on their own". Cloud jobs are such machines. Ending them brings
-   back a full `npm test` and full `npm run test:e2e` every round: slower and dearer rounds, but
-   better evidence. Recommended: keep both until phase 3 has run three features in the cloud, then
-   decide. The owner edits those files; this module does not.
-8. **Q8 Coordinator decisions in the cloud.** `[NEEDS CLARIFICATION: may the coordinator job
-   approve delegated gates in the cloud, or only draft?]` DLG-001 names the coordinator agent and
-   eleven features and expires on 9 Dec 2026. It does not say where the agent runs. Recommended:
-   **draft only** until the owner extends DLG-001 to cover a cloud job.
-9. **Q9 Decision record for new services and dependencies.** `[NEEDS CLARIFICATION: is the
-   owner's confirmation of these three documents the decision record, or are formal ADRs and a G3
-   change request needed?]` `AGENTS.md` requires an ADR and a G3 change request for new external
-   services and dependencies. This module adds Google Cloud, Terraform's Google provider and the
-   Google client libraries for Python. Recommended: the plan's decision section (plan section 18)
-   becomes `docs/adr/ADR-0xx` files that the owner signs before phase 1.
-10. **Q10 Who runs what.** Recommended: the owner runs `terraform apply`, image builds and secret
-    values. The coordinator agent may run `run`, `pull`, `status`, `logs`, `watch`, and `decide`
-    within FR-47.
-11. **Q11 Slots and sizes.** PROPOSAL: 3 total slots (today's parallelism) and 2 heavy slots;
-    heavy jobs 8 vCPU and 16 GiB, light jobs 2 vCPU and 4 GiB; a 24-hour task timeout for heavy
-    stages and 6 hours for light ones. The binding limit is likely Claude usage, not CPU.
-12. **Q12 Nightly time.** PROPOSAL: 01:00 Australia/Sydney.
-13. **Q13 Screen pictures taken in the cloud (constitution P21).** `[NEEDS CLARIFICATION: may the
-    P21 pictures of a screen come from a cloud job (Linux), or must they be taken on the laptop?]`
-    Since constitution 1.5.0, a screen counts as built only when pictures of the started system
-    were compared with the design reference. In a cloud job the builder starts the system and takes
-    those pictures in Linux Chromium. The reference's font stack (`design/design-system.md`
-    version 2: `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif`) gives a different font on Linux than on the owner's Mac, so text width, line
-    breaks and cut-off names can differ (Inferred). Recommended: **cloud pictures**, with Roboto
-    installed in the image and set as the default sans-serif font (because `system-ui` comes first
-    and resolves to that default on Linux; ASSUMPTION, checked at T004); each picture's evidence
-    names where it was taken; and the phase 2 feature is one that changes a screen, so cloud and
-    laptop pictures of one commit are compared once before the owner relies on cloud pictures.
+| Q | Question | Owner's answer (8 Dec 2026) | Effect |
+|---|---|---|---|
+| Q1 | How work travels: bucket bundles or GitHub branches | **Git bundles and a state archive in a private bucket in Australia** | As written (FR-13 to FR-22); ADR-SDDC-01 |
+| Q2 | Claude credential | **Anthropic API key** (`auth_mode = api_key`) | FR-04, US-11; ADR-SDDC-08 |
+| Q3 | Project, billing account and budget alert | **Given.** The project ID and billing account stay in the owner's own variables file and billing settings, not in this repository. Budget alert: $25, set by the owner on the billing account | NFR-10; T014 keeps variables files out of git; T020 |
+| Q4 | Does UST policy allow Google Cloud for build tooling and this repository's content? | **Yes.** The bucket will hold the baseline, which names the real client | Build may start once the ADRs are signed; ADR-SDDC-15 |
+| Q5 | Where Claude processes prompts | **Anthropic API, outside Australia, as today** | SC-08, NFR-06; ADR-SDDC-15 |
+| Q6 | Notifications | **None.** The owner follows progress in the Claude Code chat, where the coordinator agent uses `status` and `watch` | No notification channel, alert policy or Pub/Sub topic (FR-07, FR-39, FR-44); ADR-SDDC-09 |
+| Q7 | Keep WVR-E2E-01 and DEC-TEST-LOAD-01 for cloud runs? | **Keep both** until three features have run in the cloud, then decide | NFR-14 unchanged; the owner decides again after T047 |
+| Q8 | May the coordinator job approve delegated gates in the cloud? | **Yes**, within DLG-001. The owner extends DLG-001 to the end of 11 Dec 2026 (`governance/decisions/agent-delegation.yaml` is human-owned: the owner makes that edit) | Delegated mode is in scope (US-09.3, FR-50, T051, T052). It falls back to a draft whenever DLG-001 has expired or does not cover the feature or gate |
+| Q9 | Decision record for new services and dependencies | **ADRs that the owner signs before phase 1** | [`adr/`](adr/README.md), ADR-SDDC-01 to 15 |
+| Q10 | Who runs what | **As recommended:** the owner runs `terraform apply`, image builds and secret values; the coordinator agent may run `run`, `pull`, `status`, `logs`, `watch` and `decide` within FR-47 | As written |
+| Q11 | Slots and sizes | **As proposed:** 3 slots in total, 2 heavy; heavy jobs 8 vCPU, 16 GiB and 24 hours; light jobs 2 vCPU, 4 GiB and 6 hours | plan sections 3 and 10.2 |
+| Q12 | Nightly time | **01:00 Australia/Sydney** | plan section 3 |
+| Q13 | May P21 screen pictures come from a cloud job (Linux)? | **Partly answered.** The owner named the design reference's theme version 3 (`design/design-system.md` version 3 on the base branch, applied by F-052) as what pictures are compared with. Version 3 still uses the system font stack and loads no font file, so the Linux font difference (R15) remains. Until the owner confirms cloud pictures, the recommended default stands: Roboto as the image's default sans-serif, and one cloud-versus-laptop comparison in phase 2 | FR-01, NFR-14; T004, T036 |
 
 ## 10. Findings that refine the agreed design
 
@@ -404,7 +365,7 @@ These came from reading the code. Each is reflected in the requirements above.
 | R7 | `sdd start` checks the constitution, wave and dependency state of other features. | Read-only copies of those state files go to the job and never come back (FR-16). |
 | R8 | Some Google Cloud defaults store data outside Australia unless set: Cloud Logging's default bucket location, and Cloud Build's default source-staging and log buckets. `check_residency.py` knows only Azure region names. | Terraform sets every location explicitly, and the module has its own region check (NFR-05). Exact defaults to be confirmed in phase 1 (T008). |
 | R9 | Any process in a job, the agent included, can read the job's credential from its environment and get the service account's token from the metadata server. | Least privilege (NFR-02), redaction and a secret scan before upload (FR-34), and an optional egress allow list (plan section 7). |
-| R10 | DLG-001 expires on 9 Dec 2026 and names fixed features. | Coordinator job drafts only by default (Q8, FR-50). |
+| R10 | DLG-001 expires on 9 Dec 2026 (the owner is extending it to 11 Dec) and names fixed features. | The owner allowed cloud approvals (Q8). Delegated mode checks DLG-001 at every decision and writes a draft when it has expired or does not cover the case (FR-50). |
 | R11 | Usage limits have already stopped builds (`resume-1601.sh`). Cloud Run's retry would hit the same limit. | A `usage-limit` result, no automatic retry (FR-29, FR-30). |
 | R12 | In this governed repository, an approval needs the owner's GitHub login and full name (`sdd_governed.approver`), which only the laptop has. | Owner decisions are made locally (FR-46); the cloud uses only the `claude-coordinator` identity, and only if Q8 allows it. |
 | R13 | When Spec Kit's process is killed mid-step, its run state may stay `running`. Whether `specify workflow resume` accepts that state was not checked. | Retry starts from the stage's inputs; resuming from a progress checkpoint waits for a test (T040). |
@@ -438,6 +399,7 @@ design reference were added for P21.
 | `governance/decisions/DECISIONS.md` (DEC-TEST-LOAD-01, DEC-F016-CR10) | 7203d19 | 030d0d44b622 |
 | `.specify/memory/constitution.md` (P21) | 1.5.0, 7203d19 | 78ee5719561f |
 | `design/design-system.md` (interface font stack) | version 2, 7203d19 | 36081df7bf72 |
+| `design/design-system.md` (theme version 3, Q13) | version 3, `chore/sdd-factory-setup` at 0f299759 | 55dee2c4789c |
 | `governance/decisions/agent-delegation.yaml` (DLG-001) | 16097cf | 052be2fbc829 |
 | `governance/scripts/check_residency.py` | 16097cf | fa376728b677 |
 | `agent.env` | 16097cf | 985708bf98d9 |
