@@ -85,7 +85,9 @@ def start_lease(store, feature_id: str, run_id: str, execution: str, attempt: in
     if lease is None or lease.data["run_id"] != run_id:
         raise InfrastructureError(f"the lease for {feature_id} does not name run {run_id}")
     if lease.data["state"] == "queued":
-        return move_lease(store, lease, "running", execution=execution, attempt=attempt)
+        # The job's name lets the laptop ask Cloud Run about this execution (lease break, cancel).
+        return move_lease(store, lease, "running", execution=execution, attempt=attempt,
+                          job=os.environ.get("CLOUD_RUN_JOB", ""))
     if lease.data["state"] == "running":
         return lease   # attempt 2 after a crash: the lease already says running
     raise InfrastructureError(f"the lease for {feature_id} is {lease.data['state']}, not queued or running")

@@ -26,6 +26,11 @@ def result_key(feature_id: str, run_id: str) -> str:
     return f"{run_folder(feature_id, run_id)}/result.json"
 
 
+def hold_key(feature_id: str) -> str:
+    """Present while the owner has put the feature on hold: no automatic next run (spec FR-52)."""
+    return f"features/{feature_id}/hold.json"
+
+
 def quarantine_folder(run_id: str, attempt: int) -> str:
     """Where one attempt's outputs go instead when the secret scan finds something (spec FR-34)."""
     return f"quarantine/{run_id}/attempt-{attempt}"

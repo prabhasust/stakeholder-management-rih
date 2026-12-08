@@ -21,3 +21,15 @@ def open_store() -> ObjectStore:
         from sdd_cloud.backends.gcp import open_gcs_store   # Google libraries load only when used
         return open_gcs_store(os.environ.get("SDD_CLOUD_PROJECT"), bucket)
     raise RuntimeError("No object store: set SDD_CLOUD_BUCKET and SDD_CLOUD_PROJECT (or SDD_CLOUD_FOLDER for tests).")
+
+
+def open_runner(region: str):
+    """Cloud Run for the owner's project, to check and cancel executions; None with a folder store
+    (tests and the local container test have no Cloud Run). The project comes from the environment."""
+    if os.environ.get("SDD_CLOUD_FOLDER"):
+        return None
+    project = os.environ.get("SDD_CLOUD_PROJECT")
+    if not project:
+        raise RuntimeError("No project: set SDD_CLOUD_PROJECT.")
+    from sdd_cloud.backends.gcp import CloudRunJobRunner   # Google libraries load only when used
+    return CloudRunJobRunner(project, region)

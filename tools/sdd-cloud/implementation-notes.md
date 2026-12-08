@@ -160,6 +160,31 @@ Choices:
   first `records` rule whose `match` fits its name. The product's `records` list is still empty:
   the owner names the folders (plan section 3).
 
+### T033, T034: `audit` and the lease commands
+
+- **`audit`** reads `.sdd/audit.jsonl` and every `.sdd/audit.d/*.jsonl` and prints one JSON line per
+  event, by time, for every feature or one. The driver, the job and the lease commands all write
+  `at` in UTC in the same form, so the text sorts as time. A line that is not JSON is named (file
+  and line) rather than skipped, so the trail never silently loses an event.
+- **The owner's lease commands log to `.sdd/audit.d/laptop.jsonl`** (who, from the laptop's git
+  identity; the run; the state), so the driver's own `audit.jsonl` is never written by sdd-cloud.
+- **`lease break`** (PROPOSAL for which states, since plan section 5.2 shows only `failed`):
+  `held` and `failed` leases can be broken; `running` only once Cloud Run says the execution has
+  ended (the lease moves to `failed`, then is deleted); `queued` is refused with "cancel it
+  first", since a job may still start it. Without a terminal to ask (an agent, a script) the
+  answer is no: there is no `--yes`. A held run that found a secret (T028) is given back this way.
+- **The job records its Cloud Run job's name** (`CLOUD_RUN_JOB`, which Cloud Run sets in every
+  task; verification-notes.md T018/T019) in the lease beside the execution name, so the laptop
+  knows which job to ask. Without it, `lease break` and `cancel` refuse rather than guess.
+- **`cancel`**: a queued run moves to `held` with nothing sent to Cloud Run; a running run's
+  execution is cancelled by its full name, then the lease moves to `held`. `pull` of a held run
+  with no result gives the feature back with "nothing came back". If a job starts after its run
+  was cancelled, it finds the lease `held`, not `queued`, and stops with an infrastructure error.
+- **`hold`** is the object `features/<feature>/hold.json` in the bucket, so the dispatcher (phase
+  3, `run --ready`) and the coordinator job (phase 4b) can read it too. In phase 2 only `decide`
+  queues a next stage by itself, so it is the one command that honours the hold: it records the
+  decision and queues nothing. A plain `run` by the owner still runs.
+
 ## Phase 1
 
 ### How the checks run on this laptop

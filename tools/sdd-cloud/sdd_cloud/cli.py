@@ -1,7 +1,9 @@
 """The laptop side of sdd-cloud: `run` sends a feature's next stage to the cloud and `pull` brings
 the finished stage back (plan section 4; spec FR-13 to FR-20, FR-27). `decide` records a gate
 decision and sends the next stage, and `records` commits the owner's records (plan section 13; spec
-FR-46 to FR-48). `image build` is the owner's image build (image_build.py; tasks T064).
+FR-46 to FR-48). `audit`, `lease break`, `cancel`, `hold` and `release` are the owner's trail and
+lease commands (audit_trail.py, lease_commands.py; spec FR-21, FR-26, FR-52). `image build` is the
+owner's image build (image_build.py; tasks T064).
 
 Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
 deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it, and
@@ -22,14 +24,16 @@ from pathlib import Path, PurePosixPath
 
 from sdd_cloud.actions import ActionRefused, choose_action, row_for
 from sdd_cloud.agent_context import delegation_refusal, in_agent_session
-from sdd_cloud.backends import open_store
-from sdd_cloud.commit_guard import remove_commit_guard, set_commit_guard, worktree_settings_on
+from sdd_cloud.audit_trail import AuditReadError, merged_audit
+from sdd_cloud.backends import open_runner, open_store
+from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, local_lease_copy, result_key
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
+from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
@@ -162,11 +166,17 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     if state != "held":
         raise CliRefusal(f"{feature_id} is {state} in the cloud (run {run_id}). Pull it once it is held.")
 
+    if not store.list(result_key(feature_id, run_id)):   # cancelled before it wrote a result (FR-52)
+        give_back_to_laptop(repo, feature_id)
+        release_lease(store, lease)
+        return (f"{feature_id}: nothing came back from run {run_id}: it was cancelled before it wrote a result. "
+                "The laptop holds the feature again, with its branch as it was sent.")
     result = json.loads(store.read(result_key(feature_id, run_id))[0])
     if result.get("result") == "secret-found":   # spec FR-34: the outputs stay in quarantine
         raise CliRefusal(f"{feature_id}: run {run_id} found a secret, so its outputs are held in "
                          f"{result['outputs']}/ and nothing was pulled. Its manifest.json there names each "
-                         "finding. Nothing on this laptop changed; the feature stays with the cloud.")
+                         "finding. Nothing on this laptop changed; the feature stays with the cloud until: "
+                         f"sdd-cloud lease break {feature_id}")
     attempt = result["attempt"]
     feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
     with tempfile.TemporaryDirectory() as folder:
@@ -176,8 +186,7 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
         unpack_state(folder / "state.tar.gz", feature, TO_LAPTOP)
         keep_log_and_audit(repo, feature_id, outputs, folder)
 
-    remove_commit_guard(feature.worktree)
-    copy.unlink()
+    give_back_to_laptop(repo, feature_id)
     release_lease(store, lease)
     row = row_for(driver_status(repo, config, driver), feature_id)
     # Printed only: the review pack already states the environment, and pull never edits a pack (R17).
@@ -221,7 +230,12 @@ def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudCo
         raise CliRefusal(f"sdd {verdict} refused {feature_id} at the {gate} gate (its message is above). "
                          "Nothing was queued.")
     report.append(f"{feature_id}: {VERDICT_DONE[verdict]} at the {gate} gate")
-    if not no_run:
+    if no_run:
+        return "\n".join(report)
+    if on_hold(store, feature_id):   # spec FR-52: the owner stopped automatic next runs
+        report.append(f"{feature_id} is on hold, so the next stage was not queued. Allow it with: "
+                      f"sdd-cloud release {feature_id}, then sdd-cloud run {feature_id}")
+    else:
         run_id = run(repo, feature_id, config, store, driver, started_by=by or "owner")
         report.append(f"{feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {feature_id}")
     return "\n".join(report)
@@ -278,8 +292,59 @@ def record_place(source: Path, rules: list) -> PurePosixPath:
 
 
 def main(argv: list[str]) -> int:
-    """`sdd-cloud run`, `pull`, `decide` and `records` for a feature, and `sdd-cloud image build`,
-    from anywhere in the repository."""
+    """Every sdd-cloud command, from anywhere in the repository. A refusal prints its reason and
+    returns 1."""
+    args = command_line().parse_args(argv)
+    name = " ".join(filter(None, [args.command, getattr(args, "image_command", None),
+                                  getattr(args, "lease_command", None)]))
+    repo = Path(run_git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    try:
+        report = dispatch(args, repo, load_config(repo / "sdd-cloud.yaml"))
+        if report:   # image build prints as it goes, and an empty audit has nothing to show
+            print(report)
+    except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
+            ImageBuildRefusal, AuditReadError) as refusal:
+        print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def dispatch(args, repo: Path, config: CloudConfig) -> str:
+    """Run the chosen command and return what to print."""
+    if args.command == "image":
+        build_image(repo, config, os.environ, dry_run=args.dry_run)
+        return ""
+    if args.command == "records":
+        return records(repo, args.feature_id, args.files, config)
+    if args.command == "audit":
+        return "\n".join(json.dumps(event) for event in merged_audit(repo, args.feature_id))
+    store, driver = open_store(), repo / config.driver
+    name, email = git_identity(repo)
+    who = f"{name} <{email}>"   # logged by the lease commands (FR-26: who broke a lease)
+    if args.command == "run":
+        run_id = run(repo, args.feature_id, config, store, driver, merge_refs=args.merge_refs,
+                     on_conflict=args.on_conflict)
+        return f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}"
+    if args.command == "pull":
+        return pull(repo, args.feature_id, config, store, driver)
+    if args.command == "decide":
+        return decide(repo, args.feature_id, args.verdict, args.gate, config, store, driver,
+                      message=args.message, by=args.by, no_run=args.no_run)
+    if args.command == "hold":
+        return hold(repo, args.feature_id, store, who)
+    if args.command == "release":
+        return lift_hold(repo, args.feature_id, store, who)
+    if args.command == "cancel":
+        return cancel_run(repo, args.feature_id, store, open_runner(config.region), who)
+    return break_lease(repo, args.feature_id, store, open_runner(config.region), ask, who)   # lease break
+
+
+def ask(question: str) -> bool:
+    """A yes typed by a person. With no terminal to ask (an agent, a script) the answer is no."""
+    return sys.stdin.isatty() and input(question).strip().lower().startswith("y")
+
+
+def command_line() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sdd-cloud", description="Run SDD feature stages as cloud jobs.")
     commands = parser.add_subparsers(dest="command", required=True)
     run_command = commands.add_parser("run", help="send the feature's next stage to the cloud")
@@ -302,36 +367,19 @@ def main(argv: list[str]) -> int:
                                                           "commit them")
     records_command.add_argument("feature_id")
     records_command.add_argument("files", nargs="+")
+    commands.add_parser("audit", help="the driver's and the jobs' audit events, merged by time"
+                        ).add_argument("feature_id", nargs="?")
+    lease = commands.add_parser("lease", help="the feature's lease").add_subparsers(dest="lease_command", required=True)
+    lease.add_parser("break", help="give a stuck feature back to the laptop (asks first)").add_argument("feature_id")
+    commands.add_parser("hold", help="no automatic next run for the feature").add_argument("feature_id")
+    commands.add_parser("release", help="allow automatic next runs again").add_argument("feature_id")
+    commands.add_parser("cancel", help="cancel a queued or running run; pull then gives the feature back"
+                        ).add_argument("feature_id")
     image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
     build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
                                            "run terraform plan; you apply")
     build.add_argument("--dry-run", action="store_true", help="print each command; run and write nothing")
-    args = parser.parse_args(argv)
-    name = "image build" if args.command == "image" else args.command
-
-    repo = Path(run_git(Path.cwd(), "rev-parse", "--show-toplevel"))
-    try:
-        config = load_config(repo / "sdd-cloud.yaml")
-        if args.command == "image":
-            return build_image(repo, config, os.environ, dry_run=args.dry_run)
-        if args.command == "records":
-            print(records(repo, args.feature_id, args.files, config))
-            return 0
-        store = open_store()
-        if args.command == "run":
-            run_id = run(repo, args.feature_id, config, store, repo / config.driver,
-                         merge_refs=args.merge_refs, on_conflict=args.on_conflict)
-            print(f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}")
-        elif args.command == "decide":
-            print(decide(repo, args.feature_id, args.verdict, args.gate, config, store, repo / config.driver,
-                         message=args.message, by=args.by, no_run=args.no_run))
-        else:
-            print(pull(repo, args.feature_id, config, store, repo / config.driver))
-    except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
-            ImageBuildRefusal) as refusal:
-        print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
-        return 1
-    return 0
+    return parser
 
 
 def bring_back_branch(repo: Path, feature: FeatureState, bundle: Path, config: CloudConfig) -> None:
