@@ -1,4 +1,13 @@
-# Impact of plan gate feedback 2 (8 Dec 2026)
+# Impact of tasks gate feedback 1 (8 Dec 2026)
+
+- `spec.md`, `plan.md`, `data-model.md`, `contracts/` and `test-strategy.md` are unchanged.
+- `tasks.md` changed (no new task, no renumbering). `analysis.md`, its copy under `governance/packs/018-capture/`,
+  `traceability.md` and the G4 pack were refreshed to match.
+- `reviews/tasks-review.md` (pass 1) reviewed `tasks.md` before these changes.
+- The added test assertions (access refusals at confirm, kept replies, meeting review, body scan, T-18 limits) are held
+  in `tasks.md` only; `test-strategy.md` does not list them.
+
+# Impact of plan gate feedback 2 (8 Dec 2026, history)
 
 - `spec.md` is unchanged. No `tasks.md` or `analysis.md` exists, so nothing later is out of date.
 - Plan, data model, contracts, quickstart, research, ADR-F018-02 to -04, change requests, test strategy, threat model,

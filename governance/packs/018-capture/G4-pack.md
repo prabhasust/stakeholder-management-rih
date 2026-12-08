@@ -6,8 +6,8 @@
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/018-capture/tasks.md` | Draft for G4 (82 tasks) | `281466b5b389` |
-| `specs/018-capture/traceability.md` | Tasks stage | `01058f7f6b41` |
+| `specs/018-capture/tasks.md` | Draft for G4 (82 tasks), after tasks feedback 1 | `85b22e059c35` |
+| `specs/018-capture/traceability.md` | Tasks stage | `fc3919d1ba37` |
 | `specs/018-capture/analysis.md` (same text: `governance/packs/018-capture/analysis-report.md`) | 2026-12-08 | see file |
 
 Built on, unchanged at this stage: `spec.md` `b7c507508356` (G2), `plan.md` `5b47c4b0a002` (G3), `data-model.md`
@@ -19,7 +19,7 @@ Built on, unchanged at this stage: `spec.md` `b7c507508356` (G2), `plan.md` `5b4
 2. Every behaviour task has a failing test task before it; test ids TS-01 to TS-49 all exist in `test-strategy.md`.
 3. The security lead's four open decisions are built only in their restrictive interims, as G3 required.
 4. As shipped, only pasted notes and seeded items reach the capture inbox: no Outlook add-in, no hand-saved meeting, calendar matching off.
-5. Analysis: **Critical Issues Count: 0**, 4 High, 5 Medium, 5 Low.
+5. Analysis: no critical finding (count in `analysis.md`); open: 3 High, 2 Medium, 4 Low.
 
 ## 3. Trace coverage
 
@@ -34,15 +34,13 @@ it asserts the interim (no add-in). Missing: none.
 | H1 | HIGH | No task builds the Outlook add-in (FR-039), so FR-001's Outlook route is not delivered. This is the G3 interim for DEC-F018-13. Counted HIGH, not CRITICAL, because the tasks follow the approved plan. A literal reading of "requirement has no task" would make it CRITICAL | Accept the interim as shipped scope, or not |
 | H2 | HIGH | Hand-saved meetings (FR-038, Story 1 sc. 8 to 10) answer `meeting_save_not_available` as shipped (DEC-F018-05) | Accept, or not |
 | H3 | HIGH | Calendar matching (Story 2, P1; SC-002, SC-004) is built but ships off (DEC-F018-27) | Accept, or not |
-| H4 | HIGH | The constitution's P7 kept-reply rule is not tested on the capture write doors: no test checks that a repeat is refused after access is lost | Add one case to T012 or T039 (a person edits `tasks.md`) |
-| M1 | MEDIUM | Opt-in rows: the data model labels them `hub-wide`/`general`, which departs from FR-041. T007 and T020 do not say which labels they build or seed | Choose the label to build while DEC-F018-27 is open |
-| M2 | MEDIUM | T002 lets work continue without Spectral at 0 errors, which the G3 binding requires | Make a recorded 0-error Spectral run a G5 precondition |
-| M3 | MEDIUM | "Add person" (FR-044) is tested in T047, but no build task names it | Read T049 as including it |
-| M4 | MEDIUM | T081 release notes do not name every interim item: IT-06, "Add me" and "View source" for meetings | Extend T081's check |
-| M5 | MEDIUM | A 4,000-character note limit holds 500 words only for average-length words | Add a long 500-word case to TS-27, or accept |
-| L1 to L5 | LOW | Order note (T036 before US3), wording, hard-coded pack version, plan's add-in command rows, TS-49 numbers fixed by T003 | None required |
+| M1 | MEDIUM | Opt-in rows are `hub-wide`/`general` (G3-approved data model), which departs from FR-041 for this table | None here; DEC-F018-27 stays with the security lead |
+| M5 | MEDIUM | A 4,000-character note limit holds 500 words only for average-length words | Accept the limit, or ask for a longer 500-word case |
+| L2 to L5 | LOW | Wording, hard-coded pack version, plan's add-in command rows, TS-49 numbers fixed by T003 | None required |
 
-No E-review (independent reviewer) was run in this stage.
+Independent review pass 1 (`specs/018-capture/reviews/tasks-review.md`) found 4 blocking points and a "Worth fixing"
+list. `review/tasks-feedback-1.md` asked for all of them; they are applied in `tasks.md` (section 6). H4, M2, M3, M4 and
+L1 are resolved. The changed list has not been reviewed again.
 
 ## 5. Assumptions and open questions (owners)
 
@@ -53,20 +51,24 @@ No E-review (independent reviewer) was run in this stage.
 
 ## 6. Changes since last approval
 
-First G4 pack. Untracked at this stage: `tasks.md`, `traceability.md`, `governance/approvals/018-capture/G3.yaml`.
+No earlier G4 approval. Since the first G4 pack (tasks feedback 1, no new task and no plan or contract change):
+
+- Confirm: access-refusal tests (team, level, column profile), emptied columns, rate record, "View source", closed and
+  other-user items (T039); T045 names F-006's create decision and F-016's hidden-text check.
+- "Already recorded": emptied columns and rate record (T050, T051).
+- Kept replies: tests on the five doors that keep them (T022, T028, T038, T039, T060); each decides access before `once()`.
+- Meeting review case and stored-row body scan (T021).
+- Order marks (T005, T006, T009, T012, T016, T050, T054), T-18 limits (T030, T053), planted faults, calendar data class
+  test (T006), "Add person" (T049), sandbox note (T080), release-note check (T081), Spectral before G5 (T082).
 
 ## 7. Agent self-check
 
 - G3 checked first: GATE CHECK PASSED (**Observed**). Hashes of `spec.md`, `plan.md` and `data-model.md` match the G2/G3 records (**Observed**).
-- `spec.md`, `plan.md` and `tasks.md` were not edited. Files written: `specs/018-capture/analysis.md`, `governance/packs/018-capture/analysis-report.md` and this pack.
+- The analyze run edited none of `spec.md`, `plan.md`, `tasks.md`. Applying tasks feedback 1 then edited `tasks.md`, `analysis.md` (and its copy), `traceability.md`, `review/impact.md` and this pack. Traceability run again: PASSED (**Observed**).
 - `.specify/scripts/bash/check-prerequisites.sh` was refused permission. The feature folder was taken from the user input and the branch instead (`specs/018-capture/`).
 - `.specify/extensions.yml` has no `before_analyze` or `after_analyze` hooks.
 - No stop event. No injection suspected.
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Approve G4, on two conditions:
-- the approver records acceptance of the H1 to H3 interims as shipped scope;
-- a kept-reply test case (H4) is added to T012 or T039 before implement starts.
-
-Decide M1's label in the same record.
+Approve G4 if the approver records acceptance of the H1 to H3 interims as shipped scope.

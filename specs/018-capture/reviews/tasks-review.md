@@ -1,82 +1,57 @@
 # Independent review: tasks gate
 
-Blocking findings: 4
+Blocking findings: 0
 
-Pass: 1. Feature F-018, 8 Dec 2026. Reviewed `tasks.md` and `analysis.md` against E05, the tasks list of
-`prompts/author-self-check.md`, the spec, the test strategy and the design files.
-Verdict: **Not ready**. Four rules could be broken in the build with every listed test still passing. Each fix is a few
-lines in `tasks.md`. None changes the plan or the contract.
+Pass: 2. Feature F-018, 8 Dec 2026. Checked the pass 1 findings against the changed `tasks.md` (`85b22e059c35`),
+`analysis.md` and the G4 pack, and checked what the changes touched.
+Verdict: **Ready for review**. All four blocking findings are fixed. Four small points remain, none of which changes what
+gets built.
 
-`check_gate.py --feature 018-capture --gate G3` passed (Observed). No tests were run, because nothing is built yet.
+`check_gate.py --feature 018-capture --gate G3` passed and `check_traceability.py --feature 018 --stage tasks` passed
+(Observed). The `tasks.md` and `traceability.md` hashes match the G4 pack, and `analysis.md` matches its copy
+(Observed). No tests were run, because nothing is built yet.
+
+## Earlier findings
+
+| Pass 1 finding | State |
+|---|---|
+| B1: no test refused a confirm the user's access does not allow | **Fixed.** T039 has the team, level and column profile cases. T045 names F-006's create decision and `writesHiddenText`, both before `once()` |
+| B2: nothing tested what a confirm or close leaves behind | **Fixed.** T039 and T050 assert the four emptied columns and the rate record. T045 and T051 name both |
+| B3: no kept-reply test (P7) | **Fixed.** T022, T028, T038, T039 and T060 cover the five doors. The shared rule and T025, T032, T045, T046, T061 put the access decision before `once()` |
+| B4: meeting proposal and stored body not tested | **Fixed.** T021 has the CAP-C14 review case and the stored-row scan. T019 seeds the body sentences |
+| Task order | **Fixed**, by "goes green at" marks. Two "passes" lines were not updated (below) |
+| "View source" on a confirmed meeting and note | **Fixed** (T039). The outcomes match `source-view.ts` |
+| Other user's item, `item_closed`, stale `If-Match` | **Fixed** (T038, T039) |
+| Threat T-18 limits | **Mostly fixed** (T030, T053). The page limit has no data to exceed it (below) |
+| Absence tests seen to fail | **Fixed** (shared rule, T038, T077) |
+| Calendar data class test | **Fixed** (T006) |
+| Sandbox note | **Fixed** (T080) |
+| `analysis.md` M1 to M4 and the critical count | **Fixed** |
 
 ## Blocking
 
-- `tasks.md` T039, T043, T045 (TS-21): **no test refuses a confirm that the user's access does not allow.** Nothing
-  sends a team the user is not in, a level they are not cleared for, or `notes` or stakeholder views from a user without
-  the column profile (FR-015, FR-042, FS-ACC-05, P7). TS-20 checks only that the screen masks the fields, and TS-27 only
-  a note item. In F-016 the create decision and the hidden-text check sit in the door itself
-  (`services/bff/src/api/interaction-write-doors.ts:142-145`, Observed), not in the writes that T043 extracts, so capture
-  can miss both. T045 says only "F-016's rules".
-  Fix: add the three direct-request cases to T039 (refused, logged, nothing saved, item still `new`). Name the F-006
-  create decision and the hidden-text check in T045.
-
-- `tasks.md` T039/T045 and T050/T051 (TS-21, TS-30, TS-36): **nothing tests what a confirm or an "Already recorded"
-  close leaves behind.**
-  (a) No test checks that the rate record turns `confirmed: true`. TS-36 reads only seeded history, so a build that never
-  sets the flag passes, and real users would see their meetings as never confirmed (FR-027, FS-CAP-10). T051 does not
-  mention the rate record at all.
-  (b) No test checks that people, proposed fields, note text and shared identity are emptied on a confirmed or closed
-  item (FR-020; `data-model.md` §2.2 and §2.3). Only dismissal is checked (TS-22).
-  Fix: in T039 and T050, assert the emptied columns, and that `getMyCaptureRate` counts one more confirmed meeting after
-  a confirm and after a close. Name both in T051.
-
-- `tasks.md` T012, T022, T028, T038, T039, T060: **the constitution's kept-reply rule (P7) has no test** on the capture
-  doors that keep replies. TS-04 and TS-21 prove only that a repeat gets the same reply. `analysis.md` H4 and the G4 pack
-  report this, and it is still open.
-  Fix: for `saveToCaptureInbox`, `addNotesToCaptureInbox`, `confirmCaptureItem`, `dismissCaptureItem` and
-  `setCalendarMatching`: a repeat with the same key after the user loses the right is refused and logged, and the same
-  key from another user gets no kept reply. Note that `once()` replays without deciding access
-  (`register-write-doors.ts:96-103`, Observed), so each door must decide before calling it. Do not follow H4's door list
-  as written: `runCalendarMatching` and `retryWaitingAttachments` take no Idempotency-Key. H4 also says no contract names
-  `once()`, but the description at the top of `capture-bff.openapi.yaml` does.
-
-- `tasks.md` T021, T023, T030: **the meeting proposal is not tested** (FR-011; Story 2 sc. 10). The people-matching test
-  (TS-07) uses emails and one not-offered meeting. No test opens a meeting item and checks title, type "meeting", start
-  and end, organiser and attendees with organisation, and unknown attendees. No test checks that the meeting's body is
-  not stored (FR-019; P20). The store scan that threat T-12 promises is in no task: TS-24 checks the schema and TS-33
-  the waiting rows.
-  Fix: add a meeting-review case to T021 or T030 (CAP-C14), and a scan of the stored rows for the seeded body text after
-  a save, a match and a confirm, for both email and meeting.
+None.
 
 ## Worth fixing
 
-- Order, Phases 2 and 3: T005, T012 and T016 use answer-key cases (CAP-C13, C30, C36) that T019 and T020 create later.
-  T009 says "T006 passes", but the shared `iCalUId` comes from `sys-021.json`, which has none today (Observed) and gets
-  it at T020. T050's "attachments stored once" (TS-30) needs T055, in the next story. Fix: move T019 and T020 ahead of
-  Phase 2's tests (they need T007's tables for the store seeds), or say in each task which assertions go green later.
-- T039/T043: Story 3 sc. 19 says "View source" on a confirmed meeting reads unavailable. No test asserts it, nor
-  `no_source` for a note, although T043 changes `source-view.ts`.
-- T038/T039: no door-level test that another user's item id gets the missing-item 404 on `confirmCaptureItem` and
-  `dismissCaptureItem` (Story 3 sc. 12). T005 tests the store. No test for `item_closed` (confirm, dismiss or source of
-  a closed item) or for a stale `If-Match` on dismiss.
-- T030/T053: the limits of threat T-18 are not all asserted: at most 20 meeting re-reads in 7 days, at most 10 files per
-  retry request, and a second retry request answering `running`.
-- T038, T077: these tests (TS-23, TS-44) assert an absence, so they pass before any code. Plant the fault and see them
-  fail once, as T071 does. `tasks.md` "Rules that apply to every task" requires a failing run.
-- T006: no data class filter test for CalendarPort 1.1.0's new `sharedIdentity` (E05 check 5). T004 has one for records
-  only.
-- T080: the sandbox note names parity for the calendar only (TS-46). FR-033 and Story 10 sc. 5 also need the
-  record-store, mail and document contract tests run by a person. Add them, and threat T-25's registration check.
-- `analysis.md` M1: do not offer "seeded rows carry §8 labels". G3-approved `data-model.md` §3 and TS-25 fix opt-in rows
-  at `hub-wide` and `general`. Choosing otherwise at G4 would contradict the plan. Nothing needs deciding here beyond
-  DEC-F018-27 itself.
-- `analysis.md` M2, M3, M4: agreed. Name "Add person" in T049, and name FR-001, FR-038, FR-006 to FR-009, IT-06, "Add
-  me" and meeting "View source" in T081's check.
-- `analysis.md` states the critical count twice (lines 11 and 86). The self-check asks for one place.
+The implementer may only tick boxes in `tasks.md`, so these can be handled in `implementation-notes.md` without another
+round.
 
-## Assumed defaults for the approver
+- `tasks.md` T008 and T014: they still say "T005 passes" and "TS-10 and the limit tests pass". T005 and T012 now say
+  their seeded-case assertions go green at T020. Fix: read both as "except the seeded-case assertions".
+- `tasks.md` T030: "a run reads at most 20 pages" names no data with more than 20 pages, so it would pass with no limit
+  built. The test port in the same sentence covers only the 20 re-reads. Fix: have the port return more than 20 pages.
+- `tasks.md` T053: it uses "T054's test mail port", but T053 comes first and both are marked `[P]`. Fix: write the port
+  in T053, or do T054 first.
+- `tasks.md` "Implementation strategy" step 1: T035 and T036 now come before US2, but T035's tests need T032 (settings)
+  and T037 (profile card). Fix: record that those assertions stay failing until then.
 
-These follow the G3 approval and are not findings.
+## For the approver
+
+These are open in `analysis.md` and the G4 pack, and approving G4 settles them: H1 to H3 (the interims as shipped
+scope) and M5 (the 4,000-character note limit).
+
+These defaults follow the G3 approval and are not findings.
 
 | Default | What ships |
 |---|---|
@@ -91,23 +66,20 @@ With these, only pasted notes and seeded items reach the inbox in a normal start
 
 ## Checked and found sound
 
-- Every TS-01 to TS-49 is named by a task, and test tasks come before their build tasks, apart from the order points
-  above.
-- The G3 bindings are carried: per-operation security and Spectral (T001, T002), and the four plan-review points (T003).
-- The TS-49 arithmetic in T003 and T040 is right: 60, 60, 60, 60, 54 without a rate record, and 55 last with one.
-- No task builds `readChosenEvent` or the add-in, or turns the matching switch on.
-- No task writes a human-owned file. The CI change goes under `pipeline/proposed/`.
-- No test is skipped or weakened without a recorded interim. Data comes from the generator; the 250-file mail port is
-  the one named in the test strategy.
-- Owner-only refusals at the store, role refusals at the doors, fail-closed access logging and the five fault modes each
-  have a test task.
+- The changes add no task, scope, plan or contract change (`git diff`, Observed).
+- The new confirm refusals use existing code paths: `refusedAndLogged`, and F-016's create decision and hidden-text
+  check.
+- Status and `If-Match` checks sit inside `once()`, so an allowed repeat still gets the kept reply.
+- The four emptied columns match `data-model.md` §2.2. `origin` is inside `proposedSummaryAndFields`, so it is emptied
+  too.
+- Traceability reports no requirement without a task and no task without a trace id.
 
 ## Sources used
 
 | Path | Version |
 |---|---|
-| `specs/018-capture/tasks.md`, `analysis.md` | Draft for G4 (working tree) |
-| `specs/018-capture/spec.md` (read to the scope coverage table) | G2-approved |
-| `specs/018-capture/test-strategy.md`, `data-model.md`, `threat-model.md`, `contracts/` | G3 |
+| `specs/018-capture/tasks.md`, `analysis.md`, `governance/packs/018-capture/G4-pack.md` | Draft for G4 (working tree) |
+| `specs/018-capture/review/tasks-feedback-1.md` | 8 Dec 2026 |
+| `specs/018-capture/spec.md`, `data-model.md`, `test-strategy.md`, `threat-model.md`, `contracts/` (parts) | G2, G3 |
 | `.specify/memory/constitution.md` (P7) | Working tree |
-| `governance/prompts/reviews/E05-test-adequacy-review.prompt.md` | 2.7.0 |
+| `services/bff/src/api/register-write-doors.ts`, `interaction-write-doors.ts`, `interactions/source-view.ts` | Working tree |
