@@ -241,8 +241,8 @@ test.describe("TS-21 quick create, why I can see this, and the palette", () => {
     if (mayCreate) {
       await page.getByRole("button", { name: "Create" }).click();
       // The register adds "Person" and "Organisation" (F-014 CR-F014-03), listed under the same business `create` right.
-      // F-016 CR-F016-04 adds "Log an interaction", under the same right.
-      await expect(page.getByRole("menuitem")).toHaveText(["Person", "Organisation", "Log an interaction", "New issue (proving)"]);
+      // F-016 CR-F016-04 adds "Log an interaction" and F-023 "Risk", under the same right.
+      await expect(page.getByRole("menuitem")).toHaveText(["Person", "Organisation", "Log an interaction", "Risk", "New issue (proving)"]);
     }
   });
 

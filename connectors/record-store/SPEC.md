@@ -44,6 +44,15 @@ The approved change is `specs/014-stakeholder-register-and-organisation/architec
 - **Organisation fields**: `source`, `verified`, `earlierName`, `nameChangedOn`; an organisation stored without `verified` reads as `true` when it is asked for (`withStoredDefaults`).
 - Tests: `tests/contract/record-store-{change-sets,history-values,directory-sync,organisation-fields,hierarchy,where-in,f014-faults,f014-request-id}.test.ts`, `tests/security/audit-call-context.test.ts`.
 
+## F-023 changes (CR-F023-01, as built)
+
+The approved change is `specs/023-risk-and-escalation-register/architecture/CR-F023-01-record-store-risk-escalation-tables.md`. The port has no new operation.
+
+- **Risk fields**: `escalatedTo` is the level (`elt` or `board`), no longer a user lookup; `escalatedBy` is new. A clear writes `null` to all three escalation fields, and the lookup is emptied with a null bind. `rating` is read only: the store works it out.
+- **Three tables**: `risk-escalation`, `escalation-event`, `risk-relation` (entity sets `srih_riskescalations`, `srih_escalationevents`, `srih_riskrelations`), each a child of a risk, with the lookups `risk`, `actedBy` and `flaggedBy`.
+- **Append only**: the store refuses a change or archive of a history or event row (`forbidden`, RS-21).
+- Tests: `tests/contract/record-store-f023.contract.test.ts`, `tests/contract/record-store-f023-history.test.ts`.
+
 ## F-016 changes (CR-F016-01, as built; the D11 delta for CON-08)
 
 The approved change is `specs/016-interaction-history/architecture/CR-F016-01-record-store-interactions.md`. F-005's specification is another feature's file and is not edited; this section says what the code now does. The contract is `record-store-webapi.openapi.yaml`, version 1.4.0 (CR-F016-01). The new operations are on `InteractionStorePort` (`port.ts`), beside `RecordStorePort`, so earlier features' stand-ins stay as they are. `capabilities()` is unchanged.

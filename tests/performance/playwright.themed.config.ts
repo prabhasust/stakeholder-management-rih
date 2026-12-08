@@ -18,7 +18,7 @@ export default defineConfig({
   use: {
     // A control that never appears fails its screen in seconds instead of holding the run until the test times out.
     actionTimeout: 20_000,
-    baseURL: "https://127.0.0.1:5173",
+    baseURL: process.env.SRIH_E2E_WEB_ORIGIN ?? "https://127.0.0.1:5173",
     ignoreHTTPSErrors: true,
     channel: process.env.SRIH_BROWSER_CHANNEL ?? (existsSync("/Applications/Google Chrome.app") ? "chrome" : undefined),
     viewport: { width: 1280, height: 900 },

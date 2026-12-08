@@ -79,6 +79,8 @@ export interface AuditRecord {
 const AUDITED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode"],
   contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype"],
+  // F-023 FR-021: who owned a risk, whether it was escalated and to which level.
+  srih_risks: ["_srih_responsibleperson_value", "statecode", "srih_status", "srih_escalated", "srih_escalatedto"],
   // F-016 (FR-017, FR-019, FR-035, TS-37): every column of an interaction and of a link that the hub can change, the
   // text fields included, so the history says what each change was. Only the audit identity is given values (RS-19).
   srih_interactions: [
@@ -140,7 +142,8 @@ function columnsFromBody(body: ColumnValues): ColumnValues {
     }
     const target = typeof value === "string" ? RECORD_URI.exec(value)?.[1] : undefined;
     const lookup = name.slice(0, -BIND_SUFFIX.length).replace(/_account$/, "");
-    if (target) columns[`_${lookup}_value`] = target;
+    // A null bind empties the lookup (F-023: clearing an escalation empties who set it).
+    if (target || value === null) columns[`_${lookup}_value`] = target ?? null;
   }
   return columns;
 }
@@ -246,6 +249,11 @@ export class RecordStore {
 
   public rowCount(entitySet: string): number {
     return this.tables.get(entitySet)?.size ?? 0;
+  }
+
+  /** Test hook only: the hub has no delete door, so a test that needs a row to be absent removes it here. */
+  public removeForTest(entitySet: string, id: string): void {
+    this.tables.get(entitySet)?.delete(id);
   }
 
   public find(entitySet: string, id: string): StoredRow | undefined {

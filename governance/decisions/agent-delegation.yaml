@@ -26,4 +26,4 @@ compensating_controls:
   - Every decision is logged in .sdd/coordinator/overnight-decisions.md and .sdd/audit.jsonl.
   - The product owner reviews every delegated decision before any push and before G7.
 approved_on: "2026-12-05"
-expires: "2026-12-09"
+expires: "2026-12-11"

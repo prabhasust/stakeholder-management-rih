@@ -10,7 +10,7 @@
 // hub clock, security event outbox and elevation store with the simulation's jobs, and relays job control to the
 // background service with a mock token from the one verifier both share. An elevation's support-group change in the
 // privileged access mock reaches the identity mock, mock to mock.
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
 import type { Server as SecureServer } from "node:https";
@@ -29,6 +29,8 @@ import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
 import { createIdentityMockServer, type IdentityMockServer } from "../../mocks/identity/identity-mock-server";
 import { createRecordStoreMock, type RecordStoreMock } from "../../mocks/record-store/server";
 import { probeReady } from "../../mocks/ring-fence-probe/probe";
+import { mountSaasMockControls } from "../../mocks/saas-product/control-routes";
+import { createSaasProductMock, DEFAULT_SAAS_MOCK_PORT, type SaasProductMock } from "../../mocks/saas-product/server";
 import type { SimulationSettings } from "../../mocks/scenario-engine/environment-guard";
 import { startEngineServer } from "../../mocks/scenario-engine/engine-server";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
@@ -51,6 +53,9 @@ import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
+import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
+import { createSimulatedSaasServices,type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
+import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
 import { startLocalInternalPeopleSync } from "../simulated-internal-people-sync";
 import { createPickupDirectory } from "../simulated-pickup-directory";
 
@@ -71,6 +76,8 @@ export interface PortPlan {
   /** F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
+  /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */
+  saas: number;
   proxy: number;
   engine: number;
   backend: number;
@@ -118,6 +125,16 @@ export interface SystemContext {
   documentsMock?: StartedDocumentsMock;
   /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
   outlook?: Partial<StartedOutlookMocks>;
+  /** F-041: the SaaS mock, its run and address. */
+  saasMock?: { mock: SaasProductMock; runId: string; url: string; certificatePem: string };
+  /** F-041: the connector and stores the backend and the background service share. */
+  saas?: SimulatedSaasServices;
+  /** The environment variables the start was given; F-041 reads its settings from them. */
+  env: Record<string, string | undefined>;
+  /** F-041 T030 of the tests: what a harness adds to the SaaS services; never set by the command. */
+  saasHarness?: SaasHarnessOptions;
+  /** Every access decision the backend sent a security event for, for tests to read. */
+  accessEventFacts?: AccessEventFacts[];
   engineUrl?: string;
   background?: SimulatedBackground;
   addresses: Record<string, string>;
@@ -167,8 +184,11 @@ function seedNames(): string[] {
   return mockSeedFileNames(SEEDS_FOLDER).map((name) => name.replace(".json", "")).filter((name) => !SEEDS_WITH_THEIR_OWN_PART.has(name));
 }
 
-/** F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`. */
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-009"]);
+/**
+ * F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`.
+ * F-041: the SaaS seed likewise, by `saas-product-mock`.
+ */
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-009", "sys-017"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -220,7 +240,12 @@ const identityMock: SystemPart = {
   async start(context) {
     const { profile } = context;
     // The CON-01 credential is made here, each start, and lives only in memory (F-004 FR-013, NFR-SEC-A06).
-    const secrets = new LocalVaultStandIn({ [profile.directoryConnector.credentialName]: randomUUID() });
+    const secrets = new LocalVaultStandIn({
+      [profile.directoryConnector.credentialName]: randomUUID(),
+      // F-041 (FR-002): the SaaS service key and webhook secret, 32 random bytes each, made at this start only.
+      "saas-service-key": randomBytes(32).toString("base64url"),
+      "saas-webhook-secret": randomBytes(32).toString("base64url"),
+    });
     const identity = createIdentityMockServer({
       manager: needed(context.manager, "Mock control"), tls: context.tls, secrets,
       seedPath: context.identitySeedPath ?? join(SEEDS_FOLDER, "sys-001.json"),
@@ -328,6 +353,30 @@ const outlookCalendar: SystemPart = {
   },
 };
 
+/** F-041's SaaS product mock (SYS-017), on the same run manager. It sends its webhooks to the backend once that listens. */
+const saasProductMock: SystemPart = {
+  name: "saas-product-mock",
+  async start(context) {
+    const secrets = needed(context.secrets, "The identity mock");
+    const mock = createSaasProductMock({
+      manager: needed(context.manager, "Mock control"),
+      serviceKey: secrets.getSecret("saas-service-key"),
+      webhookSecret: secrets.getSecret("saas-webhook-secret"),
+      webhookTarget: () => context.addresses.backend === undefined
+        ? undefined
+        : { url: `${context.addresses.backend}/webhooks/saas`, certificatePem: context.tls.cert.toString("utf8") },
+    });
+    const { runId } = mock.createRun();
+    mountSaasMockControls(needed(context.environment, "Mock control").backendRouter, mock);
+    const listening = await mock.listen(context.ports.saas);
+    context.saasMock = { mock, runId, url: listening.url, certificatePem: listening.certificatePem };
+    return {
+      name: "saas-product-mock", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.hasRun(runId)) throw new Error("The SaaS mock has no seed loaded."); },
+    };
+  },
+};
+
 const directCallProxy: SystemPart = {
   name: "direct-call-proxy",
   async start(context) {
@@ -425,9 +474,28 @@ const backend: SystemPart = {
     const access = createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
       process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
     }, sourceMocks);
+    // A note of each access event beside its sending, so a test can see that a refusal was sent.
+    const accessEventFacts: AccessEventFacts[] = [];
+    const notedAccess = access && {
+      ...access,
+      sendEvents: (facts: AccessEventFacts) => { accessEventFacts.push(facts); return access.sendEvents(facts); },
+    };
+    // F-041: one connector and one set of stores for the backend and, below, the background service.
+    const saas = createSimulatedSaasServices(context.profile.mode, {
+      mock: needed(context.saasMock, "The SaaS mock"),
+      secrets: needed(context.secrets, "The identity mock"),
+      hubSettings: access && { gateway: access.gateway, tokens: needed(context.recordsMock, "The records mock").run.tokens },
+      variables: context.env,
+      harness: context.saasHarness,
+    });
+    Object.assign(context, { saas, accessEventFacts });
     const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
-      access,
+      access: notedAccess,
+      saas: saas && {
+        gate: saas.connector.gate, product: saas.connector, sources: saas.sources, requests: saas.requests,
+        webhook: { inbox: saas.inbox, secrets: needed(context.secrets, "The identity mock"), ...webhookSettingsFromVariables(context.env) },
+      },
       // F-019 (T022): CON-11 to the assistant mock and the documents gateway, as the signed-in user.
       assistant: createSimulatedAssistantServices(
         context.profile.mode, needed(context.assistantMock, "The assistant mock"), needed(context.documentsMock, "The documents mock"), access,
@@ -490,6 +558,7 @@ const backgroundService: SystemPart = {
       port: context.ports.background, con09Key: flows.createRun().credential, flowsUrl: context.addresses["flows-mock"],
       // F-009 (T047): the verifier the backend's job-control relay mints its tokens with.
       verifier: needed(context.jobVerifier, "The backend"),
+      saas: context.saas,
     });
     context.background = background;
     const url = `http://127.0.0.1:${background.service.port}`;
@@ -541,6 +610,7 @@ export function systemDefinition(): SystemStep[] {
     assistantMock,
     outlookMail,
     outlookCalendar,
+    saasProductMock,
     {
       together: [
         directCallProxy, scenarioEngine, ringFenceProbe,
@@ -585,6 +655,7 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     assistant: Number(env.ASSISTANT_MOCK_PORT ?? DEFAULT_ASSISTANT_MOCK_PORT),
     outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
     outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
+    saas: Number(env.SAAS_MOCK_PORT ?? DEFAULT_SAAS_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,
     backend: 4443,

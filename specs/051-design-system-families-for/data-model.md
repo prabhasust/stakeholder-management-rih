@@ -61,7 +61,7 @@ Only semantic colour tokens and the three F-010 non-colour tokens may be overrid
 
 `HomeCardItem` (rows other than `open-risks`): `{ title: string (1–200), href: string (same-origin path), kind?: "interaction" | "commitment" | "issue" | "risk" (draws a strip, FR-051), statusWord?: "Overdue" | "Due soon", dueDate?: ISO date, occurredAt?: ISO instant, trust: TrustFacts (F-050) }`. **`trust` is the door's reply as returned** (ADR-F050-02); an item without `trust` is dropped. Home draws at most 5 items per row. `recent-changes` items carry a `kind` (a strip) and show `occurredAt` as relative words.
 
-`HomeRiskGrid`: `{ cells: HomeRiskCell[9], trust: TrustFacts }` with `HomeRiskCell = { likelihood: "low" | "medium" | "high", consequence: "low" | "medium" | "high", band: "low" | "medium" | "high", count: integer 0..1000000 }`. `band` is chosen by the owning feature (how a rating is worked out is F-023's, FS-RSK-01). A grid with a cell missing is refused and the card shows its empty state.
+`HomeRiskGrid` (as changed by F-023 CR-F023-06): `{ cells: HomeRiskCell[25], href: string, notes: string[] }` with `HomeRiskCell = { likelihood: 1..5, consequence: 1..5, count: integer, bandWord: string, tone: "good" | "cooling" | "risk" | "card" }`. The band word and colour are chosen by the owning feature (how a rating is worked out is F-023's, FS-RSK-01). A grid with a cell missing or twice, a link outside the hub, or no counted risk is not drawn: the card shows its empty state.
 
 **Outcome of a `load()`** (one rule, the same in `contracts/families-ui.md` §5.1, TS-08 and T-51-02):
 

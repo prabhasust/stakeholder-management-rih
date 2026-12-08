@@ -8,7 +8,7 @@ import { TruncatedText } from "../../../../shared/components/TruncatedText";
 import { TrustStrip } from "../../../../shared/components/TrustStrip";
 import { formatDate, formatRelative } from "../../../../shared/format/date-time";
 import {
-  homeCardsOf, isCompleteRiskGrid, loadHomeRow, problemToShow,
+  homeCardsOf, isDrawableRiskGrid, loadHomeRow, problemToShow, RISK_SCALE,
   type HomeCardItem, type HomeItemRow, type HomeRiskCell, type HomeRiskGrid, type HomeRowResult,
 } from "../../../../shared/records/home-card-registry";
 import { problemMessage } from "../../../../shared/records/problem-messages";
@@ -79,28 +79,30 @@ export function HomeRowCard({ row }: { row: HomeItemRow }) {
   );
 }
 
-const LEVELS = ["low", "medium", "high"] as const;
-
 function cellWords(cell: HomeRiskCell): string {
   const risks = cell.count === 0 ? "No risks" : cell.count === 1 ? "1 risk" : `${cell.count} risks`;
-  return `${cell.likelihood} likelihood, ${cell.consequence} consequence: ${risks}`;
+  return `Likelihood ${cell.likelihood}, consequence ${cell.consequence}: ${risks}, ${cell.bandWord}`;
 }
 
-/** Likelihood runs across and consequence up, so the high-and-high cell is at the top right. */
+/** Likelihood runs across and consequence up, so the likelihood 5, consequence 5 cell is at the top right. */
 function RiskGrid({ grid }: { grid: HomeRiskGrid }) {
-  const cells = [...LEVELS].reverse().flatMap((consequence) => LEVELS.map((likelihood) =>
+  const cells = [...RISK_SCALE].reverse().flatMap((consequence) => RISK_SCALE.map((likelihood) =>
     grid.cells.find((cell) => cell.likelihood === likelihood && cell.consequence === consequence)!));
   return (
     <>
+      {grid.notes.map((note) => <p key={note} role="status">{note}</p>)}
       <ul className="risk-grid">
         {cells.map((cell) => (
-          <li key={`${cell.likelihood}-${cell.consequence}`} className={`risk-cell risk-band-${cell.band}`}>
-            <span aria-hidden="true">{cell.count}</span>
+          <li key={`${cell.likelihood}-${cell.consequence}`} className={`risk-cell home-tone-${cell.tone}`}>
+            {/* What is seen is short; a screen reader hears the whole cell as one sentence. */}
+            <span className="risk-cell-count" aria-hidden="true">{cell.count}</span>
+            <span className="risk-cell-band" aria-hidden="true">{cell.bandWord}</span>
             <span className="visually-hidden">{cellWords(cell)}</span>
           </li>
         ))}
       </ul>
       <p className="home-caption">Likelihood across, consequence up</p>
+      <InAppLink path={grid.href}>Open the risk register</InAppLink>
     </>
   );
 }
@@ -117,9 +119,10 @@ export function HomeRiskCard() {
       return { problem: problemToShow(error) };
     }
   });
-  const grid = result?.grid !== undefined && isCompleteRiskGrid(result.grid) ? result.grid : undefined;
+  const grid = result?.grid !== undefined && isDrawableRiskGrid(result.grid) ? result.grid : undefined;
   return (
-    <Card title="Open risks">
+    // With a grid it is a card about risks, so it carries the risk's icon and word (F-023 DEC-F023-15).
+    <Card title="Open risks" kind={grid && "risk"} testId={grid && "home-open-risks"}>
       {result === undefined && cards.length > 0 ? <Skeleton shape="card" rows={3} />
         : grid !== undefined ? <RiskGrid grid={grid} />
           : result?.problem !== undefined ? <ProblemLines kind={result.problem} />

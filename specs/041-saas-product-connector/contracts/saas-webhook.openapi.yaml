@@ -1,0 +1,150 @@
+openapi: 3.1.0
+info:
+  title: Hub webhook entry point for the SaaS product
+  version: 1.0.0
+  description: >-
+    POST <hub>/webhooks/saas (SIM section 5.9, FR-005 to FR-009). Served by the backend-for-frontend process on the
+    started system's one start command (P10). Reached by the SaaS product (or its mock) only; the web app never calls
+    it and holds no secret (FR-018). A delivery is accepted only when its signature matches; an accepted delivery is
+    acknowledged (202) before it is processed. Proposal for G3 (F-041 plan, DEC-F041-04).
+servers:
+  - url: https://127.0.0.1:{bffPort}
+    description: Simulated mode; the BFF's loopback address. Sandbox and live addresses are set by a person.
+    variables:
+      bffPort: { default: "4443" }
+paths:
+  /webhooks/saas:
+    post:
+      operationId: receiveSaasDelivery
+      security:
+        - deliverySignature: []
+      parameters:
+        - name: SRIH-Signature
+          in: header
+          required: true
+          description: >-
+            t=<unix seconds>,v1=<64 lowercase hex>. v1 = HMAC-SHA256(webhook secret, t + "." + raw body bytes).
+            t is the sending time; more than 300 seconds from the hub's clock either way is refused.
+          schema: { type: string, maxLength: 100, pattern: "^t=[0-9]{1,12},v1=[0-9a-f]{64}$" }
+        - name: X-Request-Id
+          in: header
+          required: false
+          description: Kept if valid, otherwise the hub makes one; returned in every reply.
+          schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookDelivery" }
+      responses:
+        "202":
+          description: >-
+            Accepted. The same reply for a first delivery and for a valid repeat of a delivery already accepted;
+            a repeat is not stored again and records no second outcome (FR-007).
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Acknowledgement" }
+        "400":
+          description: >-
+            bad_request. Signature valid but the body does not match this contract (missing field, wrong type, unknown
+            event type, undeclared property, an eventId with other characters). Nothing stored; reported (Story 2 s7).
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "401":
+          description: >-
+            not_signed_in. No signature, a malformed or wrong one, or a sending time outside the window. One reply for
+            every reason; the reason goes to the log only. Nothing stored or changed.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "413":
+          description: >-
+            payload_too_large. Body larger than 4,096 bytes; refused before the signature is checked; nothing stored.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "415":
+          description: unsupported_media_type. Not application/json; nothing stored.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429":
+          description: >-
+            throttled. More than SAAS_WEBHOOK_RATE_LIMIT (60 per minute per client address); checked first. Nothing
+            stored. Like every refusal above it is logged and counted into a security event (data-model section 5.2).
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+            Retry-After:
+              required: true
+              schema: { type: integer, minimum: 1, maximum: 60 }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "503":
+          description: unavailable. The inbox could not store the delivery; nothing acknowledged, so the product sends it again.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/RequestId" }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+      x-not-returned:
+        "403": >-
+          Not used. The entry point has one caller kind (the product) and no per-caller permission beyond the
+          signature; every authentication failure is 401.
+components:
+  securitySchemes:
+    deliverySignature:
+      type: apiKey
+      in: header
+      name: SRIH-Signature
+      description: HMAC-SHA256 over sending time and body with the per-environment webhook secret (FR-006).
+  headers:
+    RequestId:
+      schema: { type: string, minLength: 1, maxLength: 64 }
+  schemas:
+    WebhookDelivery:
+      type: object
+      additionalProperties: false
+      required: [eventId, recordId, changedAt, eventType]
+      properties:
+        eventId: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9:-]{1,64}$", x-data-class: general }
+        recordId: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$", x-data-class: general }
+        changedAt: { type: string, format: date-time, maxLength: 40, x-data-class: general }
+        eventType: { type: string, enum: [record.changed], x-data-class: general }
+    Acknowledgement:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [accepted], x-data-class: general }
+    Problem:
+      description: RFC 9457, the BFF's shape (services/bff/src/api/problem.ts). Never echoes the body or the reason.
+      type: object
+      additionalProperties: false
+      required: [type, title, status, requestId]
+      properties:
+        type:
+          type: string
+          enum:
+            - "urn:srih:problem:bad_request"
+            - "urn:srih:problem:not_signed_in"
+            - "urn:srih:problem:payload_too_large"
+            - "urn:srih:problem:unsupported_media_type"
+            - "urn:srih:problem:throttled"
+            - "urn:srih:problem:unavailable"
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, enum: [400, 401, 413, 415, 429, 503], x-data-class: general }
+        detail: { type: string, maxLength: 300, x-data-class: general }
+        requestId: { type: string, maxLength: 64, x-data-class: general }

@@ -1,0 +1,72 @@
+/* The risk screens' own layout (F-023 FR-030). Only spacing and arrangement, from the design tokens: shared parts keep
+   their own look and are never restyled here. */
+.risk-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.risk-rating { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+
+/* The four facts of a risk's header card, side by side and wrapping on a narrow screen. */
+.risk-facts { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-3); margin: 0; }
+.risk-facts dt { color: var(--component-text-muted); }
+.risk-facts dd { margin: 0; }
+
+/* Label and value of the Details card, one pair to a line. */
+.risk-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-sm) var(--space-2); margin: 0; }
+.risk-details dt { color: var(--component-text-muted); }
+.risk-details dd { margin: 0; overflow-wrap: anywhere; }
+/* Long text keeps the line breaks it was written with. */
+.risk-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The fields of a risk dialog. */
+.risk-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; border: 0; }
+.risk-field { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-2); }
+.risk-field textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.risk-search { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+
+/* A card's list of linked people, records or history lines: the words on the left, the row's action on the right. */
+.risk-list { margin: 0; padding: 0; list-style: none; }
+.risk-list li { display: flex; gap: var(--space-2); justify-content: space-between; align-items: center; padding: var(--space-sm) 0; }
+.risk-entry { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+/* A person's name here is a control of its own, so it is as tall as one (compact included). */
+.risk-entry a { display: inline-flex; align-items: center; min-height: var(--density-control); }
+
+/* A row's icon and type word stay beside the title; a long title wraps in its own space. */
+.risk-name { display: inline-flex; gap: var(--space-sm); align-items: center; }
+.risk-title { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; min-width: 0; }
+/* A phone's title column is narrow: a long level ("Ministerial – restricted") keeps one line and the table scrolls. */
+.risk-level { white-space: nowrap; }
+/* The escalation flag's few words stay together too; the title column gives up the room. A phone lets them wrap, so
+   more of the flag is seen before scrolling. */
+.risk-escalation { white-space: nowrap; }
+@media (max-width: 767px) { .risk-escalation { white-space: normal; } }
+
+/* The filters sit in a card, as on the stakeholder list. The shared toolbar keeps its own bottom margin, so the card
+   adds only the rest of its padding below. */
+.risk-toolbar {
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) - var(--space-sm));
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+/* The two long fields of the form, with the same space above each as between the other fields. */
+.risk-long-text { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.risk-heading { margin: var(--space-2) 0 var(--space-sm); font-size: var(--component-type-heading-size); }
+/* A count in the table twin that opens the table for its cell. */
+.risk-link-button { padding: 0; color: inherit; background: transparent; border: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* The matrix: a column of consequence labels, then one column for each likelihood. */
+.risk-matrix { display: flex; flex-direction: column; gap: var(--space-xs); }
+.risk-matrix-row { display: grid; grid-template-columns: max-content repeat(5, minmax(0, 1fr)); gap: var(--space-xs); align-items: stretch; }
+/* One width for the label column in every row, so the five cells line up. */
+.risk-matrix-row > span:first-child { min-width: calc(var(--space-unit) * 14); }
+.risk-matrix-axis { align-self: center; color: var(--component-text-muted); text-align: center; overflow-wrap: anywhere; }
+.risk-matrix-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-xs);
+  min-height: calc(var(--space-unit) * 9); padding: var(--space-sm);
+  border: 1px solid var(--component-card-border); border-radius: var(--radius-small);
+  font: inherit; cursor: pointer; overflow-wrap: anywhere;
+}
+.risk-matrix-count { font-weight: var(--font-weight-strong); }
+/* The tints and inks are the status chips', which meet contrast in every value set. */
+.risk-tone-good { color: var(--component-chip-ink-good); background: var(--component-chip-tint-good); }
+.risk-tone-cooling { color: var(--component-chip-ink-warn); background: var(--component-chip-tint-warn); }
+.risk-tone-risk { color: var(--component-chip-ink-bad); background: var(--component-chip-tint-bad); }
+.risk-tone-card { color: inherit; background: var(--component-card-background); }

@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 function offlineRun(withFixture: boolean): { status: number | null; output: string } {
   const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.access-offline.config.ts", "--maxWorkers=2"], {
     encoding: "utf8",
-    timeout: 420_000,
+    // The child runs the access probe, which grows with every record door (F-016 and F-023 together added thirteen).
+    timeout: 900_000,
     // Why maxBuffer: the child prints one connector log line per call. With the assistant door in `access-probe-register`
     // its output passes spawnSync's 1 MiB default and Node stops the child (status 143) although every test passed.
     // This is the capture buffer, not a check.
@@ -30,5 +31,5 @@ describe("T-OFF-01 the F-006 suites with outbound network blocked", () => {
     // A failure shows the end of the child's output, which names the failing test.
     expect(run.status, run.output.slice(-3000)).toBe(0);
     expect(run.output).toMatch(/Test Files\s+\d+ passed/);
-  }, 440_000);
+  }, 920_000);
 });

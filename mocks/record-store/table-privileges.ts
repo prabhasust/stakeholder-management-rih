@@ -22,7 +22,19 @@ export function refuseUpdateByPrivilege(entitySet: string, body: ColumnValues): 
   return refused === undefined ? undefined : forbiddenReply("The role has no privilege to change this table or column.");
 }
 
-/** RS-14 for a delete: nothing is deleted from any of the four tables. */
+/**
+ * F-023's two tables that are created and read only (RS-21): a risk's escalation history and its escalation events.
+ * Unlike F-008's tables, users write them, so no user at all may change, archive or delete a row.
+ */
+const APPEND_ONLY_TABLES: readonly string[] = ["srih_riskescalations", "srih_escalationevents"];
+
+/** RS-21 for a change or an archive. */
+export function refuseUpdateOfAppendOnly(entitySet: string): Reply | undefined {
+  return APPEND_ONLY_TABLES.includes(entitySet) ? forbiddenReply("The role has no privilege to change rows of this table.") : undefined;
+}
+
+/** RS-14 and RS-21 for a delete: nothing is deleted from any of these tables. */
 export function refuseDeleteByPrivilege(entitySet: string): Reply | undefined {
-  return UPDATABLE_COLUMNS[entitySet] === undefined ? undefined : forbiddenReply("The role has no privilege to delete from this table.");
+  const isProtected = UPDATABLE_COLUMNS[entitySet] !== undefined || APPEND_ONLY_TABLES.includes(entitySet);
+  return isProtected ? forbiddenReply("The role has no privilege to delete from this table.") : undefined;
 }

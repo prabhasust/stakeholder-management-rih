@@ -6,18 +6,19 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PROVING_LIST_TABLES, PROVING_RECORD_TABLES } from "../apps/web/src/features/framework-proving/proving-routes";
 import { NEW_ORGANISATION_PATH, NEW_PERSON_PATH, recordPathOf } from "../apps/web/src/features/register/register-paths";
+import { editRiskPathOf, NEW_RISK_PATH, riskPathOf } from "../apps/web/src/features/risks/risk-paths";
 import { STYLE_GUIDE_PATH } from "../apps/web/src/features/style-guide/style-guide-route";
 import { NAVIGATION_CATALOGUE } from "../packages/navigation-catalogue";
 
 export interface AppRoute { path: string; row: number | undefined }
 
 /** The row of each built navigation item. A built item missing here has no row, which fails the check. */
-const ROW_OF_BUILT_ITEM: Record<string, number> = { home: 3, stakeholders: 12, organisations: 13, interactions: 26 };
+const ROW_OF_BUILT_ITEM: Record<string, number> = { home: 3, stakeholders: 12, organisations: 13, interactions: 26, risks: 27 };
 const ROW_NOT_READY_YET = 6;
 
 /** The feature folders whose pages the rows below cover. A page from a new folder needs a row first. */
 // `ask` is F-028's pane, row 25: it has no address of its own and opens over any page.
-const FEATURES_WITH_ROWS = ["ask", "framework-proving", "interactions", "register", "shell", "style-guide"];
+const FEATURES_WITH_ROWS = ["ask", "framework-proving", "interactions", "register", "risks", "shell", "style-guide"];
 
 const SOURCE = "apps/web/src";
 
@@ -28,6 +29,9 @@ export function appRoutes(): AppRoute[] {
     { path: recordPathOf("organisation", "{id}"), row: 15 },
     { path: NEW_PERSON_PATH, row: 16 },
     { path: NEW_ORGANISATION_PATH, row: 17 },
+    { path: NEW_RISK_PATH, row: 27 },
+    { path: riskPathOf("{id}"), row: 27 },
+    { path: editRiskPathOf("{id}"), row: 27 },
     { path: STYLE_GUIDE_PATH, row: 23 },
     // F-016's own addresses; they live in its pages, which are loaded on demand.
     ...["/interactions/new", "/interactions/removed", "/interactions/{id}"].map((path) => ({ path, row: 26 })),

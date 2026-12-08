@@ -60,6 +60,8 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_relationshipassignments: "business", srih_categories: "configuration",
   // F-016: the interaction topics are configuration.
   srih_topics: "configuration",
+  // F-023 (CR-F023-02): the rows that hang from a risk are business records, as the risk is.
+  srih_riskescalations: "business", srih_escalationevents: "business", srih_riskrelations: "business",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
@@ -70,6 +72,7 @@ const FIELD_PREFIX: Record<string, string> = {
   srih_positions: "position", srih_positionversions: "positionVersion", srih_commitments: "commitment", srih_risks: "risk",
   srih_documents: "document", srih_assessments: "assessment", srih_roles: "role", srih_settings: "setting",
   srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category", srih_topics: "topic",
+  srih_riskescalations: "riskEscalation", srih_escalationevents: "escalationEvent", srih_riskrelations: "riskRelation",
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -87,7 +90,8 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   // interaction linked to a stakeholder they own needs facts a key row cannot hold, so the link cases are F-016's tests.
   relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business"), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]),
     grant("edit", "business", "own", ["srih_interactions"]), grant("export", "business")],
-  se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR],
+  // F-023 CR-F023-02: the S&E lead's one approve right is escalating or clearing a risk.
+  se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR, grant("approve", "business", "none", ["srih_risks"])],
   approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("edit", "business", "in-review", ["srih_positions", "srih_positionversions"]),
     grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
   data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR,
@@ -122,7 +126,8 @@ function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): Ac
   if (grants.some((candidate) => candidate.qualifier === "none")) {
     const rows: ActionOutcome[] = [{ ...base, qualifier: "none", expected: "allowed" }];
     // AM-03: an approver approving their own draft is refused, whatever the roles grant.
-    if (action === "approve") rows.push({ ...base, qualifier: "own-draft", expected: "refused", receipt: "action" });
+    // Only a position version has an author, so the rule is asked of that kind alone.
+    if (action === "approve" && kind === "srih_positionversions") rows.push({ ...base, qualifier: "own-draft", expected: "refused", receipt: "action" });
     return rows;
   }
   const qualifiers = [...new Set(grants.map((candidate) => candidate.qualifier))];

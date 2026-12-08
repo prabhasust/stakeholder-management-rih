@@ -1,5 +1,5 @@
 // F-016 T010 (TS-31; FR-030, FR-033; SYN-CHK-04; CR-F016-03 part C): the pack with F-016's items (2.8.0 when written, hence
-// the file's name; 2.12.0 now) is the one pack every seed is at, F-014's
+// the file's name; 2.13.0 now) is the one pack every seed is at, F-014's
 // answer key (Roles seen, last contact) is the one F-014's own generator makes over the new links (no hand edit), and
 // the earlier features' suites that read the pack still pass on it. Written first: it fails until T012 builds the pack.
 import { spawnSync } from "node:child_process";

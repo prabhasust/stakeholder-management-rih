@@ -36,6 +36,7 @@ const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } a
 /** The actions that would change a record; none of them is open to anyone on an internal person (F-014 FR-023). */
 const CHANGING_ACTIONS: readonly Action[] = ["create", "edit", "delete"];
 const PERSON_TABLE = "contact";
+const RISK_TABLE = "srih_risk";
 
 /** `reason` is for tests only: it is never logged and never returned to a person (NFR-002). */
 export type Decision =
@@ -103,6 +104,7 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "position-version": return record.table === POSITION_VERSION_TABLE;
     case "while-elevated": return true; // the mark was checked above; visibility already limits it to the elevation
     case "unverified-stakeholder": return STAKEHOLDER_TABLES.includes(record.table) && record.verified === false;
+    case "risk-escalation": return record.table === RISK_TABLE;
     case "soft-delete": return removalAllowed(record, "soft-delete");
     case "archive": return removalAllowed(record, "archive");
     // An interaction the user is responsible for counts too (DEC-F016-07), so this grant also covers "their own".
