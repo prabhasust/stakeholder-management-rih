@@ -72,3 +72,17 @@ None. **Observed**: the feature folder holds only `spec.md`, `clarifications-pen
 | `governance/packs/041-saas-product-connector/G5-pack.md`, `traceability.md` | Refreshed |
 | `governance/packs/041-saas-product-connector/G6-pack.md`, `uat.md` | Describe the code before Phase 10; converge runs again after the code gate |
 | F-006 and F-009 contract schemas | Pack version raised to 2.14.0, as each earlier pack raise did |
+
+# Impact of convergence feedback 2 (2026-12-08)
+
+| Artifact | Effect |
+|---|---|
+| `tasks.md` | T045 ticked; no other change |
+| `data/synthetic/directory/generation-log.json` | Records both seed reviews as approved; no seed changed |
+| `implementation-notes.md` | The record-store-down decision, with a note that no send-back exists for it; test evidence |
+| `tests/integration/saas-held-aside.test.ts` | One T-HLD-02 case for that decision |
+| `docs/runbook-f041.md` | Names the record-store case; says it cannot be sent back |
+| `uat.md` | UAT-041-01 expects `422 not_sent` only |
+| `data-model.md`, `spec.md`, `plan.md` | Not changed; the decision matches data-model §4.2 and §4.3 |
+| `traceability.md` | Check re-run and passed; same content |
+| `governance/packs/041-saas-product-connector/G5-pack.md`, `G6-pack.md` | Refreshed |

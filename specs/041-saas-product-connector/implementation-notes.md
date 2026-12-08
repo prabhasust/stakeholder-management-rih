@@ -34,7 +34,7 @@
 | T037, T038 | 16:11 | `npm test -- background held-aside job-identity job-control contract-files-parse`: 24 files, 100 pass; `type-check` pass |
 | T039, T040 | 16:14 | `npm test -- saas- background held-aside`: 50 files, 316 pass; `type-check`, `lint` pass |
 | T041 to T044 | 16:23 | `npm test -- saas- door-inventory served-contracts record-door`: 325 pass, 2 of my own expectations corrected and re-run (connector member list now has `health`; one mode case needed an Australian location to reach the missing limit); `saas-modes saas-disabled saas-health saas-telemetry saas-tls` pass; `type-check`, `lint` pass. T-MODE-01 mutation (variable `CON23_BASE_URL` ignored) failed, then reverted |
-| T045 | not ticked | see its later rows and "Stop note: T045" |
+| T045 | 8 Dec | ticked after the review records; see its later rows and "Convergence feedback 2" |
 | T046 | 16:25 | `npm test -- saas-offline`: 2 pass; `check_residency.py`, `check_graph_scopes.py` pass; gitleaks `not run` |
 | T047 | 16:25 | `npm test -- saas-contracts saas-connector saas-mock`: 45 pass |
 | T048 | 16:28 | documents only; the run book's send back (`202`, delivered once) and discard (`200`, never sent) match T-HLD-03 |
@@ -50,7 +50,7 @@
 | T050 to T057 together | 8 Dec | `npm test -- saas-`: 39 files, 296 pass; `build`, `type-check`, `lint` pass |
 | T045 (earlier run) | 8 Dec 16:55 | blocked then: the base was not merged. Re-run: `build`, `lint`, `type-check` pass; `npm test -- saas- tests/security/foundation-scan.test.ts background-item-alerts served-contracts door-inventory`: 43 files, 295 pass; residency, Graph scope and traceability checks pass. The coordinator then merged the base (`9b92d77d`) |
 | Full run, pack `2.13.0` | 8 Dec | `npm test -- --maxWorkers=3`, 980 files: no failed test in any. `tls-web-dev-server` did not run (4 skipped): port 5173 was already in use, also when run alone. I stopped the run while `risk-offline` was silent; run alone, its 7 tests pass (about 13 minutes). So no summary line exists for this run. Browser smoke set: 55 pass, 2 skipped; tracked `test-results/` unchanged |
-| T045 | 8 Dec | T-SEED-06 failed first; passes at `2.14.0`. `generate` (1885 items), `validate`, `reconcile`, `build`, `type-check`, `lint` pass. `npm test -- tests/unit tests/contract tests/security/foundation-scan.test.ts --maxWorkers=3`: 452 files pass, 3 fail (5218 pass, 27 skipped), all three with "The seed GEN-020 has no review record yet". **Not ticked**: see the stop note |
+| T045 | 8 Dec | T-SEED-06 failed first; passes at `2.14.0`. `generate` (1885 items), `validate`, `reconcile`, `build`, `type-check`, `lint` pass. `npm test -- tests/unit tests/contract tests/security/foundation-scan.test.ts --maxWorkers=3`: 452 files pass, 3 fail (5218 pass, 27 skipped), all three with "The seed GEN-020 has no review record yet". Not ticked then: see the stop note |
 
 ## Convergence feedback 1 (8 December 2026)
 
@@ -81,6 +81,31 @@
 
 **Reviewer note (one part of item 4 does not match the build).** The item also says support can send it back. It cannot. `not_sent` is final (data-model §4.3), nothing is held aside, and a send-back answers `409` (T-HLD-02). When the record store is back, a hub administrator asks for the send again with `POST /api/v1/saas/send-requests` and a new `Idempotency-Key`. If a send-back is wanted instead, that changes data-model §4.2 and §4.3 and the code; it is not made here.
 
+**Test added for the decision**: one case in T-HLD-02 (`tests/integration/saas-held-aside.test.ts`): record store down at delivery gives `not_sent`, one alert, nothing offered, and `409` on send-back after the store is back. The behaviour already existed, so it is a regression guard: with the unreadable setting made to read as "no ring-fenced scope", it failed (`delivered`), then the code was put back.
+
+**T045 closed**: both review records are on the branch (`fbffe613`). **Observed** `npm run generate` changed only `generation-log.json` (both reviews now `approved`); both seed hashes are unchanged and match the records. The base branch has no commit this branch lacks and is still at pack `2.13.0`.
+
+**Test evidence** (**Observed**, 8 December 2026, simulated mode; DEC-TEST-LOAD-01):
+
+| Run | Result |
+|---|---|
+| `generate`, `validate`, `reconcile`, `build`, `lint`, `type-check` | pass |
+| `npm test -- --maxWorkers=3` (full) | 976 files pass, 4 fail; 8956 tests pass, 3 fail, 19 skipped, 4 todo |
+| First re-run of the 4 files, one command, one worker, load average still high | `interaction-change-history` and `register-pack-items` pass; `register-offline` and `earlier-features-on-pack-2-8` **fail again** on time limits |
+| Second re-run, each of those 2 files in its own command, load lower | both pass (1 of 1 in 435 s of its 600 s; 4 of 4) |
+| Browser smoke set | 1 fail: `register-list-and-pages` UI-01, a filter not found in 5 s. Playwright recorded no other failure; the total line was cut from the captured output |
+| `register-list-and-pages.spec.ts` alone | 7 of 7 pass |
+| `saas-held-aside` with the new case | 13 of 13 pass |
+
+| File that failed in the full run | Reason seen |
+|---|---|
+| `contract/interaction-change-history` | 60 s hook time limit |
+| `integration/register-offline` | its inner run passed 600 s (status 143) |
+| `system/earlier-features-on-pack-2-8` | its inner run: `register-pack-items` passed 5 s |
+| `unit/register-pack-items` | 5 s time limit |
+
+DEC-TEST-LOAD-01 says a file that also fails when re-run alone is a failure. The first re-run was one command for four files; **a person decides at the gate** whether the second re-run counts. No test or time limit was changed. The runs rewrote or removed tracked files in `test-results/`; each was written back from the last commit.
+
 ## Notes from the first build
 
 **What the full run found** (both from this feature, neither seen by the filtered runs):
@@ -97,7 +122,7 @@ In T-HLD-02, "the source was removed" and "the user may no longer see it" are on
 
 ## Stop note: T045, two seed review records (G01)
 
-**Needs input.** The pack is generated at `2.14.0`. Both directory seeds changed, so the system refuses to start until the product owner has reviewed them (`review/convergence-feedback-1.md`). No record was written by the agent.
+**Closed** by the records at `fbffe613` (see "Convergence feedback 2"). Kept as history. It read: **Needs input.** The pack is generated at `2.14.0`. Both directory seeds changed, so the system refuses to start until the product owner has reviewed them (`review/convergence-feedback-1.md`). No record was written by the agent.
 
 | Record to write | Seed | `generationId` | `seedSha256` |
 |---|---|---|---|
@@ -211,7 +236,6 @@ Two ideas explain most of the code:
 
 | Hand-off | Who |
 |---|---|
-| T045: write the review records GEN-020 and GEN-009-R10 (stop note above) | Product owner |
 | gitleaks scan; Spectral lint of the three contracts (not installed) | A person |
 | The data class approval (DC-02) must name `customFields` | Compliance owner |
 | Durable stores before any hosted run; a reader of hub records for the send | Architect |
