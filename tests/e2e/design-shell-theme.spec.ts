@@ -159,7 +159,9 @@ test.describe("at 390 pixels", () => {
     const home = page.getByTestId("bottom-bar-home");
     await expect(home).toHaveAttribute("aria-current", "page");
     await expect(home).toHaveCSS("font-weight", "500");
-    await expect(home).toHaveCSS("color", await tokenColour(page, "--color-text-heading"));
+    // The current item's own text colour: the heading slate in the package, and the profile's under a second brand, so the
+    // words and the tint behind them are always the pair the contrast report checks.
+    await expect(home).toHaveCSS("color", await tokenColour(page, "--color-sidebar-current-text"));
     await expect(home).toHaveCSS("background-color", await tokenColour(page, "--color-sidebar-current-background"));
     expect(await barOf(home, "::before")).toEqual(await expectedBar(page));
     const more = page.getByTestId("bottom-bar-more");

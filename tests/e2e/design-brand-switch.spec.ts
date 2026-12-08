@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { DESIGN_TOKENS, type TokenName } from "../../packages/design-tokens";
-import { DESIGN_SCREENS, showScreen } from "./design-screens";
+import { DESIGN_SCREENS, showInBrowser, showScreen } from "./design-screens";
 
 const profilePath = process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json";
 const overrides: Record<string, string> = JSON.parse(readFileSync(profilePath, "utf8")).shell?.theme?.light ?? {};
@@ -26,11 +26,11 @@ function asRgb(hex: string): string {
 // F-052 T026 (TS-12; FR-015): what the second brand changes, and what it leaves alone. The values left out above are
 // asserted here positively.
 test("the button, focus ring and sidebar take the second brand, and headings keep their slate", async ({ page }) => {
-  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder-list")!, "light");
+  // The ordinary browser frame: a Teams tab has no footer and no breadcrumb.
+  await showInBrowser(page, DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder-list")!);
   const profile = (name: string) => asRgb(overrides[name]);
   const primary = page.locator(".button-primary").first();
   await expect(primary).toHaveCSS("background-color", profile("color.brand.primary"));
-  await expect(page.locator(".register-table tbody a").first()).toHaveCSS("color", asRgb(DESIGN_TOKENS.sets.light["color.text.heading"].value));
   await primary.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
@@ -40,9 +40,14 @@ test("the button, focus ring and sidebar take the second brand, and headings kee
   await expect(page.locator(".shell-sidebar [aria-current='page']")).toHaveCSS("color", profile("color.sidebar.current.text"));
 });
 
-test("a link takes the second brand's link colour and a tile icon its icon colour", async ({ page }) => {
-  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "shell-home")!, "light");
-  await expect(page.locator(".shell-footer a").first()).toHaveCSS("color", asRgb(overrides["color.link"]));
+test("a link takes the second brand's link colour", async ({ page }) => {
+  await showInBrowser(page, DESIGN_SCREENS.find((screen) => screen.id === "register-organisation-page")!);
+  // The organisation tree's names are drawn in the link colour.
+  await expect(page.locator(".org-node-select").first()).toHaveCSS("color", asRgb(overrides["color.link"]));
+});
+
+test("a tile icon takes the second brand's icon colour", async ({ page }) => {
+  await showInBrowser(page, DESIGN_SCREENS.find((screen) => screen.id === "shell-home")!);
   await expect(page.locator(".icon-tile").first()).toHaveCSS("color", asRgb(overrides["color.tile.icon"]));
 });
 

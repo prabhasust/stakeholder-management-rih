@@ -3926,11 +3926,12 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 | `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
 
-## 16. F-052 theme version 3, light slate theme on every screen (proposal, plan stage)
+## 16. F-052 theme version 3, light slate theme on every screen (built; awaiting G5)
 
 **Source**: `specs/052-theme-version-3-light/plan.md`, ADR-F052-01, ADR-F052-02, CR-F052-01, CR-F052-02, `design/target.html`.
-**Status**: Proposal for G3. This section supersedes the **look** described in §13 and §14 (serif titles, deep green sidebar,
-amber primary button, mint selection, warm canvas). Their components, flows, doors and boundaries are unchanged.
+**Status**: Built; awaiting G5. This section supersedes the **look** described in §13 and §14 (serif titles, deep green
+sidebar, amber primary button, mint selection, warm canvas). Their components, flows, doors and boundaries are unchanged.
+**Not yet covered**: the F-023 risk screens, which join the branch with the next base merge.
 
 ### 16.1 Context (delta)
 
@@ -3955,6 +3956,12 @@ Web app
   shared/theme/layout.css  --line-box-* and --size-current-bar (structure; not overridable)
   shared/shell/*           current item: aria-current, weight 500, warm bar; bottom bar Home item current on Home
   shared/* CSS             every text mapped to the five roles; each size paired with its line box
+  shared/theme/apply-tokens.ts  the product name takes the heading colour on the package sidebar, and the sidebar's own
+                           text colour when a profile sets color.sidebar.background (phase 1 review, 8 Dec 2026)
+Build checks
+  scripts/check-token-use.ts   also refuses a font weight or family literal
+  scripts/compare-layout.ts    evidence: sizes, line boxes, words and order before and after
+  scripts/check-evidence-names.ts  evidence: every name in a screenshot is from the synthetic cast
 ```
 
 **Trust boundaries**: unchanged. **B1** browser ↔ backend and **B2** backend ↔ connectors carry nothing new. The profile is
@@ -3989,7 +3996,8 @@ Profile overrides a surface but not the text on it -> its contrast report fails 
 ```text
 CI: npm test -> version-2-values.test.ts (no version 2 value in any set), token value tests, contract tests
 CI: npm run tokens:contrast [--profile <file>] -> every pair in 3 sets x 2 densities through resolveColour
-CI: npm run test:e2e -> V3 look checks on every route (title, sidebar, current item, primary button, no serif, simulated pill)
+CI: npm run test:e2e -> V3 look checks on every route (title, sidebar, current item, primary button, no serif, simulated
+                       pill, no quiet or error text on a tint, 16 px fields on a phone)
 
 Failure paths:
 A pair under its threshold (4.5 text, 3 parts, 7 text in contrast) -> report allPass false -> the build fails, naming set, pair and ratio

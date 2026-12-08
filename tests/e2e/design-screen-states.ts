@@ -243,7 +243,8 @@ export async function openStakeholderPanel(page: Page, view: "table" | "cards"):
 export async function openStakeholdersLoading(page: Page): Promise<void> {
   await answerList(page, () => undefined);
   await moveTo(page, "/stakeholders");
-  await expect(page.getByTestId("skeleton").first()).toBeVisible();
+  // The list's own bars, inside the page: the bars shown while the page's code loads would satisfy a looser wait.
+  await expect(page.getByTestId("stakeholder-list").getByTestId("skeleton")).toBeVisible();
 }
 
 export async function openStakeholdersEmpty(page: Page): Promise<void> {
