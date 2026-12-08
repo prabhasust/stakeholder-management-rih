@@ -1,0 +1,20 @@
+# sdd-cloud settings for this repository (tools/sdd-cloud/docs/plan.md section 3; spec FR-53).
+# Everything repository-specific for running SDD stages as Cloud Run jobs is here. The project ID
+# and bucket name are the owner's and are not in this file (spec Q3).
+base_branch: chore/sdd-factory-setup
+driver: tools/sdd.py
+manifest: features.yml
+region: australia-southeast1
+driver_inputs: [features.yml, workflows/, prompts/, tools/, agent.env, .specify/, .claude/, governance/]
+snapshot_exclude: [test-results/]
+worktree_ignored_keep: [.specify/feature.json, .specify/workflows/runs/, .sdd-verify/]
+stage_classes:            # the stage that the next action runs -> heavy or light (ADR-SDDC-06)
+  heavy: [implement, convergence, "revise:pr", "retry:implement", "retry:verify", "retry:fix", "retry:converge"]
+  light: [specify, plan, tasks, "revise:spec", "revise:plan", "revise:tasks", finish]
+timeouts: {heavy: 24h, light: 6h}          # spec Q11
+slots: {total: 3, heavy: 2}                # spec Q11
+records: []                                # owner-record destinations: the owner names them (plan section 3)
+nightly: {command: "npm ci --silent && npm run test:e2e", schedule: "0 1 * * *", timezone: Australia/Sydney}  # spec Q12
+coordination: {mode: delegated, features_from: governance/decisions/agent-delegation.yaml}  # spec Q8; drafts when DLG-001 does not cover
+image_extra_tools: [bicep]                 # npm run test:infra needs it
+laptop_only: ["test:e2e:shots-*"]          # spec FR-58, Q13: refused to the agent in a job until the owner accepts cloud pictures
