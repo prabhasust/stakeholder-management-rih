@@ -5,8 +5,8 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 72 tasks in six phases. T059 to T072 were added after the first draft; they sit in their
-phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070) proves one real stage round trip and ends
+**Size:** 74 tasks in six phases. T059 to T074 were added after the first draft; they sit in their
+phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
 
@@ -54,7 +54,7 @@ None of these are tasks for the builder. The build
 folder the path guard accepts is done: the worktree `../srih-sdd-cloud` on branch `chore/sdd-cloud`
 (plan risk K1).
 
-## Phase 1: prove one real stage round trip (T001 to T020, T063 to T070)
+## Phase 1: prove one real stage round trip (T001 to T020, T063 to T070, T073, T074)
 
 - [ ] T001 [FR-53] Write the failing tests for reading `sdd-cloud.yaml`: every key in plan section 3 is read; a missing required key, an unknown key, a stage in both classes, and a region-free file are refused with a plain message; defaults apply where the plan gives one. — `tools/sdd-cloud/tests/test_config.py`, `tools/sdd-cloud/tests/fixtures/sdd-cloud.*.yaml` — verified by: the tests fail (no module yet)
 - [ ] T002 [FR-53] Build `config.py` and write this repository's `sdd-cloud.yaml` at the repository root with the plan's values; the `records` destinations stay as placeholders until the owner names them. — `tools/sdd-cloud/sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: T001 passes
@@ -83,6 +83,8 @@ folder the path guard accepts is done: the worktree `../srih-sdd-cloud` on branc
 - [ ] T068 [FR-05] Build `claude_settings.py` and call it in the entrypoint before the stage (step 5). Needs an image rebuild: the owner runs `sdd-cloud image build` and applies. — `sdd_cloud/claude_settings.py`, `job/entrypoint.py` — verified by: T067 passes; the image's self-test passes
 - [ ] T069 [FR-07, FR-09] Write the failing Terraform test that the step job sets `deletion_protection = true` explicitly, and a test of the `oauth_token` mode (the owner's mode since 8 Dec 2026). The owner's first apply with `create_jobs = false` after the job existed failed on 8 Dec 2026 with "cannot destroy job without setting deletion_protection=false": provider 8.12.0 protects a Cloud Run job by default, so `create_jobs = false` cannot remove an existing job, as a credential mode switch would need. — `terraform/tests/phase1.tftest.hcl` — verified by: the test fails
 - [ ] T070 [FR-07, FR-09] Keep the protection and state it; correct the `create_jobs` description (first apply only); write the credential mode switch in the runbook (the section T057 later extends). — `terraform/jobs.tf`, `terraform/variables.tf`, `docs/runbook.md` — verified by: T069 passes; `fmt -check` and `validate` pass
+- [ ] T073 [FR-05, SC-01] Write the failing tests for a check that the agent's `python3` in the image can import every module the repository's governance scripts and Claude Code hooks import. The phase 1 rerun (part C, 8 Dec 2026) logged "PyYAML isn't installed here": the agent's `python3` is Debian's, without PyYAML, while the laptop's has it, so the residency and Graph-scope checks run on the laptop but fail in a job (phase1-evidence.md, defect 3). An import inside a `try` block still counts; a sibling script is not a module to find; a module the laptop's `python3` lacks too (`jsonschema`, for `check_registers.py`) is named as allowed and reported as a warning; a folder with no scripts fails. — `tools/sdd-cloud/tests/test_check_agent_python.py` — verified by: the tests fail (no checker yet)
+- [ ] T074 [FR-05, SC-01] Build the check, run it in the image's self-test on the image's copy of the governance scripts and hooks, and install Debian's `python3-yaml` (owner, 8 Dec 2026: "Fix it now"; ADR-SDDC-07 changed, so a person re-approves it at the code gate). Needs an image rebuild: the owner runs `sdd-cloud image build` and applies. — `image/check_agent_python.py`, `image/self-test.sh`, `image/Dockerfile`, `image/Dockerfile.dockerignore`, `docs/plan.md` section 11, `docs/adr/ADR-SDDC-07-driver-from-the-restored-commit.md` — verified by: T073 passes; the check reports `yaml` missing in the image built at `f39c88d2` and nothing but the allowed `jsonschema` in the rebuilt image; the self-test passes
 - [ ] T020 [SC-01, FR-57, FR-58] **(owner)** Prove the round trip. The builder first runs T017's test inside the built image (`docker run` with a mounted folder as the bucket and a stub agent). The builder also runs one owner screenshot script (`npm run test:e2e:shots-after`) on the same commit inside the built image and on the laptop, puts the pictures side by side in the evidence, lists each difference, and records which browser each run used (spec Q13, Q14, R17, R18). Then the owner: applies the phase 1 Terraform, builds and pushes the image, adds the secret value, makes a separate clone of the repository, sets `SDD_HOME` to it and `SDD_MANIFEST` to a one-feature probe manifest (`F-900`), marks the constitution with `sdd constitution --skip` in that clone, runs `sdd-cloud run F-900` (spec stage), `pull`, compares with the expectations, approves locally, runs the plan stage and pulls again. No real feature, branch or `.sdd/` folder is touched. — `tools/sdd-cloud/docs/phase1-evidence.md` — verified by: the evidence shows SC-01 twice (tree hashes, `sdd status`, review packs, approval files), the peak memory of each execution, the time each step took, and the screenshot comparison with each run's browser. **STOP: the owner reviews phase 1, and decides Q13 from the comparison, before anything else is built.**
 
 ## Phase 2: safe for real features (T021 to T036, T071, T072)
@@ -145,7 +147,7 @@ folder the path guard accepts is done: the worktree `../srih-sdd-cloud` on branc
 
 | Requirement | Tasks |
 |---|---|
-| FR-01 to FR-05 (image) | T004, T019, T067, T068 |
+| FR-01 to FR-05 (image) | T004, T019, T067, T068, T073, T074 |
 | FR-06 to FR-12 (Terraform) | T008, T013, T014, T035, T046, T049, T055, T063, T064, T069, T070 |
 | FR-13 to FR-22 (transport and state) | T003, T005, T006, T007, T009, T010, T017, T018, T033, T034 |
 | FR-23 to FR-26 (lease) | T009 to T012, T029, T030, T033, T034 |
