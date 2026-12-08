@@ -3725,7 +3725,7 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 **Data flows**
 
 1. Publish: caller → connector (validate, record rule, filter, limiter) → `sendMessage` → 201 → `published`.
-2. Receive: connector → Peek-Lock (repeated up to `maxMessages`) → valid body → `messages`; a second copy → Delete + `duplicates`; invalid body → `malformed`, then forward to the held-aside queue + Delete while a class is approved, otherwise Unlock after the loop.
+2. Receive: connector → Peek-Lock (repeated up to `maxMessages`) → valid body → `messages`; a second copy → Delete + `duplicates`; invalid body → `malformed`, then forward to the held-aside queue + Delete while `general` is approved, otherwise Unlock after the loop.
 3. Settle: Delete (`done`) or Unlock (`give_back`); at the maximum delivery count the service moves the message to its dead-letter sub-queue.
 4. List held aside: Peek-Lock everything in the three dead-letter sub-queues and the held-aside queue, then Unlock all; reasons mapped; nothing deleted or resent.
 5. Workflow: listed name only → trigger with tracking id → 202 run reference.
@@ -3752,7 +3752,7 @@ CON-22 -> Caller: forbidden (no_approved_data_class: SYS-020); mock request log 
 Caller -> CON-22: publishToQueue(M, R)   [factory built with testOnlyApprovedClasses ["general"], simulated mode only]
 CON-22 -> limiter: acquire                                              [over limit: wait within budget; else throttled]
 CON-22 -> identity mock: client_credentials (srih-sim-messaging, scope <audience>/.default) => CON-22 app token
-Failure (token refused or identity mock down): forbidden / unavailable; 0 vendor calls
+Failure (token refused or identity mock down): unauthorised / unavailable; 0 vendor calls
 CON-22 -> Mock: POST /srih-hub-events/messages (BrokerProperties.MessageId M.id, x-ms-client-request-id R) => 201
 CON-22 -> Caller: published
 Failure (slow 10 s): attempt ends at 3,000 ms -> wait 400 ms ±20% -> attempt -> wait 800 ms ±20% -> attempt -> timeout (outcome_unknown)
@@ -3762,7 +3762,7 @@ Failure (400 / 403): bad_data / forbidden at once, 1 call (IA-09)
 Failure (503 x3): unavailable; after 5 such operations breaker open 30 s -> unavailable (circuit_open), 0 calls
 ```
 
-**S3 — receive with a malformed message and a second copy (test-only class approved)**
+**S3 — receive with a malformed message and a second copy (test-only `general` is approved)**
 
 ```text
 Caller -> CON-22: receive(from queue, max 20, alreadyReceived [finished ids], inHand [id + sequence number])
@@ -3776,7 +3776,7 @@ CON-22 -> Mock: DELETE .../messages/MSG-0001/L9                      => 200   (d
 CON-22 -> Mock: POST .../messages/head                               => 204   (stop)
 CON-22 -> Caller: {messages [...], duplicates [MSG-0001], malformed [MSG-FAULT-MALFORMED], invalidReplies 0}
 
-No class approved (catalogue as it stands): no send and no delete for the malformed message; its lock is held until the loop ends,
+Unless `general` is approved (the catalogue as it stands approves nothing): no send and no delete for the malformed message; its lock is held until the loop ends,
   then PUT (unlock) => malformed {heldAside: false}; at the maximum delivery count the service dead-letters it
 Failure (forward fails): unlock after the loop => malformed {heldAside: false}; never deleted
 Failure (a later call fails after retries): success with what was already received, plus interruptedBy; nothing received -> the failure
@@ -3811,6 +3811,8 @@ CON-22 -> Mock: POST /workflows/srih-sim-event-relay/triggers/manual/paths/invok
 CON-22 -> Caller: {runReference W, duplicate false}
 Failure (repeat M.id): 202, first W, x-srih-duplicate true -> {W, duplicate true}; no second run
 Failure (listed name unknown to the target): 404 -> not_found
+Failure (time-out, 429, 502, 503, 504, 400, 403, breaker and request limit): as in S2, with the same tracking id on every retry;
+  a time-out is outcome_unknown and the real trigger may start a second run
 ```
 
 **S6 — mode selection and start**

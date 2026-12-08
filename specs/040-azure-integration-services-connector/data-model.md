@@ -133,6 +133,8 @@ Counts the seed test checks (T-SEED-01, FR-025): exactly 18 messages: 6 `commitm
 
 F-003's generic `deriveSeedItem` and `createFaultFixtures` are not used for this seed (they would set a mock persona as responsible person, add `dataClass` and omit `kind`). `data/synthetic/messaging-seed.ts` gives `deriveMessagingSeedRecords(items)` and `createMessagingFaultFixtures(records)`; `deriveMockSeed` and `reconcileSeedWithPack` take a `SYS-020` branch that calls them, as they already do for the mail and calendar seeds: the seed holds one record for each routed `hub-event-message` and none for a `hub-event-record`, and reconcile compares the seed with that derivation, not with the routed item count. `createAnswerKey` lists both new kinds in `keptApart`: a message's entry is §7's, and a record item has none of its own (it is in no seed).
 
+Also changed, each with a SYS-020 branch that compares only the routed `hub-event-message` items (18), not every routed item (24), with the seed's records: `data/synthetic/reconcile-seeds.ts` and `tests/contract/seed-routing.test.ts`. F-003's `mock-seed.schema.json` is unchanged and refuses the `kind` field, so `seed-routing.test.ts` checks SYS-020 against `contracts/messaging-seed.schema.json` instead.
+
 ## 7. Answer-key entries (SYN-KEY-06; FR-028)
 
 Schema: `contracts/messaging-answer-key.schema.json`. Produced by `createSys020AnswerKeyEntries` (new, in `data/synthetic/messaging-answer-key.ts`) and added to the generator's `answerKeyEntries` list beside F-008's SYS-010 entries (`generate-pack.ts:841`, **Observed**); fixtures added to `answer-key/faults.json`.

@@ -174,6 +174,8 @@ specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml      # 1.1.0 (
 data/synthetic/messaging-events.ts, messaging-seed.ts, messaging-answer-key.ts   # NEW generator modules
 data/synthetic/generate-pack.ts, derive-seeds.ts, types.ts, config/seed-routing.json, config/pack.json   # two kinds, routing R12, version at merge
 tests/unit/framework-pack-items.test.ts   # the "added last" test now allows for the new items
+data/synthetic/reconcile-seeds.ts         # SYS-020 branch: compares only the routed hub-event-message items (18), not every routed item (24)
+tests/contract/seed-routing.test.ts       # SYS-020 branch: the 18 routed messages only; checked against contracts/messaging-seed.schema.json, because F-003's mock-seed.schema.json is unchanged and refuses the `kind` field
 data/synthetic/seeds/*.json (25), data/synthetic/answer-key/faults.json   # re-derived by script
 scripts/local-system/system-definition.ts, scripts/simulated-messaging-services.ts   # messaging-mock part, port 3448
 tests/{unit,contract,integration,security}/con-22-*.test.ts, tests/unit/messaging-seed*.test.ts

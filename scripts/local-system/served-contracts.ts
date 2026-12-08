@@ -61,4 +61,5 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/043-scenario-engine-and-simulation/contracts/direct-call-proxy.openapi.yaml", reason: "Simulation part: the direct-call proxy used in simulated mode only, not a hub door." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml", reason: "Mock contract: F-043's extensions to the mock control interface." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml", reason: "Simulation part: the scenario engine that plays test scenarios, not a hub door." },
+  { path: "specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml", reason: "Vendor interface: the Service Bus runtime REST and Logic Apps request trigger slice that the CON-22 connector calls; the messaging mock copies it." },
 ];

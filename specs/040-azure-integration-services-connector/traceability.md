@@ -3,7 +3,7 @@
 | ID | Tasks | Tests |
 |---|---|---|
 | FR-001 | T023, T024, T028, T033, T034 | n/a |
-| FR-002 | T003, T009, T010, T011, T012, T022, T026, T027, T037 | n/a |
+| FR-002 | T003, T044, T009, T010, T011, T012, T022, T026, T027, T037 | n/a |
 | FR-003 | T018, T019, T026, T028 | n/a |
 | FR-004 | T004, T005, T018, T019, T029, T031 | n/a |
 | FR-005 | T003, T028, T030, T032, T033, T034 | n/a |
@@ -11,13 +11,13 @@
 | FR-007 | T004, T007, T023, T025, T026, T029, T031, T033, T037 | n/a |
 | FR-008 | T013, T014, T023, T025 | n/a |
 | FR-009 | T013, T014, T018, T019, T023, T025, T035 | n/a |
-| FR-010 | T023, T024, T040 | n/a |
+| FR-010 | T023, T024, T045, T040 | n/a |
 | FR-011 | T023, T024, T040 | n/a |
-| FR-012 | T018, T020, T025, T026, T027, T033 | n/a |
+| FR-012 | T018, T020, T025, T026, T027, T029, T033, T045 | n/a |
 | FR-013 | T005, T023, T039 | n/a |
 | FR-014 | T001, T007, T018 | n/a |
 | FR-015 | T023, T024, T041 | n/a |
-| FR-016 | T030, T039, T040 | n/a |
+| FR-016 | T030, T045, T039, T040 | n/a |
 | FR-017 | T023, T024, T033, T034, T037 | n/a |
 | FR-018 | T018, T019, T020, T021 | n/a |
 | FR-019 | T018, T020 | n/a |
@@ -48,9 +48,9 @@
 | NFR-AVL-11 | T029 | n/a |
 | NFR-INT-02 | T040 | n/a |
 | NFR-INT-03 | T026, T029 | n/a |
-| NFR-INT-05 | T023 | n/a |
+| NFR-INT-05 | T023, T045 | n/a |
 | NFR-INT-07 | T039 | n/a |
-| NFR-INT-08 | T023 | n/a |
+| NFR-INT-08 | T023, T033 | n/a |
 | NFR-INT-09 | T036 | n/a |
 | NFR-INT-10 | T036 | n/a |
 | NFR-INT-11 | T039 | n/a |
@@ -68,7 +68,7 @@
 | SIM-CON-05 | T030 | n/a |
 | SIM-CON-06 | T010 | n/a |
 | SIM-CON-07 | T023 | n/a |
-| SIM-CON-08 | T030 | n/a |
+| SIM-CON-08 | T030, T045 | n/a |
 | SIM-CON-09 | T040 | n/a |
 | SIM-CON-10 | T036 | n/a |
 | SIM-DAT-10 | T013 | n/a |
@@ -88,7 +88,7 @@
 | SIM-MCK-06 | T018 | n/a |
 | SIM-MCK-07 | T018 | n/a |
 | SIM-MCK-08 | T023 | n/a |
-| SIM-MCK-09 | T018 | n/a |
+| SIM-MCK-09 | T018, T045 | n/a |
 | SIM-MCK-10 | T018, T020 | n/a |
 | SIM-MCK-11 | T023 | n/a |
 | SIM-MCK-12 | T018, T020 | n/a |
@@ -131,3 +131,5 @@
 Requirements without tasks: none
 Tasks without trace IDs: none
 IDs in tasks not in spec: none
+
+TRACEABILITY PASSED

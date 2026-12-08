@@ -1,0 +1,12 @@
+gate: G4
+feature: 040-azure-integration-services-connector
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/040-azure-integration-services-connector/tasks.md
+    sha256: "1ce05eee21b840fd360af2e6010ab6b61bc24679e9e4f850b462dd4060da8541"
+notes: "G4 approved for F-040 by the product owner (also security lead and compliance owner under WVR-001), 8 Dec 2026. Tasks review pass 2: 0 blocking; every pass 1 finding is fixed.\n\nChoices accepted:\n- The \"required field not approved\" case approves only general-personal, because all six fields are general.\n- The person running the sandbox suite names their own token module in CON22_PARITY_TOKEN_SOURCE, and it is never committed.\n- Out-of-range inputs are refused as bad_data.\n- quickstart.md, data-model.md, messaging-port.md and threat-model.md change at implement, so G3 shows stale until the code gate, where it is re-approved.\n\nSettle the two worth-fixing items in implementation-notes.md during the build, with no further tasks round:\n- T030 (T-LIM-01 integration half): the 40 publishes start together, with wait injected as well as now. Never change the approved breaker rule to make the case pass.\n- T040 hand-off: add the matching change to SYS020_APPROVED_DATA_CLASSES, and its review, beside the catalogue entry for general. Both are needed before any send.\n\nEarlier decisions stand: the F-004 change request (T044), DEC-F040-04's 1,024-byte test-only limit, and sandbox and live refused until OI-03, OI-06 and DEC-F040-05 are recorded. Tests follow WVR-E2E-01."

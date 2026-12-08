@@ -30,6 +30,8 @@ paths:
   /{entity}/messages:
     post:
       operationId: sendMessage
+      security:
+        - serviceIdentity: []
       summary: "Send one message to a queue or topic (publish)."
       parameters:
         - $ref: "#/components/parameters/Entity"
@@ -81,6 +83,8 @@ paths:
   /{entity}/messages/head:
     post:
       operationId: peekLockFromQueue
+      security:
+        - serviceIdentity: []
       summary: "Receive one message from a queue with a lock (Peek-Lock)."
       parameters:
         - $ref: "#/components/parameters/Entity"
@@ -113,6 +117,8 @@ paths:
   /{topic}/subscriptions/{subscription}/messages/head:
     post:
       operationId: peekLockFromSubscription
+      security:
+        - serviceIdentity: []
       summary: "Receive one message from a topic subscription with a lock."
       parameters:
         - $ref: "#/components/parameters/Topic"
@@ -146,6 +152,8 @@ paths:
   /{entity}/messages/{messageId}/{lockToken}:
     delete:
       operationId: deleteLockedMessage
+      security:
+        - serviceIdentity: []
       summary: "Settle a received message as done (Delete Message). The service never returns it again."
       parameters:
         - $ref: "#/components/parameters/Entity"
@@ -178,6 +186,8 @@ paths:
           $ref: "#/components/responses/ServiceBusError"
     put:
       operationId: unlockMessage
+      security:
+        - serviceIdentity: []
       summary: "Give a received message back (Unlock Message). At the maximum delivery count the service holds it aside (MSG-04)."
       parameters:
         - $ref: "#/components/parameters/Entity"
@@ -211,6 +221,8 @@ paths:
   /{topic}/subscriptions/{subscription}/messages/{messageId}/{lockToken}:
     delete:
       operationId: deleteLockedSubscriptionMessage
+      security:
+        - serviceIdentity: []
       summary: "Settle a message received from the subscription as done."
       parameters:
         - $ref: "#/components/parameters/Topic"
@@ -244,6 +256,8 @@ paths:
           $ref: "#/components/responses/ServiceBusError"
     put:
       operationId: unlockSubscriptionMessage
+      security:
+        - serviceIdentity: []
       summary: "Give a subscription message back."
       parameters:
         - $ref: "#/components/parameters/Topic"
@@ -278,6 +292,8 @@ paths:
   /{entity}/$DeadLetterQueue/messages/head:
     post:
       operationId: peekLockFromQueueDeadLetter
+      security:
+        - serviceIdentity: []
       summary: "Read one held-aside message from the dead-letter sub-queue of a queue (the held-aside queue included); unlocked after all reads."
       parameters:
         - $ref: "#/components/parameters/Entity"
@@ -310,6 +326,8 @@ paths:
   /{entity}/$DeadLetterQueue/messages/{messageId}/{lockToken}:
     put:
       operationId: unlockDeadLetterMessage
+      security:
+        - serviceIdentity: []
       summary: "Give a held-aside message back after reading it. The connector never deletes or resends a held-aside message (spec P-02)."
       parameters:
         - $ref: "#/components/parameters/Entity"
@@ -343,6 +361,8 @@ paths:
   /{topic}/subscriptions/{subscription}/$DeadLetterQueue/messages/head:
     post:
       operationId: peekLockFromSubscriptionDeadLetter
+      security:
+        - serviceIdentity: []
       summary: "Read one held-aside message of the subscription; unlocked after all reads."
       parameters:
         - $ref: "#/components/parameters/Topic"
@@ -376,6 +396,8 @@ paths:
   /{topic}/subscriptions/{subscription}/$DeadLetterQueue/messages/{messageId}/{lockToken}:
     put:
       operationId: unlockSubscriptionDeadLetterMessage
+      security:
+        - serviceIdentity: []
       summary: "Give a held-aside subscription message back after reading it."
       parameters:
         - $ref: "#/components/parameters/Topic"
@@ -410,6 +432,8 @@ paths:
   /workflows/{workflowName}/triggers/manual/paths/invoke:
     post:
       operationId: invokeWorkflowTrigger
+      security:
+        - serviceIdentity: []
       summary: "Start a named workflow with a hub message (Logic Apps request trigger) [Confirm path]."
       servers:
         - url: "https://127.0.0.1:3448"

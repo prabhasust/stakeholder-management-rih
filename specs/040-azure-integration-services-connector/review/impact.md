@@ -1,5 +1,14 @@
 # Impact of review feedback — F-040
 
+## Tasks feedback 1 (2026-12-08)
+
+| What changed | What it invalidates or needs |
+|---|---|
+| `tasks.md` (T044 and T045 added; many tasks tightened) | `traceability.md`, `analysis.md`, `analysis-report.md` and `G4-pack.md` updated with it. No code exists yet |
+| T045 and T004 change `quickstart.md`, `data-model.md`, `contracts/messaging-port.md`, `threat-model.md` at implement | G3 will show them stale; re-approved at the code gate |
+| T045 adds the T-PAR-01 row to `test-strategy.md` | Made at implement |
+| T044 records CR-F040-01 on F-004's contract | F-004's G3 re-approved at F-040's code gate |
+
 ## Plan feedback 1 and 2 (2026-12-08; the same text)
 
 | What changed | What it invalidates or needs |
