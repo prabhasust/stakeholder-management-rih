@@ -138,6 +138,28 @@ Choices:
   applies. With the list empty since 8 Dec 2026 (Q13) the rule is not used; whoever lists a script
   again should check it once in a job.
 
+### T031, T032: `decide`, `records` and the agent session
+
+- **Source** (https://code.claude.com/docs/en/env-vars, read 8 Dec 2026 through a page-reading
+  helper): `CLAUDECODE` is "Set to `1` in subprocesses Claude Code spawns", listing the Bash and
+  PowerShell tools, tmux sessions, hook commands, status line commands and stdio MCP server
+  subprocesses. `agent_context.py` treats `CLAUDECODE=1` as an agent session.
+- **What `decide` checks in an agent session** (FR-47): `--by claude-coordinator`; DLG-001 names
+  that login and has not expired (`sdd_governed.delegated_agent`, loaded from beside the driver);
+  DLG-001's `features_named` holds the feature; the gate is not the constitution's (DLG-001:
+  "Constitution amendments" are not delegated). All are checked before anything is pulled.
+  **Not checked by the command:** the other kinds of change DLG-001 does not delegate (security
+  controls, data handling, residency, cost). A command cannot tell them from a gate name; the
+  coordinator must leave those decisions to the owner (phase 4's prompt says so, T048).
+- **`decide` passes `--by` and `-m` to the driver unchanged** and leaves the identity rules to
+  `sdd approve` (for example a governed repository asks a person for their login). The next stage
+  is queued with `run`, recorded as started by the `--by` login.
+- **`records`** uses the laptop's git identity (the worktree's), commits only the record files
+  (other uncommitted edits in the worktree are left as they are), and refuses before copying if
+  any file matches no destination or a destination leaves the worktree. Each file goes by the
+  first `records` rule whose `match` fits its name. The product's `records` list is still empty:
+  the owner names the folders (plan section 3).
+
 ## Phase 1
 
 ### How the checks run on this laptop
