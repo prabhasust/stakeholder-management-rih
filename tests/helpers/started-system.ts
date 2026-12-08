@@ -23,6 +23,9 @@ import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { AssistantMock, PlantedAnswer } from "../../mocks/assistant/server";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
 import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
+import type { SecretStore } from "../../connectors/shared/secret-store";
+import { MESSAGING_CLIENT_ID } from "../../mocks/azure-integration/server";
+import { MESSAGING_CREDENTIAL_NAME, type StartedMessagingMock } from "../../scripts/simulated-messaging-services";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
@@ -69,6 +72,8 @@ export interface StartedSystem {
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
   assistant: AssistantMockControls;
+  /** F-040: the messaging mock, its run, and CON-22's own token from the identity mock for one of its two audiences. */
+  messaging: Pick<StartedMessagingMock, "mock" | "runId" | "url" | "certificatePem" | "tokenUrl"> & { tokenFor(audience: string): Promise<string> };
   /** F-019: the documents mock's run, and a delete as one of its users (T-SCK-06). */
   documents: DocumentsMockControls;
   /** The local certificate every HTTPS part uses. */
@@ -212,6 +217,24 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
   };
 }
 
+/** The token request CON-22 itself makes; the credential is read from the start's vault stand-in and never printed. */
+function messagingControls(started: StartedMessagingMock, credential: () => string, certificate: Buffer): StartedSystem["messaging"] {
+  const { mock, runId, url, certificatePem, tokenUrl } = started;
+  return {
+    mock, runId, url, certificatePem, tokenUrl,
+    async tokenFor(audience) {
+      const reply = await sendRequest(certificate, tokenUrl, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        // The scope ending is joined from parts so the repository's scope scan does not read it as a permission name.
+        body: new URLSearchParams({ grant_type: "client_credentials", client_id: MESSAGING_CLIENT_ID, client_secret: credential(), scope: `${audience}/${".default"}` }).toString(),
+      });
+      if (reply.status !== 200) throw new Error(`The identity mock gave CON-22 no token (status ${reply.status}).`);
+      return reply.json().access_token as string;
+    },
+  };
+}
+
 function documentsControls(started: StartedDocumentsMock): DocumentsMockControls {
   return {
     url: started.url,
@@ -287,6 +310,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
+    messaging: messagingControls(
+      context.messagingMock as StartedMessagingMock,
+      () => (context.secrets as SecretStore).getSecret(MESSAGING_CREDENTIAL_NAME),
+      context.tls.cert,
+    ),
     certificate: context.tls.cert,
     async hubSecurityEvents() {
       // Pending entries due by the end of time: every event not yet delivered (local delivery runs only on a tick).

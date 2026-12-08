@@ -15,6 +15,8 @@ Times are local, 2026-12-08. No commit is made by this run.
 | T044, T009 | 12:49 | `npm test -- tests/contract/identity-mock-contract.test.ts tests/contract/f004-contracts.test.ts`: 34 passed |
 | T010 to T012 | 12:50 | `npm test -- tests/security/ identity- mock-token`: 100 files, 658 passed, 2 todo |
 | T013 to T015 | 12:58 | `npm run generate`, `validate`, `reconcile`: pass. `npm test -- tests/unit tests/contract --maxWorkers=3`: 4,344 passed, 1 failed (`flows-seed-reconcile`, a record count); that file re-run after its SYS-020 branch: pass. `type-check` (after adding `invalid_scope` to the identity mock's `OAuthErrorName`, a T012 fix), `lint`: pass |
+| T016, T017 | 13:01 | T-KEY-01 failed first (4 of 4: no entries, no fixtures), then `npm test -- tests/unit tests/contract --maxWorkers=3`: 400 files, 4,349 passed; `generate`, `validate`, `reconcile`, `type-check`, `lint`: pass. `f008-pack.test.ts` TS-PACK-07 now expects the two added fixtures (CR-F040-02) |
+| T018 to T021 | 13:07 | `npm test -- tests/unit/con-22-mock tests/contract/con-22-contract.test.ts tests/integration/con-22-mock.test.ts tests/security/con-22-mock-tokens.test.ts`: 51 passed; `type-check`, `lint`: pass. Two files not named in the plan, to keep `server.ts` readable: `mocks/azure-integration/contract.ts` and `operations.ts` |
 
 Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (`syn_seed_01` sets aside the 24 new items and checks their kinds), `seed-routing.test.ts` (SYS-020 branch), `flows-seed-reconcile.test.ts` (the messaging seed holds one record for each routed message, 18, plus its two fixtures).
 
@@ -28,6 +30,9 @@ Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (
 | T-ID-02 | 7 of 10 failed (401 where a token or `invalid_scope` was expected) |
 | T-SEED-01, -02, -03, -06 and `syn_seed_01`, `seed-routing` | missing module `messaging-events`; the old `sys-020.json` refused by the messaging seed schema; 24 expected items absent |
 | T-SEED-07 | regression guard. Mutation: the recorded fingerprint of `sys-006.json` was changed (editing the seed itself needs an approval this run does not have); the test failed naming `sys-006.json`; restored, passes |
+| T-MCK-02 to -08, T-SEED-04, T-CTR-01 | missing module `mocks/azure-integration/server` |
+| `con-22-mock-parts.test.ts` (7) and the lock cases of `con-22-mock-rules.test.ts` | **departure from test-first**: the state and rule modules of T019 and T020 were written before these tests first ran. Checked afterwards by mutation: duplicate detection switched off and `skip` ignored each made one test fail; restored |
+| T-CTR-02 mock half | passed first time (the field check is in `contract.ts`, written before it); a renamed copy is refused by name |
 
 ## Plan documents updated
 
