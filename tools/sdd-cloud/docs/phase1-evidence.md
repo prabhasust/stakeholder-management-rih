@@ -5,8 +5,9 @@ ran on 8 Dec 2026 (owner: "run part B now"). The owner decided Q13 from part B o
 pictures are accepted, with a laptop check at each pr gate. The owner's first cloud probe (part C)
 found two defects, both fixed. The rerun on 8 Dec 2026 completed the round trip: the spec stage in
 the cloud, a local G2 decision, then the plan stage in the cloud. It found one new defect (defect 3:
-the agent's `python3` in the image has no PyYAML), which the owner decides on. Two values are still
-to be recorded: each execution's peak memory. Phase 1 stops here: the owner reviews this file
+the agent's `python3` in the image had no PyYAML). The owner chose to fix it now; it is fixed in
+the local image (T073, T074), and the cloud image is still to be rebuilt and applied. Two values are
+still to be recorded: each execution's peak memory. Phase 1 stops here: the owner reviews this file
 before anything else is built.
 
 Labels: **Observed** (run and seen), **Inferred** (reasoned, not run), **not run yet**.
@@ -228,19 +229,31 @@ execution metrics) and how long each step took.
     so the agent filled the plan template by hand. That script is not on the allow list, so a
     laptop run is refused the same way (Inferred: `tools/agent_stage.py` passes no permission
     flags).
-  - **Defect 3, new, not fixed.** The plan stage could not run the residency and Graph-scope
-    checks ("PyYAML isn't installed here"). The agent's `python3` in the image is Debian's
-    `/usr/bin/python3` 3.11.2, which has no PyYAML (Observed in `sdd-cloud:local`); only the
-    driver's venv has it (Dockerfile, the venv step). The laptop's `python3` has PyYAML
-    (Observed). So `check_residency.py`, `check_graph_scopes.py`, `check_registers.py` and
-    `check_skills.py` run on the laptop but fail in a job, and `check_gate.py` falls back to its
-    reader without PyYAML. This breaks SC-01 ("match what the same stage would have left on the
-    laptop") for every stage that runs those checks. For this documents-only probe it changed only
-    the plan's checks line. The hooks do not import PyYAML, so the guards are not affected.
-    PROPOSAL: add Debian's `python3-yaml` to the image's packages, and a self-test line that the
-    agent's `python3` imports `yaml`. It is an image dependency, so a decision record under spec
-    Q9 if the owner wants one. The owner decides whether it is fixed before the phase 1 stop or in
-    phase 2.
+  - **Defect 3, new; fixed in T073/T074 (`a968597d`, `dd91005f`); the cloud image is not rebuilt
+    yet.** The plan stage could not run the residency and Graph-scope checks ("PyYAML isn't
+    installed here"). The agent's `python3` in the image was Debian's `/usr/bin/python3` 3.11.2,
+    with no PyYAML (Observed in `sdd-cloud:local`); only the driver's venv has it (Dockerfile, the
+    venv step). The laptop's `python3` has PyYAML 6.0.3 (Observed). So `check_residency.py`,
+    `check_graph_scopes.py` and `check_skills.py` ran on the laptop but failed in a job, and
+    `check_gate.py` fell back to its reader without PyYAML. `check_registers.py` also needs
+    `jsonschema`, which the laptop's `python3` lacks too, so it fails in both places (a product
+    repository gap, not sdd-cloud's). This broke SC-01 ("match what the same stage would have
+    left on the laptop") for every stage that runs those checks; for this documents-only probe it
+    changed only the plan's checks line. The hooks import nothing outside the standard library, so
+    the guards were not affected.
+    - The owner chose to fix it before the phase 1 stop ("Fix it now", 8 Dec 2026). The image
+      installs Debian's `python3-yaml`, and the self-test runs `image/check_agent_python.py` with
+      the agent's `python3`: every module the image's copy of the governance scripts and hooks
+      imports must be found, with `jsonschema` allowed (a warning). ADR-SDDC-07 records the new
+      dependency (spec Q9) and is to be signed again.
+    - Red: the check, run in the image built at `f39c88d2`, reported `missing: yaml` (Observed).
+      Green: the image rebuilt from the files committed in `dd91005f` passed its self-test, with "pyyaml 6.0 (the agent's
+      python3)" and the `jsonschema` warning (Observed, 8 Dec 2026). In that image,
+      `check_residency.py` and `check_graph_scopes.py` print the same result as on the laptop
+      ("RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)"; "GRAPH SCOPE
+      CHECK PASSED: 0 problem(s)").
+    - Not run yet: the cloud image build and apply (owner), and a stage in the cloud that runs
+      these checks.
   - Not yet recorded: each execution's peak memory (Cloud Run console, execution metrics).
   - Not run yet: the refusal case. `sdd-cloud run F-900` while the plan gate waits should refuse,
     saying F-900 is waiting for a person to decide the plan gate (`actions.py`; unit-tested in
