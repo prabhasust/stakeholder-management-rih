@@ -36,6 +36,7 @@ def write_gate_pack(step):
 def start():
     Path(FEATURE_DIR).mkdir(parents=True, exist_ok=True)
     Path(FEATURE_DIR, "spec.md").write_text("# Probe feature spec\n\nSynthetic content.\n")
+    Path(".specify").mkdir(exist_ok=True)
     Path(".specify/feature.json").write_text(json.dumps({"feature_directory": FEATURE_DIR}) + "\n")
     write_run_state("gate-spec")
     write_gate_pack("gate-spec")
