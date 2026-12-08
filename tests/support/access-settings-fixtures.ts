@@ -22,6 +22,7 @@ export const OPINION_FIELDS = [
   "interaction.notes", "interaction.stakeholderViews", "interaction.sentiment",
   "assessment.statusRating", "assessment.sentiment", "assessment.power", "assessment.proximity", "assessment.interest",
   "assessment.urgency", "assessment.priorityScore", "assessment.comment",
+  "captureItem.noteText",
 ];
 
 /** The seven rows, keyed by setting key, each value already parsed from its JSON text. */

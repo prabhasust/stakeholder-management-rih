@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/calendar-read-point",
+  "title": "Calendar read point (how far calendar matching has read for one user)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_calendarreadpoint",
+  "x-scope-rule": "no-parent",
+  "x-owner-column": "user",
+  "x-includes": ["common"],
+  "x-required-on-create": ["optIn", "failedRuns", "scope", "sensitivity"],
+  "properties": {
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "optIn": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "readUpTo": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general" },
+    "failedRuns": { "type": "integer", "minimum": 0, "x-data-class": "general" }
+  }
+}

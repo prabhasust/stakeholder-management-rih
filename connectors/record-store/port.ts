@@ -221,14 +221,15 @@ export interface SearchHit {
   fields?: RecordFields;
 }
 
-export type Relationship = "topics" | "consulted" | "informed";
+/** `documents` (F-018) leads from an interaction to the documents stored for it. */
+export type Relationship = "topics" | "documents" | "consulted" | "informed";
 
 /**
  * F-016's additions to CON-08 (CR-F016-01 parts B and D), beside RecordStorePort as F-014's are, so the stand-ins of
  * RecordStorePort that earlier features use stay as they are.
  */
 export interface InteractionStorePort {
-  /** The rows related to a record, as the user may see them: an interaction's topics. One page; no cursor is needed for a short list. */
+  /** The rows related to a record, as the user may see them: an interaction's topics or documents. All of them; no cursor. */
   listRelated(context: CallContext, table: TableName, id: string, relationship: Relationship, query?: RelatedQuery): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
   /** Takes one record off a relationship. A pair that is not attached is `not_found`. */
   disassociate(context: CallContext, table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>>;

@@ -48,7 +48,7 @@ const LOOKUP_TARGETS: Record<string, string> = {
   organisation: "accounts", person: "contacts", role: "srih_roles", category: "srih_categories",
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
-  risk: "srih_risks",
+  risk: "srih_risks", interaction: "srih_interactions",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
@@ -129,7 +129,7 @@ function fieldMappingOf(table: TableName, field: string): FieldMapping {
   return mapping;
 }
 
-/** Whether the name is one of the 32 tables the port knows: the 25 of FS section 5.2, F-023's three and F-008's four. */
+/** Whether the name is one of the 36 tables the port knows: FS section 5.2's 25, F-023's three, F-008's and F-018's four. */
 export function isTableName(name: unknown): name is TableName {
   return typeof name === "string" && (ALL_TABLE_NAMES as readonly string[]).includes(name);
 }
@@ -415,6 +415,7 @@ export function fieldOfColumn(table: TableName, column: string): string | undefi
 
 const ASSOCIATIONS: Record<string, { table: TableName; navigation: string; targetSet: string }> = {
   topics: { table: "interaction", navigation: "srih_interaction_topic", targetSet: "srih_topics" },
+  documents: { table: "interaction", navigation: "srih_interaction_document", targetSet: "srih_documents" },
   consulted: { table: "commitment", navigation: "srih_commitment_consulted", targetSet: "contacts" },
   informed: { table: "commitment", navigation: "srih_commitment_informed", targetSet: "contacts" },
 };

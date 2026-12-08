@@ -4,6 +4,9 @@
 
 - T001, 8 Dec 21:54: `npm test -- tests/contract/capture-bff-contract.test.ts tests/contract/capture-answer-key-schema.test.ts` — first run 1 failed, 5 passed (**Observed**: all 16 operations lacked their own `security`); after T002's edit 6 passed.
 - T003, 8 Dec 21:57: documents only, no test (proved by T040, T054, T057).
+- T004, 8 Dec 22:03: `npm test -- tests/unit/capture-schema.test.ts tests/contract/record-store-capture.test.ts` — first run (**Observed**) 85 failed, 3 passed of 88 (for example `ENOENT ... schemas/capture-rate.schema.json`; the 3 that passed check what `capture-item` already did; planted fault run under T007).
+- T005, 8 Dec 22:08: `npm test -- tests/unit/capture-access.test.ts tests/security/capture-owner-only.test.ts` — first run (**Observed**) both files failed: `Cannot find module '../../services/bff/src/capture/capture-access'`; security file 13 failed, 2 passed, 40 skipped (set-up failed: no table).
+- T006, 8 Dec 22:11: `npm test -- tests/contract/calendar-port-1-1.test.ts tests/contract/capture-parity.test.ts` — first run (**Observed**) 9 failed (for example `expected undefined to be 'synthetic-uid-parity'`), 14 passed of 23 (the 14 check what 1.0.0 already does; planted fault runs under T009).
 
 ## Facts recorded by tasks
 

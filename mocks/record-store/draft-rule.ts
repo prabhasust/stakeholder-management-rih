@@ -17,7 +17,7 @@ const LINKS = "srih_links";
 const DRAFT = "draft";
 
 /** The hub user id the store knows this signed-in persona by (a seeded alias resolves to its hub user). */
-function hubUserOf(user: SeededHubUser): string {
+export function hubUserOf(user: SeededHubUser): string {
   return (resolveSeededUserId(user.personaId) ?? user.personaId).toLowerCase();
 }
 

@@ -6,7 +6,7 @@ import { loadContract } from "../../connectors/record-store/contract";
 import {
   classOf, entitySetOf, fromRow, tableOfEntitySet, toWriteBody, vendorColumnOf,
 } from "../../connectors/record-store/mapping";
-import { SECURITY_TABLE_NAMES, TABLE_FIELDS, TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
+import { SECURITY_TABLE_NAMES, CAPTURE_TABLE_NAMES, TABLE_FIELDS, TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
 import { loadTableSchema, mergedProperties } from "../../packages/canonical-model/schemas";
 
 const SEVEN_CLASSES = ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"];
@@ -38,8 +38,8 @@ describe("T-MAP-01 every table is mapped", () => {
 
   it("agrees with the contract on which tables exist", () => {
     const sets = Object.keys(((loadContract().document.components.schemas.Record as Record<string, unknown>)["x-schema-by-entity-set"]) as object);
-    // The 28 business tables and the four security tables F-008 adds (CR-F008-03).
-    expect([...TABLE_NAMES, ...SECURITY_TABLE_NAMES].map((table) => entitySetOf(table)).sort()).toEqual(sets.sort());
+    // The 28 business tables, the four security tables F-008 adds (CR-F008-03) and F-018's four (CR-F018-01).
+    expect([...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES].map((table) => entitySetOf(table)).sort()).toEqual(sets.sort());
   });
 });
 
