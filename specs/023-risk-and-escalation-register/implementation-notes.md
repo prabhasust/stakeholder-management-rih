@@ -428,7 +428,7 @@ The browser run empties `test-results/`. `contrast-report.json` was rebuilt with
 | Owner filter button | "Apply" |
 | `EscalationLevel`; spacing in the records mock | Declared once in the canonical model; fixed |
 | Test-first gap | Proof run, above |
-| "Commit first" | **Not done**: this run was refused permission to commit |
+| "Commit first" | The agent made no commit (refused). The workflow's snapshot commits hold the G6 pack, `tasks.md` and `uat.md`; `test-results/debug-t016.txt` is in none of this branch's work |
 
 **Reviewer notes**
 
@@ -458,7 +458,13 @@ retry and hidden-relation system tests (a second risk was made; 200 instead of 4
 badge, the long note, the retired role and "Apply". The person-link and card system cases passed at once.
 
 **Checks (Observed, simulated mode).** The temporary pack is 2.11.0, made as in the earlier rounds; the working tree is
-back at 2.13.0. Snapshot commits taken while it was in place (10:01, 10:16 and later) may hold it.
+back at 2.13.0. Snapshot commits taken while it was in place (10:01, 10:16 and 11:01) may hold it; the 11:31 snapshot
+holds 2.13.0 again.
+
+**Self-check afterwards (Observed, 11:30, pack 2.13.0).** One stale comment in `tests/security/ring-fencing-surfaces.ts`
+still said the Home card was not built; corrected. No source code changed. Build, lint and type check pass. Web, risk
+unit, answer-key, bundle-size and ring-fencing-list tests: 63 files passed, 1 failed
+(`design-system-ring-fence`, which starts the system and stops at the missing GEN-018 review).
 
 | Check | Pack | Result |
 |---|---|---|

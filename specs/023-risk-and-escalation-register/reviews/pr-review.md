@@ -1,51 +1,66 @@
 # Independent review: pr gate
 
-Blocking findings: 4
+Blocking findings: 3
 
-Pass: 1. **Blocked.** Read `E06-code-review.prompt.md`. Reviewed the tree at `87653c5` plus the three uncommitted files (G6 pack, `tasks.md`, `uat.md`). All evidence is simulated mode.
+Pass: 2. **Blocked.** The code fixes from pass 1 are in. What still blocks is the closing round that pr feedback 1 put off until F-016 merges. Followed `E06-code-review.prompt.md`. Reviewed `846554c` plus the three uncommitted files, as they stood about 11:35 on 8 Dec. All evidence is simulated mode.
+
+## Earlier findings
+
+| Pass 1 finding | State |
+|---|---|
+| B1: the tree does not start on pack 2.13.0 | **Not fixed** (B1) |
+| B2: no secret scan | **Partly fixed**: scanned to `87653c5` only (B2) |
+| B3: screenshots out of date | **Not fixed** (B3) |
+| B4: clearing note cut short | Fixed |
+| Retired role said "wrong side" | Fixed |
+| Escalated list had no sensitivity badge | Fixed |
+| A retried create could make a second risk | Fixed where the new id is known. If the store write itself gives no answer, it cannot be (declared in the notes) |
+| Ending a relation to a hidden record | Fixed |
+| Owner filter button said "Save" | Fixed |
+| `EscalationLevel` declared three times; missing space | Fixed |
+| G5 pack does not match the files | **Not fixed** (below) |
+| FR-031 Home card not built | Fixed (T101) |
+| Test-first gap | Proof run recorded; the P10 gap is still yours to accept |
 
 ## Blocking
-- **B1 (High). `data/synthetic/config/pack.json` (2.13.0); `tasks.md` T018, T091:** the delivered tree does not start. **Observed:** `npm test -- tests/system/risk-read.test.ts …` fails with "The seed GEN-018 has no review record yet", and all 6 cases are skipped. The G6 pack reports 111 test files failing in the full `npm test` (read there, not rerun). The system, security, answer-key and browser results for this feature come from a temporary 2.11.0 pack, so access and ring-fencing behaviour has not been shown on what would merge. Merging would stop the base starting. Fix: after F-016 merges, merge the base, finish T018, have a person write `directory-review-GEN-018.yaml` and `change-records-review-GEN-009-R8.yaml`, then run the full `npm test` and the browser set (T091) and review again.
-- **B2 (High). `tasks.md` T089:** the secret scan has not run on this branch. The builder was refused, and so was this review. `WVR-E2E-01` says the security scan always runs in full. Fix: a person runs `gitleaks detect --source . --config .gitleaks.toml --no-banner` and records the result.
-- **B3 (Medium). `G5-pack.md` section 7; `evidence/screens/` (FR-030, SC-010; T098):** the screenshots predate three screen fixes and the final F-051 merge. FR-030 requires the pack to show each screen as built beside its target, and nobody has looked at the fixed screens. Fix: after B1, retake them, compare each, and update section 7.
-- **B4 (Medium). `apps/web/src/features/risks/ClearEscalationDialog.tsx:29` (FR-011, FR-024; T099):** `maxLength={2000}` silently cuts a longer pasted note. The history row can never be changed (RS-21), so the cut note is permanent. Fix: as T099 says, keep what was pasted and say it is too long, test first.
+- **B1 (High). `data/synthetic/config/pack.json` (2.13.0); `tasks.md` T018, T091:** the delivered tree still does not start. **Observed:** `tests/system/risk-home-card.test.ts` stops with "The seed GEN-018 has no review record yet" and both cases are skipped. So the system, access and browser behaviour, including this round's Home card, retry and hidden-relation fixes, has only been shown on a temporary 2.11.0 pack (builder's notes). Fix: after F-016 merges, merge the base, finish T018, have a person write `directory-review-GEN-018.yaml` and `change-records-review-GEN-009-R8.yaml`, then run the full `npm test` and the browser set (T091) and review again.
+- **B2 (Medium). `tasks.md` T089; G5 pack section 5:** the secret scan stops at `87653c5`. Everything from pr feedback 1 came later, and T089 is now ticked. This review was refused permission to run gitleaks. Fix: a person scans `87653c5..<merge head>` and any uncommitted file with `.gitleaks.toml`, and records the result.
+- **B3 (Medium). `G5-pack.md` section 7; `evidence/screens/`; `tasks.md` T098 (FR-030, SC-010):** the pictures predate the three screen fixes, the final F-051 merge and this round. There is no picture of the Home "Open risks" card, and nobody but the builder has checked it. Fix: after B1, run `RISK_SHOTS=take npm run test:e2e -- risk-screenshots`, compare each screen with its target, and update section 7.
 
 ## Worth fixing
-- **Stale approvals (expected, re-approve at this gate).** Observed with `check_gate.py --gate G4`:
+- **Stale approvals (expected; re-approve at this gate).** **Observed** with `check_gate.py --gate G4`:
   - G3 is stale for `plan.md`, `quickstart.md`, `contracts/risk-answer-key.schema.json` and `contracts/risk-screens-ui.md`.
   - G4 is stale for `tasks.md`, which has the Phase 13 tasks as well as ticks.
-- **Medium. `apps/web/src/features/risks/RiskPeople.tsx:41` with `risk-messages.ts` `case "role"` (FR-015, FR-024):** `situation.wrongSide` is set whenever a person is chosen, so every `role` refusal reads "That role doesn't fit this person". The list already offers only active roles of the right side. The refusal a user can really get is a role retired since the dialog opened, and it shows the wrong advice. Fix: set `wrongSide` only when the chosen role's side differs from the person's, and test the retired case.
-- **Medium. `apps/web/src/features/risks/EscalatedRisks.tsx` `Row` (FR-022, Story 6 scenario 3):** the escalated list shows no sensitivity badge. The screenshots show it: "Regulator may bring a review forward" is marked Sensitive in the register and unmarked in the escalated list. Fix: show `SensitivityBadge` as `RiskTable` does.
-- **Medium, Inferred (not reproduced). `services/bff/src/api/risk-write-doors.ts` `writeNewRisk` with `register-write-doors.ts` `once`/`isFinal` (FR-005):** if the create succeeds but the read-back fails, the reply is `outcome_unknown`, which is not kept. A second Save with the same Idempotency-Key then creates a second risk. It is not counted as blocking because the user is told to check first and the F-014 doors behave the same way. Fix: remember the created id against the key, so a retry only reads the page.
-- **Low. `services/bff/src/api/risk-link-doors.ts` `end` (FR-019):** ending a relation does not check that the user can open the related issue or interaction. Someone who may edit the risk and still holds the relation id, for example after the record's sensitivity was raised, can end it. The comment says the entry must be "visible to the user", which here covers only the relation row. Fix: give the one 404 when the related record cannot be read, or record that this is accepted.
-- **Low. `G5-pack.md`:** it no longer matches the files. It says 91 of 94 tasks are ticked and gives the Phase 12 hash of `tasks.md`; Phase 13 has since added T098 to T100. Fix: refresh it in the closing round and commit the three modified files. Leave `test-results/debug-t016.txt` out.
-- **Low. `RiskFilterBar.tsx`:** the "Filter by owner" dialog reuses the owner picker, so its button says "Save" although nothing is saved.
-- **Low, ADVISORY (readability).** `EscalationLevel` is declared in `risks/escalation.ts`, again in `risks/risk-page.ts`, and again in the canonical model. `mocks/record-store/server.ts` `auditActions` lost a space after `=>`.
+  - Also, this branch changes two files in F-051's G3 record: `specs/051-design-system-families-for/data-model.md` and `contracts/families-ui.md` (CR-F023-06).
+- **Medium. `governance/packs/023-risk-and-escalation-register/G5-pack.md`, `G6-pack.md`:** do not approve from these. Apart from its header, the G5 pack still says FR-031 is not met (sections 4 and 6), gives old task counts and hashes, and has no results for this round. The G6 pack still reports the card as missing. `traceability.md` does not list T101. Fix: refresh all three in the closing round.
+- **Low. `apps/web/src/features/risks/risk-home-card.ts:12` (new):** when the counts are cut off, Home says "Add a filter to narrow it", but the card has no filter. Fix: on Home, say to open the risk register.
+- **Low. `services/bff/src/api/risk-link-doors.ts` `hiddenRecordProblem` (uncommitted edit):** it now repeats the table mapping that `relatedTableOf` in `risks/risk-page.ts` holds. Two copies can drift. Fix: export and reuse the one function, or say why not.
+- **Low. Working tree:** two source files and the notes are not committed. Fix: commit them before the base merge, leaving out `test-results/debug-t016.txt`.
 
-### For the approver to decide (already declared by the builder, not counted above)
-- **FR-031, SC-011 and Story 2 scenario 6 are not met:** there is no Home "Open risks" card. F-051 is on the base, so the spec's "carried" clause does not apply. The approved tasks accepted the gap (OI-F023-12); the spec still says MUST.
-- **Test-first gap (Constitution P10):** T030, T067, T068, T072 and T077.
-- **Owner names:** most screenshots show the owner and "Escalated by" as "Hub user", and the owner picker offers two people. The pack puts this down to the internal-people sync. Check it is acceptable before showing the screens.
-- **New wording** for text over its limit (T095).
+### For the approver to decide
+- **CR-F023-06 (status "Proposed").** The Home grid is now 5 × 5 and carries **no trust facts**. F-051 FR-041 says a card's trust facts come from the read's reply, and F-051's test dropped a grid without them. The card shows counts and no record, and no facts are made up. Approving confirms that a count grid is outside that rule.
+- **Test-first gap (Constitution P10):** T030, T067, T068, T072 and T077. The proof run shows the tests can fail, not that they were written first.
+- **"Hub user" names:** the cause is in F-014's start-up sync and is not changed. The screenshot run now syncs first, so the pictures will show names that a freshly started local system does not show until the sync runs.
+- **Spec wording:** SC-011 says "0 counts" where the card, as Story 2 scenario 6 asks, shows no count. FR-030 still says "type strip" (DEC-F023-15).
 - **Traceability** fails for FS-NOT-04, FS-POS-02, FS-R2-02, FS-RPT-01 and FS-SOC-03 (read in the packs, not rerun).
 
 ## Checked and found sound
-- **Seed counts (SYS-006, 2.13.0), counted:**
-  - 59 risks: 25 matrix, 16 named and 18 earlier.
-  - 3 escalated, 2 closed, 2 archived.
-  - 0 ratings differ from likelihood × consequence.
-  - 14 history rows, 9 events, 7 relations.
-- **Answer key, counted:** 186 entries, 70 cases, 735 outcomes, 47 events, 5 matrix configurations.
-- **Escalation:** the flag, history line and event are one change set on the risk's version. The event holds no description or actions. Recipients are judged on each contact's own access.
-- **Access:** risk reads and lists run as the signed-in user, and counts are taken after filtering. Only the owner or a holder of the new risk-only approval may escalate or clear. History and event rows cannot be changed in the mock.
-- **Input handling:** request bodies refuse undeclared properties, including `rating`. An edit sends only changed fields, so a masked value is not written back from the form.
-- **Answer-key outcome test:** it sends each outcome through its door and checks that a refusal writes nothing (read, not run).
-- **Protected files:** against the base, the only changes under `governance/` are this feature's approvals and packs. Nothing under `prompts/`, `.github/` or `.claude/`.
-- **Run in this review:**
-  - Baseline check, type check and lint pass.
-  - 79 risk unit and web unit tests pass.
+- **Home card (FR-031):**
+  - It reads the register's own matrix door as the signed-in user, so counts are taken after access filtering.
+  - A user with no open risk gets the empty state, with no number or link.
+  - Each cell has a count, band words and a token colour.
+  - Its tests compare all 25 cells for each seeded user and check that a hidden risk changes nothing (read; the system test could not run).
+- **Counted:** the answer key has 230 entries, 186 as in pass 1 plus 44 Home entries, one for each of the 44 seeded users. Seed data did not change after pass 1; the answer key and its generation log did.
+- **Retry fix:** the kept id is per user and key, access and input checks still run first, and the test counts the stored risks.
+- **Hidden relation:** checked before the version, with the same 404 as a missing entry, and nothing is written.
+- **Clearing note:** kept whole, refused before sending, with focus back on the note.
+- **Protected files:** since pass 1, nothing under `governance/` changed except this feature's G5 and G6 packs. Nothing under `prompts/`, `.github/` or `.claude/`.
+- **Run in this review (Observed):**
+  - Build, lint and type check pass.
+  - 121 risk, Home and answer-key tests pass in 13 files.
+  - Both bundle-size tests pass.
   - The one system suite tried fails (B1).
-- **Not run here:** build, full `npm test`, browser and security suites, residency, Graph scopes, secret scan.
+- **Not run here:** full `npm test`, browser, system and security suites, residency, Graph scopes, secret scan.
 
 ## Assumed defaults for the approver
 | Default (`implementation-notes.md`) | Effect |
