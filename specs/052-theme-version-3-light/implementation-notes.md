@@ -30,6 +30,11 @@
 | T010 | `npm test -- packages/design-tokens tests/unit/design-tokens apps/web/src/shared/theme` | version 3 values, new roles, re-points, `resolveColour`, version 2 values still present (87 failures) |
 | T004 | `npm test -- tests/unit/theme-v3-sizes.test.ts` | `11ch` in `theme-components.css` |
 | T012 | `npm test -- packages/design-tokens/contrast.test.ts tests/unit/design-tokens/contrast.test.ts` | 10 failures: new pairs, 7:1, `notChecked`, removed pairs |
+| T019 | `npm run test:e2e -- design-theme-checks` | the loading list had no card; the planted faults (serif title, wrong sidebar, dark label, hidden pill, line on a tint, 12 px field) are each caught |
+| T023 | `npm test -- scripts/check-token-use.test.ts` | 2 failures: weight and family literals were not reported |
+| T025 | `npm run test:e2e -- design-accessibility` | forced colours: the selected row had no mark |
+| T028 | `npm test -- tests/unit/theme-v3-design-document.test.ts` | 6 failures: version 2 words and breakpoints in `design-system.md` |
+| T030 | `npm test -- tests/unit/check-evidence-names.test.ts` | the module `scripts/check-evidence-names.ts` did not exist |
 
 ## Failures on the unchanged product (found by new screen entries)
 
@@ -44,6 +49,8 @@ the 24 new entries, not the whole `npm run test:e2e`: only the specs that read t
 whole run is made at T018. The other failures of that run were the sidebar focus ring, seen failing for T015.
 
 ## Failures still open at the end of phase 1
+
+Phase 2 closed the first two (below). The third is open: `evidence/layout/triage.md`.
 
 | Failure | Closes in |
 |---|---|
@@ -81,6 +88,55 @@ The first two were seen on the unchanged product (table above). The layout items
 | `tests/e2e/design-register-theme.spec.ts`, `design-style-guide-theme.spec.ts`, `design-framework-record.spec.ts` | name or title in a serif family | the interface family (`^system-ui`, since "sans-serif" would match `/serif/`) | T016 |
 | `tests/e2e/design-polish.spec.ts`, `design-theme-checks.spec.ts` | current item 700; card titles 600 or more | 500; card titles exactly 500 | T016 |
 | `tests/e2e/design-accessibility.spec.ts` (CR-F052-01 D) | a sidebar control's focus ring is the sidebar text colour | `color.focus.ring`, like every other control | T015 |
+| `tests/e2e/design-theme-checks.spec.ts` | run at 1280 × 800 | run at 1440 × 900 and 390 × 844, the sizes of `theme-v3-ui.md` §6 | T019 |
+| `tests/e2e/design-shell-theme.spec.ts` | no assertion on the bottom bar's current text | `color.sidebar.current.text` (see "Decisions", T026) | T026 |
+| `tests/e2e/design-brand-switch.spec.ts` | no package value is drawn under the second brand | the same, leaving out a value that a role the profile does not override also holds; button, focus ring, sidebar, link and tile asserted positively | T026 |
+
+Not a look assertion, a wait: `design-screen-states.ts` now waits for the loading bars inside the stakeholder list, not
+for the first loading bars on the page, which were the app's own while the list's code arrived.
+
+T027 read the test diff against `0f299759`: no assertion about behaviour, data, access rules or words changed, and no
+`.skip`, `.fixme` or `.only` was added to an existing test. The new specs that run only when asked for are
+`f052-layout-capture.spec.ts` and `theme-v3-screenshots.spec.ts`.
+
+## Phase 2 decisions
+
+- T019: the sidebar's current item is required only where the sidebar has a link to the page shown (a refused page has
+  none).
+- T026: `theme-v3-ui.md` §3.3 names `color.text.heading` for the bottom bar's current item. The build uses the current
+  item's own text colour: the same value in light and dark, and black on the contrast set's yellow, where heading slate
+  would not be the checked pair.
+- T028: the app also switches the detail panel at 1279 px (`register.css`). The task allows only 768 and 1200 in the
+  design document, so the panel is described there without a number.
+- T029: `--size-privacy-notice` and `--size-remove-confirm` keep two boxes that were as wide as their words.
+- T030: `data/synthetic/seeded-users.ts` holds no name; it reads files made from the identity seed, so the cast is read
+  from `data/synthetic/seeds/` alone. "Hub user", the app's word for an unnamed owner, is not read as a name. One extra
+  picture (`attention-pill`) shows the amber pill the phase 1 review asked for.
+- Phase 1 review item 4 (follow-up): the phone top bar's avatar still wraps to a second line. Its five items and gaps
+  are wider than the 358 px there is, so keeping one line needs a size or spacing the owner fixed to change.
+- Follow-up, as before this feature: the command palette runs off the right edge at 390 px
+  (`evidence/after/side-by-side.md`, C).
+
+## Not done, and why
+
+- **The base is not merged.** `chore/sdd-factory-setup` now holds F-023 and F-041. The merge was refused (it needs a
+  person's approval). So the risk screens are not themed-checked, measured or pictured (OI-F052-03), and at the merge
+  `risks.css` must use `--font-weight-medium` where it has `--font-weight-strong`.
+- **T029** asks for 0 differences; 230 are left, sorted in `evidence/layout/triage.md`.
+- So T029, T030, T031 and T033 are not ticked.
+- **One commit per task** was not kept (see "Decisions taken by default"). Files by task:
+
+| Task | Files |
+|---|---|
+| T019 | `tests/e2e/design-theme-checks.spec.ts`, `theme-v3-look-checks.ts` |
+| T020 to T022 | `register.css`, `component-tokens.css`, `design-screen-states.ts` (the other screens passed) |
+| T023, T024 | `scripts/check-token-use.ts`, `.test.ts` |
+| T025 | `tests/e2e/design-accessibility.spec.ts`, `register.css` |
+| T026 | `design-brand-switch.spec.ts`, `design-shell-theme.spec.ts`, `package.json` |
+| T028 | `design/design-system.md`, `tests/unit/theme-v3-design-document.test.ts` |
+| T029 | `base.css`, `layout.css`, `interactions.css`, `evidence/layout/` |
+| T030 | `scripts/check-evidence-names.ts`, `tests/unit/check-evidence-names.test.ts`, `theme-v3-screenshots.spec.ts`, `package.json`, `evidence/after/` |
+| T032 | `docs/architecture/architecture.md`, `docs/runbook-f052.md`, `docs/release-notes/f052.md` |
 
 ## How to read this change
 
@@ -95,9 +151,13 @@ Read in this order. Nothing here changes what a screen does or says; it changes 
 5. `base.css`, then `shell.css` (current item, bottom bar, More panel), then the other style files (text roles only).
 6. The only changes outside styles and tokens: `BottomBar.tsx` marks Home as the current page, and `apply-tokens.ts`
    chooses the product name's colour.
+7. The checks that keep the look: `theme-v3-look-checks.ts` (one function per rule, used on every screen by
+   `design-theme-checks.spec.ts`), `check-token-use.ts` (no weight or font written out by hand) and
+   `check-evidence-names.ts` (pictures show invented people only).
 
 ## Plan documents updated
 
+- `docs/architecture/architecture.md` §16: from proposal to built (T032).
 - `specs/010-web-app-shell/contracts/design-tokens.schema.json`, `environment-profile.schema.json`,
   `contrast-report.schema.json` (CR-F052-01 A to C, T009).
 - `specs/010-web-app-shell/contracts/shell-ui.md`, `specs/050-design-system-and-modern/contracts/design-system-ui.md`,
