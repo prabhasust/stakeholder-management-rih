@@ -115,12 +115,14 @@ test("in forced colours the current menu item is still marked and the status chi
 // F-052 T025 (TS-11; FR-019, NFR-UX-05, NFR-UX-06): reflow at 200% zoom and reduced motion on every screen, and the
 // selected row in forced colours.
 test.describe("every screen at 200% zoom with reduced motion", () => {
-  // 200% zoom is half the CSS pixels in the same window: 640 x 450 is the 1280 x 900 window.
-  test.use({ viewport: { width: 640, height: 450 }, reducedMotion: "reduce" });
+  // 200% zoom is half the CSS pixels in the same window: 640 x 450 is the 1280 x 900 window. The screen is opened
+  // taller, because reaching a control low down would scroll the SIMULATED DATA tag away before showScreen sees it.
+  test.use({ viewport: { width: 640, height: 900 }, reducedMotion: "reduce" });
 
   for (const screen of DESIGN_SCREENS) {
     test(`${screen.id} needs no sideways scroll and nothing moves`, async ({ page }) => {
       await showScreen(page, screen, "light");
+      await page.setViewportSize({ width: 640, height: 450 });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);
       const moving = await page.evaluate(() => [...document.querySelectorAll("body *")]
