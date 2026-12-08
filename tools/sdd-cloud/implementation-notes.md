@@ -3,6 +3,40 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 2
+
+### T021, T022: how a result is classified
+
+- **Limit messages:** only the ones seen or found, never guessed. "Credit balance is too low" was
+  seen in the phase 1 probe; "usage limit reached", "usage credit limit reached", "spend limit
+  reached", "you have reached your weekly usage limit" and the API's `rate_limit_error` are in the
+  pinned Claude Code 2.1.334 binary (`strings /usr/local/bin/claude` in the image, 8 Dec 2026).
+- **A limit message counts only when the stage did not reach a gate.** A spec, plan or pack can
+  talk about limits; the stage still finished.
+- **A stop note comes before a usage limit**, because it asks a person to decide, while a limit
+  alone could simply be run again later.
+- **A driver that ends at neither a gate nor a failed step** (for example still `approved spec`)
+  is an infrastructure error: the stage did not run, so nothing is uploaded and Cloud Run's one
+  retry starts again from the same inputs (FR-30).
+- **The stub Spec Kit now passes the manual gates** to `sdd gate`, as the real workflow does (the
+  probe's log shows them). Without them its plan pack approved itself.
+
+### T023, T024: when the stage is retried
+
+- **[NEEDS CLARIFICATION, answered by a PROPOSAL]** Plan section 6, step 9 retries "if at least the
+  class's minimum time remains", but no minimum is defined anywhere (spec FR-31 says "enough of its
+  time"). PROPOSAL, adding no new number: retry only when the time left in the task is at least the
+  time the first try took, since `sdd retry` repeats at most that work. The owner may set a fixed
+  minimum instead; it would be one setting per class in `sdd-cloud.yaml`.
+- **Only `failed at <step>` is retried.** `stopped` waits for a person, and a usage limit would hit
+  the same limit.
+- **Cloud Run does not tell a task its timeout**, so Terraform passes the job's own timeout as
+  `SDD_TASK_TIMEOUT` (Cloud Run's form, for example `86400s`). Without it the job never retries.
+- **FR-32, second attempt:** if attempt 1 already wrote the run's result and died before moving the
+  lease, attempt 2 does not run the stage again; it moves the lease to `held`, naming attempt 1.
+  The test that attempt 2 writes under its own number after a crash passed before T024: phase 1
+  already did that (T017), and the test now guards it.
+
 ## Phase 1
 
 ### How the checks run on this laptop

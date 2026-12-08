@@ -2,7 +2,11 @@
 """Stand-in for the Spec Kit CLI in sdd-cloud tests (tasks T009, T017). No agent runs.
 
 `specify workflow run <file> -i ...`  writes the spec and stops at the spec gate.
-`specify workflow resume <run-id>`     writes the next artifact and stops at the next gate.
+`specify workflow resume <run-id>`     writes the next artifact and stops at the next gate, or,
+                                       after a failed step, does that step again (`sdd retry`).
+
+When SDD_STUB_FAILURES names a file holding a number, each resume while that number is above 0
+takes one off and fails at the step before the next gate, as an agent error would (tasks T023).
 
 Like the real workflow, it writes the review pack through the driver's `gate` command when
 SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
@@ -24,10 +28,24 @@ NEXT = {"gate-spec": ("plan.md", "gate-plan"), "gate-plan": ("tasks.md", "gate-t
         "gate-tasks": ("notes.md", "gate-convergence")}
 
 
-def write_run_state(step):
+def write_run_state(step, redo=None):
+    """The engine's run state. A gate step is recorded as failed: that is how a run pauses there.
+    `redo` keeps what a failed step was doing, for the next resume."""
     run = Path(".specify/workflows/runs") / RUN_ID
     run.mkdir(parents=True, exist_ok=True)
-    (run / "state.json").write_text(json.dumps({"status": "failed", "current_step_id": step}) + "\n")
+    state = {"status": "failed", "current_step_id": step}
+    if redo:
+        state["redo"] = redo
+    (run / "state.json").write_text(json.dumps(state) + "\n")
+
+
+def take_one_failure():
+    """True if SDD_STUB_FAILURES asks for one more failure, counting it down."""
+    counter = os.environ.get("SDD_STUB_FAILURES")
+    if not counter or int(Path(counter).read_text()) <= 0:
+        return False
+    Path(counter).write_text(str(int(Path(counter).read_text()) - 1))
+    return True
 
 
 def write_gate_pack(step):
@@ -48,7 +66,13 @@ def start():
 
 def resume():
     state = json.loads((Path(".specify/workflows/runs") / RUN_ID / "state.json").read_text())
-    artifact, next_step = NEXT[state["current_step_id"]]
+    if state["current_step_id"] in NEXT:      # a gate was decided: the next stage
+        artifact, next_step = NEXT[state["current_step_id"]]
+    else:                                     # a failed step: the same work again
+        artifact, next_step = state["redo"]
+    if take_one_failure():
+        write_run_state(next_step[len("gate-"):], redo=[artifact, next_step])   # e.g. failed at "plan"
+        sys.exit("stub specify: the step failed (SDD_STUB_FAILURES)")
     Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
     write_run_state(next_step)
     write_gate_pack(next_step)

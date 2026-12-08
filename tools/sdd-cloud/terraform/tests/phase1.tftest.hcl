@@ -155,3 +155,19 @@ run "the_oauth_token_mode_reads_the_subscription_token_secret" {
     error_message = "The job must read CLAUDE_CODE_OAUTH_TOKEN from the secret, never as a plain value."
   }
 }
+
+# Phase 2 (tasks T023, T024; spec FR-31): the job retries a failed step only if enough of its time
+# remains, so it must know its own timeout. Cloud Run does not give a task its timeout.
+run "the_step_job_is_told_its_own_timeout" {
+  command = plan
+  variables {
+    heavy_timeout = "7200s"
+  }
+  assert {
+    condition = anytrue([
+      for variable in google_cloud_run_v2_job.step[0].template[0].template[0].containers[0].env :
+      variable.name == "SDD_TASK_TIMEOUT" && variable.value == "7200s"
+    ])
+    error_message = "The step job must set SDD_TASK_TIMEOUT to its own timeout (spec FR-31)."
+  }
+}
