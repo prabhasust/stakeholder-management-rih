@@ -82,6 +82,21 @@ def test_fr33_a_clean_merge_is_committed_before_the_stage(tmp_path):
     assert (worktree / "docs" / "other.md").read_text() == "Synthetic note from another branch.\n"
 
 
+def test_fr33_the_base_branch_itself_can_be_merged_before_the_stage(tmp_path):
+    # T036, 9 Dec 2026: the owner merges the base into F-021 before its implement stage. The base
+    # already travels in the bundle, so this checks that naming it again still merges it.
+    home, worktree = feature_at_approved_spec(tmp_path / "cloud")
+    commit_file(home, "docs/catalogue.md", "Synthetic catalogue line added on the base.\n", "catalogue on base")
+    base_head = git(home, "rev-parse", BASE_BRANCH)
+
+    store, _, _, outcome = send_and_run(tmp_path, home, merge_refs=[BASE_BRANCH])
+    pull(home, FEATURE_ID, CONFIG, store, DRIVER)
+
+    assert outcome["result_text"] == "awaiting plan"
+    assert git(home, "merge-base", "--is-ancestor", base_head, f"sdd/{FEATURE_ID}") == ""   # merged
+    assert (worktree / "docs" / "catalogue.md").read_text() == "Synthetic catalogue line added on the base.\n"
+
+
 def test_fr33_on_conflict_stop_aborts_the_merge_runs_no_stage_and_names_the_files(tmp_path):
     home, worktree = feature_at_approved_spec(tmp_path / "cloud")
     commit_file(worktree, SHARED, "The feature's version.\n", "shared on the feature")
