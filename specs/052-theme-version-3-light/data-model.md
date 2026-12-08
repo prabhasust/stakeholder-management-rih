@@ -124,13 +124,18 @@ Each is `{ ref: <semantic> }` in every set (ADR-F050-01). Unlisted component tok
 | `component.nav.current.background` | `color.surface.alt` | **`color.sidebar.current.background`** | FR-005 More panel current item on the pale tint |
 | `component.type.page-title.weight` | `font.weight.strong` | **`font.weight.medium`** | FR-001 |
 | `component.type.heading.weight` | `font.weight.strong` | **`font.weight.medium`** | FR-001 |
-| `component.type.label.size` | `font.size.small` | **`font.size.body`** | FR-003 (labels, table header, tabs, buttons: 12 px / 500) |
+| `component.type.label.size` | `font.size.small` | **`font.size.body`** | FR-003 (labels, table header, tabs, buttons: 12 px / 500). Its five users on the base are all metadata and **move to `component.type.meta.size`** (below) |
 | `component.type.meta.size` (**new**) | — | `font.size.small` | FR-003 metadata rows (11 px) |
 | `component.type.meta.weight` (**new**) | — | `font.weight.regular` | FR-003 |
 | `component.type.input.touch` (**new**) | — | `font.size.input.touch` | FR-026 |
 | `component.progress.track` (**new**) | — (drawn with `component.table.header`) | `color.progress.track` | FR-007 |
 | `component.band.ink` (**new**) | — (drawn with `color.brand.onPrimary`) | `color.band.ink` | FR-007 |
 | `component.band.ink.risk` (**new**) | — | `color.band.ink.risk` | FR-007 |
+
+**Users of `component.type.label.size` on the base** (each moves to `component.type.meta.size`, 11 px, in plan task 17):
+`.simulated-data-marker` (`base.css`), `.list-row-secondary` and `.kpi dt` (`theme-components.css`), `.home-caption, .home-help`
+(`home.css`), `.panel-facts dt` (`register.css`). The "Simulated data" pill's colour also moves from
+`component.toggle.selected.text` (brand primary) to `color.text` (FR-008; plan task 7).
 
 Counts after F-052 (**Inferred** from the base files): semantic 106 + 6 = 112; component about 114 + 6 = 120; catalogue about
 232. The schema limits (catalogue 260, components 150) hold, so they do not change.
@@ -147,6 +152,15 @@ Counts after F-052 (**Inferred** from the base files): semantic 106 + 6 = 112; c
 | `--line-box-row-title` (**new**) | base measurement | FR-004 |
 | `--line-box-number` (**new**) | base measurement (expected 38.4 px) | FR-004 |
 | `--line-box-page-title` (**new**) | base measurement (expected 48 px; 38.4 px under 768 px) | FR-004 |
+| `--margin-text` (**new**) | base measurement (expected 15 px) | R-16: block margin of `p`, `ul`, `ol`, `dl`, today the browser's `1em` |
+| `--margin-heading-2`, `-3`, `-4` (**new**) | base measurement (expected 18.675, 17.55, 19.95 px) | R-16: block margin of an `h2`, `h3`, `h4` that no rule sizes today |
+| `--margin-privacy-title` (**new**) | base measurement (expected 16.6 px) | R-16: bottom margin of the privacy notice `h2`; also the style guide `h2` |
+| `--margin-guide-subtitle` (**new**) | base measurement (expected 16 px) | R-16: the style guide `h3` |
+| `--size-status-count` (**new**) | base measurement of the `11ch` column | R-16, FR-011 "fixed column widths" (`theme-components.css` line 171) |
+
+A line box belongs to the **element**, not to its new role: where one element's base height differs from its role's usual one
+(the detail panel name keeps 24 px at 12 px type), `layout.css` holds that value under its own name. Every value is read from
+`evidence/layout/before.json`.
 
 Every other measure (`--size-sidebar` 264 px, `--size-rail` 72 px, `--size-header`, `--size-gutter`, `--size-panel`,
 `--size-tile`, `--size-icon*`, `--size-avatar*`, `--size-touch`, `--density-*`, spacing and radius tokens) is unchanged
@@ -161,18 +175,19 @@ sets × 2 densities through `resolveColour`.
 |---|---|---|
 | `color.text.heading` | `color.surface`, `color.canvas`, `color.surface.alt`, `color.table.header`, `color.brand.light`, `color.avatar.background` | text |
 | `color.text` | `color.surface`, `color.canvas`, `color.surface.alt`, `color.table.header`, `color.brand.light`, `color.avatar.background` | text |
-| `color.text.muted` | `color.surface`, `color.canvas`, `color.sidebar.background` | text (FR-008: only where drawn) |
+| `color.text.muted` | `color.surface`, `color.canvas` | text (FR-008: only where drawn; the sidebar's secondary text is `color.sidebar.muted`) |
 | `color.sidebar.text` | `color.sidebar.background`, `color.sidebar.hover` | text |
 | `color.sidebar.muted` | `color.sidebar.background` | text |
 | `color.sidebar.current.text` | `color.sidebar.current.background` | text |
 | `color.link` | `color.surface`, `color.canvas`, `color.surface.alt` | text |
+| `color.status.risk` (field and form error text, 12 px) | `color.surface`, `color.canvas` | text |
 | `color.brand.onPrimary` | `color.brand.primary`, `color.brand.dark` | text |
 | `color.brand.primary` | `color.brand.light` (selected toggle and pill words) | text |
 | `color.brand.dark` | `color.brand.light` (initials on the brand tint) | text |
 | `color.tint.good.text`, `.warn.text`, `.bad.text`, `.neutral.text` | their own `*.background` | text |
 | `color.border` | `color.surface`, `color.canvas`, `color.surface.alt` | part |
-| `color.focus.ring` | `color.surface`, `color.canvas`, `color.surface.alt`, `color.brand.light`, `color.sidebar.background`, `color.sidebar.current.background` | part |
-| `color.sidebar.current.bar` | `color.sidebar.current.background`, `color.sidebar.background` | part |
+| `color.focus.ring` | `color.surface`, `color.canvas`, `color.surface.alt`, `color.brand.light`, `color.sidebar.background` | part |
+| `color.sidebar.current.bar` | `color.sidebar.current.background` (all sets); `color.sidebar.background` (light and dark only) | part |
 | `color.brand.primary` | `color.brand.light` (selected row bar), `color.sidebar.background` (product mark) | part |
 | `color.tile.icon` | `color.tile.background` | part |
 | `color.status.good`, `.steady`, `.cooling`, `.risk`, `color.alert.overdue`, `color.ai` | `color.surface`, `color.surface.alt` | part |
@@ -187,7 +202,8 @@ black on `#B07D36` about 5.8, white on `#C93B3A` about 4.9; dark `#101A33` on th
 on `#66FF8C`, `#FFC857`, `#FF9494` above 7. If one fails, FR-009 applies (nearest passing value in the same hue, added to the
 plan's list).
 
-**Removed pairs** (FR-017 change, listed for the code owners): `color.text.muted` on `color.surface.alt`, `color.table.header`,
+**Removed pairs** (FR-017 change, listed for the code owners; removed only **after** plan task 7 has re-coloured every place of
+research R-17): `color.text.muted` on `color.surface.alt`, `color.table.header`,
 `color.brand.light`, `color.avatar.background` (FR-008: not drawn); `color.sidebar.current.background` on
 `color.sidebar.background` (now decorative, FR-005); `color.brand.onAccent` on `color.brand.accent` and
 `color.brand.accentHover` (the button no longer uses the accent); `color.brand.primary` text on `color.surface` and
@@ -201,7 +217,33 @@ plan's list).
 | `color.sidebar.rule` on `color.sidebar.background` | decorative: groups are also named in words |
 | `color.sidebar.current.background` on `color.sidebar.background` (1.09:1) | decorative: the owner's two values; the bar, the weight and `aria-current` identify the item (FR-005) |
 | `color.brand.line`, `color.brand.accentHover`, `color.brand.onAccent`, `color.kind.*` | drawn nowhere |
+| `color.focus.ring` on `color.sidebar.current.background` | not drawn: the ring is offset 2 px outside the item, on `color.sidebar.background` (in the contrast set ring and fill are both `#FFFF66`) |
+| `color.sidebar.current.bar` on `color.sidebar.background`, **contrast set only** | not drawn: the bar lies wholly on the current item's fill (in the contrast set bar and sidebar are both `#000000`) |
+| `color.status.risk` as text on `color.surface.alt` (light about 4.41:1) | not drawn: error text sits on cards and the canvas only, proved by V3-F (OI-F052-04) |
 | Disabled controls (opacity 0.7 over any pair) | exempt: WCAG 2.1 1.4.3 inactive controls; the `disabled` state and words are the signal |
+
+### Second-brand test profile (FR-015; DEC-F052-09)
+
+Changes to `tests/fixtures/environment-profiles/second-brand.json`. It keeps its own dark sidebar. Ratios are **Inferred**
+(WCAG formula by hand); the report is the proof.
+
+| Set | Token | Today | F-052 | Binding ratios |
+|---|---|---|---|---|
+| light | `color.sidebar.background` | `#5A2200` | `#3D1A00` | see the note |
+| light | `color.sidebar.hover` | `#7A2E00` | `#5A2200` | sidebar text 10.9 |
+| light | `color.sidebar.text` | not set | `#FBEBE0` | 13.4 on the sidebar |
+| light | `color.brand.primary` (button, product mark) | `#7A2E00` | `#B0541A` | white label 5.0; 3.0 on the sidebar |
+| light | `color.brand.light` | `#F6E7DD` | `#FFF4EC` | brand primary words 4.6 |
+| light | `color.focus.ring` | `#7A2E00` | `#B0541A` | 3.0 on the sidebar; 4.4 on `color.surface.alt` |
+| light | `color.sidebar.current.bar` | not set | `#2A7F9E` | 3.7 on the current item; 3.4 on the sidebar |
+| contrast | `color.sidebar.current.bar` | not set | `#000000` | without it the bar takes the accent `#80FFFF` on `#FFFF66` (about 1.1) |
+
+Dark set: no change (the package sidebar texts and the derived bar pass). Kept in light: sidebar muted `#F0C7AC` and the current
+item pair `#F6E7DD` / `#5A2200`.
+
+**Reviewer note** (plan feedback 1, B4): the sidebar becomes a deeper shade of its own hue. On `#5A2200` no brand primary can
+pass: 3:1 for the product mark needs a relative luminance of at least 0.199, and 4.5:1 for brand-primary words on a selected
+pill allows at most 0.183, even on white.
 
 ## 5. Version 2 values (FR-007 check; R-14)
 
@@ -215,8 +257,8 @@ plan's list).
 
 | File | Shape | Written by |
 |---|---|---|
-| `evidence/layout/before.json`, `after.json` | `{ commit, capturedAt, viewport, route, elements: [{ selector, kind, box: {width, height}, lineBox, padding, margin, gap, radius, fontSize }] }` per route × viewport | `tests/e2e/f052-layout-capture.spec.ts` (`F052_LAYOUT=before|after`) |
-| `evidence/layout/compare.md` | per route: 0 px or the list of differences, each marked "declared size" (fails) or "content-sized" (allowed by FR-011) | `scripts/compare-layout.ts` |
+| `evidence/layout/before.json`, `after.json` | `{ commit, capturedAt, viewport, route, elements: [{ selector, kind, text, box: {width, height}, lineBox, padding, margin, gap, radius, fontSize }] }` per route × viewport; `elements` is in document order and `text` is the element's own text | `tests/e2e/f052-layout-capture.spec.ts` (`F052_LAYOUT=before|after`) |
+| `evidence/layout/compare.md` | per route: 0 px or the list of differences, each marked "declared size" (fails), "words or order" (fails, FR-012) or "content-sized" (allowed by FR-011) | `scripts/compare-layout.ts` |
 | `evidence/phase1/*.png`, `evidence/phase1/review.md` | 1440 × 900 and 390 × 844, light; the coordinator's dated comparison (FR-024) | `theme-v3-screenshots.spec.ts` (`THEME_V3_SHOTS=phase1`); coordinator |
 | `evidence/after/<screen>-<set>-<width>.png`, `evidence/after/side-by-side.md` | 6 per screen of FR-013 | `THEME_V3_SHOTS=after` |
 | `test-results/contrast-report.json` | `contrast-report.schema.json` 1.2.0 | `npm run tokens:contrast` |

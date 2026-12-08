@@ -27,7 +27,9 @@ line box held at its base height while the text shrinks (FR-004).
    `color.text.heading` (DEC-F052-01).
 6. **No serif token value.** `font.family.display` takes the interface stack.
 7. **Line boxes as pixel measures.** `layout.css` gains `--line-box-*` and `--size-current-bar` (structure, not overridable).
-   Each `font-size` declaration is paired with its line box. Values come from measuring the base commit.
+   Each `font-size` declaration is paired with its line box. Sizes that followed the text size (the browser's `em` margins and
+   the `11ch` column) are pinned the same way (`--margin-*`, `--size-status-count`; research R-16). Values come from measuring
+   the base commit.
 8. **Token contract 2.1.0 → 2.2.0** (CR-F052-01).
 
 ## Consequences

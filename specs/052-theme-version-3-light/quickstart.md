@@ -10,7 +10,8 @@ Node.js `24.18.0`, npm `11.16.0` (`package.json` `engines`); `npm ci`; the synth
 
 ## Steps
 
-1. **Layout before** (first implementation task, before any style change):
+1. **Screen list, then layout before** (plan tasks 1 to 3, before any style change):
+   `npm test -- tests/unit/design-screen-list.test.ts` passes, then
    `F052_LAYOUT=before npx playwright test --config tests/e2e/playwright.config.ts f052-layout-capture.spec.ts`
    → `specs/052-theme-version-3-light/evidence/layout/before.json` exists, one entry per route × viewport.
 2. **Contracts and tokens**: `npm test -- tests/contract/theme-v3-contracts.test.ts packages/design-tokens`
@@ -21,7 +22,7 @@ Node.js `24.18.0`, npm `11.16.0` (`package.json` `engines`); `npm ci`; the synth
 4. **Profile refusal**: `npx tsx scripts/check-profile.ts <a copy of simulated.json with "font.size.body": "14px">` → refused
    (TS-01, Story 5 sc. 4).
 5. **Start and look**: `npm run start:local`, sign in as a seeded user, open Home, the stakeholder list (select a row), a person
-   page; compare with `design/target.html` panels 1 to 6 (items T1 to T8 of `contracts/theme-v3-ui.md` §7).
+   page; compare with `design/target.html` panels 1 to 6 and 4b (items T1 to T8 of `contracts/theme-v3-ui.md` §7).
 6. **Browser suites**: `npm run test:e2e` → every suite passes, including the V3 checks (TS-08) and accessibility (TS-11).
    `npm run test:e2e:second-brand` → TS-12.
 7. **Layout after and compare**: `F052_LAYOUT=after npx playwright test --config tests/e2e/playwright.config.ts f052-layout-capture.spec.ts`

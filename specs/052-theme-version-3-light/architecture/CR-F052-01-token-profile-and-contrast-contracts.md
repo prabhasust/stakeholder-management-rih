@@ -52,9 +52,9 @@ Code: `base.ts` (new base tokens `base.text.heading`, `base.side.current-bar`, `
 | `title` | "… 1.1.0 …" | "… 1.2.0 … (F-052 CR-F052-01 C: 7:1 in the contrast set; pairs not checked)" |
 | `generatedFrom.schemaVersion` | `const: "1.1.0"` | `const: "1.2.0"` |
 | `rows[].required` | `enum: [4.5, 3]` | `enum: [7, 4.5, 3]`; 7 for every `text` row of the `contrast` set (FR-010, FR-018) |
-| new `notChecked` (required) | — | array (≤ 40) of `{ foreground, background, reason: "decorative" | "not-drawn" | "disabled-exempt", note }`, `additionalProperties: false` (FR-018, Edge cases) |
+| new `notChecked` (required) | — | array (≤ 40) of `{ foreground, background, set?, reason: "decorative" \| "not-drawn" \| "disabled-exempt", note }`, `additionalProperties: false` (FR-018, Edge cases). `set` (`light`, `dark` or `contrast`) is present only when the pair is left out of one set and checked in the others |
 
-Code: `token-pairs.ts` (the pair list of `data-model.md` §4; `REQUIRED_RATIO` with the contrast-set text threshold;
+Code: `token-pairs.ts` (the pair list of `data-model.md` §4; `REQUIRED_RATIO` with the contrast-set text threshold; a pair may name the sets it is drawn in;
 `PAIRS_LEFT_OUT` becomes the `notChecked` source), `contrast.ts` (`resolveColour`, `schemaVersion` "1.2.0", `notChecked`).
 
 ## D. Test changes this CR causes (FR-017; each listed in `implementation-notes.md` as a mechanical change)
@@ -66,7 +66,10 @@ Code: `token-pairs.ts` (the pair list of `data-model.md` §4; `REQUIRED_RATIO` w
 | `tests/unit/design-tokens/apply-tokens.test.ts` | the bar's derived default; `font.size.body` ignored |
 | `tests/e2e/design-theme.spec.ts`, `design-shell-theme.spec.ts`, `design-register-theme.spec.ts`, `design-style-guide-theme.spec.ts`, `design-framework-record.spec.ts`, `design-theme-checks.spec.ts` | version 2 look assertions (serif titles, amber button, brand-coloured sidebar and titles, weight 600 card titles) → version 3 |
 | `tests/e2e/shell-colour-signals.spec.ts` (F-010 non-colour signal) | current item weight 700 → 500; `aria-current` and the bar still asserted |
-| `tests/fixtures/environment-profiles/second-brand.json` | completed for version 3 (sidebar text, muted, current text, bar), so its contrast report passes (FR-015) |
+| `tests/fixtures/environment-profiles/second-brand.json` | completed for version 3 (sidebar, sidebar text and hover, brand primary and light, focus ring, bar: data model §4), so its contrast report passes (FR-015) |
+| `tests/e2e/design-shell-theme.spec.ts` | also: where it asserts the sidebar focus ring in the sidebar text colour or the pill in brand primary, version 3 values |
+| `tests/e2e/design-brand-switch.spec.ts` | the "no package placeholder" list leaves out values a non-overridden role also holds; sidebar text, current text and tile icon are asserted positively (TS-12) |
+| `tests/unit/design-screen-list.test.ts`, `tests/e2e/design-screens.ts`, `design-screen-states.ts` | FR-013 states added; nothing removed |
 
 None of these changes what a test asserts about behaviour, data, access rules or words.
 

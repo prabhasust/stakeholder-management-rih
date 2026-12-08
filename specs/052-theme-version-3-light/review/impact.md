@@ -11,3 +11,14 @@ carry these:
 | Plan, tasks | Bring `design/design-system.md` sections 1, 3, 4, 5, 6, 8, 9, 10, 12 and 13 to version 3 (FR-016) |
 | Tasks | Layout comparison as F-052 evidence against `0f299759`, not a standing test (FR-021); version 2 value check as a standing test (FR-007) |
 | Tasks | No dedicated speed run; no existing test skipped (FR-023) |
+
+## Impact of plan feedback 1 (8 Dec 2026)
+
+No tasks exist yet, so none is invalidated.
+
+| Where | What it must carry |
+|---|---|
+| Tasks | The 33 planned tasks in `plan.md`'s order: screen list, then `before.json`, then size pins, then re-colouring, then tokens and the contrast report |
+| `spec.md`, `clarifications-pending.md` (not edited at the plan gate) | FR-010 and Q6 still say "assumed - pending review"; the coordinator accepted the default (`checklists/open-items.md`, OI-F052-02) |
+| G3 pack | New hashes for the edited files and the re-drawn target (panel 4b) |
+| Independent review | Pass 1 is answered; `reviews/plan-review.md` is left as written |

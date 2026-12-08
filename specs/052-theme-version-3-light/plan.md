@@ -27,7 +27,7 @@ primary buttons with white labels, the `#F2F6FC` canvas. The approach:
    checks on every route; a one-off layout comparison against `0f299759`; screenshots of every screen in 3 sets × 2 widths
    beside the version 3 target (`design/target.html`, drawn in this stage, FR-016).
 
-29 planned tasks in two phases, with the coordinator's review of the first themed screens between them (FR-024). No new
+33 planned tasks in two phases, with the coordinator's review of the first themed screens between them (FR-024). No new
 dependency, door, service or licence. No speed test (FR-023).
 
 ## Technical Context
@@ -41,14 +41,14 @@ dependency, door, service or licence. No speed test (FR-023).
 | Primary dependencies | **None new.** Reused: `packages/design-tokens` (base, semantic, component tiers, contrast report), `apply-tokens.ts`, `scripts/check-token-use.ts`, `scripts/list-routes.ts`, F-051 shell, theme components and screenshot harness, `tests/e2e/design-screens.ts`, `design-theme-checks.spec.ts` |
 | Dev tooling (existing pins) | Vitest `4.0.15`, Playwright `1.65.1`, `@axe-core/playwright` `4.14.1`, Testing Library React `16.3.3`, jsdom `31.0.1`, tsx `4.20.6`, ajv `8.17.1` |
 | Storage | none |
-| Testing | `test-strategy.md` (TS-01 to TS-17) |
+| Testing | `test-strategy.md` (TS-01 to TS-19) |
 | Target platform | developer workstation and CI, loopback only, simulated mode |
 | Project type | web front end: tokens, CSS, shell, tests |
 | Performance goals | budgets unchanged; **no speed run** (FR-023, WVR-PERF-01); bundle size check runs in `npm test` |
 | Constraints | layout unchanged (0 px, FR-011); tokens only (FR-014); WCAG 2.1 AA; synthetic cast only; no font file |
-| Scale and scope | about 70 type declarations in shared and feature CSS; 6 semantic and 6 component tokens added; about 45 screens and states (FR-013, "Screens") |
+| Scale and scope | about 70 type declarations in shared and feature CSS; 6 semantic and 6 component tokens added; about 70 screen-list entries once complete (FR-013, "Screens") |
 
-No `NEEDS CLARIFICATION` remains: research R-01 to R-15 settle every unknown.
+No `NEEDS CLARIFICATION` remains: research R-01 to R-17 settle every unknown.
 
 ### Commands (exact)
 
@@ -101,8 +101,9 @@ it is not marked passed.
 Additional controls: **GTE-SEC-03** (`threat-model.md`), **GTE-AGT-01** (approved tools only; no web access used),
 **GTE-AGT-02** (no human-owned file edited; agent-context update skipped).
 
-**Post-design re-check**: no breach, no waiver needed. Open and not passed: OI-F052-01 (baseline change note, G7), OI-F052-02
-(Q6 dark button label, assumed - pending review), OI-F052-03 (screens added at the rebase, G5) (`checklists/open-items.md`).
+**Post-design re-check**: no breach, no waiver needed. Open and not passed: OI-F052-01 (baseline change note, G7), OI-F052-03
+(screens added at the rebase, G5), OI-F052-04 (error text on `surface.alt`, G3) (`checklists/open-items.md`). OI-F052-02 (Q6) is
+closed: the default was accepted in plan feedback 1.
 
 ## Cross-feature dependencies
 
@@ -121,7 +122,8 @@ plans, contracts and code were read in this session where named below.
 | F-006 Access | unchanged | none |
 
 **Needed from others and not provided**: nothing. **New shared modules for later features**: `resolveColour` in
-`packages/design-tokens/tokens.ts`; `--line-box-*` and `--size-current-bar` in `apps/web/src/shared/theme/layout.css`;
+`packages/design-tokens/tokens.ts`; `--line-box-*`, `--margin-*`, `--size-status-count` and `--size-current-bar` in
+`apps/web/src/shared/theme/layout.css`;
 `scripts/compare-layout.ts` (reusable layout comparison); `scripts/check-evidence-names.ts` (cast check for screenshots);
 `specs/052-theme-version-3-light/design/target.html` (the acceptance picture for later features, FR-016).
 
@@ -150,13 +152,15 @@ packages/design-tokens/      base.ts, semantic-names.ts, tokens.ts (resolveColou
                              version-2-values.test.ts (new), tests beside them
 specs/010-web-app-shell/contracts/  design-tokens.schema.json, environment-profile.schema.json, contrast-report.schema.json (CR-F052-01)
 specs/010…/shell-ui.md, specs/050…/design-system-ui.md, specs/051…/families-ui.md (CR-F052-02, text only)
-apps/web/src/shared/theme/   apply-tokens.ts, base.css (strong/b/th, h1), layout.css (line boxes, current bar)
-apps/web/src/shared/shell/   shell.css (current item, bar, bottom bar, More panel); bottom bar Home item aria-current
+apps/web/src/shared/theme/   apply-tokens.ts, base.css (strong/b/th, h1 to h4, margins), layout.css (line boxes, margins, current bar)
+apps/web/src/shared/shell/   shell.css (current item, bar, focus-ring override removed, bottom bar, More panel); bottom bar Home item aria-current
 apps/web/src/shared/theme-components/, records/, components/, timeline/   CSS type mapping (FR-003)
 apps/web/src/features/*/*.css   only where a v2 size token is read for a role FR-003 maps differently
 scripts/                     check-token-use.ts (weights, families), compare-layout.ts (new), check-evidence-names.ts (new)
-tests/contract/theme-v3-contracts.test.ts (new); tests/unit/*; tests/e2e/design-screens.ts, design-theme-checks.spec.ts,
-  f052-layout-capture.spec.ts (new, gated), theme-v3-screenshots.spec.ts (new, gated); fixtures/environment-profiles/second-brand.json
+tests/contract/theme-v3-contracts.test.ts (new); tests/unit/* (design-screen-list.test.ts; theme-v3-sizes.test.ts, new);
+  tests/e2e/design-screens.ts, design-screen-states.ts, design-theme-checks.spec.ts, design-brand-switch.spec.ts,
+  theme-v3-sizes-and-tints.spec.ts (new), f052-layout-capture.spec.ts (new, gated), theme-v3-screenshots.spec.ts (new, gated);
+  fixtures/environment-profiles/second-brand.json
 design/design-system.md      sections 1, 3, 4, 5, 6, 8, 9, 10, 12, 13 to version 3 (FR-016)
 docs/architecture/architecture.md §16; docs/runbook-f052.md
 ```
@@ -169,69 +173,81 @@ Each pair is test first: the test task fails before its build task. `tasks.md` i
 
 | # | Phase | Planned task | Test | FRs |
 |---|---|---|---|---|
-| 1 | 1 | Layout capture spec (gated) and `before.json` on the unchanged code: **first, before any style change** | TS-06 | FR-004, FR-011, FR-021 |
-| 2 | 1 | Contracts: failing compile and case tests | TS-01 | FR-007, FR-018, FR-027 |
-| 3 | 1 | Contracts: apply CR-F052-01 A, B, C | TS-01 | as above |
-| 4 | 1 | Tokens: failing tests for values, version 2 check, resolver, profile refusal | TS-02, TS-03, TS-05 | FR-001 to FR-003, FR-007, FR-010, FR-015, FR-027 |
-| 5 | 1 | Tokens: base and semantic values, new roles, re-points, `resolveColour`, apply step, `SAFE_VALUE` | TS-02, TS-03, TS-05 | as above |
-| 6 | 1 | Contrast report: failing tests (pairs, 7:1, `notChecked`, second brand, plant) | TS-04 | FR-008, FR-009, FR-015, FR-018 |
-| 7 | 1 | Contrast report: pairs, thresholds, `notChecked`; second-brand profile completed | TS-04 | as above |
-| 8 | 1 | Shell: failing tests (sidebar, rail, current item, bar, More panel, bottom bar Home current) | TS-07 | FR-005, FR-012 |
-| 9 | 1 | Shell: CSS, `--size-current-bar`, bottom bar `aria-current`; CR-F052-02 patch | TS-07 | FR-005, FR-011, FR-012 |
-| 10 | 1 | Text roles: failing tests on Home, list and panel, person page, a form (1440 and 390) | TS-09 | FR-001 to FR-004, FR-008, FR-026 |
-| 11 | 1 | Text roles: shared CSS sizes, weights, line boxes; `strong`, `b`, `th`; phone inputs | TS-09 | as above |
-| 12 | 1 | Phase-1 screenshots (shell, Home, list with panel, person page; 1440 × 900 and 390 × 844, light), all checks; then **stop for the coordinator's comparison with the target** (`evidence/phase1/review.md`, dated) | TS-15 (phase 1) | FR-024 |
-| 13 | 2 | Screen list: failing completeness test for FR-013 | TS-10 | FR-013 |
-| 14 | 2 | Screen list: `design-screens.ts` and `list-routes.ts` complete | TS-10 | FR-013 |
-| 15 | 2 | V3 look checks: failing tests with plants | TS-08 | FR-002, FR-005, FR-006, FR-021, FR-022 |
-| 16 | 2 | V3 look checks built; fix shell pages and sign-in states they find | TS-08 | as above, FR-013 |
-| 17 | 2 | Fix register lists, organisation screens, forms and dialogs they find | TS-08 | FR-013, FR-014 |
-| 18 | 2 | Fix interactions, Ask pane, style guide and proving pages they find | TS-08 | FR-013, FR-014 |
-| 19 | 2 | Token-use check: failing tests for weight and family literals | TS-13 | FR-014 |
-| 20 | 2 | Token-use check extended; literals removed | TS-13 | FR-014 |
-| 21 | 2 | Accessibility on every route | TS-11 | FR-019, NFR-001 |
-| 22 | 2 | Brand switch | TS-12 | FR-015 |
-| 23 | 2 | Merged suites: mechanical look-assertion updates (CR-F052-01 D), listed; no new skip | TS-14 | FR-017, FR-023 |
-| 24 | 2 | `design/design-system.md` to version 3 | TS-17 | FR-016 |
-| 25 | 2 | Layout `after.json` and comparison; fix any line box or size | TS-06 | FR-004, FR-011, FR-021 |
-| 26 | 2 | Screenshots of every screen (6 each), side-by-side page, cast check | TS-15 | FR-020, FR-025 |
-| 27 | 2 | Full suites, bundle size, no-font check, the five checks | TS-14, TS-16 | FR-023, NFR-002 |
-| 28 | 2 | Architecture as built (§16) and `docs/runbook-f052.md` | — | P17 |
-| 29 | 2 | Implementation notes and the G5 evidence list (states FR-023 and WVR-PERF-01) | — | A6, FR-023 |
+| 1 | 1 | Screen list: failing completeness test naming every FR-013 state of "Screens" | TS-10 | FR-013 |
+| 2 | 1 | Screen list: the missing entries in `design-screens.ts` and `design-screen-states.ts`; `list-routes.ts`. Tests only: no product code | TS-10 | FR-013 |
+| 3 | 1 | Layout capture spec (gated), with each element's text, and `before.json` on the unchanged product code over the **complete** list: before any style change | TS-06 | FR-004, FR-011, FR-012, FR-021 |
+| 4 | 1 | Text-relative sizes: failing tests (units, margins, the status column, heading roles) | TS-18 | FR-003, FR-004, FR-011 |
+| 5 | 1 | **Pin sizes that follow the text** (R-16): `--margin-*`, `--size-status-count`; every `h2` to `h4` gets a role and its line box | TS-18 | as above |
+| 6 | 1 | Secondary text off the tints: failing tests, a selected card among them | TS-19 | FR-008 |
+| 7 | 1 | **Re-colour every place of research R-17** (selected card lines, header rows, "Simulated data" pill, selected timeline entry) | TS-19 | FR-003, FR-008 |
+| 8 | 1 | Contracts: failing compile and case tests | TS-01 | FR-007, FR-018, FR-027 |
+| 9 | 1 | Contracts: apply CR-F052-01 A, B, C | TS-01 | as above |
+| 10 | 1 | Tokens: failing tests for values, version 2 check, resolver, profile refusal | TS-02, TS-03, TS-05 | FR-001 to FR-003, FR-007, FR-010, FR-015, FR-027 |
+| 11 | 1 | Tokens: base and semantic values, new roles, re-points, `resolveColour`, apply step, `SAFE_VALUE` | TS-02, TS-03, TS-05 | as above |
+| 12 | 1 | Contrast report: failing tests (pairs, error text, 7:1, `notChecked`, second brand, plant) | TS-04 | FR-008, FR-009, FR-015, FR-018 |
+| 13 | 1 | Contrast report: pairs (the secondary-on-tint pairs are removed **here, after task 7**), thresholds, `notChecked`; second-brand profile completed (data model §4) | TS-04 | as above |
+| 14 | 1 | Shell: failing tests (sidebar, rail, current item, bar, **sidebar focus-ring colour**, product mark, More panel, bottom bar Home current) | TS-07 | FR-005, FR-007, FR-012, FR-015 |
+| 15 | 1 | Shell: CSS, `--size-current-bar`, **remove the sidebar focus-ring override** (`shell.css` lines 48 to 51) and the sign-in mark's letter colour, bottom bar `aria-current`; CR-F052-02 patch | TS-07 | as above, FR-011 |
+| 16 | 1 | Text roles: failing tests on Home, list and panel, person page, a form (1440 and 390), the collapsed menu | TS-09 | FR-001 to FR-004, FR-026 |
+| 17 | 1 | Text roles: shared CSS sizes, weights (the seven `bold` literals of R-04 included), line boxes; `strong`, `b`, `th`; **the five label-size users move to `component.type.meta.size`**; the three untokened sizes (phone `h1`, phone record name, 8 px menu button); phone record initials; phone inputs, the command palette's included | TS-09 | as above |
+| 18 | 1 | Phase-1 screenshots (shell, Home, list with panel, person page; 1440 × 900 and 390 × 844, light), all checks; then **stop for the coordinator's comparison with the target** (`evidence/phase1/review.md`, dated) | TS-15 (phase 1) | FR-024 |
+| 19 | 2 | V3 look checks: failing tests with plants (V3-A at 1440 and 390; V3-F; V3-G); F-051's checks kept | TS-08 | FR-002, FR-005, FR-006, FR-008, FR-021, FR-022, FR-026 |
+| 20 | 2 | V3 look checks built; fix shell pages and sign-in states they find | TS-08 | as above, FR-013 |
+| 21 | 2 | Fix register lists, organisation screens, forms and dialogs they find | TS-08 | FR-013, FR-014 |
+| 22 | 2 | Fix interactions, Ask pane, style guide and proving pages they find | TS-08 | FR-013, FR-014 |
+| 23 | 2 | Token-use check: failing tests for weight and family literals | TS-13 | FR-014 |
+| 24 | 2 | Token-use check extended; any literal left is removed | TS-13 | FR-014 |
+| 25 | 2 | Accessibility on every route | TS-11 | FR-019, NFR-001 |
+| 26 | 2 | Brand switch, with the placeholder rule of TS-12 | TS-12 | FR-015 |
+| 27 | 2 | Merged suites: mechanical look-assertion updates (CR-F052-01 D), listed; no new skip | TS-14 | FR-017, FR-023 |
+| 28 | 2 | `design/design-system.md` to version 3 | TS-17 | FR-016 |
+| 29 | 2 | Layout `after.json` and comparison; fix any line box, size, text or order difference | TS-06 | FR-004, FR-011, FR-012, FR-021 |
+| 30 | 2 | Screenshots of every screen (6 each), side-by-side page, cast check | TS-15 | FR-020, FR-025 |
+| 31 | 2 | Full suites, bundle size, no-font check, the five checks | TS-14, TS-16 | FR-023, NFR-002 |
+| 32 | 2 | Architecture as built (§16) and `docs/runbook-f052.md` | — | P17 |
+| 33 | 2 | Implementation notes and the G5 evidence list (states FR-023 and WVR-PERF-01) | — | A6, FR-023 |
 
-**Phase 1 = tasks 1 to 12**, ending with the coordinator's review (FR-024; Q4: no wait for the owner). **Phase 2 = tasks 13 to
-29**; it starts after that review. A phase-2 change to a phase-1 value is noted in `implementation-notes.md`.
+**Phase 1 = tasks 1 to 18**, ending with the coordinator's review (FR-024; Q4: no wait for the owner). **Phase 2 = tasks 19 to
+33**; it starts after that review. A phase-2 change to a phase-1 value is noted in `implementation-notes.md`.
 
 ## Screens (FR-013; P21)
 
 Every screen is captured in **light, dark and contrast at 1440 × 900 and 390 × 844** (FR-020); the layout comparison also uses
-**1024 × 768** (rail). The phase-1 rows (P1) are also captured in light first for the coordinator (FR-024). States are listed
-per screen. The route list for TS-08, TS-10 and TS-11 is this table (`design-screens.ts`).
+**1024 × 768** (rail). The More panel exists only under 768 px, so it has the phone pictures only. The phase-1 rows (P1) are
+also captured in light first for the coordinator (FR-024). The route list for TS-08, TS-10 and TS-11 is `design-screens.ts`,
+which must hold every state below.
 
-| # | Screen | States | Target panel |
-|---|---|---|---|
-| 1 | Sign-in | not signed in, cancelled, sign-in down, identity unavailable, not allowed, session timed out, slow notice, throttled, time limit, bad data, access refused | §0 values |
-| 2 | Home (P1) | loaded; empty cards | 1, 2 |
-| 3 | Cannot find; cannot open | — | §0 values |
-| 4 | Not ready yet × 11 (accountability, administration, briefings, capture inbox, dashboards, data quality, issues, my commitments, positions, priority map, risks) | — | §0 values |
-| 5 | Hub unavailable; privacy notice | — | §0 values |
-| 6 | More panel; phone bottom bar (P1); user menu; command palette | open | 2, 4 |
-| 7 | Stakeholder list, table and card views, with the detail panel (P1) | loading, empty, no match, error, row selected, panel open | 3, 4 |
-| 8 | Organisation list, table and card views | as 7 | 3, 4 |
-| 9 | Person page (P1): details, roles seen | loaded; masked field | 5, 6 |
-| 10 | Organisation page | loaded | 5, 6 |
-| 11 | New person form; new organisation form | empty, error | 4 (inputs) |
-| 12 | Archive, confirm, move-organisation, duplicate-warning, owner-picker dialogs | open | §0 values |
-| 13 | Interactions home and engager view | loaded, empty | 3 |
-| 14 | Log interaction form | error, refused, foot state | 4 (inputs) |
-| 15 | Interaction page; edit form; remove confirmation | loaded, error | 5 |
-| 16 | Removed interactions | loaded, empty | 3 |
-| 17 | Source panel | loaded, error | §0 values |
-| 18 | Interaction not found | — | §0 values |
-| 19 | History on the person page; on the organisation page | loaded, empty, error, no match | 5 |
-| 20 | Ask pane | open; with an answer | §0 values |
-| 21 | Style guide; framework proving pages (list, record, organisation page) | — | 3, 5 |
-| 22 | Any screen on the base at the rebase before G5 | as its feature lists | nearest |
+"Add" marks a state the list does not have on the base; tasks 1 and 2 add it, before `before.json`. A state the running app
+cannot be asked for is forced with `page.route` in `design-screen-states.ts`, as F-051 does (held reply: loading; empty page:
+empty; aborted reply: error; 403 on save: refused). A loading entry is marked so no spec waits for it to finish; the foot state
+scrolls after the "Simulated data" check. Entries keep F-051's row numbers; the completeness test names the new states. A new
+entry also runs in every other spec that reads the list; a failure there on the base is recorded in `implementation-notes.md`
+and fixed with that screen, never skipped.
+
+| # | Screen | States on the base | Add | Target panel |
+|---|---|---|---|---|
+| 1 | Sign-in | first visit, not signed in, cancelled, sign-in down, identity unavailable, not allowed, session timed out, slow notice, throttled, time limit, bad data, access refused | — | §0 values |
+| 2 | Home (P1) | loaded | — | 1, 2 |
+| 3 | Cannot find; cannot open | shown | — | §0 values |
+| 4 | Not ready yet × 11 (accountability, administration, briefings, capture inbox, dashboards, data quality, issues, my commitments, positions, priority map, risks) | shown | — | §0 values |
+| 5 | Hub unavailable; privacy notice | shown | — | §0 values |
+| 6 | More panel; user menu; command palette; phone bottom bar (P1, in every 390 picture) | open | — | 2, 4 |
+| 7 | Stakeholder list (P1) | table view, card view | detail panel open (table); card selected with the panel open (cards); loading; empty; no match; error | 3, 4, 4b |
+| 8 | Organisation list | table view, card view | — | 3, 4 |
+| 9 | Person page (P1) | summary, details, roles seen | — | 5, 6 |
+| 10 | Organisation page | loaded | — | 5, 6 |
+| 11 | New person form; new organisation form | empty | error (each) | 4 (inputs) |
+| 12 | Archive, confirm, move-organisation, duplicate-warning, owner-picker dialogs | open | — | §0 values |
+| 13 | Interactions home | loaded | engager view | 3 |
+| 14 | Log interaction form | empty | error; refused; foot | 4 (inputs) |
+| 15 | Interaction page; edit form; remove confirmation | interaction page | edit form; edit form error; remove confirmation | 5 |
+| 16 | Removed interactions | loaded | empty list | 3 |
+| 17 | Source panel | — | loaded; error | §0 values |
+| 18 | Interaction not found | — | shown | §0 values |
+| 19 | History on the person page; on the organisation page | — | person: loaded, empty, error, no match; organisation: loaded | 5 |
+| 20 | Ask pane | open; with an answer | — | §0 values |
+| 21 | Style guide; framework proving pages (list, record, organisation page) | shown | — | 3, 5 |
+| 22 | Any screen on the base at the rebase before G5 | as its feature lists | at the rebase | nearest |
 
 ## Requirement-to-design map
 
@@ -239,11 +255,11 @@ per screen. The route list for TS-08, TS-10 and TS-11 is this table (`design-scr
 |---|---|---|
 | FR-001, FR-002 | Type tokens; `font.family.display` interface stack (R-04) | TS-02, TS-08, TS-09 |
 | FR-003 | `contracts/theme-v3-ui.md` §2; heading role (DEC-F052-01) | TS-09 |
-| FR-004 | `--line-box-*` (R-05) | TS-06 |
+| FR-004 | `--line-box-*` (R-05); pinned margins and column (R-16) | TS-06, TS-18 |
 | FR-005 | Shell (`theme-v3-ui.md` §3); `color.sidebar.current.bar`; `--size-current-bar` | TS-07, TS-08 |
 | FR-006 | Primary button re-point (`data-model.md` §2) | TS-08 |
 | FR-007 | `data-model.md` §1; version 2 value check (R-14) | TS-02, TS-03 |
-| FR-008 | FR-008 rule in §2 of the UI contract; pair list | TS-04, TS-09 |
+| FR-008 | FR-008 rule in §2 of the UI contract; places on a tint (R-17); pair list; V3-F | TS-04, TS-08, TS-19 |
 | FR-009 | Adjusted values in §1; "Decisions" (FR-009 list kept here) | TS-04 |
 | FR-010 | Dark values; contrast unchanged; derived bar (R-03) | TS-02, TS-04, TS-05 |
 | FR-011, FR-012 | "Screens"; layout comparison (R-06) | TS-06, TS-14 |
@@ -258,9 +274,9 @@ per screen. The route list for TS-08, TS-10 and TS-11 is this table (`design-scr
 | FR-021 | V3 checks (R-10); layout comparison (R-06) | TS-06, TS-08 |
 | FR-022 | V3-E | TS-08 |
 | FR-023 | No speed run; no skip (R-12) | TS-14, TS-16 |
-| FR-024 | Task 12 and the phase-1 review | TS-15 |
+| FR-024 | Task 18 and the phase-1 review | TS-15 |
 | FR-025 | Cast check | TS-15 |
-| FR-026 | `font.size.input.touch` | TS-09 |
+| FR-026 | `font.size.input.touch`; V3-G | TS-08, TS-09 |
 | FR-027 | ADR-F052-02, CR-F052-01 B | TS-01, TS-05 |
 | NFR-001 | Accessibility and colour-never-alone | TS-07, TS-11 |
 | NFR-002 | Synthetic, offline | all suites |
@@ -274,7 +290,7 @@ per screen. The route list for TS-08, TS-10 and TS-11 is this table (`design-scr
 | SC-008 | Token-use check | TS-13 |
 | SC-009 | Brand switch | TS-12 |
 | SC-010 | No speed run, no skip | TS-14 |
-| SC-011 | Phone inputs; profile refusal | TS-01, TS-09 |
+| SC-011 | Phone inputs on every route (V3-G); profile refusal | TS-01, TS-08 |
 
 ## Architecture views
 
@@ -338,18 +354,21 @@ planted-delay tests, the no-font-file check and the bundle size check. Each scre
 | ADR-F052-02 | A profile no longer sets a text size | Proposed (G3) |
 | CR-F052-01 | Token contract 2.2.0, profile `tokenOverrides`, contrast report 1.2.0, and the FR-017 test changes | Proposed (G3) |
 | CR-F052-02 | UI contracts: current-item marking and the theme description (F-010, F-050, F-051) | Proposed (G3) |
-| DEC-F052-01 | Every `#465469` text reads `color.text.heading` (G2 carried point 3) | Proposed |
+| DEC-F052-01 | Titles, numbers, headers, labels, tab and secondary button labels read `color.text.heading`; chip, tile and sidebar-current ink keep their own tokens (G2 carried point 3) | Proposed |
 | DEC-F052-02 | Bar: own token, derived from a profile's accent (impact item 2) | Proposed |
 | DEC-F052-03 | Progress track and band inks are new roles with today's contrast values (G2 carried point 1) | Proposed |
 | DEC-F052-04 | Version 2 check (a) covers only values that differ (G2 carried point 2) | Proposed |
 | DEC-F052-05 | Line boxes as pixel measures from the base | Proposed |
 | DEC-F052-06 | `font.family.display` holds the interface stack | Proposed |
 | DEC-F052-07 | Weights 600 and 700 drawn nowhere; `font.weight.strong` kept in the contract | Proposed |
-| DEC-F052-08 | Layout `before` captured on this branch before any style change | Proposed |
+| DEC-F052-08 | Layout `before` captured on this branch, over the complete screen list, before any style change | Proposed |
+| DEC-F052-09 | The second-brand profile keeps its own dark sidebar and sets its own focus ring, product mark colour, bar and text values (data model §4). Its sidebar becomes a deeper shade, because on today's no brand primary passes | Decided in plan feedback 1 (test fixture); the shade is the plan's |
+| DEC-F052-10 | Sizes that follow the text size are pinned to base pixel values; every `h2` to `h4` has a role (R-16) | Proposed |
 | FR-009 list | `#DF9271`→`#B7785D`, `#64B46E`→`#53955B`, `#FAB14D`→`#B07D36`, `#9BA6B6`→`#7F8895`; any value the report later fails is added here | From the spec |
 | OI-F052-01 | FS §9.2 departures (12 px, `#596779`, canvas `#F2F6FC`); change note is the baseline owner's | Open, G7 |
-| OI-F052-02 | Q6: dark-set primary button `#A9BCEB` with `#101A33` label (assumed - pending review) | Open, product owner or delegate |
+| OI-F052-02 | Q6: dark-set primary button `#A9BCEB` with `#101A33` label | Closed: accepted by the coordinator under DLG-001, plan feedback 1, 8 Dec 2026 |
 | OI-F052-03 | Screens merged before G5 are added at the rebase | Open, coordinator, G5 |
+| OI-F052-04 | Error text on `surface.alt` (about 4.41:1) is listed as not drawn, not as a checked pair. **Reviewer note**: plan feedback 1 asks for the pair; adding it would fail the build, no screen draws it, and FR-007 keeps the risk colour | Open, coordinator, G3 |
 | WVR-001 | Single approver (in force to 2027-03-31) | In force |
 | WVR-PERF-01 | Speed tests at the end-to-end pass | In force; applied (FR-023) |
 

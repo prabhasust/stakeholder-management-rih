@@ -103,7 +103,10 @@
   .chip.plain { border-color: var(--edge); background: var(--card); }
   .chip.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warning); }
   .panel-head { display: flex; gap: 14px; align-items: flex-start; }
-  .panel-name { margin: 0; color: var(--heading); font-size: 13px; line-height: 24px; font-weight: 500; }
+  .panel-name { margin: 0; color: var(--heading); font-size: 12px; line-height: 24px; font-weight: 500; }
+  /* Under 768 px the detail panel is a modal dialog over the list, as wide and tall as the screen. */
+  .overlay { position: absolute; inset: 0; background: var(--card); padding: 24px; }
+  .back { display: flex; gap: 8px; align-items: center; height: 44px; margin-bottom: 12px; color: var(--heading); font-weight: 500; }
   .meta { color: var(--muted); font-size: 11px; line-height: 20.58px; }
   .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 16px 0; }
   .facts dt { color: var(--muted); font-size: 11px; line-height: 20.58px; } .facts dd { margin: 0; }
@@ -156,7 +159,7 @@
   <symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></symbol>
 </svg>
 
-<p class="note"><b>How to read this target.</b> Six panels: Home, the stakeholder list with its detail panel, and the person page, each at
+<p class="note"><b>How to read this target.</b> Seven screen panels (4b is the list's detail panel on a phone): Home, the stakeholder list with its detail panel, and the person page, each at
 1440 and 390 wide, in the light set. The layout, sizes and words are today's screens (F-051 evidence); only type and colour follow
 theme version 3. The last panel lists every value used. At 390 the form inputs are 16 px (FR-026), and the bottom bar's Home item is
 marked current only on Home (FR-005). The canvas is <code>#F2F6FC</code>, not white (OI-F052-01).</p>
@@ -310,6 +313,19 @@ marked current only on Home (FR-005). The canvas is <code>#F2F6FC</code>, not wh
     <div class="card" style="padding:4px"><table><tr><th>Name</th><th>Organisation</th></tr><tr><td><span class="namecell"><span class="av">AG</span>Adele Garrick</span></td><td>Planning Coordination Branch</td></tr></table></div>
   </div>
   <nav class="bottom" aria-label="Quick"><span class="bitem">Home</span><span class="btn2">More</span></nav>
+</div>
+
+<!-- ============ 4b. Stakeholder list with the detail panel, 390 ============ -->
+<h2 class="panel">4b. Stakeholders with the detail panel open, 390 × 844 (a dialog over the list, covering it)</h2>
+<div class="phone">
+  <div class="overlay" role="dialog" aria-label="Adele Garrick">
+    <div class="back"><span aria-hidden="true">←</span>Back to the list</div>
+    <div class="panel-head"><span class="av">AG</span><div style="flex:1"><h2 class="panel-name">Adele Garrick</h2><div class="meta">Project Officer · Planning Coordination Branch</div><span class="chip">✓ Active</span></div></div>
+    <div style="border-top:1px solid var(--border);margin-top:16px;padding-top:12px">General <span class="meta">People in the first team area can see this.</span><br><span class="meta">⌂ Entered in the hub · Entered by a person</span></div>
+    <dl class="facts"><div><dt>Organisation</dt><dd>Planning Coordination Branch</dd></div><div><dt>Roles seen</dt><dd>Former Liaison</dd></div><div><dt>Owner</dt><dd>No primary owner</dd></div><div><dt>Last contact</dt><dd>None yet</dd></div></dl>
+    <div class="counts"><div><b>0</b><span class="meta">Commitments</span></div><div><b>0</b><span class="meta">Issues</span></div><div><b>0</b><span class="meta">Risks</span></div></div>
+    <div style="margin-top:16px"><span class="btn2">Open full record</span></div>
+  </div>
 </div>
 
 <!-- ============ 5. Person page, 1440 ============ -->
