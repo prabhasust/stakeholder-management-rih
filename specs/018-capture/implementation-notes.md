@@ -32,6 +32,9 @@
 - T021, 9 Dec: a copied email and meeting body was planted once in `save-to-inbox.ts`; `capture-no-body-stored` "after a save" failed naming `srih_captureitems`, and passed with the plant removed (**Observed**).
 - T027, 9 Dec: the matching, marks, attachments and fit-to-column files — 28 passed, 3 failed (T045, T046, T055) (**Observed**). The probe's `capture-item` door: 86 attempts, all `refused`.
 
+- T035, 9 Dec: `npm run test:e2e -- capture-session-tick.spec.ts capture-profile.spec.ts` — first run (**Observed**) 3 failed (no capture request at sign-in; no "Your profile"), 1 skipped (needs the switch), 2 passed (the two "nothing for an Executive" cases; planted fault under T037).
+- T036 and T037, 9 Dec: the same command — 5 passed, 1 skipped; `npm run test:e2e:capture-matching` — 5 passed, 1 skipped (the shipped-default case) (**Observed**). Planted fault (every user given capture's sign-in): both Executive cases failed; removed. `type-check` and `lint` passed. The web `generate:api-types` also rewrites four other features' type files (their contracts have moved on); those four were put back unchanged.
+
 ### Still failing after US1, by the task that turns it green
 
 | Test | Task |
@@ -124,6 +127,7 @@ Green since T033: `capture-no-body-stored` after a matching run, and `capture-ac
 - T044, 9 Dec: `tests/unit/capture-confirm-writes.test.ts` — 9 passed (**Observed**).
 - T045, 9 Dec: `tests/contract/record-store-confirmed-create.test.ts` first run 1 failed (RS-05), then 3 passed. `tests/system/capture-confirm.test.ts` — 32 passed, 1 failed (rate count, T068) (**Observed**).
 - T046, 9 Dec: `tests/system/capture-dismiss.test.ts` — 10 passed (**Observed**).
+- Whole suite after T046, `npm test -- --maxWorkers=3` (**Observed**): 1,015 files passed, 8 failed; 9,525 tests passed, 15 failed, 19 skipped, 4 todo. All 15 are in the table below. A last small change to which table two confirm refusals are logged against was made while it ran; `capture-confirm` and `capture-dismiss` were run again after it (39 passed, 1 failed, the rate count). `type-check`, `lint`, `build`, residency and Graph scope checks passed. Secret scan **not run** (needs a person).
 
 ### Still failing after US3 backend, by the task that turns it green
 

@@ -7,6 +7,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
+import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
+import { useCaptureSignIn } from "../../capture/capture-sign-in";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
@@ -108,6 +110,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-023 (CR-F023-04): the risk pages, registered the same way.
   useState(registerRiskPages);
   useEffect(() => registerRiskPages(), []);
+  // F-018 (CR-F018-05): the capture inbox's page, registered the same way.
+  useState(registerCapturePages);
+  useEffect(() => registerCapturePages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
@@ -152,7 +157,9 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   // F-050 FR-045: the style guide, in simulated and sandbox mode only; elsewhere its address stays not found.
   const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
-  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : pageFor(decision, path, home);
+  // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
+  const profile = captureProfilePage(path, useCaptureSignIn());
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? pageFor(decision, path, home);
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -203,6 +210,8 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
       />
       <Footer shell={settings.shell} buildVersion={settings.buildVersion} onOpenPrivacyNotice={onOpenPrivacyNotice} />
       <CommandPalette allowedKeys={session.allowedItemKeys} />
+      {/* F-018: the session tick and the inbox count, for capture users only. */}
+      <CaptureShellParts />
     </div>
   );
 }

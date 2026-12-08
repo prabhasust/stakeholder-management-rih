@@ -1,0 +1,33 @@
+/*
+ * Where capture's blocks sit (F-018; design-system.md 12.3). Layout only: every card, button, field and chip keeps the
+ * look the shared components give it. Tokens only.
+ */
+
+/* The inbox: one column on a narrow screen; the list beside the review from 1024 px (UI contract section 1). */
+.capture-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.capture-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .capture-columns {
+    grid-template-columns: calc(var(--space-unit) * 34) minmax(0, 1fr);
+  }
+}
+
+/* One column of settings cards that stays easy to read on a wide screen. */
+.capture-profile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: calc(var(--space-unit) * 90);
+}

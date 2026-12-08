@@ -35,6 +35,14 @@ export type HomeCardRegistration =
   | { row: HomeItemRow; id: string; load: () => Promise<HomeCardItem[]> }
   | { row: "open-risks"; id: string; load: () => Promise<HomeRiskGrid> };
 
+/**
+ * F-018 (CR-F018-05): the "To confirm" row may instead say how much is waiting, with where to do it. It names no
+ * record, so unlike a row item it carries no trust facts, and it is not a registration of items. The load answers
+ * undefined when nothing is waiting.
+ */
+export interface HomeWaiting { words: string; linkWords: string; href: string }
+export type HomeWaitingLoad = () => Promise<HomeWaiting | undefined>;
+
 const MAX_ITEMS_PER_ROW = 5;
 const ID = /^[a-z0-9-]{1,60}$/;
 /** A refused read: the row says nothing at all about it. */

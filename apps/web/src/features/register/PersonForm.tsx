@@ -68,12 +68,20 @@ function duplicateCheckOf(values: Record<FieldName, string>): DuplicateCheckRequ
   };
 }
 
-export function PersonForm() {
+/** F-018 (FR-044): the same form inside another screen's dialog, started with what that screen knows. */
+export interface PersonFormInDialog {
+  initial: { givenName: string; familyName: string; workEmail: string };
+  onCreated: (person: { id: string; displayName: string }) => void;
+  onCancel: () => void;
+}
+
+export function PersonForm({ inDialog }: { inDialog?: PersonFormInDialog }) {
   const user = useRegisterUser();
   const narrow = useNarrowScreen();
   const organisations = useOrganisationChoices();
-  const create = useCreateRecord("person");
-  const [values, setValues] = useState<Record<FieldName, string>>(EMPTY);
+  const [values, setValues] = useState<Record<FieldName, string>>({ ...EMPTY, ...inDialog?.initial });
+  const fullName = [values.givenName.trim(), values.familyName.trim()].filter((part) => part !== "").join(" ");
+  const create = useCreateRecord("person", inDialog && ((id) => inDialog.onCreated({ id, displayName: fullName })));
   const [requiredErrors, setRequiredErrors] = useState<Partial<Record<FieldName, string>>>({});
   const controls = useRef<Partial<Record<FieldName, HTMLInputElement | HTMLSelectElement | null>>>({});
 
@@ -100,10 +108,9 @@ export function PersonForm() {
     controlRef: (element: HTMLInputElement | HTMLSelectElement | null) => { controls.current[name] = element; },
   });
 
-  return (
-    <Page>
+  const cancel = inDialog?.onCancel ?? (() => navigate(STAKEHOLDERS_PATH));
+  const form = (
       <div data-testid="person-form">
-        <Card>
           <form
             data-testid="record-form" aria-label="New person" noValidate
             onSubmit={(event) => { event.preventDefault(); void onSave(); }}
@@ -134,11 +141,10 @@ export function PersonForm() {
             {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
             {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
             <ActionBar
-              secondary={<SecondaryButton label="Cancel" onClick={() => navigate(STAKEHOLDERS_PATH)} disabled={create.busy} />}
+              secondary={<SecondaryButton label="Cancel" onClick={cancel} disabled={create.busy} />}
               primary={<SaveButton saving={create.busy} />}
             />
           </form>
-        </Card>
         {create.matches !== undefined && (
           <DuplicateWarning
             matches={create.matches} saving={create.busy} onCancel={create.closeWarning}
@@ -146,6 +152,7 @@ export function PersonForm() {
           />
         )}
       </div>
-    </Page>
   );
+  // A dialog is its own card; on its own page the form sits in one.
+  return inDialog ? form : <Page><Card>{form}</Card></Page>;
 }
