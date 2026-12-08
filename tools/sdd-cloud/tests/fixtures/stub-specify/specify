@@ -8,12 +8,17 @@
 When SDD_STUB_FAILURES names a file holding a number, each resume while that number is above 0
 takes one off and fails at the step before the next gate, as an agent error would (tasks T023).
 
+Two more settings stand in for what an agent might leave behind (tasks T027). On a resume,
+SDD_STUB_ECHO_CREDENTIAL=1 prints the API key and puts it in an audit event, as a tool that echoes
+its environment would; SDD_STUB_EXTRA_FILES names a folder whose files are copied into the worktree.
+
 Like the real workflow, it writes the review pack through the driver's `gate` command when
 SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
 stage give the same tree.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -48,6 +53,25 @@ def take_one_failure():
     return True
 
 
+def echo_credential():
+    if not os.environ.get("SDD_STUB_ECHO_CREDENTIAL"):
+        return
+    value = os.environ.get("ANTHROPIC_API_KEY", "")
+    print(f"environment: ANTHROPIC_API_KEY={value}")
+    audit = Path(os.environ["SDD_AUDIT_FILE"])
+    if not audit.is_absolute():
+        audit = Path(os.environ["SDD_HOME"]) / audit
+    audit.parent.mkdir(parents=True, exist_ok=True)
+    with open(audit, "a") as events:
+        events.write(json.dumps({"event": "stub-echo", "value": value}) + "\n")
+
+
+def copy_extra_files():
+    folder = os.environ.get("SDD_STUB_EXTRA_FILES")
+    if folder:
+        shutil.copytree(folder, ".", dirs_exist_ok=True)
+
+
 def write_gate_pack(step):
     driver = os.environ.get("SDD_STUB_DRIVER")
     if driver:
@@ -74,6 +98,8 @@ def resume():
         write_run_state(next_step[len("gate-"):], redo=[artifact, next_step])   # e.g. failed at "plan"
         sys.exit("stub specify: the step failed (SDD_STUB_FAILURES)")
     Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
+    echo_credential()
+    copy_extra_files()
     write_run_state(next_step)
     write_gate_pack(next_step)
 
