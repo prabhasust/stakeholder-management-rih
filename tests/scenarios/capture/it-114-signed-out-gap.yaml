@@ -1,0 +1,18 @@
+# IT-114 (F-018 FR-009): a meeting that ended while the user was signed out (pack case CAP-C25) is offered by the first
+# session tick after sign-in, and once only. capture-it07.test.ts counts the items of that meeting.
+scenario: IT-114 meetings ended while signed out are offered once
+mode: step
+steps:
+  - id: first-tick-after-sign-in
+    at: Tue 08:00
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+  - id: next-tick
+    at: Tue 08:10
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+expect:
+  - capture_item_for: sim.engager01@evo-sim.example
+trace: [FR-009]

@@ -2,6 +2,8 @@
 // `captureRouteOf` which door a request is, and `serveCaptureDoor` runs it. The work behind each door is built by its
 // own task; until then the door answers 501.
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import { currentDecision } from "../capture/calendar-matching";
+import { sessionTickMinutes } from "../capture/capture-settings";
 import { openItem } from "../capture/item-review";
 import { isRemoved } from "../interactions/interaction-view";
 import { createRegisterReader, type RegisterReader } from "../register/register-reads";
@@ -12,7 +14,7 @@ import {
 } from "./capture-door-call";
 import {
   addNotesToCaptureInboxDoor, confirmCaptureItemDoor, dismissCaptureItemDoor, retryWaitingAttachmentsDoor,
-  runCalendarMatchingDoor, saveToCaptureInboxDoor, setCalendarMatchingDoor,
+  matchingContextOf, replyOfDecision, runCalendarMatchingDoor, saveToCaptureInboxDoor, setCalendarMatchingDoor,
 } from "./capture-write-doors";
 import type { RegisterDoorOutcome } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
@@ -122,9 +124,24 @@ async function listInteractionDocumentsDoor(services: CaptureDoorServices, call:
   return NOT_BUILT;
 }
 
+/** What the web app needs to know before it starts its session tick. */
+const getCaptureSettingsDoor: CaptureDoor = async (services, _call, reader) => ({
+  kind: "ok",
+  body: {
+    sessionTickMinutes: await sessionTickMinutes(reader),
+    calendarMatchingAvailable: services.calendarMatchingSwitchedOn,
+  },
+});
+
+/** The user's own decision. Reading it may record `off` where their access has changed (G2 condition R1). */
+const getCalendarMatchingDoor: CaptureDoor = async (services, _call, reader) => {
+  const decision = await currentDecision(matchingContextOf(services, reader));
+  return decision.status === "failure" ? problemOfRead(reader, decision) : replyOfDecision(decision.value);
+};
+
 /** The doors behind the capture check: every one but the interaction's document list. */
 const CAPTURE_DOORS: Record<Exclude<CaptureOperation, "listInteractionDocuments">, CaptureDoor> = {
-  getCaptureSettings: noInput,
+  getCaptureSettings: getCaptureSettingsDoor,
   saveToCaptureInbox: saveToCaptureInboxDoor,
   addNotesToCaptureInbox: addNotesToCaptureInboxDoor,
   listCaptureItems: listCaptureItemsDoor,
@@ -133,7 +150,7 @@ const CAPTURE_DOORS: Record<Exclude<CaptureOperation, "listInteractionDocuments"
   getCaptureItemSource: byId,
   confirmCaptureItem: confirmCaptureItemDoor,
   dismissCaptureItem: dismissCaptureItemDoor,
-  getCalendarMatching: noInput,
+  getCalendarMatching: getCalendarMatchingDoor,
   setCalendarMatching: setCalendarMatchingDoor,
   runCalendarMatching: runCalendarMatchingDoor,
   retryWaitingAttachments: retryWaitingAttachmentsDoor,

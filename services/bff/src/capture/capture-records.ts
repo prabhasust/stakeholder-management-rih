@@ -40,8 +40,9 @@ export function ownOptInDecision(request: AccessRequest): OwnRow {
   return firstOwnRow(request, "calendar-opt-in", { orderBy: { field: "decidedAt", direction: "desc" } });
 }
 
-export function ownReadPoint(request: AccessRequest): OwnRow {
-  return firstOwnRow(request, "calendar-read-point", {});
+/** The caller's read point that is not archived; with `optInId`, only one that belongs to that opt-in. */
+export function ownReadPoint(request: AccessRequest, optInId?: string): OwnRow {
+  return firstOwnRow(request, "calendar-read-point", optInId === undefined ? {} : { where: { optIn: optInId } });
 }
 
 export function ownRateRecords(request: AccessRequest, query?: OwnRowsQuery): OwnRows {

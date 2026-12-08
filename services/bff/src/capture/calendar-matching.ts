@@ -1,15 +1,27 @@
-// Calendar matching's on or off decision (FR-006, FR-007, NFR-PRV-03; data-model §3 and §4). One row is one decision
-// and is never edited: a new decision, the user's or the hub's, is a new row, and the same change set archives the
-// older ones. Every caller asks `currentDecision`, so an old "on" cannot be used by a path that forgot a rule.
+// Calendar matching: the on or off decision, and the run the session tick asks for (FR-006 to FR-009, NFR-PRV-03;
+// data-model §3 and §4; ADR-F018-02). One row is one decision and is never edited: a new decision, the user's or the
+// hub's, is a new row, and the same change set archives the older ones. Every caller asks `currentDecision`, so an old
+// "on" cannot be used by a path that forgot a rule. The run's parts: cancelled-meetings.ts, meeting-windows.ts,
+// meeting-offer.ts and read-point.ts.
 import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, StoredRecord } from "../../../../connectors/record-store/port";
-import { createSuccessResult, type ConnectorResult } from "../../../../connectors/shared/result";
+import {
+  createFailureResult, createSuccessResult, type ConnectorFailureResult, type ConnectorResult,
+} from "../../../../connectors/shared/result";
 import type { UserAccess } from "../../../../packages/access-model";
+import type { SecurityEventOutbox } from "../../../../packages/security-domain/src/ports";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { storeTableOf } from "../access/record-facts";
+import type { UserCalendar } from "../outlook/calendar-gateway";
 import type { RegisterReader } from "../register/register-reads";
+import { markCancelledMeetings } from "./cancelled-meetings";
 import { captureAccessOf, mayUseCapture } from "./capture-access";
+import { isRunHeld, withRunLock } from "./capture-locks";
+import { asOneCaptureRead } from "./capture-logging";
 import { ownOptInDecision, ownReadPoint } from "./capture-records";
+import { CalendarUnreadable, fromStore, OptedOut, StoreFailed, type MatchingRun } from "./matching-run";
+import { readNewMeetings } from "./meeting-windows";
+import { countFailedRun, openReadPoint, saveReadPoint, type ReadPoint } from "./read-point";
 
 export interface MatchingContext {
   /** One request's reader, as the signed-in user. */
@@ -125,4 +137,83 @@ export async function currentDecision(context: MatchingContext): Promise<Connect
 export async function setDecision(context: MatchingContext, decision: "on" | "off"): Promise<ConnectorResult<MatchingDecision>> {
   if (!(await maySeeMatching(context))) return success(OFF);
   return writeDecision(context, decision, "user");
+}
+
+export interface RunContext extends MatchingContext {
+  /** The user's sign-in address, which is their address on a meeting. */
+  userAddress: string;
+  /** The user's own calendar. Without one, a run answers that the calendar failed. */
+  calendar?: UserCalendar;
+  securityEvents?: SecurityEventOutbox;
+}
+
+export type RunOutcome =
+  /** The contract's MatchingRun. */
+  | { kind: "ran"; state: "off" | "ran" | "running" | "partly_read"; offered: number }
+  | { kind: "calendar_failed"; cause: ConnectorFailureResult }
+  /** The record store or the access log failed. */
+  | { kind: "failed"; failure: ConnectorFailureResult };
+
+const ran = (state: Extract<RunOutcome, { kind: "ran" }>["state"], offered: number): RunOutcome =>
+  ({ kind: "ran", state, offered });
+
+/** Throws `OptedOut` unless `optInId` is still the user's current opt-in. */
+async function assertStillOn(context: RunContext, optInId: string): Promise<void> {
+  const decision = fromStore(await currentDecision(context));
+  if (decision.state !== "on" || decision.optInId !== optInId) throw new OptedOut();
+}
+
+/** What an early stop means for the reply. After opting out, nothing more is written. */
+async function outcomeOfStop(run: MatchingRun, readPoint: ReadPoint | undefined, stop: unknown): Promise<RunOutcome> {
+  if (stop instanceof OptedOut) return ran("off", run.offered);
+  if (stop instanceof StoreFailed) return { kind: "failed", failure: stop.failure };
+  if (!(stop instanceof CalendarUnreadable)) throw stop;
+  if (readPoint) await countFailedRun(run, readPoint);
+  return { kind: "calendar_failed", cause: stop.failure };
+}
+
+/** One run under a current opt-in: first the cancellations, then every meeting that has ended since last time. */
+async function runUnder(run: MatchingRun, optInId: string, optedInAt: string): Promise<RunOutcome> {
+  let readPoint: ReadPoint | undefined;
+  try {
+    readPoint = fromStore(await openReadPoint(run.reader, optInId));
+    await markCancelledMeetings(run);
+    const readToTheEnd = await readNewMeetings(run, readPoint, optedInAt);
+    await run.stillOn();
+    fromStore(await saveReadPoint(run.reader, { ...readPoint, failedRuns: 0 }));
+    return ran(readToTheEnd ? "ran" : "partly_read", run.offered);
+  } catch (stop) {
+    return outcomeOfStop(run, readPoint, stop);
+  }
+}
+
+async function runOnce(context: RunContext): Promise<RunOutcome> {
+  const decision = await currentDecision(context);
+  if (decision.status === "failure") return { kind: "failed", failure: decision };
+  const optIn = decision.value;
+  if (optIn.state !== "on") return ran("off", 0);
+  const { reader, securityEvents, now, userAddress, calendar } = context;
+  if (!calendar) {
+    const cause = createFailureResult({ operation: "listEvents", category: "unavailable", durationMilliseconds: 0, retryCount: 0 });
+    return { kind: "calendar_failed", cause };
+  }
+  const run: MatchingRun = {
+    reader, securityEvents, now, userAddress, calendar, offered: 0, pagesRead: 0,
+    stillOn: () => assertStillOn(context, optIn.optInId),
+  };
+  return runUnder(run, optIn.optInId, optIn.since);
+}
+
+/**
+ * The matching run of the signed-in user's session tick (FR-009). One run a user at a time; everything it reads gets
+ * one access-log entry (FR-045). While matching is not switched on, or off for this user, no calendar is read.
+ */
+export async function runMatching(context: RunContext): Promise<RunOutcome> {
+  if (!(await maySeeMatching(context))) return ran("off", 0);
+  const user = context.reader.request.caller.objectId;
+  if (isRunHeld(user)) return ran("running", 0);
+  return withRunLock(user, async () => {
+    const outcome = await asOneCaptureRead(context.reader, "runCalendarMatching", () => runOnce(context), (reply) => reply.kind === "ran");
+    return "kind" in outcome ? outcome : { kind: "failed", failure: outcome };
+  });
 }

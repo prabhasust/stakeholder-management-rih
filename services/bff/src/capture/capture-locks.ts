@@ -22,9 +22,16 @@ export function withSourceLock<T>(user: string, identity: string, work: () => Pr
   return withLock(JSON.stringify(["source", user, identity]), work);
 }
 
+const runKey = (user: string): string => JSON.stringify(["run", user]);
+
 /** One user's calendar matching run. */
 export function withRunLock<T>(user: string, work: () => Promise<T>): Promise<T> {
-  return withLock(JSON.stringify(["run", user]), work);
+  return withLock(runKey(user), work);
+}
+
+/** Whether a run of this user is going now. A second one is answered `running` rather than made to wait. */
+export function isRunHeld(user: string): boolean {
+  return lastInLine.has(runKey(user));
 }
 
 /** One user's waiting attachments. */

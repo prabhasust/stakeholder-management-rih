@@ -4,6 +4,10 @@
 //
 // A door taking an Idempotency-Key decides access first, then calls `once()`. Checks that a first success changes (the
 // item is still new, If-Match) go inside `once()`, so an allowed repeat gets the kept reply.
+import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import {
+  currentDecision, runMatching, setDecision, type MatchingContext, type MatchingDecision,
+} from "../capture/calendar-matching";
 import { saveEmail, saveMeeting, type SaveContext, type SaveOutcome, type SaveRefusal } from "../capture/save-to-inbox";
 import {
   NOT_BUILT, undeclaredPropertyOf, UUID, type CaptureDoor, type CaptureDoorCall, type CaptureDoorServices,
@@ -122,9 +126,58 @@ export const confirmCaptureItemDoor: CaptureDoor = async (_services, call) =>
 export const dismissCaptureItemDoor: CaptureDoor = async (_services, call) =>
   itemIdProblem(call) ?? headerProblem(call, true) ?? NOT_BUILT;
 
-export const setCalendarMatchingDoor: CaptureDoor = async (_services, call) =>
-  headerProblem(call, false) ?? matchingBodyProblem(call.body) ?? NOT_BUILT;
+/** The contract's CalendarMatching. */
+export const replyOfDecision = (decision: MatchingDecision): RegisterDoorOutcome =>
+  ({ kind: "ok", body: { state: decision.state, since: decision.state === "on" ? decision.since : null } });
+
+export function matchingContextOf(services: CaptureDoorServices, reader: RegisterReader): MatchingContext {
+  return { reader, switchedOn: services.calendarMatchingSwitchedOn, now: (services.now ?? (() => new Date()))() };
+}
+
+const NOT_SWITCHED_ON: RegisterDoorOutcome = {
+  kind: "problem",
+  problem: { kind: "conflict", field: "calendar_matching_not_available", detail: "Calendar matching is not switched on yet." },
+};
+
+/** Sets the user's own decision. Sending the state they already have writes nothing. */
+async function changeDecision(context: MatchingContext, state: "on" | "off"): Promise<RegisterDoorOutcome> {
+  const current = await currentDecision(context);
+  if (current.status === "failure") return problemOfWrite(context.reader, current);
+  if (current.value.state === state) return replyOfDecision(current.value);
+  const set = await setDecision(context, state);
+  return set.status === "failure" ? problemOfWrite(context.reader, set) : replyOfDecision(set.value);
+}
+
+/** PUT /capture/calendar-matching. While matching is not switched on, nothing is written either way. */
+export const setCalendarMatchingDoor: CaptureDoor = async (services, call, reader) => {
+  const invalid = headerProblem(call, false) ?? matchingBodyProblem(call.body);
+  if (invalid) return invalid;
+  const { state } = call.body as { state: "on" | "off" };
+  if (!services.calendarMatchingSwitchedOn) return state === "on" ? NOT_SWITCHED_ON : replyOfDecision({ state: "off" });
+  return once(services, call, call.headers.idempotencyKey!, () => changeDecision(matchingContextOf(services, reader), state));
+};
+
+/** The 503 for a run that could not read the calendar, saying how long to wait when the calendar said so. */
+function calendarProblem(cause: ConnectorFailureResult): RegisterDoorOutcome {
+  const throttled = cause.error.category === "throttled";
+  const { retryAfterSeconds } = problemOfStoreFailure(cause, "one");
+  return {
+    kind: "problem",
+    problem: { kind: throttled ? "source_throttled" : "unavailable", detail: "Your calendar can't be read right now.", retryAfterSeconds },
+  };
+}
 
 /** The two session tick doors take no body, key or version. */
-export const runCalendarMatchingDoor: CaptureDoor = async () => NOT_BUILT;
+export const runCalendarMatchingDoor: CaptureDoor = async (services, call, reader) => {
+  const outcome = await runMatching({
+    ...matchingContextOf(services, reader),
+    securityEvents: services.securityEvents,
+    userAddress: call.claims.preferred_username,
+    calendar: services.access.calendarFor?.(call.claims, call.requestId),
+  });
+  if (outcome.kind === "failed") return problemOfWrite(reader, outcome.failure);
+  if (outcome.kind === "calendar_failed") return calendarProblem(outcome.cause);
+  return { kind: "ok", body: { state: outcome.state, offered: outcome.offered } };
+};
+
 export const retryWaitingAttachmentsDoor: CaptureDoor = async () => NOT_BUILT;

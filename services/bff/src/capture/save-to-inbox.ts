@@ -2,21 +2,17 @@
 // data-model §2 and §9.1). The source is read once, as the user, from their own mailbox or calendar; only its people,
 // title, times and attachment list are kept. "Is there an item already? If not, make one" runs under the source lock,
 // so two saves at once give one item.
-import { createHash, randomUUID } from "node:crypto";
 import type { StoredRecord } from "../../../../connectors/record-store/port";
-import type { EventDateTime } from "../../../../connectors/outlook-calendar/port";
-import { createSuccessResult, type ConnectorFailureResult, type ConnectorResult } from "../../../../connectors/shared/result";
+import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import type { SecurityEventOutbox } from "../../../../packages/security-domain/src/ports";
 import type { UserCalendar } from "../outlook/calendar-gateway";
 import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
 import { currentDecision } from "./calendar-matching";
-import { captureAccessOf } from "./capture-access";
 import { withSourceLock } from "./capture-locks";
-import { asOneCaptureRead, withCaptureChangeRecorded } from "./capture-logging";
-import { ownItems } from "./capture-records";
-import { fitProposedFields, fitSourcePeople, type ProposedFieldsInput } from "./fit-to-column";
-import { sourcePeopleOfEvent, sourcePeopleOfMessage, type SourcePerson } from "./source-people";
+import { asOneCaptureRead } from "./capture-logging";
+import { createItem, instantOf, itemsOfSource, meetingSource, sharedIdentityOf, type Source } from "./inbox-items";
+import { sourcePeopleOfMessage } from "./source-people";
 
 /** The most attachments the mail contract gives; a longer list could hide a file, so nothing is saved. */
 const MOST_ATTACHMENTS = 250;
@@ -53,23 +49,9 @@ export type SaveOutcome =
   /** The record store or the access log failed. */
   | { kind: "failed"; failure: ConnectorFailureResult };
 
-/** What is read from the source and kept on a new item. */
-interface Source {
-  sourceType: "email" | "calendar-event";
-  reference: string;
-  /** The same for every copy of one message or meeting (data-model §7); null when the source gives none. */
-  sharedIdentity: string | null;
-  people: SourcePerson[];
-  fields: ProposedFieldsInput;
-}
-
 const refused = (reason: SaveRefusal): SaveOutcome => ({ kind: "refused", reason });
 const failed = (failure: ConnectorFailureResult): SaveOutcome => ({ kind: "failed", failure });
 const saved = (result: SaveResult): SaveOutcome => ({ kind: "saved", result });
-
-/** Hashed, so no part of a sender's address is held in the identity. */
-const sharedIdentityOf = (kind: Source["sourceType"], identity: string): string =>
-  createHash("sha256").update(`${kind}:${identity}`).digest("hex");
 
 /**
  * What a failed read of the source means. `notThere` is the one answer for an item that is missing, another user's or
@@ -81,20 +63,6 @@ function refusalOfSource(failure: ConnectorFailureResult, notThere: SaveRefusal)
   return { kind: "refused", reason: category === "throttled" ? "source_throttled" : "source_unavailable", cause: failure };
 }
 
-/** The user's readable items for this source: the same reference, or the same message or meeting under another one. */
-async function itemsOfSource(reader: RegisterReader, source: Source): Promise<ConnectorResult<StoredRecord[]>> {
-  const query = { fields: ["status", "interaction"], pageSize: 100 };
-  const byReference = await ownItems(reader.request, { ...query, where: { sourceReference: source.reference } });
-  if (byReference.status === "failure") return byReference;
-  const items = [...byReference.value.records];
-  if (source.sharedIdentity !== null) {
-    const byIdentity = await ownItems(reader.request, { ...query, where: { sharedIdentity: source.sharedIdentity } });
-    if (byIdentity.status === "failure") return byIdentity;
-    items.push(...byIdentity.value.records);
-  }
-  return createSuccessResult({ operation: "itemsOfSource", value: items });
-}
-
 /** The reply when an item is already there. A dismissed one does not count: saving again makes a new item. */
 function alreadyThere(items: readonly StoredRecord[]): SaveResult | undefined {
   const waiting = items.find((item) => item.status === "new");
@@ -103,33 +71,17 @@ function alreadyThere(items: readonly StoredRecord[]): SaveResult | undefined {
   return confirmed ? { outcome: "already_confirmed", interactionId: String(confirmed.interaction) } : undefined;
 }
 
-/** Creates the item, with its audit entry and `record.change` event (FR-043). */
-async function createItem(context: SaveContext, source: Source): Promise<SaveOutcome> {
-  const { reader, securityEvents, now, userAddress } = context;
-  const user = await reader.user();
-  const access = captureAccessOf(user);
-  const itemId = randomUUID();
-  const fields = {
-    sourceType: source.sourceType, sourceReference: source.reference, status: "new" as const, user: user.hubUserId,
-    sharedIdentity: source.sharedIdentity, proposedMatches: fitSourcePeople(source.people, userAddress),
-    proposedSummaryAndFields: fitProposedFields(source.fields), ...access,
-  };
-  const created = await withCaptureChangeRecorded({ reader, securityEvents, now }, {
-    step: "created", action: "create", itemId, ...access,
-    call: () => reader.request.store.createRecord("capture-item", fields, itemId),
-  });
-  return created.status === "failure" ? failed(created) : saved({ outcome: "created", itemId });
-}
-
 /** One item per source: looks, then creates, while holding the source lock. */
 function createUnlessThere(context: SaveContext, source: Source): Promise<SaveOutcome> {
   const { reader } = context;
   const lockedOn = source.sharedIdentity ?? source.reference;
   return withSourceLock(reader.request.caller.objectId, lockedOn, async () => {
-    const found = await asOneCaptureRead(reader, "saveToCaptureInbox", () => itemsOfSource(reader, source), (read) => read.status === "success");
+    const found = await asOneCaptureRead(reader, "saveToCaptureInbox", () => itemsOfSource(context, source), (read) => read.status === "success");
     if (found.status === "failure") return failed(found);
     const existing = alreadyThere(found.value);
-    return existing ? saved(existing) : createItem(context, source);
+    if (existing) return saved(existing);
+    const created = await createItem(context, source);
+    return created.status === "failure" ? failed(created) : saved({ outcome: "created", itemId: created.value });
   });
 }
 
@@ -149,13 +101,6 @@ export async function saveEmail(context: SaveContext, reference: string): Promis
       endsAt: null, attachments: message.attachments,
     },
   });
-}
-
-/** The instant of a calendar time, or undefined when it is not in UTC, which is what the calendar is asked in. */
-function instantOf(time: EventDateTime): Date | undefined {
-  if (time.timeZone !== "UTC") return undefined;
-  const instant = new Date(`${time.dateTime.slice(0, 19)}Z`);
-  return Number.isNaN(instant.getTime()) ? undefined : instant;
 }
 
 /**
@@ -178,13 +123,6 @@ export async function saveMeeting(context: SaveContext, reference: string): Prom
   if (!start || !end) return refused("source_unavailable");
   if (end > now) return refused("meeting_not_ended");
 
-  return createUnlessThere(context, {
-    sourceType: "calendar-event", reference,
-    sharedIdentity: event.sharedIdentity === null ? null : sharedIdentityOf("calendar-event", event.sharedIdentity),
-    people: sourcePeopleOfEvent(event),
-    fields: {
-      origin: "saved", title: event.subject, interactionType: "meeting", occurredAt: start.toISOString(),
-      endsAt: end.toISOString(), attachments: [],
-    },
-  });
+  // The reference the user chose is kept, not the one the service sent back.
+  return createUnlessThere(context, meetingSource(event, reference, "saved", { start, end }));
 }

@@ -18,7 +18,7 @@ export interface CaptureRecording {
 
 /** One step in the life of a capture item. Each happens once. */
 export interface CaptureChange<T> {
-  step: "created" | "confirmed" | "closed" | "dismissed";
+  step: "created" | "marked_cancelled" | "confirmed" | "closed" | "dismissed";
   action: "create" | "edit";
   itemId: string;
   scope: string;
@@ -34,6 +34,8 @@ export interface CaptureAlert {
   record: { table: string; id: string };
   scope: string;
   sensitivity: SensitivityLevel;
+  /** For a failure that can stop and come back on the same row: tells one time from the next. */
+  occurrence?: string;
 }
 
 type EventFields = Pick<Parameters<SecurityEventOutbox["insert"]>[1], "type" | "scope" | "sensitivity" | "record" | "result" | "detail">;
@@ -75,10 +77,11 @@ export async function withCaptureChangeRecorded<T>(recording: CaptureRecording, 
   return result;
 }
 
-/** Raises the alert once for a row and a reason, however often the failure is seen again. */
+/** Raises the alert once for a row, a reason and an occurrence, however often the failure is seen again. */
 export async function raiseCaptureAlert(recording: CaptureRecording, alert: CaptureAlert): Promise<void> {
-  const { flow, reason, record, scope, sensitivity } = alert;
-  await queueEvent(recording, `capture-alert:${record.id}:${reason}`, {
+  const { flow, reason, record, scope, sensitivity, occurrence } = alert;
+  const eventKey = [`capture-alert:${record.id}:${reason}`, ...(occurrence === undefined ? [] : [occurrence])].join(":");
+  await queueEvent(recording, eventKey, {
     type: "flow.failed", scope, sensitivity, record, result: "failed",
     // F-008 refuses a `reason` key, so the reason code travels as the step that failed.
     detail: `step=${reason};flowId=${flow}`,

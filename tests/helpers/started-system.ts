@@ -25,6 +25,7 @@ import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
 import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
 import type { MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
+import type { CalendarStore, GraphEvent } from "../../mocks/outlook-calendar/calendar-store";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
@@ -142,6 +143,8 @@ export interface StartedSystem {
    * owner holds the message the interaction names. `resetMocks()` undoes it.
    */
   copyMailMessage(fromUserId: string, toUserId: string, messageId: string): void;
+  /** F-018 (TS-15): changes one event in a user's calendar on the calendar mock, as its owner would in Outlook. */
+  changeCalendarEvent(userId: string, eventId: string, change: (event: GraphEvent) => void): void;
   readySeconds: number;
   stop(): Promise<void>;
 }
@@ -409,6 +412,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const message = store?.find(fromUserId, messageId);
       if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${fromUserId}.`);
       store.add(toUserId, structuredClone(message), "scenario-engine");
+    },
+    changeCalendarEvent(userId, eventId, change) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const store = manager.getBackendState<CalendarStore>(outlook.calendar.runId);
+      if (!store?.changeEvent(userId, eventId, change)) throw new Error(`The calendar mock holds no event ${eventId} for ${userId}.`);
     },
 
     tokenFor,
