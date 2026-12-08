@@ -465,8 +465,10 @@ describe("TS-PACK-07 fault fixtures and counts (FR-036, SYN-CHK-19, SC-007)", ()
     expect(fixtures.map((fixture) => fixture.fixtureId).sort()).toEqual([
       "FAULT-SYS-010-DUPLICATE", "FAULT-SYS-010-MALFORMED", "FAULT-SYS-011-BAD",
       "FAULT-SYS-011-DUP", "FAULT-SYS-012-BAD", "FAULT-SYS-012-DUP",
+      // F-040 (CR-F040-02): the messaging mock's two.
+      "FAULT-SYS-020-DUPLICATE", "FAULT-SYS-020-MALFORMED",
     ]);
-    for (const mock of ["sys-010", "sys-011", "sys-012"]) {
+    for (const mock of ["sys-010", "sys-011", "sys-012", "sys-020"]) {
       const ofMock = fixtures.filter((fixture) => fixture.mock === mock);
       expect(ofMock.map((fixture) => fixture.kind).sort()).toEqual(["duplicate", "malformed"]);
     }

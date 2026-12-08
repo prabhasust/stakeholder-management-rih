@@ -49,7 +49,7 @@ FS-NOT-05, FS-NOT-06 and FS-NOT-07 have no kind; a message naming any other kind
 | `queue` | `CON22_QUEUE` | `srih-hub-events` | messages published to the queue |
 | `topic` | `CON22_TOPIC` | `srih-hub-events-topic` | messages published to the topic |
 | `subscription` | `CON22_SUBSCRIPTION` | `srih-hub-events-sub` (on the topic) | the topic's messages for the receiving side |
-| `held_aside_queue` | `CON22_HELD_ASIDE_QUEUE` | `srih-held-aside` | malformed messages forwarded by the connector (reason `malformed`), only while a data class is approved |
+| `held_aside_queue` | `CON22_HELD_ASIDE_QUEUE` | `srih-held-aside` | malformed messages forwarded by the connector (reason `malformed`), only while `general` is approved |
 | dead-letter sub-queues | (of `queue`, `subscription` and `held_aside_queue`) | `<name>/$DeadLetterQueue` | messages the service held aside after too many deliveries |
 
 The connector calls no other entity (FR-017; reason `entity_not_in_settings`).
@@ -63,9 +63,9 @@ The connector calls no other entity (FR-017; reason `entity_not_in_settings`).
 | `removed` | Delete (settled `done`) | never returned again (FR-003) |
 | `held_aside` | given back or expired at the maximum delivery count → the entity's dead-letter sub-queue, `DeadLetterReason: MaxDeliveryCountExceeded`; or forwarded by the connector to `held_aside_queue` with `srih-held-reason: malformed` | not left: listed by `listHeldAside`, never deleted or resent by the connector |
 
-Maximum delivery count per entity (**[Confirm]**): `queue` 10, `subscription` 10, `held_aside_queue` 2,000 (so listing does not soon move an item). A dead-letter sub-queue has no maximum: reading and unlocking there never moves a message again. An item that reaches the held-aside queue's maximum moves to that queue's dead-letter sub-queue, keeps its properties and is still listed.
+Maximum delivery count per entity (**[Confirm]**): `queue` 10, `subscription` 10, `held_aside_queue` 2,000 (so listing does not soon move an item). In the mock all three are **creation options** with those defaults (FR-004, Q5). A dead-letter sub-queue has no maximum: reading and unlocking there never moves a message again. An item that reaches the held-aside queue's maximum moves to that queue's dead-letter sub-queue, keeps its properties and is still listed.
 
-`HeldAsideReason` mapping, first match: `srih-held-reason: malformed` (in the held-aside queue or its sub-queue) → `malformed`; `DeadLetterReason: MaxDeliveryCountExceeded` → `too_many_deliveries`. An item with any other reason is not listed and is counted in `HeldAsideListing.unlisted`, so the connector never invents a reason (DEC-F040-12, decided). A malformed message that was never forwarded (no approved class) is therefore listed as `too_many_deliveries`.
+`HeldAsideReason` mapping, first match: `srih-held-reason: malformed` (in the held-aside queue or its sub-queue) → `malformed`; `DeadLetterReason: MaxDeliveryCountExceeded` → `too_many_deliveries`. An item with any other reason is not listed and is counted in `HeldAsideListing.unlisted`, so the connector never invents a reason (DEC-F040-12, decided). A malformed message that was never forwarded (because it is not the case that `general` is approved) is therefore listed as `too_many_deliveries`.
 
 ### 4.2 Identifier of a forwarded malformed message (one rule)
 
@@ -180,7 +180,7 @@ State per run (in memory, F-002 run manager): entities of §4 with their message
 
 **Seed load** (not a send): messages go to the queue or the topic (and so the subscription) by `entityRole` in `messageId` order, and their ids **are** entered in the duplicate-detection record, as if just sent. The queue then reads `MSG-0001`, the malformed fixture, `MSG-0003` …, and last the duplicate fixture: a second stored copy of `MSG-0001` with its own `SequenceNumber`, placed **bypassing** duplicate detection (a send could not store it, in the mock or in the real service). In a sandbox with detection on, a person's second send keeps one copy; the expected result there is `received_once`.
 
-**Test controls** (functions on the mock object, for tests only; no HTTP route, no setting): `emptyRun(runId)` (no messages and no detection record); `forceReply(runId, { operationId, status, skip, times })` (answers the named operation with 400, 403, 404, 410, 500, 502, 503 or 504 without acting; `skip` lets earlier calls through); `requestLog(runId)`; a lower held-aside maximum at creation.
+**Test controls** (functions on the mock object, for tests only; no HTTP route, no setting): `emptyRun(runId)` (no messages and no detection record); `forceReply(runId, { operationId, status, skip, times })` (answers the named operation with 400, 403, 404, 410, 500, 502, 503 or 504 without acting; `skip` lets earlier calls through); `requestLog(runId)`; the maximum delivery counts of the queue, the subscription and the held-aside queue, as creation options (defaults 10, 10 and 2,000).
 
 | Rule | Statement |
 |---|---|

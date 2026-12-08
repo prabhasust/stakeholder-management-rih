@@ -65,8 +65,8 @@ A **second copy** is another stored message with the same `messageId` and a diff
 
 A message is malformed when its body fails `HubEventMessageBody`, or its `MessageId` is absent or is not a hub identifier (`^MSG-[A-Z0-9-]{1,60}$`). It is listed in `malformed` (identifier rule, `data-model.md` §4.2), and the call goes on with the next message. A malformed message is never treated as a duplicate, so it is never deleted as one.
 
-- **No approved data class** (the catalogue as it stands): nothing is sent. The connector keeps the lock until its Peek-Lock loop has ended, then Unlocks; so the same call cannot receive it again. `heldAside: false`. After the maximum delivery count the service holds it aside itself.
-- **A class is approved** (today: tests only): the connector sends the bytes to the held-aside queue (identifier rule, `data-model.md` §4.2), then deletes the original: `heldAside: true`. If the send fails, it gives the original back at the end of the loop, `heldAside: false`.
+- **`general` is not approved** (the catalogue as it stands approves nothing; another approved class makes no difference): nothing is sent. The connector keeps the lock until its Peek-Lock loop has ended, then Unlocks; so the same call cannot receive it again. `heldAside: false`. After the maximum delivery count the service holds it aside itself.
+- **`general` is approved** (today: tests only): the connector sends the bytes to the held-aside queue (identifier rule, `data-model.md` §4.2), then deletes the original: `heldAside: true`. If the send fails, it gives the original back at the end of the loop, `heldAside: false`.
 
 ## A failure part way through (`receive` and `listHeldAside`)
 

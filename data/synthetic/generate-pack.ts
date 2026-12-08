@@ -38,6 +38,8 @@ import {
 } from "./directory/generate-change-scenarios";
 import { createHubRecordItems } from "./hub-records";
 import { createFrameworkItems } from "./framework-items";
+import { createSys020AnswerKeyEntries, type MessagingAnswerKeyEntry } from "./messaging-answer-key";
+import { createMessagingPackItems } from "./messaging-events";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
 import { buildDesignSystem } from "./design-system-items";
@@ -91,7 +93,7 @@ export interface BuiltPack {
   /** F-010: what the web app shell should show for each seeded account (written by `writeLocalPack`). */
   shellAnswerKey: ShellAnswerKey;
   /** The pack items' entries, then F-043's, then F-008's, which give each connector test and its result as a pair. */
-  answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry | OutlookAnswerKeyEntry | OutlookOptInSummary>;
+  answerKey: Array<AnswerKeyRecord | ConnectorAnswerKeyEntry | OutlookAnswerKeyEntry | OutlookOptInSummary | MessagingAnswerKeyEntry>;
   /** The assistant's question set (F-019), as the sys-009 seed holds it. */
   questionSet: AssistantQuestion[];
   /** The assistant answer key (F-019 T017), one entry per assistant seed item. */
@@ -307,13 +309,15 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   ];
   const suggestedItem = createSuggestedQuestionsItem(access.seededHubUsers, suggestedQuestions);
   const suggestedQuestionsItem = { ...suggestedItem, seedTargets: routeItem(suggestedItem, routing) };
+  // F-040: the messaging records and messages go last of all (data-model section 6.1), so nothing earlier moves.
+  const messagingItems = createMessagingPackItems(access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
     packVersion: config.packVersion,
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem],
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...messagingItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -471,7 +475,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   return {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
-    answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries], questionSet,
+    answerKey: [...addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), ...simulation.answerKey, ...additions.answerKeyEntries, ...createSys020AnswerKeyEntries(pack.items)], questionSet,
     assistantAnswerKey: buildAssistantAnswerKey({
       packVersion: pack.packVersion, questionSet, users: access.loadedForm,
       assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,
@@ -548,7 +552,8 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants, recordsK
   const organisationOf = new Map(pack.syntheticPersons.map((person) => [person.personId, person.organisationId]));
   // A directory item's expected results are in the identity answer key (F-004), not in this one. An audit event or a
   // document label's are in the F-008 entries (FR-035), which give the test and the result as a pair.
-  const keptApart: ReadonlyArray<PackItem["kind"]> = ["directory", "audit-event", "document-labels"];
+  // F-040: a message's entry is its own (messaging-answer-key.ts); a source record is in no seed and has none.
+  const keptApart: ReadonlyArray<PackItem["kind"]> = ["directory", "audit-event", "document-labels", "hub-event-record", "hub-event-message"];
   const entries = pack.items.filter((item) => !keptApart.includes(item.kind)).map((item): AnswerKeyRecord => {
     if (item.kind === "flow-run") return createFlowAnswerKeyEntry(item);
     const interaction = item.kind === "interaction" ? item : item.commitment ? interactions.get(item.commitment.interactionId) : bySource.get(item.itemId);
@@ -661,7 +666,9 @@ function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: Rea
     approvedAt: null,
     reviewStatus: "pending",
   });
-  const itemRecords = items.map((item, index) => item.kind === "flow-run" || item.kind === "directory"
+  // F-040's records and messages hold structured fields only, as a flow run does.
+  const structuredOnly: ReadonlyArray<PackItem["kind"]> = ["flow-run", "directory", "hub-event-record", "hub-event-message"];
+  const itemRecords = items.map((item, index) => structuredOnly.includes(item.kind)
     ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
     : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));

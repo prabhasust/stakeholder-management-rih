@@ -4,8 +4,10 @@ import "../support/offline-setup";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { loadOpenApiContract } from "../../connectors/shared/openapi-contract";
+import { CON22_CONTRACT_PATH as CONTRACT_PATH, compileMessagingSchema, fieldsWithoutDataClass, unresolvedReferences } from "../helpers/con-22-contract-fields";
+import type { Json } from "../helpers/openapi-refs";
 
-const CONTRACT_PATH = "specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml";
 const HTTP_METHODS = ["get", "put", "post", "delete", "patch"];
 
 interface Operation {
@@ -27,5 +29,22 @@ describe("CON-22 contract (FR-014)", () => {
       .filter((operation) => JSON.stringify(operation.security) !== JSON.stringify([{ serviceIdentity: [] }]))
       .map((operation) => operation.operationId);
     expect(withoutIt).toEqual([]);
+  });
+
+  it("t_dcf_01 loads, resolves every reference and classes every property, parameter and header", () => {
+    const document = loadOpenApiContract(CONTRACT_PATH).document as unknown as Json;
+    expect(unresolvedReferences(document)).toEqual([]);
+    expect(fieldsWithoutDataClass(document)).toEqual([]);
+  });
+
+  it("t_dcf_01 a copy with one tag removed is reported by name", () => {
+    const copy = parse(readFileSync(CONTRACT_PATH, "utf8")) as { components: { schemas: { HubEventMessageBody: { properties: { recordId: Json } } } } };
+    delete copy.components.schemas.HubEventMessageBody.properties.recordId["x-data-class"];
+    expect(fieldsWithoutDataClass(copy as unknown as Json)).toEqual(["/components/schemas/HubEventMessageBody/properties/recordId"]);
+  });
+
+  it("t_dcf_01 both messaging schemas compile", () => {
+    expect(() => compileMessagingSchema("messaging-seed.schema.json")).not.toThrow();
+    expect(() => compileMessagingSchema("messaging-answer-key.schema.json")).not.toThrow();
   });
 });

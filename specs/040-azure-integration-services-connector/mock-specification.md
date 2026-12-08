@@ -14,7 +14,7 @@ The seed is built before the mock in the task order, so the mock accepts only a 
 
 ## Test controls
 
-Functions on the mock object, for tests only (no HTTP route, no setting): `emptyRun`, `forceReply` (a chosen status for a chosen operation, after `skip` calls, without acting), `requestLog`, and a lower held-aside maximum at creation (`data-model.md` §9).
+Functions on the mock object, for tests only (no HTTP route, no setting): `emptyRun`, `forceReply` (a chosen status for a chosen operation, after `skip` calls, without acting), `requestLog`. The maximum delivery counts of the queue, the subscription and the held-aside queue are creation options of the mock, with defaults 10, 10 and 2,000 (`data-model.md` §4.1 and §9).
 
 ## Business rules it applies
 

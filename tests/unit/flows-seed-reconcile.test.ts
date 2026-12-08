@@ -60,9 +60,10 @@ describe("seed reconciliation with the pack", () => {
       const routed = itemsForTarget(seed.targetSysId, pack.items);
       // F-017: the mail and calendar seeds hold one copy of each routed message or meeting per owner, so their count
       // is the copies the routed items give (mail-calendar-forms.ts), still with two fixtures.
-      const expected = isOutlookTarget(seed.targetSysId)
-        ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).length
-        : routed.length;
+      // F-040: the messaging seed holds one record for each routed message and none for the records they are about.
+      let expected = routed.length;
+      if (isOutlookTarget(seed.targetSysId)) expected = deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).length;
+      if (name === "sys-020.json") expected = routed.filter((item) => item.kind === "hub-event-message").length;
       expect(seed.records, name).toHaveLength(expected + FIXTURES_PER_SEED);
       // The audit and labels seed (SYS-010) marks its own records with a kind and an access mark (F-008); a flow run is never among them.
       expect(seed.records.some((record) => record.kind === "flow-run" || (name !== "sys-010.json" && record.accessPlant !== undefined)), name).toBe(false);

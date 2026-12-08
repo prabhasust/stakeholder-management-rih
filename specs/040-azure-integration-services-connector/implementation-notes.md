@@ -4,11 +4,46 @@ Written by the implementer (role B08). `tasks.md` is changed only by ticking box
 
 ## Progress
 
+Times are local, 2026-12-08. No commit is made by this run.
+
+| Task | Time | Command and result |
+|---|---|---|
+| T001 | 12:46 | `npm test -- tests/contract/con-22-contract.test.ts tests/contract/served-contracts.test.ts`: 5 passed |
+| T002 to T005 | 12:47 | document corrections only |
+| T006 | 12:48 | base `build`, `lint`, `type-check`, `generate`, `validate`, `reconcile`: pass |
+| T007, T008 | 12:48 | `npm test -- tests/contract/con-22-contract.test.ts tests/unit/con-22-limiter.test.ts`: pass |
+| T044, T009 | 12:49 | `npm test -- tests/contract/identity-mock-contract.test.ts tests/contract/f004-contracts.test.ts`: 34 passed |
+| T010 to T012 | 12:50 | `npm test -- tests/security/ identity- mock-token`: 100 files, 658 passed, 2 todo |
+| T013 to T015 | 12:58 | `npm run generate`, `validate`, `reconcile`: pass. `npm test -- tests/unit tests/contract --maxWorkers=3`: 4,344 passed, 1 failed (`flows-seed-reconcile`, a record count); that file re-run after its SYS-020 branch: pass. `type-check` (after adding `invalid_scope` to the identity mock's `OAuthErrorName`, a T012 fix), `lint`: pass |
+
+Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (`syn_seed_01` sets aside the 24 new items and checks their kinds), `seed-routing.test.ts` (SYS-020 branch), `flows-seed-reconcile.test.ts` (the messaging seed holds one record for each routed message, 18, plus its two fixtures).
+
 ## First failing run
+
+| Test | Seen failing |
+|---|---|
+| T001 operation security; `served-contracts.test.ts` | 12 operations named; the contract unlisted |
+| T-DCF-01 | regression guard (the contract was already classed); its mutation is the permanent case that removes `recordId`'s tag and expects it named |
+| T-LIM-02 | `createRequestRateLimiter is not a function` |
+| T-ID-02 | 7 of 10 failed (401 where a token or `invalid_scope` was expected) |
+| T-SEED-01, -02, -03, -06 and `syn_seed_01`, `seed-routing` | missing module `messaging-events`; the old `sys-020.json` refused by the messaging seed schema; 24 expected items absent |
+| T-SEED-07 | regression guard. Mutation: the recorded fingerprint of `sys-006.json` was changed (editing the seed itself needs an approval this run does not have); the test failed naming `sys-006.json`; restored, passes |
 
 ## Plan documents updated
 
 ## Base values
+
+Read in this checkout on 2026-12-08 before any code change (T006), all **Observed**.
+
+| Value | Found |
+|---|---|
+| `packVersion` in `data/synthetic/config/pack.json` on this branch | `2.11.0` (F-051) |
+| Base branch the feature merges into | `chore/sdd-factory-setup` (`main` is at pack 2.8.0 and is not the merge target) |
+| Pack version on that base now | `2.12.0` (F-016 merged after this branch's last base merge `d1f5e9b`). F-040 therefore takes the next free minor, `2.13.0` (T042) |
+| Files in `data/synthetic/seeds/` | 25 |
+| Runtime package versions | `@azure/msal-browser` 5.30.0, `@azure/msal-react` 5.8.3, `ajv` 8.17.1, `ajv-formats` 3.0.1, `jose` 6.2.19, `react` 19.3.1, `react-dom` 19.3.1, `yaml` 2.8.0 |
+| Base `build`, `lint`, `type-check`, `generate`, `validate`, `reconcile` | all pass. `lint` first failed with no output because the worktree had no `node_modules/.bin`; `npm ci` (locked versions, no package added) fixed it |
+| SYN §9 volumes | organisations 10, government people 40, interactions 150, engagers 8, Evoenergy accounts 12 (`tests/fixtures/messaging-seed/seeds-before.json`, 24 seed fingerprints) |
 
 ## Hand-offs
 

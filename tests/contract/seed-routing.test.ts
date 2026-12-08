@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkStructure } from "../../data/synthetic/check-structure";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { compileMessagingSchema } from "../helpers/con-22-contract-fields";
 import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
@@ -30,7 +31,18 @@ function schemaCheckFor(targetSysId: string): (written: unknown) => unknown[] {
   // F-017: the mail and calendar seeds have their own profiles of the F-003 contract (data-model §8).
   if (targetSysId === "SYS-002") return schemaProblems(MAIL_SEED_SCHEMA_PATH);
   if (targetSysId === "SYS-021") return schemaProblems(CALENDAR_SEED_SCHEMA_PATH);
+  // F-040: the messaging seed has its own profile (it names each record's kind). Compiled with Ajv 2020, because
+  // checkStructure ignores `unevaluatedProperties`.
+  if (targetSysId === "SYS-020") {
+    const validate = compileMessagingSchema("messaging-seed.schema.json");
+    return (written) => (validate(written) ? [] : [...(validate.errors ?? [])]);
+  }
   return (written) => checkStructure(seedSchema, written);
+}
+
+/** F-040: of the items routed to SYS-020 only the messages become records; the six source records are in no seed. */
+function routedItems(targetSysId: string) {
+  return pack.items.filter((item) => item.seedTargets.includes(targetSysId) && item.kind !== "hub-event-record");
 }
 
 describe("SYN-SEED-01 24 seeds from the catalogue", () => {
@@ -53,7 +65,7 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
 describe("FR-007 each seed holds the items routed to it", () => {
   it("holds non-fixture records equal to the items whose seedTargets name its system", () => {
     for (const seed of seeds) {
-      const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId));
+      const routed = routedItems(seed.targetSysId);
       // F-017: a mail or calendar seed holds one copy per owner of each routed message or meeting (`SRC-006-U003`).
       const expected = (isOutlookTarget(seed.targetSysId)
         ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).map((record) => record.itemId)

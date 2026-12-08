@@ -22,7 +22,7 @@ Connector (catalogue `pattern: connector`), called by hub services only; no web-
 |---|---|---|
 | `publishToQueue` | One hub message to `CON22_QUEUE` | `sendMessage` |
 | `publishToTopic` | One hub message to `CON22_TOPIC` | `sendMessage` |
-| `receive` | Up to 32 messages from the queue or the subscription; second copies removed and reported; malformed reported, and moved only while a class is approved | `peekLockFromQueue` / `peekLockFromSubscription`; `deleteLocked…` (duplicates); `sendMessage` to `CON22_HELD_ASIDE_QUEUE` then `deleteLocked…` (malformed, class approved), otherwise `unlock…` after the loop |
+| `receive` | Up to 32 messages from the queue or the subscription; second copies removed and reported; malformed reported, and moved only while `general` is approved | `peekLockFromQueue` / `peekLockFromSubscription`; `deleteLocked…` (duplicates); `sendMessage` to `CON22_HELD_ASIDE_QUEUE` then `deleteLocked…` (malformed, `general` is approved), otherwise `unlock…` after the loop |
 | `settle` | `done` or `give_back` | `deleteLocked…` / `unlock…` |
 | `listHeldAside` | Up to 50 held-aside items with reason; all locked, then all given back | `peekLockFrom…DeadLetter` (queue, subscription, held-aside queue), `peekLockFromQueue` on the held-aside queue; then `unlock…` for each |
 | `startWorkflow` | Starts a listed workflow with a hub message | `invokeWorkflowTrigger` |
@@ -42,7 +42,7 @@ No operation reaches an operational technology, energy-market or customer system
 | Direction | Fields | Classes |
 |---|---|---|
 | Out (publish, workflow) | the six `HubEventMessage` fields; `BrokerProperties.MessageId`, `ContentType`; request id; tracking id | all `general` (spec data table) |
-| Out (malformed forward, **only while a class is approved**) | the received bytes unchanged, `srih-held-reason`, `srih-original-message-id` | labelled `general`; never parsed; stays inside SYS-020 |
+| Out (malformed forward, **only while `general` is approved**) | the received bytes unchanged, `srih-held-reason`, `srih-original-message-id` | labelled `general`; never parsed; stays inside SYS-020 |
 | In | message body (validated), `BrokerProperties` (`MessageId`, `LockToken`, `LockedUntilUtc`, `DeliveryCount`, `SequenceNumber`, `EnqueuedTimeUtc`, `DeadLetterReason`), run reference | `general` |
 
 **Classes the target may receive**: none today (`data_classes: []`, **Observed**). The connector holds `SYS020_APPROVED_DATA_CLASSES = []` (equal to the catalogue, T-DCF-02), refuses every publish and workflow call with `forbidden` (`no_approved_data_class: SYS-020`) before any call, and moves no malformed message. The compliance owner has decided `general` only (OI-04, 8 December 2026); nothing is sent until a person records it in the catalogue. **Records**: hub-wide, General or Sensitive only (FR-009, OI-05 (c)). The data-class map per field is read from the contract's `x-data-class` (`mapping.ts`); F-002's `filterDataClasses` runs before every send; a dropped field is logged by name only; `prohibited` is never sent. Location passed to the filter: `Australia` in simulated mode (loopback mock); `CON22_PROCESSING_LOCATION` mapped to `Australia` only for the four Australian regions in sandbox.
