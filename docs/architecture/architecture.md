@@ -3925,3 +3925,169 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 | `specs/051-design-system-families-for/plan.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
+
+## 16. F-015 role lens (proposal, plan stage)
+
+**Source**: `specs/015-role-lens/plan.md`, ADR-F015-01 to ADR-F015-06, CR-F015-01 to CR-F015-05.
+**Status**: Proposal for G3. Builds on §15 (F-016) and §14 (F-051). Nothing here is built yet.
+
+### 16.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+```
+
+No new external system, connector, identity or direct call. New for F-015: three read doors, lens inputs on four
+existing doors, suggestion decisions on F-016's save, a second yes-or-no on F-016's hidden-links question, one column
+and one rule (RS-21) on `srih_aisuggestion`.
+
+### 16.2 Containers (delta)
+
+```text
+Web app
+  shared/role-lens/* (RoleLens, RoleLensProvider + useRoleLens, RoleLensSummary, RoleLensEmpty, words, client)  <- shared
+  shared/components/AiSuggestedMark
+  shared/shell/browser-marks: + session mark srih.roleLens (cleared at sign-out)
+  features/register/Person-, OrganisationRecordPage: RoleLens under the tabs; Summary lists and tiles via listLinkedRecords
+  shared/timeline: getTimeline sends lens; features/interactions: form rows from listRoleSuggestions; removed list lens
+  features/framework-proving: RoleLens on the proving lists and the proving timeline
+Backend-for-frontend
+  api/role-lens-doors.ts (getRoleLensChoices, listLinkedRecords, listRoleSuggestions)
+     --> role-lens/* (lens-input, lens-match, lens-choices, role-suggestions, suggestion-outcomes)
+     --> register/linked-records (keep-predicate before the 100 cut), roll-up (F-014)
+     --> interactions/interaction-entry-kind (role post-filter + lens), interaction-write-doors (save, confirm)
+     --> assistant/ai-controls-routes (field-mode reader), ai-switch (F-019)
+     --> F-006 access reads / changes / log
+Connectors
+  CON-08: + ai-suggestion.suggestedPerson; hasHiddenLinks -> {hidden, hiddenWithoutRole}; change sets with ai-suggestion updates
+Mocks
+  records mock: + RS-21 (suggestion takes the stricter access of interaction and person; hidden with another's draft);
+                srih_HasHiddenLinks answers HasHiddenLinksWithoutRole
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides; the lens arrives as two role ids or a
+`lens` body and is checked for side). **B2** backend ↔ CON-08 as the signed-in user (row security in the store; the mock
+applies its copies RS-03, RS-09, RS-20, RS-21). No other boundary is crossed.
+
+### 16.3 Data flows
+
+1. Lens choice: user picks a pill → session mark → each list door receives the two role ids.
+2. Filtered list: door → links of the chosen roles (or of the candidate records) read as the user → I-LENS-1 →
+   cut / page / count → reply.
+3. Suggestions: form → `listRoleSuggestions` → draft, suggestions, links, people, AI settings read as the user →
+   shown rows.
+4. Save: rows + `suggestion` ids + `rejectedSuggestions` → one change set (links with derived role source; suggestion
+   `action`, `user`, `time`).
+5. Confirm: C1 (visible role-less, shown pending, hidden role-less) → C2 (other hidden) → C3, C4 → status confirmed.
+
+### 16.4 Text sequences (each with its failure path)
+
+**S1 — Choose a role on a person page**
+
+```text
+Web app: user chooses "Regulator" in External role -> session mark srih.roleLens {externalRole: R}
+Web app -> Backend: GET /api/v1/register/people/P/linked-records?externalRole=R (token, X-Request-Id)
+Backend -> F-006: decide view; read person P as U (404 if not visible)
+Backend -> CON-08: P's links; their commitments, issues, risks, documents (as U)          [F-014 reads]
+Backend -> CON-08: links whereIn artefact [candidate ids] (as U, chunks of 100)
+Backend -> Backend: keep records with a visible link holding R; then cut each list at 100 (more)
+Backend --> Web app: 200 LinkedRecordsView {linked, rollUpComplete}
+Web app -> Backend: POST /api/v1/timeline/query {recordType: person, recordId: P, lens: {externalRole: R}}
+Backend: F-016 timeline; role post-filter keeps entries with a visible link holding R
+Web app: lists, tiles ("n with the chosen role"), W-05, W-07
+
+Failure paths:
+R is a client-side role -> 400 role_side_mismatch naming externalRole -> lens drops the choice, shows All contexts
+Store down / slow / bad data -> 503 -> W-10 + Try again; the choice stays
+Throttled -> 429 Retry-After -> W-10
+No visible record holds R -> empty lists -> W-08 + "Show all contexts"
+Organisation with > 300 people -> rollUpComplete false -> W-14
+```
+
+**S2 — A paged list with the lens (removed interactions; proving list)**
+
+```text
+Web app -> Backend: GET /api/v1/interactions/removed?removal=archived&externalRole=R&pageSize=25
+Backend -> F-006: right of the kind, in scope
+Backend -> CON-08: links where role = R (as U), pages of 100, at most 5,000 -> artefact ids of table interaction
+Backend -> CON-08: removed interactions whereIn id (as U, chunks of 100), sorted removedOn desc, id
+Backend -> Backend: page after the lens; cursor over the sorted set
+Backend --> Web app: 200 {items, pageSize, complete, nextCursor}
+
+Failure paths:
+More than 5,000 visible links hold R -> complete false -> W-15
+User without the kind's right -> 403 (as today)
+Store fault -> 503 / 429 -> W-10; nothing partial
+```
+
+**S3 — Open a draft with suggestions**
+
+```text
+Web app -> Backend: GET /api/v1/interactions/D (F-016) and GET /api/v1/interactions/D/role-suggestions
+Backend -> CON-08: read D as U (404 if another's draft, hidden, removed)
+Backend -> F-019: field modes capture-item.people, capture-item.roles; AI switch (as U)
+Backend -> CON-08: ai-suggestion where targetRecord = interaction:D, field = roles, action null (as U; RS-21 applies)
+Backend -> CON-08: D's links; suggested people whereIn id (as U); roles whereIn id
+Backend -> Backend: keep S1-S4; role null when F-016 FR-015 would not allow it
+Backend --> Web app: 200 {suggestions}
+Web app: one row per suggestion; role pre-filled + "AI suggested" (or no role, no mark)
+
+Failure paths:
+A setting is off -> empty list -> no row; save and confirm not blocked
+Settings or store unreadable -> 503 -> W-18; form works without suggestion rows
+Suggested person not openable -> left out (no name, no count)
+```
+
+**S4 — Save the decisions**
+
+```text
+Web app -> Backend: PATCH /api/v1/interactions/D {people: [{person, role, suggestion?}], rejectedSuggestions: [ids]} (If-Match, Idempotency-Key)
+Backend -> F-006: decide edit (owner only for a draft)
+Backend -> Backend: shown suggestions of stored D (S3 reads); each must be on a row or rejected
+Backend -> Backend: role source per new link (ai-confirmed if role = suggested role, else user)
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [update D; create/archive links; update ai-suggestion action, user, time] (as U)
+Backend --> Web app: 200 WriteResult
+
+Failure paths:
+A shown suggestion neither kept nor rejected -> 400 people suggestion_not_decided -> W-19; nothing saved
+A suggestion id not shown for D -> 400 people suggestion_not_shown (one body)
+Store fails inside the change set -> nothing written; suggestions stay pending -> F-016's busy message
+Stale version -> 412 (F-016)
+More than 60 writes -> 400 people with F-016's "too many changes" sentence
+```
+
+**S5 — Confirm a draft with a hidden link that has no role**
+
+```text
+Web app -> Backend: POST /api/v1/interactions/D/confirm (If-Match, Idempotency-Key)
+Backend -> F-006: owner check; decide edit
+Backend -> CON-08: srih_HasHiddenLinks(D) as U -> {HasHiddenLinks: true, HasHiddenLinksWithoutRole: true} (logged)
+Backend -> Backend: C1 -> confirm_rule_role_missing
+Backend --> Web app: 400 people "Each person needs a role before you can confirm. Add the missing roles."
+
+Failure paths:
+Hidden link with a role only -> C2 -> F-016's hidden-people sentence
+Shown pending suggestion -> C1 -> same missing-role sentence
+Store question unavailable (sandbox/live before DEC-F015-02) -> 503; stays Draft
+All rules met -> 200; status confirmed
+```
+
+### 16.5 Processing locations added by F-015
+
+None new. All parts run in the browser, the backend-for-frontend and CON-08 already listed in §15.5; the records mock on
+loopback in simulated mode.
+
+### 16.6 Rollback (F-015)
+
+Revert the F-015 merge: the lens, the three doors and the lens inputs go; F-016's interaction contract returns to 1.0.0;
+the mock loses RS-21 and the second answer. The `suggestedPerson` column, if already added in a real store, stays
+unused (additive). Rebuild pack 2.12.0 with `npm run generate`. No data migration.
+
+### 16.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/015-role-lens/plan.md` | plan stage | see G3 pack |
+| `specs/015-role-lens/contracts/role-lens-bff.openapi.yaml` | 1.0.0 (plan stage) | see G3 pack |
+| `specs/015-role-lens/spec.md` | G2-approved | `f6ce17843085` |

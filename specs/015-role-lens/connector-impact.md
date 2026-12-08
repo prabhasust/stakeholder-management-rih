@@ -30,4 +30,4 @@ are written once and run in both modes; the sandbox run is a person's (`sandbox-
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `governance/semantics/integration-catalogue.yaml` | v2.7.0 | `1b2e5801a998` |
-| `governance/standards/connector-framework-standard.md` | as in repo | `9ec22835bc2e` |
+| `governance/standards/connector-framework-standard.md` | 2.7.0 | `9ec22835bc2e` |

@@ -64,5 +64,5 @@ Graph scope.
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/015-role-lens/spec.md` | G2-approved | `f6ce17843085` |
-| `governance/standards/security-standard.md` | as in repo | `4b287bcff04c` |
+| `governance/standards/security-standard.md` | 2.7.0 | `4b287bcff04c` |
 | `specs/016-interaction-history/architecture/ADR-F016-09-hidden-links-asked-of-the-store.md` on `b97e7df` | accepted with conditions | `516ac85d50a0` |

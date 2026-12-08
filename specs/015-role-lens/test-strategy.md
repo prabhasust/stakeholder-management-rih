@@ -48,4 +48,4 @@ hidden-links answer are proved only by a person's sandbox run (connector-impact.
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/015-role-lens/spec.md` | G2-approved | `f6ce17843085` |
-| `governance/standards/integration-architecture-standard.md` | as in repo | `7b5197993ef7` |
+| `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |

@@ -78,7 +78,7 @@ No `NEEDS CLARIFICATION` remains: research R-01 to R-18 resolve every unknown.
 
 ## Constitution Check — by principle
 
-Every principle of constitution 1.5.0, its control in `governance/gates/gate-catalogue.yaml` (SHA-256 `06b04dc70974`)
+Every principle of constitution 1.5.0, its control in `governance/gates/gate-catalogue.yaml` 2.7.0 (SHA-256 `06b04dc70974`)
 and where the evidence is. "Open" means a named decision closes it; it is not marked as passed.
 
 | Principle | Control | Status | How the plan meets it | Evidence |
@@ -97,7 +97,7 @@ and where the evidence is. "Open" means a named decision closes it; it is not ma
 | P12 Performance within budget | GTE-PERF-01 | Pass for budgets; timing **Open** under WVR-PERF-01 | store-call budgets per door; 3 s measured before F-036 | `nfr-verification-plan.md`; TS-24 |
 | P13 Accessibility | GTE-A11Y-01 | Pass (plan) | radiogroups, keyboard, `aria-checked`, live summary, mark with text, axe on every state | `contracts/role-lens-ui.md` §7; TS-20 |
 | P14 Cost is a design input | GTE-COST-01 | Pass | zero new cash cost with the reason per line; cost owner named as an assumption (DEC-F015-06) | `cost-model.md` |
-| P15 Approved technology only | GTE-ARCH-04 | Pass | no new package or service (`technology-radar.yaml` SHA-256 `9f509be5d13a`) | Technical Context |
+| P15 Approved technology only | GTE-ARCH-04 | Pass | no new package or service (`technology-radar.yaml` 2.7.0, SHA-256 `9f509be5d13a`) | Technical Context |
 | P16 Client-neutral core | GTE-ARCH-02 | Pass | roles are configuration rows; client roles are labelled placeholders (A-04); words in one file | ADR-F015-01; data-model §5 |
 | P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §16: context, containers, trust boundaries, flows, five sequences with failure paths | architecture §16 |
 | P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | Pass | no new backend; CON-08 and the records mock changed together (CR-F015-03); live refused | `connector-impact.md` |
@@ -381,15 +381,15 @@ Nothing is added without a requirement.
 | `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/baseline/synthetic-data-spec.md` | v1.3 | `dcb73641ab2f` |
-| `governance/gates/gate-catalogue.yaml` | as in repo | `06b04dc70974` |
+| `governance/gates/gate-catalogue.yaml` | 2.7.0 | `06b04dc70974` |
 | `governance/semantics/integration-catalogue.yaml` | v2.7.0 | `1b2e5801a998` |
-| `governance/standards/technology-radar.yaml` | as in repo | `9f509be5d13a` |
-| `governance/standards/integration-architecture-standard.md` | as in repo | `7b5197993ef7` |
-| `governance/standards/frontend-standard.md` | as in repo | `b8e12203c5c5` |
-| `governance/standards/backend-service-standard.md` | as in repo | `b96caee32b67` |
-| `governance/standards/api-contract-standard.md` | as in repo | `48086e869ec3` |
+| `governance/standards/technology-radar.yaml` | 2.7.0 | `9f509be5d13a` |
+| `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |
+| `governance/standards/frontend-standard.md` | 2.7.0 | `b8e12203c5c5` |
+| `governance/standards/backend-service-standard.md` | 2.7.0 | `b96caee32b67` |
+| `governance/standards/api-contract-standard.md` | 2.4.0 | `48086e869ec3` |
 | `.specify/presets/governed-sdd/templates/plan-template-governance.md` | governed-sdd | `623b16a9509b` |
-| `prompts/plan-context.md` | as in repo | `11be95e967fb` |
+| `prompts/plan-context.md` | unversioned | `11be95e967fb` |
 | `prompts/author-self-check.md` | plan list | `1bc0523273b1` |
 | `specs/016-interaction-history/plan.md` on `b97e7df` | merged | `5e1481453895` |
 | `specs/016-interaction-history/contracts/interaction-bff.openapi.yaml` on `b97e7df` | 1.0.0 | `8b321ef30e59` |
