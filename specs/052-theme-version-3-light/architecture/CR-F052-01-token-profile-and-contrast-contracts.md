@@ -70,6 +70,8 @@ Code: `token-pairs.ts` (the pair list of `data-model.md` §4; `REQUIRED_RATIO` w
 | `tests/e2e/design-shell-theme.spec.ts` | also: where it asserts the sidebar focus ring in the sidebar text colour or the pill in brand primary, version 3 values |
 | `tests/e2e/design-brand-switch.spec.ts` | the "no package placeholder" list leaves out values a non-overridden role also holds; sidebar text, current text and tile icon are asserted positively (TS-12) |
 | `tests/unit/design-screen-list.test.ts`, `tests/e2e/design-screens.ts`, `design-screen-states.ts` | FR-013 states added; nothing removed |
+| `tests/e2e/design-accessibility.spec.ts` (added at tasks feedback 1) | a sidebar control's focus ring is expected in `color.focus.ring`, no longer in the sidebar text colour (FR-005) |
+| `tests/e2e/design-polish.spec.ts` (added at tasks feedback 1) | current navigation item weight 700 → 500; the bar is still asserted |
 
 None of these changes what a test asserts about behaviour, data, access rules or words.
 

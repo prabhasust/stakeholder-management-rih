@@ -6,9 +6,9 @@ Ready for review
 
 | File | SHA-256 |
 |---|---|
-| `specs/052-theme-version-3-light/tasks.md` | `97c7f357d9ddfcdf10988d7dc240355ba2a02c4a0eba973550499b4b2f23558d` |
+| `specs/052-theme-version-3-light/tasks.md` | `d45b8a0f1bf863d039acbca84d04825402ed6817eb63c178542cd141cd26c766` |
 | `specs/052-theme-version-3-light/traceability.md` | `84f386f065bf2ced2765d40dc495ceaab07d5c4b9796cc514da053eb9141797e` |
-| `specs/052-theme-version-3-light/analysis.md` (copy: `governance/packs/052-theme-version-3-light/analysis-report.md`) | `155c5ddb812b4cea5a955d2b6fbfab8bf902aa1deaeef4254a6a4bcc72f8f1cb` |
+| `specs/052-theme-version-3-light/analysis.md` (copy: `governance/packs/052-theme-version-3-light/analysis-report.md`) | `d7d79480f05a314079327ece7446a48ad63e0103f7350530df269e1fc8d84dc8` |
 
 Inputs, unchanged since their approval: `spec.md` `fef2170da7a6…`; `plan.md` `da6822c0957f…`;
 `governance/approvals/052-theme-version-3-light/G3.yaml` `240e17c3d821…` (untracked in git on this branch).
@@ -20,7 +20,7 @@ Inputs, unchanged since their approval: `spec.md` `fef2170da7a6…`; `plan.md` `
 | `test-strategy.md` | `8aa9481ab87fb17bf564f96c389d227b12b8611028a9e80bd9884eba8eb2e2a3` |
 | `architecture/ADR-F052-01-version-3-theme-as-token-values.md` | `c3d34e271d155a0d3cd09d67ac76969b22f13b0ca37980b9f8cc8046b9e1bafd` |
 | `architecture/ADR-F052-02-text-size-is-not-a-profile-setting.md` | `57d5ecf48a713f95792b3dfe16e4e19ba0856daf8b728c66a932c9e86934a8d2` |
-| `architecture/CR-F052-01-token-profile-and-contrast-contracts.md` | `6cc5a54853cc09f4019adbf03d984b6b5a043809659ac3a4261152571231c481` |
+| `architecture/CR-F052-01-token-profile-and-contrast-contracts.md` | `da97ec571317dd0e219ca098f3b99103efc136209c3e7a638dc6746e5850698e` |
 | `architecture/CR-F052-02-ui-contracts-current-item-and-theme-text.md` | `b495e5e43245e4983a84a7a98418d4b8b4e98987965ffd4e22906b262cf50f88` |
 
 ## 2. Summary in five lines
@@ -39,14 +39,16 @@ F-013 and F-051; `spec.md` cites them as sources.
 
 ## 4. Review results
 
-`/speckit.analyze` ran on 8 Dec 2026 (`analysis.md`). **Critical Issues Count: 0**, High 0, Medium 2, Low 8. Every requirement and every buildable success criterion has a task, and no task contradicts the plan or the constitution.
+`/speckit.analyze` ran on 8 Dec 2026 (`analysis.md`). **Critical Issues Count: 0**, High 0, Medium 2, Low 6 (C1 and C2 closed). Every requirement and every buildable success criterion has a task, and no task contradicts the plan or the constitution.
 
 Two Medium findings need a decision at G4:
 
 - **I1**: FR-020 and SC-004 ask for 6 pictures per screen. The plan gives the More panel only its 3 phone pictures, because the panel exists only under 768 px. Please record this exception as a decision.
 - **G1**: G3 does not pin the ADR files, the CR files or `test-strategy.md`. Please pin them using the hashes in §1.
 
-The Low findings (C1, C2, A1, F1 to F4, U1) can be handled during the build and recorded in `implementation-notes.md`. No independent review of the task list has been made.
+The open Low findings (A1, F1 to F4, U1) can be handled during the build and recorded in `implementation-notes.md`.
+
+Independent review pass 1 (`reviews/tasks-review.md`) found 2 blocking and 7 smaller points. All are answered under tasks feedback 1 (§6). No second review pass has been made yet.
 
 ## 5. Choices the task list adds to the plan, and open items
 
@@ -65,12 +67,19 @@ worktree; T029 then stops and asks the coordinator.
 
 ## 6. Changes since last approval
 
-First G4 pack for F-052. The analyze stage added the analysis report and updated §1, §4, §5 and §8. `tasks.md` is unchanged (same hash).
+No G4 approval exists yet. Changes under tasks feedback 1 (8 Dec 2026), still 33 tasks:
+
+- **B1**: the risk grid and the progress track now read the new colour roles, with a failing test first (T011, T016, T017).
+- **B2**: every FR-003 row on the base is asserted, colour included, and so are the bottom bar and sidebar colours (T014, T016, T017).
+- **Smaller points**: sidebar focus-ring assertion (T015, T025, CR-F052-01 D); V3 checks under the second brand (T026); refusal of bad values in the five new colours (T010); compact-density layout capture (T003, T029); cast check over `target.html` (T030); secondary button (T016); breakpoints (T028).
+- **Found at the author's self-check**: `design-polish.spec.ts` expects the current item at weight 700, and no task or CR row named it (T016, CR-F052-01 D). `design-shell-theme.spec.ts` expects a serif title, now named in T014.
+- **Differs from G3-approved text**: research R-06 and data model §6 describe a comfortable-only capture (`review/impact.md`).
 
 ## 7. Agent self-check
 
 - G3 checked before and after writing: **GATE CHECK PASSED** (Observed). The before-tasks hook's check is that same command.
 - The tasks list of `prompts/author-self-check.md` was applied.
+- After tasks feedback 1: `check_traceability.py --feature 052 --stage tasks` **PASSED**, 33 tasks (Observed). The gate check was not re-run, as `prompts/apply-feedback.md` says.
 - `setup-tasks.sh` was not run (no permission); paths and templates were read by hand.
 - No human-owned file edited. No application code changed. No tests, build or lint run: this stage writes documents only.
 - No stop event. No injection suspect.

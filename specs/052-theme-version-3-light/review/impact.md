@@ -22,3 +22,14 @@ No tasks exist yet, so none is invalidated.
 | `spec.md`, `clarifications-pending.md` (not edited at the plan gate) | FR-010 and Q6 still say "assumed - pending review"; the coordinator accepted the default (`checklists/open-items.md`, OI-F052-02) |
 | G3 pack | New hashes for the edited files and the re-drawn target (panel 4b) |
 | Independent review | Pass 1 is answered; `reviews/plan-review.md` is left as written |
+
+## Impact of tasks feedback 1 (8 Dec 2026)
+
+Still 33 tasks. No task is added, removed or reordered.
+
+| Where | What changed or differs |
+|---|---|
+| `architecture/CR-F052-01` D (not pinned by G3) | Two rows added: `design-accessibility.spec.ts` (sidebar focus ring) and `design-polish.spec.ts` (current item weight, found at the author's self-check) |
+| `research.md` R-06, `data-model.md` §6 (G3 approved, not edited) | They describe a comfortable-density capture only. T003 and T029 also capture the list, record and form screens in compact, and each record names its `density` |
+| `analysis.md`, its pack copy, the G4 pack | Findings C1 and C2 are closed; hashes updated |
+| `reviews/tasks-review.md` | Pass 1 is answered; the file is left as written |

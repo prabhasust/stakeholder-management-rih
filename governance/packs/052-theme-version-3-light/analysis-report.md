@@ -2,7 +2,7 @@
 
 # Specification analysis report: F-052 Theme version 3 (`/speckit.analyze`)
 
-**Stage**: analyze (G4) | **Date**: 2026-12-08 | **Role**: B07 | **Read-only**: `spec.md`, `plan.md` and `tasks.md` were not changed.
+**Stage**: analyze (G4) | **Date**: 2026-12-08 | **Role**: B07 | **Read-only**: the analysis changed no file. Updated after tasks feedback 1 (last section but one).
 
 **Gate**: `python3 governance/scripts/check_gate.py --feature 052 --gate G3` printed **GATE CHECK PASSED** (Observed; WVR-001 note).
 `check-prerequisites.sh` was not run (it needs approval in this session); the three files were found and read by hand.
@@ -14,8 +14,8 @@ Extension hooks: `.specify/extensions.yml` has no `before_analyze` or `after_ana
 |---|---|---|---|---|
 | I1 | MEDIUM | spec.md FR-020, SC-004, Story 4 sc. 1; plan.md "Screens" (para. before table); tasks.md T030 | The spec requires 6 screenshots for **every** FR-013 screen. The plan and T030 give the More panel only its 3 phone pictures, because it exists only under 768 px. The exception is sensible but SC-004 ("100% … have 6 screenshots") cannot be met as written. | Coordinator records the More panel exception as a decision at G4 (or a spec change note), so G5 does not read SC-004 as failed. No task change needed. |
 | G1 | MEDIUM | `governance/approvals/052-theme-version-3-light/G3.yaml` `artifacts`; tasks.md T008, T009, T013, T015 | G3 pins 7 files. It does not pin `architecture/ADR-F052-01`, `ADR-F052-02`, `CR-F052-01`, `CR-F052-02`, `test-strategy.md`, `design/target.html`, `nfr-verification-plan.md` or `connector-impact.md`. T009 and T015 apply the CR tables "exactly", and every task names a TS-## set, so a later edit to those files would change the build with no stale signal. The G4 pack calls `test-strategy.md` "unchanged since approval", which the G3 record cannot show. | The G4 approver pins these files with the hashes in "Sources used" below (for example in the G4 record). |
-| C1 | LOW | spec.md FR-006 ("Secondary buttons stay white and outlined"); tasks.md T016, T019 | No task asserts the secondary button's white fill and outline. T016 and V3-C cover only the primary button. | Add one assertion to T016 during the build (note it in `implementation-notes.md`), or accept that F-051's existing button checks guard it. |
-| C2 | LOW | spec.md Story 5 sc. 5; tasks.md T028; test-strategy.md TS-17 | The scenario requires that no section names "a breakpoint the app does not have". T028's test checks that 768 and 1200 px are present, not that no other breakpoint is named. | T028's test also fails on any other px breakpoint named in §4. |
+| C1 | Closed | spec.md FR-006; tasks.md T016 | Closed by tasks feedback 1: T016 asserts the secondary button's fill, edge and label. | None. |
+| C2 | Closed | spec.md Story 5 sc. 5; tasks.md T028 | Closed by tasks feedback 1: T028 fails on any breakpoint other than 768 and 1200 px. | None. |
 | A1 | LOW | spec.md FR-018 ("The build MUST fail if any pair fails"); package.json `build` | `npm run build` runs `scripts/validate-foundation.ts`, not the contrast report. In practice the failure comes from `npm test` (contrast tests under the Vitest `**/*.test.ts` include) and the non-zero exit of `npm run tokens:contrast` (T012). "The build" is not defined. | T012's failing-run note names the command that fails. No spec change needed. |
 | F1 | LOW | tasks.md headers of T001, T014, T016 to T019, T027, T030; traceability.md | Task tags mix this feature's ids with F-013 and F-051 ids written the same way (`FR-037`, `FR-038`, `FR-043`, `FR-044`, `FR-056`, `FR-057`, `FR-063`). Commits use `T### [FR-###]`, so a commit can cite `FR-056` with no feature prefix. The spec writes `BI-02`; `traceability.md` writes `BI-002`. | In commit messages, put F-052 FR ids first; the tasks.md footnote already explains the foreign ids. No edit needed. |
 | F2 | LOW | plan.md "Decisions and waivers" (OI-F052-04 "Open, coordinator, G3"); spec.md A-07, Q6 | The plan text still shows OI-F052-04 as open. G3.yaml closed it (option a), and tasks.md carries it. The spec still says Q6 is "pending review"; plan feedback 1 closed it (OI-F052-02). Both texts are out of date, and neither contradicts the tasks. | None now. The implementer notes it if T013 already updates `plan.md`. |
@@ -34,7 +34,7 @@ Extension hooks: `.specify/extensions.yml` has no `before_analyze` or `after_ana
 | FR-003 | Yes | T004, T005, T007, T010, T011, T016, T017 | |
 | FR-004 | Yes | T003, T004, T005, T016, T017, T029 | |
 | FR-005 | Yes | T014, T015, T019, T020 | |
-| FR-006 | Yes | T010, T011, T016, T017, T019, T020 | secondary button not asserted (C1) |
+| FR-006 | Yes | T010, T011, T016, T017, T019, T020 | |
 | FR-007 | Yes | T008, T009, T010, T011 | version 2 check T010 |
 | FR-008 | Yes | T006, T007, T012, T013, T019 | |
 | FR-009 | Yes | T012, T013 | |
@@ -44,7 +44,7 @@ Extension hooks: `.specify/extensions.yml` has no `before_analyze` or `after_ana
 | FR-013 | Yes | T001, T002, T020, T021, T022 | rebase screens: T029 (OI-F052-03) |
 | FR-014 | Yes | T019, T021, T022, T023, T024 | |
 | FR-015 | Yes | T010 to T015, T026 | |
-| FR-016 | Yes | T028 (target drawn at plan) | C2 |
+| FR-016 | Yes | T028 (target drawn at plan) | |
 | FR-017 | Yes | T027, T033 (look updates also in T008, T009, T014, T016) | |
 | FR-018 | Yes | T008, T009, T012, T013 | A1 |
 | FR-019 | Yes | T025 | |
@@ -101,7 +101,7 @@ No contradiction found:
 - Duplication count: 0
 - High issues count: 0
 - Medium issues count: 2 (I1, G1)
-- Low issues count: 8
+- Low issues count: 6 (C1 and C2 closed)
 
 Critical Issues Count: 0
 
@@ -111,9 +111,13 @@ Critical Issues Count: 0
 - At G4, the approver should:
   - settle I1 by recording the More panel 3-picture exception;
   - settle G1 by pinning the ADR, CR, test-strategy and target hashes below.
-- The LOW findings can be handled during the build: C1 and C2 by adding the assertions to T016 and T028, and A1 in T012's note. Each goes in `implementation-notes.md`, and `tasks.md` is not edited.
+- The open LOW findings can be handled during the build (A1 in T012's note, in `implementation-notes.md`).
 
-Would you like me to suggest concrete remediation edits for the top 2 issues (I1, G1)? Nothing is applied automatically.
+## Re-check after tasks feedback 1 (8 Dec 2026)
+
+`tasks.md` and CR-F052-01 D changed after the analysis (`review/impact.md`). Checked again by hand: still 33 tasks in the
+same order, so the coverage table and "Task order and dependencies" hold. The independent review's B1 and B2 (drawing the
+new colour roles; the untested FR-003 rows) are now in T011, T014, T016 and T017; the analysis had not found them.
 
 ## Sources used
 
@@ -121,12 +125,12 @@ Would you like me to suggest concrete remediation edits for the top 2 issues (I1
 |---|---|---|
 | `specs/052-theme-version-3-light/spec.md` | G2 approved | `fef2170da7a6` |
 | `specs/052-theme-version-3-light/plan.md` | G3 approved | `da6822c0957f` |
-| `specs/052-theme-version-3-light/tasks.md` | for G4 | `97c7f357d9dd` |
+| `specs/052-theme-version-3-light/tasks.md` | for G4, after tasks feedback 1 | `d45b8a0f1bf8` |
 | `specs/052-theme-version-3-light/traceability.md` | tasks stage | `84f386f065bf` |
 | `specs/052-theme-version-3-light/test-strategy.md` | plan (not pinned by G3) | `8aa9481ab87f` |
 | `specs/052-theme-version-3-light/architecture/ADR-F052-01-version-3-theme-as-token-values.md` | Proposed (G3) | `c3d34e271d15` |
 | `specs/052-theme-version-3-light/architecture/ADR-F052-02-text-size-is-not-a-profile-setting.md` | Proposed (G3) | `57d5ecf48a71` |
-| `specs/052-theme-version-3-light/architecture/CR-F052-01-token-profile-and-contrast-contracts.md` | Proposed (G3) | `6cc5a54853cc` |
+| `specs/052-theme-version-3-light/architecture/CR-F052-01-token-profile-and-contrast-contracts.md` | Proposed (G3); D extended at tasks feedback 1 | `da97ec571317` |
 | `specs/052-theme-version-3-light/architecture/CR-F052-02-ui-contracts-current-item-and-theme-text.md` | Proposed (G3) | `b495e5e43245` |
 | `governance/approvals/052-theme-version-3-light/G3.yaml` | 8 Dec 2026 | see G4 pack |
 | `.specify/memory/constitution.md` | 1.5.0 | `78ee5719561f` |
