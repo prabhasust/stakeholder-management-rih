@@ -66,6 +66,7 @@ A human developer builds this with you and must be able to read, explain and cha
   - A one-shot alarm that the agent must re-arm after each event is not enough on its own. At the start of each session, also run a recurring check, at least every 30 minutes, of `uv run tools/sdd.py status`. The check lists every active feature that is `awaiting` a gate or `failed`.
   - Decide or report each gate you own when the check finds it. Re-arm any one-shot alarm in the same step that handles its event.
   - A gate that waits more than 30 minutes unseen is an incident. Log it in the coordinator's decision log and tell the person at their next message.
+  - Watch every feature that `uv run tools/sdd.py status` shows as not closed, ready or blocked, read fresh at each check; never a hand-kept list of features. A feature started or restarted is watched from that moment.
 - Commits: one task per commit, message `T### [FR-###] short summary`.
 - Tests first for any task that changes behaviour; a test must fail before the code makes it pass.
 - New dependencies, new external services, schema changes and public API changes need an ADR and a G3 change request.

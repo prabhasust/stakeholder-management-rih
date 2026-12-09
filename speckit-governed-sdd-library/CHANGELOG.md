@@ -1,4 +1,8 @@
 # Changelog
+## 2.8.12 — 10 Dec 2026 — a delegated coordinator keeps a gate watch that cannot lapse
+- Agent rules (`A2-AGENTS.md`): an agent that decides gates for a person keeps a recurring check, at least every 30 minutes, of every feature `sdd status` shows as not closed, ready or blocked, read fresh each time; never only a one-shot alarm it must re-arm, and never a hand-kept list of features. A gate unseen for more than 30 minutes is an incident, logged and reported.
+- Why: in the first product build (9-10 Dec 2026) the coordinator did not re-arm its one-shot alarm, and its hand-kept feature list lacked two newly started features, so two gates waited about 5 hours unseen.
+- No file added or removed.
 ## 2.8.11 — 1 Dec 2026 — the per-stage model wrapper is a human-owned file
 - Protected paths: `tools/agent_stage.py`, the driver's wrapper that sets the model and effort for each stage, is added. An agent must not be able to change which model reviews or builds its own work.
 - No file added or removed.
