@@ -1,0 +1,414 @@
+openapi: 3.1.0
+info:
+  title: Power BI REST interface - slice used by CON-10 (F-027)
+  version: 1.0.0
+  x-copies-interface: Power BI REST API v1.0, "myorg" endpoints for Reports - Get Report In Group, Datasets - Execute Queries In Group, Datasets - Get Refresh History In Group [Confirm]
+  description: >
+    The part of the reporting service's interface the hub uses (ADR-F027-01, research R-01). Read by the connector
+    (connectors/reports) to validate every reply and to build its data-class map, and by the reports mock
+    (mocks/reports) to serve the same addresses, field names and error format (SIM-CON-03, SIM-MCK-01, SIM-M365-01).
+    Every vendor fact marked [Confirm] is checked by a person against Microsoft's documentation before the first
+    sandbox run (DEC-F027-10); a difference is a new version of this file. Vendor field names keep the vendor's
+    spelling. Three operations, all reads made with the signed-in viewer's own delegated token, so the service's
+    row-level security applies (SYS-008 acts_as, MS-24): getReportInGroup (what is needed to show the report: its id,
+    name and dataset), executeQueries (the rows of one dataset table that viewer gets) and getRefreshHistory (the last
+    refresh and whether it succeeded). None of them changes anything in the service (FR-029). The hub sends only ids,
+    one fixed query per table (EVALUATE '<Table>'; research R-02) and fixed serializer settings; it never sends a
+    filter value, a name or any record content. The rows the hub may receive are the dataset tables listed under
+    x-dataset (data-model.md section 3); every column is general (FR-012, DEC-F027-05). No paging: each reply is whole
+    or is an error (Execute Queries has no paging [Confirm]). The mock also requires the run credential header
+    x-srih-mock-run (parameter MockRunCredential; the real service ignores it [Confirm]); the connector sends every
+    header of the extra-headers map index.ts builds from settings, with no mode check, and in sandbox the map is empty.
+    Error bodies are the vendor's (application/json, error.code and error.message), not the hub's problem format:
+    this file copies a vendor interface, so the tech lead decides at G5 how the shared lint rule for problem bodies
+    treats files that carry x-copies-interface (DEC-F027-11). Data classes (API-09): every field, parameter and header
+    carries x-data-class; the connector builds its filter map from these values when it loads this file, as F-005's
+    connectors/record-store/mapping.ts does.
+servers:
+  - url: https://127.0.0.1:3449
+    description: reports mock (simulated mode)
+  - url: https://api.powerbi.com
+    description: sandbox (run by a person, simulation tenant) [Confirm]
+security:
+  - viewerBearer: []
+paths:
+  /v1.0/myorg/groups/{groupId}/reports/{reportId}:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - $ref: '#/components/parameters/ReportId'
+      - $ref: '#/components/parameters/ClientRequestId'
+      - $ref: '#/components/parameters/MockRunCredential'
+    get:
+      operationId: getReportInGroup
+      summary: The report's details as the viewer (CON-10 "gets what is needed to show a report to a viewer")
+      responses:
+        '200':
+          description: The report.
+          headers:
+            RequestId: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Report'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '500': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        '504': {$ref: '#/components/responses/Error'}
+  /v1.0/myorg/groups/{groupId}/datasets/{datasetId}/executeQueries:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - $ref: '#/components/parameters/DatasetId'
+      - $ref: '#/components/parameters/ClientRequestId'
+      - $ref: '#/components/parameters/MockRunCredential'
+    post:
+      operationId: executeQueries
+      summary: The rows of one dataset table the viewer gets under the service's row-level security
+      description: >
+        One query per call, EVALUATE '<Table>' for one table of x-dataset (the real service takes one query per request
+        [Confirm]). The service applies the viewer's row-level security; the hub checks every row again (data-model
+        section 4.3). Over the service's row limit the service answers an error, never a cut reply [Confirm].
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExecuteQueriesRequest'}
+      responses:
+        '200':
+          description: The table's rows for this viewer.
+          headers:
+            RequestId: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExecuteQueriesResponse'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '500': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        '504': {$ref: '#/components/responses/Error'}
+  /v1.0/myorg/groups/{groupId}/datasets/{datasetId}/refreshes:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+      - $ref: '#/components/parameters/DatasetId'
+      - $ref: '#/components/parameters/ClientRequestId'
+      - $ref: '#/components/parameters/MockRunCredential'
+    get:
+      operationId: getRefreshHistory
+      summary: The last refresh of the dataset and whether it succeeded (IT-111)
+      parameters:
+        - name: $top
+          in: query
+          required: true
+          schema: {type: integer, const: 1, x-data-class: general}
+      responses:
+        '200':
+          description: The last refresh, or none.
+          headers:
+            RequestId: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RefreshHistory'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '500': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        '504': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    viewerBearer:
+      type: http
+      scheme: bearer
+      description: >
+        The signed-in viewer's delegated token. Simulated: a mock JWT from the identity mock (F-004). Sandbox: the BFF's
+        on-behalf-of exchange for the Power BI service's delegated permissions Report.Read.All and Dataset.Read.All
+        [Confirm names] (OI-01, DEC-F027-07). Never a service identity (FR-013).
+  parameters:
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    ReportId:
+      name: reportId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    DatasetId:
+      name: datasetId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      description: The hub's request identifier, carried from the web app (FR-036) [Confirm the service echoes it in RequestId].
+      schema: {type: string, maxLength: 64, x-data-class: general}
+    MockRunCredential:
+      name: x-srih-mock-run
+      in: header
+      required: false
+      description: The reports mock's run credential (RPT-01). Required by the mock; never set in sandbox (refused by settings).
+      schema: {type: string, maxLength: 200, x-data-class: general}
+  headers:
+    RequestId:
+      description: The service's request id [Confirm].
+      schema: {type: string, maxLength: 64, x-data-class: general}
+    RetryAfter:
+      description: Seconds to wait, or an HTTP date (F-002 parseRetryAfter maps both).
+      schema:
+        oneOf:
+          - {type: integer, minimum: 0, maximum: 3600, x-data-class: general}
+          - {type: string, maxLength: 40, x-data-class: general}
+  responses:
+    Error:
+      description: The vendor's error body.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/VendorError'}
+    Throttled:
+      description: Too many requests; Retry-After in seconds or as an HTTP date.
+      headers:
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/VendorError'}
+  schemas:
+    VendorError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code]
+          properties:
+            code: {type: string, maxLength: 200, x-data-class: general}
+            message:
+              type: string
+              maxLength: 2000
+              description: Never logged or shown; classed restricted as the most restrictive choice (DEC-F027-11).
+              x-data-class: restricted
+    Report:
+      type: object
+      additionalProperties: true
+      description: >
+        The connector reads id, name and datasetId only; other vendor fields (webUrl, embedUrl, reportType and any
+        added later) are accepted and dropped by mapping.ts, never passed on, and never sent to the browser (no direct
+        call, ADR-F027-01).
+      required: [id, name, datasetId]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: general}
+        datasetId: {type: string, format: uuid, x-data-class: general}
+    ExecuteQueriesRequest:
+      type: object
+      additionalProperties: false
+      required: [queries, serializerSettings]
+      properties:
+        queries:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [query]
+            properties:
+              query:
+                type: string
+                description: Exactly EVALUATE '<Table>' for one table of x-dataset (RPT-05).
+                pattern: "^EVALUATE '(Organisations|Stakeholders|Interactions|InteractionLinks|InteractionTopics|Commitments|Risks|ArtefactLinks)'$"
+                x-data-class: general
+        serializerSettings:
+          type: object
+          additionalProperties: false
+          required: [includeNulls]
+          properties:
+            includeNulls: {type: boolean, const: true, x-data-class: general}
+    ExecuteQueriesResponse:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [tables]
+            properties:
+              tables:
+                type: array
+                minItems: 1
+                maxItems: 1
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [rows]
+                  properties:
+                    rows:
+                      type: array
+                      maxItems: 100000
+                      description: >
+                        Each row is an object keyed "<Table>[<column>]" [Confirm key form]. mapping.ts reads the row
+                        with the schema of the table the query named (x-dataset) and refuses any key that schema does
+                        not list (bad_data).
+                      items: {type: object}
+    RefreshHistory:
+      type: object
+      additionalProperties: true
+      required: [value]
+      properties:
+        value:
+          type: array
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: true
+            required: [status]
+            description: Only status and endTime are read; other vendor fields are dropped.
+            properties:
+              status: {type: string, enum: [Completed, Failed, Unknown, Disabled], x-data-class: general}
+              endTime: {type: string, format: date-time, x-data-class: general}
+    Scope:
+      type: string
+      enum: [network, retail-facing, network-and-retail-facing, hub-wide]
+      x-data-class: general
+    Sensitivity:
+      type: string
+      enum: [general, sensitive, restricted]
+      x-data-class: general
+    RecordState:
+      type: string
+      enum: [active, archived]
+      x-data-class: general
+    RowDataClass:
+      type: string
+      enum: [general, sensitive]
+      x-data-class: general
+  x-dataset:
+    description: >
+      The dataset tables and columns (data-model.md section 3). Each table's row schema below lists its keys as the
+      service returns them ("<Table>[<column>]"). Every row also has scope, sensitivity, recordState and dataClass.
+      The real dataset holds these columns and no other; a person checks the published dataset against this list
+      before the first sandbox run (connector specification section 12).
+    Organisations:
+      type: object
+      additionalProperties: false
+      required: ['Organisations[organisationId]', 'Organisations[scope]', 'Organisations[sensitivity]', 'Organisations[recordState]', 'Organisations[dataClass]']
+      properties:
+        'Organisations[organisationId]': {type: string, format: uuid, x-data-class: general}
+        'Organisations[scope]': {$ref: '#/components/schemas/Scope'}
+        'Organisations[sensitivity]': {$ref: '#/components/schemas/Sensitivity'}
+        'Organisations[recordState]': {$ref: '#/components/schemas/RecordState'}
+        'Organisations[dataClass]': {$ref: '#/components/schemas/RowDataClass'}
+    Stakeholders:
+      type: object
+      additionalProperties: false
+      required: ['Stakeholders[stakeholderId]', 'Stakeholders[organisationId]', 'Stakeholders[scope]', 'Stakeholders[sensitivity]', 'Stakeholders[recordState]', 'Stakeholders[dataClass]']
+      properties:
+        'Stakeholders[stakeholderId]': {type: string, format: uuid, x-data-class: general}
+        'Stakeholders[organisationId]': {type: ['string', 'null'], format: uuid, x-data-class: general}
+        'Stakeholders[scope]': {$ref: '#/components/schemas/Scope'}
+        'Stakeholders[sensitivity]': {$ref: '#/components/schemas/Sensitivity'}
+        'Stakeholders[recordState]': {$ref: '#/components/schemas/RecordState'}
+        'Stakeholders[dataClass]': {$ref: '#/components/schemas/RowDataClass'}
+    Interactions:
+      type: object
+      additionalProperties: false
+      required: ['Interactions[interactionId]', 'Interactions[subject]', 'Interactions[interactionType]', 'Interactions[occurredOn]', 'Interactions[status]', 'Interactions[removal]', 'Interactions[scope]', 'Interactions[sensitivity]', 'Interactions[recordState]', 'Interactions[dataClass]']
+      properties:
+        'Interactions[interactionId]': {type: string, format: uuid, x-data-class: general}
+        'Interactions[subject]': {type: string, maxLength: 200, x-data-class: general}
+        'Interactions[interactionType]': {type: string, pattern: '^[a-z][a-z0-9-]{0,49}$', x-data-class: general}
+        'Interactions[occurredOn]': {type: string, format: date-time, x-data-class: general}
+        'Interactions[status]': {type: string, enum: [draft, confirmed], x-data-class: general}
+        'Interactions[removal]': {type: ['string', 'null'], enum: [archived, soft-deleted, null], x-data-class: general}
+        'Interactions[scope]': {$ref: '#/components/schemas/Scope'}
+        'Interactions[sensitivity]': {$ref: '#/components/schemas/Sensitivity'}
+        'Interactions[recordState]': {$ref: '#/components/schemas/RecordState'}
+        'Interactions[dataClass]': {$ref: '#/components/schemas/RowDataClass'}
+    InteractionLinks:
+      type: object
+      additionalProperties: false
+      required: ['InteractionLinks[interactionId]', 'InteractionLinks[stakeholderId]', 'InteractionLinks[roleId]', 'InteractionLinks[scope]', 'InteractionLinks[sensitivity]', 'InteractionLinks[recordState]', 'InteractionLinks[dataClass]']
+      properties:
+        'InteractionLinks[interactionId]': {type: string, format: uuid, x-data-class: general}
+        'InteractionLinks[stakeholderId]': {type: string, format: uuid, x-data-class: general}
+        'InteractionLinks[roleId]': {type: ['string', 'null'], format: uuid, x-data-class: general}
+        'InteractionLinks[scope]': {$ref: '#/components/schemas/Scope'}
+        'InteractionLinks[sensitivity]': {$ref: '#/components/schemas/Sensitivity'}
+        'InteractionLinks[recordState]': {$ref: '#/components/schemas/RecordState'}
+        'InteractionLinks[dataClass]': {$ref: '#/components/schemas/RowDataClass'}
+    InteractionTopics:
+      type: object
+      additionalProperties: false
+      required: ['InteractionTopics[interactionId]', 'InteractionTopics[topicId]', 'InteractionTopics[scope]', 'InteractionTopics[sensitivity]', 'InteractionTopics[recordState]', 'InteractionTopics[dataClass]']
+      properties:
+        'InteractionTopics[interactionId]': {type: string, format: uuid, x-data-class: general}
+        'InteractionTopics[topicId]': {type: string, format: uuid, x-data-class: general}
+        'InteractionTopics[scope]': {$ref: '#/components/schemas/Scope'}
+        'InteractionTopics[sensitivity]': {$ref: '#/components/schemas/Sensitivity'}
+        'InteractionTopics[recordState]': {$ref: '#/components/schemas/RecordState'}
+        'InteractionTopics[dataClass]': {$ref: '#/components/schemas/RowDataClass'}
+    Commitments:
+      type: object
+      additionalProperties: false
+      required: ['Commitments[commitmentId]', 'Commitments[title]', 'Commitments[status]', 'Commitments[dueDate]', 'Commitments[sourceInteractionId]', 'Commitments[scope]', 'Commitments[sensitivity]', 'Commitments[recordState]', 'Commitments[dataClass]']
+      properties:
+        'Commitments[commitmentId]': {type: string, format: uuid, x-data-class: general}
+        'Commitments[title]': {type: string, maxLength: 200, x-data-class: general}
+        'Commitments[status]': {type: string, maxLength: 50, x-data-class: general}
+        'Commitments[dueDate]': {type: ['string', 'null'], format: date, x-data-class: general}
+        'Commitments[sourceInteractionId]': {type: ['string', 'null'], format: uuid, x-data-class: general}
+        'Commitments[scope]': {$ref: '#/components/schemas/Scope'}
+        'Commitments[sensitivity]': {$ref: '#/components/schemas/Sensitivity'}
+        'Commitments[recordState]': {$ref: '#/components/schemas/RecordState'}
+        'Commitments[dataClass]': {$ref: '#/components/schemas/RowDataClass'}
+    Risks:
+      type: object
+      additionalProperties: false
+      required: ['Risks[riskId]', 'Risks[title]', 'Risks[status]', 'Risks[likelihood]', 'Risks[consequence]', 'Risks[rating]', 'Risks[raisedOn]', 'Risks[escalationLevel]', 'Risks[escalatingRole]', 'Risks[escalatedOn]', 'Risks[scope]', 'Risks[sensitivity]', 'Risks[recordState]', 'Risks[dataClass]']
+      properties:
+        'Risks[riskId]': {type: string, format: uuid, x-data-class: general}
+        'Risks[title]': {type: string, maxLength: 200, x-data-class: general}
+        'Risks[status]': {type: string, maxLength: 50, x-data-class: general}
+        'Risks[likelihood]': {type: integer, minimum: 1, maximum: 5, x-data-class: general}
+        'Risks[consequence]': {type: integer, minimum: 1, maximum: 5, x-data-class: general}
+        'Risks[rating]': {type: ['integer', 'null'], minimum: 1, maximum: 25, x-data-class: general}
+        'Risks[raisedOn]': {type: string, format: date, x-data-class: general}
+        'Risks[escalationLevel]': {type: ['string', 'null'], enum: [elt, board, null], x-data-class: general}
+        'Risks[escalatingRole]': {type: ['string', 'null'], enum: [risk-owner, se-lead, null], x-data-class: general}
+        'Risks[escalatedOn]': {type: ['string', 'null'], format: date-time, x-data-class: general}
+        'Risks[scope]': {$ref: '#/components/schemas/Scope'}
+        'Risks[sensitivity]': {$ref: '#/components/schemas/Sensitivity'}
+        'Risks[recordState]': {$ref: '#/components/schemas/RecordState'}
+        'Risks[dataClass]': {$ref: '#/components/schemas/RowDataClass'}
+    ArtefactLinks:
+      type: object
+      additionalProperties: false
+      required: ['ArtefactLinks[artefactId]', 'ArtefactLinks[artefactKind]', 'ArtefactLinks[stakeholderId]', 'ArtefactLinks[interactionId]', 'ArtefactLinks[scope]', 'ArtefactLinks[sensitivity]', 'ArtefactLinks[recordState]', 'ArtefactLinks[dataClass]']
+      properties:
+        'ArtefactLinks[artefactId]': {type: string, format: uuid, x-data-class: general}
+        'ArtefactLinks[artefactKind]': {type: string, enum: [commitment, risk], x-data-class: general}
+        'ArtefactLinks[stakeholderId]': {type: ['string', 'null'], format: uuid, x-data-class: general}
+        'ArtefactLinks[interactionId]': {type: ['string', 'null'], format: uuid, x-data-class: general}
+        'ArtefactLinks[scope]': {$ref: '#/components/schemas/Scope'}
+        'ArtefactLinks[sensitivity]': {$ref: '#/components/schemas/Sensitivity'}
+        'ArtefactLinks[recordState]': {$ref: '#/components/schemas/RecordState'}
+        'ArtefactLinks[dataClass]': {$ref: '#/components/schemas/RowDataClass'}

@@ -1,0 +1,798 @@
+openapi: 3.1.0
+info:
+  title: SRIH dashboards, report export and personal views (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-027 FR-001 to FR-028, FR-048, FR-049. The doors the Dashboards screen and the list screens' personal views use:
+    which views the user opens, one view with its areas and filter choices, the rows behind one figure, export of a
+    view to Excel, Word or PowerPoint, the board pack, and the user's own personal views. Served by services/bff
+    (plan "Project Structure"). Every identifier (ViewId, AreaId, FigureId, filter names, ExportFormat) is defined in
+    data-model.md sections 1, 2 and 7 and spelled the same here. Report rows are read through CON-10 as the signed-in
+    viewer and checked again by the hub (data-model section 4.3); nothing is kept after the request (FR-015). Every
+    figure counts only rows the viewer may see, over general and sensitive rows only (FR-010, FR-012); a row the viewer
+    may not see leaves no trace (FS-ACC-04). No reply holds a person's name, a hidden field, an opinion value or a
+    restricted row (FR-011, FR-012; Q1 option A). Every view, drill-through, export and board-pack reply carries the
+    words "Restricted records are not included in reports" (FR-049). Problem replies, the request identifier, the
+    idempotency key, If-Match, Cursor, PageSize and the security scheme are F-006's, F-013's and F-014's definitions,
+    referenced (constitution P3); F-027 adds no problem type. Every object schema sets additionalProperties false and
+    every scalar property carries x-data-class (API-09).
+  x-srih-feature: F-027
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004; 120 a minute in the simulated profile). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and
+  no hub data. Dashboard operations are also under CON-10's per-user request limit (F-002 createPerUserRateLimiter,
+  data-model section 11): over it, or when the reporting service answers 429 for longer than the time left, 429
+  throttled with Retry-After and no partial view.
+paths:
+  /api/v1/dashboards:
+    get:
+      operationId: getDashboardsAccess
+      summary: Which dashboard views the signed-in user opens, where they land, and what they may produce (FR-001, FR-002, FR-017, FR-020)
+      description: >
+        Worked out from the user's roles only (data-model section 1.1 and 7); no report is read. A user whose roles open
+        no view (hub administrator, compliance reviewer, UST support administrator, board report reader, no role) gets
+        403 not_allowed, logged by F-006's refusal entry (FR-002).
+      x-srih-door-kind: read
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The user's views.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardsAccess'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /api/v1/dashboards/{view}:
+    get:
+      operationId: getDashboardView
+      summary: One view - its areas, figures, escalated list, filter choices, refresh status (FR-003 to FR-010, FR-026, FR-048, FR-049)
+      description: >
+        Reads the report rows the viewer gets through CON-10 as the viewer (one call per dataset table), checks every
+        row again (data-model 4.3), reads organisation, role and topic names and, for owner=me, the viewer's own record
+        ids as the viewer (4.4, 4.5), and counts (1.2). A view the user's roles do not open is 403 not_allowed, logged
+        (FR-001). The engager view applies owner=me unless the request sets owner=any (FR-004). One access-log entry
+        per request (data-model section 9). The reply is given only when every table was read in full (FR-026).
+      x-srih-door-kind: read
+      x-srih-access-probe: reports
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/View'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/TopicFilter'
+        - $ref: '#/components/parameters/OrganisationFilter'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: The view.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '502': {$ref: '#/components/responses/BadData'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '504': {$ref: '#/components/responses/TimedOut'}
+  /api/v1/dashboards/{view}/rows:
+    get:
+      operationId: listFigureRows
+      summary: The rows behind one figure, paged (FR-007)
+      description: >
+        Repeats the reads of getDashboardView with the same filters (nothing is kept from an earlier request, FR-015) and
+        lists the counted rows behind the figure named by figure, ordered as their area. The totals of the pages add up
+        to the figure. Each row has a link only where the hub has a page for its kind (data-model section 5). A figure
+        id naming an organisation the viewer may not see is an empty page, never an error that tells it exists.
+      x-srih-door-kind: read
+      x-srih-access-probe: reports
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/View'
+        - $ref: '#/components/parameters/Figure'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/TopicFilter'
+        - $ref: '#/components/parameters/OrganisationFilter'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of rows.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FigureRowsPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '502': {$ref: '#/components/responses/BadData'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '504': {$ref: '#/components/responses/TimedOut'}
+  /api/v1/dashboards/{view}/exports:
+    post:
+      operationId: exportDashboardView
+      summary: The view the user is on, as one Excel, Word or PowerPoint file (FR-017 to FR-019, FR-049)
+      description: >
+        Only for a user who opens the view and whose roles hold F-006's export grant on business records in scope
+        (data-model section 7); an engager is refused 403 not_allowed, logged (FR-017). The file holds the same areas,
+        figures and filters the view shows and nothing more, the restricted-records sentence, the refresh time, the
+        sensitivity marking and, in simulated and sandbox mode, SIMULATED DATA in every footer (FR-018). It is sent to
+        the caller only and not kept (FR-019). One access-log entry with action export (data-model section 9).
+      x-srih-door-kind: read
+      x-srih-access-probe: reports
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/View'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportRequest'}
+      responses:
+        '200':
+          description: The file.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+            Content-Disposition: {$ref: '#/components/headers/ContentDisposition'}
+            X-Srih-Sensitivity: {$ref: '#/components/headers/SensitivityMarking'}
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {$ref: '#/components/schemas/OfficeFile'}
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: {$ref: '#/components/schemas/OfficeFile'}
+            application/vnd.openxmlformats-officedocument.presentationml.presentation:
+              schema: {$ref: '#/components/schemas/OfficeFile'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '502': {$ref: '#/components/responses/BadData'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '504': {$ref: '#/components/responses/TimedOut'}
+  /api/v1/dashboards/board/board-pack:
+    post:
+      operationId: produceBoardPack
+      summary: The board pack - the Board view with the current filters, as one PowerPoint file, in one action (FR-020)
+      description: >
+        Only for a user who opens the Board view and holds the export right (executive, Strategy and Engagement lead;
+        data-model section 7); anyone else 403 not_allowed, logged. Same content, marking, logging and sending rules as
+        exportDashboardView with format pptx, plus a title slide. The hub sends the pack to no one (FR-019).
+      x-srih-door-kind: read
+      x-srih-access-probe: reports
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BoardPackRequest'}
+      responses:
+        '200':
+          description: The board pack.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+            Content-Disposition: {$ref: '#/components/headers/ContentDisposition'}
+            X-Srih-Sensitivity: {$ref: '#/components/headers/SensitivityMarking'}
+          content:
+            application/vnd.openxmlformats-officedocument.presentationml.presentation:
+              schema: {$ref: '#/components/schemas/OfficeFile'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '502': {$ref: '#/components/responses/BadData'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '504': {$ref: '#/components/responses/TimedOut'}
+  /api/v1/personal-views:
+    get:
+      operationId: listPersonalViews
+      summary: The signed-in user's own personal views on one list screen (FR-021, FR-023)
+      description: >
+        Only the caller's own active views; nobody else's view, the hub administrator's included, is ever listed or
+        counted (owner-only rule, data-model section 8.1). Ordered by name. At most 50 per list.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/ListId'
+      responses:
+        '200':
+          description: The caller's views on that list.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonalViewList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createPersonalView
+      summary: Save the current filters of a list as a named personal view, with an optional chart column (FR-021, FR-022)
+      description: >
+        Decided by F-006 create on a personal-view row owned by the caller (CR-F027-02); the backend sets scope hub-wide,
+        sensitivity general and the owner, never the client. A name already used by the caller on that list is 409
+        conflict. More than 50 views on one list is 400 naming listId.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonalViewCreate'}
+      responses:
+        '201':
+          description: Saved.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonalView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '409': {$ref: '#/components/responses/NameConflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/personal-views/{id}:
+    get:
+      operationId: getPersonalView
+      summary: Open one of the caller's personal views, with unavailable saved values removed (FR-023)
+      description: >
+        Another user's view, an archived view and a missing view all give the same 404 (FR-023, FS-ACC-04). Each saved
+        value that names a record (recordTable set) is opened with F-006 readOne as the caller; a value the caller may
+        no longer open is removed and someValuesUnavailable is true, naming nothing else (data-model 8.2).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/PersonalViewId'
+      responses:
+        '200':
+          description: The view.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OpenedPersonalView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updatePersonalView
+      summary: Rename a personal view, or change its filters or chart column (FR-023)
+      description: Same 404 rules as getPersonalView. Stale If-Match is 412 conflict; a name already used is 409.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/PersonalViewId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonalViewUpdate'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonalView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/NameConflict'}
+        '412': {$ref: '#/components/responses/StaleVersion'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+    delete:
+      operationId: deletePersonalView
+      summary: Delete one of the caller's personal views (archived; never listed again) (FR-023)
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/PersonalViewId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/StaleVersion'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    View:
+      name: view
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/ViewId'}
+    Figure:
+      name: figure
+      in: query
+      required: true
+      description: A FigureId (data-model 1.2).
+      schema: {$ref: '#/components/schemas/FigureId'}
+    RoleFilter:
+      name: role
+      in: query
+      required: false
+      description: A role id; matches the role held on an interaction link (D2, BRU-01).
+      schema: {type: string, format: uuid, x-data-class: general}
+    TopicFilter:
+      name: topic
+      in: query
+      required: false
+      schema: {type: string, format: uuid, x-data-class: general}
+    OrganisationFilter:
+      name: organisation
+      in: query
+      required: false
+      schema: {type: string, format: uuid, x-data-class: general}
+    OwnerFilter:
+      name: owner
+      in: query
+      required: false
+      description: >
+        me (the viewer's own records) or any (no owner filter). While Q1 is open no other value exists (FR-005). When
+        left out, the engager view applies me and the other views any (FR-004).
+      schema: {type: string, enum: [me, any], x-data-class: general}
+    From:
+      name: from
+      in: query
+      required: false
+      description: First day of the period, inclusive, Canberra (data-model 2.2). Default the period of 2.2.
+      schema: {type: string, format: date, x-data-class: general}
+    To:
+      name: to
+      in: query
+      required: false
+      description: Last day of the period, inclusive. from <= to and the span is at most 36 months, else 400 naming the field.
+      schema: {type: string, format: date, x-data-class: general}
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    ListId:
+      name: listId
+      in: query
+      required: true
+      schema: {$ref: '#/components/schemas/ListId'}
+    PersonalViewId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    IfMatch:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+  headers:
+    ContentDisposition:
+      description: attachment; filename="srih-<view>-<YYYY-MM-DD>.<ext>" or "srih-board-pack-<YYYY-MM-DD>.pptx" (data-model 7).
+      schema: {type: string, maxLength: 120, pattern: '^attachment; filename="srih-[a-z-]+-[0-9]{4}-[0-9]{2}-[0-9]{2}\.(xlsx|docx|pptx)"$', x-data-class: general}
+    SensitivityMarking:
+      description: The marking the file carries - the highest sensitivity among its counted rows (FR-018).
+      schema: {type: string, enum: [general, sensitive], x-data-class: general}
+    ETag:
+      description: The personal view's version, for If-Match.
+      schema: {type: string, maxLength: 64, x-data-class: general}
+  responses:
+    BadRequest:
+      description: An input outside the contract's limits; the field is named (urn:srih:problem:bad_request).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No valid token (urn:srih:problem:not_signed_in). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >
+        The user's roles open no dashboard or not this view, or hold no export right, or may not keep personal views
+        (urn:srih:problem:not_allowed). Logged as a refused request (F-006 logRefusal). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: The personal view is missing, archived or another user's - one body for all three (urn:srih:problem:not_found).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NameConflict:
+      description: The caller already has a view of that name on that list (409, urn:srih:problem:conflict). Nothing changed.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    StaleVersion:
+      description: Stale If-Match (412, urn:srih:problem:conflict). Nothing changed.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over a request limit, or the reporting service throttled past the time left (urn:srih:problem:throttled). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    BadData:
+      description: >
+        The reporting service sent a malformed reply, a column of a class SYS-008 may not carry, or more rows than the
+        hub reads; or the viewer owns more records than the owner filter reads (urn:srih:problem:bad_data). Nothing from
+        the reply is shown; logged.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: >
+        The reporting service or the records store is down or its breaker is open, or the access log could not be
+        written (urn:srih:problem:unavailable, urn:srih:problem:log_unavailable). No partial reply.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: Nothing written (unavailable, log_unavailable), or the store timed out after the write was sent (outcome_unknown).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TimedOut:
+      description: The reporting service did not answer within the time limits after its retry (urn:srih:problem:timeout). No partial view.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    ViewId:
+      type: string
+      enum: [executive, board, engager]
+      x-data-class: general
+    AreaId:
+      type: string
+      enum: [key-relationships, current-risks, engagement-activity, outstanding-commitments, escalated-risks]
+      x-data-class: general
+    FigureId:
+      type: string
+      maxLength: 120
+      pattern: '^(key-relationships/org:[0-9a-f-]{36}:(stakeholders|interactions|commitments)|current-risks/band:[a-z0-9-]{1,40}|engagement-activity/month:[0-9]{4}-(0[1-9]|1[0-2])|outstanding-commitments/state:(open|in-progress|overdue)|escalated-risks/escalated)$'
+      x-data-class: general
+    ExportFormat:
+      type: string
+      enum: [xlsx, docx, pptx]
+      x-data-class: general
+    ListId:
+      type: string
+      pattern: '^[a-z][a-z0-9-]{0,49}$'
+      x-data-class: general
+    DashboardFilters:
+      type: object
+      additionalProperties: false
+      description: The filters of data-model section 2, as a request body.
+      properties:
+        role: {type: string, format: uuid, x-data-class: general}
+        topic: {type: string, format: uuid, x-data-class: general}
+        organisation: {type: string, format: uuid, x-data-class: general}
+        owner: {type: string, enum: [me, any], x-data-class: general}
+        from: {type: string, format: date, x-data-class: general}
+        to: {type: string, format: date, x-data-class: general}
+    AppliedFilters:
+      type: object
+      additionalProperties: false
+      required: [owner, from, to, statement]
+      description: The filters the reply was counted with, and the statement in words (data-model 2.5).
+      properties:
+        role: {$ref: '#/components/schemas/NamedChoice'}
+        topic: {$ref: '#/components/schemas/NamedChoice'}
+        organisation: {$ref: '#/components/schemas/NamedChoice'}
+        owner: {type: string, enum: [me, any], x-data-class: general}
+        from: {type: string, format: date, x-data-class: general}
+        to: {type: string, format: date, x-data-class: general}
+        statement: {type: string, maxLength: 600, x-data-class: general}
+    NamedChoice:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        name:
+          type: string
+          maxLength: 200
+          description: The hub's own read as the viewer (organisation name, role or topic name); never a person's name.
+          x-data-class: general
+    DashboardsAccess:
+      type: object
+      additionalProperties: false
+      required: [landingView, views, mayExport, mayProduceBoardPack]
+      properties:
+        landingView: {$ref: '#/components/schemas/ViewId'}
+        views:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: {$ref: '#/components/schemas/ViewId'}
+        mayExport: {type: boolean, x-data-class: general}
+        mayProduceBoardPack: {type: boolean, x-data-class: general}
+    DashboardView:
+      type: object
+      additionalProperties: false
+      required: [view, filters, filterChoices, areas, refresh, restrictedNote, simulated]
+      properties:
+        view: {$ref: '#/components/schemas/ViewId'}
+        filters: {$ref: '#/components/schemas/AppliedFilters'}
+        filterChoices: {$ref: '#/components/schemas/FilterChoices'}
+        areas:
+          type: array
+          minItems: 4
+          maxItems: 5
+          items: {$ref: '#/components/schemas/Area'}
+        refresh: {$ref: '#/components/schemas/RefreshStatus'}
+        restrictedNote:
+          type: string
+          const: Restricted records are not included in reports
+          x-data-class: general
+        simulated:
+          type: boolean
+          description: True in simulated mode; the page is labelled "Simulated data" (FR-048).
+          x-data-class: general
+        needsAttention:
+          type: 'null'
+          description: The place for F-025's list (FR-009); always null until F-025 fills it, and not shown.
+    FilterChoices:
+      type: object
+      additionalProperties: false
+      required: [roles, topics, organisations, owners]
+      properties:
+        roles: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/NamedChoice'}}
+        topics: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/NamedChoice'}}
+        organisations: {type: array, maxItems: 2000, items: {$ref: '#/components/schemas/NamedChoice'}}
+        owners:
+          type: array
+          maxItems: 2
+          items: {type: string, enum: [me, any], x-data-class: general}
+    Area:
+      type: object
+      additionalProperties: false
+      required: [area, figures]
+      properties:
+        area: {$ref: '#/components/schemas/AreaId'}
+        figures:
+          type: array
+          maxItems: 6000
+          description: >
+            Empty when no row matches; the screen then shows the area's one-sentence empty state with Clear filters
+            (FR-005). For key-relationships, three figures per organisation, in the order of data-model 1.2.
+          items: {$ref: '#/components/schemas/Figure'}
+        escalated:
+          type: array
+          maxItems: 1000
+          description: escalated-risks only.
+          items: {$ref: '#/components/schemas/EscalatedRiskRow'}
+    Figure:
+      type: object
+      additionalProperties: false
+      required: [figureId, label, count]
+      properties:
+        figureId: {$ref: '#/components/schemas/FigureId'}
+        label:
+          type: string
+          maxLength: 200
+          description: The words beside the number (an organisation name from the hub's read, a band name, a month, a state).
+          x-data-class: general
+        count: {type: integer, minimum: 0, x-data-class: general}
+    EscalatedRiskRow:
+      type: object
+      additionalProperties: false
+      required: [riskId, title, level, escalatingRole, escalatedOn]
+      properties:
+        riskId: {type: string, format: uuid, x-data-class: general}
+        title: {type: string, maxLength: 200, x-data-class: general}
+        level: {type: string, enum: [elt, board], x-data-class: general}
+        escalatingRole: {type: string, enum: [risk-owner, se-lead], x-data-class: general}
+        escalatedOn: {type: string, format: date-time, x-data-class: general}
+        link: {type: string, maxLength: 200, x-data-class: general}
+    RefreshStatus:
+      type: object
+      additionalProperties: false
+      required: [lastRefreshAt, lastRefreshFailed]
+      properties:
+        lastRefreshAt:
+          type: ['string', 'null']
+          format: date-time
+          description: Shown in FS 9.6 form, Canberra time (FR-008). Null when the service reports no refresh.
+          x-data-class: general
+        lastRefreshFailed: {type: boolean, x-data-class: general}
+    FigureRowsPage:
+      type: object
+      additionalProperties: false
+      required: [figureId, rows, pageSize, restrictedNote]
+      properties:
+        figureId: {$ref: '#/components/schemas/FigureId'}
+        rows:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/FigureRow'}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+        restrictedNote:
+          type: string
+          const: Restricted records are not included in reports
+          x-data-class: general
+    FigureRow:
+      type: object
+      additionalProperties: false
+      required: [kind, id, label]
+      properties:
+        kind: {type: string, enum: [interaction, commitment, risk, stakeholder, organisation], x-data-class: general}
+        id: {type: string, format: uuid, x-data-class: general}
+        label:
+          type: string
+          maxLength: 200
+          description: data-model section 5; never a person's name.
+          x-data-class: general
+        detail:
+          type: string
+          maxLength: 200
+          description: Type, state, band, level, escalating role or date, in words.
+          x-data-class: general
+        link:
+          type: string
+          maxLength: 200
+          description: The hub page for the row, when the hub has one (data-model section 5).
+          x-data-class: general
+    ExportRequest:
+      type: object
+      additionalProperties: false
+      required: [format, filters]
+      properties:
+        format: {$ref: '#/components/schemas/ExportFormat'}
+        filters: {$ref: '#/components/schemas/DashboardFilters'}
+    BoardPackRequest:
+      type: object
+      additionalProperties: false
+      required: [filters]
+      properties:
+        filters: {$ref: '#/components/schemas/DashboardFilters'}
+    OfficeFile:
+      type: string
+      format: binary
+      maxLength: 20971520
+      description: The file, at most 20 MB (data-model 7).
+      x-data-class: sensitive
+    SavedFilter:
+      type: object
+      additionalProperties: false
+      required: [name, value]
+      properties:
+        name: {type: string, pattern: '^[a-zA-Z][a-zA-Z0-9]{0,39}$', x-data-class: general}
+        value: {type: string, maxLength: 200, x-data-class: general}
+        recordTable:
+          type: string
+          description: Set when value is a record id; the table it names (data-model 8.2).
+          pattern: '^[a-z][a-z_]{0,63}$'
+          x-data-class: general
+    PersonalViewCreate:
+      type: object
+      additionalProperties: false
+      required: [listId, name, filters]
+      properties:
+        listId: {$ref: '#/components/schemas/ListId'}
+        name: {type: string, minLength: 1, maxLength: 80, x-data-class: general}
+        filters:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/SavedFilter'}
+        chartColumn: {type: ['string', 'null'], maxLength: 50, pattern: '^[a-zA-Z][a-zA-Z0-9]{0,49}$', x-data-class: general}
+    PersonalViewUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80, x-data-class: general}
+        filters:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/SavedFilter'}
+        chartColumn: {type: ['string', 'null'], maxLength: 50, pattern: '^[a-zA-Z][a-zA-Z0-9]{0,49}$', x-data-class: general}
+    PersonalView:
+      type: object
+      additionalProperties: false
+      required: [id, version, listId, name, filters, chartColumn]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 64, x-data-class: general}
+        listId: {$ref: '#/components/schemas/ListId'}
+        name: {type: string, minLength: 1, maxLength: 80, x-data-class: general}
+        filters:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/SavedFilter'}
+        chartColumn: {type: ['string', 'null'], maxLength: 50, x-data-class: general}
+    OpenedPersonalView:
+      type: object
+      additionalProperties: false
+      required: [view, someValuesUnavailable]
+      properties:
+        view: {$ref: '#/components/schemas/PersonalView'}
+        someValuesUnavailable:
+          type: boolean
+          description: True when at least one saved value was removed because the caller may no longer open its record.
+          x-data-class: general
+    PersonalViewList:
+      type: object
+      additionalProperties: false
+      required: [views]
+      properties:
+        views:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/PersonalView'}
