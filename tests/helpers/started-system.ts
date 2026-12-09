@@ -35,6 +35,8 @@ import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { AssistantMock, PlantedAnswer } from "../../mocks/assistant/server";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
+import type { ReportsMock } from "../../mocks/reports/server";
+import type { StartedReportsMock } from "../../scripts/simulated-reports-services";
 import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
@@ -101,6 +103,8 @@ export interface StartedSystem {
   assistant: AssistantMockControls;
   /** F-041: the SaaS mock, its run and the stand-in vault that holds its made-up credentials. */
   saas: SaasControls;
+  /** F-027: the reports mock's address, run and a viewer's token for it. */
+  reports: ReportsMockControls;
   /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
   documents: DocumentsMockControls;
   /**
@@ -218,6 +222,18 @@ export interface AssistantMockControls {
   plantAnswer(planted: PlantedAnswer): void;
 }
 
+/** What a test may do with the reports mock's run (F-027): call it as a viewer and read its logs. */
+export interface ReportsMockControls {
+  url: string;
+  certificatePem: string;
+  runId: string;
+  /** The run credential the mock requires in `x-srih-mock-run` (RPT-01). Never printed. */
+  runCredential: string;
+  mock: ReportsMock;
+  /** A token for the reporting service's audience as the seeded user. */
+  tokenFor(hubUserId: string): string;
+}
+
 /** What a test may do to the documents mock's run (F-019 T023): delete an item as a user, through its own door. */
 export interface DocumentsMockControls {
   url: string;
@@ -326,6 +342,11 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
   };
 }
 
+function reportsControls(started: StartedReportsMock): ReportsMockControls {
+  const { url, certificatePem, runId, runCredential, mock, identity } = started;
+  return { url, certificatePem, runId, runCredential, mock, tokenFor: (hubUserId) => identity.issueToken(hubUserId) };
+}
+
 function documentsControls(started: StartedDocumentsMock): DocumentsMockControls {
   return {
     url: started.url,
@@ -430,6 +451,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     outlook: context.outlook as StartedOutlookMocks,
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
+    reports: reportsControls(context.reportsMock as StartedReportsMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
     saas: saasControls(context),
     labels: labelsControls(manager, context.labelsRun as StartedLabelsRun),

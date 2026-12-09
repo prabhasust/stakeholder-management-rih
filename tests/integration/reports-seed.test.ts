@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { assertReportsSeed, reportsSeedProblems, REPORTS_SEED_IDS } from "../../data/synthetic/reports-seed";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { SIMULATED_DATASET_ID, SIMULATED_REPORT_ID, SIMULATED_WORKSPACE_ID } from "../../connectors/reports/settings";
+import { queryRows, rowsOf, startReportsMockAlone } from "../helpers/reports-mock-harness";
 import { columnsOf, ordinaryRows, packConfig, packPlants, recordsSeed, reportsKey, reportsSeed, tableOf } from "../support/reports-pack-files";
 
 const SCHEMA_PATH = "specs/027-dashboards-and-role-based/contracts/reports-seed.schema.json";
@@ -143,5 +144,28 @@ describe("T-SEED-03: dates are re-based, so the filter case that names a period 
     expect(months.length).toBeGreaterThan(0);
     expect(seeded).toBeGreaterThan(0);
     expect(seeded).toBe(keyed);
+  });
+
+  // A run day far from the day the seed was built, so rows that kept the seed's own dates would not be found.
+  it("finds the same number of rows in the started mock, with dates re-based to its run day", async () => {
+    const key = reportsKey();
+    const dateCase = key.filterCases.find((filterCase) => filterCase.filterCaseId === "FC-DATE")!;
+    const entry = key.figures.find((figure) => figure.view === "executive" && figure.viewer === "V4-EXEC-RES" && figure.filterCaseId === "FC-DATE")!;
+    const keyed = Object.entries(entry.figures!).filter(([figureId]) => figureId.startsWith("engagement-activity/month:")).reduce((sum, [, count]) => sum + count, 0);
+    const runDay = Date.UTC(2031, 2, 15);
+    const mock = await startReportsMockAlone({ simulationNow: new Date(runDay + 13 * 3_600_000) });
+    try {
+      const rows = rowsOf(await queryRows(mock, "Interactions", { viewer: key.viewers["V4-EXEC-RES"] }));
+      const from = runDay + dateCase.fromOffsetDays! * 86_400_000;
+      const to = runDay + (dateCase.toOffsetDays! + 1) * 86_400_000;
+      const inPeriod = rows.filter((row) => {
+        const occurredOn = Date.parse(String(row["Interactions[occurredOn]"]));
+        return occurredOn >= from && occurredOn < to;
+      });
+      expect(keyed).toBeGreaterThan(0);
+      expect(inPeriod).toHaveLength(keyed);
+    } finally {
+      await mock.close();
+    }
   });
 });

@@ -21,6 +21,11 @@ One line per task: the task id, the time, the test command with its result.
 - T014 07:06 `npm test -- --maxWorkers=3 tests/integration/reports-answer-key.test.ts tests/security/reports-answer-key-not-loaded.test.ts` 11 passed. Not seen failing first: the key was written by T015's generator before these tests (see "First failing run").
 - T015 07:05 `npm run generate` exit 0 (writes `data/synthetic/answer-key/reports-answer-key.json`); T014 files pass; T-KEY-01 figures are counted by F-006's rule, never from the seed rows.
 - T013 07:06 `npm run generate`, `npm run validate`, `npm run reconcile` exit 0 at 2.16.0. **Not ticked**: every test that starts the identity mock fails with "The seed GEN-022 has no review record yet" (a person writes the review records, see "Human-owned files that name 2.15.0 or need a person").
+- T016, T017, T018 08:49 `npm test -- --maxWorkers=3 tests/contract/reports-mock-contract.test.ts tests/system/reports-mock tests/system/reports-start.test.ts tests/security/reports-mock-tokens.test.ts tests/unit/reports-mock-description.test.ts` seen failing (10 of 10 files).
+- T019 08:51 loopback unit check of RPT-01 to RPT-07 (`tests/contract/reports-mock-contract.test.ts`, mock started alone): 24 passed, 5 failed (the five fault cases, which wait for T020).
+- T021 08:54 `npm test -- --maxWorkers=3 tests/system/reports- tests/security/reports-mock-tokens.test.ts tests/integration/local-start-simulation.test.ts`: 34 passed, 4 failed (fault and refresh cases only, which wait for T020).
+- T020 08:55 `npm test -- --maxWorkers=3 tests/system/reports- tests/security/reports-mock-tokens.test.ts tests/contract/reports-mock-contract.test.ts tests/unit/reports-mock-description.test.ts`: 73 passed (10 files).
+- Deferred parts of T-SEED-03 and T-KEY-02 08:55 `npm test -- --maxWorkers=3 tests/integration/reports-seed.test.ts tests/security/reports-answer-key-not-loaded.test.ts`: 22 passed.
 
 ## Contract parse and lint (T001)
 
@@ -73,11 +78,17 @@ Baseline commands (**Observed**, 2026-12-10):
 | T008 | `tests/integration/reports-seed.test.ts`, `reports-seed-counts.test.ts` | 2 of 2 files failed (committed `sys-008.json` at 2.15.0, with no report rows) | The generator did not exist yet. **Disclosure:** I drafted `data/synthetic/reports-seed.ts` before the tests' first run, so the first run was against a committed 2.15.0 seed, not against a missing generator. The tests were run and seen failing before `npm run generate` was run. |
 | T009 | `tests/integration/reports-plants.test.ts`, `reports-seed-forms.test.ts`, `reports-seeds-rederived.test.ts` | 3 of 3 files failed (same reason) | No plants, no 2.16.0 seeds. |
 | T014 | `tests/integration/reports-answer-key.test.ts`, `tests/security/reports-answer-key-not-loaded.test.ts` | Not seen failing first | The key already existed from T015's generator when the tests were written. The key test can fail (its first run found 13 entries for left-out interactions that my first draft of the test had not allowed for). The "not named by any product source" test has a self-check case. A gap for the code gate. |
+| T016 | `tests/contract/reports-mock-contract.test.ts`, `tests/system/reports-mock*.test.ts` (not the inventory), `tests/unit/reports-mock-description.test.ts` | Failed (could not load) | `mocks/reports/` did not exist. The case for the description route was added before T020 and seen failing with 404. |
+| T017 | `tests/security/reports-mock-tokens.test.ts`, `tests/system/reports-mock-inventory.test.ts` | Tokens file could not load; inventory 1 failed, 5 passed | No mock yet. The five inventory cases that passed state that something is absent (a gap, next section). |
+| T018 | `tests/system/reports-start.test.ts` | Failed | No `reports-mock` part. |
+| T-SEED-03 (started mock), T-KEY-02 (run time) | `tests/integration/reports-seed.test.ts`, `tests/security/reports-answer-key-not-loaded.test.ts` | Passed on the first run | The mock already existed. With re-basing broken on purpose, the T-SEED-03 case failed (0 rows, 24 expected); the code was then restored. The T-KEY-02 trace has a positive control (it must see `sys-008.json` being read). |
 
 ## P10 gaps for the code gate
 
 - T001: the contract-parse test checks files that already exist, so it cannot have failed first. It is a gap, not a pass. The broken-copy case shows the check can fail.
 - T014: the answer-key tests were not seen failing first (above).
+- T017: five absence cases of the inventory test passed before the mock existed.
+- The two deferred cases (T-SEED-03 started mock, T-KEY-02 run time) passed on their first run (above).
 
 ## Plan documents updated
 
@@ -103,6 +114,15 @@ Tests changed because the pack changed (not plan documents): `tests/helpers/pack
 - `governance/approvals/004-sign-in-with-entra/directory-review-GEN-021.yaml` and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R11.yaml` name pack 2.15.0. They are a person's; they are history and stay.
 - **Blocking T013's last check.** Regenerating at 2.16.0 gives `sys-001.json` the id `GEN-022` and `sys-001-changes.json` the id `GEN-009-R12`. The identity mock refuses a seed with no review record. A person must compare each with its predecessor (version-only change, as for 2.15.0) and write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-022.yaml` (seedSha256 `5db2fb1be87e771c77e6c14ca919ee4114ac42d23e3e80812fb48257f96291d5`) and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R12.yaml` (seedSha256 `32e3e8a19e44ccad597ad08cb994af6ed9ad7df3f614dfb2ba1d8f8ad631df26`). Until then these fail on the missing record, nothing else: `tests/integration/records-seed-version.test.ts` ("starts a run from each seed"), `tests/integration/f009-every-change-kind.test.ts`, `tests/integration/ask-permission-pack.test.ts`, `tests/integration/assistant-permission-pack.test.ts`, `tests/security/assistant-answer-key-isolation.test.ts`, and every started-system test (the `tests/system/` files).
 
+## Phase 5: the reports mock
+
+**Observed**, 2026-12-10. The review records named above are now committed, so the started system runs.
+
+Differences between the mock and what the specifications say:
+
+- Mock specification "Business rules": a viewer's row rules come from "the scopes and clearances on their mock token". F-004's mock tokens carry group ids only, so the mock derives scopes, clearance and business role from the `groups` claim with the records mock's copy of the seeded access settings.
+- `mocks/simulation-settings/sim-local.json` is listed by T021 and CR-F027-06 but is **not** changed: its F-043 schema allows only plain-http loopback addresses and no other property. The mock's address comes from `PortPlan` (`REPORTS_MOCK_PORT`, default 3449), as for the other HTTPS mocks. Handing the backend its CON-10 settings is the BFF phase's work.
+
 ## Phase 3 and 4: seed and key
 
 - The reports seed is built by script from the records seed, not from routed pack items. The pack's item counts, answer keys and volumes are unchanged; `reconcileSeedWithPack` and `reconcile-seeds.ts` special-case SYS-008.
@@ -125,6 +145,11 @@ Tests changed because the pack changed (not plan documents): `tests/helpers/pack
 - ASSUMPTION (T012): FILTER-014 is on a Network Sensitive interaction (above); the data class of a row is `sensitive` when its sensitivity is, otherwise `general`.
 - ASSUMPTION (T009): `tests/integration/reports-seeds-rederived.test.ts` leaves the identity seed's `generationId` out of the byte comparison. A fresh in-memory build has an empty log and says GEN-001; the file on disk says GEN-022 from the on-disk log.
 - ASSUMPTION (T006): `ReturnedRows` gains only `alwaysLogged`, as CR-F027-03 says. It does not carry the nine detail keys; T036 (`report-log.ts`) needs a way to add them to an entry's `detail`. That is T036's to solve; if it needs a second additive field on `ReturnedRows`, record it then.
+
+- ASSUMPTION (T019): "business role" means the viewer's rights allow viewing `srih_interactions`; anyone else gets `RR-NONE`. The token audience is `https://analysis.windows.net/powerbi/api` **[Confirm]**; the mock does not check `scp`, as no RPT rule asks it to.
+- ASSUMPTION (T019): T is the run's day at midnight UTC, as the records mock shifts its dates.
+- ASSUMPTION (T016): a report reply carries `webUrl` and `embedUrl` (mock specification "Routes"), so the contract check allows these two on `Report` and nothing else.
+- ASSUMPTION (T019): `/_srih/status` needs the run credential; `/_srih/health` and `/_srih/description` do not.
 
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
 
