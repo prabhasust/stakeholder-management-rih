@@ -31,7 +31,7 @@ Semantic tokens are in `data-model.md` §1. CSS custom properties are `--<token 
 | Donut series | F-050 chart palette `color.chart.1` to `.5` | — | as above |
 | Hairline | `color.border.hairline` → `component.input.border` | `#E3E6E8` | as above |
 
-Case and type (FR-032, FR-033, FR-053): `component.button.primary.case`, `component.button.secondary.case`, `component.tab.label.case` and `component.menu.item.case` are `none`. `font.family` is `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. `component.type.page-title.size` is `24px` (→ `font.size.title.1`), weight `font.weight.medium`; `component.type.heading.*`, `.body.*`, `.label.*`, `.number.*` as in data-model §1. No `@font-face`, no font request.
+Case and type (FR-032, FR-033, FR-053): `component.button.primary.case`, `component.button.secondary.case`, `component.tab.label.case` and `component.menu.item.case` are `none`. Theme version 3: see `specs/052-theme-version-3-light/contracts/theme-v3-ui.md` §2 and token contract 2.2.0. No `@font-face`, no font request.
 
 ## 3. Components every screen is made of (FR-049, FR-050, FR-051, FR-058)
 
@@ -53,7 +53,7 @@ The F-050 `Icon` keeps its 17 names and gains outline icons, drawn as inline vec
 
 ### 4.1 Sidebar (`Navigation`)
 - Full height, `component.sidebar.background`, `component.sidebar.text`. At the top the `ProductMark` and `shell.appName` (§4.3). Then the groups of `NAVIGATION_CATALOGUE`, each `<h2><button aria-expanded aria-controls="nav-group-list-<groupKey>">` with the group title in `component.sidebar.group.text`, then the list.
-- Each item: `Icon` (`itemIcon[itemKey]`, data-model §2.7), then the title. The current item has `aria-current="page"`, the band `component.sidebar.current.background`, an inset 4 px left bar `component.sidebar.current.bar`, and bold text.
+- Each item: `Icon` (`itemIcon[itemKey]`, data-model §2.7), then the title. The current item has `aria-current="page"`, the band `component.sidebar.current.background`, the warm 3 px bar (`component.sidebar.current.bar`) and medium weight.
 - The group holding the current item starts expanded; open and closed groups are kept for the session in `srih.navGroups`. F-010's "Collapse menu" and "Expand menu" stays.
 - 768 to 1199 CSS pixels: icons only, each item keeping its accessible name; group titles hidden; the groups are not collapsible. Under 768: the sidebar is replaced by the header's menu button, which opens the same list as an overlay dialog with focus in and Escape to close (F-010 FR-023 behaviour).
 
@@ -135,6 +135,8 @@ Each registering feature calls its own existing door, as the signed-in user, wit
 ## 7. What the screenshot review must see (FR-044; replaces the first plan's V1 to V9)
 
 For every screen the coordinator checks, against `design/target.html`: **S** the full-height brand sidebar with white text, an icon beside every item, the mark and name on top, groups, and the darker band with a light left bar on the current item; **H** the white header with the amber line, the large brand-colour title, the quiet simulated tag above it, the search box and the avatar; **C** the grey canvas and white cards with radius and soft shadow; **B** a round badge on every card title; **K** coloured strips with icon and word on cards for a kind of item; **T** sentence-case controls, filled primary and outlined secondary buttons, joined icon toggles, hairline inputs, rounded status chips; **F** the system font. For Home, panel 1 additionally: the greeting, the tiles, the left and right columns, the empty states, the risk grid and the two donuts. A screen that does not show a listed item is rejected. There is no pixel threshold.
+
+Note (F-052, CR-F052-02): the items above are F-051's record. Later screens are reviewed against `specs/052-theme-version-3-light/design/target.html` and `theme-v3-ui.md` §7 (items T1 to T8).
 
 ## 8. Style guide, "Use the theme" (FR-058)
 

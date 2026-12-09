@@ -16,7 +16,7 @@
   background: var(--component-card-background);
   border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
-  font-weight: var(--font-weight-strong);
+  font-weight: var(--font-weight-medium);
   text-decoration: none;
 }
 
@@ -79,6 +79,8 @@
   color: var(--component-toggle-selected-text);
   border-radius: var(--component-chip-radius);
   font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
 }
 
 /* The 5 x 5 matrix of open risks (F-023 FR-031). The five columns share the card's width, so a long band name wraps. */
@@ -103,12 +105,14 @@
 }
 
 .risk-cell-count {
-  font-size: var(--component-type-heading-size);
-  font-weight: var(--font-weight-strong);
+  font-size: var(--component-type-number-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-risk-count);
 }
 
 .risk-cell-band {
   font-size: var(--component-type-chip-size);
+  line-height: var(--line-box-chip);
 }
 
 /* The tints and inks of the register's matrix, which meet contrast in every value set. */
@@ -131,9 +135,15 @@
   background: var(--component-card-background);
 }
 
+/* Without a tint a count is a plain number, written like Home's other numbers. */
+.home-tone-card .risk-cell-count {
+  color: var(--component-title-text);
+}
+
 .home-caption,
 .home-help {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
-  font-size: var(--component-type-label-size);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
 }

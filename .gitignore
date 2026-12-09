@@ -227,6 +227,9 @@ __marimo__/
 .sdd/logs/
 .sdd/state/
 .sdd/review/
+# sdd-cloud: lease copies (sdd-cloud run) and each job's audit events (sdd-cloud pull)
+.sdd/cloud/
+.sdd/audit.d/
 .sdd-verify/
 .specify/feature.json
 .specify/workflows/runs/

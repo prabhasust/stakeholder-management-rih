@@ -4311,7 +4311,105 @@ Revert the F-041 merge; the generic `mock-SYS-017` part returns; the earlier pac
 | `specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml` | 1.0.0 | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
 
-## 17. F-018 capture (built in simulated mode; awaiting G5)
+## 17. F-052 theme version 3, light slate theme on every screen (built; awaiting G5)
+
+**Source**: `specs/052-theme-version-3-light/plan.md`, ADR-F052-01, ADR-F052-02, CR-F052-01, CR-F052-02, `design/target.html`.
+**Status**: Built; awaiting G5. This section supersedes the **look** described in §13 and §14 (serif titles, deep green
+sidebar, amber primary button, mint selection, warm canvas). Their components, flows, doors and boundaries are unchanged.
+It also covers the look of the F-023 risk screens and Home's risk matrix (§15); F-041 (§16) has no screen.
+
+### 17.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --> (unchanged doors and connectors)
+        | every screen: theme version 3 - slate text roles (18/13/12/11/20 px, 400 and 500), no serif,
+        |               pale sidebar #F1F6FB with #E3ECF7 current item and a warm bar, navy primary buttons, #F2F6FC canvas
+        | layout, words, doors and access: unchanged
+```
+
+No new external system, door, service identity, direct call or data flow.
+
+### 17.2 Containers (delta)
+
+```text
+packages/design-tokens: token contract 2.2.0 (CR-F052-01): version 3 values in light and dark; contrast-set colours unchanged;
+                        new roles color.text.heading, color.sidebar.current.bar, color.progress.track, color.band.ink,
+                        color.band.ink.risk (the two band inks are in the contract but no screen draws them: the risk
+                        matrix is tinted and uses the tint text colours), font.size.input.touch;
+                        resolveColour (the bar takes a profile's accent by default);
+                        contrast report 1.2.0 (7:1 in the contrast set; notChecked list)
+Profile schema:         tokenOverrides without font.size.body (a profile cannot set text size, ADR-F052-02); five new colours
+Web app
+  shared/theme/layout.css  --line-box-* and --size-current-bar (structure; not overridable)
+  shared/shell/*           current item: aria-current, weight 500, warm bar; bottom bar Home item current on Home
+  shared/* CSS             every text mapped to the five roles; each size paired with its line box
+  shared/theme/apply-tokens.ts  the product name takes the heading colour on the package sidebar, and the sidebar's own
+                           text colour when a profile sets color.sidebar.background (phase 1 review, 8 Dec 2026)
+Build checks
+  scripts/check-token-use.ts   also refuses a font weight or family literal
+  scripts/compare-layout.ts    evidence: sizes, line boxes, words and order before and after
+  scripts/check-evidence-names.ts  evidence: every name in a screenshot is from the synthetic cast
+```
+
+**Trust boundaries**: unchanged. **B1** browser ↔ backend and **B2** backend ↔ connectors carry nothing new. The profile is
+still validated at load, and the apply step still sets only hex colours and allowed tokens (T-08).
+
+### 17.3 Data flows
+
+1. Theme (build): token package → token document 2.2.0 and contrast report 1.2.0; the build fails on any failing pair.
+2. Theme (start): profile → loader (schema validation) → `apply-tokens.ts` with `resolveColour` → CSS custom properties → every
+   component. Unchanged in shape from §13 and §14; values and one resolver change.
+
+### 17.4 Text sequences (each with its failure path)
+
+**S1: Apply the theme at start**
+
+```text
+Web app start: read the profile's shell.theme (light | dark | contrast overrides)
+Loader: validate the profile against environment-profile.schema.json (tokenOverrides without font.size.body)
+apply-tokens: for each semantic token: resolveColour(set, name, overrides) -> style.setProperty(--name, value)
+  color.sidebar.current.bar: bar override, else the profile's accent if set, else the package value
+apply-tokens: for each component token: the value of its semantic token
+Screens draw with the properties (no value of their own)
+
+Failure paths:
+Profile sets font.size.body -> schema validation refuses the profile at load (as any non-overridable token); the app does not start with it
+Profile colour is not #RRGGBB (for example url(...)) -> refused at load; the apply step would also skip it (isSafeTokenValue)
+Profile overrides a surface but not the text on it -> its contrast report fails and names the pair (build or profile check), before use
+```
+
+**S2: Prove the theme in the build**
+
+```text
+CI: npm test -> version-2-values.test.ts (no version 2 value in any set), token value tests, contract tests
+CI: npm run tokens:contrast [--profile <file>] -> every pair in 3 sets x 2 densities through resolveColour
+CI: npm run test:e2e -> V3 look checks on every route (title, sidebar, current item, primary button, no serif, simulated
+                       pill, no quiet or error text on a tint, 16 px fields on a phone)
+
+Failure paths:
+A pair under its threshold (4.5 text, 3 parts, 7 text in contrast) -> report allPass false -> the build fails, naming set, pair and ratio
+A version 2 value planted back -> the value check fails, naming the role and the set
+A route draws a serif title, a wrong sidebar or a dark label on the primary button -> the V3 check fails and names the route
+```
+
+### 17.5 Processing locations added by F-052
+
+None. Front-end values only, in the web app (F-011 hosting).
+
+### 17.6 Rollback (F-052)
+
+Revert the F-052 merge: token contract 2.1.0, the profile's `font.size.body` override, contrast report 1.1.0, the version 2
+values and the UI contract texts return. No data migration and no pack change.
+
+### 17.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/052-theme-version-3-light/plan.md` | plan stage | see G3 pack |
+| `specs/052-theme-version-3-light/design/target.html` | version 3 target | see G3 pack |
+| `design/design-system.md` | version 3 section 0 | `55dee2c4789c` |
+
+## 18. F-018 capture (built in simulated mode; awaiting G5)
 
 **As built (T079).** The Outlook add-in pane is **not built** (DEC-F018-13 open), so the parts below that name it
 describe the save door's caller to come. `readChosenEvent` is not built (DEC-F018-05 open). Calendar matching is built
@@ -4322,7 +4420,7 @@ and shipped **off** (DEC-F018-27). Sequences S1 to S8 below follow the code.
 Outlook, SharePoint or Dataverse is made as the signed-in user; no service identity, stored token, subscription or
 background read is used (Q2).
 
-### 17.1 Context (delta)
+### 18.1 Context (delta)
 
 ```mermaid
 flowchart LR
@@ -4344,7 +4442,7 @@ flowchart LR
 New: the Outlook add-in pane (only if DEC-F018-13 is approved), the Teams app package, the capture doors, four
 owner-only tables. No new backend system.
 
-### 17.2 Containers and trust boundaries
+### 18.2 Containers and trust boundaries
 
 ```mermaid
 flowchart TB
@@ -4392,7 +4490,7 @@ flowchart TB
 | F-008 | internal | events with ids only, no content | payload-free |
 | Scenario engine (F-043) | test only | `user.action` as the named user | never deployed |
 
-### 17.3 Data flows
+### 18.3 Data flows
 
 | Flow | From → to | Data | Kept? |
 |---|---|---|---|
@@ -4403,7 +4501,7 @@ flowchart TB
 | Store attachment | backend → CON-02 → CON-05 → Dataverse | file content in transit | file in SharePoint; document row; no content in the hub |
 | Alerts | backend → F-008 | `flow.failed` with flow and reason | event only |
 
-### 17.4 Text sequences (each with its failure path)
+### 18.4 Text sequences (each with its failure path)
 
 **S1 — Save an email from Outlook**
 
@@ -4581,7 +4679,7 @@ Nested app auth fails, or identity down -> "We couldn't sign you in through Team
 A tab that offers no single sign-on at all -> F-004's sign-in
 ```
 
-### 17.5 Processing locations added by F-018
+### 18.5 Processing locations added by F-018
 
 | Component | Region | In Australia? |
 |---|---|---|
@@ -4592,14 +4690,14 @@ A tab that offers no single sign-on at all -> F-004's sign-in
 | office.js | Microsoft's script host [Confirm] | Not applicable: receives no hub data (DEC-F018-13) |
 | Teams client | user's device | Not applicable: no data sent |
 
-### 17.6 Rollback (F-018)
+### 18.6 Rollback (F-018)
 
 Revert the F-018 merge commits, then `npm run generate` to rebuild the earlier pack. The new columns are optional and the
 tables are new, so nothing is migrated; F-016's write path returns to its door; CON-03 returns to 1.0.0. Packages under
 `dist/` are build output, never deployed. A person removes any add-in, Teams app or app-registration change made in the
 sandbox.
 
-### 17.7 Sources
+### 18.7 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

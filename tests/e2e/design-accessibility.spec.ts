@@ -24,7 +24,7 @@ async function walkWithKeyboard(page: Page, limit: number) {
       return {
         label: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? element.tagName,
         // The token as it applies where the control sits: the style guide's preview has its own value set.
-        ring: computed.getPropertyValue(element.closest(".shell-sidebar") === null ? "--color-focus-ring" : "--component-sidebar-text").trim(),
+        ring: computed.getPropertyValue("--color-focus-ring").trim(),
         outlineColor: computed.outlineColor,
         outlineWidth: computed.outlineWidth,
         outlineOffset: computed.outlineOffset,
@@ -52,8 +52,7 @@ for (const screen of DESIGN_SCREENS) {
         expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
       });
 
-      // F-051 theme version 2: the ring is 2px, and on the deep green sidebar it takes the sidebar's light text colour,
-      // because the brand colour would not show there.
+      // F-052 theme version 3: the sidebar is pale, so its controls take the same 2px ring as every other control.
       test("every focused control shows the focus ring: token colour, 2px wide, 2px offset", async ({ page }) => {
         await showScreen(page, screen, set);
         const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-focus-ring").trim());
@@ -83,6 +82,8 @@ for (const screen of DESIGN_SCREENS) {
           } else {
             await reshowScreen(page, screen, set);
           }
+          // The tag sits at the head of the page. A screen that scrolls to a lower part is taken back up first.
+          if (screen.thenScroll) await page.evaluate(() => window.scrollTo(0, 0));
           await expect(page.getByTestId("simulated-data-marker"), `${width}px`).toBeInViewport();
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow, `${width}px needs no sideways scroll`).toBeLessThanOrEqual(0);
@@ -109,6 +110,45 @@ test("in forced colours the current menu item is still marked and the status chi
   await expect(current).toHaveCSS("text-decoration-line", "underline");
   await expect(page.getByTestId("status-pill").first()).toBeVisible();
   await expect(page.getByTestId("status-pill").first()).not.toHaveText("");
+});
+
+// F-052 T025 (TS-11; FR-019, NFR-UX-05, NFR-UX-06): reflow at 200% zoom and reduced motion on every screen, and the
+// selected row in forced colours.
+test.describe("every screen at 200% zoom with reduced motion", () => {
+  // 200% zoom is half the CSS pixels in the same window: 640 x 450 is the 1280 x 900 window. The screen is opened
+  // taller, because reaching a control low down would scroll the SIMULATED DATA tag away before showScreen sees it.
+  test.use({ viewport: { width: 640, height: 900 }, reducedMotion: "reduce" });
+
+  for (const screen of DESIGN_SCREENS) {
+    test(`${screen.id} needs no sideways scroll and nothing moves`, async ({ page }) => {
+      await showScreen(page, screen, "light");
+      await page.setViewportSize({ width: 640, height: 450 });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);
+      const moving = await page.evaluate(() => [...document.querySelectorAll("body *")]
+        .filter((element) => {
+          const style = getComputedStyle(element);
+          const takesTime = (list: string) => list.split(",").some((part) => Number.parseFloat(part) > 0);
+          return takesTime(style.transitionDuration) || (style.animationName !== "none" && takesTime(style.animationDuration));
+        })
+        .map((element) => `<${element.tagName.toLowerCase()} class="${element.getAttribute("class") ?? ""}">`));
+      expect(moving).toEqual([]);
+    });
+  }
+});
+
+test("in forced colours the selected row is still marked by more than its colour", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await showScreen(page, DESIGN_SCREENS.find((screen) => screen.id === "register-stakeholder-panel")!, "light");
+  const selected = page.locator("tr[data-selected]");
+  await expect(selected).toHaveAttribute("aria-selected", "true");
+  // Forced colours drop fills, so something with a shape has to be left: an outline or a border.
+  const shape = await selected.evaluate((row) => [row, ...row.children].some((element) => {
+    const style = getComputedStyle(element);
+    return (style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0)
+      || (style.borderLeftStyle !== "none" && Number.parseFloat(style.borderLeftWidth) > 1);
+  }));
+  expect(shape).toBe(true);
 });
 
 test.describe("density and zoom", () => {

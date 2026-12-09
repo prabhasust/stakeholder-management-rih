@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
 import { routesWithoutRow } from "../../scripts/list-routes";
 import { DESIGN_SCREENS, NOT_ON_THE_BASE, type DesignScreen } from "../e2e/design-screens";
+import { RISK_DIALOGS } from "../e2e/risk-screen-list";
 
 const PLAN = readFileSync("specs/051-design-system-families-for/plan.md", "utf8");
 
@@ -26,12 +27,25 @@ function signInSituations(): string[] {
 const NAMED_STATES: Record<number, readonly string[]> = {
   1: ["first visit", ...signInSituations()],
   6: NAVIGATION_CATALOGUE.filter((item) => !item.built).map((item) => item.itemKey),
-  12: ["card view", "table view"],
+  // F-052 (FR-013): the theme is checked on every state a person can meet, not only the loaded one.
+  12: ["card view", "table view", "detail panel", "card selected", "loading", "empty", "no match", "error"],
   13: ["card view", "table view"],
   14: ["summary", "details", "roles seen", "linked records", "owners"],
   15: ["people", "tree", "owners"],
+  16: ["error"],
+  17: ["error"],
   24: ["list", "record", "page"],
   25: ["empty", "answer"],
+  26: [
+    "engager view", "form error", "form refused", "form foot", "edit form", "edit form error", "remove confirmation",
+    "removed empty", "source panel", "source panel error", "interaction not found", "person history",
+    "person history empty", "person history error", "person history no match", "organisation history",
+  ],
+  // F-023's screens and the dialogs of its own list (tests/e2e/risk-screen-list.ts), so a new one fails here.
+  27: [
+    "risk register", "risk page", "new risk form", "Home risk matrix", "risk matrix view", "escalated risks", "edit risk form",
+    ...RISK_DIALOGS.map((entry) => entry.id),
+  ],
 };
 
 function missing(screens: readonly DesignScreen[], notOnTheBase: readonly number[]): string[] {
