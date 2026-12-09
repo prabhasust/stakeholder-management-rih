@@ -1,54 +1,45 @@
 # Independent review: plan gate
 
-Pass: 2
+Pass: 3
 
 Blocking findings: 0
 
-Reviewed against `E02`, `E03`, `prompts/author-self-check.md` (Plan and checklist) and `review/plan-feedback-1.md`. I relied on the G2 record and did not run the G3 check. I re-hashed `spec.md`, `plan.md`, `data-model.md`, `threat-model.md`, `test-strategy.md` and `cost-model.md`. All six match G3 pack §1 (first 12 characters: `ca88d6843ace`, `34ab8283e1e3`, `6aacb165227a`, `a0856ab33048`, `44e2416270eb`, `04aa8fbabcf5`). Pass 1 listed one blocking finding and eight worth-fixing items. This pass checks each, then checks what the fixes changed.
+Reviewed against `E02`, `E03`, `prompts/author-self-check.md` (Plan and checklist) and `review/plan-feedback-2.md`. I relied on the G2 record and did not run the G3 check. I read the working-tree diff of the plan, data model, test strategy, contracts, architecture document, privacy assessment, change requests, open items and G3 pack. Pass 2 had no blocking findings. This pass checks the six items of plan feedback 2, then what the fixes changed.
 
 ## Spec changed since G2 approval
-`spec.md` still differs from the G2-approved text by SCH-01 to SCH-05, and now by SCH-06 as well. SCH-06 changes OI-01's "By" column from "Before G3 (record); approval before sandbox use" to "Before the first sandbox run (record and approve)". The plan feedback accepts SCH-01 to SCH-05. SCH-06 narrows the wording and adds no scope. It matches DEC-F027-07, which now has the same gate. SCH-05's status line now reads "SCH-01 to SCH-06" and agrees with the pack.
+`spec.md` hash is still `ca88d6843ace`, the same as pass 2. It differs from the G2-approved text by SCH-01 to SCH-06 only. Plan feedback 2 did not edit it. See Worth fixing 2 for the three lines that now disagree with the plan.
 
-## Earlier findings
-| # | Pass 1 finding | Status |
+## Earlier findings (plan feedback 2)
+| # | Finding | Status |
 |---|---|---|
-| Blocking | The second check used row values as of the last refresh, which contradicts FR-010 | **Fixed.** `data-model.md` §4.3 now re-reads each row's record as the viewer at the moment of the request. It uses F-006 `listRecords` with `whereIn` 100, drops any row the store does not return, and replaces the row's scope, sensitivity and state with the store's values. A failed read gives `unavailable` (fail closed). Titles in drill-through, export and pack survive only if their record survived step 1. `threat-model.md` no longer lists the lag as a residual risk for access (line 81). `plan.md` P7, "Access design" (line 390), DEC-F027-08 and FR-010 row (282) agree. `research.md` R-05 agrees. `ring-fencing-residency.md` S1 and S2 agree. |
-| Failing-first test | Requested in the feedback | **Fixed.** T-RF-03 (`tests/security/reports-live-recheck.test.ts`) is "written first; fails before the code". It raises one record's level and moves another to a scope the viewer lacks after the refresh, with no reseed. For V1 and V4 it checks the figures, every drill page, both exports and the board pack, and a control record. It also covers the `access.mismatch` log and a failed store read giving 503. |
-| Store-call budget | Requested in the feedback | **Fixed.** The NFR-PERF-04 row (`plan.md` line 460) states at most `ceil(ids / 100)` store calls per record kind, five kinds, in parallel. T-PERF-01 counts calls against the §4.3 formula as a quick check only (WVR-PERF-01). |
-| WF1 | Baseline departure not stated plainly | **Fixed.** G3 pack lines 110-111 name it a baseline departure and cite S14 line 634 and line 111. |
-| WF2 | E09 and E12 not run | **Not fixed, and not blocking.** The pack (line 83) says the coordinator runs them before approval (OI-F027-05, "Before G3 approval"). This stays a hand-off to the approver. |
-| WF3 | DEC-F027-07 gate inconsistent | **Fixed.** SCH-06 plus DEC-F027-07 and OI-01 now say "before the first sandbox run". The only remaining "Before G3" is OI-F027-05, which is correct. |
-| WF4 | Rollback wording contradicted itself | **Fixed.** `plan.md` lines 488-495 say to revert, then restore CR-F027-03's additive keys in a follow-up commit. |
-| WF5 | `deletePersonalView` lacked `400` | **Fixed.** `reports-bff.openapi.yaml` line 341 declares `400`, then 401, 403 and 404. |
-| WF6 | DEC-F027-21 wording | **Fixed.** It now reads "counts only: access is decided live and never lags". |
-| WF7 | Uncommitted working tree | **Not fixed.** `git status` still shows nine modified files, including this round's fixes and the deleted `scratch-f027-edit.py`, that are not in a commit. The pack hashes match the working tree, so the evidence is consistent. See Worth fixing 1. |
-| WF8 | Spectral not run | **Unchanged.** Accepted under DEC-F027-11. A person runs it by G5. |
+| E09 B1 | `FILTER-014` marker written under WVR-002 without its conditions | **Fixed.** It is a fixed generator token, `OPINION-MARKER-CON10-014`, made in `data/synthetic/test-plants.ts` like `FILTER-013`'s. No AI writes it and WVR-002 is not used. `plan.md` P8 row, DEC-F027-03, OI-F027-05 and the WVR-002 row agree. `data-model.md` line 380, `privacy-assessment.md` lines 27-28, `change-requests.md` CR-F027-08, `open-items.md` and the pack agree. T-SEED-04 checks the fixed marker. The "Build-time content writer" row is removed from the processing-location tables in `plan.md` and `architecture.md`. |
+| E09 W2 | Restricted plant rows' title and subject | **Fixed.** `data-model.md` line 380 and DEC-F027-03 say the script copies them from existing synthetic records. T-SEED-04 asserts each equals an existing record's. |
+| E12-01 | Governing record ids of the 8 tables | **Fixed.** `data-model.md` §4.3 has the table. It covers the three link tables and maps `ArtefactLinks.artefactId` through `artefactKind`. A link row is dropped when any referenced record is not kept. T-RF-04 has one case per table, written first, including the risk-id versus commitment-id case. |
+| E12-02 | Live re-read in S1, S2 and the SYS-006 row | **Fixed.** `architecture.md` S1 has the re-read step and the 503 line, and S2 repeats it. `plan.md` line 345 has the SYS-006 row. |
+| E12-03 | "general, sensitive" for CON-10 and SYS-008 | **Fixed in text.** Both processing-location rows in `plan.md` and `architecture.md` say it. `reports-powerbi.openapi.yaml` and `reports-port.md` state the class of subject and title and that any other class is `bad_data`. The pack carries it as OI-F027-08 for the product owner at G5. No test covers the new rule. See Worth fixing 3. |
+| E12-04 | Limiter refusals and the breaker | **Fixed.** `reports-port.md` says refusals do not count toward the shared breaker. T-FLT-07 has a user-A and user-B case and a control. |
+| E12-05 | Byte limit on the reply | **Fixed.** `CON10_MAX_REPLY_BYTES` is 50,000,000 (a Proposal). It is in `reports-port.md`, the OpenAPI text and `data-model.md` §11. T-FLT-08 covers over, exact and the stopped read. |
 
 ## Blocking
 None.
 
 ## Worth fixing
-1. **Commit before approval.** Commit the working-tree plan, pack and spec edits and the removal of `scratch-f027-edit.py`, so the approver signs the committed hashes. The deleted file is a stray scratch script, and its removal is correct.
-2. **Run E09 and E12 first (OI-F027-05).** The pack lists them as not run, and the register says "before G3 approval".
-3. **Name the cost of the live re-read in the approver's text.** The re-read adds store calls to every view, drill page, export and board pack. The pack and plan state the formula, but the pack's summary of changes could say so. This is a documentation point only and changes nothing built.
+1. **Refresh the pack's hashes and commit.** G3 pack §1 still lists the hashes from before this round: `plan.md` `34ab8283e1e3` (now `1072cebf59e4`), `data-model.md` `6aacb165227a` (now `f256ae58079e`), `threat-model.md` `a0856ab33048` (now `30db1caa451f`) and `test-strategy.md` `44e2416270eb` (now `20fcd74635c0`). `spec.md` and `cost-model.md` match. The gate check hashes the files itself, so the approval is not at risk, but the pack's evidence table is wrong as written. Plan feedback 2 also said to commit the plan edits before the gate re-opens. `git status` shows 13 modified files and two untracked review files, none of them committed.
+2. **Spec and plan now disagree on the CON-10 marker.** `spec.md` FR-043 (line 319), the manifest-decision row (454) and the governance flag (524) still say the marker is written by the coding agent under WVR-002. The plan makes it a fixed generator token. The plan is stricter and `impact-2.md` flags this, so nothing built is wrong. The approver should allow the proposed wording change at this gate, so that the order of authority (spec above plan) is not left in conflict. Spec 524 also still promises an E09 check "before G3", which the coordinator has run.
+3. **No test for the class rule.** T-DCF-01 (`test-strategy.md` line 75) says "every field sent is `general`" and tests `public` and `general-personal` columns. It does not test the new rule that a row's `dataClass` of anything other than `general` or `sensitive` is `bad_data`. Add that case, and reword "every field sent is `general`" so it does not read as contradicting "general, sensitive". This is wording and a missing case. It changes no code design.
+4. **Still carried from earlier passes:** Spectral not run (accepted under DEC-F027-11, a person runs it by G5), and the E09 check of the pack text stays at G5 (OI-F027-05).
 
 ## Assumed defaults for the approver (all proposed; approving G3 confirms them)
 | Decision | What is assumed | Concern? |
 |---|---|---|
-| DEC-F027-01, -02, -14 | Pack 2.16.0, ten fixed viewers, port 3449 | No |
-| DEC-F027-03 | `ACCESS-018` re-mapped, new `FILTER-014` | E09 first (Worth fixing 2) |
-| DEC-F027-04, -05 | No embedded report; `general` columns only, names from hub reads | Baseline departure, now stated in the pack |
-| DEC-F027-06 | Time limits, retry, breaker, size caps | No |
-| DEC-F027-08, -09 | Live re-read as the viewer; `leftOut` in the log only | No; this is option 1, consistent with FR-010 |
-| DEC-F027-12, -13, -15 to -18, -20, -22, -23 | Own Office writer, chart cap 1,000, owner-only views for six roles, and so on | No; each is the most restrictive or the smallest option |
-| DEC-F027-19 | Ring-fenced General or Sensitive rows carried as `general` | Open for the compliance owner (OI-F027-03); interim as the spec |
-| CR-F027-01 to -08 | Additive changes to merged features | No |
+| DEC-F027-03 | `ACCESS-018` re-mapped; `FILTER-014` a fixed generator token; restricted plant rows copy existing text | No; this is the E09 option (a), and it is stricter than the spec |
+| `CON10_MAX_REPLY_BYTES` | 50,000,000 bytes | No; a Proposal for G5 |
+| OI-F027-08 | CON-10 and SYS-008 recorded "general, sensitive" under Q1 option A | For the product owner as security lead at G5; it follows the spec's Q1 option A and does not add scope |
+| All other defaults | As in pass 2 | No |
 
 ## Checked and found sound
-- **Coverage:** every FR, NFR and SC maps to a component and a test id. This was not changed by the fixes, and the FR-010 row now cites the live re-read.
-- **Constitution Check:** all 21 principles map to gate controls. P7 now describes the live re-read, and its condition (simulated early warning only, D14 open) is stated and not marked passed.
-- **System view and sequences:** `docs/architecture/architecture.md` §19 is unchanged by the fixes. The extra store read is covered by the failure path (503, fail closed). I did not re-verify the sequence diagram text for the added re-read step. This is low risk, because the plan, data model and threat model all state the same step.
-- **Plan, data model and contracts agree** on the second check, the `access.mismatch` diagnostic and the `unavailable` outcome.
-- **Threat model (E03):** the I-01 row cites the current-value check. The residual-risk list no longer carries an access lag. The viewer's own token is used on every reporting call, the browser holds no secret, authorisation is server-side with 401, 403 and 429 declared, and mock tokens work only on the mock.
-- **Integration, technology, residency and cost:** unchanged and sound. There is no direct call and no new package. CON-10 refuses sandbox and live until the region and permission are recorded. Run cost is stated as zero with the reason.
-- **Human-owned files:** none were changed by the run. The permission and licence registers and the catalogue wording are left to their owners.
+- **Live re-read:** the pass 2 fix is intact. The governing-id table extends it to every table and fails closed.
+- **Failure paths:** limiter refusal gives 429 without moving the breaker. An oversize reply gives `bad_data` and 502 with the read stopped, not a cut reply. A store failure gives 503, never a view from row values alone.
+- **Residency and privacy:** removing the build-time writer row means no content leaves the hub boundary for a writer. The sensitive class is stated where it is processed, and CON-10 still refuses sandbox and live until the region is recorded `Australia` (OI-02).
+- **Threat model (E03):** unchanged in substance. The marker (I-03) is a fixed token and the sweep T-HID-01 still looks for it.
+- **Human-owned files:** none were changed by the run.

@@ -4802,6 +4802,10 @@ Web -> Backend: GET /api/v1/dashboards/{view}?filters
 Backend: view opened by the user's roles? parse filters (period default 12 months; engager owner=me)
 Backend -> CON-10 (as the viewer, 9,000 ms budget, in parallel): getViewerRows x 8 tables; getRefreshStatus
 CON-10 -> SYS-008 / mock: POST executeQueries {EVALUATE '<Table>'} with the viewer's token and x-ms-client-request-id
+Backend -> CON-08 (as the viewer, live re-read, fail closed): the records behind the rows, five kinds (account, contact,
+         srih_interaction, srih_commitment, srih_risk), whereIn 100; a row whose record is not returned is dropped
+         (access.mismatch); the store's scope, sensitivity and state replace the row's own (data-model 4.3 step 1;
+         link rows dropped when any referenced record is not kept)
 Backend: row-check.ts drops any row not visible by canSee, restricted, not general/sensitive, archived, draft or removed
          (diagnostic access.mismatch)
 Backend -> CON-08 (as the viewer): organisation/role/topic names (whereIn 100); owner=me -> own ids (<= 10,000 per kind);
@@ -4818,7 +4822,10 @@ CON-10 timeout after its retry -> 504 timeout ("Dashboards took too long to load
 CON-10 throttled, Retry-After >= time left, or per-user limit -> 429 with Retry-After ("Dashboards are busy right now...")
 CON-10 unavailable (down, 500, breaker open; also 401/403/404 from the service, DEC-F027-23) -> 503 unavailable
 CON-10 bad_data (malformed, unknown column, column class not general, > 100,000 rows) or Me > 10,000 ids -> 502 bad_data
-Records store down during names, Me or restricted count -> 503 unavailable; no partial view
+Records store down during the live re-read, names, Me or restricted count -> 503 unavailable; no partial view (never a
+  view from the rows' own scope and sensitivity alone)
+Per-user limiter refusal -> 429; it does not count toward the shared breaker (T-FLT-07)
+Reply body over CON10_MAX_REPLY_BYTES -> bad_data -> 502 (T-FLT-08)
 Access log not writable -> 503 log_unavailable; nothing returned
 Last refresh failed -> 200 with lastRefreshFailed true ("Figures may be out of date: the last refresh failed.")
 ```
@@ -4828,7 +4835,8 @@ Last refresh failed -> 200 with lastRefreshFailed true ("Figures may be out of d
 ```text
 User -> Web: select a figure
 Web -> Backend: GET /api/v1/dashboards/{view}/rows?figure=<FigureId>&filters&pageSize&cursor
-Backend: repeats S1's reads afresh (nothing kept from the view, FR-015), same filters
+Backend: repeats S1's reads afresh (nothing kept from the view, FR-015), same filters, including the live re-read of the
+         five record kinds as the viewer (fail closed): a record now closed to the viewer leaves no row and no title
 Backend: figure-rows.ts lists the counted rows behind the figure, ordered as the area, paged (1 to 100, default 25)
 Backend: labels never a person's name ("Stakeholder" + organisation name); link only where the hub has a page
 Backend -> access log: one entry (door=dashboard-drill)
@@ -4940,13 +4948,12 @@ Port 3449 taken -> the same failure, naming the part
 |---|---|---|---|---|
 | Dashboards screen, personal-view menu | radar frontend React + TypeScript | general (figures, titles, subjects); names from the hub's own reads | browser, loopback; hosted per F-011 | Yes (local) |
 | BFF reports module, Office writer | radar backend runtime | general; files classed by their marking | loopback; UST Azure Australian region when hosted (F-011) | Yes |
-| CON-10 connector | radar backend runtime | general (ids, fixed queries, rows) | as the BFF | Yes |
-| SYS-008 Power BI capacity (sandbox) | catalogue `residency: "<confirm capacity region; must be Australia>"` | general | **Not recorded** (OI-02) | Unknown: CON-10 refuses sandbox and live until recorded `Australia` |
+| CON-10 connector | radar backend runtime | general, sensitive (ids, fixed queries, rows of sensitive records under Q1 option A; the class of a row's subject and title follows its `dataClass`; any other class is `bad_data`) | as the BFF | Yes |
+| SYS-008 Power BI capacity (sandbox) | catalogue `residency: "<confirm capacity region; must be Australia>"` | general, sensitive | **Not recorded** (OI-02) | Unknown: CON-10 refuses sandbox and live until recorded `Australia` |
 | Reports mock | radar: mock services (simulation only) | synthetic | loopback 127.0.0.1:3449, workstation or CI | Yes (no hub data) |
 | CON-08 reads, personal views | SYS-006, F-005 | general, general-personal (owner) | as F-005 | Yes |
 | Log entries (access log, outbox, SYS-011) | F-006, F-008 | security | as those features | Yes |
 | Pack generator, seeds, answer key | F-003 | synthetic | repository / workstation | Yes |
-| Build-time content writer (coding agent) | WVR-002 | synthetic content only (the `FILTER-014` marker phrase) | outside Australia, outside the hub boundary | No; covered by WVR-002, no hub data |
 | Logs and diagnostics | F-002 payload-free | general | as the process | Yes |
 
 ### 19.6 Rollback (F-027)

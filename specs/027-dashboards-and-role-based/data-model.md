@@ -188,6 +188,25 @@ the request (FR-010). It never relies on the values the report row carried as of
    `access.mismatch`. For every row whose record is returned, the store's `scope`, `sensitivity` and state **replace**
    the row's own before step 2. A store read that fails gives the `unavailable` outcome (§4.1), never a view from the
    row values alone (fail closed).
+
+   **Governing record ids of each table.** A row is kept only if every record it names in the third column is returned
+   by the read above. A link row is dropped when any record it references is not kept (not "counted through that
+   reference only"):
+
+   | Table | Governing record id or ids (kind read) | Dropped when |
+   |---|---|---|
+   | `Organisations` | `organisationId` (`account`) | that organisation is not returned |
+   | `Stakeholders` | `stakeholderId` (`contact`) | that contact is not returned (`organisationId` is a reference, handled by §4.4 and the rule below) |
+   | `Interactions` | `interactionId` (`srih_interaction`) | that interaction is not returned |
+   | `InteractionLinks` | `interactionId` (`srih_interaction`) and `stakeholderId` (`contact`) | either is not returned |
+   | `InteractionTopics` | `interactionId` (`srih_interaction`) | that interaction is not returned (`topicId` is reference data read in §4.4) |
+   | `Commitments` | `commitmentId` (`srih_commitment`) | that commitment is not returned |
+   | `Risks` | `riskId` (`srih_risk`) | that risk is not returned |
+   | `ArtefactLinks` | `artefactId`, read as `srih_commitment` when `artefactKind = commitment` and as `srih_risk` when `artefactKind = risk`; and `stakeholderId` (`contact`) and `interactionId` (`srih_interaction`) when not null | any of them is not returned |
+
+   One test for each table (T-RF-03 and T-RF-04, `test-strategy.md`): a record made not visible after the refresh removes
+   the table's row; for the three link tables, removing either referenced record removes the link row, and an
+   `ArtefactLinks` row whose `artefactId` is a risk id is judged against `srih_risk`, not `srih_commitment`.
 2. **Row rules.** A row is kept only when: `scope` and `sensitivity` are present; `sensitivity` is not `restricted`; `dataClass` is
 `general` or `sensitive`; `canSee(viewer, scope, sensitivity)` (F-006 `packages/access-model/visibility.ts`); `recordState`
 is `active`; and, for an interaction, `status = confirmed` and `removal` is null. Any other row is dropped and recorded as
@@ -358,7 +377,7 @@ request), and the detail keys above to the access-log `detail` pattern. Refusals
 | header | `packVersion` 2.16.0 (DEC-F027-01), `marker: "SIMULATED DATA"`, `seedName: sys-008`, `targetSysId: SYS-008`, `targetConId: CON-10`; top-level `report` (group, report and dataset ids, `lastRefresh` as an offset from T) and `rowRules`, added to F-003's seed shape by CR-F027-08 A | SYN-SEED-04 |
 | `records` (F-003's item shape) | one item per report row of §3, per plant and per fault fixture. The item holds the seed access fields `scope`, `sensitivity`, `responsiblePersonId`, `permittedViewers`, `dataClass`; `mockSeedForm` holds `table`, `columns`, `sourceRecordId` and, on plants, `plant` and `plantIds`; `realInterfaceForm` holds the same values keyed `"<Table>[<column>]"` | SYN-SEED-02; `responsiblePersonId`, `permittedViewers`, `sourceRecordId`, `plant` and `plantIds` are **seed-only**: never returned by the mock over the vendor interface (DEC-F027-05). Dates are held as offsets from T (minutes) and served as the dates of §3 after re-basing (SYN-TIM-01) |
 | `rowRules` | the seven rules of §6 | SYN content type 27 |
-| plants (items of `records`) | `ACCESS-018` re-mapped (A-10, DEC-F027-03); restricted plant rows (≥ 1 per scope, `plant: "RESTRICTED-ROW"`, item `dataClass: restricted` and empty `permittedViewers` — the only items where either holds; CR-F027-08 A relaxes F-003's "at least one viewer" for them only; such a row is never served, so the served `dataClass` stays `general` or `sensitive`); `FILTER-014` (`content: "opinion-field"`, `targetConId: "CON-10"`, DEC-F027-03); every canary whose record a row is derived from, in that row's `subject` or `title` | SYN §9.6 |
+| plants (items of `records`) | `ACCESS-018` re-mapped (A-10, DEC-F027-03); restricted plant rows (≥ 1 per scope, `plant: "RESTRICTED-ROW"`, item `dataClass: restricted` and empty `permittedViewers` — the only items where either holds; CR-F027-08 A relaxes F-003's "at least one viewer" for them only; such a row is never served, so the served `dataClass` stays `general` or `sensitive`); `FILTER-014` (`content: "opinion-field"`, `targetConId: "CON-10"`, fixed generator token `OPINION-MARKER-CON10-014`, DEC-F027-03); the title and subject of each restricted plant row are copied by the script from existing synthetic records, not new written text; every canary whose record a row is derived from, in that row's `subject` or `title` | SYN §9.6 |
 | fault fixtures (items of `records`) | `FAULT-SYS-008-DUPLICATE`, `FAULT-SYS-008-MALFORMED` (unchanged ids) | left out of every count |
 
 Seed build rules (`data/synthetic/reports-seed.ts`), each failing the build: **SB-RPT-01** every row's `sourceRecordId`
@@ -412,6 +431,7 @@ version and names a replacement of the same kind if one changed (A-05).
 | `CON10_ATTEMPT_TIMEOUT_MS` | 4,000 | 1,000 to 4,000 (two attempts and the back-off must fit the 9,000 ms view budget); a retry is not started when the time left is shorter than one attempt | DEC-F027-06 |
 | `CON10_REQUEST_LIMIT` | 1,000 per second (simulation only) | required, from the vendor's published limits **[Confirm]** | DEC-F027-06 |
 | `CON10_MAX_ROWS` | 100,000 | 1 to 100,000 **[Confirm]** | DEC-F027-06 |
+| `CON10_MAX_REPLY_BYTES` | 50,000,000 (**Proposal**, for the product owner at G5) | 1 to 50,000,000 | E12-05 |
 | `CON10_MOCK_RUN_CREDENTIAL` | the run credential | refused if set | CF-19 |
 
 Each sandbox flag is recorded in the sandbox evidence with the person who set it and the record entry it rests on (as

@@ -71,6 +71,10 @@ paths:
         One query per call, EVALUATE '<Table>' for one table of x-dataset (the real service takes one query per request
         [Confirm]). The service applies the viewer's row-level security; the hub checks every row again (data-model
         section 4.3). Over the service's row limit the service answers an error, never a cut reply [Confirm].
+        The reply body is read up to CON10_MAX_REPLY_BYTES (50,000,000 bytes, a Proposal); a longer body is bad_data,
+        never a cut reply. Data class of a row: the subject and title of a row are of the class in that row's dataClass
+        ("general" or "sensitive"; Q1 option A sends rows of sensitive records, so SYS-008 receives "general, sensitive").
+        A dataClass other than general or sensitive is bad_data and the whole reply is refused.
       requestBody:
         required: true
         content:

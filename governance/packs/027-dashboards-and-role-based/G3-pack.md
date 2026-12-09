@@ -80,7 +80,7 @@ Hashes from `check_gate.py --hash` on the files as they are now (**Observed**). 
 | Spectral lint | **not run** (not installed; DEC-F027-11, a person by G5) |
 | build, test, lint, type check, security scan | not run (no product code changed at plan stage) |
 | E02 and E03 | Run by the independent reviewer, pass 1 (`reviews/plan-review.md`): one blocking finding (stale second check), now fixed by the live re-read; the worth-fixing items are applied. Pass 2 not yet run |
-| E09 (`FILTER-014` marker) and E12 | **not run**: the agent does not arrange its own review (A1 rule 11); the coordinator runs them before approval (OI-F027-05) |
+| E09 (`FILTER-014` marker) and E12 | **run by the coordinator** (plan feedback 2). Findings applied in section 6; E09 of the pack text stays at G5 (OI-F027-05). Agent's own checks after the edits: **not run** (documents only) |
 | Spectral lint | A person by G5 (DEC-F027-11) |
 
 No Critical or High finding is open from the reviews that ran, once pass 2 confirms the fix.
@@ -98,7 +98,8 @@ No Critical or High finding is open from the reviews that ran, once pass 2 confi
 | DEC-F027-11 | Spectral lint; vendor error bodies | Tech lead; G5 |
 | OI-F027-01 | SYS-008 `pattern` wording in the catalogue (human-owned) | Catalogue owner |
 | OI-F027-02, -03 (DEC-F027-19), -04 | Export label; D14 including ring-fenced rows' class; REG-004 | Compliance owner; before G7 |
-| OI-F027-05 | E09 check of the agent-written marker | Coordinator; before G3 approval |
+| OI-F027-05 | E09 check of the pack text (`FILTER-014` is now a fixed generator token, no AI writer, WVR-002 not used) | Coordinator; G5 |
+| OI-F027-08 | **For the product owner as security lead, at G5:** Q1 option A sends rows of sensitive records, so CON-10 and SYS-008 are recorded "general, sensitive" in the processing-location rows. The class of a row's subject and title follows its `dataClass`; any class other than general or sensitive is `bad_data`. The reply-size limit `CON10_MAX_REPLY_BYTES` (50,000,000 bytes) is a **Proposal** to confirm | Product owner as security lead; G5 |
 | OI-F027-06 | Roadmap line: risk and interaction lists adopt the list parts | Product owner; next replanning |
 | OI-F027-07 | Concept 04 (§12.6) not in this checkout | Coordinator; before tasks are approved |
 | OI-03, OI-04, OI-06 to OI-09 | As spec | As spec |
@@ -119,6 +120,12 @@ viewer at the moment of the request (data-model §4.3; DEC-F027-08; T-RF-03), so
 Extra store calls are counted in the plan's performance table (quick check only, WVR-PERF-01). Rollback now reads
 "revert, then restore CR-F027-03's keys in a follow-up commit". `deletePersonalView` declares 400. DEC-F027-07's gate is
 "before the first sandbox run" (SCH-06).
+
+**Change after plan feedback 2 (coordinator's E09 and E12, applied):** `FILTER-014` is a fixed generator token
+(`OPINION-MARKER-CON10-014`), WVR-002 not used, restricted plant rows' title and subject copied from existing synthetic
+records; data-model §4.3 gains a governing-id table for all 8 tables, with tests T-RF-04; the live re-read is in the S1
+and S2 sequences and the SYS-006 row; CON-10 and SYS-008 recorded "general, sensitive"; the per-user limiter's refusals
+do not count toward the breaker (T-FLT-07); a byte limit on the reply body (T-FLT-08). See `review/impact.md`.
 
 `spec.md` SCH-01 to SCH-06 (`checklists/spec-changes.md`): no embedded report in any mode (FR-048, Story 1 scenario 16,
 Q5, governance flag); theme-file wording (FR-024, Story 1 scenario 13); responsible person and viewers as seed-only fields

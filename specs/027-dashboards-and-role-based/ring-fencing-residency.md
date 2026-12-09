@@ -33,11 +33,11 @@ ring-fencing pack lists S1 to S6 (FR-016).
 | Component | Location | In Australia? |
 |---|---|---|
 | Web screen, BFF reports module, CON-10, Office writer | loopback now; UST Azure Australian region when hosted (F-011) | Yes |
+| CON-10 and SYS-008 data classes | Q1 option A sends rows of sensitive records: recorded **general, sensitive**; the class of a row's subject and title follows its `dataClass`; any other class is `bad_data` | For the product owner as security lead at G5 (G3 pack OI-F027-08) |
 | SYS-008 (sandbox) | catalogue placeholder `<confirm capacity region; must be Australia>` | Unknown: CON-10 refuses sandbox and live until recorded `Australia` (OI-02, FR-034) |
 | Reports mock | 127.0.0.1:3449 | Yes (synthetic only) |
 | CON-08 reads, personal views | Dataverse per F-005 | Yes |
 | Logs | F-006, F-008, SYS-011 | as those features |
-| Build-time content writer | outside Australia (WVR-002) | No; synthetic text only, no hub data |
 
 ## Open, not decided
 

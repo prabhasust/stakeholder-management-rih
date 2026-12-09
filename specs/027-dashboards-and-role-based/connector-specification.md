@@ -78,8 +78,9 @@ a key the schema does not list, a value outside its type, or a column whose clas
 | Back-off | 250 ms doubling, 20% jitter |
 | Retry-After | honoured, in seconds or as an HTTP date (F-002 `parseRetryAfter`, **Observed** `connectors/shared/retry.ts:35`); when ≥ the time left → `throttled` at once |
 | Breaker | opens after 5 failed calls in a row, for 30,000 ms; while open → `unavailable` at once, no call made. **Counts only** `timeout`, `unavailable`, `throttled` (IA-10); `bad_data`, `unauthorised`, `forbidden`, `not_found` and successes do not count; a success sets the count to zero |
-| Request limit | F-002 `createPerUserRateLimiter` (**Observed** `connectors/shared/rate-limiter.ts:36`; 50% of the configured limit per user), built in `index.ts` from `CON10_REQUEST_LIMIT`. Simulated: 1,000 per second (simulation only). Sandbox: set by a person from the vendor's published limits for Execute Queries **[Confirm]**, recorded in the sandbox evidence. Over the limit → `throttled` with the wait, no call made |
+| Request limit | F-002 `createPerUserRateLimiter` (**Observed** `connectors/shared/rate-limiter.ts:36`; 50% of the configured limit per user), built in `index.ts` from `CON10_REQUEST_LIMIT`. Its refusals do **not** count toward the shared breaker (no call reached the service). Simulated: 1,000 per second (simulation only). Sandbox: set by a person from the vendor's published limits for Execute Queries **[Confirm]**, recorded in the sandbox evidence. Over the limit → `throttled` with the wait, no call made |
 | Rows | at most `CON10_MAX_ROWS` (100,000) per table read **[Confirm the service's own limit]**; more → `bad_data`, never a cut reply |
+| Reply size | at most `CON10_MAX_REPLY_BYTES` (50,000,000 bytes, **Proposal**) of body per table read, counted while reading; longer → `bad_data`, never a cut reply |
 | De-duplication | a row whose every column equals an earlier row of the same reply is dropped (the `duplicate` fault; FR-030) |
 | TLS | 1.2 or higher; https only |
 
@@ -125,6 +126,7 @@ Same code in every mode; only settings change (FR-034, IA-19).
 | `CON10_ATTEMPT_TIMEOUT_MS` | 4,000 | 1,000 to 4,000 |
 | `CON10_REQUEST_LIMIT` | 1,000 per second (simulation only) | required, from vendor limits **[Confirm]** |
 | `CON10_MAX_ROWS` | 100,000 | 1 to 100,000 **[Confirm]** |
+| `CON10_MAX_REPLY_BYTES` | 50,000,000 (**Proposal**) | 1 to 50,000,000 |
 | `CON10_MOCK_RUN_CREDENTIAL` | the run credential | refused if set |
 
 The mock run header `x-srih-mock-run` comes from an extra-headers map built in `index.ts` from

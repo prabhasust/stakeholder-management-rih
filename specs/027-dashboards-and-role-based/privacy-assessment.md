@@ -24,8 +24,10 @@ recorded as the compliance owner's decision.
 - **No score or grade of a person or relationship** is shown; the status area is absent while Q1 is open.
 - **"Me"** filters the viewer's own records only; it profiles no one else.
 - **No automated decision** about a person: the figures are counts; nothing is decided, sent or acted on by the hub.
-- **No AI** runs in this feature (FR-027). The `FILTER-014` marker phrase is synthetic text written at build time by the
-  coding agent under WVR-002; no hub data reaches it (OI-F027-05: E09 check before G3).
+- **No AI** runs in this feature (FR-027). The `FILTER-014` marker is a fixed token (`OPINION-MARKER-CON10-014`) made by the pack generator, as
+  `FILTER-013`'s is; no AI writes it, WVR-002 is not used, and no hub data reaches it. The title and subject of each
+  restricted plant row are taken by the script from existing synthetic records, not new written text. The E09 check of the
+  pack text stays at G5 (OI-F027-05).
 - **REG-004** (automated decision-making transparency) is a candidate only; whether it applies is open (OI-F027-04).
 
 ## 3. Privacy by design (REG-003 candidate)

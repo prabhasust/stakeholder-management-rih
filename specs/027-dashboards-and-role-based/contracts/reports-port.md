@@ -43,6 +43,7 @@ F-002's `ConnectorResult`. Failure categories: the nine of `SHARED_ERROR_CATEGOR
 | no complete reply within the attempt limit | `timeout` | Yes, once |
 | body fails the contract (a row key the table's schema does not list, a value outside its type, a column class other than `general`) | `bad_data` | No |
 | more rows than `CON10_MAX_ROWS` | `bad_data` | No |
+| reply body longer than `CON10_MAX_REPLY_BYTES` (50,000,000 bytes, **Proposal**; counted while reading, the read stops at the limit) | `bad_data` | No |
 
 **Retry rule.** F-002's `retryConnectorCall` decides on the category alone (**Observed** `retry.ts:67`), so the call
 handed to it throws only the retryable failures (a time-out of the attempt, 429, 502, 503, 504) and returns every other
@@ -53,7 +54,10 @@ counting only `timeout`, `unavailable` and `throttled` (IA-10); while open, ever
 call made; a success sets the count back to zero.
 
 **Request limit.** F-002 `createPerUserRateLimiter` (**Observed** `rate-limiter.ts:36`), built in `index.ts` from
-`CON10_REQUEST_LIMIT`: over the limit → `throttled` with the wait, no call made.
+`CON10_REQUEST_LIMIT`: over the limit → `throttled` with the wait, no call made. A refusal of the per-user limiter is
+**not** a failed call of the service: it does not count toward the shared breaker (only a `timeout`, `unavailable` or
+`throttled` answer that came from a call to the service counts), so one user over their own limit cannot open the
+breaker for every other user (T-FLT-07).
 
 **Time.** Attempt limit `CON10_ATTEMPT_TIMEOUT_MS` (4,000 ms; at most 4,000); the BFF gives each view a budget of
 9,000 ms for all its CON-10 calls, which run in parallel (DEC-F027-06). A retry is not started when the time left in the
@@ -66,6 +70,12 @@ when it loads the file (as F-005's `mapping.ts`, **Observed** line 98; API-09). 
 `filterDataClasses` checks the outgoing fields against SYS-008's approved classes (`general`, `sensitive`), with the
 location `Australia` in simulated mode (loopback) and `CON10_PROCESSING_LOCATION` in sandbox. On receipt, every column
 of every row must be a column the table's schema lists, of class `general`; anything else is `bad_data` (FR-012).
+
+**Class of a row's subject and title.** Q1 option A sends rows of sensitive records, so SYS-008 receives `general` and
+`sensitive` data (catalogue `data_classes: ["general", "sensitive"]`), recorded for CON-10 and SYS-008 in the plan's
+processing-location rows. The class of the `subject` and `title` columns follows the row's `dataClass`. A `dataClass`
+other than `general` or `sensitive` is `bad_data` (as is a row of either class that fails §4.3 later); the hub's own
+second check (data-model §4.3) still decides whether the viewer may see the row.
 
 ## Diagnostics
 
