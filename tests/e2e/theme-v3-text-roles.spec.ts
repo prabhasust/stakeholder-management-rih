@@ -19,7 +19,11 @@ const META = role(11, 400, "--color-text-muted");
 const SIDEBAR_META = role(11, 400, "--color-sidebar-muted");
 const NUMBER = role(20, 500, "--color-text-heading");
 const CHART = role(11, 400, "--color-text");
-const ON_NAVY = role(12, 500, "--color-brand-onPrimary");
+// The primary action is the orange accent with dark navy words (owner palette, FU-F052-06).
+const ON_ACCENT = role(12, 500, "--color-brand-onAccent");
+// The navy summary strip on Home: pale labels and white numbers, at the usual sizes.
+const SUMMARY_LABEL = role(11, 400, "--color-brand-line");
+const SUMMARY_NUMBER = role(20, 500, "--color-brand-onPrimary");
 const CHIP = role(11, 500);
 
 /** For each screen of the list: where a role is drawn. */
@@ -29,7 +33,7 @@ const ROLES_BY_SCREEN: Record<string, ReadonlyArray<readonly [selector: string, 
     [".sidebar-tagline", SIDEBAR_META], [".nav-collapse", SIDEBAR_META], [".sidebar-user-role", SIDEBAR_META],
     [".nav-link:not(.nav-current) .nav-label", role(12, 400, "--color-sidebar-text")],
     [".shell-header .breadcrumb span", BODY], [".shell-header .breadcrumb strong", BODY], [".header-search-key", META],
-    [".button-primary", ON_NAVY], [".kpi dt", META], [".kpi dd", NUMBER], [".status-row > span", CHART],
+    [".button-primary", ON_ACCENT], [".kpi dt", SUMMARY_LABEL], [".kpi dd", SUMMARY_NUMBER], [".status-row > span", CHART],
     [".status-row > strong", CHART], ["[data-testid='footer-version']", META], [".home-help", META],
     [".empty-note", META], [".count-total", META],
   ],
@@ -44,7 +48,7 @@ const ROLES_BY_SCREEN: Record<string, ReadonlyArray<readonly [selector: string, 
   "register-person-page": [
     [".record-page-name", TITLE], ["[data-testid='page-title']", META], [".record-tab[aria-selected='true']", LABEL],
     [".record-tab[aria-selected='false']", LABEL], [".count-tile-number", NUMBER], [".count-tile-label", META],
-    [".button-secondary:not([data-testid='header-ask'])", LABEL], [".button-primary", ON_NAVY], [".chip", CHIP],
+    [".button-secondary:not([data-testid='header-ask'])", LABEL], [".button-primary", ON_ACCENT], [".chip", CHIP],
     [".record-page-header > .avatar", role(20, 500)], ["[data-testid='owners'] h3", HEADING],
     [".record-page-line", META], [".record-page-owner", META],
   ],
@@ -128,7 +132,7 @@ test.describe("at 1440", () => {
     });
   }
 
-  test("a secondary button is white with an edge, and the primary keeps a white label on the darker navy", async ({ page }) => {
+  test("a secondary button is white with an edge, and the primary keeps its dark navy label on the darker orange", async ({ page }) => {
     await show(page, "register-person-page");
     const secondary = page.locator(".record-page-header ~ * .button-secondary, .button-secondary:not([data-testid='header-ask'])").first();
     await expect(secondary).toHaveCSS("background-color", await colourOf(page, "--color-surface"));
@@ -136,8 +140,8 @@ test.describe("at 1440", () => {
     await expect(secondary).toHaveCSS("border-top-color", await colourOf(page, "--component-button-secondary-border"));
     const primary = page.locator(".button-primary").first();
     await primary.hover();
-    await expect(primary).toHaveCSS("background-color", await colourOf(page, "--color-brand-dark"));
-    await expect(primary).toHaveCSS("color", await colourOf(page, "--color-brand-onPrimary"));
+    await expect(primary).toHaveCSS("background-color", await colourOf(page, "--color-brand-accentHover"));
+    await expect(primary).toHaveCSS("color", await colourOf(page, "--color-brand-onAccent"));
   });
 
   // No seeded person has a role seen, so one role chip is put in the panel. 19.11px is the chip's base line box.

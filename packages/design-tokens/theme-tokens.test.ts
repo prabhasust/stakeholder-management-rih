@@ -15,21 +15,21 @@ const pair = (foreground: string, background: string): TokenPair | undefined =>
 
 /** data-model.md 1.1 to 1.5: role, light, dark, contrast. */
 const VERSION_3: ReadonlyArray<readonly [string, string, string, string]> = [
-  ["color.text.heading", "#465469", "#E4E9F2", "#FFFFFF"], ["color.text", "#596779", "#C3CCDB", "#FFFFFF"],
+  ["color.text.heading", "#405473", "#E4E9F2", "#FFFFFF"], ["color.text", "#5D6D83", "#C3CCDB", "#FFFFFF"],
   ["color.text.muted", "#667085", "#A3AEC1", "#E6E6E6"],
-  ["color.canvas", "#F2F6FC", "#111620", "#000000"], ["color.surface", "#FFFFFF", "#1A2130", "#000000"],
-  ["color.surface.alt", "#EDF0F6", "#232B3C", "#0A0A0A"], ["color.border.hairline", "#E6E9EF", "#333D52", "#8C8C8C"],
-  ["elevation.1", "0 0 0 1px #E6E9EF", "0 0 0 1px #333D52", "none"], ["color.border", "#7A8499", "#7C879D", "#FFFFFF"],
-  ["color.table.header", "#ECEFF5", "#232B3C", "#0A0A0A"], ["color.avatar.background", "#E8ECF4", "#2F394E", "#262626"],
-  ["color.brand.primary", "#28375D", "#A9BCEB", "#FFFF66"], ["color.brand.onPrimary", "#FFFFFF", "#101A33", "#000000"],
-  ["color.brand.dark", "#1C2745", "#C3D1F2", "#FFD400"], ["color.brand.light", "#E3ECF7", "#26334D", "#1F1F00"],
-  ["color.brand.line", "#C5D3EA", "#1C2745", "#000000"], ["color.link", "#28375D", "#A9BCEB", "#8CD9FF"],
-  ["color.focus.ring", "#28375D", "#A9BCEB", "#FFFF66"], ["color.brand.accent", "#B7785D", "#E3A081", "#FFC857"],
-  ["color.brand.accentHover", "#A5694F", "#EDB79E", "#FFD98A"], ["color.brand.onAccent", "#000000", "#101A33", "#000000"],
-  ["color.sidebar.background", "#F1F6FB", "#151C29", "#000000"], ["color.sidebar.text", "#596779", "#C3CCDB", "#FFFFFF"],
+  ["color.canvas", "#F6F8FB", "#111620", "#000000"], ["color.surface", "#FFFFFF", "#1A2130", "#000000"],
+  ["color.surface.alt", "#EDF0F6", "#232B3C", "#0A0A0A"], ["color.border.hairline", "#D9E3EE", "#333D52", "#8C8C8C"],
+  ["elevation.1", "0 0 0 1px #D9E3EE", "0 0 0 1px #333D52", "none"], ["color.border", "#7A8499", "#7C879D", "#FFFFFF"],
+  ["color.table.header", "#ECEFF5", "#232B3C", "#0A0A0A"], ["color.avatar.background", "#EBEEF5", "#2F394E", "#262626"],
+  ["color.brand.primary", "#20365D", "#A9BCEB", "#FFFF66"], ["color.brand.onPrimary", "#FFFFFF", "#101A33", "#000000"],
+  ["color.brand.dark", "#1C2745", "#C3D1F2", "#FFD400"], ["color.brand.light", "#E8EFF8", "#26334D", "#1F1F00"],
+  ["color.brand.line", "#CCD9EB", "#1C2745", "#000000"], ["color.link", "#28375D", "#A9BCEB", "#8CD9FF"],
+  ["color.focus.ring", "#28375D", "#A9BCEB", "#FFFF66"], ["color.brand.accent", "#F47721", "#E3A081", "#FFC857"],
+  ["color.brand.accentHover", "#E0661A", "#EDB79E", "#FFD98A"], ["color.brand.onAccent", "#141C4E", "#101A33", "#000000"],
+  ["color.sidebar.background", "#EFF5FC", "#151C29", "#000000"], ["color.sidebar.text", "#5D6D83", "#C3CCDB", "#FFFFFF"],
   ["color.sidebar.muted", "#667085", "#A3AEC1", "#E6E6E6"], ["color.sidebar.hover", "#E9F0F9", "#1F2839", "#262626"],
-  ["color.sidebar.rule", "#E6E9EF", "#2A3346", "#8C8C8C"], ["color.sidebar.current.background", "#E3ECF7", "#26334D", "#FFFF66"],
-  ["color.sidebar.current.text", "#465469", "#E4E9F2", "#000000"], ["color.sidebar.current.bar", "#B7785D", "#E3A081", "#000000"],
+  ["color.sidebar.rule", "#E6E9EF", "#2A3346", "#8C8C8C"], ["color.sidebar.current.background", "#DDEAF8", "#26334D", "#FFFF66"],
+  ["color.sidebar.current.text", "#405473", "#E4E9F2", "#000000"], ["color.sidebar.current.bar", "#D35D0E", "#E3A081", "#000000"],
   ["color.tile.background", "#EDF0F6", "#2A3346", "#000000"], ["color.tile.icon", "#465469", "#C3CCDB", "#FFFF66"],
   ["color.tint.good.background", "#EDF0F6", "#2A3346", "#000000"], ["color.tint.good.text", "#465469", "#D5DCE8", "#66FF8C"],
   ["color.tint.neutral.background", "#EDF0F6", "#2A3346", "#000000"], ["color.tint.neutral.text", "#465469", "#D5DCE8", "#FFFFFF"],
@@ -68,8 +68,8 @@ describe("theme version 3 values (F-052 data-model.md section 1)", () => {
   });
 
   it.each([
-    ["component.button.primary.background", "color.brand.primary"], ["component.button.primary.background-dark", "color.brand.dark"],
-    ["component.button.primary.foreground", "color.brand.onPrimary"], ["component.button.secondary.foreground", "color.text.heading"],
+    ["component.button.primary.background", "color.brand.accent"], ["component.button.primary.background-dark", "color.brand.accentHover"],
+    ["component.button.primary.foreground", "color.brand.onAccent"], ["component.button.secondary.foreground", "color.text.heading"],
     ["component.title.text", "color.text.heading"], ["component.avatar.text", "color.text.heading"],
     ["component.sidebar.current.bar", "color.sidebar.current.bar"], ["component.mark.text", "color.brand.primary"],
     ["component.nav.current.background", "color.sidebar.current.background"],
@@ -98,8 +98,8 @@ describe("resolveColour: the selected-item bar follows a profile's accent", () =
   });
 
   it("takes the package value when the profile sets neither, or sets something unsafe", () => {
-    expect(bar({})).toBe("#B7785D");
-    expect(bar({ "color.brand.accent": "url(x)" })).toBe("#B7785D");
+    expect(bar({})).toBe("#D35D0E");
+    expect(bar({ "color.brand.accent": "url(x)" })).toBe("#D35D0E");
     expect(resolveColour("contrast", "color.sidebar.current.bar", {})).toBe("#000000");
   });
 });

@@ -31,6 +31,25 @@
   border-radius: var(--component-card-radius);
 }
 
+/* Home's summary strip: the same card and strip in navy, with white numbers and pale labels (owner palette,
+   FU-F052-06). Only colours change; sizes, spacing and layout stay as they are. */
+.theme-card-summary {
+  background: var(--color-brand-primary);
+  border-color: var(--color-brand-primary);
+}
+
+.theme-card-summary .kpi {
+  border-left-color: var(--color-brand-line);
+}
+
+.theme-card-summary .kpi dt {
+  color: var(--color-brand-line);
+}
+
+.theme-card-summary .kpi dd {
+  color: var(--color-brand-onPrimary);
+}
+
 .section-title-row {
   display: flex;
   flex-wrap: wrap;
