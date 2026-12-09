@@ -4,14 +4,13 @@ put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30).
 
 It has steps 1 to 15 of plan section 6. Step 6 watches the stage while it runs: it copies the
 stage log to Cloud Logging and writes a progress record and checkpoints (progress.py, FR-35,
-FR-42, FR-45). Step 7 merges the refs the owner named before the stage (merge_refs.py, FR-33).
-Step 10 classifies the stage's
-result (outcome.py, FR-29), and step 9 retries a failed step once when time allows (FR-31). Step 12
-removes the credential from the outputs and scans them for secrets; a finding sends them to
-quarantine (redact.py, FR-34). The
-job exits 0 for every classified result and 1 only for an infrastructure fault, so Cloud Run's
-single retry is used only for those (FR-30). That second attempt never replaces a finished result
-(FR-32).
+FR-42, FR-45). Step 7 merges the refs the owner named before the stage (merge_refs.py, FR-33),
+then installs the product's packages for a stage that builds or tests it. Step 10 classifies the
+stage's result (outcome.py, FR-29), and step 9 retries a failed step once when time allows
+(FR-31). Step 12 removes the credential from the outputs and scans them for secrets; a finding
+sends them to quarantine (redact.py, FR-34). The job exits 0 for every classified result and 1
+only for an infrastructure fault, so Cloud Run's single retry is used only for those (FR-30).
+That second attempt never replaces a finished result (FR-32).
 """
 from __future__ import annotations
 
@@ -51,6 +50,12 @@ DEFAULT_PACKAGE_DIR = "/opt/sdd-cloud/sdd-package"
 
 # Cloud Run's form for a timeout, which Terraform passes as SDD_TASK_TIMEOUT: seconds and "s".
 TIMEOUT_FORM = re.compile(r"^([0-9]+)s$")
+
+# The install the build loop's test command starts with. The image's npm cache (FR-03) means it
+# fetches little; package scripts run, as they do in that command.
+PACKAGE_INSTALL = ("npm", "ci", "--no-audit", "--no-fund")
+PACKAGE_LOCK = "package-lock.json"
+PACKAGE_STEP = "package set-up"   # the step a failed install names in the result
 
 
 class InfrastructureError(Exception):
@@ -202,13 +207,19 @@ def start_watch(store, repo: Path, inputs: dict, env: dict, execution: str, atte
 
 def merge_run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, downloads: Path,
                            started: float) -> tuple[Outcome, bool]:
-    """Steps 7 to 10: merge the refs the owner named, run the action, retry a failed step once if
-    time allows, and classify. Returns the outcome and whether the stage retry was used."""
+    """Steps 7 to 10: merge the refs the owner named, install the packages if the stage needs them,
+    run the action, retry a failed step once if time allows, and classify. Returns the outcome and
+    whether the stage retry was used."""
     notes_before = stop_notes_now(repo, inputs)
     conflict = merge_refs_first(repo, inputs)
     if conflict and inputs.get("merge_on_conflict", "stop") == "stop":
         put_back_as_it_arrived(repo, inputs, downloads)
         return Outcome("merge-conflict", conflict.ref, conflicting_files=conflict.files), False
+    if needs_packages(inputs):
+        install_failed = install_packages(repo, inputs, env)
+        if install_failed:   # no agent works without them, so nothing runs and nothing is kept
+            put_back_as_it_arrived(repo, inputs, downloads)
+            return install_failed, False
     outcome, stage_seconds = run_and_classify(repo, inputs, env, driver, inputs["action"], notes_before)
     retry_used = stage_retry_allowed(outcome, stage_seconds, seconds_left(started, os.environ, time.monotonic()))
     if retry_used:
@@ -237,6 +248,33 @@ def merge_refs_first(repo: Path, inputs: dict) -> Conflict | None:
                 gate = inputs["stage"][len("revise:"):]
                 add_conflict_to_feedback(feature.sdd / "approvals" / inputs["feature"] / f"{gate}.json", conflict)
             return conflict
+    return None
+
+
+def needs_packages(inputs: dict) -> bool:
+    """Step 7, T036 finding 4: `node_modules/` never travels, so a stage that builds or tests the
+    product installs it here. The build loop's test command does too, but a revise round's agent,
+    and a retry that starts after that command, would run before it. So every heavy stage (the
+    class that builds or tests) and every revise round, whose self-check runs the checks."""
+    return inputs["class"] == "heavy" or inputs["stage"].startswith("revise:")
+
+
+def install_packages(repo: Path, inputs: dict, env: dict) -> Outcome | None:
+    """`npm ci` in the feature's worktree. Returns a failed outcome if npm fails, otherwise None.
+    A worktree with no lock file has nothing to install (a feature before `start`, or no npm)."""
+    feature_id = inputs["feature"]
+    worktree = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"]).worktree
+    if not (worktree / PACKAGE_LOCK).exists():
+        return None
+    began = time.monotonic()
+    done = subprocess.run(PACKAGE_INSTALL, cwd=worktree, env=env, capture_output=True, text=True)
+    npm_said = redact_text(done.stdout + done.stderr, credential_values(env))
+    if done.returncode != 0:
+        print(npm_said, end="", file=sys.stderr)
+        print(f"sdd-cloud job: {feature_id}: npm ci exited {done.returncode}, so no stage ran", file=sys.stderr)
+        return Outcome("failed", f"{PACKAGE_STEP} (npm ci exited {done.returncode})")
+    print(npm_said, end="")
+    print(f"sdd-cloud job: {feature_id}: packages installed (npm ci) in {time.monotonic() - began:.0f} s")
     return None
 
 

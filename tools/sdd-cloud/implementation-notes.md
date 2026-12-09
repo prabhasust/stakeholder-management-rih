@@ -111,6 +111,54 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 
 ## Phase 2
 
+### T036 finding 4: a revise round had no packages (9 Dec 2026)
+
+- **What happened (Observed by the coordinator):**
+  - F-021's pr-gate revise round ran as execution `sdd-step-c8v82` (run
+    `F-021-20261209T112210-fa1b`, heavy, about 238 s) and made commit `af113fe56e`.
+  - Its log says `node_modules` was missing and `npm install` needed approval. `npm test` stopped
+    at "vitest: not found". The agent changed one test line and stopped.
+- **Cause (Inferred from the workflows):**
+  - `node_modules/` never travels (plan section 5.3). The plan relied on the test command to
+    install it: `features.yml`'s `test_cmd` starts with `npm ci`.
+  - In a build round, the verify step runs that command before the fix and converge agents.
+    `workflows/sdd-revise.yml` has no such step, so its agent starts with no packages.
+  - The agent may run `npm ci` (`agent.env` allows it) but tried `npm install`, which asks.
+  - A retry that starts after verify (`retry:fix`, say) has the same gap, because a new job starts
+    from a clean worktree.
+- **Fix, in the job (step 7; the workflows and `agent.env` are human-owned):**
+  - Before every heavy stage and every revise round, the job runs `npm ci --no-audit --no-fund`
+    in the feature's worktree, if it has a `package-lock.json` (`needs_packages`,
+    `install_packages`).
+  - It runs after any `--merge` refs are merged, so it installs from the lock file the stage sees.
+  - The image's npm cache (FR-03) means it fetches little. Package scripts run, as they do in the
+    test command.
+- **If npm fails:**
+  - No stage runs, and the feature is put back as it arrived (as for a merge conflict in stop
+    mode).
+  - The result is `failed at package set-up (npm ci exited N)`. npm's own message, with the
+    credential removed, is in the job log.
+  - The job exits 0, so Cloud Run does not retry it.
+  - **ASSUMPTION:** a failed install is a classified failure, not an infrastructure fault. A lock
+    file out of step with `package.json` fails the same way on a retry. After a network fault the
+    owner runs the stage again.
+- **Builder-mode limit:** if `--on-conflict builder` leaves conflict markers in `package.json` or
+  `package-lock.json`, `npm ci` fails. The result is then `failed at package set-up`, and that
+  merge is resolved on the laptop.
+- **Cost (Inferred):**
+  - A heavy build round now installs twice: here, then in the test command's `npm ci`. Both come
+    from the warm cache, so this is tens of seconds in a stage of hours.
+  - Light stages other than revise rounds install nothing.
+- **Tests:** `test_packages.py`.
+  - In a revise round, the stand-in agent runs `npx vitest --version` in the job's worktree.
+  - npm runs offline, with a local stand-in package named vitest.
+- **Not changed (for a person):**
+  - `prompts/apply-feedback.md` tells the agent to run `npx vitest run --changed <base branch>`.
+  - Neither `agent.env`'s `--allowedTools` nor `.claude/settings.json` allows `npx`, so in a
+    headless run that command is refused, in the cloud and on the laptop. `npm test -- ...` is
+    allowed.
+  - Inferred from the two files; not tried.
+
 ### T036 finding: the job's status check after a stage (9 Dec 2026)
 
 - **What happened (Observed by the coordinator in the cloud logs):** F-021's spec stage reached its
