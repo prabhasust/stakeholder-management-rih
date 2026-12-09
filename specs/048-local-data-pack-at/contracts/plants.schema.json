@@ -49,16 +49,16 @@
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["plantId", "itemId", "targetConId", "content"],
-        "$comment": "F-019 CR-F019-03 (additive): a CON-11 plant puts its marker in a hidden field of a records-seed row (FILTER-013), so it also names the field and the marker. Every other plant keeps the four fields only.",
+        "$comment": "F-019 CR-F019-03 (additive): a CON-11 plant puts its marker in a hidden field of a records-seed row (FILTER-013), so it also names the field and the marker. F-027 CR-F027-08 B (additive): FILTER-014 does the same for CON-10 (marker OPINION-MARKER-CON10-014). Every other plant keeps the four fields only.",
         "properties": {
           "plantId": {"type": "string", "pattern": "^FILTER-[0-9]{3}$"},
           "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-          "targetConId": {"type": "string", "enum": ["CON-23", "CON-24", "CON-26", "CON-11"]},
+          "targetConId": {"type": "string", "enum": ["CON-23", "CON-24", "CON-26", "CON-11", "CON-10"]},
           "content": {"type": "string", "enum": ["restricted-record", "opinion-field"]},
           "field": {"type": "string", "enum": ["srih_notes", "srih_comment"]},
           "marker": {"type": "string", "minLength": 1, "maxLength": 100}
         },
-        "if": {"properties": {"targetConId": {"const": "CON-11"}}},
+        "if": {"properties": {"targetConId": {"enum": ["CON-11", "CON-10"]}}},
         "then": {"required": ["field", "marker"], "properties": {"content": {"const": "opinion-field"}}},
         "else": {"not": {"anyOf": [{"required": ["field"]}, {"required": ["marker"]}]}}
       }

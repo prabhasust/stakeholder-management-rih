@@ -42,7 +42,17 @@ One line per task: the task id, the time, the test command with its result.
 | F-050 | `CountTiles`, `TrendChart` (in `shared/records/`), `StatusBar` (`shared/theme-components/StatusBar.tsx`, with `label`, `count`, `total`), `Tabs`, `Card`, `StatusPill`, `EmptyState` (`shared/shell/`), `ErrorState`, `Skeleton`, `SimulatedDataMarker`: all present. |
 | `design/design-system.md` §12.6 (OI-F027-07) | **Not present** (no "12.6" in the file). The tasks' decision applies: counts by state with `StatusBar`; drill-through rows of commitments stay a `DataTable`. |
 
-BASELINE_PLACEHOLDER
+Baseline commands (**Observed**, 2026-12-10):
+
+- `npm ci`: exit 0 (a worktree starts with an empty `node_modules`).
+- `npm run build`: exit 0 (`foundation: all placeholders build-accepted`).
+- `package.json` gains no dependency in this phase (no new package; `yaml`, `ajv`, `ajv-formats` were already installed).
+- `npm test -- --maxWorkers=3` (the full suite, 993 test files in `tests/`): **not completed in this session**. It was started at 06:34 and had finished 46 files after 6 minutes, some of them taking over 130 s each (DEC-TEST-LOAD-01 applies). **T002 is therefore left unticked**: its third check (the full suite exits 0, with the baseline test count) has no result yet. Evidence in place of it: 50 F-006 access test files (804 tests, 2 todo) pass after T006, and the five new T005 files, the T001 file and the two T004 files pass. A person, or the next round, runs the full suite once and records the count here.
+- `npm run type-check` and `npm run lint` after Phase 2: see "Phase 1 and 2 checks" below.
+
+## Phase 1 and 2 checks
+
+**Observed**, 2026-12-10, after T007: `npm run type-check` exit 0; `npm run lint` exit 0 (`token-use: 0 findings`). Not run in this phase: `npm test -- tests/performance/bundle-size.test.ts` (no web change), the browser smoke set (no web, shell, theme or access-model package change; the change under `services/bff/src/access/` is additive and its 50 test files were run), residency and graph-scope checks (T065), gitleaks (a person's step).
 
 ## First failing run
 

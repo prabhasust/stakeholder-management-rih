@@ -23,6 +23,8 @@ const EPSILON = 1e-9;
 /** F-019 (CR-F019-03): the assistant connector, whose plants and questions two placement rules allow, and the records connector. */
 const ASSISTANT_CONNECTOR = "CON-11";
 const RECORDS_CONNECTOR = "CON-08";
+/** F-027 (CR-F027-08): the reports connector; its plant FILTER-014 puts its marker in a records-seed row like FILTER-013. */
+const REPORTS_CONNECTOR = "CON-10";
 
 interface ShapeOrPlacementRule {
   rule: string;
@@ -272,7 +274,8 @@ function checkPlantCount(row: RequiredValue, inputs: Inputs): Outcome {
     "P-INJECTION-TRAPS": plants.injectionTraps.length,
     "P-HARD-CASES": plants.hardCases.length,
     // SDS 9.6's filter plants; F-019's CON-11 plant (FILTER-013) is the assistant's own and is not one of them.
-    "P-FILTER-PLANTS": plants.filterPlants.filter((plant) => plant.targetConId !== ASSISTANT_CONNECTOR).length,
+    // F-027's CON-10 plant (FILTER-014) is the reports seed's own, in the same way.
+    "P-FILTER-PLANTS": plants.filterPlants.filter((plant) => plant.targetConId !== ASSISTANT_CONNECTOR && plant.targetConId !== REPORTS_CONNECTOR).length,
     "P-ACCESS-PLANTS": plants.accessPlants.length,
     "P-WRITE-ATTEMPTS": plants.writeAttempts.length,
     "P-FAULT-FIXTURES-TOTAL": seeds.reduce((sum, seed) => sum + fixturesIn(seed).length, 0),
@@ -334,8 +337,9 @@ function checkPlacement(row: RequiredValue, inputs: Inputs): Outcome {
  */
 function filterPlantsOnlyInWiderBackends(rule: ShapeOrPlacementRule, inputs: Inputs): Outcome {
   const allowed = rule.connectorIds ?? [];
-  const seedsAllowedFor = (plant: { targetConId: string }) => (plant.targetConId === ASSISTANT_CONNECTOR ? [ASSISTANT_CONNECTOR, RECORDS_CONNECTOR] : allowed);
-  const wrong = inputs.plants.filterPlants.filter((plant) => !(allowed.includes(plant.targetConId) || plant.targetConId === ASSISTANT_CONNECTOR)
+  const ownRecordsPlant = (plant: { targetConId: string }) => plant.targetConId === ASSISTANT_CONNECTOR || plant.targetConId === REPORTS_CONNECTOR;
+  const seedsAllowedFor = (plant: { targetConId: string }) => (ownRecordsPlant(plant) ? [plant.targetConId, RECORDS_CONNECTOR] : allowed);
+  const wrong = inputs.plants.filterPlants.filter((plant) => !(allowed.includes(plant.targetConId) || ownRecordsPlant(plant))
     || seedHoldsItem(inputs.seeds, plant.itemId).some((seed) => !seedsAllowedFor(plant).includes(seed.targetConId)));
   return verdict(wrong.length === 0, wrong.length, `${wrong.length} filter plants outside ${allowed.join(", ")}`);
 }
