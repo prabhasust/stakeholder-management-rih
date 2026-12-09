@@ -90,7 +90,10 @@ function openFrontDoor() {
   if (frontDoorOpen) return;
   frontDoorOpen = true;
   // The hub made its own self-signed certificate at start; trust that one only, on the loopback leg.
-  agent = new Agent({ ca: readFileSync(".local/tls/cert.pem"), keepAlive: true });
+  // A fresh loopback connection per request, never a pooled idle one. Cloud Run gives no CPU between requests, so the
+  // hub cannot close an idle connection on time; reusing it after a pause (a person on the sign-in page) was reset
+  // ("read ECONNRESET", a 502). A new loopback connection costs well under a millisecond.
+  agent = new Agent({ ca: readFileSync(".local/tls/cert.pem"), keepAlive: false });
   // Cloud Run adds HTTPS itself. A local test needs HTTPS too, because the sign-in library refuses a plain-HTTP
   // identity address, so SHOWCASE_LOCAL_HTTPS=1 serves the hub's own self-signed certificate (browser warns).
   const server = LOCAL_HTTPS
@@ -116,6 +119,9 @@ function handle(request, response) {
 
   const headers = { ...request.headers };
   headers.host = target.host;
+  // Connection headers belong to the browser's leg only; the loopback leg closes after each request.
+  delete headers.connection;
+  delete headers["keep-alive"];
   delete headers["accept-encoding"]; // read bodies plain, so they can be rewritten; compressed again below
   for (const name of ["origin", "referer"]) if (headers[name]) headers[name] = inward(headers[name], publicOrigin);
 
