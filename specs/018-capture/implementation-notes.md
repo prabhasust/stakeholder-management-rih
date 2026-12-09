@@ -529,3 +529,24 @@ Checks after T069, 9 Dec (**Observed**, simulated):
 - Browser: the capture specs with the sign-in, shell, register, form and style-guide specs 121 passed, 3 skipped; `test:e2e:capture-matching` 44 passed, 1 skipped.
 - lint, type-check, build, `package:teams-app`, residency and Graph scope checks passed. Lint first found a `45vh` height in `capture.css` (now a spacing token; the dialog was not re-photographed), and type-check an extension missing on the Teams `import()`; both fixed.
 - gitleaks not run (needs a person).
+
+## Failures, AI off and injection (T070 to T072)
+
+Progress, 9 Dec (**Observed**, simulated):
+
+- T070: `npm test -- tests/integration/capture-faults.test.ts` — 25 cases (five modes, each: mail, calendar matching, meeting save and confirm, documents, records). The behaviour was already built, so planted faults were used: the alert at the second failed run and "throttled" reported as unavailable failed 2 cases of the throttled mode; plants removed.
+- T071: `capture-ai-off.test.ts` and `capture-injection.test.ts` — 6 passed. Planted faults, each seen to fail and then removed: a question sent to the assistant; a capture module importing the assistant; an HTML body passed on unchanged; `dangerouslySetInnerHTML` on the source card.
+- T072: one finding, on screen only. A confirm that failed showed F-013's general words, not the plan's. `capture-review-edit.spec.ts` failed first, then 8 passed. Its old expected sentence "The hub could not save this change." is replaced by the plan's words. The three test files together: 31 passed.
+
+Decisions and limits (T070 to T072):
+
+- **ASSUMPTION**: the plan's words "The hub could not check the email. …" are shown by the screen; the door still sends the contract's `source_unavailable` sentence. The two approved texts differ, so neither was changed.
+- **For the code gate**: for a save while mail is down, slow or sends bad data, the plan says "Your email was not saved yet. Try again in a minute." and the contract's reason says "The original can't be opened right now." The door follows the contract; only a throttled save says the plan's words. No screen calls the save door while the add-in is not built.
+- **Known limit**: in the calendar's `bad_data` mode the connector drops the one malformed event, keeps the rest and the run counts as successful (F-017). A real meeting that arrives malformed is therefore not offered later.
+- The "restart" before the third failed run is two matching instances that share only the stored read point.
+
+## Accessibility, pictures, speed and observability (T073 to T076)
+
+Progress, 9 Dec (**Observed**, simulated):
+
+- T073: `npm run test:e2e -- capture-accessibility.spec.ts` — 4 passed; no product finding. Planted faults (list items with no focus ring; muted text in the card's colour): 3 of 4 failed (focus ring; `color-contrast`); plants removed.

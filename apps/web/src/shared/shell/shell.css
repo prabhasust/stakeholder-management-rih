@@ -263,6 +263,16 @@
   font-size: var(--component-type-chip-size);
 }
 
+/*
+ * A header count (the capture inbox's) takes room from the search box. Below 1600 px the box drops its key hint, so
+ * its words are not cut short. The shortcut itself still works.
+ */
+@media (max-width: 1599px) {
+  .shell-header:has(.header-count) .header-search-key {
+    display: none;
+  }
+}
+
 .header-place:empty {
   display: none;
 }

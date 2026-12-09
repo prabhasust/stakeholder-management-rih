@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { useSave } from "../../shared/records/useSave";
+import { Callout } from "../../shared/theme-components/Callout";
 import { useTypeChoices } from "../interactions/useTypeChoices";
 import type { CaptureClient, CaptureReviewView, CaptureSourceView } from "./capture-client";
 import { announceInboxChanged } from "./capture-events";
@@ -102,23 +103,28 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
     original.current?.focus();
   }
 
+  // An item that can only be dismissed gets no form: there would be no way to save what was typed into it.
+  const canSave = review.canConfirm && !sourceGone;
+
   return (
     <>
-      {review.marks.includes("note_masked") && <p role="status">{REVIEW_WORDS.noteMasked}</p>}
-      {sourceGone && <p role="status">{REVIEW_WORDS.sourceGone}</p>}
+      {review.marks.includes("note_masked") && <Callout tone="amber"><span role="status">{REVIEW_WORDS.noteMasked}</span></Callout>}
+      {sourceGone && <Callout tone="amber"><span role="status">{REVIEW_WORDS.sourceGone}</span></Callout>}
       <div className="capture-cards">
         <div ref={original} tabIndex={-1} className="capture-original">
           <SourceCard review={review} source={source} matchingSwitchedOn={matchingSwitchedOn} />
         </div>
-        <ReviewForm
-          review={review} values={values} setValues={setValues} types={types} files={files} filesNotListed={filesNotListed}
-          problems={problems} controls={controls.current}
-          peopleError={rolesChecked && needingRole.length > 0 ? REVIEW_WORDS.roleNeeded(needingRole) : undefined}
-        />
+        {canSave && (
+          <ReviewForm
+            review={review} values={values} setValues={setValues} types={types} files={files} filesNotListed={filesNotListed}
+            problems={problems} controls={controls.current}
+            peopleError={rolesChecked && needingRole.length > 0 ? REVIEW_WORDS.roleNeeded(needingRole) : undefined}
+          />
+        )}
       </div>
       <ReviewActionBar
         marked={review.marks.some((mark) => DISMISS_FIRST_MARKS.includes(mark))}
-        onConfirm={review.canConfirm && !sourceGone ? () => void confirm() : undefined}
+        onConfirm={canSave ? () => void confirm() : undefined}
         confirmDisabled={filesNotListed > 0}
         onDiscard={() => void discard()}
         onReviewSource={showSource}

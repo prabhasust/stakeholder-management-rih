@@ -7,6 +7,7 @@ import { InAppLink } from "../../shared/components/InAppLink";
 import { Skeleton } from "../../shared/components/Skeleton";
 import { StatusPill } from "../../shared/components/StatusPill";
 import { formatDate, formatTime } from "../../shared/format/date-time";
+import { Callout } from "../../shared/theme-components/Callout";
 import { Card } from "../../shared/theme-components/Card";
 import { Stepper } from "../../shared/theme-components/Stepper";
 import type { CaptureClient, CaptureReviewView } from "./capture-client";
@@ -74,7 +75,7 @@ export function CaptureReview({ client, itemId, matchingSwitchedOn, onDiscarded 
       {savedId === undefined && closed && <Recorded words={REVIEW_WORDS.recordedClosed(owner)} interactionId={recorded.interactionId} />}
       {savedId === undefined && !closed && (
         <>
-          {recorded?.kind === "needs_owner" && <p role="status">{REVIEW_WORDS.recordedNeedsOwner(owner)}</p>}
+          {recorded?.kind === "needs_owner" && <Callout tone="amber"><span role="status">{REVIEW_WORDS.recordedNeedsOwner(owner)}</span></Callout>}
           <ReviewEditor
             client={client} review={review} source={source} matchingSwitchedOn={matchingSwitchedOn}
             readAgain={readAgain} onSaved={setSavedId} onDiscarded={onDiscarded}

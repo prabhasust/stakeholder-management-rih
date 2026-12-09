@@ -84,7 +84,7 @@ export function PeopleGrid({ rows, onChange, roles, error, title = "People", sea
       <legend>{title}</legend>
       {/* Not a form of its own (a form may not hold a form), so Enter here searches and never saves the interaction. */}
       <div
-        role="search" aria-label="Search for people" className="interaction-row interaction-row-end"
+        role="search" aria-label="Search for people" className="interaction-row interaction-row-end interaction-find"
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void search(); } }}
       >
         <TextInput label={searchLabel} value={keyword} onChange={setKeyword} />
@@ -104,13 +104,13 @@ export function PeopleGrid({ rows, onChange, roles, error, title = "People", sea
       {rows.length > 0 && (
         <ul aria-label="People on this interaction" className="interaction-list">
           {rows.map((row) => (
-            <li key={row.key} className="interaction-row interaction-row-end">
+            <li key={row.key} className="interaction-row interaction-row-end interaction-person">
               <SelectField
                 label={`Role for ${row.displayName}`} value={row.roleId} onChange={(roleId) => setRole(row.key, roleId)}
                 choices={choicesFor(row)} placeholder="Choose a role" hint={row.organisationName}
               />
-              <SecondaryButton label={`Add another role for ${row.displayName}`} onClick={() => addAnotherRole(row)} />
-              <SecondaryButton label={`Remove ${row.displayName}`} onClick={() => remove(row.key)} />
+              <SecondaryButton label="Add another role" name={`Add another role for ${row.displayName}`} onClick={() => addAnotherRole(row)} />
+              <SecondaryButton label="Remove" name={`Remove ${row.displayName}`} onClick={() => remove(row.key)} />
             </li>
           ))}
         </ul>

@@ -185,10 +185,24 @@
   outline-offset: var(--component-focus-offset);
 }
 
-/* On a phone the bar sits above the shell's bottom bar, as the interaction form's does. */
+/*
+ * On a phone the bar sits clear of the shell's bottom bar, and stays short: the three actions share one row, their
+ * words wrapping, so most of the screen is left for the review.
+ */
 @media (max-width: 767px) {
   .capture-action-bar {
-    bottom: calc(var(--space-unit) * 7);
+    bottom: calc(var(--space-unit) * 8);
+    padding: var(--space-1);
+  }
+
+  .capture-action-buttons {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+  }
+
+  .capture-action-buttons > button {
+    flex: 1 1 auto;
+    padding-inline: var(--space-xs);
   }
 }
 

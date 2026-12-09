@@ -28,6 +28,7 @@
     "dev:web": "vite --config apps/web/vite.config.ts",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "test:e2e:capture-matching": "SRIH_E2E_CALENDAR_MATCHING=on playwright test --config tests/e2e/playwright.config.ts capture-",
+    "test:e2e:shots-capture": "CAPTURE_SHOTS=1 SRIH_E2E_CALENDAR_MATCHING=on playwright test --config tests/e2e/playwright.config.ts capture-screenshots.spec.ts && CAPTURE_SHOTS=shipped playwright test --config tests/e2e/playwright.config.ts capture-screenshots.spec.ts",
     "test:e2e:shots-before":"DESIGN_SHOTS=before playwright test --config tests/e2e/playwright.config.ts design-screenshots.spec.ts",
     "test:e2e:shots-patterns": "DESIGN_SHOTS=after playwright test --config tests/e2e/playwright.config.ts design-patterns-screenshots.spec.ts",
     "test:e2e:shots-after":"DESIGN_SHOTS=after playwright test --config tests/e2e/playwright.config.ts design-screenshots.spec.ts",
