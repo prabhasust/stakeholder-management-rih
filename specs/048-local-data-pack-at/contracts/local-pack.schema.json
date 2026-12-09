@@ -33,7 +33,7 @@
       "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
       "properties": {
         "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation"]},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate"]},
         "hubRecord": {
           "type": "object",
           "additionalProperties": false,

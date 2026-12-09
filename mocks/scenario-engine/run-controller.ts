@@ -18,6 +18,7 @@ import { resolveStepTime } from "./scenario-time";
 import { loadScenarioContext, validateScenario, type ScenarioContext } from "./scenario-validator";
 import { routeFor, seedForSystem, type Route } from "./target-map";
 import { chooseTimingMode, clockRate, orderSteps, planOffsets, realClock, runOnSchedule, type TimingClock } from "./timing";
+import { playHubAction } from "./user-actions";
 import { createProbeOptions, runProbe } from "../ring-fence-probe/probe";
 import type {
   ProbeResult, RunLogEntry, RunReport, RunState, RunStatus, Scenario, ScenarioStep, TargetProfile, TimingMode,
@@ -319,6 +320,7 @@ export class ScenarioRun {
       case "probe": return this.runProbeStep(prepared);
       case "proxy-fault": return this.setProxyFault(prepared);
       case "direct-call": return this.directCall(prepared, event.requestIdentifier);
+      case "hub": return playHubAction(prepared.step, event.requestIdentifier);
     }
   }
 

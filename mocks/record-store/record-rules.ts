@@ -337,8 +337,14 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   if (missing) return { refusal: ruleRefusal("RS-06", missing, "A value is required when the record is created."), body };
 
   if (entitySet === "srih_interactions" && filled.srih_status === "confirmed") {
-    const cannotConfirm = checkCanConfirm(context, id, filled.srih_interactiontype);
-    if (cannotConfirm) return { refusal: cannotConfirm, body };
+    const judge = () => checkCanConfirm(context, id, filled.srih_interactiontype);
+    // In a change set the links follow the interaction, so RS-05 is judged when they are all in (F-018 data-model §9).
+    if (context.atCommit) {
+      context.atCommit.push(judge);
+    } else {
+      const cannotConfirm = judge();
+      if (cannotConfirm) return { refusal: cannotConfirm, body };
+    }
   }
   return { body: { ...withRiskRating(entitySet, filled), _ownerid_value: owningTeamOf(filled) } };
 }

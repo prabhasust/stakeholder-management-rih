@@ -39,10 +39,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const system = await startSystem({
     ports: process.env.SRIH_E2E_PORTS === "settings" ? "settings" : "free", profilePath: writeE2eBackendProfile(), provingWriteDoor: true,
     assistantHarness: { connectorVariables: { CON11_ATTEMPT_TIMEOUT_MS: "8000" } },
+    // F-018: calendar matching stays off, as shipped, unless a capture run asks for it (data-model §3.1).
+    calendarMatchingTestSwitch: process.env.SRIH_E2E_CALENDAR_MATCHING === "on",
   });
   // F-023: the local start runs F-014's internal-people sync only after a later directory pick-up, so until then most
   // hub users have no name. The risk review pictures must name them, so that run alone syncs first.
-  if (process.env.RISK_SHOTS === "take") await system.runInternalPeopleSync();
+  // F-018: the capture pictures too, so a review names the user's colleagues as a system in use would.
+  if (process.env.RISK_SHOTS === "take" || process.env.CAPTURE_SHOTS) await system.runInternalPeopleSync();
   process.env.SRIH_E2E_WEB_ORIGIN = system.addresses["web-app"];
   process.env.SRIH_E2E_IDENTITY_ORIGIN = system.addresses["identity-mock"];
   process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];
@@ -50,6 +53,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-013: the records mock's run, so the framework specs can set its fault modes (TS-10, TS-25).
   process.env.SRIH_E2E_RECORDS_RUN_ID = system.records.runId;
   process.env.SRIH_E2E_RECORDS_CREDENTIAL = system.records.controlCredential;
+  // F-018: the mail mock's run, so the capture speed check can make mail slow (TS-45).
+  process.env.SRIH_E2E_MAIL_RUN_ID = system.outlook.mail.runId;
+  process.env.SRIH_E2E_MAIL_CREDENTIAL = system.mockRunCredential(system.outlook.mail.runId);
   // F-028: the assistant mock's run and the hub administrator's token, so the pane specs can set a fault or switch AI off.
   process.env.SRIH_E2E_ASSISTANT_RUN_ID = system.assistant.runId;
   process.env.SRIH_E2E_ASSISTANT_CREDENTIAL = system.assistant.controlCredential;

@@ -2,6 +2,7 @@
 // delete and associate (FR-002, FR-028, FR-029, FR-030, FR-034, SIM-MCK-07). Each returns a Reply;
 // the HTTP layer sends it. RS-09 and RS-10 apply to every route here; RS-11 and RS-12 to writes.
 import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
+import { isOwnerOnlyTable, prepareOwnedCreate, refuseOwnedChange, refuseOwnedDelete } from "./capture-owner-rule";
 import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
 import { malformedPage, withDuplicateRow } from "./faults";
 import {
@@ -18,11 +19,14 @@ import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, typ
 
 // A record's address, with or without the host and the Web API path, as the real service accepts it.
 const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?(?:\/api\/data\/v9\.2)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
-const NAVIGATIONS = ["srih_interaction_topic", "srih_commitment_consulted", "srih_commitment_informed"];
+const NAVIGATIONS = ["srih_interaction_topic", "srih_interaction_document", "srih_commitment_consulted", "srih_commitment_informed"];
 // The table each relationship leads to, so a related row can be found from the address the association stored.
 const NAVIGATION_TARGET_SET: Record<string, string> = {
-  srih_interaction_topic: "srih_topics", srih_commitment_consulted: "contacts", srih_commitment_informed: "contacts",
+  srih_interaction_topic: "srih_topics", srih_interaction_document: "srih_documents",
+  srih_commitment_consulted: "contacts", srih_commitment_informed: "contacts",
 };
+// The relationships whose rows can also be listed: an interaction's topics (F-016) and documents (F-018).
+const INTERACTION_NAVIGATIONS = ["srih_interaction_topic", "srih_interaction_document"];
 
 // RS-10: a column the caller may not read reads as null, in a filter as in a reply, so a filter on a
 // hidden column cannot be used to find out its value.
@@ -222,9 +226,12 @@ function holdsAlternateKey(context: OperationContext, entitySet: string, body: C
 }
 
 function createRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
+  // RS-21 first: a create naming another user is answered before the store looks at anything.
+  const owned = prepareOwnedCreate(context.userId, entitySet, body);
+  if (owned.refusal) return owned.refusal;
   // The caller picked the id, so a retried create must not make a second record (412 = it exists).
   if (context.store.find(entitySet, id)) return preconditionFailedReply("A record with this id already exists.");
-  const outcome = prepareCreate(context, entitySet, id, body);
+  const outcome = prepareCreate(context, entitySet, id, owned.body);
   if (outcome.refusal) return outcome.refusal;
   // The alternate key is the real store's guard against two writers who both looked first: the second create is refused.
   if (holdsAlternateKey(context, entitySet, outcome.body)) return preconditionFailedReply("A record with this alternate key already exists.");
@@ -233,7 +240,7 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
 
 function changeRecord(context: OperationContext, row: StoredRow, body: ColumnValues): Reply {
   // RS-14 first: a role that may not make the change is told so before any other rule is read.
-  const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body);
+  const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body) ?? refuseOwnedChange(row, body);
   if (refusal) return refusal;
   context.store.change(row, withRiskRating(row.entitySet, body, row.columns), context.userId);
   return savedReply(context, row);
@@ -255,6 +262,8 @@ export function deleteRecord(context: OperationContext, entitySet: string, id: s
   if (unprivileged) return unprivileged;
   const row = findVisibleRow(context, entitySet, id);
   if (!row) return notFoundReply();
+  const ownedRow = refuseOwnedDelete(entitySet);
+  if (ownedRow) return ownedRow;
   const sentVersion = headerText(context.headers["if-match"]);
   if (sentVersion !== undefined && sentVersion !== etagOf(row)) return preconditionFailedReply("The version of the record has changed.");
   context.store.remove(row, context.userId);
@@ -299,8 +308,8 @@ function relatedRows(context: OperationContext, navigation: string, id: string):
 export function listRelated(context: OperationContext, entitySet: string, id: string, navigation: string): Reply {
   if (context.faultMode === "bad_data") return malformedPage(context.store.malformedFixture());
   const targetSet = NAVIGATION_TARGET_SET[navigation];
-  // Only an interaction's topics are served; any other pair is not a route the contract declares.
-  if (navigation !== "srih_interaction_topic" || entitySet !== "srih_interactions" || !targetSet) return notFoundReply();
+  // Only an interaction's topics and documents are served; any other pair is not a route the contract declares.
+  if (!INTERACTION_NAVIGATIONS.includes(navigation) || entitySet !== "srih_interactions" || !targetSet) return notFoundReply();
   try {
     const selected = selectedColumns(context, targetSet);
     const prefer = parsePrefer(headerText(context.headers.prefer));
@@ -339,6 +348,8 @@ export function countRecordsByScope(caller: AccessLogCaller, entitySet: string, 
   if (!caller.isServiceIdentity) return forbiddenReply("SRIH:RS-17:srih_scope Only the backend service identity counts records.");
   const cell = COUNT_FILTER.exec(filter ?? "");
   if (!cell) return badRequestReply("SRIH:RS-17:$filter The filter must name one scope and one sensitivity.");
+  // RS-21 (F-018): owner-only rows are not counted; the service identity learns nothing about them.
+  if (isOwnerOnlyTable(entitySet)) return { status: 200, body: "0", headers: { "content-type": "text/plain" } };
   const [, scope, sensitivity] = cell;
   const count = caller.store.rowsOf(entitySet).filter((row) => {
     const access = accessOf(row);

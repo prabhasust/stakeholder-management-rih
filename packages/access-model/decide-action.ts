@@ -1,9 +1,9 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
-// The order is fixed: no role first (before the record is looked at), then visibility, then own draft, then the
-// role-rights table. Every refusal carries the receipt of the dimension that decided it.
+// The order is fixed: no role first (before the record is looked at), then another user's owner-only row (F-018),
+// then visibility, then own draft, then the role-rights table. Every refusal carries the receipt of the dimension that decided it.
 import { grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
-import { canSee } from "./visibility";
+import { canSee, isAnotherUsersRow } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
 
 /** What the decision needs about one record; never a field value (port section 1). */
@@ -29,6 +29,8 @@ export interface RecordFacts {
   linkedStakeholderOwners?: readonly string[];
   /** F-016 CR-F016-02 A: on a link, the responsible person of the draft interaction it points at (absent: no draft). */
   linkedDraftOwner?: string;
+  /** F-018 CR-F018-02 A: the owner of a row of an owner-only table (the capture tables). */
+  owner?: string;
 }
 
 const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } as const;
@@ -50,6 +52,8 @@ export function refusal(reason: RefusalReason): Decision {
 
 export function decideAction(user: UserAccess, action: Action, record: RecordFacts): Decision {
   if (user.roles.length === 0) return refusal("no_role");
+  // F-018: decided before scope and level, so the answer never says anything about another user's row.
+  if (isAnotherUsersRow(user, record)) return refusal("not_found");
   if (!canSee(user, record.scope, record.sensitivity)) return refusal(whyNotVisible(user, record));
   // F-016 CR-F016-02 A: a draft is its owner's alone; for anyone else it does not exist, whatever the role or action.
   if (isAnotherUsersDraft(user, record)) return refusal("not_found");

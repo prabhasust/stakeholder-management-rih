@@ -60,6 +60,8 @@ export interface StartBackendOptions {
   assistant?: BackendOptions["assistant"];
   /** F-041: CON-23 and the SaaS stores, built by the caller. Absent, every SaaS route answers 503. */
   saas?: BackendOptions["saas"];
+  /** Test only (F-018): `createBackendServer` refuses it outside a simulated test harness. */
+  calendarMatchingTestSwitch?: boolean;
 }
 
 export interface StartedBackend {
@@ -119,7 +121,8 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     assistant: options.assistant,
     securityEvents: options.securityEvents,
     saas: options.saas,
-    membership: { record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
+    calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
+    membership:{ record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

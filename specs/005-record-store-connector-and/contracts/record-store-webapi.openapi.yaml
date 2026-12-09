@@ -109,11 +109,11 @@ paths:
         required: true
         schema:
           type: string
-          enum: [srih_interaction_topic]
+          enum: [srih_interaction_topic, srih_interaction_document]
     get:
       operationId: listRelated
       tags: [records]
-      summary: "F-016: the rows related to one record on a many-to-many relationship (an interaction's topics)"
+      summary: "F-016: the rows related to one record on a many-to-many relationship (an interaction's topics, or F-018's documents)"
       description: |
         One page of the related rows the user may see (RS-09, RS-10), one row for each association, with the chosen
         columns. A record the user may not see, and one that does not exist, return 404 with the same body.
@@ -230,11 +230,11 @@ paths:
         required: true
         schema:
           type: string
-          enum: [srih_interaction_topic, srih_commitment_consulted, srih_commitment_informed]
+          enum: [srih_interaction_topic, srih_interaction_document, srih_commitment_consulted, srih_commitment_informed]
     post:
       operationId: associateRecords
       tags: [records]
-      summary: Associate two records on a many-to-many relationship (topics, consulted, informed)
+      summary: Associate two records on a many-to-many relationship (topics, documents, consulted, informed)
       x-rate-limit: "As listRecords"
       requestBody:
         required: true
@@ -451,7 +451,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments]
     RecordId:
       name: id
       in: path
@@ -643,6 +643,10 @@ components:
         - $ref: "#/components/schemas/RiskEscalation"
         - $ref: "#/components/schemas/EscalationEvent"
         - $ref: "#/components/schemas/RiskRelation"
+        - $ref: "#/components/schemas/CalendarOptIn"
+        - $ref: "#/components/schemas/CalendarReadPoint"
+        - $ref: "#/components/schemas/CaptureRate"
+        - $ref: "#/components/schemas/WaitingAttachment"
       x-schema-by-entity-set:
         srih_stakeholdergroups: StakeholderGroup
         accounts: Organisation
@@ -676,6 +680,10 @@ components:
         srih_riskescalations: RiskEscalation
         srih_escalationevents: EscalationEvent
         srih_riskrelations: RiskRelation
+        srih_calendaroptins: CalendarOptIn
+        srih_calendarreadpoints: CalendarReadPoint
+        srih_capturerates: CaptureRate
+        srih_waitingattachments: WaitingAttachment
     RecordPage:
       type: object
       additionalProperties: false
@@ -917,6 +925,7 @@ components:
         srih_stakeholderviews: {$ref: "#/components/schemas/Text4000", x-data-class: opinion, x-secured: true, x-canonical: stakeholderViews}
         srih_sentiment: {type: [string, "null"], enum: [positive, neutral, negative, null], x-data-class: opinion, x-secured: true, x-canonical: sentiment, x-setting: true}
         srih_removal: {type: [string, "null"], enum: [archived, soft-deleted, null], x-data-class: general, x-canonical: removal}
+        srih_sharedidentity: {type: string, pattern: "^[0-9a-f]{64}$", x-data-class: general, x-canonical: sharedIdentity}
     Link:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
@@ -1139,6 +1148,8 @@ components:
       unevaluatedProperties: false
       x-required-on-create: [srih_sourcetype, srih_status, srih_scope, srih_sensitivity]
       x-scope-rule: no-parent
+      # F-018 (RS-21): a row of this table is seen and changed only by the hub user this column names.
+      x-owner-column: _srih_user_value
       properties:
         srih_captureitemid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
         srih_sourcetype: {type: string, maxLength: 50, x-data-class: general, x-canonical: sourceType}
@@ -1148,6 +1159,76 @@ components:
         srih_status: {type: string, enum: [new, confirmed, dismissed], x-data-class: general, x-canonical: status}
         _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
         "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
+        _srih_interaction_value: {type: [string, "null"], format: uuid, readOnly: true, x-data-class: general, x-canonical: interaction}
+        "srih_interaction@odata.bind": {type: [string, "null"], maxLength: 300, pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$", writeOnly: true, x-data-class: general, x-canonical: interaction}
+        srih_sharedidentity: {type: [string, "null"], pattern: "^[0-9a-f]{64}$", x-data-class: general, x-canonical: sharedIdentity}
+        srih_notetext: {type: [string, "null"], maxLength: 4000, x-data-class: opinion, x-secured: true, x-canonical: noteText}
+    CalendarOptIn:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_decision, srih_decidedat, srih_recordedby, srih_decidedunderaccess, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      x-owner-column: _srih_user_value
+      properties:
+        srih_calendaroptinid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
+        "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
+        srih_decision: {type: string, enum: ["on", "off"], x-data-class: general-personal, x-canonical: decision}
+        srih_decidedat: {type: string, format: date-time, x-data-class: general-personal, x-canonical: decidedAt}
+        srih_recordedby: {type: string, enum: [user, access_changed, no_readable_record], x-data-class: general, x-canonical: recordedBy}
+        srih_decidedunderaccess: {type: string, maxLength: 100, x-data-class: general-personal, x-canonical: decidedUnderAccess}
+    CalendarReadPoint:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_optin, srih_failedruns, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      x-owner-column: _srih_user_value
+      properties:
+        srih_calendarreadpointid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
+        "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
+        srih_optin: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: optIn}
+        srih_readupto: {type: [string, "null"], format: date-time, x-data-class: general, x-canonical: readUpTo}
+        srih_failedruns: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general, x-canonical: failedRuns}
+    CaptureRate:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_captureitem, srih_countedon, srih_confirmed, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      x-owner-column: _srih_user_value
+      properties:
+        srih_capturerateid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
+        "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
+        srih_captureitem: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: captureItem}
+        srih_countedon: {type: string, format: date, x-data-class: general-personal, x-canonical: countedOn}
+        srih_confirmed: {type: boolean, x-data-class: general-personal, x-canonical: confirmed}
+    WaitingAttachment:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_interactionref, srih_messageref,srih_attachmentstate, srih_attempts, srih_countedfailures, srih_nextattemptat, srih_delayalerted, srih_labelalerted, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      x-owner-column: _srih_user_value
+      properties:
+        srih_waitingattachmentid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
+        "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
+        srih_interactionref: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: interaction}
+        srih_messageref: {type: string, maxLength: 512, x-data-class: general, x-canonical: messageRef}
+        srih_attachmentref: {type: string, maxLength: 512, x-data-class: general, x-canonical: attachmentRef}
+        srih_attachmentname: {type: string, maxLength: 255, x-data-class: sensitive, x-canonical: attachmentName}
+        srih_hubdocumentid: {type: [string, "null"], format: uuid, x-data-class: general, x-canonical: hubDocumentId}
+        srih_pendingfilekeys: {type: [string, "null"], maxLength: 4000, x-data-class: general, x-canonical: pendingFileKeys}
+        srih_attachmentstate: {type: string, enum: [waiting, label_not_applied, stored, email_gone, retries_used_up, interaction_closed], x-data-class: general, x-canonical: attachmentState}
+        srih_attempts: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general, x-canonical: attempts}
+        srih_countedfailures: {type: integer, minimum: 0, maximum: 8, x-data-class: general, x-canonical: countedFailures}
+        srih_nextattemptat: {type: string, format: date-time, x-data-class: general, x-canonical: nextAttemptAt}
+        srih_delayalerted: {type: boolean, x-data-class: general, x-canonical: delayAlerted}
+        srih_labelalerted: {type: boolean, x-data-class: general, x-canonical: labelAlerted}
     BriefingPack:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]

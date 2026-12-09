@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { tableOfEntitySet } from "../../connectors/record-store/mapping";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { canSeeRecord, isColumnHiddenFrom, withSettingsAccess } from "../../mocks/record-store/access-rules";
+import { isAnotherUsersRow } from "../../mocks/record-store/capture-owner-rule";
 import { canonicalFieldOf, columnNamesOf } from "../../mocks/record-store/columns";
 import { hidesDraftInteraction } from "../../mocks/record-store/role-rights-copy";
 import { findSeededUser } from "../../mocks/shared/persona";
@@ -69,6 +70,8 @@ function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensiti
     table, kindClass: kindClassOf(table)!, scope: record.scope, sensitivity: record.sensitivity, hasParent: false, isLink,
     ...(record.entitySet === "srih_interactions" ? { status: String(draft?.status), responsiblePerson: String(draft?.owner) } : {}),
     ...(isLink && draft?.status === "draft" ? { linkedDraftOwner: String(draft.owner) } : {}),
+    // F-018 CR-F018-02 A: the owner of a capture row.
+    ...(record.mockSeedForm._srih_user_value ? { owner: String(record.mockSeedForm._srih_user_value) } : {}),
   };
 }
 
@@ -89,9 +92,12 @@ describe("T-PAR-01 the hub decision and the mock's copy on every recordVisibilit
       const hubVisible = decideAction(hub, "view", factsOf(record)).allowed;
       const draft = draftOf(record);
       const mockVisible = canSeeRecord(mock, record.entitySet, record.scope, record.sensitivity)
-        && !(draft !== undefined && hidesDraftInteraction(draft.status, draft.owner, row.hubUserId));
+        && !(draft !== undefined && hidesDraftInteraction(draft.status, draft.owner, row.hubUserId))
+        && !isAnotherUsersRow(mock, { entitySet: record.entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isAnotherUsersRow>[1]);
       // The hub's empty fields for this record: its hidden fields that belong to the record's table.
-      const hubEmpty = hub.hiddenFields.filter((field) => field.startsWith(`${tableOfEntitySet(record.entitySet)}.`));
+      // A field is written with its table in camel case (`captureItem.noteText`, F-018), the table name with hyphens.
+      const fieldPrefix = tableOfEntitySet(record.entitySet).replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+      const hubEmpty = hub.hiddenFields.filter((field) => field.startsWith(`${fieldPrefix}.`));
       const expectedEmpty = [...row.emptyFields].sort().join();
       if (hubVisible !== row.visible) differences.push(`hub ${row.hubUserId} ${record.itemId}`);
       if (mockVisible !== row.visible) differences.push(`mock ${row.hubUserId} ${record.itemId}`);

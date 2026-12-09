@@ -101,14 +101,20 @@ export function applyChangeSet(context: OperationContext, body: ColumnValues, on
 
   const restore = context.store.snapshot();
   const responses: ColumnValues[] = [];
+  const atCommit: NonNullable<OperationContext["atCommit"]> = [];
   for (const write of writes as ChangeSetWrite[]) {
-    const reply = runWrite(context, write);
+    const reply = runWrite({ ...context, atCommit }, write);
     onWrite(reply.status);
     if (reply.status >= 300) {
       restore();
       return reply;
     }
     responses.push({ id: write.requestId, status: reply.status, headers: reply.headers ?? {} });
+  }
+  const broken = atCommit.map((judge) => judge()).find((refusal) => refusal !== undefined);
+  if (broken) {
+    restore();
+    return broken;
   }
   return { status: 200, body: { responses } };
 }

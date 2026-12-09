@@ -11,6 +11,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { ROLE_IDS } from "../../packages/access-model/vocabulary";
+import { withoutCaptureNoteField } from "../support/capture-pack-change";
 import {
   dayT, hubUsers, idOfInteraction, interactionPlan, interactionRows, linkRows, maySee, organisationTree, PACK_2_7_0_COMMIT, PACK_VERSION,
   PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, seededTypes, sensitivityOf, sourceIds, textOf, type Row,
@@ -324,7 +325,8 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
     expect(earlier.packVersion).toBe("2.7.0");
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record.mockSeedForm]));
     // F-028 plants an opinion marker in the hidden notes of one hub interaction (FILTER-013); that one change is its own.
-    const withoutPlant = (form: Record<string, unknown> | undefined) => JSON.stringify(form).replace(" OPINION-MARKER-CON11-013", "");
+    // F-018 adds one hidden field to one setting (capture-pack-change.ts); that one change is its own too.
+    const withoutPlant = (form: Record<string, unknown> | undefined) => JSON.stringify(withoutCaptureNoteField(form)).replace(" OPINION-MARKER-CON11-013", "");
     const changed = earlier.records.filter((record) => withoutPlant(now.get(record.itemId)) !== withoutPlant(record.mockSeedForm)).map((record) => record.itemId);
     expect(changed).toEqual([]);
   });

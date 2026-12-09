@@ -53,6 +53,9 @@ export default defineConfig({
   root: import.meta.dirname,
   plugins: [react()],
   define: { __SRIH_WEB_SETTINGS__: JSON.stringify(settings) },
+  // Edge, Teams and the other supported browsers preload modules themselves, so no script for that is added to the
+  // first load (F-010's budget).
+  build: { modulePreload: { polyfill: false } },
   server: localServer,
   // `vite preview` serves the production build (F-010 performance run, T054).
   preview: localServer,

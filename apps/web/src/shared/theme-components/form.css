@@ -90,6 +90,46 @@
   border-color: var(--color-status-cooling);
 }
 
+/* One on/off setting (Switch): a track with a knob, drawn over the browser's own checkbox. */
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--size-touch);
+}
+
+.switch input {
+  appearance: none;
+  position: relative;
+  width: calc(var(--space-unit) * 5);
+  height: calc(var(--space-unit) * 3);
+  margin: 0;
+  background: var(--component-table-header);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--component-chip-radius);
+}
+
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - var(--space-unit));
+  left: var(--space-xs);
+  width: calc(var(--space-unit) * 2);
+  height: calc(var(--space-unit) * 2);
+  background: var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.switch input:checked {
+  background: var(--component-toggle-selected-text);
+  border-color: var(--component-toggle-selected-text);
+}
+
+.switch input:checked::after {
+  left: calc(100% - var(--space-unit) * 2 - var(--space-xs));
+  background: var(--component-card-background);
+}
+
 .action-bar {
   display: flex;
   flex-wrap: wrap;

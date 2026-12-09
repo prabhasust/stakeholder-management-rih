@@ -47,7 +47,7 @@ const FIXED_AT_CREATION = ["scope", "sensitivity"];
 /** F-014 (ADR-F014-02): a change set holds 2 to 10 writes; F-016 (CR-F016-01 F) raises that to 60. */
 const MIN_CHANGE_SET_WRITES = 2;
 const MAX_CHANGE_SET_WRITES = 60;
-/** The most pages of related rows one call follows (100 rows a page): far more than any interaction has topics. */
+/** The most pages of related rows one call follows (100 rows a page): more than an interaction's topics, or its 250 documents. */
 const MAX_RELATED_PAGES = 10;
 const OPERATIONS = [
   "health", "capabilities", "createRecord", "readRecord", "listRecords", "updateRecord", "archiveRecord",
@@ -444,7 +444,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         cursor = page.nextCursor;
         if (!cursor) return { records: uniqueById(records) };
       }
-      // More pages than any interaction has topics: not a reply this store gives.
+      // More pages than any interaction has topics or documents (250 at most): not a reply this store gives.
       return refuse();
     });
   }

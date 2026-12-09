@@ -10,7 +10,9 @@ export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "thr
   | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings" | "outcome_unknown"
   | "token_predates_change" | "timeout" | "bad_data" | "auto_not_available" | "count_limit_reached"
   // F-041 (CR-F041-03): a send that sent nothing, and the webhook entry point's two input refusals.
-  | "not_sent" | "payload_too_large" | "unsupported_media_type";
+  | "not_sent" | "payload_too_large" | "unsupported_media_type"
+  // F-018: Outlook throttled the hub. The contract's `throttled` type, but 503: the caller did not send too much.
+  | "source_throttled";
 
 interface ProblemText {
   status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 502 | 503 | 504;
@@ -42,6 +44,7 @@ const PROBLEMS: Record<ProblemKind, ProblemText> = {
   not_allowed: { status: 403, title: "Your account does not have access.", detail: "Ask your administrator if you need access to the hub." },
   bad_request: { status: 400, title: "The request could not be understood.", detail: "Please try again." },
   throttled: { status: 429, title: "There are too many requests.", detail: "Please wait a moment and try again." },
+  source_throttled: { status: 503, type: "throttled", title: "Outlook is busy right now.", detail: "Please try again in a minute." },
   // F-009 (CR-F009-01, product owner): one text for every backend 503 identity_unavailable, whether the issuer's keys
   // or the directory membership could not be confirmed.
   identity_unavailable: { status: 503, title: "We can't confirm your access right now.", detail: "Try again in a few minutes." },

@@ -23,18 +23,23 @@ export interface PersonRow {
   roleId: string;
   /** The name of the role held when the interaction was opened, so a retired role is still shown. */
   heldRoleName?: string;
+  /** Shown under the person's role (F-018: the organisation on the date of a captured email or meeting). */
+  organisationName?: string;
 }
 
 type Found = { status: "none" } | { status: "found"; cards: readonly StakeholderCard[] } | { status: "failed" };
 
 const MIN_SEARCH = 2;
 
-export function PeopleGrid({ rows, onChange, roles, error }: {
+export function PeopleGrid({ rows, onChange, roles, error, title = "People", searchLabel = "Find a person" }: {
   rows: readonly PersonRow[];
   onChange: (rows: PersonRow[]) => void;
   /** The active roles; undefined while they are loading or could not be listed. */
   roles: readonly ReferenceChoice[] | undefined;
   error?: string;
+  /** F-018: the capture review names the block and its search in its own words. */
+  title?: string;
+  searchLabel?: string;
 }) {
   const client = useRegisterClient();
   const [keyword, setKeyword] = useState("");
@@ -76,13 +81,13 @@ export function PeopleGrid({ rows, onChange, roles, error }: {
 
   return (
     <fieldset data-testid="people-grid" className="interaction-group">
-      <legend>People</legend>
+      <legend>{title}</legend>
       {/* Not a form of its own (a form may not hold a form), so Enter here searches and never saves the interaction. */}
       <div
-        role="search" aria-label="Search for people" className="interaction-row interaction-row-end"
+        role="search" aria-label="Search for people" className="interaction-row interaction-row-end interaction-find"
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void search(); } }}
       >
-        <TextInput label="Find a person" value={keyword} onChange={setKeyword} />
+        <TextInput label={searchLabel} value={keyword} onChange={setKeyword} />
         <SecondaryButton label="Search" onClick={() => void search()} />
       </div>
       {found.status === "failed" && <p role="status">The hub could not search right now. Try again.</p>}
@@ -99,13 +104,13 @@ export function PeopleGrid({ rows, onChange, roles, error }: {
       {rows.length > 0 && (
         <ul aria-label="People on this interaction" className="interaction-list">
           {rows.map((row) => (
-            <li key={row.key} className="interaction-row interaction-row-end">
+            <li key={row.key} className="interaction-row interaction-row-end interaction-person">
               <SelectField
                 label={`Role for ${row.displayName}`} value={row.roleId} onChange={(roleId) => setRole(row.key, roleId)}
-                choices={choicesFor(row)} placeholder="Choose a role"
+                choices={choicesFor(row)} placeholder="Choose a role" hint={row.organisationName}
               />
-              <SecondaryButton label={`Add another role for ${row.displayName}`} onClick={() => addAnotherRole(row)} />
-              <SecondaryButton label={`Remove ${row.displayName}`} onClick={() => remove(row.key)} />
+              <SecondaryButton label="Add another role" name={`Add another role for ${row.displayName}`} onClick={() => addAnotherRole(row)} />
+              <SecondaryButton label="Remove" name={`Remove ${row.displayName}`} onClick={() => remove(row.key)} />
             </li>
           ))}
         </ul>

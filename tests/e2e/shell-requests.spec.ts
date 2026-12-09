@@ -35,6 +35,8 @@ test("every shell page, by navigation and by a full load, calls only the web ori
     // And for Home's open risks card and the risk register (F-023), which read after they are drawn.
     if (path === "/") await expect(page.getByRole("region", { name: "Open risks" }).getByRole("link", { name: "Open the risk register" })).toBeVisible();
     if (path === "/risks") await expect(page.getByTestId("risk-table")).toBeVisible();
+    // And for the capture inbox (F-018), which reads its list after the title shows.
+    if (path === "/capture-inbox") await expect(page.getByText("Nothing to confirm.", { exact: false })).toBeVisible();
   }
   // Moving by the navigation, the user menu and the command palette.
   await page.getByTestId("nav-item-interactions").click();
@@ -47,11 +49,13 @@ test("every shell page, by navigation and by a full load, calls only the web ori
   expect([...origins].filter((origin) => origin !== webOrigin && origin !== identityOrigin)).toEqual([]);
   // Shell pages call GET /api/me only. The Stakeholders page (F-014) also reads the user's access and the register's
   // list and its role list, Home reads the counts by organisation type (F-051 FR-064) and the open risks' matrix
-  // (F-023 FR-031), and the risk register its list and settings. All GET; nothing else may be called, and no call
-  // changes anything.
+  // (F-023 FR-031), and the risk register its list and settings. For a user with the capture inbox, F-018 reads its
+  // settings, count and list, and its session tick posts a matching run and an attachment retry. Nothing else may be
+  // called, and those two ticks are the only calls that are not reads.
   expect([...backendCalls].sort()).toEqual([
-    "GET /api/me", "GET /api/v1/me/access", "GET /api/v1/register/reference-values/role", "GET /api/v1/register/stakeholders",
+    "GET /api/me", "GET /api/v1/capture/items", "GET /api/v1/capture/items/count", "GET /api/v1/capture/settings","GET /api/v1/me/access", "GET /api/v1/register/reference-values/role", "GET /api/v1/register/stakeholders",
     "GET /api/v1/register/summary/by-organisation-type",
     "GET /api/v1/risks", "GET /api/v1/risks/matrix", "GET /api/v1/risks/settings",
+    "POST /api/v1/capture/calendar-matching/runs", "POST /api/v1/capture/waiting-attachments/retries",
   ]);
 });

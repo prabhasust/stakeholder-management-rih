@@ -10,8 +10,10 @@ import { newRequestId } from "../../shared/request-id";
 import { problemFromReply, RecordsProblem, type ProblemKind, type WriteAction } from "../../shared/records/records-client";
 import { createTimelineClient, type TimelineClient, type TimelineClientOptions } from "../../shared/timeline/timeline-client";
 import type { components } from "./interaction-types";
+import type { components as captureComponents } from "../capture/capture-types";
 
 type Schemas = components["schemas"];
+export type InteractionDocumentList = captureComponents["schemas"]["InteractionDocumentList"];
 export type TimelinePage = Schemas["TimelinePage"];
 export type TimelineEntry = Schemas["TimelineEntry"];
 export type TimelineQuery = Schemas["TimelineQuery"];
@@ -39,6 +41,8 @@ export interface InteractionClient extends TimelineClient {
   confirmInteraction: (action: WriteAction, id: string, ifMatch: string) => Promise<{ id: string; version: string }>;
   /** "View source": the header of the email or document the interaction was made from, as the signed-in user may open it. */
   getInteractionSource: (id: string) => Promise<SourceView>;
+  /** F-018: the documents of one interaction that the user may open. */
+  listInteractionDocuments: (id: string) => Promise<InteractionDocumentList>;
   /** The interaction types the user may pick (FR-026). */
   listInteractionTypes: () => Promise<InteractionTypeList>;
   /** The documents the user may open, to choose a source from. */
@@ -99,7 +103,9 @@ export function createInteractionClient(options: InteractionClientOptions): Inte
       return (await send(path, { method: write.method, headers, body: write.body })) as { id: string; version: string };
     },
     getInteractionSource: async (id) => (await send(`/${encodeURIComponent(id)}/source`, { method: "GET" })) as SourceView,
-    listSourceDocuments: async () => (await send("/source-documents", { method: "GET" })) as SourceDocumentPage,
+    listInteractionDocuments: async (id) =>
+      (await send(`/${encodeURIComponent(id)}/documents`, { method: "GET" })) as InteractionDocumentList,
+    listSourceDocuments: async () => (await send("/source-documents",{ method: "GET" })) as SourceDocumentPage,
     listInteractionTypes: async () => (await send("/types", { method: "GET" })) as InteractionTypeList,
     removeInteraction: async (action, id, ifMatch, removal) =>
       (await send(`/${encodeURIComponent(id)}/removal`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey, "If-Match": ifMatch }, body: { removal } })) as { id: string; version: string },

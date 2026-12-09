@@ -21,6 +21,11 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_relationshipassignment: "business",
   srih_assessment: "business",
   srih_captureitem: "business",
+  // F-018: the other capture tables. The owner-only rule (visibility.ts) narrows all five to one user.
+  srih_calendaroptin: "business",
+  srih_calendarreadpoint: "business",
+  srih_capturerate: "business",
+  srih_waitingattachment: "business",
   srih_briefingpack: "business",
   srih_briefingsource: "business",
   srih_aisuggestion: "business",

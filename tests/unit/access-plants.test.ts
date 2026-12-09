@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { ROW_ITS_OWNER_LOST_ACCESS_TO } from "../support/records-fixtures";
 
 const { pack, plants } = builtLocalPack();
 const itemById = new Map(pack.items.map((item) => [item.itemId, item]));
@@ -54,7 +55,8 @@ describe("FR-002 / FR-022 access plants", () => {
     expect(ordinary.length).toBeGreaterThan(0);
     for (const record of ordinary) {
       const rows = accessKey.accessExpectations.recordVisibility.filter((row) => row.recordId === rowIdOf(record.mockSeedForm));
-      expect(rows.some((row) => row.visible), `${record.itemId} grant`).toBe(true);
+      // F-018: one capture row is hidden from everyone on purpose (see the constant); it must still be hidden.
+      expect(rows.some((row) => row.visible), `${record.itemId} grant`).toBe(record.itemId !== ROW_ITS_OWNER_LOST_ACCESS_TO);
       expect(rows.some((row) => !row.visible), `${record.itemId} refusal`).toBe(true);
     }
     // F-016 (pack 2.8.0) adds some 900 rows to this loop, so the default five seconds is not enough.

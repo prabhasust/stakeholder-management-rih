@@ -30,6 +30,12 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_riskrelations: "business",
   srih_documents: "business",
   srih_assessments: "business",
+  // F-018: the five capture tables. The owner-only rule (RS-21) is applied before this one.
+  srih_captureitems: "business",
+  srih_calendaroptins: "business",
+  srih_calendarreadpoints: "business",
+  srih_capturerates: "business",
+  srih_waitingattachments: "business",
   // F-014 (T014): the register's owner assignments, which the records seed now holds.
   srih_relationshipassignments: "business",
   srih_stakeholdergroups: "configuration",

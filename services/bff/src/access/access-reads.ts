@@ -7,7 +7,7 @@ import type { ListQuery, SearchHit, SearchOptions, StoredRecord, RecordFields } 
 import type { ChangeHistoryEntry } from "../../../../connectors/record-store/mapping";
 import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
 import {
-  canSee, decideAction, isAnotherUsersDraft, kindClassOf, refusal, type Action, type RecordFacts, type UserAccess,
+  canSee, decideAction, isAnotherUsersDraft, isAnotherUsersRow, kindClassOf, refusal, type Action, type RecordFacts, type UserAccess,
 } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { failure, roleStep, userAccess, type AccessRequest } from "./access-request";
@@ -56,14 +56,16 @@ async function factsWithDraft(request: AccessRequest, table: TableName, row: Rec
 
 /**
  * The rows of one reply the hub's own rule lets the user see, masked. Each dropped row is an `access.mismatch`.
- * Another user's draft, and a link to one, are dropped like a row out of scope (CR-F016-02 A, the second check).
+ * Another user's draft, and a link to one, are dropped like a row out of scope (CR-F016-02 A, the second check), and
+ * so is another user's row of an owner-only table (F-018 CR-F018-02 A).
  */
 async function secondCheck<Row extends RecordFields>(request: AccessRequest, user: UserAccess, table: TableName, rows: readonly Row[]): Promise<Row[]> {
   const hidden = hiddenFieldsOf(user, table);
   const kept: Row[] = [];
   for (const row of rows) {
     const facts = await factsWithDraft(request, table, row);
-    if (canSee(user, facts.scope, facts.sensitivity) && !isAnotherUsersDraft(user, facts)) kept.push(masked(row, hidden));
+    const mayShow = canSee(user, facts.scope, facts.sensitivity) && !isAnotherUsersDraft(user, facts) && !isAnotherUsersRow(user, facts);
+    if (mayShow) kept.push(masked(row, hidden));
     else request.dependencies.diagnostics.record("access.mismatch", request.caller.requestId);
   }
   return kept;

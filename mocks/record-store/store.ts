@@ -122,9 +122,23 @@ function shiftDate(value: string, days: number): string {
   return value.length === "YYYY-MM-DD".length ? shifted.slice(0, "YYYY-MM-DD".length) : shifted;
 }
 
+/** F-018: a capture item keeps the times of its email or meeting inside one text column; they move with the rest. */
+function rebaseCaptureTimes(text: string, days: number): string {
+  const fields = JSON.parse(text) as Record<string, unknown>;
+  for (const name of ["occurredAt", "endsAt"]) {
+    const value = fields[name];
+    if (typeof value === "string") fields[name] = shiftDate(value, days);
+  }
+  return JSON.stringify(fields);
+}
+
 function rebaseDates(columns: ColumnValues, days: number): ColumnValues {
   const rebased: ColumnValues = {};
   for (const [name, value] of Object.entries(columns)) {
+    if (name === "srih_proposedsummaryandfields" && typeof value === "string") {
+      rebased[name] = rebaseCaptureTimes(value, days);
+      continue;
+    }
     rebased[name] = typeof value === "string" && DATE_VALUE.test(value) ? shiftDate(value, days) : value;
   }
   return rebased;

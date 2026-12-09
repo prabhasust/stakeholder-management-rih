@@ -91,6 +91,11 @@ const KIND_CODES = {
   "risk-escalation": { prefix: "RES", guid: "0012" },
   "escalation-event": { prefix: "REV", guid: "0013" },
   "risk-relation": { prefix: "RRL", guid: "0014" },
+  // F-018 (T020): the capture records.
+  "capture-item": { prefix: "CAI", guid: "0015" },
+  "calendar-opt-in": { prefix: "COI", guid: "0016" },
+  "calendar-read-point": { prefix: "CRP", guid: "0017" },
+  "capture-rate": { prefix: "CRT", guid: "0018" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -102,6 +107,8 @@ const ENTITY_SETS: Record<HubKind, string> = {
   role: "srih_roles", setting: "srih_settings", "stakeholder-group": "srih_stakeholdergroups", document: "srih_documents",
   "relationship-assignment": "srih_relationshipassignments", category: "srih_categories", topic: "srih_topics",
   "risk-escalation": "srih_riskescalations", "escalation-event": "srih_escalationevents", "risk-relation": "srih_riskrelations",
+  "capture-item": "srih_captureitems", "calendar-opt-in": "srih_calendaroptins", "calendar-read-point": "srih_calendarreadpoints",
+  "capture-rate": "srih_capturerates",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -111,6 +118,8 @@ const ID_COLUMNS: Record<HubKind, string> = {
   role: "srih_roleid", setting: "srih_settingid", "stakeholder-group": "srih_stakeholdergroupid", document: "srih_documentid",
   "relationship-assignment": "srih_relationshipassignmentid", category: "srih_categoryid", topic: "srih_topicid",
   "risk-escalation": "srih_riskescalationid", "escalation-event": "srih_escalationeventid", "risk-relation": "srih_riskrelationid",
+  "capture-item": "srih_captureitemid", "calendar-opt-in": "srih_calendaroptinid", "calendar-read-point": "srih_calendarreadpointid",
+  "capture-rate": "srih_capturerateid",
 };
 
 function rowId(kind: HubKind, number: number): string {
