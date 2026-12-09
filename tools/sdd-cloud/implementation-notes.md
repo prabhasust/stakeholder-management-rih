@@ -3,6 +3,42 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 3, pulled ahead: progress tracking (owner decision, 9 Dec 2026)
+
+- **The owner's words** (coordinator session, 9 Dec about 18:00): "need to add this as a
+  requirement to track progress in cloud delegated feature builds".
+- **Why (Observed by the coordinator):** F-021's implement stage (run
+  `F-021-20261209T012751-a8c0`, execution `sdd-step-drccp`) showed nothing while it ran: no Cloud
+  Logging lines for the execution, only `input/` in the run folder, and a lease unchanged since
+  `running` at 01:28 UTC.
+- **Why the log was empty (Observed in the code):** the agent's output goes to
+  `.sdd/logs/F-NNN.log` inside the container, which is uploaded only when the stage ends. The job
+  captured the driver's own output and printed it only at the end. Python also holds back the
+  job's own prints when its output is not a terminal, so even those arrive late.
+- **Decision:** FR-35 and FR-45 are required before more cloud-delegated feature builds. T039,
+  T041 and the part of T043 that reads Cloud Logging while a stage runs (FR-42) are built now,
+  ahead of the rest of phase 3. **This note records that order.** `docs/tasks.md` is not
+  reordered, because the builder only ticks its boxes, and plan section 16 is a person's to change.
+  T040 (resume from a checkpoint), T042's events and `watch`, the `status` table (FR-41) and
+  the rest of phase 3 stay where they were.
+- **What the laptop shows. PROPOSAL, for the owner to confirm:**
+  - `sdd-cloud peek F-NNN` (built now) prints:
+    - the Spec Kit step;
+    - the tasks ticked out of the total;
+    - the minutes since the work last changed, and how old the record is;
+    - the newest checkpoint, fetched into `refs/sdd-cloud/peek/F-NNN` to read with git.
+  - `sdd-cloud logs F-NNN [--follow]` (built now) prints the execution's lines from the
+    `sdd-cloud` log bucket while it runs.
+  - In the job, every progress record is also one line in Cloud Logging, and the stage log is
+    copied to Cloud Logging as it grows, with the credential removed (FR-34).
+  - Not built:
+    - The `sdd-cloud status` table (FR-41) stays in T043.
+    - The laptop's `sdd status` cloud row (`cloud running <run>`) comes from the driver
+      (`tools/sdd.py`), which the builder may not edit. Showing progress there needs a person's
+      change to the driver's adapter.
+- **The running F-021 job cannot gain this:** its image is fixed. Progress shows from the first
+  execution after the owner rebuilds and applies the image.
+
 ## Phase 2
 
 ### T036 finding: the job's status check after a stage (9 Dec 2026)
