@@ -189,6 +189,7 @@ Green since T033: `capture-no-body-stored` after a matching run, and `capture-ac
 
 - `contracts/capture-bff.openapi.yaml` (T002: per-operation `security` only).
 - `test-strategy.md` (TS-49), `data-model.md` §9.2, `contracts/capture-screens-ui.md` §3, `plan.md` "Performance and reliability" (T003: the four points of plan review pass 3). G3 reports STALE for these; expected.
+- `architecture/change-requests.md` and `architecture/ADR-F018-05-...md` (T079: "As built" notes).
 
 ## Assertions still failing until a later task builds the thing
 
@@ -643,3 +644,20 @@ Progress, 9 Dec (**Observed**, simulated):
 
 - `connectors/outlook-calendar/SPEC.md`, `connectors/record-store/SPEC.md` and `mocks/record-store/SPEC.md` already say what was built; not changed.
 - ADR statuses stay "Proposed (G3)": a person records approval. ADR-F018-05 and `change-requests.md` gained an "As built" note.
+
+## Run book and release notes (T081)
+
+- T081, 9 Dec: `docs/runbook-f018.md` and `docs/release-notes/F-018.md` written (documents only).
+- Checked (**Observed**, by text search): all 12 out-of-scope ids and FR-001, 006 to 009, 012, 020, 023, 038, 039 appear in the release notes, each with its carrier or decision; each `npm run` command in the run book is in `package.json`.
+- The base branch `chore/sdd-factory-setup` has moved (theme version 3). It was not merged.
+
+## Needs a decision
+
+**Blocked: T078.** One test fails and neither side of it is the implementer's to change.
+
+- **What fails** (**Observed**): `tests/contract/record-door-conventions.test.ts`, "sc_010", 2 findings of rule RDC-04: `runCalendarMatching` and `retryWaitingAttachments` are write doors with no `Idempotency-Key`. It started when T078 moved the capture contract to `SERVED_CONTRACTS`.
+- **The conflict**: the approved capture contract and `analysis.md` H4 say both take no key and keep no reply (one run per user at a time, by lock). F-013's rule asks every write door for a key.
+- **Options**: (a) set RDC-04 aside for these two operations in that F-013 test, as is done for F-016's `refuseHardDelete`; (b) add F-006's `IdempotencyKey` to both operations, their doors, the web client and the scenario engine: a public interface change, so a G3 change request.
+- **PROPOSAL**: (a). A kept reply would make the next tick replay the last run instead of running.
+- **Who decides**: tech lead or architect (the product owner under WVR-001).
+- Neither the test nor the contract was changed.
