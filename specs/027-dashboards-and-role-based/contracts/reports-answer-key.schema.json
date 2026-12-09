@@ -119,10 +119,10 @@
         }
       },
       "allOf": [
-        { "if": { "properties": { "itemKind": { "const": "access-plant" } } }, "then": { "required": ["visibleTo", "hiddenFrom"] } },
-        { "if": { "properties": { "itemKind": { "const": "fault-fixture" } } }, "then": { "required": ["fault", "expectedFaultOutcome"] } },
-        { "if": { "properties": { "itemKind": { "const": "restricted-plant-row" } } }, "then": { "required": ["plantStatements"] } },
-        { "if": { "properties": { "itemKind": { "enum": ["filter-plant", "canary-row"] } } }, "then": { "required": ["plantStatements"] } }
+        { "if": { "properties": { "itemKind": { "const": "access-plant" } } }, "then": { "properties": { "visibleTo": true, "hiddenFrom": true }, "required": ["visibleTo", "hiddenFrom"] } },
+        { "if": { "properties": { "itemKind": { "const": "fault-fixture" } } }, "then": { "properties": { "fault": true, "expectedFaultOutcome": true }, "required": ["fault", "expectedFaultOutcome"] } },
+        { "if": { "properties": { "itemKind": { "const": "restricted-plant-row" } } }, "then": { "properties": { "plantStatements": true }, "required": ["plantStatements"] } },
+        { "if": { "properties": { "itemKind": { "enum": ["filter-plant", "canary-row"] } } }, "then": { "properties": { "plantStatements": true }, "required": ["plantStatements"] } }
       ]
     },
     "figureEntry": {
@@ -145,20 +145,20 @@
         },
         "keyRelationshipOrder": {
           "type": "array",
-          "items": { "type": "string", "format": "uuid" },
+          "items": { "type": "string", "format": "uuid", "x-data-class": "general" },
           "description": "Organisation ids in the expected order (data-model 1.2)",
           "x-data-class": "general"
         },
         "escalatedOrder": {
           "type": "array",
-          "items": { "type": "string", "format": "uuid" },
+          "items": { "type": "string", "format": "uuid", "x-data-class": "general" },
           "description": "Risk ids of the escalated list, newest escalation first",
           "x-data-class": "general"
         },
         "leftOut": { "type": "integer", "minimum": 0, "description": "The expected leftOut in the log entry (data-model 4.6); never shown", "x-data-class": "general" }
       },
       "allOf": [
-        { "if": { "properties": { "outcome": { "const": "view" } } }, "then": { "required": ["figures", "leftOut"] } }
+        { "if": { "properties": { "outcome": { "const": "view" } } }, "then": { "properties": { "figures": true, "leftOut": true }, "required": ["figures", "leftOut"] } }
       ]
     }
   }

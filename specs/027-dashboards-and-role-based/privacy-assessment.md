@@ -53,7 +53,7 @@ recorded as the compliance owner's decision.
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/027-dashboards-and-role-based/spec.md` | G2-approved | `6d58e4875387` |
-| `specs/027-dashboards-and-role-based/plan.md` | this stage | `4d99a1d0838d` |
-| `specs/027-dashboards-and-role-based/data-model.md` | this stage | `ef05e0721c03` |
+| `specs/027-dashboards-and-role-based/plan.md` | this stage | `d8504a96f8a3` |
+| `specs/027-dashboards-and-role-based/data-model.md` | this stage | `1c96fae324a5` |
 | `governance/standards/data-classification-privacy-standard.md` | 2.4.0 | `d4356d34f448` |
 | `governance/regulatory/domain-overlay-applicability.md` | Unversioned | `fd8752be20b0` |

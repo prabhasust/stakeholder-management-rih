@@ -43,6 +43,7 @@ person's (NFR-INT-11).
 | T-LOG-02 | FR-014; Story 4 sc. 3 | system | `tests/system/reports-export-log.test.ts` | each export and pack gives one entry with action `export`, `format`, view, filters and every counted record id (in parts), and a `record.export` event | missing ids or event | AK |
 | T-NOC-01 | FR-015 | system | `tests/system/reports-no-copy.test.ts` | after a mover (F-009 scenario) leaves Network, the next view holds no Network row; no file, table or memory cache of rows exists after a request (module has no store); a repeated `Idempotency-Key` by a refused caller is refused and logged | old-scope row; kept reply | AK |
 | T-RFP-01 | FR-016 | system | `tests/system/access-probe-reports.test.ts` | the probe's `reports` door (CR-F027-07) for each seeded user with Network targets as a Retail-side probe user returns nothing from Network; F-006's ring-fencing pack lists S1 to S6 with `builtBy: "F-027"` | any Network row | AK |
+| T-RF-03 | FR-010, FR-007, FR-017, FR-020; SC-001 | security | `tests/security/reports-live-recheck.test.ts` | **Written first; fails before the code.** After the reporting seed's refresh, one record's sensitivity is raised above the viewer's clearance and another is moved to a scope the viewer lacks (through the records store, no reseed). For V1 and V4: the view figures, every drill page, the xlsx and docx exports and the board pack hold neither record (no count, no title, no id) while a control record is still shown; the dropped rows are recorded as `access.mismatch`; a failing store read gives 503, not a view | neither record shown; control record missing | AK |
 | T-CAN-01 | FR-016; SC-003 | security | `tests/security/reports-canary-sweep.test.ts` | for every canary in the AK whose record a row derives from, no viewer who may not open that record sees the phrase in any view, drill page, export or pack; viewers who may see it do (positive control) | phrase found; positive control misses | AK |
 | T-EXP-01 | FR-017, FR-049 | system | `tests/system/reports-export.test.ts` | for V4, V6 and V1 (relationship owner) each format opens as a valid OOXML package; its tables equal the view's figures, filters and statement; the restricted sentence and refresh time present; no macro, external link or OLE part; ≤ 20 MB | extra figure; invalid file | AK |
 | T-EXP-02 | FR-017; SC-007 | security | `tests/security/reports-export-refused.test.ts` | V3 (engager only) sees no export menu and a direct export → 403 logged; V7 to V10 → 403 | a file | AK |
@@ -120,8 +121,8 @@ person's (NFR-INT-11).
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/027-dashboards-and-role-based/spec.md` | G2-approved | `6d58e4875387` |
-| `specs/027-dashboards-and-role-based/plan.md` | this stage | `4d99a1d0838d` |
-| `specs/027-dashboards-and-role-based/data-model.md` | this stage | `ef05e0721c03` |
+| `specs/027-dashboards-and-role-based/plan.md` | this stage | `d8504a96f8a3` |
+| `specs/027-dashboards-and-role-based/data-model.md` | this stage | `1c96fae324a5` |
 | `specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml` | 1.0.0 | `2387408a8fd9` |
 | `specs/027-dashboards-and-role-based/contracts/reports-powerbi.openapi.yaml` | 1.0.0 | `0fdafb478286` |
 | `.specify/memory/constitution.md` | 1.6.0 | `b181f3125d7d` |

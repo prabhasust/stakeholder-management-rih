@@ -4772,7 +4772,7 @@ flowchart TB
 | Container | Trust boundary | What crosses it | Control |
 |---|---|---|---|
 | Dashboards screen, personal-view menu (`apps/web/src/features/dashboards/`, `apps/web/src/shared/records/personal-views/`) | **B1** browser ↔ backend | hub token; views, figures, drill-through rows, files; personal views | F-004 token checks; role → view mapping (`dashboard-views.ts`); export right from `ROLE_RIGHTS`; no secret in the browser |
-| Reports module (`services/bff/src/reports/`, incl. `ooxml/`) | internal | rows in memory for one request only | second check of every row (`row-check.ts`, F-006 `canSee`); nothing kept (FR-015) |
+| Reports module (`services/bff/src/reports/`, incl. `ooxml/`) | internal | rows in memory for one request only | second check of every row on the record's current scope and level, re-read as the viewer per request (`row-check.ts`, F-006 `canSee`); nothing kept (FR-015) |
 | CON-10 (`connectors/reports/`) | **B2** backend ↔ SYS-008 | ids, one fixed query `EVALUATE '<Table>'`, request id; rows of `general` columns; refresh status | viewer's own token (mock JWT simulated; on-behalf-of token for the Power BI service in sandbox); port refuses a service identity; data-class map from the contract; time limits, retry set, breaker, per-user limit; live refused; sandbox refused until location and permission are recorded |
 | Records store via F-006 (CON-08) | **B3** backend ↔ SYS-006 | organisation, role and topic names; ids of the viewer's own records; restricted ids for the count; personal-view rows | as the viewer; owner-only rule (RS-21) on `srih_personalview`; hidden = unknown |
 | Access log and outbox (F-006, F-008) | **B4** backend ↔ log stores → SYS-011 | one entry per request: ids, counts, detail keys (CR-F027-03); events `record.export`, `access.denied` | create-only service writer (P6); no record content, no names, no excluded-row id |
@@ -4951,22 +4951,22 @@ Port 3449 taken -> the same failure, naming the part
 
 ### 19.6 Rollback (F-027)
 
-Revert the F-027 merge commit. This removes the connector, mock, BFF module and routes, the web screen, the personal-view
+Revert the F-027 merge commit, then restore CR-F027-03's additive access-log detail keys in a follow-up commit. The revert removes the connector, mock, BFF module and routes, the web screen, the personal-view
 menu, the generator extension, the probe door and the eight CR changes together, restores pack `2.15.0` and its seeds
 (then `npm run generate` to confirm), and sets the navigation item back to `built: false`. The `srih_personalview` table
 holds only F-027 rows; in simulated mode it disappears with the run, and in a hosted environment its rows are archived
-before the table is removed. No tenant or cloud resource changes. CR-F027-03's additive access-log detail keys are kept
-on a rollback so entries already written stay valid. A partial rollback (keeping the pack, removing the connector) is
+before the table is removed. No tenant or cloud resource changes. The follow-up commit restores CR-F027-03's additive
+access-log detail keys so entries already written stay valid. A partial rollback (keeping the pack, removing the connector) is
 not supported.
 
 ### 19.7 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/027-dashboards-and-role-based/plan.md` | plan stage | `4d99a1d0838d` |
-| `specs/027-dashboards-and-role-based/data-model.md` | plan stage | `ef05e0721c03` |
+| `specs/027-dashboards-and-role-based/plan.md` | plan stage | `d8504a96f8a3` |
+| `specs/027-dashboards-and-role-based/data-model.md` | plan stage | `1c96fae324a5` |
 | `specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml` | 1.0.0 | `2387408a8fd9` |
 | `specs/027-dashboards-and-role-based/contracts/reports-powerbi.openapi.yaml` | 1.0.0 | `0fdafb478286` |
-| `specs/027-dashboards-and-role-based/contracts/reports-port.md` | 1.0.0 | `cf1c5d16a336` |
+| `specs/027-dashboards-and-role-based/contracts/reports-port.md` | 1.0.0 | `f38fcf47250a` |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |
 | `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |

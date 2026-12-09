@@ -27,5 +27,5 @@ licence or resource to release.
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `governance/standards/licence-consumption-register.yaml` | Unversioned | `edae012c8463` |
-| `specs/027-dashboards-and-role-based/plan.md` | this stage | `4d99a1d0838d` |
+| `specs/027-dashboards-and-role-based/plan.md` | this stage | `d8504a96f8a3` |
 | `specs/027-dashboards-and-role-based/spec.md` | G2-approved | `6d58e4875387` |

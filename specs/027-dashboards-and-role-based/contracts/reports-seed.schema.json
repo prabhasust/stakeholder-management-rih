@@ -109,7 +109,7 @@
           "type": "array",
           "maxItems": 10,
           "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^(CANARY-[A-Z0-9-]+|FILTER-[0-9]{3}|ACCESS-[0-9]{3})$" },
+          "items": { "type": "string", "pattern": "^(CANARY-[A-Z0-9-]+|FILTER-[0-9]{3}|ACCESS-[0-9]{3})$", "x-data-class": "general" },
           "x-data-class": "general"
         },
         "fault": { "enum": ["duplicate", "malformed"], "description": "Fault fixtures only; left out of every count (FR-043, FR-044)", "x-data-class": "general" },
@@ -142,7 +142,7 @@
         "permittedViewers": {
           "type": "array",
           "minItems": 0,
-          "items": { "type": "string", "format": "uuid" },
+          "items": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
           "description": "Seed-only: the seeded hub users the row rules give this row to. Empty for a restricted plant row (no rule gives it).",
           "x-data-class": "general-personal"
         },
@@ -160,8 +160,8 @@
           "then": {
             "properties": {
               "dataClass": { "const": "restricted" },
-              "permittedViewers": { "maxItems": 0 },
-              "mockSeedForm": { "required": ["plant"], "properties": { "plant": { "const": "RESTRICTED-ROW" } } }
+              "permittedViewers": { "type": "array", "maxItems": 0 },
+              "mockSeedForm": { "type": "object", "required": ["plant"], "properties": { "plant": { "const": "RESTRICTED-ROW" } } }
             }
           }
         }

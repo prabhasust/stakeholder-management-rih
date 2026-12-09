@@ -114,7 +114,7 @@ and where the evidence is. "Open" or "Condition" means a named decision closes i
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | PASS | Web → BFF → CON-10 only; **no direct call** (ADR-F027-01; IA-01 rows "hub access rules must apply", "Sensitive or higher, or ring-fenced", "reporting tool" all say BFF + connector, **Observed** `integration-architecture-standard.md:24,28,29`); vendor names only in `connectors/reports/` | "Integration decisions"; architecture §19 |
 | P5 Contracts before implementation | GTE-ARCH-03 | **Open** (first task) | `reports-bff.openapi.yaml`, `reports-powerbi.openapi.yaml`, `reports-port.md`, `reports-seed.schema.json`, `reports-answer-key.schema.json`, `dashboards-ui.md` written before code. Parsed in this session by a temporary test (see G3-pack §4); **Spectral lint not run** (not installed, as F-007 and F-019). T001 parses and validates all files and checks `x-data-class` on every scalar (DEC-F027-11); a person runs the lint by G5 | `contracts/`; T-CTR-01 |
 | P6 Identity and security by default | GTE-SEC-03 (G3), GTE-SEC-01, GTE-SEC-02, GTE-SEC-04 (G5) | GTE-SEC-03 evidence ready; **Condition** DEC-F027-07 | Every reporting call carries the viewer's own token; the port refuses a service identity and makes no call without a user (FR-013). Every name, "Me" and restricted-count read is a store read **as the viewer**. **Service identity use listed**: none new; F-006's access-log writer and F-008's outbox writer (existing, create-only) record the entries. In sandbox the BFF's existing confidential-client credential is used only for the on-behalf-of exchange to the Power BI service (threat S-03). No secret in browser code. The Power BI delegated permissions are proposed for the register, not used outside simulated mode until approved (OI-01) | `threat-model.md` (boundaries B1 to B5); `reports-port.md`; T-ID-01, T-MODE-03 |
-| P7 One access rule on every surface | GTE-RF-01 | **Condition**: simulated early warning only (P18); D14 confirmation open (OI-F027-03) | The reporting service's row rules as the viewer **and** the hub's second check of every row with F-006's `canSee` (`row-check.ts`); restricted never counted; drafts and removed never counted; fail closed (a row without scope or level is dropped; a missing setting grants nothing); nothing kept between requests (kept-reply rule: none kept; exports and board packs carry `Idempotency-Key` only to refuse a double press, and every request, a repeat included, is decided and read afresh); personal views owner-only; reports door in the probe and the ring-fencing pack | `ring-fencing-residency.md`; T-RF-01, T-RF-02, T-RFP-01, T-CAN-01, T-PV-02 |
+| P7 One access rule on every surface | GTE-RF-01 | **Condition**: simulated early warning only (P18); D14 confirmation open (OI-F027-03) | The reporting service's row rules as the viewer **and** the hub's second check of every row with F-006's `canSee` (`row-check.ts`); restricted never counted; drafts and removed never counted; fail closed (a row without scope or level is dropped; a missing setting grants nothing); nothing kept between requests (kept-reply rule: none kept; exports and board packs carry `Idempotency-Key` only to refuse a double press, and every request, a repeat included, is decided and read afresh); personal views owner-only; reports door in the probe and the ring-fencing pack | `ring-fencing-residency.md`; T-RF-01, T-RF-02, T-RF-03, T-RFP-01, T-CAN-01, T-PV-02 |
 | P8 Privacy and accountable AI | GTE-PRV-01 | PASS for G3 evidence; compliance owner decides (REG-004 candidate, OI-F027-04) | No person ranked; no name, owner id, opinion or status rating to SYS-008 or in any report; no AI runs in this feature (FR-027); build-time pack text under WVR-002 | `privacy-assessment.md`; E09 check of agent-written pack text before G3 (spec governance flag) |
 | P9 Data stays in Australia | GTE-RES-01 | **Condition** (OI-02) | CON-10 refuses sandbox and live until SYS-008 is recorded `Australia`; mock on loopback; every component's location recorded | "Processing location" |
 | P10 Test first, synthetic, served when started, answer key | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | PASS at plan; GTE-TEST-01 parity job `not_built` | Every test fails before its code; seed by script; the mock and all ten routes reached through `npm run start:local` / `startSystem()` (T-START-01); the reports door run by the probe (T-RFP-01); every seeded-record test takes expected values from the answer key, counts the cases it ran and fails on zero (1.6.0) | `test-strategy.md` |
@@ -146,7 +146,7 @@ The brief names F-014 and F-016; both are merged on this branch (**Observed**: t
 | **F-014** (dependency) | `account` and `contact` records and their scope and level; register paths (`register-paths.ts:15`) for drill-through links; `IfMatch`; `StakeholderListPage` on `ListFilterBar` (personal views land here first) | none |
 | **F-016** (dependency) | interaction `status` and `removal` (drafts and removed interactions never counted, FR-006, F-016 FR-022, FR-035; memory: removed interactions are still returned by id, so the hub's own check drops them, `row-check.ts`); links with `role` (D2); `srih_interaction_topic`; the interaction page route | none |
 | F-002 | `connectors/shared` and `mocks/shared` (names in `reports-port.md`, `mock-specification.md`) | none |
-| F-003 / F-048 | generator, seed derivation, plants, answer key, reconcile | seed profile for `sys-008` and two plant changes: **CR-F027-08** |
+| F-003 / F-048 | generator, seed derivation, plants, answer key, reconcile | seed profile for `sys-008` (top-level `report` and `rowRules`; "at least one viewer" relaxed for restricted plant rows only) and two plant changes: **CR-F027-08** |
 | F-004 | mock tokens with scopes and clearances; the on-behalf-of pattern for sandbox (F-019 S7) | the Power BI audience exchange in sandbox is OI-01 |
 | F-005 | records gateway, CON-08, records mock, canonical model | new `personal-view` table: **CR-F027-01** |
 | F-006 | `canSee`, `ROLE_RIGHTS`, `listRecords`, `readOne`, `logRefusal`, `logReturnedRows`, `loggedAsOneRead`, `Problem`, ring-fencing pack | class and grant for personal views: **CR-F027-02**; access-log detail keys and "always logged": **CR-F027-03** |
@@ -214,7 +214,7 @@ mocks/reports/                          # NEW, test-only, never deployed
   ├── server.ts                         # HTTPS loopback 127.0.0.1:3449; routes from the vendor contract; /_srih/health, /_srih/description, /_srih/status
   ├── row-rules.ts                      # RPT-02 to RPT-04 (copy of the access rule, from the seed's row rules)
   ├── queries.ts                        # RPT-05 to RPT-07
-  ├── refresh.ts                        # RPT-08
+  ├── refresh.ts                        # RPT-08; test-only PUT /_srih/runs/{runId}/refresh-status (sets Failed)
   ├── faults.ts                         # the five fault modes in the vendor shapes
   └── description.ts                    # version, copied version, rules, what it leaves out
 services/bff/src/reports/               # NEW
@@ -279,7 +279,7 @@ registers its page through `registerFeaturePage("dashboards", …)` from a lazy 
 | FR-007 | `figure-rows.ts`; `FigureRowsPanel.tsx` | T-DRILL-01 |
 | FR-008 | `getRefreshStatus`; `RefreshLine.tsx` | T-REF-01 |
 | FR-009 | `DashboardView.needsAttention` (null, not shown) | T-NA-01 |
-| FR-010 | CON-10 as the viewer + `row-check.ts` + `areas.ts` | T-RF-01, T-AREA-01, T-AREA-03 |
+| FR-010 | CON-10 as the viewer + `row-check.ts` (live re-read) + `areas.ts` | T-RF-01, T-RF-03, T-AREA-01, T-AREA-03 |
 | FR-011 | report tables carry no hidden field (§3); seed rule SB-RPT-03 | T-HID-01, T-SEED-01 |
 | FR-012 | contract classes; `mapping.ts` refusal; `row-check.ts` drops restricted; RPT-03 | T-DCF-01, T-RF-02 |
 | FR-013 | port identity rule; no fallback | T-ID-01 |
@@ -386,8 +386,11 @@ They are not Graph scopes; `check_graph_scopes.py` is unaffected. Not used outsi
 **Source**: FR-001, FR-002, FR-010 to FR-017, FR-023; FS-ACC-02 to FS-ACC-05, FS-ACC-08 to FS-ACC-10; F-006.
 
 - **Who opens what**: `data-model.md` §1.1, from roles only; refused requests are 403 and logged (`logRefusal`).
-- **As the viewer, twice-checked**: every reporting call carries the viewer's token (the service applies its row rules);
-  the hub then keeps a row only if F-006's `canSee` allows it, it is not restricted, its class is `general` or
+- **As the viewer, twice-checked, live**: every reporting call carries the viewer's token (the service applies its row
+  rules); the hub then re-reads the current scope, sensitivity and state of every row's record id as the viewer (F-006
+  `listRecords`, `whereIn` 100) and drops any row the store no longer returns, so a level raised or a scope changed after
+  the last refresh takes effect on the next request, in figures, drill-through, export and board pack (§4.3). It keeps a
+  row only if F-006's `canSee` allows it on those current values, it is not restricted, its class is `general` or
   `sensitive`, it is active, and an interaction is confirmed and not removed (§4.3). A dropped row is recorded as the
   diagnostic `access.mismatch`.
 - **Hidden = unknown**: a filter value, figure id or saved value naming a record the viewer may not see gives an empty
@@ -441,7 +444,7 @@ Full model: `threat-model.md`. Top items:
 | The reporting service returns a row the viewer may not see (wrong row rule, workspace member bypassing row-level security) | Hub second check with F-006's `canSee`; sandbox checklist: viewers hold Viewer only in the workspace **[Confirm]** | T-RF-01; T-SBX-01 (by a person) |
 | A restricted row or a hidden field reaches a viewer | Not in the dataset (§3); RPT-03; `mapping.ts` refuses unknown columns; `row-check.ts` drops restricted | T-RF-02, T-HID-01, T-DCF-01 |
 | A person's name or owner id sent to SYS-008 | Names and "Me" from the hub's own reads (ADR-F027-05) | T-DCF-01, T-HID-01 |
-| A figure or filter choice reveals a hidden record | Choices from counted rows only; hidden = unknown | T-FILT-03, T-CAN-01 |
+| A figure or filter choice reveals a hidden record | Choices from counted rows only; hidden = unknown; record level and scope re-read live | T-FILT-03, T-CAN-01, T-RF-03 |
 | An engager or a no-dashboard role exports or reads a view by direct call | Role checks before any read; 403 logged | T-VIEW-02, T-EXP-02 |
 | An export carries more than the screen, or no marking | One content model for screen and file; marking and footer from the counted rows | T-EXP-01, T-EXP-03 |
 | Another user's personal view listed or opened | Owner-only rule; one 404 | T-PV-02 |
@@ -454,7 +457,7 @@ Full model: `threat-model.md`. Top items:
 
 | Budget or target | How it is met | How it is tested |
 |---|---|---|
-| NFR-PERF-04: dashboards render within 10 s (quick checks only, WVR-PERF-01) | 9,000 ms budget for all CON-10 calls of a view, in parallel; attempt 4,000 ms; names and "Me" reads batched (`whereIn` 100) | T-PERF-01: each view opened 3 times as `V4-EXEC-RES` and `V1-NET-ENG-GEN`; a planted-delay run (mock `slow`) makes the check fail |
+| NFR-PERF-04: dashboards render within 10 s (quick checks only, WVR-PERF-01) | 9,000 ms budget for all CON-10 calls of a view, in parallel; attempt 4,000 ms; names, "Me" and the second-check re-read batched (`whereIn` 100): the re-read adds at most `ceil(ids / 100)` store calls for each of five record kinds, in parallel (data-model §4.3) | T-PERF-01: each view opened 3 times as `V4-EXEC-RES` and `V1-NET-ENG-GEN`; a planted-delay run (mock `slow`) makes the check fail; the store calls of each view are counted and must not pass the §4.3 formula (quick check only) |
 | Slow mode (10 s delay) | attempt ends at 4,000 ms; one retry; `timeout` 504 within 9,000 ms | T-FLT-02 |
 | SIM-MCK-14: ready within 5 minutes | the mock loads one seed | T-START-01 |
 | Office file size | ≤ 20 MB; key relationships capped at the organisations the viewer sees (≤ 2,000) | T-EXP-01 |
@@ -482,14 +485,14 @@ Full model: `threat-model.md`. Top items:
 - **Cost owner**: `cost-owner` in `licence-consumption-register.yaml`.
 - **Support and monitoring**: payload-free diagnostics per CON-10 call; refusals, exports and ring-fenced reads in
   F-006's access log; `access.mismatch` diagnostics; the mock's status view. Production monitoring is F-011.
-- **Rollback**: revert the F-027 merge commit. This removes the connector, mock, BFF module and routes, the web screen,
+- **Rollback**: revert the F-027 merge commit, then restore CR-F027-03's additive access-log detail keys in a follow-up commit (below). The revert removes the connector, mock, BFF module and routes, the web screen,
   the personal-view menu, the generator extension, the probe door and the eight CR changes together, restores pack
   `2.15.0` and its seeds (then `npm run generate` to confirm), and sets the navigation item back to `built: false`. The
   `srih_personalview` table holds only F-027 rows; in simulated mode it disappears with the run, and in a hosted
   environment its rows are archived before the table is removed (no other table refers to it). No tenant or cloud
   resource changes. Access-log entries written by F-027 stay (append-only) and stay readable with the old detail keys
-  only if CR-F027-03's pattern is kept; reverting it makes those entries fail the schema, so CR-F027-03 is kept on a
-  rollback (the keys are additive). A partial rollback (keeping the pack, removing the connector) is not supported.
+  only if CR-F027-03's pattern is kept; reverting it makes those entries fail the schema, so the follow-up commit
+  restores that pattern (the keys are additive). A partial rollback (keeping the pack, removing the connector) is not supported.
 
 ## Decisions and waivers
 
@@ -508,7 +511,7 @@ gate and is not marked satisfied.
 | DEC-F027-05 | Report rows carry `general` columns only: no organisation name (`public`) and no responsible-person id (`general-personal`, **Observed** `common.schema.json:15`); names and "Me" from the hub's reads as the viewer (ADR-F027-05). Spec change SCH-03 (FR-042 wording; data table rows) | Architect; compliance owner | G3 | Proposed (most restrictive) |
 | DEC-F027-06 | Limits: attempt 4,000 ms (1,000 to 4,000; no retry is started when the time left is shorter than one attempt); view budget 9,000 ms; 1 retry only for a time-out, 429, 502, 503, 504; back-off 250 ms doubling, 20% jitter; breaker 5 / 30,000 ms counting only `timeout`, `unavailable`, `throttled`; per-user limit (simulated 1,000/s; sandbox from vendor limits **[Confirm]**); rows ≤ 100,000 per table; "Me" ≤ 10,000 ids per kind; drill page 1 to 100 (default 25); export ≤ 20 MB; personal views ≤ 50 per list, ≤ 20 filters | Architect | G3 | Proposed |
 | DEC-F027-07 | Delegated Power BI permissions `Report.Read.All`, `Dataset.Read.All` **[Confirm]** proposed for the register; `CON10_PERMISSION_APPROVED` stays false until approved; sandbox checklist: Execute Queries enabled for the tenant, viewers hold only Viewer in the workspace (workspace members bypass row-level security **[Confirm]**) | Security lead; architect | Before G3 (record, OI-01); approval before sandbox | **Open** |
-| DEC-F027-08 | The hub checks every row again and drops what F-006 would not show (§4.3) | Security lead | G3 | Proposed |
+| DEC-F027-08 | The hub re-reads every row's record as the viewer at the moment of the request and drops what F-006 would not show (§4.3); the refresh-time values are not trusted | Security lead | G3 | Proposed |
 | DEC-F027-09 | `leftOut` = restricted interactions, commitments and risks the viewer may open matching period and owner; an upper bound; log only (§4.6) | Security lead; product owner | G3 | Proposed |
 | DEC-F027-10 | **[Confirm]** vendor facts (research R-01 to R-03; contract header) checked against Microsoft's documentation | Architect (a person confirms) | Before the first sandbox run | **Open** |
 | DEC-F027-11 | Contract lint not run (Spectral not installed); contracts parsed by a temporary test in this session (G3-pack §4); T001 parses and validates them before any code. Vendor error bodies are `application/json` (vendor copy): the tech lead decides how the shared problem-body lint rule treats files with `x-copies-interface`. The vendor `Report` and refresh entry objects accept extra vendor fields, which `mapping.ts` drops. `VendorError.message` classed `restricted` (most restrictive) | Tech lead | T001 (parse); G5 (lint) | **Open** |
@@ -521,7 +524,7 @@ gate and is not marked satisfied.
 | DEC-F027-18 | Power BI theme file generated from tokens (§12); shape **[Confirm]** | Architect | G3 | Proposed |
 | DEC-F027-19 | A Network or Retail-facing row at General or Sensitive is carried as `general` even when the settings mark its scope ring-fenced (the spec's data table; FS-RPT-04 asks for ring-fenced numbers). DC's "restricted = ring-fenced" reading is for the compliance owner (OI-F027-03) | Compliance owner | Before G7 | **Open** (interim as the spec) |
 | DEC-F027-20 | The escalated list is read from report rows (level, escalating role, date), not from F-023's `listEscalatedRisks`, so the screen, the export and the pack agree and no name is involved | Architect | G3 | Proposed |
-| DEC-F027-21 | Figures equal the app's own counts when no record changed since the last refresh; simulated tests are exact (the seed is built from the records seed); the sandbox comparison runs after a refresh (by a person) | Product owner | G3 | Proposed |
+| DEC-F027-21 | Counts equal the app's own counts when no record changed since the last refresh (counts only: access is decided live and never lags); simulated tests are exact (the seed is built from the records seed); the sandbox comparison runs after a refresh (by a person) | Product owner | G3 | Proposed |
 | DEC-F027-22 | Screens from design-system §8 parts only; the page is a lazy chunk; `bundle-size` run on every web task | Tech lead | G3; G5 pictures | Proposed |
 | DEC-F027-23 | The reporting service's 401, 403 and 404 give the hub's 503 `unavailable`, never a hub 401 or 403 (the viewer is signed in to the hub) | Architect | G3 | Proposed |
 | OI-F027-01 | Catalogue SYS-008 `pattern` wording (human-owned) | Catalogue owner | Next catalogue revision | **Open** |

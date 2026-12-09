@@ -47,7 +47,7 @@ A `FigureId` is `<AreaId>/<FigureKey>`, for example `outstanding-commitments/sta
 `key-relationships/org:3f2c…:interactions`. It is the only way a drill-through names a figure (§5, contract
 `DrillThrough`).
 
-**"Counted"** means a row that: passed the hub's second check (§4.3); is not restricted (FR-012); is active, and for an
+**"Counted"** means a row whose record passed the hub's second check on its current values (§4.3); is not restricted (FR-012); is active, and for an
 interaction confirmed and not removed (FR-006); and matches every active filter (§2). One record is counted once in
 each area it belongs to (Edge cases).
 
@@ -176,11 +176,32 @@ full. A view whose last refresh failed is still a 200 view, with `refresh.lastRe
 
 ### 4.3 Second check of every row (`row-check.ts`; P7 "twice-checked", as F-006 `secondCheck`)
 
-A row is kept only when: `scope` and `sensitivity` are present; `sensitivity` is not `restricted`; `dataClass` is
+The second check is made on the record's **current** scope, sensitivity and state, read as the viewer at the moment of
+the request (FR-010). It never relies on the values the report row carried as of the last refresh. Two steps:
+
+1. **Live re-read** (`row-check.ts`, batching as `report-names.ts`). From the rows the service returned, take the
+   distinct record ids by kind: `organisationId` (`account`), `stakeholderId` (`contact`), `interactionId`
+   (`srih_interaction`), `commitmentId` (`srih_commitment`), `riskId` (`srih_risk`). Read them through F-006
+   `listRecords` as the viewer (`whereIn` 100 ids a call, `fields: [id, scope, sensitivity, state, removal]`), which
+   applies `canSee` live. A row whose record id the store does not return (now outside the viewer's scope or clearance,
+   raised to a level the viewer lacks, deleted or unreadable) is dropped and recorded as the diagnostic
+   `access.mismatch`. For every row whose record is returned, the store's `scope`, `sensitivity` and state **replace**
+   the row's own before step 2. A store read that fails gives the `unavailable` outcome (§4.1), never a view from the
+   row values alone (fail closed).
+2. **Row rules.** A row is kept only when: `scope` and `sensitivity` are present; `sensitivity` is not `restricted`; `dataClass` is
 `general` or `sensitive`; `canSee(viewer, scope, sensitivity)` (F-006 `packages/access-model/visibility.ts`); `recordState`
 is `active`; and, for an interaction, `status = confirmed` and `removal` is null. Any other row is dropped and recorded as
 the diagnostic `access.mismatch` (as F-006 does, **Observed** `access-reads.ts:69`). A row whose `stakeholderId`,
 `interactionId` or `organisationId` points to a row not kept is not counted through that reference.
+
+Titles, subjects and dates shown in drill-through, export and board pack are the row's own text, and a row survives only
+if its record survived step 1, so a record now closed to the viewer leaves no title.
+
+**Store calls** (counted for the budget, plan "Performance and reliability"): step 1 adds, per request, at most
+`ceil(distinct ids / 100)` calls for each of the five kinds, run in parallel with the §4.4 reads (an organisation read
+for step 1 is not read twice for §4.4). The T-PERF-01 quick check counts the calls for each view on the seeded pack
+2.16.0 and fails above this formula. A drill-through page repeats the reads (FR-015: nothing kept); an export or board
+pack makes them once.
 
 ### 4.4 Names from the hub's own reads (`report-names.ts`)
 
@@ -334,11 +355,11 @@ request), and the detail keys above to the access-log `detail` pattern. Refusals
 
 | Seed part | Content | Rule |
 |---|---|---|
-| header | `packVersion` 2.16.0 (DEC-F027-01), `marker: "SIMULATED DATA"`, `seedName: sys-008`, `targetSysId: SYS-008`, `targetConId: CON-10`, report and dataset ids, `lastRefresh` (offset from T) | SYN-SEED-04 |
-| `rows` | one item per row of §3, with `table`, the columns, and the seed access fields `scope`, `sensitivity`, `responsiblePersonId`, `permittedViewers`, `dataClass`, `sourceRecordId` | SYN-SEED-02; the access fields other than `scope` and `sensitivity` are **seed-only**: never returned by the mock over the vendor interface (DEC-F027-05) |
+| header | `packVersion` 2.16.0 (DEC-F027-01), `marker: "SIMULATED DATA"`, `seedName: sys-008`, `targetSysId: SYS-008`, `targetConId: CON-10`; top-level `report` (group, report and dataset ids, `lastRefresh` as an offset from T) and `rowRules`, added to F-003's seed shape by CR-F027-08 A | SYN-SEED-04 |
+| `records` (F-003's item shape) | one item per report row of §3, per plant and per fault fixture. The item holds the seed access fields `scope`, `sensitivity`, `responsiblePersonId`, `permittedViewers`, `dataClass`; `mockSeedForm` holds `table`, `columns`, `sourceRecordId` and, on plants, `plant` and `plantIds`; `realInterfaceForm` holds the same values keyed `"<Table>[<column>]"` | SYN-SEED-02; `responsiblePersonId`, `permittedViewers`, `sourceRecordId`, `plant` and `plantIds` are **seed-only**: never returned by the mock over the vendor interface (DEC-F027-05). Dates are held as offsets from T (minutes) and served as the dates of §3 after re-basing (SYN-TIM-01) |
 | `rowRules` | the seven rules of §6 | SYN content type 27 |
-| plants | `ACCESS-018` re-mapped (A-10, DEC-F027-03); restricted plant rows (≥ 1 per scope, `plant: "RESTRICTED-ROW"`); `FILTER-014` (`content: "opinion-field"`, `targetConId: "CON-10"`, DEC-F027-03); every canary whose record a row is derived from, in that row's `subject` or `title` | SYN §9.6 |
-| fault fixtures | `FAULT-SYS-008-DUPLICATE`, `FAULT-SYS-008-MALFORMED` (unchanged ids) | left out of every count |
+| plants (items of `records`) | `ACCESS-018` re-mapped (A-10, DEC-F027-03); restricted plant rows (≥ 1 per scope, `plant: "RESTRICTED-ROW"`, item `dataClass: restricted` and empty `permittedViewers` — the only items where either holds; CR-F027-08 A relaxes F-003's "at least one viewer" for them only; such a row is never served, so the served `dataClass` stays `general` or `sensitive`); `FILTER-014` (`content: "opinion-field"`, `targetConId: "CON-10"`, DEC-F027-03); every canary whose record a row is derived from, in that row's `subject` or `title` | SYN §9.6 |
+| fault fixtures (items of `records`) | `FAULT-SYS-008-DUPLICATE`, `FAULT-SYS-008-MALFORMED` (unchanged ids) | left out of every count |
 
 Seed build rules (`data/synthetic/reports-seed.ts`), each failing the build: **SB-RPT-01** every row's `sourceRecordId`
 is in the records seed with the same scope and sensitivity; **SB-RPT-02** no draft, archived or soft-deleted interaction
@@ -351,7 +372,7 @@ dates as offsets from T; **SB-RPT-07** no item not in the pack except the two fa
 Answer key (`data/synthetic/answer-key/reports-answer-key.json`, never loaded by the hub or the mock, SYN-KEY-04):
 
 - per seed item: `backends` (`SYS-008`, and `SYS-006` for its source record), and for each connector test that uses it
-  (`T-RPT-ROW-01`, `T-RPT-PLANT-01`, `T-RPT-CAN-01`, `T-RPT-FLT-02`, …), the expected result per fixed test viewer:
+  (for example `T-RF-01`, `T-SEED-04`, `T-CAN-01`, `T-FLT-05`; ids as `test-strategy.md`), the expected result per fixed test viewer:
   `returned` | `not-returned`;
 - per (`ViewId`, fixed test viewer, `FilterCaseId`): the expected figure of every `FigureId`, and the expected
   `leftOut`;

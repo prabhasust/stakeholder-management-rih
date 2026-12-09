@@ -67,7 +67,9 @@ decision with an owner and a gate in `plan.md`.
 
 ## R-05 The hub's second check of each row (P7)
 
-- **Decision (DEC-F027-08)**: `row-check.ts` keeps a row only if F-006's `canSee(viewer, scope, sensitivity)` allows it
+- **Decision (DEC-F027-08)**: `row-check.ts` first re-reads each row's record as the viewer (F-006 `listRecords`,
+  `whereIn` 100) and drops a row the store no longer returns, so FR-010's "at the moment of the request" holds; it then
+  keeps a row only if F-006's `canSee(viewer, scope, sensitivity)` on the current values allows it
   and it is not restricted, is `general` or `sensitive` class, is active, and (for an interaction) is confirmed and not
   removed. Dropped rows are recorded as the diagnostic `access.mismatch`, as F-006's own second check does (**Observed**
   `access-reads.ts:69`).

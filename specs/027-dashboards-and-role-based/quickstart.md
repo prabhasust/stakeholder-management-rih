@@ -50,4 +50,4 @@ with the sandbox counterparts of the fixed viewers, and record the result as evi
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `package.json` | Unversioned | `76da2fdd79f9` |
-| `specs/027-dashboards-and-role-based/plan.md` ("Commands") | this stage | `bcb06a45c49d` |
+| `specs/027-dashboards-and-role-based/plan.md` ("Commands") | this stage | `d8504a96f8a3` |

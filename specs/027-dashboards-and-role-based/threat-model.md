@@ -34,7 +34,7 @@ warning only; report-security evidence comes from the sandbox suite run by a per
 | T-05 | E9 | **Tampering**: a seed written or edited by hand, or built from another pack version | SB-RPT-01 to SB-RPT-07; RPT-12 refuses a seed of another pack version | T-SEED-01, T-MCK-05 | Pass: build or start fails. Fail: seed accepted |
 | R-01 | E8 | **Repudiation**: a view, drill-through, export or board pack with no log entry, or an export without its record ids | One entry per request, `alwaysLogged` (CR-F027-03); export entry with action `export`, format, filters and every counted record id; F-006 fail closed (`log_unavailable`) | T-LOG-01, T-LOG-02 | Pass: exactly one entry per request with the §9 keys; no reply when the log is down. Fail: 0 or 2 entries, missing ids, reply without entry |
 | R-02 | E2 | **Repudiation**: a refused dashboard, export or board-pack request not logged | `logRefusal` before the 403 | T-VIEW-02, T-EXP-02 | Pass: one refusal entry and an `access.denied` event per refusal. Fail: none |
-| I-01 | E2, E4 | **Information disclosure**: the reporting service returns a row the viewer may not see (a wrong row rule; a workspace member, admin or contributor bypassing row-level security) | Hub second check of every row with F-006 `canSee`, sensitivity, class, state (`row-check.ts`, DEC-F027-08); sandbox checklist: viewers hold only Viewer in the workspace **[Confirm]** (DEC-F027-07) | T-RF-01; T-SBX-01 (by a person) | Pass: 0 rows outside the viewer's scope or clearance in any reply; mismatch recorded as `access.mismatch`. Fail: one such row |
+| I-01 | E2, E4 | **Information disclosure**: the reporting service returns a row the viewer may not see (a wrong row rule; a workspace member, admin or contributor bypassing row-level security) | Hub second check of every row on the record's current scope, level and state, re-read as the viewer on every request (data-model §4.3), with F-006 `canSee`, class and state (`row-check.ts`, DEC-F027-08); sandbox checklist: viewers hold only Viewer in the workspace **[Confirm]** (DEC-F027-07) | T-RF-01, T-RF-03; T-SBX-01 (by a person) | Pass: 0 rows outside the viewer's scope or clearance in any reply; mismatch recorded as `access.mismatch`. Fail: one such row |
 | I-02 | E2, E3, E4 | **Disclosure** of a `restricted` row | Not given by any row rule (RPT-03); dropped by `row-check.ts`; never counted (FR-012) | T-RF-02 | Pass: 0 restricted rows received for every fixed viewer, the restricted plants included. Fail: any |
 | I-03 | E2, E6 | **Disclosure** of a hidden field or a planted opinion marker in a view, drill-through, export or pack | No hidden field in any dataset table (`data-model.md` §3); SB-RPT-03 build check; `FILTER-014` plant | T-HID-01, T-SEED-01 | Pass: 0 hidden values and 0 opinion markers in any output and in the mock's received fields. Fail: any |
 | I-04 | E2, E3 | **Disclosure** of a person's name or responsible-person id to SYS-008 or in a report | Report rows carry `general` columns only; names and "Me" from the hub's reads as the viewer (ADR-F027-05, DEC-F027-05); `filterDataClasses` on every send | T-DCF-01, T-HID-01 | Pass: every field sent and received is `general`; no person name in any reply or file. Fail: any `general-personal` or `public` field |
@@ -78,9 +78,9 @@ warning only; report-security evidence comes from the sandbox suite run by a per
 
 - Real row-level security, workspace-role bypass and the on-behalf-of exchange are proved on the mock only until sandbox
   (T-SBX-00, T-SBX-01, T-OBO-01; DEC-F027-07, OI-01).
-- Figures lag the store until the next refresh (DEC-F027-21); the hub's second check uses the row's scope and level as of
-  the refresh, so a record that rose in sensitivity since the refresh may still be counted (not shown by name or
-  content) until the next refresh. The second check cannot see a newer level without a store read per row.
+- Counts of changed content lag the store until the next refresh (DEC-F027-21). Access does not lag: the hub re-reads
+  each row's record as the viewer on every request (data-model §4.3), so a record raised in level or moved to a scope
+  the viewer lacks adds nothing and leaves no title (T-RF-03).
 - Ring-fenced-scope rows at General or Sensitive are carried as `general` (DEC-F027-19, open for the compliance owner).
 - An export file, once downloaded, is outside the hub's control; only its marking travels with it (OI-F027-02).
 
@@ -93,9 +93,9 @@ at least one spoofing or elevation, one disclosure and one test.
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/027-dashboards-and-role-based/spec.md` | G2-approved | `6d58e4875387` |
-| `specs/027-dashboards-and-role-based/plan.md` | this stage | `4d99a1d0838d` |
-| `specs/027-dashboards-and-role-based/data-model.md` | this stage | `ef05e0721c03` |
-| `specs/027-dashboards-and-role-based/contracts/reports-port.md` | 1.0.0 | `cf1c5d16a336` |
+| `specs/027-dashboards-and-role-based/plan.md` | this stage | `d8504a96f8a3` |
+| `specs/027-dashboards-and-role-based/data-model.md` | this stage | `1c96fae324a5` |
+| `specs/027-dashboards-and-role-based/contracts/reports-port.md` | 1.0.0 | `f38fcf47250a` |
 | `governance/standards/security-standard.md` | 2.7.0 | `4b287bcff04c` |
 | `governance/standards/data-classification-privacy-standard.md` | 2.4.0 | `d4356d34f448` |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |

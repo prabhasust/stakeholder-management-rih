@@ -25,5 +25,5 @@ G2 carry-in 5); the 95% measure, 200 users and real-service timing are the end-t
 |---|---|---|
 | `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
-| `specs/027-dashboards-and-role-based/plan.md` | this stage | `4d99a1d0838d` |
+| `specs/027-dashboards-and-role-based/plan.md` | this stage | `d8504a96f8a3` |
 | `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` | approved 9 Dec 2026 | not hashed (human-owned; named from the spec) |

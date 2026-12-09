@@ -9,7 +9,7 @@ the compliance owner's (`domain-overlay-applicability.md`).
 
 | Surface | Door / place | Rule applied | Residency | Test |
 |---|---|---|---|---|
-| S1 View | `getDashboardView` (areas, escalated list, headline totals) | SYS-008 row rules as the viewer + hub second check (`canSee`, not restricted, `general`/`sensitive`, active, confirmed and not removed); counts over kept rows only; names from CON-08 as the viewer | BFF in memory; SYS-008 region not recorded (OI-02, sandbox refused) | T-RF-01, T-RF-02, T-AREA-01, T-CAN-01, T-RFP-01 |
+| S1 View | `getDashboardView` (areas, escalated list, headline totals) | SYS-008 row rules as the viewer + hub second check on the record's current scope, level and state re-read as the viewer (`canSee`, not restricted, `general`/`sensitive`, active, confirmed and not removed); counts over kept rows only; names from CON-08 as the viewer | BFF in memory; SYS-008 region not recorded (OI-02, sandbox refused) | T-RF-01, T-RF-02, T-AREA-01, T-CAN-01, T-RFP-01 |
 | S2 Drill-through | `listFigureRows` | as S1, re-read per request; a hidden organisation id gives an empty page; links decided again by the target page | as S1 | T-DRILL-01, T-RF-01, T-CAN-01 |
 | S3 Filter choices | `DashboardView.filterChoices` | only ids on counted rows before role, topic and organisation filters; names from reads as the viewer | as S1 | T-FILT-03 |
 | S4 Export file | `exportDashboardView` | export right from `ROLE_RIGHTS`; same content model as S1; marked; logged with ids; streamed to the caller only | file built in the BFF; leaves the hub only to the user | T-EXP-01 to T-EXP-05, T-LOG-02 |
@@ -55,8 +55,8 @@ Evidence from the mock is early warning only; IT-18 and IT-32 in the sandbox, ru
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/027-dashboards-and-role-based/spec.md` | G2-approved | `6d58e4875387` |
-| `specs/027-dashboards-and-role-based/plan.md` | this stage | `4d99a1d0838d` |
-| `specs/027-dashboards-and-role-based/data-model.md` | this stage | `ef05e0721c03` |
+| `specs/027-dashboards-and-role-based/plan.md` | this stage | `d8504a96f8a3` |
+| `specs/027-dashboards-and-role-based/data-model.md` | this stage | `1c96fae324a5` |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |
 | `governance/regulatory/domain-overlay-applicability.md` | Unversioned | `fd8752be20b0` |
 | `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
