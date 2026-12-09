@@ -9,6 +9,7 @@ import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-cata
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
 import { useCaptureSignIn } from "../../capture/capture-sign-in";
+import { registerDashboardsPage } from "../../dashboards/dashboards-registrations";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
@@ -128,6 +129,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-018 (CR-F018-05): the capture inbox's page, registered the same way.
   useState(registerCapturePages);
   useEffect(() => registerCapturePages(), []);
+  // F-027 (CR-F027-04): the Dashboards page, registered the same way.
+  useState(registerDashboardsPage);
+  useEffect(() => registerDashboardsPage(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

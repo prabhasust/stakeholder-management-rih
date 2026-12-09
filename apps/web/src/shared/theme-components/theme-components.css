@@ -209,6 +209,19 @@
   text-align: right;
 }
 
+/* A bar that is a button looks like the other bars and is as tall as a control, so it can be pressed. */
+.status-row-button {
+  width: 100%;
+  min-height: var(--density-control);
+  background: transparent;
+  border-color: transparent;
+  text-align: left;
+}
+
+.status-row-button:hover {
+  background: var(--component-nav-hover-background);
+}
+
 .status-track {
   display: block;
   height: var(--space-1);

@@ -1,0 +1,37 @@
+/* F-027: the Dashboards screen's own layout, from the design tokens only. Shared parts keep their own look. */
+.dashboard-view { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+
+/* The filters sit in a card, as on the list screens. The shared toolbar keeps its own bottom margin. */
+.dashboard-toolbar {
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) - var(--space-sm));
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+.dashboard-toolbar .form-field { margin: 0; }
+
+.dashboard-statement { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+.dashboard-statement p, .dashboard-note { margin: 0; }
+/* The notes belong to the statement above them, so they sit closer to it than the page's parts do. */
+.dashboard-notes { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: calc(var(--space-2) * -1); }
+.dashboard-note { color: var(--color-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
+
+/* About 60 to 40 on a wide screen, one column below it (design-system.md 10; FS section 9.7). */
+.dashboard-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-3); align-items: start; }
+.dashboard-column { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+@media (max-width: 1199px) { .dashboard-columns { grid-template-columns: minmax(0, 1fr); } }
+/* The open Ask pane takes a third column of the shell, as on Home. */
+@media (max-width: 1599px) { .shell:has(> .ask-pane) .dashboard-columns { grid-template-columns: minmax(0, 1fr); } }
+
+/* A long list of organisations scrolls in its card, so the chart under it stays near the top of the page. */
+.dashboard-scroll { max-height: calc(var(--density-row) * 10); overflow: auto; }
+.dashboard-scroll thead th { position: sticky; top: 0; }
+
+/* A number that opens its rows: written as the number, underlined, and large enough to press. */
+.dashboard-figure { min-width: var(--density-control); min-height: var(--density-control); padding: 0; color: var(--component-link-text); background: transparent; border-color: transparent; text-align: left; text-decoration: underline; }
+
+.dashboard-rows { margin: 0; padding: 0; list-style: none; }
+.dashboard-row { display: flex; gap: var(--space-sm); align-items: center; padding: var(--space-sm) 0; overflow-wrap: anywhere; }
+.dashboard-row + .dashboard-row { border-top: 1px solid var(--component-card-border); }
+
+.dashboard-panel-title { margin: 0 0 var(--space-sm); color: var(--component-title-text); font-size: var(--component-type-heading-size); line-height: var(--line-box-heading); }

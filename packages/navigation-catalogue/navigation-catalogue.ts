@@ -85,7 +85,7 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "engagement", itemKey: "positions", title: "Positions", path: "/positions", built: false },
   { groupKey: "engagement", itemKey: "risks", title: "Risks", path: "/risks", built: true },
   { groupKey: "engagement", itemKey: "accountability", title: "Accountability", path: "/accountability", built: false },
-  { groupKey: "insight", itemKey: "dashboards", title: "Dashboards", path: "/dashboards", built: false },
+  { groupKey: "insight", itemKey: "dashboards", title: "Dashboards", path: "/dashboards", built: true },
   { groupKey: "insight", itemKey: "briefings", title: "Briefings", path: "/briefings", built: false },
   { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: false },
   { groupKey: "care", itemKey: "admin", title: "Admin", path: "/admin", built: false },

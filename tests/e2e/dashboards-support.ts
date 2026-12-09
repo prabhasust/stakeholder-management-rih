@@ -1,7 +1,7 @@
 // F-027 browser specs: what the dashboard specs share. Viewers and their views come from the reports answer key; the
 // figures a screen must show come from the hub's own reply to that screen, because the browser run is on today's date
 // and the key's months are counted from the pack's day (the figures are proved against the key by the server tests).
-import { expect, type Locator, type Page, type Response } from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { FIXED_VIEWERS, type ViewerKey } from "../../data/synthetic/reports-answer-key";
 import { moveTo, seededAccount, signInAsSeeded } from "./framework-support";
@@ -32,13 +32,16 @@ export function viewsOf(viewer: ViewerKey): ViewName[] {
     entry.viewer === viewer && entry.view === view && entry.filterCaseId === "FC-00" && entry.outcome === "view"));
 }
 
-const isViewReply = (response: Response) => /\/api\/v1\/dashboards\/(executive|board|engager)(\?|$)/.test(response.url());
+const isViewRequest = (request: Request) => /\/api\/v1\/dashboards\/(executive|board|engager)(\?|$)/.test(request.url());
 
-/** The next view reply the page receives, with the address it was asked at. */
+/**
+ * The reply to the next view request the action starts, with the address it was asked at. The request is waited for, not
+ * the reply: a reply to an earlier request may still be on its way (the dev server's React asks twice).
+ */
 export async function nextView(page: Page, act: () => Promise<unknown>): Promise<ViewReply & { url: URL }> {
-  const waiting = page.waitForResponse(isViewReply);
+  const waiting = page.waitForRequest(isViewRequest);
   await act();
-  const response = await waiting;
+  const response = (await (await waiting).response())!;
   expect(response.status()).toBe(200);
   const reply = (await response.json()) as ViewReply;
   await expect(page.getByTestId("filter-statement")).toHaveText(reply.filters.statement);
