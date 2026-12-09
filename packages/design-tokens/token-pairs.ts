@@ -62,17 +62,18 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
 
   // Control edges and the focus ring are interface parts, so they need 3 to 1 against what they sit on.
   ...([...SURFACES, "color.canvas"] as const).map((ground) => part("color.border", ground, "UI-02", "UI-07", "UI-14")),
-  ...([...SURFACES, "color.canvas", "color.brand.light", "color.sidebar.background"] as const).map((ground) =>
+  // In the sidebar the ring takes the sidebar's words colour (shell.css), checked by the sidebar text pair below.
+  ...([...SURFACES, "color.canvas", "color.brand.light"] as const).map((ground) =>
     part("color.focus.ring", ground, "UI-07", "UI-09")),
 
-  // The sidebar: labels, secondary text, hover, the current item and its bar, and the product mark.
+  // The sidebar: labels, secondary text, hover, the current item and its bar. The product mark's letter, edge and
+  // focus ring take the sidebar text colour, so the first pair checks them too.
   text("color.sidebar.text", "color.sidebar.background", "UI-07"),
   text("color.sidebar.muted", "color.sidebar.background", "UI-07"),
   text("color.sidebar.text", "color.sidebar.hover", "UI-07"),
   text("color.sidebar.current.text", "color.sidebar.current.background", "UI-07"),
   part("color.sidebar.current.bar", "color.sidebar.current.background", "UI-07"),
   { ...part("color.sidebar.current.bar", "color.sidebar.background", "UI-07"), sets: ["dark"] },
-  part("color.brand.primary", "color.sidebar.background", "UI-07"),
 
   // The selected row and pill, the avatar on the brand tint, and the icon tile.
   text("color.brand.primary", "color.brand.light", "UI-07"),
