@@ -4,7 +4,8 @@ decision and sends the next stage, and `records` commits the owner's records (pl
 FR-46 to FR-48). `audit`, `lease break`, `cancel`, `hold` and `release` are the owner's trail and
 lease commands (audit_trail.py, lease_commands.py; spec FR-21, FR-26, FR-52). `pictures check` is
 the laptop picture check at the pr gate (pictures.py; spec NFR-14). `image build` is the owner's
-image build (image_build.py; tasks T064).
+image build (image_build.py; tasks T064). `peek` and `logs` show a stage while it runs in the cloud
+(progress.py, cloud_logs.py; spec FR-35, FR-42, FR-45).
 
 Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
 deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it, and
@@ -31,13 +32,17 @@ from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
-from sdd_cloud.layout import attempt_folder, feature_branch, input_folder, local_lease_copy, result_key
+from sdd_cloud.backends.base import NotFound
+from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
+from sdd_cloud.layout import (attempt_folder, checkpoint_key, feature_branch, input_folder, local_lease_copy,
+                              peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
+from sdd_cloud.progress import CHECKPOINT_REF, progress_text
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
 
 SDD_CLOUD_VERSION = "0.1.0"
@@ -209,6 +214,44 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     return "\n".join(lines)
 
 
+def peek(repo: Path, feature_id: str, store, now: dt.datetime | None = None) -> str:
+    """Spec FR-35, FR-45: how far the cloud's stage has got. Prints the newest progress record and
+    fetches the newest checkpoint into peek_ref, a ref that is not a branch. Changes no branch, no
+    worktree and no driver state."""
+    lease = read_lease(store, feature_id)
+    if lease is None:
+        raise CliRefusal(f"{feature_id} is not in the cloud: the laptop holds it, so sdd status shows its progress.")
+    state, run_id, attempt = lease.data["state"], lease.data["run_id"], lease.data.get("attempt")
+    if state == "queued" or not attempt:
+        return f"{feature_id} is {state} (run {run_id}): the stage has not started, so there is no progress yet."
+    now = now or dt.datetime.now(dt.timezone.utc)
+    lines = [f"{feature_id}: {state}, run {run_id}, attempt {attempt}, execution {lease.data.get('execution')}"]
+    try:
+        record = json.loads(store.read(progress_key(feature_id, run_id, attempt))[0])
+        lines.append(progress_text(record, now))
+    except NotFound:
+        lines.append("no progress record yet: the job writes its first in the stage's first minute "
+                     "(a job image built before 9 Dec 2026 writes none)")
+    lines.append(fetch_checkpoint(repo, feature_id, store, checkpoint_key(feature_id, run_id, attempt)))
+    if state == "held":
+        lines.append(f"the stage has ended. Bring it back with: sdd-cloud pull {feature_id}")
+    return "\n".join(lines)
+
+
+def fetch_checkpoint(repo: Path, feature_id: str, store, key: str) -> str:
+    """Fetch the checkpoint bundle at `key` into peek_ref and say how to read it."""
+    if not store.list(key):
+        return "no checkpoint yet: the first comes about 15 minutes into the stage"
+    ref = peek_ref(feature_id)
+    with tempfile.TemporaryDirectory() as folder:
+        bundle = Path(folder) / "checkpoint.bundle"
+        store.get_file(key, bundle)
+        run_git(repo, "fetch", "-q", str(bundle), f"+{CHECKPOINT_REF}:{ref}")
+    commit = run_git(repo, "rev-parse", "--short=12", ref)
+    return (f"checkpoint {commit} fetched into {ref}. What changed since the run was sent: "
+            f"git diff --stat {feature_branch(feature_id)} {ref}")
+
+
 VERDICT_DONE = {"approve": "approved", "reject": "rejected"}
 
 
@@ -308,7 +351,7 @@ def main(argv: list[str]) -> int:
         if report:   # image build prints as it goes, and an empty audit has nothing to show
             print(report)
     except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
-            ImageBuildRefusal, AuditReadError, PicturesRefused) as refusal:
+            ImageBuildRefusal, AuditReadError, PicturesRefused, LogsRefused) as refusal:
         print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
         return 1
     return 0
@@ -334,6 +377,14 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}"
     if args.command == "pull":
         return pull(repo, args.feature_id, config, store, driver)
+    if args.command == "peek":
+        return peek(repo, args.feature_id, store)
+    if args.command == "logs":
+        project = os.environ.get("SDD_CLOUD_PROJECT")
+        if not project:
+            raise CliRefusal("No project: set SDD_CLOUD_PROJECT.")
+        return logs(args.feature_id, store, config.region, project, read_with_gcloud, follow=args.follow,
+                    out=lambda line: print(line, flush=True))
     if args.command == "decide":
         return decide(repo, args.feature_id, args.verdict, args.gate, config, store, driver,
                       message=args.message, by=args.by, no_run=args.no_run)
@@ -362,6 +413,11 @@ def command_line() -> argparse.ArgumentParser:
                              help="stop (default): run no stage; builder: at a rejected gate, the revise round "
                                   "resolves the conflict")
     commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
+    commands.add_parser("peek", help="how far the cloud's stage has got: its progress record, and its newest "
+                                     "checkpoint in a ref that is not a branch").add_argument("feature_id")
+    logs_command = commands.add_parser("logs", help="the running execution's log, from the sdd-cloud log bucket")
+    logs_command.add_argument("feature_id")
+    logs_command.add_argument("--follow", action="store_true", help="keep reading until the stage ends")
     decide_command = commands.add_parser("decide", help="record a gate decision on the laptop, then send the next "
                                                         "stage (pulls first if needed)")
     decide_command.add_argument("feature_id")

@@ -78,6 +78,12 @@ dispatcher, so each queued run is started by hand on the job for its class (`lig
    `.sdd/review/<F-NNN>/pictures-check.md` and its sheets before you decide the pr gate (Q13).
 5. Run no `sdd` stage command for this feature on the laptop between these steps (T036: "no local
    process ran the feature's stages").
+6. **While a stage runs** (from an image built after the owner decision of 9 Dec), from another
+   terminal with `SDD_FEATURE` set:
+   - `bash /Users/karansai/code/srih-sdd-cloud/.local/sdd-cloud-t036.sh peek` prints the step,
+     the tasks ticked and the minutes since the last change, and fetches the newest checkpoint.
+   - `... logs --follow` prints the stage log from the `sdd-cloud` log bucket as it grows.
+   - Neither changes a branch, the worktree or `.sdd`.
 
 If a stage ends in anything but a gate, `pull` says so (`failed at …`, `stopped`, `usage-limit`,
 `merge-conflict`, `secret-found`); record it in part D and tell the builder. A run that never

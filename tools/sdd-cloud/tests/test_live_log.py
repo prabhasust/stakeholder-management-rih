@@ -9,12 +9,11 @@ execution's lines back from that bucket with `gcloud logging read`.
 """
 import io
 import json
-import queue
 import re
 import secrets
 import subprocess
 import sys
-import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -65,18 +64,15 @@ def test_fr42_each_new_complete_line_is_copied_once_with_the_credential_removed(
     assert out.getvalue() == first + "partial\n"
 
 
-def lines_until(job, text, seconds=60):
-    """Read the job's output until a line holds `text`; return that line. A reader thread keeps
-    the wait bounded."""
-    lines = queue.Queue()
-    threading.Thread(target=lambda: [lines.put(line) for line in job.stdout], daemon=True).start()
-    while True:
-        try:
-            line = lines.get(timeout=seconds)
-        except queue.Empty:
-            pytest.fail(f"no line with {text!r} after {seconds} s")
-        if text in line:
-            return line
+def line_with(path, text, seconds=60):
+    """Wait until the file being written holds a line with `text`; return that line."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        for line in path.read_text().splitlines() if path.exists() else []:
+            if text in line:
+                return line
+        time.sleep(0.1)
+    pytest.fail(f"no line with {text!r} after {seconds} s in:\n{path.read_text() if path.exists() else ''}")
 
 
 def test_fr42_fr34_the_job_copies_the_stage_log_while_the_stage_runs_without_the_credential(tmp_path):
@@ -84,21 +80,26 @@ def test_fr42_fr34_the_job_copies_the_stage_log_while_the_stage_runs_without_the
     store = FolderObjectStore(tmp_path / "bucket")
     run_id = run(home, FEATURE_ID, CONFIG, store, DRIVER)
     value = synthetic_credential()
-    # The stub prints the key into the stage log, then keeps the step running for a few seconds.
-    job = subprocess.Popen([sys.executable, str(ENTRYPOINT)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           text=True, env=job_env(tmp_path, tmp_path / "bucket", run_id, ANTHROPIC_API_KEY=value,
-                                                  SDD_STUB_ECHO_CREDENTIAL="1", SDD_STUB_PAUSE_SECONDS="6",
-                                                  SDD_LOG_FOLLOW_SECONDS="0.2"))
-    try:
-        line = lines_until(job, "environment: ANTHROPIC_API_KEY=")
-        still_running = job.poll() is None
-    finally:
-        rest, err = job.communicate(timeout=120)
+    # The stub prints the key into the stage log, then keeps the step running until released.
+    # The job's output goes to files, standing in for Cloud Logging, which the test reads as they grow.
+    release, out_file, err_file = tmp_path / "release-the-step", tmp_path / "job.out", tmp_path / "job.err"
+    with open(out_file, "w") as out, open(err_file, "w") as err:
+        job = subprocess.Popen([sys.executable, str(ENTRYPOINT)], stdout=out, stderr=err, text=True,
+                               env=job_env(tmp_path, tmp_path / "bucket", run_id, ANTHROPIC_API_KEY=value,
+                                           SDD_STUB_ECHO_CREDENTIAL="1", SDD_STUB_HOLD_UNTIL=str(release),
+                                           SDD_LOG_FOLLOW_SECONDS="0.2"))
+        try:
+            line = line_with(out_file, "environment: ANTHROPIC_API_KEY=")
+            still_running = job.poll() is None
+        finally:
+            release.touch()
+            job.wait(timeout=180)
+    everything = out_file.read_text() + err_file.read_text()
 
-    assert job.returncode == 0, rest + err
+    assert job.returncode == 0, everything
     assert still_running                                         # copied during the stage, not after
-    assert line.strip() == "environment: ANTHROPIC_API_KEY=[redacted: ANTHROPIC_API_KEY]"
-    assert value not in rest + err
+    assert line == "environment: ANTHROPIC_API_KEY=[redacted: ANTHROPIC_API_KEY]"
+    assert value not in everything
 
 
 # On the laptop: `sdd-cloud logs` ---------------------------------------------------------------

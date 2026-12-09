@@ -32,7 +32,7 @@ TASKS = ("- [x] T001 [FR-01] first task\n"
          "- [X] T002 [FR-01] second task\n"
          "- [ ] T003 [FR-02] third task\n"
          "- [ ] a checklist line that is not a task\n")
-# Short intervals, so a stage the stub keeps running for a few seconds gets several records.
+# Short intervals, so a step the stub holds open gets several records and a checkpoint quickly.
 FAST_PROGRESS = {"SDD_PROGRESS_SECONDS": "0.5", "SDD_CHECKPOINT_SECONDS": "1", "SDD_LOG_FOLLOW_SECONDS": "0.2"}
 
 
@@ -121,11 +121,16 @@ def test_fr35_before_spec_kit_runs_or_tasks_md_exists_the_record_says_so(tmp_pat
 def test_fr35_the_record_reads_as_one_line_for_a_person(tmp_path):
     now = dt.datetime(2026, 12, 9, 2, 0, tzinfo=dt.timezone.utc)
     record = {"stage": "implement", "step": "implement", "step_status": "running", "tasks_ticked": 12,
-              "tasks_total": 30, "minutes_since_change": 4, "written_at": "2026-12-09T01:57:00+00:00"}
+              "tasks_total": 30, "last_change_at": "2026-12-09T01:53:00+00:00", "minutes_since_change": 4,
+              "written_at": "2026-12-09T01:57:00+00:00"}
+    starting = {"stage": "specify", "step": None, "step_status": None, "tasks_ticked": None, "tasks_total": None,
+                "last_change_at": None, "minutes_since_change": None, "written_at": "2026-12-09T02:00:00+00:00"}
 
     assert progress_module().progress_text(record, now) == (
         "stage implement: step implement (running); tasks 12 of 30 ticked; "
-        "last change 4 min ago; recorded 3 min ago")
+        "last change 7 min ago; recorded 3 min ago")
+    assert progress_module().progress_text(starting, now) == (
+        "stage specify: no Spec Kit step yet; no tasks.md yet; no change yet; recorded 0 min ago")
 
 
 # The checkpoint -------------------------------------------------------------------------------
@@ -203,19 +208,24 @@ def test_fr35_fr45_while_the_stage_runs_peek_shows_its_progress_and_fetches_its_
     store = FolderObjectStore(tmp_path / "bucket")
     run_id = run(home, FEATURE_ID, CONFIG, store, DRIVER)
     progress_key = layout_module().progress_key(FEATURE_ID, run_id, 1)
-    # The stub keeps the plan step running for a few seconds, with plan.md written but not committed.
-    job = subprocess.Popen([sys.executable, str(ENTRYPOINT)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           text=True, env=job_env(tmp_path, tmp_path / "bucket", run_id,
-                                                  SDD_STUB_PAUSE_SECONDS="8", **FAST_PROGRESS))
-    try:
-        wait_for(lambda: running_with_checkpoint(store, progress_key))
-        before = laptop_snapshot(home, worktree)
-        report = peek(home, FEATURE_ID, store)
-        after = laptop_snapshot(home, worktree)
-    finally:
-        out, err = job.communicate(timeout=120)
+    # The stub keeps the plan step running, with plan.md written but not committed, until released.
+    # The job's output goes to a file, so a long wait never fills a pipe and stops the job.
+    release, out_file = tmp_path / "release-the-step", tmp_path / "job.out"
+    with open(out_file, "w") as output:
+        job = subprocess.Popen([sys.executable, str(ENTRYPOINT)], stdout=output, stderr=subprocess.STDOUT,
+                               text=True, env=job_env(tmp_path, tmp_path / "bucket", run_id,
+                                                      SDD_STUB_HOLD_UNTIL=str(release), **FAST_PROGRESS))
+        try:
+            wait_for(lambda: running_with_checkpoint(store, progress_key))
+            before = laptop_snapshot(home, worktree)
+            report = peek(home, FEATURE_ID, store)
+            after = laptop_snapshot(home, worktree)
+        finally:
+            release.touch()
+            job.wait(timeout=180)
+    out = out_file.read_text()
 
-    assert job.returncode == 0, out + err
+    assert job.returncode == 0, out
     assert before == after                                   # no branch, worktree or .sdd file changed
     assert "step plan (running)" in report
     peek_ref = layout_module().peek_ref(FEATURE_ID)
