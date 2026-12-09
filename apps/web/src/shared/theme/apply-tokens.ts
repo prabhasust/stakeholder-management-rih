@@ -6,7 +6,6 @@
 // token it refers to, override included). A base token is never written: no screen may read one.
 import {
   COMPONENT_TOKENS,
-  isSafeTokenValue,
   resolveColour,
   SEMANTIC_TOKEN_NAMES,
   type TokenOverrides,
@@ -27,8 +26,7 @@ export function applyTokens(
   const valueOf = (token: (typeof SEMANTIC_TOKEN_NAMES)[number]): string => resolveColour(setName, token, overrides);
   for (const token of SEMANTIC_TOKEN_NAMES) target.style.setProperty(cssVariableName(token), valueOf(token));
   for (const [name, { ref }] of Object.entries(COMPONENT_TOKENS)) target.style.setProperty(cssVariableName(name), valueOf(ref));
-  // The product name takes the heading colour, which is chosen for white cards. A profile that brings its own sidebar
-  // may bring a dark one, so there the name takes the sidebar's text colour and can still be read (WCAG 1.4.3).
-  const ownSidebar = isSafeTokenValue("color.sidebar.background", overrides[setName]?.["color.sidebar.background"]);
-  target.style.setProperty("--color-sidebar-product-name", valueOf(ownSidebar ? "color.sidebar.text" : "color.text.heading"));
+  // The product name takes the sidebar's own text colour, so it can be read on any sidebar: the owner's dark navy
+  // (design-system.md 0.9) or a profile's own (WCAG 1.4.3). The heading colour suits white cards only.
+  target.style.setProperty("--color-sidebar-product-name", valueOf("color.sidebar.text"));
 }

@@ -33,10 +33,12 @@ const TEXT_PAIRS = [
   ...on("brand.onAccent", "brand.accent", "brand.accentHover"), ...on("brand.line", "brand.primary"),
   ...["good", "warn", "bad", "neutral"].flatMap((tone) => on(`tint.${tone}.text`, `tint.${tone}.background`)),
 ];
+// design-system.md 0.8 and 0.9: on the dark sidebar the focus ring and the product mark take the sidebar text
+// colour, so the data model's navy ring and navy mark on the sidebar are no longer drawn there.
 const PART_PAIRS = [
-  ...on("border", ...SURFACES), ...on("focus.ring", ...SURFACES, "brand.light", "sidebar.background"),
+  ...on("border", ...SURFACES), ...on("focus.ring", ...SURFACES, "brand.light"),
   ...on("sidebar.current.bar", "sidebar.current.background", "sidebar.background"),
-  ...on("brand.primary", "brand.light", "sidebar.background"), ...on("tile.icon", "tile.background"),
+  ...on("brand.primary", "brand.light"), ...on("tile.icon", "tile.background"),
   ...MEANING.flatMap((colour) => on(colour, "surface", "surface.alt")),
   ...["status.good", "status.cooling", "status.steady"].flatMap((colour) => on(colour, "progress.track")),
   ...CHARTS.flatMap((colour) => on(colour, "surface")),
@@ -71,9 +73,10 @@ describe("theme version 3 pairs (F-052 FR-008, FR-018)", () => {
     }
   });
 
-  it("checks the selected-item bar against the sidebar in light and dark only: in contrast it lies on its item", () => {
+  // design-system.md 0.7 to 0.9: on the owner's dark sidebar the light bar, like the contrast one, lies wholly on its item.
+  it("checks the selected-item bar against the sidebar in dark only: in light and contrast it lies on its item", () => {
     const sets = report.rows.filter((row) => named(row) === "color.sidebar.current.bar on color.sidebar.background").map((row) => row.set);
-    expect([...new Set(sets)]).toEqual(["light", "dark"]);
+    expect([...new Set(sets)]).toEqual(["dark"]);
   });
 
   it("lists what it does not check, with the reason", () => {
@@ -84,6 +87,7 @@ describe("theme version 3 pairs (F-052 FR-008, FR-018)", () => {
       "color.sidebar.current.background on color.sidebar.background: decorative",
       "color.focus.ring on color.sidebar.current.background: not-drawn",
       "color.sidebar.current.bar on color.sidebar.background (contrast): not-drawn",
+      "color.sidebar.current.bar on color.sidebar.background (light): not-drawn",
       "color.status.risk on color.surface.alt: not-drawn",
     ]) expect(listed).toContain(expected);
     const undrawn = ["band.ink", "band.ink.risk", "kind.interaction", "kind.commitment", "kind.issue", "kind.risk"];

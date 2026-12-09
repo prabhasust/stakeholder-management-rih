@@ -112,6 +112,105 @@ orange on the primary action and small navigation accents.
   accent (peach in dark), and the Home strip takes the dark brand colour (pale blue with dark text). A dark navy strip
   in the dark set needs its own tokens, which is a token contract change (ADR and plan gate), so it is left for later.
 
+### 0.6 Darker sidebar (owner, 9 Dec 2026; replaced by 0.7)
+
+*Replaced the same day by 0.7; kept as history.* The owner asked for the left sidebar's background to be **two shades darker** than in 0.5. **This wins over 0.5 and
+section 6 for the sidebar** (light set only). Future changes keep the sidebar at this depth: do not lighten it back
+towards the page colour.
+
+A shade here is one step of 0.015 in OKLab lightness, with the hue kept. The other sidebar colours moved with the
+background so the sidebar still reads the same and still passes contrast. Nothing outside the sidebar changed.
+
+| Sidebar colour | Was (0.5) | Now | Token (light set) | Why it moved |
+|---|---|---|---|---|
+| Background | `#EFF5FC` | `#E5EBF2` | `color.sidebar.background` | the owner's request: two shades darker |
+| Hover | `#E9F0F9` | `#DFE6EF` | `color.sidebar.hover` | two shades darker too, so hover still shows |
+| Selected item | `#DDEAF8` | `#D3E0EE` | `color.sidebar.current.background` | two shades darker too, so it still stands out |
+| Divider | `#E6E9EF` | `#DCDFE5` | `color.sidebar.rule` | two shades darker too, so it still shows |
+| Labels | `#5D6D83` | `#56667C` | `color.sidebar.text` | 4.5 to 1 on the darker fill (4.88; hover 4.66) |
+| Secondary text | `#667085` | `#5E687D` | `color.sidebar.muted` | 4.5 to 1 on the darker fill (4.66) |
+| Selected-item bar | `#D35D0E` | `#CD5702` | `color.sidebar.current.bar` | 3 to 1 on the darker selected item (3.16) |
+
+The selected item's text (`#405473`, 5.73 to 1) is unchanged. The product mark's tile takes the sidebar background,
+so it darkens with it. The sidebar's labels are now a little darker than the body text in 0.5; that is intended.
+
+### 0.7 Slate sidebar (owner, 9 Dec 2026; words replaced by 0.8)
+
+*The owner rejected the dark navy words the same day: 0.8 replaces the sidebar colours below. The two rules at the end
+still hold.* The owner set the left sidebar's background to **`#8491A5`** (slate). **This wins over 0.5, 0.6 and section 6 for the
+sidebar** (light set only). Future changes keep this sidebar colour; change it only on the owner's word.
+
+White words on `#8491A5` reach only 3.19 to 1, so the sidebar's words are dark navy. The selected item keeps the
+owner's pale fill from 0.5, which now stands out clearly against the slate. Nothing outside the sidebar changed.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#8491A5` | `color.sidebar.background` | the owner's value |
+| Labels, icons and product name | `#091D3C` | `color.sidebar.text` | dark navy: 5.25 to 1 on the slate, 5.88 on hover |
+| Secondary text (group names, tagline, role) | `#1C263B` | `color.sidebar.muted` | 4.73 to 1 on the slate |
+| Hover | `#8D9AAE` | `color.sidebar.hover` | one step lighter than the slate, so the dark words gain contrast |
+| Divider | `#727F93` | `color.sidebar.rule` | one step darker than the slate, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | the owner's 0.5 value, back from 0.6 |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | the 0.5 value, back from 0.6; 3.22 to 1 on the pale fill |
+
+Two rules changed with it:
+- **Product name:** it now always takes the sidebar's text colour (`apps/web/src/shared/theme/apply-tokens.ts`). The
+  heading colour it used before is chosen for white cards and reads at 2.47 to 1 on the slate.
+- **Selected-item bar:** the contrast report checks it on the selected item's fill only, in the light set as already in
+  the contrast set, because the bar lies wholly on that fill (`shell.css`, `.nav-current-mark`). On the slate itself it
+  would be 1.23 to 1, which is never drawn.
+
+The product mark's tile, in the sidebar and on the sign-in page, takes the sidebar colour; its navy letter and edge
+read at 3.76 to 1.
+
+### 0.8 Slate sidebar with white words (owner, 9 Dec 2026; colours replaced by 0.9)
+
+*The owner moved the sidebar to the brand navy the same day: 0.9 replaces the colours below. The rule of light words,
+the white product mark and the white focus ring still hold.* **Rule: the sidebar is a slate with light words, never dark words on a dark fill.** The owner found dark navy words on
+the slate unreadable to the eye, and chose a slightly deeper slate so that white words pass 4.5 to 1 (white on the
+0.7 slate `#8491A5` is 3.19 to 1). **This wins over 0.5 to 0.7 and section 6 for the sidebar** (light set only).
+Future changes keep a slate sidebar with white words; change it only on the owner's word.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#66748A` | `color.sidebar.background` | the owner's choice: one step deeper than `#8491A5`, same blue-grey |
+| Labels, icons and product name | `#FFFFFF` | `color.sidebar.text` | 4.74 to 1 on the slate |
+| Secondary text (group names, tagline, role) | `#FFFFFF` | `color.sidebar.muted` | 4.74 to 1; no lighter grey passes on the slate, so size marks them |
+| Hover | `#5F6D81` | `color.sidebar.hover` | one step deeper, so white words gain contrast (5.26 to 1) |
+| Divider | `#7A899F` | `color.sidebar.rule` | one step lighter than the slate, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | unchanged: a pale pill on the slate (3.88 to 1 against it) |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | unchanged; 3.22 to 1 on the pale fill |
+
+Two more parts follow the white words, because navy reads at about 2.5 to 1 on the slate:
+- **Product mark** (`component.mark.text`): the letter and edge take the sidebar text colour, in the sidebar and on
+  the sign-in page, where the tile also takes the sidebar colour.
+- **Focus ring inside the sidebar** (`shell.css`, `.shell-sidebar :focus-visible`): it takes the sidebar text colour.
+  The user menu's white panel keeps the navy ring.
+
+The contrast report checks both through the sidebar text pair. It no longer lists the navy ring and navy mark on the
+sidebar (F-052 data-model.md section 4 lists them; that model predates this decision).
+
+### 0.9 Navy sidebar (owner, 9 Dec 2026)
+
+The owner set the left sidebar's background to **`#20365D`**, the brand navy of the Home summary strip. **This wins
+over 0.5 to 0.8 and section 6 for the sidebar** (light set only). Future changes keep the navy sidebar with light
+words; change it only on the owner's word. The rule of 0.8 stands: light words on the dark fill, never dark words.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#20365D` | `color.sidebar.background` | the owner's value |
+| Labels, icons and product name | `#FFFFFF` | `color.sidebar.text` | 12.02 to 1 on the navy |
+| Secondary text (group names, tagline, role) | `#CCD9EB` | `color.sidebar.muted` | 8.41 to 1; the same pale blue as the labels on the Home strip |
+| Hover | `#2F466F` | `color.sidebar.hover` | a lighter navy, so hover shows; white is 9.43 to 1 on it |
+| Divider | `#3A517A` | `color.sidebar.rule` | a lighter navy, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | unchanged: a pale pill on the navy |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | unchanged; 3.22 to 1 on the pale fill |
+
+The product mark (white letter and edge) and the white focus ring inside the sidebar are as in 0.8.
+
 ## 1. Visual references
 
 1. **Theme reference (owner, 8 Dec 2026, version 3).** Section 0.1 describes it. It is held outside the repository, and
