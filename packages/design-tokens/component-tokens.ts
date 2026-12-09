@@ -138,7 +138,7 @@ export const COMPONENT_TOKENS: Record<string, ComponentToken> = {
   "component.type.number.size": to("font.size.number"),
   "component.type.number.variant": to("font.numeric"),
   "component.mark.background": to("color.sidebar.background"),
-  "component.mark.text": to("color.brand.primary"),
+  "component.mark.text": to("color.sidebar.text"),
   "component.home.tile.background": to("color.surface"),
   "component.home.tile.border": to("color.border.hairline"),
   // Skeleton and motion
