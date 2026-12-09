@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: G2-approved (9 Dec 2026, `6d58e4875387`); changed at the plan stage by SCH-01 to SCH-05 (`checklists/spec-changes.md`), re-approved at G3
+**Status**: G2-approved (9 Dec 2026, `6d58e4875387`); changed at the plan stage by SCH-01 to SCH-06 (`checklists/spec-changes.md`), re-approved at G3
 
 **Input**: User description: "Feature F-027 - Dashboards and role-based reporting. Create the feature with --number 27 --short-name dashboards-and-role-based. Describe WHAT is wanted and why, never how it is built. Brief: FS section 6.12, with the report connector CON-10 and its mock. A viewer sees in a report only what they may see in the app. Includes the seed for each mock in this feature, built by script from the synthetic data pack with each item's scope, sensitivity and who may see it (SYN-SEED-01 to SYN-SEED-06), and the answer-key entry for each connector test (SYN-KEY-06). Out of scope: nothing stated Before you finish, run the specify list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds."
 
@@ -547,7 +547,7 @@ Answer each. "Yes" triggers the named assessment before G3.
 | P-02 | Proposal | The reports mock's status view shows no row content (FR-038), as F-007 and F-019 did. | Tech lead | G3 |
 | P-04 | Proposal | What the areas show (FR-003): current risks = Open risks by level; engagement activity = confirmed interactions per month; outstanding commitments = not Done, in Open, In progress and Overdue. No approved source defines them. | Product owner | G2 |
 | P-03 | Proposal | A "simple chart" is the count of the list's rows by one shown column, as labelled bars with a table twin (FR-022). | Product owner | G2 |
-| OI-01 | Open item for a person | The permission register holds no Power BI entry (**Observed**, `graph-permission-register.yaml` v2.7.0). The security lead records the delegated permission CON-10 uses; until then the connector runs in simulated mode only (FR-034, FR-037). The register is human-owned. | Security lead; architect | Before G3 (record); approval before sandbox use |
+| OI-01 | Open item for a person | The permission register holds no Power BI entry (**Observed**, `graph-permission-register.yaml` v2.7.0). The security lead records the delegated permission CON-10 uses; until then the connector runs in simulated mode only (FR-034, FR-037). The register is human-owned. | Security lead; architect | Before the first sandbox run (record and approve) |
 | OI-02 | Open item for a person | SYS-008 `residency` is a placeholder (`<confirm capacity region; must be Australia>`). A person records the capacity region; the connector refuses sandbox until it is recorded as Australia. The catalogue is human-owned. | Architect | Before sandbox use |
 | OI-03 | Open item for a person | FS-RPT-04 **[Confirm Power BI method]** and FS O13 (access method and its effect on the 10-second target). The catalogue already says "signed-in user, so row-level security applies". The proof is a sandbox run of IT-18, IT-32 and NFR-PERF-04 by a person. | UST architecture | Before pilot (F-036) |
 | OI-04 | Open item for a person | FS O5 and FS-RPT-07 **[Confirm: Board log-in]** stay with the client. This build follows SIM §6.2 "Packs only" (Q2). | Product owner (with client) | Before client release |

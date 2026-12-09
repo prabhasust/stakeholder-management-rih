@@ -338,6 +338,7 @@ paths:
           description: Deleted.
           headers:
             X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '404': {$ref: '#/components/responses/NotFound'}

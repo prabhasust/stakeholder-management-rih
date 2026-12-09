@@ -10,12 +10,12 @@ security lead and the compliance owner decide the items marked for them. Approvi
 
 | File | SHA-256 |
 |---|---|
-| `specs/027-dashboards-and-role-based/spec.md` (changed by SCH-01 to SCH-05; G2 re-approval) | `59ceeedb20113ecde6474ddfd452d51502c51fee40aa9d181b92f587c81afd61` |
-| `…/plan.md` | `d8504a96f8a34404f613f2848991889f95606c8f435d7c5ced6dd94355ec96a2` |
-| `…/research.md` | `4bd2a799c7586c5c015baf7911a5c7afe3a5fe8ab5871ac9a704eff16cf71fd2` |
-| `…/data-model.md` | `1c96fae324a53ae5ecd1a5c55436e0e0f7d6acdc987a3f9d5c06d87f136e3adf` |
+| `specs/027-dashboards-and-role-based/spec.md` (changed by SCH-01 to SCH-06; G2 re-approval) | `ca88d6843acebea6ca462ba6cba8ad7a3761e3bb1c43382c6d891f831407ddf0` |
+| `…/plan.md` | `34ab8283e1e32b237255f3e071c6864b7f08114fb5d75d65dec3fa8608c88170` |
+| `…/research.md` | `c7ca9623313c4b7c735478939e3182a5d39966ad358e916b7d5e2b5334ad3794` |
+| `…/data-model.md` | `6aacb165227a21d315b70486c9080db674d137956a51200ee926ccb33ae7b3dd` |
 | `…/quickstart.md` | `b30a27090166ba01627c587c26fa0f3525952744dc201e1a414d9dd44956d40b` |
-| `…/contracts/reports-bff.openapi.yaml` | `2387408a8fd9e79ee16ed6f01212f9f9286d736e3191403122386b1e0f18b157` |
+| `…/contracts/reports-bff.openapi.yaml` | `bd7f91d587b9c64aa489aafe7599eac665835e2e3a95e6f8f6313da0a6450d63` |
 | `…/contracts/reports-powerbi.openapi.yaml` | `0fdafb478286c3d248ed03b274823ea75159831cac8a79fa3b1e4e8aef6ebfef` |
 | `…/contracts/reports-port.md` | `f38fcf47250aeba42cc2685b6cd723ce17a00cb9653b6d51b4fcb7e1a4dbe58c` |
 | `…/contracts/reports-seed.schema.json` | `5b5e584a869d13a4803badb7a98d3545942222e94ec3783fa5455d79db7d3267` |
@@ -29,16 +29,16 @@ security lead and the compliance owner decide the items marked for them. Approvi
 | `…/architecture/change-requests.md` (CR-F027-01 to CR-F027-08) | `5aa846bfd672c1fd5868afb6d20c764d1a548a865b1c2214fc8935f0508a3634` |
 | `…/connector-specification.md` (D11) | `b6f3b2b1387d7817b1fbd17cdc0827b6176d4c8bd2304961fcba935e4307d736` |
 | `…/mock-specification.md` (D15) | `145163d393f74495651c1d46a2cdf3dca09adddea8bbf34628b4d21548eeecb6` |
-| `…/threat-model.md` (D04) | `466da312e5aa392d368f8beda5e292a3ce9aabd472e8e3e9698d5c38329a841e` |
+| `…/threat-model.md` (D04) | `a0856ab330485efb42e08618843548a651d7d0434d7785c9e2fb905d4049ae70` |
 | `…/privacy-assessment.md` (D12) | `8a08545c54295dbfc1b77251b8b8ad2508030d6cdb1f581af3e0b53a4c21b9f3` |
-| `…/ring-fencing-residency.md` (D14) | `c8f4bc5765971beb86b71e04d06571d9922c3c8b2d7234db2e319f7d0f1ef982` |
+| `…/ring-fencing-residency.md` (D14) | `650ec7237909b4f17ec7ae8a475bb0557471cb4ebff4b880496f30015b6aca52` |
 | `…/nfr-verification-plan.md` (D05) | `751b9889923452456e9e730c092b23abd86c243e5be02bd30327994a4244230a` |
-| `…/test-strategy.md` (D07) | `f324353386cb4a0a1ff8c1b8086e3dbc5b9a78488e2921e4b5973cf99ada1e97` |
-| `…/cost-model.md` (D13) | `ce66dd218f68685c757867633b35d0d4db22f1a417c53c447cec3ccb38073743` |
-| `…/checklists/spec-changes.md` | `ac0e6acd8a8e42d58ab629cbfbd9b0a4595756c9ba53b3ba8064417c94160c90` |
-| `…/checklists/open-items.md` | `9f1803616006fe534d98c60fa0b4c3e01bce671de56b63f03eeeab7d2e728c75` |
+| `…/test-strategy.md` (D07) | `44e2416270eb30fd186be5cf4576b476d0c86cc569152b856c626d93a401d7ad` |
+| `…/cost-model.md` (D13) | `04aa8fbabcf5db4fb40854a4ebe37287cc023783d0bff34ab1ac97c48f23eca1` |
+| `…/checklists/spec-changes.md` | `aa3e55c4c3426efc50b5fa20fd43540ec0e1dd5676b088dfb0eccc223b5b2fe3` |
+| `…/checklists/open-items.md` | `1680af2df2551a7f3347b1ce4a40863e230e83d5988071defb55e4c5ea8cc4fb` |
 | `…/checklists/requirements.md` (unchanged from specify) | `a8828e89381f43f51b0de1e5bfe1bd9a4001c276cc4bb740f794f443fc952c27` |
-| `docs/architecture/architecture.md` (proposed change: new §19; before `9ab72681e73c`) | `5a3f9ba525eb8b06f1a80fc82896646ca25ce71398ac6d1d650d830c1e655864` |
+| `docs/architecture/architecture.md` (proposed change: new §19; before `9ab72681e73c`) | `2986892fd3ac345918dd69e3652b7116a76b8c286f2f060c3ef356d9e143e748` |
 
 Hashes from `check_gate.py --hash` on the files as they are now (**Observed**). The pack itself is not hashed.
 
@@ -50,8 +50,9 @@ Hashes from `check_gate.py --hash` on the files as they are now (**Observed**). 
 2. **No embedded report, no direct call** (ADR-F027-01): the hub draws every view from the viewer's rows in every mode,
    because an embedded report would need the hub's access rules on a direct call (NFR-INT-06, IA-01). Spec changed (SCH-01).
 3. **Reports carry `general` columns only**: organisation names and "Me" come from the hub's own reads as the viewer
-   (ADR-F027-05; SCH-03); every row is checked again with F-006's rule; restricted rows never received; one log entry per
-   request.
+   (ADR-F027-05; SCH-03); every row's record is re-read as the viewer at the moment of the request and checked again with
+   F-006's rule, so a level raised or a scope changed after the last refresh takes effect at once (data-model §4.3,
+   T-RF-03); restricted rows never received; one log entry per request.
 4. **Exports and board pack** written by the hub's own small Office-file writer (no new package, ADR-F027-03), marked,
    logged, sent only to the user; **personal views** owner-only in a new Dataverse table (ADR-F027-04).
 5. **Seed and answer key** by script (pack 2.15.0 → 2.16.0); eight additive change requests on merged features.
@@ -71,16 +72,18 @@ Hashes from `check_gate.py --hash` on the files as they are now (**Observed**). 
 | Check | Result |
 |---|---|
 | `check_gate.py --gate G2` (before planning) | PASSED (**Observed**) |
-| `check_gate.py --feature 027 --gate G2` (now) | **FAILED: STALE**, `spec.md` changed after approval (**Observed**). Expected: SCH-01 to SCH-05; approving G3 re-approves it |
+| `check_gate.py --feature 027 --gate G2` (now) | **FAILED: STALE**, `spec.md` changed after approval (**Observed**). Expected: SCH-01 to SCH-06; approving G3 re-approves it |
 | `check_gate.py --baseline` | PASSED (**Observed**) |
 | `check_residency.py` | PASSED: 0 region problems, 12 unrecorded locations, none added by F-027 (SYS-008's is already counted) (**Observed**) |
 | `check_graph_scopes.py` | PASSED: 0 problems (**Observed**) |
 | Contract parse (temporary Vitest test, deleted afterwards) | **PASSED 7/7** (**Observed**): both OpenAPI files and both JSON schemas parse; every `$ref` resolves, including cross-file refs; every scalar carries `x-data-class`; both schemas compile with Ajv 2020 strict (`allowUnionTypes`, `x-data-class` as an annotation keyword) |
 | Spectral lint | **not run** (not installed; DEC-F027-11, a person by G5) |
 | build, test, lint, type check, security scan | not run (no product code changed at plan stage) |
-| E-reviews (E02, E03, E09, E12) | **not run**: the agent does not arrange its own review (A1 rule 11). E09 on the `FILTER-014` provision is OI-F027-05 |
+| E02 and E03 | Run by the independent reviewer, pass 1 (`reviews/plan-review.md`): one blocking finding (stale second check), now fixed by the live re-read; the worth-fixing items are applied. Pass 2 not yet run |
+| E09 (`FILTER-014` marker) and E12 | **not run**: the agent does not arrange its own review (A1 rule 11); the coordinator runs them before approval (OI-F027-05) |
+| Spectral lint | A person by G5 (DEC-F027-11) |
 
-No Critical or High finding is open from any review, because none has run yet.
+No Critical or High finding is open from the reviews that ran, once pass 2 confirms the fix.
 
 ## 5. Assumptions and open questions
 
@@ -89,7 +92,7 @@ No Critical or High finding is open from any review, because none has run yet.
 
 | Id | For whom | By |
 |---|---|---|
-| DEC-F027-07 / OI-01 | Record the Power BI delegated permissions; approve before sandbox | Security lead; before G3 (record) |
+| DEC-F027-07 / OI-01 | Record the Power BI delegated permissions and approve them | Security lead; before the first sandbox run (SCH-06; simulated mode needs neither) |
 | OI-02 | SYS-008 region | Architect; before sandbox |
 | DEC-F027-10 | Vendor facts **[Confirm]** | Architect; before first sandbox run |
 | DEC-F027-11 | Spectral lint; vendor error bodies | Tech lead; G5 |
@@ -104,11 +107,24 @@ Options for each: `checklists/open-items.md`. OI-05 is decided (DEC-F027-04).
 
 ## 6. Changes since last approval
 
-`spec.md` SCH-01 to SCH-05 (`checklists/spec-changes.md`): no embedded report in any mode (FR-048, Story 1 scenario 16,
+**Baseline departure you are deciding (not a wording change).** The baseline says "Embedded Power BI: Board, Executive,
+Engager tabs" (`functional-spec.md` S14, line 634) and "Power BI reports embedded in the web app and Teams" (line 111);
+only FS-RPT-04's method (line 355) and O13 (line 778) carry **[Confirm]**, and SYS-008's catalogue `pattern` also says
+"embedded". The plan does not embed (DEC-F027-04, ADR-F027-01, OI-03): an embedded report is a direct call whose result
+needs the hub's access rules, which NFR-INT-06 forbids. O13 belongs to the UST architecture; under WVR-001 the product
+owner holds the architect role, so approving G3 settles it.
+
+**Change after plan review 1 (security lead's decision, applied):** the second check re-reads each row's record as the
+viewer at the moment of the request (data-model §4.3; DEC-F027-08; T-RF-03), so the earlier residual lag risk is gone.
+Extra store calls are counted in the plan's performance table (quick check only, WVR-PERF-01). Rollback now reads
+"revert, then restore CR-F027-03's keys in a follow-up commit". `deletePersonalView` declares 400. DEC-F027-07's gate is
+"before the first sandbox run" (SCH-06).
+
+`spec.md` SCH-01 to SCH-06 (`checklists/spec-changes.md`): no embedded report in any mode (FR-048, Story 1 scenario 16,
 Q5, governance flag); theme-file wording (FR-024, Story 1 scenario 13); responsible person and viewers as seed-only fields
 and no organisation name in report rows (FR-042, Story 6 scenario 5, Key Entities, data table); CON-12 not used, OI-05
-decided, OI-06 catalogue part closed, direct-call coverage rows not applicable; status line. No requirement added or
-removed.
+decided, OI-06 catalogue part closed, direct-call coverage rows not applicable; status line; OI-01 gate (SCH-06). No
+requirement added or removed.
 
 ## 7. Agent self-check
 
@@ -125,7 +141,7 @@ removed.
 - No human-owned file edited. The agent-context update step was skipped, as `AGENTS.md` requires. The setup script was
   not runnable here (permission); the plan was written directly, with the same result.
 - A temporary test file (`tests/unit/zz-f027-contract-check.test.ts`) was used for the contract check and deleted; the
-  driver's snapshot commit may hold it briefly.
+  deletion and every edited plan file must be in the commit that goes to the approver.
 - No stop events. INJECTION-SUSPECT: none.
 
 ## 8. Recommendation (the agent's, not a decision)

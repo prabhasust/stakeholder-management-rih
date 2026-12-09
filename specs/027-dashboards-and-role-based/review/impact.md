@@ -1,21 +1,19 @@
-# Impact of feedback round 2 on other artifacts
+# Impact of plan feedback 1 on other artifacts (F-027)
 
-No plan, tasks or analysis exist yet. Later stages must pick up: escalated-risk rows hold level, escalating role and
-date, with no name and no description text (FR-003, FR-004); the hub, not the reporting service, counts a viewer's
-restricted rows for the log (FR-014); the answer key's escalated-risk entries use the role wording; OI-09 now also
-covers FS-RSK-02.
+**Ready for review (G3).**
 
-# Impact of feedback round 1 on other artifacts
+| Artifact | Effect |
+|---|---|
+| `spec.md` | OI-01 "By" wording only (SCH-06). FR-010 is unchanged; the plan now meets it as written. |
+| `tasks.md`, `analysis.md` | Not yet written (G3 is the gate under review). When they are, they must carry: a first task writing `T-RF-03` (`tests/security/reports-live-recheck.test.ts`) failing before `row-check.ts` gets its live re-read; the store-call count in the `T-PERF-01` quick check. |
+| Seed and answer key | No change. `T-RF-03` changes records in the store after the seed's refresh; it does not reseed. |
+| Contracts | `reports-bff.openapi.yaml`: `deletePersonalView` declares 400. No other contract changes (the re-read is internal to the BFF). |
+| Cost | Run cost stays zero: the extra store calls use the existing records store and add no licence or resource. |
+| G3 pack | Hashes, summary, review results, baseline-departure paragraph and changes section updated. |
 
-The spec gate is the first stage, so no plan, tasks or analysis exist yet. What later stages must pick up:
+## Sources used
 
-- **Plan (G3)**: the first task verifies the ten fixed viewer ids (A-05). The plan names where a personal view
-  lives and treats it as an access-controlled surface (A-12, D12, D14). The plan decides how each build word
-  (backend-for-frontend, contract file, theme file, embedded report) is built. The data model has no name
-  field, no status rating and no restricted row in report rows.
-- **Seed and answer key**: restricted rows are plants returned to no viewer (FR-042, FR-045); the owner is an
-  identifier, not a name; figures for viewers cleared to Ministerial – restricted are the `general` and
-  `sensitive` counts only.
-- **Screens**: the "Restricted records are not included in reports" statement (FR-049) is on every view,
-  drill-through, export and board pack; the owner filter offers "Me" only.
-- **Decisions by a person**: OI-09 baseline change request for FS-RPT-01 and FS-RPT-03; Q1 options B or C later.
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/027-dashboards-and-role-based/review/plan-feedback-1.md` | pass 1 | not hashed |
+| `specs/027-dashboards-and-role-based/reviews/plan-review.md` | pass 1 | not hashed |

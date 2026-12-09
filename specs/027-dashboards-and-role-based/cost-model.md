@@ -18,7 +18,7 @@ WVR-001). The agent does not decide accounting treatment or invent a price (P14)
 **Proposed build-or-run class** (finance confirms): build — feature development; run — licence reuse (LIC-005) and
 platform hosting (F-011).
 
-**Rollback cost**: reverting the merge commit and regenerating the pack (`npm run generate`); no data migration in
+**Rollback cost**: reverting the merge commit, restoring CR-F027-03's log keys in a follow-up commit, and regenerating the pack (`npm run generate`); no data migration in
 simulated mode; in a hosted environment the `srih_personalview` rows are archived before the table is removed. No
 licence or resource to release.
 
