@@ -22,7 +22,7 @@ test.afterAll(() => {
 async function inboxLoad(page: Page): Promise<number> {
   await moveTo(page, "/");
   const started = Date.now();
-  await moveTo(page, "/capture");
+  await moveTo(page, "/capture-inbox");
   await expect(page.getByRole("listbox", { name: "Items to confirm" })).toBeVisible();
   return Date.now() - started;
 }
@@ -60,12 +60,12 @@ test("nfr_003 the measure can fail: a list held back longer than the budget is o
 });
 
 test("nfr_perf_02 with mail 10 s slow the review is usable at once and says the original cannot be opened", async ({ page, request }) => {
-  const authorization = await signInAsCaptureUser(page, userOf("CAP-C01-email-saved-with-attachment"));
-  const itemId = await saveEmail(page, authorization, "CAP-C01-email-saved-with-attachment");
+  const authorization = await signInAsCaptureUser(page, userOf("CAP-C01-letter-from-known-stakeholder"));
+  const itemId = await saveEmail(page, authorization, "CAP-C01-letter-from-known-stakeholder");
   await setMailFault(request, "slow");
   try {
     const started = Date.now();
-    await moveTo(page, `/capture/${itemId}`);
+    await moveTo(page, `/capture-inbox/${itemId}`);
     await expect(page.getByRole("button", { name: "Confirm and save" })).toBeVisible();
     const usableMs = Date.now() - started;
     const title = page.getByRole("textbox", { name: "Title (Required)" });

@@ -1,4 +1,4 @@
-**Needs input**
+**Needs input** (pictures to be retaken in theme version 3)
 
 # F-018 screen pictures against design-system.md 12.3 and theme version 3 (T074)
 

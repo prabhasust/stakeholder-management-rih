@@ -185,7 +185,8 @@
  * The browser moves focus into the date box's own parts, where the shared :focus-visible ring never matches, so the
  * ring is drawn whenever the box holds focus (as on the interaction form).
  */
-.capture-fields input[type="datetime-local"]:focus-within {
+.capture-fields input[type="datetime-local"]:focus-within,
+.capture-period input[type="date"]:focus-within {
   outline: var(--component-focus-width) solid var(--component-focus-ring);
   outline-offset: var(--component-focus-offset);
 }
