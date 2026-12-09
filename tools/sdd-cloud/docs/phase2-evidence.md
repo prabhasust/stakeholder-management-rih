@@ -78,6 +78,12 @@ dispatcher, so each queued run is started by hand on the job for its class (`lig
    `.sdd/review/<F-NNN>/pictures-check.md` and its sheets before you decide the pr gate (Q13).
 5. Run no `sdd` stage command for this feature on the laptop between these steps (T036: "no local
    process ran the feature's stages").
+6. **While a stage runs** (from an image built after the owner decision of 9 Dec), from another
+   terminal with `SDD_FEATURE` set:
+   - `bash /Users/karansai/code/srih-sdd-cloud/.local/sdd-cloud-t036.sh peek` prints the step,
+     the tasks ticked and the minutes since the last change, and fetches the newest checkpoint.
+   - `... logs --follow` prints the stage log from the `sdd-cloud` log bucket as it grows.
+   - Neither changes a branch, the worktree or `.sdd`.
 
 If a stage ends in anything but a gate, `pull` says so (`failed at …`, `stopped`, `usage-limit`,
 `merge-conflict`, `secret-found`); record it in part D and tell the builder. A run that never
@@ -134,6 +140,44 @@ after it, twice, and nothing came back.**
     3. `bash .local/sdd-cloud-t036.sh stage`.
 - **Still open:** any other fault after a stage has run (an upload failure, say) still makes Cloud
   Run run the whole stage again (`implementation-notes.md`, "T036 finding").
+
+**Finding 2 (9 Dec 2026): a `secret-found` result has no release path for a confirmed false
+positive.**
+
+- **Observed (coordinator and owner):** run `F-021-20261208T222720-f970` was held as
+  `secret-found`. The finding was a 36-character UUID used as a test key in
+  `tests/system/commitment-create.test.ts:178`; the owner judged it a false positive.
+- `lease break` gives the feature back to the laptop as it was sent and drops the stage's work.
+  So the owner fetched the quarantined bundle from `quarantine/<run-id>/` by hand.
+- **Open:** a command to release a quarantined result after a person confirms the finding is not
+  a secret (PROPOSAL: `sdd-cloud release-quarantine F-NNN --reason "..."`, which pulls the held
+  outputs and records who released them and why). Not built; FR-34 has no release step, so this
+  needs the owner's decision first.
+
+**Finding 3 (9 Dec 2026): owner records and the helper's pull message.**
+
+- `records: []` in `sdd-cloud.yaml`, so `sdd-cloud records` cannot place the seed review records.
+  The destinations are the owner's to name (plan section 3); until then a record goes in by hand.
+- The T036 helper stopped without logging why when `pull` refused. Fixed in
+  `.local/sdd-cloud-t036.sh` on 9 Dec: a refusal's message now goes to the results file before
+  the helper stops.
+
+### Owner decision, 9 Dec 2026: progress tracking before more cloud builds
+
+The owner's words (coordinator session, about 18:00): "need to add this as a requirement to track
+progress in cloud delegated feature builds".
+
+- **Why:** F-021's implement stage (run `F-021-20261209T012751-a8c0`, execution `sdd-step-drccp`,
+  heavy job, running since 01:28 UTC) showed nothing while it ran. There were no Cloud Logging
+  lines for the execution, the run folder held only `input/`, and the lease had not changed since
+  `running`. "How far has it got?" had no answer until the stage ended.
+- **Decision:** FR-35 (a progress record while the stage runs) and FR-45 (`sdd-cloud peek`) are
+  required before more cloud-delegated feature builds. T039, T041 and the part of T043 that reads
+  Cloud Logging while a stage runs (FR-42) are built now, ahead of the rest of phase 3. The
+  builder's notes record the order (`implementation-notes.md`, "Phase 3, pulled ahead");
+  `tasks.md` and plan section 16 are unchanged.
+- **The running F-021 job cannot gain this:** its image is fixed. Progress shows from the first
+  execution after the owner rebuilds and applies the image.
 
 T036 is verified when: every gate up to pr was reached and decided with `decide`; each `pull` was
 clean; no local process ran the feature's stages; the cloud's pictures were compared with the

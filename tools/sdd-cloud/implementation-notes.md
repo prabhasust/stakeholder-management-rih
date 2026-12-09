@@ -3,6 +3,112 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 3, pulled ahead: progress tracking (owner decision, 9 Dec 2026)
+
+- **The owner's words** (coordinator session, 9 Dec about 18:00): "need to add this as a
+  requirement to track progress in cloud delegated feature builds".
+- **Why (Observed by the coordinator):** F-021's implement stage (run
+  `F-021-20261209T012751-a8c0`, execution `sdd-step-drccp`) showed nothing while it ran: no Cloud
+  Logging lines for the execution, only `input/` in the run folder, and a lease unchanged since
+  `running` at 01:28 UTC.
+- **Why the log was empty (Observed in the code):** the agent's output goes to
+  `.sdd/logs/F-NNN.log` inside the container, which is uploaded only when the stage ends. The job
+  captured the driver's own output and printed it only at the end. Python also holds back the
+  job's own prints when its output is not a terminal, so even those arrive late.
+- **Decision:** FR-35 and FR-45 are required before more cloud-delegated feature builds. T039,
+  T041 and the part of T043 that reads Cloud Logging while a stage runs (FR-42) are built now,
+  ahead of the rest of phase 3. **This note records that order.** `docs/tasks.md` is not
+  reordered, because the builder only ticks its boxes, and plan section 16 is a person's to change.
+  T040 (resume from a checkpoint), T042's events and `watch`, the `status` table (FR-41) and
+  the rest of phase 3 stay where they were.
+- **What the laptop shows. PROPOSAL, for the owner to confirm:**
+  - `sdd-cloud peek F-NNN` (built now) prints:
+    - the Spec Kit step;
+    - the tasks ticked out of the total;
+    - the minutes since the work last changed, and how old the record is;
+    - the newest checkpoint, fetched into `refs/sdd-cloud/peek/F-NNN` to read with git.
+  - `sdd-cloud logs F-NNN [--follow]` (built now) prints the execution's lines from the
+    `sdd-cloud` log bucket while it runs.
+  - In the job, every progress record is also one line in Cloud Logging, and the stage log is
+    copied to Cloud Logging as it grows, with the credential removed (FR-34).
+  - Not built:
+    - The `sdd-cloud status` table (FR-41) stays in T043.
+    - The laptop's `sdd status` cloud row (`cloud running <run>`) comes from the driver
+      (`tools/sdd.py`), which the builder may not edit. Showing progress there needs a person's
+      change to the driver's adapter.
+- **The running F-021 job cannot gain this:** its image is fixed. Progress shows from the first
+  execution after the owner rebuilds and applies the image.
+
+### T039, T041: the progress record, checkpoints and `peek`
+
+- **One thread beside the stage** (`progress.StageWatch`), started before step 7's merge and
+  stopped after the stage and any retry. Stopping copies the rest of the log and writes a last
+  record, so `progress.json` shows where the stage ended. Each of its steps catches its own
+  failure and prints one line: progress must never stop a stage.
+- **Intervals:**
+  - the plan's PROPOSAL values: a record every 5 minutes and a checkpoint every 15;
+  - the first record comes in the first tick, so `peek` has something within seconds;
+  - the job's Terraform sets no interval; tests shorten them with `SDD_PROGRESS_SECONDS`,
+    `SDD_CHECKPOINT_SECONDS` and `SDD_LOG_FOLLOW_SECONDS`.
+- **The step** is the newest Spec Kit run's `current_step_id` and `status`. The newest is the run
+  whose `state.json` changed last, because Spec Kit rewrites that file at every step.
+- **Tasks** are counted with the driver's pattern for a task line (`tools/sdd.py`,
+  `task_counts`), in the `tasks.md` of the folder `.specify/feature.json` names.
+- **The last change** is the newest of the branch's last commit and the files git lists as
+  modified or new. Ignored files such as `node_modules/` do not count.
+- **No git lock is taken:**
+  - the record uses `git log` and `git ls-files`, which never write the index;
+  - the checkpoint uses `tree_hash`'s temporary index, `commit-tree`, and a ref of its own
+    (`refs/sdd-cloud/checkpoint`).
+  - So the agent's own `git add` and `git commit` never meet a lock held by the thread.
+- **A checkpoint is scanned before it is uploaded** (FR-34): gitleaks and the credential check,
+  on the commits the bundle carries. If the scan finds something, the checkpoint is not uploaded,
+  and the record says "held back" with the finding (never the secret). The bundle holds only the
+  commits after the head the laptop sent, which the laptop already has, so it stays small.
+- **`peek`:**
+  - fetches the bundle into `refs/sdd-cloud/peek/F-NNN`, which is not a branch;
+  - changes no branch, worktree, index or `.sdd` file (the test compares all four before and
+    after);
+  - works for `running` and `held`; refuses when the laptop holds the feature; for `queued`, says
+    there is nothing yet.
+
+### Live log (part of T042 and T043, FR-42)
+
+- **Why the log was empty:**
+  - Python held back the job's own prints until the process ended. `main` now makes stdout and
+    stderr line-buffered.
+  - The agent's output only went to `.sdd/logs/F-NNN.log` in the container.
+- **The fix in the job:**
+  - The thread copies each new complete line of that log to the job's output every 10 seconds
+    (PROPOSAL), with the credential's value removed. A line still being written waits for its
+    end, so a value written in two pieces is still removed.
+  - The driver's own lines, printed when it ends, are now cleaned the same way. Before, they were
+    printed as they were.
+  - As with the uploaded `log.txt`, the log lines get the credential check but no gitleaks scan.
+  - The copy shows what the tools have written to the log so far. A tool that holds its output
+    until a step ends (Claude Code's `-p` text output does) leaves the log quiet during that
+    step. The progress record still comes every 5 minutes. **Inferred** from how output reaches
+    the log; not yet seen in a real execution.
+- **A quarantined stage leaves nothing outside quarantine:** if the final scan finds a secret,
+  the job deletes the attempt's `progress.json` and `checkpoint.bundle`, so the attempt folder
+  stays empty, as FR-34's test requires. A checkpoint is only uploaded after its own scan, but
+  the stage as a whole is held back.
+- **Where the copy lives:** the stage log now also stays in the `sdd-cloud` log bucket, in
+  Australia, for `log_retention_days`. It is the same text the bucket's `log.txt` holds after the
+  run.
+- **`sdd-cloud logs F-NNN [--follow]`:**
+  - reads the execution's entries with `gcloud logging read` on that bucket's `_AllLogs` view,
+    oldest first, from the time in the run ID;
+  - `--follow` reads again every 15 seconds (PROPOSAL) from the last line's time;
+  - it stops after one more read once the lease is no longer `running`.
+  - No Google logging library was added: gcloud is already the owner's tool, and a new library
+    would need an ADR.
+- **The execution filter (ASSUMPTION, not yet checked against a real execution):** Cloud Run's
+  logging page lists the label as `execution_name`, and job entries may carry it as
+  `run.googleapis.com/execution_name`, so the filter asks for either.
+- **Not built (stays in T042 and T043):** the log from the bucket after the run, `--execution`,
+  events, `status` and `watch`.
+
 ## Phase 2
 
 ### T036 finding: the job's status check after a stage (9 Dec 2026)
