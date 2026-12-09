@@ -50,6 +50,22 @@ test("TS-18 the header and Home show the count and lead to the inbox", async ({ 
   await expect(page.getByTestId("page-title")).toHaveText("Capture inbox");
 });
 
+// The count takes room in the header: on a laptop it must not push the bar onto a second line (F-010 FR-002).
+for (const width of [1280, 1366]) {
+  test(`TS-18 the header stays on one line with the count at ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await signInAsSeeded(page, SE_LEAD());
+    await moveTo(page, "/framework/records/issue");
+    await expect(page.getByTestId("header-place-capture-inbox").getByRole("link")).toBeVisible();
+
+    const breadcrumb = page.locator(".shell-header .breadcrumb");
+    const name = (await breadcrumb.boundingBox())!;
+    const menu = (await page.locator(".shell-header .user-menu > button").boundingBox())!;
+    expect(Math.abs(name.y + name.height / 2 - (menu.y + menu.height / 2))).toBeLessThan(8);
+    expect(await breadcrumb.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
 test("TS-18 an empty inbox says what to do, and the header shows no count", async ({ page }) => {
   await offerNoMeetings(page);
   await signInAsSeeded(page, ENGAGER());

@@ -568,6 +568,25 @@
   }
 }
 
+/*
+ * F-018: on a small laptop there is no room for the search words beside a header count, and the bar would take a second
+ * line. The search box becomes an icon button, as on a phone; its words stay its accessible name.
+ */
+@media (min-width: 1200px) and (max-width: 1365px) {
+  .shell-header:has(.header-count) .header-search {
+    flex: 0 0 var(--size-touch);
+    min-width: var(--size-touch);
+    justify-content: center;
+  }
+
+  .shell-header:has(.header-count) .header-search-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
 /* Phone width: the bottom bar takes the place of the sidebar. */
 @media (max-width: 767px) {
   .shell {

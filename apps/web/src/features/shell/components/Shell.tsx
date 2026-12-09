@@ -100,8 +100,19 @@ const AskPane = lazy(() => import("../../ask/components/AskPane"));
 // Only a phone opens it, so it is fetched on the first press of More and does not add to the first load (F-010's
 // budget). Whether it is open is held here, so a press before it has arrived is not lost.
 const MorePanel = lazy(async () => ({ default: (await import("./MorePanel")).MorePanel }));
-// The command palette is fetched on the first Ctrl+K or press of the search box, for the same reason.
-const CommandPalette = lazy(async () => ({ default: (await import("./CommandPalette")).CommandPalette }));
+
+/**
+ * The command palette, fetched just after the shell is shown: it stays out of the first load (F-010's budget) and is
+ * already there at the first Ctrl+K, so its list is complete as soon as it opens (F-013 FR-044). Not `lazy`, which
+ * would fetch it only at that first press and show nothing until it arrived.
+ */
+function useCommandPalette() {
+  const [palette, setPalette] = useState<typeof import("./CommandPalette")>();
+  useEffect(() => {
+    void import("./CommandPalette").then(setPalette);
+  }, []);
+  return palette?.CommandPalette;
+}
 
 export function Shell({ settings, session, onSignOut, status, askBff }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
@@ -173,7 +184,8 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
     setMoreWanted(true);
     setMoreOpen(true);
   };
-  // The palette keeps its own state once it is there; until then the first request is remembered here.
+  // The palette keeps its own state once it is there; a request made before it has arrived is remembered here.
+  const CommandPalette = useCommandPalette();
   const [paletteWanted, setPaletteWanted] = useState(false);
   useCommandPaletteShortcut(useCallback(() => setPaletteWanted(true), []));
   // F-028: signing out first aborts any question in flight and empties the pane, so nothing arrives later (T-MEM-02).
@@ -226,7 +238,7 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
         </Suspense>
       )}
       <Footer shell={settings.shell} buildVersion={settings.buildVersion} onOpenPrivacyNotice={onOpenPrivacyNotice} />
-      {paletteWanted && <Suspense fallback={null}><CommandPalette allowedKeys={session.allowedItemKeys} openAtStart /></Suspense>}
+      {CommandPalette && <CommandPalette allowedKeys={session.allowedItemKeys} openAtStart={paletteWanted} />}
       {/* F-018: the session tick and the inbox count, for capture users only. */}
       <CaptureShellParts />
     </div>
