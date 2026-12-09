@@ -87,7 +87,10 @@ function readRecords(seed: MockSeed): Rec[] {
   });
 }
 
-const dayOf = (iso: string) => iso.slice(0, 10);
+// The reports count by the Canberra day (data-model sections 1.2 and 2.1), so a time late in a UTC day is the next day.
+// Worked out here, not with the hub's helper, so that the key does not share a mistake with the code it checks.
+const canberraDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" });
+const dayOf = (instant: string) => canberraDate.format(new Date(instant));
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 const monthOf = (day: string) => day.slice(0, 7);
 

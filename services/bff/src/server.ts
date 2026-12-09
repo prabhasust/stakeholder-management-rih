@@ -76,6 +76,8 @@ import type { CaptureDoorServices } from "./api/capture-door-call";
 import { isMatchingSwitchedOn } from "./capture/calendar-matching-switch";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
 import type { SaasBackendServices } from "./saas/settings";
+import { dashboardRouteOf, serveDashboards } from "./reports/dashboard-routes";
+import type { ReportsServices } from "./reports/report-types";
 import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
 
 const MAX_AUTHORIZATION_CHARACTERS = 8192;
@@ -125,6 +127,8 @@ export interface BackendOptions {
   securityEvents?: SecurityEventOutbox;
   /** F-041: what the SaaS routes need. Without it they answer 503 and nothing leaves the hub (fail closed). */
   saas?: SaasBackendServices;
+  /** F-027: CON-10 and the viewer's reporting token. Without them the dashboard routes answer 503 (fail closed). */
+  reports?: ReportsServices;
   /**
    * Test only (F-018 data-model §3.1): switches calendar matching on. Refused at start unless the mode is `simulated`
    * and the test harness variable is set, so no other build can read a calendar before DEC-F018-27 is decided.
@@ -257,7 +261,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
-  | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write";
+  | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write" | "dashboards";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -265,6 +269,8 @@ const SAAS_CHANGES_PATH = "/api/v1/saas/changes";
 const SAAS_HEALTH_PATH = "/api/v1/saas/health";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  // F-027's dashboard reads.
+  if (dashboardRouteOf(method ?? "", path)) return "dashboards";
   // F-018's capture doors, split by what the door takes: a body, a query, or neither.
   const captureRoute = captureRouteOf(method, path);
   if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
@@ -318,7 +324,7 @@ const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-writ
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
 const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "saas-changes", "capture-query"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "saas-changes", "capture-query", "dashboards"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -649,6 +655,18 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale If-Match is 412 on the risk doors, as on the register's.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
+    }
+    if (apiRoute === "dashboards") {
+      // A hosted backend with no shared cursor key serves no paged read (F-013 R-09).
+      if (!options.reports || !cursorKey) return sendProblem(response, "unavailable", requestId);
+      const served = await serveDashboards(
+        { access, settingsReader, diagnostics: accessDiagnostics, reports: options.reports, cursorKey },
+        { route: dashboardRouteOf(request.method ?? "", url.pathname)!, query: url.searchParams, claims: outcome.claims, requestId, now: options.membership.clock.now() },
+      );
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail });
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

@@ -56,6 +56,13 @@ export interface ReturnedRows {
    * the rows the rule logs, so a general row's id is not written.
    */
   alwaysLogged?: boolean;
+  /**
+   * F-027: the rows of other tables returned by the same request (a report counts several kinds of record), so one
+   * request still writes one entry.
+   */
+  moreRows?: ReadonlyArray<{ table: TableName; rows: readonly StoredRecord[] }>;
+  /** F-027 CR-F027-03: the door this entry names in place of the backend-for-frontend's, and its further detail keys. */
+  reportDetail?: { door: string; keys: ReadonlyArray<readonly [string, string]> };
 }
 
 /**
@@ -64,17 +71,22 @@ export interface ReturnedRows {
  * the read is general and its entry could be held (AM-14).
  */
 export async function logReturnedRows(request: AccessRequest, returnedRows: ReturnedRows): Promise<ConnectorFailureResult | undefined> {
-  const { operation, action, user, table, rows, refusedRest, alwaysLogged } = returnedRows;
-  const returned: ReturnedRow[] = rows.map((row) => ({ id: row.id, facts: factsOf(table, row), openedOpinionFields: openedOpinionFieldsOf(user, table, row) }));
+  const { operation, action, user, table, rows, refusedRest, alwaysLogged, moreRows, reportDetail } = returnedRows;
+  const named = [{ table, rows }, ...(moreRows ?? [])].flatMap((group): GatheredRow[] => group.rows.map((row) => ({
+    id: row.id, facts: factsOf(group.table, row), openedOpinionFields: openedOpinionFieldsOf(user, group.table, row),
+    storeTable: storeTableOf(group.table),
+  })));
   // A request that writes one entry for all its reads (F-016 FR-011) only keeps the rows here. An always-logged read
   // writes its own entry: the gathered entry would be missing when the request returned no row.
   if (action === "read" && request.gathered !== undefined && alwaysLogged !== true) {
-    request.gathered.push(...returned.map((row) => ({ ...row, storeTable: storeTableOf(table) })));
+    request.gathered.push(...named);
     return undefined;
   }
-  const named = returned.map((row) => ({ ...row, storeTable: storeTableOf(table) }));
   // An export of no rows still names the table it was of.
-  return writeEntry(request, { operation, action, user, refusedRest, returned: named, tableWhenNoRows: storeTableOf(table), alwaysLogged });
+  return writeEntry(request, {
+    operation, action, user, refusedRest, returned: named, tableWhenNoRows: storeTableOf(table), alwaysLogged,
+    severalTables: moreRows !== undefined, reportDetail,
+  });
 }
 
 /**
@@ -115,6 +127,18 @@ interface EntryToWrite {
   refusedRest?: Receipt;
   tableWhenNoRows?: string;
   alwaysLogged?: boolean;
+  /** The rows may be of several tables, so the entry's table is worked out from the rows it names. */
+  severalTables?: boolean;
+  reportDetail?: ReturnedRows["reportDetail"];
+}
+
+/** The entry's detail: the usual keys, or a report's door and keys. A refused rest is named after them. */
+function detailOf(request: AccessRequest, toWrite: EntryToWrite): string {
+  const { user, refusedRest, reportDetail } = toWrite;
+  const usual = entryDetailOf(request.caller.requestId, adminRoleOf(user), reportDetail?.door);
+  const keys = (reportDetail?.keys ?? []).map(([key, value]) => `;${key}=${value}`).join("");
+  // A partial export also names why the rest was not returned (pr feedback 1 item 9; data-model section 8).
+  return usual + keys + (refusedRest === undefined ? "" : `;refusal=${refusedRest}`);
 }
 
 /** The table an entry names: the one its records are from, or the mark that they are from more than one. */
@@ -124,7 +148,7 @@ function tableOfEntry(rows: readonly GatheredRow[]): string {
 }
 
 async function writeEntry(request: AccessRequest, toWrite: EntryToWrite): Promise<ConnectorFailureResult | undefined> {
-  const { operation, action, user, returned, refusedRest, tableWhenNoRows, alwaysLogged } = toWrite;
+  const { operation, action, user, returned, tableWhenNoRows, alwaysLogged, severalTables } = toWrite;
   const { caller, dependencies } = request;
   // Settings were complete, or the user would hold no role and never reach here.
   const logged = request.settings === undefined ? undefined : loggedReadOf(user, returned, request.settings);
@@ -134,15 +158,16 @@ async function writeEntry(request: AccessRequest, toWrite: EntryToWrite): Promis
 
   const entry: AccessLogEntryInput = {
     caller: { objectId: caller.objectId }, requestId: caller.requestId, action, outcome: "allowed",
-    receipt: logged?.logged ? logged.receipt : "action", recordTable: tableWhenNoRows ?? tableOfEntry(loggedRows),
+    receipt: logged?.logged ? logged.receipt : "action",
+    recordTable: severalTables && loggedRows.length > 0 ? tableOfEntry(loggedRows) : tableWhenNoRows ?? tableOfEntry(loggedRows),
     recordIds: loggedRows.map((row) => row.id), recordCount: loggedRows.length, fieldNames: logged?.fieldNames ?? [],
-    // A partial export also names why the rest was not returned (pr feedback 1 item 9; data-model section 8).
-    detail: entryDetailOf(caller.requestId, adminRoleOf(user)) + (refusedRest === undefined ? "" : `;refusal=${refusedRest}`),
+    detail: detailOf(request, toWrite),
   };
   const written = await dependencies.accessLog.write(entry);
   if (!written.written) {
     dependencies.diagnostics.record("log_unavailable", caller.requestId);
-    if (action === "read" && isGeneralReply(returned) && dependencies.accessLog.hold(entry).held) return undefined;
+    // A read that must always be on the record is not given before its entry is written (F-027 FR-014).
+    if (action === "read" && alwaysLogged !== true && isGeneralReply(returned) && dependencies.accessLog.hold(entry).held) return undefined;
     return failure(operation, "log_unavailable");
   }
   for (const part of written.parts) {

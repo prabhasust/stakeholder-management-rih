@@ -50,7 +50,7 @@ const idOf: Record<RecordKind, [string, string]> = {
 describe("T-RF-04 a record hidden after the refresh takes its report row with it", () => {
   it.each(singleRecordTables)("%s: the hidden record's row goes and the control row stays", (table, column, kind) => {
     const [hiddenId, controlId] = idOf[kind];
-    const extra = table === "Interactions" ? { status: "confirmed", removal: null } : {};
+    const extra: ReportRow = table === "Interactions" ? { status: "confirmed", removal: null } : {};
     const rows = [row({ [column]: hiddenId, ...extra }), row({ [column]: controlId, ...extra })];
 
     const result = check(table, rows, [[kind, hiddenId]]);

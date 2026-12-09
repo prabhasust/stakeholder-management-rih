@@ -2,7 +2,9 @@
 // (FR-041, NFR-002, SIM-MCK-14). It lives in scripts/, not services/, because it starts and reads a mock: product code
 // never imports a mock (T-MCK-08). The mock trusts the identity mock's own run keys (RPT-01), so the viewer's token for
 // the reporting service is a mock JWT signed by the identity mock; there is no on-behalf-of exchange in simulated mode.
+import { createReportsConnector } from "../connectors/reports";
 import type { IdentityMockServer } from "../mocks/identity/identity-mock-server";
+import type { ReportsServices } from "../services/bff/src/reports/report-types";
 import { createReportsMock, type ReportsMock } from "../mocks/reports/server";
 import { identityOfIdentityMock, type ReportsIdentity } from "../mocks/reports/tokens";
 import type { MockRunManager } from "../mocks/shared/run-manager";
@@ -18,6 +20,20 @@ export interface StartedReportsMock {
   /** Signs the viewer's token for the reporting service, as the identity mock. */
   identity: ReportsIdentity;
   close(): Promise<void>;
+}
+
+/**
+ * What the backend's dashboard routes reach the mock with: CON-10 in simulated mode, and the viewer's mock token. The
+ * connector's payload-free diagnostics go to the backend's output.
+ */
+export function createSimulatedReportsServices(mode: string, started: StartedReportsMock): ReportsServices | undefined {
+  if (mode !== "simulated") return undefined;
+  const port = createReportsConnector({
+    variables: { CON10_MODE: "simulated", CON10_SIMULATED_URL: started.url, CON10_MOCK_RUN_CREDENTIAL: started.runCredential },
+    trustedCertificatePem: started.certificatePem,
+    onDiagnostic: (diagnostic) => process.stdout.write(`${JSON.stringify({ source: "reports-connector", ...diagnostic })}\n`),
+  });
+  return { port, viewerToken: (claims) => started.identity.issueToken(claims.oid), simulated: true };
 }
 
 /** Starts the reports mock on the run manager every mock shares, with one run made from its seed. */

@@ -53,7 +53,7 @@ import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlo
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
-import { startSimulatedReportsMock, type StartedReportsMock } from "../simulated-reports-services";
+import { createSimulatedReportsServices, startSimulatedReportsMock, type StartedReportsMock } from "../simulated-reports-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
 import { createSimulatedSaasServices,type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
@@ -540,6 +540,8 @@ const backend: SystemPart = {
         context.assistantHarness,
       ),
       elevation: createSimulatedElevationServices(context.profile.mode),
+      // F-027: CON-10 to the reports mock, with the viewer's own token.
+      reports: createSimulatedReportsServices(context.profile.mode, needed(context.reportsMock, "The reports mock")),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's.
       pickupDirectory: createPickupDirectory(context.profile, needed(context.secrets, "The identity mock"), context.tls.cert),

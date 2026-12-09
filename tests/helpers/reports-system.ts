@@ -32,7 +32,7 @@ export interface ReportsSystem {
 
 export async function startReportsSystem(options: SystemOptions = {}): Promise<ReportsSystem> {
   vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true, now: new Date(`${packConfig().calendarAnchorT}T01:00:00Z`) });
-  const system = await startSystem({ write: () => undefined, profilePath: profileWithBackendRateLimit(100_000), ...options });
+  const system = await startSystem({ write: () => undefined, profilePath: profileWithBackendRateLimit(10_000), ...options });
   const tokens = new Map<ViewerKey, Promise<string>>();
   const tokenOf = (viewer: ViewerKey) => {
     if (!tokens.has(viewer)) tokens.set(viewer, system.tokenFor(FIXED_VIEWERS[viewer]));
