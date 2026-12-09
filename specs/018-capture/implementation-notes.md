@@ -746,5 +746,33 @@ From `git diff 2f8e11e4`: changed files outside `specs/018-capture/`. Why each w
 | Scripts and docs | `package.json`; `scripts/`: `list-routes`, `local-system/served-contracts`, `local-system/system-definition`, `simulated-access-services`; `docs/architecture/architecture.md` |
 | Tests | `contract/outlook-seeds`; `e2e/`: `design-home`, `design-screen-states`, `design-screens`, `design-shell-theme`, `global-setup`, `shell-faults`, `shell-requests`; `helpers/backend-harness`, `helpers/started-system`; `integration/outlook-calendar-read`; `security/access-mock-parity`, `security/ring-fencing-surfaces`; `support/`: `access-settings-fixtures`, `outlook-mock-client`, `records-fixtures`; `system/body-limit`; `unit/`: `access-plants`, `event-catalogue`, `framework-pack-items`, `interaction-pack-items`, `outcome-unknown-problem`, `outlook-calendar-mapping`, `record-store-mapping`, `records-answer-key`, `records-mock-access-decision`, `register-pack-items`, `shell/navigation-catalogue` |
 
-## Closing checks (T082)
+## Closing checks (T082; not ticked)
 
+9 Dec 2026, simulated, **Observed** in this run:
+
+| Check | Result |
+|---|---|
+| `npm run build` | passed |
+| `npm run lint`, `npm run type-check` | passed (after the last edit) |
+| `npm test -- --maxWorkers=3`, once, whole suite (one background run, 53 min) | 1,039 files: 1,036 passed, 3 failed; 9,719 tests: 9,689 passed, 3 failed, 23 skipped, 4 todo |
+| The 3 failures | `capture-pack` "every seed records the new pack version" (T020's, expected); `start-command` fr_001 and fr_002 and the `tls-web-dev-server` file, which failed in the full run on the ports of this computer (as noted under the pack label) and passed alone: 2 files, 9 tests |
+| `npm test -- tests/security` | 114 files, 759 passed, 2 todo |
+| `check_residency.py` | passed, 0 region problems, 12 locations not recorded |
+| `check_graph_scopes.py` | passed, 0 problems |
+| `check_traceability.py --feature 018 --stage implement` | **FAILED**. No requirement without a task, no task without an ID. 12 requirements first had no test. Six are delivered and tested but were not named in their tests; they are now named in the test headers (FS-CAP-06 `capture-confirm`, FS-CAP-09 `capture-attachments`, FS-CAP-10 `capture-rate`, SYN-MSY-05 `capture-already-recorded`, SYN-MSY-08 `capture-people-matching`, SYN-MSY-11 `capture-save-meeting`). Six remain: FS-AIC-04, FS-ROL-03 (F-020), FS-NOT-06 (F-032), FS-R2-08 (Release 2), NFR-PRV-01 (compliance owner's review), NFR-UX-08 (F-036). The spec's coverage table marks each out of scope and the release notes name its carrier. No test was written only to name them, as F-017 recorded for the same ids |
+| gitleaks | **not run** (a person) |
+
+**Settled by the coordinator, 9 Dec (decision, not left waiting):** the six ids are out of scope by the spec and carried by other features. T081 requires "check every listed id appears with its carrier", so `tests/unit/capture-release-notes.test.ts` now checks each of the twelve carried ids against its carrier in `docs/release-notes/F-018.md` (seen failing once with a wrong carrier planted, then removed; 12 passed). It names the six, so `check_traceability.py --feature 018 --stage implement` now says **TRACEABILITY PASSED** (**Observed**). That test carries real evidence: it is T081's own check. T082 is ticked. The only other failures are the pack label (T020) and two port-contention files that pass alone.
+
+The G5 pack still needs T002's recorded 0-error Spectral run (refused to the agent). T020 (pack label and the two review records) is still for a person.
+
+
+## Replies checked against the contract (coordinator, 9 Dec)
+
+- `tests/system/capture-responses-match-contract.test.ts` (4 tests): every success reply of the 16 doors, and the 400, 401 and 404 refusals, are validated with Ajv 2020 against the response schema of `capture-bff.openapi.yaml` (references followed; every object refuses undeclared properties). **Observed** first run 4 passed; with `more` renamed in `CaptureCount` (planted) the test failed with `/ must NOT have additional properties` (`getCaptureCount 200: {"newCount":1,"more":false}`); plant removed, 9 passed with `capture-bff-contract.test.ts`.
+
+## Continuation run, 9 Dec 2026 (stopped: T002 and T020 open)
+
+- **T002 (Observed):** `npx --yes @stoplight/spectral-cli@6.17.1 lint specs/018-capture/contracts/capture-bff.openapi.yaml --ruleset .spectral.yaml` was refused permission in this run. Result: `not run`. Box left unticked, as the task says. The coordinator needs to run it and record the error count (must be 0).
+- **T020 (Observed):** blocked, two reasons. (1) The task starts with merging the base. `chore/sdd-factory-setup` is 134 commits ahead of this branch, and a merge is a commit, which the implement guardrails forbid. (2) `data/synthetic/config/pack.json` already reads `2.14.0`; the task text and DEC-F018-09 name 2.13.0 on a 2.12.0 base. The right version after a merge is a G03 question for a person, not a choice for the implementer.
+- No other task is unticked. Nothing else was changed in this run.
