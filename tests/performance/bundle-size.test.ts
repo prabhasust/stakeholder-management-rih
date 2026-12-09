@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 import { firstLoadGzipBytes, firstLoadScripts } from "../helpers/bundle-size";
 import { buildWebApp } from "../helpers/web-build";
 
-/** Base measurement 144,610 bytes gzip x 1.2, rounded down (implementation-notes.md "Bundle budget"). */
-const BUDGET_BYTES_GZIP = 173_532;
+/** 180,000 bytes gzip (product owner, 9 Dec 2026; ADR-F018-07). F-010 first set it at 144,610 x 1.2 = 173,532 (its implementation-notes.md "Bundle budget"). */
+const BUDGET_BYTES_GZIP = 180_000;
 
 describe("first-load JavaScript budget", () => {
   it("is not above the budget in implementation-notes.md", async () => {

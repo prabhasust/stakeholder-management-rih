@@ -111,3 +111,11 @@ Build status only; approvals are recorded by people, not here.
 | CR-F018-05 | all | The Home count is a hook, not a registered Home card |
 | CR-F018-06 | all | The capture doors are probed by `tests/security/capture-ring-fence.test.ts`, not by `npm run probe` |
 | CR-F018-07 | pack content | The version label is held at 2.14.0; 2.15.0 (not 2.13.0) waits for two review records written by a person |
+
+## CR-F018-08: first-load budget 180,000 bytes gzip (9 Dec 2026)
+
+**Decision** by the product owner in chat ("Raise budget, follow-up"); details and options in ADR-F018-07. F-010's
+DG-08 byte budget for the first-load JavaScript rises from 173,532 to 180,000 bytes gzip in
+`tests/performance/bundle-size.test.ts`, because Teams single sign-on (FR-026) brings MSAL's nested app helpers into the
+first load. NFR-PERF-02 (3 seconds) is unchanged and is measured in the WVR-PERF-01 end-to-end pass. Follow-up FU-F018-01
+trims the first load before F-036 G4.

@@ -819,3 +819,10 @@ Notes only. No source file differs from the previous run's commit.
 
 - **Observed:** `.sdd-verify/verify.log` has no failure markers; it stops mid-run (the suite was likely cut off under load). Re-running the one known failing file, `npm test -- tests/performance/bundle-size.test.ts`, fails with 174,097 > 173,532 (565 bytes over). The file's second test passes.
 - **No change made.** The only fixes are raising the F-010 NFR-PERF-02 budget (needs an ADR and a G3 change request) or slimming shell code outside a task. Both are a person's decision (see "Continuation run 3" above). No test was weakened or skipped.
+
+## Coordinator, 9 Dec 2026 about 18:20: first-load budget (CR-F018-08, ADR-F018-07)
+
+- **Owner decision** in chat: "Raise budget, follow-up". The byte budget in `tests/performance/bundle-size.test.ts` is now 180,000 bytes gzip.
+- **Observed:** base `3a13a75e` measures 172,326; this branch 174,097. The growth is MSAL nested app authentication (Teams single sign-on, FR-026) sharing a module with the sign-in every user loads (source maps of both builds).
+- **Observed:** `npm test -- tests/performance/bundle-size.test.ts` passes (2 of 2) with the new budget. T020, T084 and T086 can be ticked once the whole-suite result (9,824 of 9,852, the rest passing alone) stands with this file passing.
+- Follow-up **FU-F018-01**: trim the first load before F-036 G4.
