@@ -1,0 +1,34 @@
+gate: G3
+feature: 027-dashboards-and-role-based
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/027-dashboards-and-role-based/cost-model.md
+    sha256: "04aa8fbabcf5db4fb40854a4ebe37287cc023783d0bff34ab1ac97c48f23eca1"
+  - path: specs/027-dashboards-and-role-based/data-model.md
+    sha256: "f256ae58079ec7983fe919fd0d0035dafa14a20de811afd041442303a972e160"
+  - path: specs/027-dashboards-and-role-based/plan.md
+    sha256: "1072cebf59e48ce3237da05e11de5e76e27a24562f934730e3884689f427e06f"
+  - path: specs/027-dashboards-and-role-based/quickstart.md
+    sha256: "b30a27090166ba01627c587c26fa0f3525952744dc201e1a414d9dd44956d40b"
+  - path: specs/027-dashboards-and-role-based/research.md
+    sha256: "c7ca9623313c4b7c735478939e3182a5d39966ad358e916b7d5e2b5334ad3794"
+  - path: specs/027-dashboards-and-role-based/threat-model.md
+    sha256: "30db1caa451f878068d11eb7aceb94c201450dad8c0624b83fa6f185a25eb5fe"
+  - path: specs/027-dashboards-and-role-based/contracts/dashboards-ui.md
+    sha256: "4eabd6eb9516ee4e1d98da411294970533e650705b51a9f816909178c5201d88"
+  - path: specs/027-dashboards-and-role-based/contracts/reports-answer-key.schema.json
+    sha256: "d3a6ac84fe4a29b0324d5b167fc3946009f5cb7645437a49bef60e244673324c"
+  - path: specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml
+    sha256: "bd7f91d587b9c64aa489aafe7599eac665835e2e3a95e6f8f6313da0a6450d63"
+  - path: specs/027-dashboards-and-role-based/contracts/reports-port.md
+    sha256: "eb49e22cc1d2ade03915c99dba248017a58e27ea2996a04ddec458063e4cbb6a"
+  - path: specs/027-dashboards-and-role-based/contracts/reports-powerbi.openapi.yaml
+    sha256: "d14129ae933701b431695506c9816173e6d0fe9cd5c2b904403473bc18f030d5"
+  - path: specs/027-dashboards-and-role-based/contracts/reports-seed.schema.json
+    sha256: "5b5e584a869d13a4803badb7a98d3545942222e94ec3783fa5455d79db7d3267"
+notes: "F-027 plan gate (G3) approved by the coordinator under DLG-001, 10 Dec 2026. Independent review pass 3: 0 blocking. Coordinator-run E09 (B1 fixed: FILTER-014 is a fixed generator token, OPINION-MARKER-CON10-014, so WVR-002 is not used) and E12 (pass; E12-01 to E12-05 fixed). The live re-check of report rows as the viewer (option 1, FR-010) is accepted. This re-approves spec.md as changed by SCH-01 to SCH-06; each narrows or records, none adds a requirement.\n\nCarry into the tasks stage (follow-ups, not blocking):\n1. Record SCH-07 in checklists/spec-changes.md and align spec.md FR-043 (about line 319), the manifest-decision row (about 454) and the governance flag (about 524) with the plan: the CON-10 marker is a fixed generator token, not agent-written under WVR-002.\n2. Add a T-DCF-01 case: a row whose dataClass is anything other than general or sensitive is bad_data.\n3. Refresh the G3 pack's hashes when the tasks pack is written.\nStill open for a person: Spectral by G5 (DEC-F027-11); E09 of the pack text at G5 (OI-F027-05); E12-03 (sensitive rows reach the reporting service under Q1 option A) for the product owner as security lead at G5; Q1 option B or C later (OI-09)."
