@@ -42,16 +42,16 @@ export const BASE_TOKENS = {
   "base.amber.ink": ["#141C4E", "#101A33", "#000000"],
   "base.link.50": ["#28375D", "#A9BCEB", "#8CD9FF"],
   "base.focus.50": ["#28375D", "#A9BCEB", "#FFFF66"],
-  // The sidebar is its own surface: pale blue in the light set (two shades darker than the 9 Dec palette, owner
-  // 9 Dec 2026, design/design-system.md section 0.6), and a profile may still make it dark.
-  "base.side.background": ["#E5EBF2", "#151C29", "#000000"],
-  "base.side.text": ["#56667C", "#C3CCDB", "#FFFFFF"],
-  "base.side.muted": ["#5E687D", "#A3AEC1", "#E6E6E6"],
-  "base.side.hover": ["#DFE6EF", "#1F2839", "#262626"],
-  "base.side.rule": ["#DCDFE5", "#2A3346", "#8C8C8C"],
-  "base.side.current": ["#D3E0EE", "#26334D", "#FFFF66"],
+  // The sidebar is its own surface: the owner's slate in the light set, with dark navy words and a pale selected item
+  // (owner 9 Dec 2026, design/design-system.md section 0.7), and a profile may still make it dark.
+  "base.side.background": ["#8491A5", "#151C29", "#000000"],
+  "base.side.text": ["#091D3C", "#C3CCDB", "#FFFFFF"],
+  "base.side.muted": ["#1C263B", "#A3AEC1", "#E6E6E6"],
+  "base.side.hover": ["#8D9AAE", "#1F2839", "#262626"],
+  "base.side.rule": ["#727F93", "#2A3346", "#8C8C8C"],
+  "base.side.current": ["#DDEAF8", "#26334D", "#FFFF66"],
   "base.side.current-text": ["#405473", "#E4E9F2", "#000000"],
-  "base.side.current-bar": ["#CD5702", "#E3A081", "#000000"],
+  "base.side.current-bar": ["#D35D0E", "#E3A081", "#000000"],
   // The table header row and the icon tile at the start of a list row.
   "base.table.header": ["#ECEFF5", "#232B3C", "#0A0A0A"],
   "base.tile.background": ["#EDF0F6", "#2A3346", "#000000"],

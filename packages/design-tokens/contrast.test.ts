@@ -71,9 +71,10 @@ describe("theme version 3 pairs (F-052 FR-008, FR-018)", () => {
     }
   });
 
-  it("checks the selected-item bar against the sidebar in light and dark only: in contrast it lies on its item", () => {
+  // design-system.md 0.7: on the owner's slate sidebar the light bar, like the contrast one, lies wholly on its item.
+  it("checks the selected-item bar against the sidebar in dark only: in light and contrast it lies on its item", () => {
     const sets = report.rows.filter((row) => named(row) === "color.sidebar.current.bar on color.sidebar.background").map((row) => row.set);
-    expect([...new Set(sets)]).toEqual(["light", "dark"]);
+    expect([...new Set(sets)]).toEqual(["dark"]);
   });
 
   it("lists what it does not check, with the reason", () => {
@@ -84,6 +85,7 @@ describe("theme version 3 pairs (F-052 FR-008, FR-018)", () => {
       "color.sidebar.current.background on color.sidebar.background: decorative",
       "color.focus.ring on color.sidebar.current.background: not-drawn",
       "color.sidebar.current.bar on color.sidebar.background (contrast): not-drawn",
+      "color.sidebar.current.bar on color.sidebar.background (light): not-drawn",
       "color.status.risk on color.surface.alt: not-drawn",
     ]) expect(listed).toContain(expected);
     const undrawn = ["band.ink", "band.ink.risk", "kind.interaction", "kind.commitment", "kind.issue", "kind.risk"];

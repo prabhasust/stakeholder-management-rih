@@ -71,7 +71,7 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
   text("color.sidebar.text", "color.sidebar.hover", "UI-07"),
   text("color.sidebar.current.text", "color.sidebar.current.background", "UI-07"),
   part("color.sidebar.current.bar", "color.sidebar.current.background", "UI-07"),
-  { ...part("color.sidebar.current.bar", "color.sidebar.background", "UI-07"), sets: ["light", "dark"] },
+  { ...part("color.sidebar.current.bar", "color.sidebar.background", "UI-07"), sets: ["dark"] },
   part("color.brand.primary", "color.sidebar.background", "UI-07"),
 
   // The selected row and pill, the avatar on the brand tint, and the icon tile.
@@ -120,6 +120,7 @@ export const PAIRS_NOT_CHECKED: readonly PairNotChecked[] = [
     "The current item's pale fill: its bar, its weight and aria-current identify it (FR-005)."),
   notDrawn("color.focus.ring", "The ring is drawn 2px outside the item, on the sidebar background.", "color.sidebar.current.background"),
   { ...notDrawn("color.sidebar.current.bar", "The bar lies wholly on the current item's fill.", "color.sidebar.background"), set: "contrast" },
+  { ...notDrawn("color.sidebar.current.bar", "The bar lies wholly on the current item's fill.", "color.sidebar.background"), set: "light" },
   notDrawn("color.status.risk", "Error text sits on cards and the canvas only; a browser test checks this.", "color.surface.alt"),
   notDrawn("color.band.ink", BAND_NOTE, "color.status.good"),
   notDrawn("color.band.ink.risk", BAND_NOTE, "color.status.risk"),

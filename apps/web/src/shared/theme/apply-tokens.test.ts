@@ -53,15 +53,16 @@ describe("applyTokens (F-050)", () => {
     expect(target().style.getPropertyValue("--component-sidebar-current-bar")).toBe("#405060");
   });
 
-  // The heading colour is chosen for white cards; on a profile's own (perhaps dark) sidebar it could not be read.
-  it("draws the product name in the heading colour, or in the sidebar text on a profile's own sidebar", () => {
+  // The sidebar is the owner's slate (design-system.md 0.7), where the heading colour cannot be read, so the product
+  // name always takes the sidebar's own text colour: the package's, or a profile's.
+  it("draws the product name in the sidebar text colour", () => {
     const name = () => target().style.getPropertyValue("--color-sidebar-product-name");
     applyTokens("light", { light: { "color.sidebar.background": "#3D1A00", "color.sidebar.text": "#FBEBE0" } }, target());
     expect(name()).toBe("#FBEBE0");
     applyTokens("light", {}, target());
-    expect(name()).toBe(DESIGN_TOKENS.sets.light["color.text.heading"].value);
+    expect(name()).toBe(DESIGN_TOKENS.sets.light["color.sidebar.text"].value);
     applyTokens("light", { light: { "color.sidebar.background": "url(x)" } }, target());
-    expect(name()).toBe(DESIGN_TOKENS.sets.light["color.text.heading"].value);
+    expect(name()).toBe(DESIGN_TOKENS.sets.light["color.sidebar.text"].value);
   });
 
   // F-052 threat T-52-01 (TS-05): the new roles take a hex colour and nothing that could carry CSS.
