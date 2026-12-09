@@ -95,7 +95,26 @@ No breach of a MUST principle was found in `spec.md`, `plan.md` or `tasks.md`.
 - P7: T042 re-decides access before a kept reply.
 - P21: T087 and T088 take the pictures and do the comparison.
 
-C1 to C3 are rated CRITICAL because they break the G3 approval's required conditions ("tasks contradict the plan"), not because they breach the constitution.
+C1 to C3 were rated CRITICAL because they broke the G3 approval's required conditions ("tasks contradict the plan"), not because they breach the constitution.
+
+## Resolution after tasks feedback #1
+
+`tasks.md` was amended in place (`review/tasks-feedback-1.md`). Each finding now has a task that carries it:
+
+| Finding | Where it is now |
+|---|---|
+| C1 | T027 sub-bullet (401 for no token, bad token, claimed role in header or body, T-14; 413; backend 429 with `Retry-After`), file `tests/system/relationship-request-limits.test.ts`; T084 runs it |
+| C2 | T001 (a): `AttentionReason` `oneOf` per kind, failing contract test first |
+| C3 | T001 (b), T042, T044: same key, different body gives 409 (F-006 BE-13 covers only a repeat of the same request) |
+| C4 | T031: door → logged field names → count basis table, asserted per derived door |
+| C5 | T090 (Home in quick loads and budgets); T079 and `relationship-home-log.test.ts` (Home load log behaviour) |
+| I1, I2, I4 | decisions table, T004, reviewer note 1, "Dependencies": T076; T020; OI-F025-04 closed by G3 |
+| I3 | foreign and baseline ids qualified and respelled |
+| U1, U2 | `ASM-ARCHIVED` in T061, T062, T072, T078; `ASM-HEAT-OVERFLOW` in T023 and T072 |
+| U3 | T022 and the answer-key minimum table |
+| N2 | T012 (Year 8 reading-level check) |
+| C6 | T094 names `threat-model.md` |
+| T3 | T022 and reviewer note 2 |
 
 ## Metrics
 
@@ -104,17 +123,14 @@ C1 to C3 are rated CRITICAL because they break the G3 approval's required condit
 - Coverage % (requirements with >= 1 task): 100%
 - Ambiguity Count: 2 (I3, T1)
 - Duplication Count: 0
-- Findings: 18 (3 critical, 3 high, 8 medium, 4 low)
+- Findings: 18 raised (3 critical, 3 high, 8 medium, 4 low); all addressed in `tasks.md` as in "Resolution" above. N1, T1 and T2 need no task change.
 
-Critical Issues Count: 3
+Critical Issues Count: 0 (was 3 before feedback #1; to be confirmed by a re-run of `/speckit-analyze`, not run in this session)
 
 ## Next actions
 
-1. **Do not run `/speckit-implement`.** The three CRITICAL findings block G4.
-2. A person amends `tasks.md` (or re-runs `/speckit-tasks` with these notes) to carry G3 items 1, 2, 3, 4 and 7 into tasks: C1 in T027/T032, C2 in T001, C3 in T042/T044, C4 in T031, C5 in T090. This also needs fixes I1 (T075 → T076) and I2 (T019 → T020).
-3. Optional at the same time: I3 (qualify foreign IDs), U1 to U3, N2, C6 and T3.
-4. The G4 approver records whether G3's acceptance of CR-F025-06 closes OI-F025-04 (I4).
-5. Re-run `/speckit-analyze` after the change. The expected result is Critical Issues Count: 0.
+1. Re-run `/speckit-analyze`. Expected: Critical Issues Count 0.
+2. The G4 approver reviews the amended `tasks.md`. T001 now makes two named contract fixes, so G3 will show STALE for the contract file, which `AGENTS.md` allows.
 
 ## Sources used
 
