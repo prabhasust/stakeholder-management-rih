@@ -114,9 +114,9 @@ export async function bottomBarFindings(page: Page, screen: string): Promise<str
     .map((part) => `${screen}: V3-B bottom bar Home ${part} is ${drawn[part]}, not ${wanted[part]}`);
 }
 
-/** V3-C: every primary button a person can press is navy with a white label. */
+/** V3-C: every primary button a person can press is the orange accent with its dark navy label (FU-F052-06). */
 export async function primaryButtonFindings(page: Page, screen: string): Promise<string[]> {
-  const wanted = `${await resolvedColour(page, "--color-brand-onPrimary")} on ${await resolvedColour(page, "--color-brand-primary")}`;
+  const wanted = `${await resolvedColour(page, "--color-brand-onAccent")} on ${await resolvedColour(page, "--color-brand-accent")}`;
   // The style guide draws all three value sets side by side; its samples are checked by its own specs.
   const drawn = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".button-primary")]
     .filter((button) => button.getClientRects().length > 0 && !button.disabled && !button.matches(":hover") && button.closest(".style-guide-preview") === null)

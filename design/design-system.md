@@ -83,6 +83,35 @@ references.
   the same row height.
 - **Brand:** the brand setting may still change the brand and accent colours. The product mark stays the placeholder.
 
+### 0.5 Palette revision (owner, 9 Dec 2026; FU-F052-06)
+
+The owner's revised palette: a navy summary strip, one orange primary action and a pale-blue sidebar, the rest calm.
+**Where it differs from 0.2 to 0.4, this wins** (light set only). The owner's rule: change background, text, border and
+icon colours through tokens only; keep all content, font sizes, weights, component sizes, spacing and layout; keep
+orange on the primary action and small navigation accents.
+
+| Element | Owner's value | Token (light set) |
+|---|---|---|
+| Page background | `#F6F8FB` | `color.canvas` |
+| Sidebar | `#EFF5FC` | `color.sidebar.background` |
+| Selected menu item | `#DDEAF8` | `color.sidebar.current.background` |
+| Header and cards | `#FFFFFF` | `color.surface` (the top bar now takes it too) |
+| KPI strip (Home) | `#20365D` | `color.brand.primary` |
+| KPI numbers / labels | `#FFFFFF` / `#CCD9EB` | `color.brand.onPrimary` / `color.brand.line` |
+| Primary button | `#F47721` with `#141C4E` text | `color.brand.accent` / `color.brand.onAccent` |
+| Headings / body text | `#405473` / `#5D6D83` | `color.text.heading` / `color.text` (and the sidebar text) |
+| Card borders | `#D9E3EE` | `color.border.hairline` |
+
+**Values the coordinator set (PROPOSAL, not given by the owner):**
+- Primary button hover `#E0661A` (dark navy text on it is 4.66 to 1).
+- Selected menu item bar `#D35D0E`: a deeper orange, because `#F47721` on the selected fill is 2.29 to 1 and an
+  interface part needs 3 to 1 (3.22 to 1 at this value).
+- Pale brand tint `#E8EFF8` (was `#E3ECF7`) and avatar background `#EBEEF5` (was `#E8ECF4`), so the owner's body text
+  keeps 4.5 to 1 on them.
+- **Dark and contrast sets are unchanged**, apart from two effects of the shared tokens: the primary button takes the
+  accent (peach in dark), and the Home strip takes the dark brand colour (pale blue with dark text). A dark navy strip
+  in the dark set needs its own tokens, which is a token contract change (ADR and plan gate), so it is left for later.
+
 ## 1. Visual references
 
 1. **Theme reference (owner, 8 Dec 2026, version 3).** Section 0.1 describes it. It is held outside the repository, and

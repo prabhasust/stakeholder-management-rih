@@ -23,10 +23,11 @@ export const COMPONENT_TOKENS: Record<string, ComponentToken> = {
   // Avatar
   "component.avatar.background": to("color.avatar.background"),
   "component.avatar.text": to("color.text.heading"),
-  // Buttons: the one primary action is navy with white words; secondary is white with a thin edge.
-  "component.button.primary.foreground": to("color.brand.onPrimary"),
-  "component.button.primary.background": to("color.brand.primary"),
-  "component.button.primary.background-dark": to("color.brand.dark"),
+  // Buttons: the one primary action is the orange accent with dark navy words (owner palette, FU-F052-06);
+  // secondary is white with a thin edge.
+  "component.button.primary.foreground": to("color.brand.onAccent"),
+  "component.button.primary.background": to("color.brand.accent"),
+  "component.button.primary.background-dark": to("color.brand.accentHover"),
   "component.button.primary.case": to("button.primary.case"),
   "component.button.secondary.border": to("color.border.hairline"),
   "component.button.secondary.foreground": to("color.text.heading"),
@@ -78,7 +79,8 @@ export const COMPONENT_TOKENS: Record<string, ComponentToken> = {
   "component.sidebar.current.background": to("color.sidebar.current.background"),
   "component.sidebar.current.text": to("color.sidebar.current.text"),
   "component.sidebar.current.bar": to("color.sidebar.current.bar"),
-  "component.header.background": to("color.canvas"),
+  // The top bar is white like the cards (owner palette, FU-F052-06).
+  "component.header.background": to("color.surface"),
   // Version 2 has no accent line: the top bar is divided from the page by the thin card border.
   "component.header.accent": to("color.border.hairline"),
   "component.canvas.background": to("color.canvas"),

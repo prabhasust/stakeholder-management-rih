@@ -2,8 +2,9 @@
 // A base token is never a CSS custom property and no screen reads one: semantic tokens (tokens.ts) point at a base
 // token by name and the package turns that into a value when it builds each set. Changing a base value is how the
 // contrast report is satisfied (README rule); the semantic names stay as they are. Every value is a PLACEHOLDER
-// (FS 9.1 caution 1): theme version 3, slate text on pale blue-grey with a navy brand and a terracotta accent
-// (design/design-system.md section 0; F-052 data-model.md section 1), taken from no organisation's brand.
+// (FS 9.1 caution 1): theme version 3, slate text on pale blue-grey with a navy brand and an orange accent
+// (design/design-system.md section 0; F-052 data-model.md section 1), taken from no organisation's brand. The light
+// values follow the product owner's palette of 9 Dec 2026 (FU-F052-06).
 // A step keeps its older name when its colour changes (for example `base.amber.*` is now terracotta), so no
 // semantic token has to move.
 
@@ -16,38 +17,40 @@ type Triple = readonly [light: string, dark: string, contrast: string];
 export const BASE_TOKENS = {
   // Neutrals: the canvas, the card, text, borders.
   "base.grey.0": ["#FFFFFF", "#1A2130", "#000000"],
-  "base.grey.3": ["#F2F6FC", "#111620", "#000000"],
+  "base.grey.3": ["#F6F8FB", "#111620", "#000000"],
   "base.grey.5": ["#EDF0F6", "#232B3C", "#0A0A0A"],
-  "base.grey.10": ["#E6E9EF", "#333D52", "#8C8C8C"],
+  "base.grey.10": ["#D9E3EE", "#333D52", "#8C8C8C"],
   // The avatar and skeleton fill.
-  "base.grey.15": ["#E8ECF4", "#2F394E", "#262626"],
+  "base.grey.15": ["#EBEEF5", "#2F394E", "#262626"],
   // Control edges: darker than the card border so an input is still found at 3:1.
   "base.grey.50": ["#7A8499", "#7C879D", "#FFFFFF"],
   "base.grey.70": ["#667085", "#A3AEC1", "#E6E6E6"],
-  "base.grey.90": ["#596779", "#C3CCDB", "#FFFFFF"],
+  "base.grey.90": ["#5D6D83", "#C3CCDB", "#FFFFFF"],
   // Titles, headings and labels: one step stronger than body text.
-  "base.text.heading": ["#465469", "#E4E9F2", "#FFFFFF"],
-  // The brand and what is drawn on it. `10` is the pale tint of a selected row, pill and avatar.
+  "base.text.heading": ["#405473", "#E4E9F2", "#FFFFFF"],
+  // The brand and what is drawn on it. `10` is the pale tint of a selected row, pill and avatar; `60` is also the
+  // navy summary strip on Home, with `0` for its numbers and `30` for its labels.
   "base.accent.0": ["#FFFFFF", "#101A33", "#000000"],
-  "base.accent.10": ["#E3ECF7", "#26334D", "#1F1F00"],
-  "base.accent.30": ["#C5D3EA", "#1C2745", "#000000"],
-  "base.accent.60": ["#28375D", "#A9BCEB", "#FFFF66"],
+  "base.accent.10": ["#E8EFF8", "#26334D", "#1F1F00"],
+  "base.accent.30": ["#CCD9EB", "#1C2745", "#000000"],
+  "base.accent.60": ["#20365D", "#A9BCEB", "#FFFF66"],
   "base.accent.80": ["#1C2745", "#C3D1F2", "#FFD400"],
-  // The warm accent: the selected-item bar and the notification dot.
-  "base.amber.50": ["#B7785D", "#E3A081", "#FFC857"],
-  "base.amber.60": ["#A5694F", "#EDB79E", "#FFD98A"],
-  "base.amber.ink": ["#000000", "#101A33", "#000000"],
+  // The warm accent: the primary action, the selected-item bar and the notification dot. `ink` is the primary
+  // action's words.
+  "base.amber.50": ["#F47721", "#E3A081", "#FFC857"],
+  "base.amber.60": ["#E0661A", "#EDB79E", "#FFD98A"],
+  "base.amber.ink": ["#141C4E", "#101A33", "#000000"],
   "base.link.50": ["#28375D", "#A9BCEB", "#8CD9FF"],
   "base.focus.50": ["#28375D", "#A9BCEB", "#FFFF66"],
   // The sidebar is its own surface: pale in the light set, and a profile may still make it dark.
-  "base.side.background": ["#F1F6FB", "#151C29", "#000000"],
-  "base.side.text": ["#596779", "#C3CCDB", "#FFFFFF"],
+  "base.side.background": ["#EFF5FC", "#151C29", "#000000"],
+  "base.side.text": ["#5D6D83", "#C3CCDB", "#FFFFFF"],
   "base.side.muted": ["#667085", "#A3AEC1", "#E6E6E6"],
   "base.side.hover": ["#E9F0F9", "#1F2839", "#262626"],
   "base.side.rule": ["#E6E9EF", "#2A3346", "#8C8C8C"],
-  "base.side.current": ["#E3ECF7", "#26334D", "#FFFF66"],
-  "base.side.current-text": ["#465469", "#E4E9F2", "#000000"],
-  "base.side.current-bar": ["#B7785D", "#E3A081", "#000000"],
+  "base.side.current": ["#DDEAF8", "#26334D", "#FFFF66"],
+  "base.side.current-text": ["#405473", "#E4E9F2", "#000000"],
+  "base.side.current-bar": ["#D35D0E", "#E3A081", "#000000"],
   // The table header row and the icon tile at the start of a list row.
   "base.table.header": ["#ECEFF5", "#232B3C", "#0A0A0A"],
   "base.tile.background": ["#EDF0F6", "#2A3346", "#000000"],
@@ -92,7 +95,7 @@ export const BASE_TOKENS = {
   "base.chart.s5": ["#234260", "#CFE6F8", "#EBF5FF"],
   // Shadows: three steps (FR-003). Step 1 is the card's thin border drawn as a 1px ring with no blur
   // (design-system.md 7: cards have a border and no shadow).
-  "base.shadow.1": ["0 0 0 1px #E6E9EF", "0 0 0 1px #333D52", "none"],
+  "base.shadow.1": ["0 0 0 1px #D9E3EE", "0 0 0 1px #333D52", "none"],
   "base.shadow.2": ["0 4px 12px #00000033", "0 4px 12px #00000080", "none"],
   "base.shadow.3": ["0 8px 24px #00000040", "0 8px 24px #000000A6", "none"],
 } as const satisfies Record<string, Triple>;
