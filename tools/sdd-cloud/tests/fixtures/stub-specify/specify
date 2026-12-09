@@ -12,6 +12,10 @@ Two more settings stand in for what an agent might leave behind (tasks T027). On
 SDD_STUB_ECHO_CREDENTIAL=1 prints the API key and puts it in an audit event, as a tool that echoes
 its environment would; SDD_STUB_EXTRA_FILES names a folder whose files are copied into the worktree.
 
+SDD_STUB_PAUSE_SECONDS stands in for a long agent step (tasks T039): on a resume, the run state
+says the step is running, the artifact is written but not committed, and the stub waits that long
+before it reaches the gate.
+
 Like the real workflow, it writes the review pack through the driver's `gate` command when
 SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
 stage give the same tree.
@@ -21,6 +25,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 RUN_ID = "stub-run"
@@ -33,12 +38,12 @@ NEXT = {"gate-spec": ("plan.md", "gate-plan"), "gate-plan": ("tasks.md", "gate-t
         "gate-tasks": ("notes.md", "gate-convergence")}
 
 
-def write_run_state(step, redo=None):
+def write_run_state(step, redo=None, status="failed"):
     """The engine's run state. A gate step is recorded as failed: that is how a run pauses there.
     `redo` keeps what a failed step was doing, for the next resume."""
     run = Path(".specify/workflows/runs") / RUN_ID
     run.mkdir(parents=True, exist_ok=True)
-    state = {"status": "failed", "current_step_id": step}
+    state = {"status": status, "current_step_id": step}
     if redo:
         state["redo"] = redo
     (run / "state.json").write_text(json.dumps(state) + "\n")
@@ -72,6 +77,13 @@ def copy_extra_files():
         shutil.copytree(folder, ".", dirs_exist_ok=True)
 
 
+def pause_mid_step(step):
+    seconds = os.environ.get("SDD_STUB_PAUSE_SECONDS")
+    if seconds:
+        write_run_state(step, status="running")
+        time.sleep(float(seconds))
+
+
 def write_gate_pack(step):
     driver = os.environ.get("SDD_STUB_DRIVER")
     if driver:
@@ -100,6 +112,7 @@ def resume():
     Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
     echo_credential()
     copy_extra_files()
+    pause_mid_step(next_step[len("gate-"):])
     write_run_state(next_step)
     write_gate_pack(next_step)
 
