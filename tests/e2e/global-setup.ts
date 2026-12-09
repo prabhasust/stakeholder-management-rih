@@ -53,6 +53,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-013: the records mock's run, so the framework specs can set its fault modes (TS-10, TS-25).
   process.env.SRIH_E2E_RECORDS_RUN_ID = system.records.runId;
   process.env.SRIH_E2E_RECORDS_CREDENTIAL = system.records.controlCredential;
+  // F-018: the mail mock's run, so the capture speed check can make mail slow (TS-45).
+  process.env.SRIH_E2E_MAIL_RUN_ID = system.outlook.mail.runId;
+  process.env.SRIH_E2E_MAIL_CREDENTIAL = system.mockRunCredential(system.outlook.mail.runId);
   // F-028: the assistant mock's run and the hub administrator's token, so the pane specs can set a fault or switch AI off.
   process.env.SRIH_E2E_ASSISTANT_RUN_ID = system.assistant.runId;
   process.env.SRIH_E2E_ASSISTANT_CREDENTIAL = system.assistant.controlCredential;

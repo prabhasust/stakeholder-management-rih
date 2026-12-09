@@ -149,6 +149,8 @@ export interface StartedSystem {
   changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
   setMockFault(runId: string, mode: FaultMode): void;
+  /** F-018 (TS-45): one run's mock-control credential, so a browser spec can set that run's fault itself. */
+  mockRunCredential(runId: string): string;
   /**
    * F-016 (DEC-F016-10): puts a copy of one message, under the same id, in another seeded user's mailbox on the mail
    * mock. Real mailboxes give each copy its own id, so this builds the one case where a user who is not an interaction's
@@ -448,6 +450,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
+    mockRunCredential: (runId) => manager.getRun(runId)?.credential.credential ?? "",
     copyMailMessage(fromUserId, toUserId, messageId) {
       const outlook = context.outlook as StartedOutlookMocks;
       const store = manager.getBackendState<MailboxStore>(outlook.mail.runId);
