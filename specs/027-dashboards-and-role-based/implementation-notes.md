@@ -142,3 +142,7 @@ Tests changed because the pack changed (not plan documents): `tests/helpers/pack
 ## How to read this change
 
 (Filled in T069.)
+
+## Verification fix attempt (10 Dec, 07:13)
+
+**Observed:** `npm test -- tests/system/register-write-faults.test.ts` fails 33 tests, all with "The seed GEN-022 has no review record yet" from `startSystem()`. The other started-system failures in `.sdd-verify/verify.log` have the same cause (`register-offline`, `records-offline`, the full-start tests). **Changed nothing.** The cause is the missing human-owned review records named in the G01 stop note above, which an agent must not write. No test was skipped or weakened. A person writes the two records, then verification is re-run.
