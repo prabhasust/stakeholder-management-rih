@@ -1,0 +1,12 @@
+gate: G4
+feature: 027-dashboards-and-role-based
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/027-dashboards-and-role-based/tasks.md
+    sha256: "51ee6336b01bcb6a87da0b9e64f2e87c7c869a0be45e591d2c2db9fb16e38a64"
+notes: "F-027 tasks gate (G4) approved by the coordinator under DLG-001, 10 Dec 2026. Independent review pass 2: 0 blocking; all 5 earlier blocking findings fixed. 71 tasks in one feature is accepted (as for F-025). This re-approves the one changed plan document: contracts/reports-bff.openapi.yaml, where getDashboardsAccess gains 503 like the other nine operations.\n\nFor the build (follow-ups, not blocking):\n1. T053 and T056: put the V7 to V10 refusal, 401 and reply-against-contract checks for the five personal-view routes in T056, as T028 says (E05 checks 1 and 4).\n2. T050 PROPOSAL accepted: a repeat of a successful export with the same Idempotency-Key returns the first reply's status and request id with no file. Say so in the contract text when T050 is built.\n3. The G4 pack carries tasks.md's final hash.\nStill open for a person: SCH-07 spec wording at the code gate; Spectral by G5; E09 of the pack text at G5; E12-03 (sensitive rows reach the reporting service) for the product owner as security lead; glossary reporting terms (L7) with the glossary owner; Q1 option B or C later (OI-09).\nScreens per design-system.md section 12 and concept 04, theme v3 with the owner palette and the navy sidebar. Tests first. Quick speed checks only (WVR-PERF-01). Restore tracked test-results files before each commit."

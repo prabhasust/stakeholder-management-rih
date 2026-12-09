@@ -50,6 +50,12 @@ export interface ReturnedRows {
   rows: readonly StoredRecord[];
   /** The receipt of the first refused row, when a partial export left some rows out. */
   refusedRest?: Receipt;
+  /**
+   * F-027 CR-F027-03: write the entry for this read even when it returns no row, or only rows the rule would not log.
+   * A report request is always on the record. Unset or false, the read behaves as before. The entry still names only
+   * the rows the rule logs, so a general row's id is not written.
+   */
+  alwaysLogged?: boolean;
 }
 
 /**
@@ -58,16 +64,17 @@ export interface ReturnedRows {
  * the read is general and its entry could be held (AM-14).
  */
 export async function logReturnedRows(request: AccessRequest, returnedRows: ReturnedRows): Promise<ConnectorFailureResult | undefined> {
-  const { operation, action, user, table, rows, refusedRest } = returnedRows;
+  const { operation, action, user, table, rows, refusedRest, alwaysLogged } = returnedRows;
   const returned: ReturnedRow[] = rows.map((row) => ({ id: row.id, facts: factsOf(table, row), openedOpinionFields: openedOpinionFieldsOf(user, table, row) }));
-  // A request that writes one entry for all its reads (F-016 FR-011) only keeps the rows here.
-  if (action === "read" && request.gathered !== undefined) {
+  // A request that writes one entry for all its reads (F-016 FR-011) only keeps the rows here. An always-logged read
+  // writes its own entry: the gathered entry would be missing when the request returned no row.
+  if (action === "read" && request.gathered !== undefined && alwaysLogged !== true) {
     request.gathered.push(...returned.map((row) => ({ ...row, storeTable: storeTableOf(table) })));
     return undefined;
   }
   const named = returned.map((row) => ({ ...row, storeTable: storeTableOf(table) }));
   // An export of no rows still names the table it was of.
-  return writeEntry(request, { operation, action, user, refusedRest, returned: named, tableWhenNoRows: storeTableOf(table) });
+  return writeEntry(request, { operation, action, user, refusedRest, returned: named, tableWhenNoRows: storeTableOf(table), alwaysLogged });
 }
 
 /**
@@ -107,6 +114,7 @@ interface EntryToWrite {
   returned: readonly GatheredRow[];
   refusedRest?: Receipt;
   tableWhenNoRows?: string;
+  alwaysLogged?: boolean;
 }
 
 /** The table an entry names: the one its records are from, or the mark that they are from more than one. */
@@ -116,11 +124,11 @@ function tableOfEntry(rows: readonly GatheredRow[]): string {
 }
 
 async function writeEntry(request: AccessRequest, toWrite: EntryToWrite): Promise<ConnectorFailureResult | undefined> {
-  const { operation, action, user, returned, refusedRest, tableWhenNoRows } = toWrite;
+  const { operation, action, user, returned, refusedRest, tableWhenNoRows, alwaysLogged } = toWrite;
   const { caller, dependencies } = request;
   // Settings were complete, or the user would hold no role and never reach here.
   const logged = request.settings === undefined ? undefined : loggedReadOf(user, returned, request.settings);
-  if (action === "read" && !logged?.logged) return undefined;
+  if (action === "read" && !logged?.logged && alwaysLogged !== true) return undefined;
   const loggedIds: readonly string[] = logged?.recordIds ?? [];
   const loggedRows = action === "export" ? returned : returned.filter((row) => loggedIds.includes(row.id));
 
