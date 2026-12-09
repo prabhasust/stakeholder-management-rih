@@ -550,3 +550,11 @@ Decisions and limits (T070 to T072):
 Progress, 9 Dec (**Observed**, simulated):
 
 - T073: `npm run test:e2e -- capture-accessibility.spec.ts` — 4 passed; no product finding. Planted faults (list items with no focus ring; muted text in the card's colour): 3 of 4 failed (focus ring; `color-contrast`); plants removed.
+- T074: `npm run test:e2e:shots-capture` — 40 passed, then 2 passed (shipped default). 56 pictures, each opened and compared; fixes and remaining differences are in `evidence/pictures/comparison.md`. After the fixes: `npm test -- apps/web --maxWorkers=3` — 405 passed; capture, interaction, shell, risk-links, risk-form and smoke browser specs — 327 passed, 44 skipped; `npm run test:e2e:capture-matching` — 48 passed, 41 skipped.
+- T076: `npm test -- tests/system/capture-observability.test.ts` — 15 passed. No product gap was found, so no product code changed. Planted faults (the item's fields written to the output; a third part in the alert detail) failed the content and alert tests; plants removed.
+
+**For the code gate** (**Observed**):
+
+- **The pictures are in the previous theme.** F-052 (theme version 3 in code) is on the base branch, not in this one. Take and look at the pictures again after the merge. Expect to merge by hand in `shell.css`, `interactions.css`, `SecondaryButton.tsx`, `PeopleGrid.tsx` or `TopicChooser.tsx` if F-052 touched them.
+- Edits to other features' files, for what the pictures showed: `PeopleGrid.tsx` and `TopicChooser.tsx` (short button words, full accessible names, side-by-side layout), `interactions.css`, `SecondaryButton.tsx` (optional `name`), `shell.css` (no "Ctrl K" mark below 1600 px while the header shows a count), `global-setup.ts` and `started-system.ts` (test helpers only).
+- An item that can only be dismissed now shows no form. The calendar matching card no longer repeats "Off" under the switch.
