@@ -41,6 +41,18 @@ test("TS-47 one pair at sign-in, then one pair after each interval the settings 
   await expect.poll(() => tickCalls(calls)).toEqual([RUNS, RETRIES, RUNS, RETRIES]);
 });
 
+test("RDC-04 each tick request is sent with a new Idempotency-Key, and the hub accepts it", async ({ page }) => {
+  const replies: { status: number; key: string | undefined }[] = [];
+  page.on("response", (response) => {
+    const path = new URL(response.url()).pathname;
+    if (path === RUNS || path === RETRIES) replies.push({ status: response.status(), key: response.request().headers()["idempotency-key"] });
+  });
+  await signInAsSeeded(page, userOf("CAP-C01-letter-from-known-stakeholder"));
+
+  await expect.poll(() => replies.map((reply) => reply.status)).toEqual([200, 200]);
+  expect(new Set(replies.map((reply) => reply.key)).size).toBe(2);
+});
+
 test("TS-47 a failed tick shows nothing and the next one still runs", async ({ page }) => {
   await page.clock.install();
   await tickEveryFiveMinutes(page);

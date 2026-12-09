@@ -1,5 +1,5 @@
 // Confirming makes one confirmed interaction from what the user agreed to, and empties the item (TS-21; FR-016, FR-018,
-// FR-043, BRU-02). Every refusal leaves the item `new`, with no interaction and no waiting row. Colleagues are matched
+// FR-043, BRU-02, FS-CAP-06). Every refusal leaves the item `new`, with no interaction and no waiting row. Colleagues are matched
 // only after the hub's internal people are in the register, so the sync runs after each reset.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

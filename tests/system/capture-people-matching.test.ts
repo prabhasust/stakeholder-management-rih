@@ -1,5 +1,5 @@
 // Opening a capture item proposes only people the user may open, worked out at that moment (TS-07; FR-004, FR-011,
-// FR-044, BRU-13, FS-ACC-09). Hidden and unknown addresses answer in one shape, and a shared address is never matched.
+// FR-044, BRU-13, FS-ACC-09, SYN-MSY-08). Hidden and unknown addresses answer in one shape, and a shared address is never matched.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { matchOf, proposePeople } from "../../services/bff/src/capture/people-matching";
 import type { RegisterReader } from "../../services/bff/src/register/register-reads";

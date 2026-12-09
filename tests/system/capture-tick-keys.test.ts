@@ -32,7 +32,8 @@ describe("rdc_04 the session tick doors take an Idempotency-Key", () => {
     const user = await captureUserOn(system, ENGAGER01);
     const readsBefore = calendarRequests(system).length;
 
-    for (const headers of [{}, { "idempotency-key": "not-a-uuid" }]) {
+    const badHeaders: Record<string, string>[] = [{}, { "idempotency-key": "not-a-uuid" }];
+    for (const headers of badHeaders) {
       const reply = await user.post(path, undefined, headers);
       expect(reply.status, reply.text).toBe(400);
       expect(reply.body).toMatchObject({ type: "urn:srih:problem:bad_request", field: "Idempotency-Key" });

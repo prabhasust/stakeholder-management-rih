@@ -1,4 +1,4 @@
-// "Already recorded" (TS-30; FR-020, FR-027, SC-007): two people get their own item for one meeting or email, and where
+// "Already recorded" (TS-30; FR-020, FR-027, SC-007, SYN-MSY-05): two people get their own item for one meeting or email, and where
 // the second may open the first's interaction there is only one interaction. A user who may not open it learns nothing.
 // Colleagues are matched only after the hub's internal people are in the register, so a test that needs that runs the
 // sync itself.

@@ -1,4 +1,4 @@
-// The capture rate (TS-36; FR-027, SC-009, DC-05): each user sees their own matched count, confirmed count and rate for
+// The capture rate (TS-36; FR-027, FS-CAP-10, SC-009, DC-05): each user sees their own matched count, confirmed count and rate for
 // a period, equal to the answer key. No door or parameter gives another user's, a team's or an overall figure.
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-// Saving a meeting under the interim of DEC-F018-05 (TS-09; FR-010, FR-038, FS-CAP-05): only an opted-in user's own
+// Saving a meeting under the interim of DEC-F018-05 (TS-09; FR-010, FR-038, FS-CAP-05, SYN-MSY-11): only an opted-in user's own
 // ended, unmarked meeting is saved, with one read of that one event; anything else stores nothing.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { toCalendarEvent, type GraphEvent } from "../../connectors/outlook-calendar/mapping";

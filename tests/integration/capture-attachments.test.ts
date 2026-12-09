@@ -1,4 +1,4 @@
-// Storing a kept attachment (TS-31; FR-021, FR-023; IT-05, SC-008): the file goes into the folder for the interaction's
+// Storing a kept attachment (TS-31; FR-021, FR-023, FS-CAP-09; IT-05, SC-008): the file goes into the folder for the interaction's
 // team and level with that level's label, and only F-007's connector talks to the document store.
 import { readdirSync, readFileSync } from "node:fs";import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
