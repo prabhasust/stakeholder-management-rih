@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-023" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-023" | "F-027" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -129,6 +129,25 @@ export const RISK_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Every role holder reads the matrix and categories; only the hub administrator reads or changes contacts" },
   { id: "person-and-organisation-risks", builtBy: "F-023", checkedBy: "tests/e2e/risk-person-pages.spec.ts",
     roleRule: "The person and organisation pages list only risks the user may open, with no rating" },
+];
+
+/**
+ * F-027's report surfaces S1 to S6 (FR-016, NFR-RF-01; ring-fencing-residency.md; T038). In their own list, as F-014's
+ * are. The export, board pack and personal view tests are written by later tasks.
+ */
+export const REPORT_SURFACES: readonly RingFencingSurface[] = [
+  { id: "report-view", builtBy: "F-027", checkedBy: "tests/security/reports-ring-fence.test.ts",
+    roleRule: "Only the views of the user's roles, else a logged 403; figures count only rows the reporting service gave the viewer and a live read as the viewer still allows" },
+  { id: "report-drill-through", builtBy: "F-027", checkedBy: "tests/system/reports-drill.test.ts",
+    roleRule: "The same rows as the view, checked again for each request; a hidden or unknown organisation is the same empty page" },
+  { id: "report-filter-choices", builtBy: "F-027", checkedBy: "tests/security/reports-filter-choices.test.ts",
+    roleRule: "Only values on rows the viewer may be shown, with names read as the viewer" },
+  { id: "report-export-file", builtBy: "F-027", checkedBy: "tests/security/reports-export-ring-fence.test.ts (T072, not yet built)",
+    roleRule: "Only a holder of the export right who opens the view; the file holds what the view shows, is logged and goes to the caller only" },
+  { id: "report-board-pack", builtBy: "F-027", checkedBy: "tests/system/reports-board-pack.test.ts (T046, not yet built)",
+    roleRule: "Only a holder of the export right who opens the Board view; the same content and logging as an export" },
+  { id: "report-personal-view", builtBy: "F-027", checkedBy: "tests/security/reports-personal-view-owner.test.ts (T053, not yet built)",
+    roleRule: "The owner only; saved record values are opened again as the owner and the list's own door decides the rows" },
 ];
 
 /**

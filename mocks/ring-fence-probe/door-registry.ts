@@ -387,6 +387,30 @@ export async function probeAssistantDoor(input: {
   return { door: ASSISTANT_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
 }
 
+// ----- the reports door (F-027 T038, CR-F027-07) --------------------------------------------------------------------------
+// The four ways the dashboards hand out report data, by operation id, behind F-043's `reports` door. This registers
+// them only: F-027 T071 runs them, once the export and board pack routes exist, so until then the seven-door run still
+// reports the door as "not tested", never as a pass.
+
+export const REPORTS_DOOR_ID: DoorId = "reports";
+export const REPORT_DOORS = ["getDashboardView", "listFigureRows", "exportDashboardView", "produceBoardPack"] as const;
+export type ReportDoorId = typeof REPORT_DOORS[number];
+
+export interface ReportDoorRequest {
+  method: "GET" | "POST";
+  path: string;
+  body?: unknown;
+}
+
+/** The request of one reports door, with no filters. `figureId` is used by the drill-through door only. */
+export function reportRequestOf(door: ReportDoorId, view: "executive" | "board" | "engager", figureId: string): ReportDoorRequest {
+  const dashboards = "/api/v1/dashboards";
+  if (door === "getDashboardView") return { method: "GET", path: `${dashboards}/${view}` };
+  if (door === "listFigureRows") return { method: "GET", path: `${dashboards}/${view}/rows?figure=${encodeURIComponent(figureId)}` };
+  if (door === "exportDashboardView") return { method: "POST", path: `${dashboards}/${view}/exports`, body: { format: "xlsx", filters: {} } };
+  return { method: "POST", path: `${dashboards}/board/board-pack`, body: { filters: {} } };
+}
+
 // ----- the four document doors (F-007, FR-019) -----------------------------------------------------------------------
 // Each way the hub hands out a document: a folder list, a document's details, its download, and the direct link (a
 // document opened by the reference its link names). For every user, each door is asked for documents in folders that

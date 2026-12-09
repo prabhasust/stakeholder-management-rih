@@ -2,7 +2,6 @@
 // request, holding ids and filter keys and no content; when it cannot be written, no view is given.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FIXED_VIEWERS } from "../../data/synthetic/reports-answer-key";
 import {
   caseQuery, figuresOfReply, rowsPath, startReportsSystem, viewPath, WIDEST_QUERY, type ReportsSystem,
 } from "../helpers/reports-system";
@@ -70,7 +69,6 @@ describe("T-LOG-01 the access log", () => {
   });
 
   it("answers 503 log_unavailable and no view when the entry cannot be written", async () => {
-    expect(FIXED_VIEWERS["V4-EXEC-RES"]).toBeDefined();
     hub.system.records.setAccessLogWritable(false);
     try {
       for (const path of [viewPath("executive"), viewPath("executive", caseQuery("FC-NONE-MATCH"))]) {
