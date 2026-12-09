@@ -3,6 +3,10 @@
 **Status**: Proposed (G3). **Owner**: architect; security lead for office.js (DEC-F018-13) and the app registration
 change (OI-02). **Date**: 2026-12-08. **Feature**: F-018.
 
+**As built (T079)**: the Teams package and the nested sign-in are built. The Outlook add-in is not built (DEC-F018-13
+open). When Teams cannot sign the user in, "Sign in" asks Teams again with its own prompt, because a redirect cannot run
+inside the tab; a tab that offers no single sign-on uses F-004's sign-in.
+
 ## Context
 
 Q1 chose the Outlook add-in (save one chosen item). FR-039 and FR-026 ask for an add-in package and a Teams app package

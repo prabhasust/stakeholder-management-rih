@@ -4311,7 +4311,11 @@ Revert the F-041 merge; the generic `mock-SYS-017` part returns; the earlier pac
 | `specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml` | 1.0.0 | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
 
-## 17. F-018 capture (proposal, plan stage)
+## 17. F-018 capture (built in simulated mode; awaiting G5)
+
+**As built (T079).** The Outlook add-in pane is **not built** (DEC-F018-13 open), so the parts below that name it
+describe the save door's caller to come. `readChosenEvent` is not built (DEC-F018-05 open). Calendar matching is built
+and shipped **off** (DEC-F018-27). Sequences S1 to S8 below follow the code.
 
 **Proposal (G3).** Source: `specs/018-capture/plan.md`, ADR-F018-01 to ADR-F018-06, `architecture/change-requests.md`
 (CR-F018-01 to CR-F018-07). Names as in `specs/018-capture/data-model.md` and `contracts/`. Every call that reaches
@@ -4419,7 +4423,8 @@ Failure paths:
 Another user's or missing message -> CON-02 not_found -> 404 source_not_found (one body), no item
 Already new / confirmed -> 200 already_saved / already_confirmed, nothing created
 Mail throttled after retries -> 503 source_throttled, Retry-After -> "Your email was not saved yet. Try again in a minute."
-Mail down or slow -> 503 unavailable, no item; record store down -> 503, no item
+Mail down, slow or bad data, or more than 250 attachments -> 503 source_unavailable, no item
+Record store down -> 503, no item
 No capture role or no team scope -> 403 capture, no read
 ```
 
@@ -4429,8 +4434,8 @@ No capture role or no team scope -> 403 capture, no read
 Add-in -> Backend: POST /api/v1/capture/saves {sourceType: calendar-event, reference}
 Backend -> CON-08: current opt-in decision (R1)
 opted in:     Backend -> CON-03: readEvent(eventRef, opted_in) as the user
-not opted in: Backend -> CON-03: readChosenEvent(eventRef) as the user   [only if DEC-F018-05 approves]
-Backend: end <= now? not cancelled? -> create item (calendar-event, sharedIdentity from iCalUId)
+not opted in: refused before any calendar read (readChosenEvent is not built, DEC-F018-05)
+Backend: not cancelled? ended? -> create item (calendar-event, sharedIdentity from iCalUId)
 Backend --> Add-in: 201 created
 
 Failure paths:
@@ -4468,25 +4473,25 @@ Backend: matching not switched on -> answer off, no store or calendar read
 Backend: per-user run lock (second request -> running)
 Backend -> CON-08: current decision (R1); off -> answer off, no read
 Backend -> CON-08: read point for the current opt-in
+Backend -> CON-03: first, re-read own new matched items ended in last 7 days (<= 20); cancelled -> mark meeting_cancelled
 loop windows <= 31 days from max(optIn, readUpTo) to now, <= 20 pages of 100
   Backend -> CON-03: listEvents(window, opted_in) as the user
   Backend: select ended, not cancelled, not declined by user, a non-declined external match the user may open
   for each selected event
-    Backend -> CON-08: current decision again; off -> stop
     Backend: per-user source lock (the same one save takes)
-    Backend -> CON-08: own item for this event? (any status) -> skip / add rate record
-    Backend -> CON-08: change set [capture item, origin matched; rate record]; F-008 audit + record.change
+    Backend -> CON-08: current decision again; off -> stop
+    Backend -> CON-08: own item for this event? (any status) -> skip, adding its rate record if it has none
+    Backend -> CON-08: create capture item (origin matched), then its rate record (two writes); audit + record.change
   end
-  Backend -> CON-08: read point readUpTo = window end (If-Match)
 end
-Backend -> CON-03: re-read own new matched items ended in last 7 days (<= 20); cancelled -> mark meeting_cancelled
+Backend -> CON-08: read point readUpTo = end of the last window read in full (once, at the end of the run; If-Match)
 Backend --> Web: 200 {state: ran | partly_read, offered}
 
 Failure paths:
-Calendar down / slow / throttled -> run stops, read point not moved past the last full window; retried next tick
+Calendar down / slow / throttled -> run stops; the failed run and the last full window are saved; retried next tick
 3 failed runs in a row (counted on the read point) -> F-008 flow.failed (capture-matching, calendar_unavailable), once
-Opt-out during the run -> no further item created
-Record store down -> 503; nothing half written (change sets)
+Opt-out during the run -> no further item created, nothing more written
+Record store down -> 503; items already made stay; one that missed its rate record gets it on a later run
 ```
 
 **S5 — Open an item and "Already recorded"**
@@ -4511,8 +4516,10 @@ Store down -> 503; the inbox stays as it was
 
 ```text
 Web -> Backend: POST /api/v1/capture/items/{id}/confirm (If-Match, Idempotency-Key, ConfirmRequest)
-Backend: own new item; note item without profile -> 403 note_masked
-Backend: withIdentityLock(sharedIdentity)
+Backend (before the kept reply): own item; note item without profile -> 403 note_masked; F-006 create decision
+Backend (once per key): item still new and If-Match current; F-016's hidden-links question (confirm is closed
+  wherever F-016's is)
+Backend: withIdentityLock(sharedIdentity, or the item's id)
   Backend: Already-recorded check again -> found -> 409 already_recorded, nothing saved
   Backend: source check (email: CON-02 read as the user; meeting: reference = item's own, no read; note: none)
   Backend: F-016 confirm rules
@@ -4535,6 +4542,9 @@ Follow-up change set fails -> interaction saved; remainder row keeps the keys; t
 Documents down -> interaction saved; attachment "Not stored yet" (owner only)
 Label not applied -> "Stored, label not applied"; no document row; flow.failed alert at the first result
 ```
+
+The interaction is created already confirmed inside the change set, so rule RS-05 (its people) must be judged at the
+end of the set. The records mock does so; **[Confirm]** in the sandbox that the real store does the same.
 
 **S7 — Waiting attachment retry**
 
@@ -4566,8 +4576,9 @@ Web -> Backend: GET /me (F-004); shell loads
 Web -> Backend: GET /api/v1/capture/settings; session tick starts for a capture user
 
 Failure paths:
-Nested app auth unavailable or fails, or identity down -> "We couldn't sign you in through Teams. Sign in to continue."
-  with "Sign in" (F-004 page); no record or count is shown
+Nested app auth fails, or identity down -> "We couldn't sign you in through Teams. Sign in to continue."
+  with "Sign in", which asks Teams again with its own prompt; no record or count is shown
+A tab that offers no single sign-on at all -> F-004's sign-in
 ```
 
 ### 17.5 Processing locations added by F-018
@@ -4583,7 +4594,7 @@ Nested app auth unavailable or fails, or identity down -> "We couldn't sign you 
 
 ### 17.6 Rollback (F-018)
 
-Revert the F-018 merge commits, then `npm run generate` to rebuild pack 2.12.0. The new columns are optional and the
+Revert the F-018 merge commits, then `npm run generate` to rebuild the earlier pack. The new columns are optional and the
 tables are new, so nothing is migrated; F-016's write path returns to its door; CON-03 returns to 1.0.0. Packages under
 `dist/` are build output, never deployed. A person removes any add-in, Teams app or app-registration change made in the
 sandbox.

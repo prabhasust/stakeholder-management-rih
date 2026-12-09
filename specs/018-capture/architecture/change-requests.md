@@ -97,3 +97,17 @@ architect, tech lead, security lead and compliance owner roles until 2027-03-31)
 - `capture-items.ts`, `capture-answer-key.ts`, `config/capture-plan.json` (new); `sys-002`, `sys-021`, `sys-006` seeds
   extended; pack `2.12.0` → `2.13.0`; every seed re-derived; the access plant (another user's capture item). Seeded
   opt-in rows carry `decidedUnderAccess`, seeded items their `origin`. The interaction types are not changed.
+
+## As built (T079, 9 Dec 2026)
+
+Build status only; approvals are recorded by people, not here.
+
+| CR | Built | Difference from the text above |
+|---|---|---|
+| CR-F018-01 | A to E | RS-05 for a confirmed create is now judged at the end of its change set (records mock); the real store must do the same (sandbox). F (real-store ownership settings) is a person's |
+| CR-F018-02 | A to D | none |
+| CR-F018-03 | A | B (`readChosenEvent`) not built: DEC-F018-05 open |
+| CR-F018-04 | A to D | none |
+| CR-F018-05 | all | The Home count is a hook, not a registered Home card |
+| CR-F018-06 | all | The capture doors are probed by `tests/security/capture-ring-fence.test.ts`, not by `npm run probe` |
+| CR-F018-07 | pack content | The version label is held at 2.14.0; 2.15.0 (not 2.13.0) waits for two review records written by a person |

@@ -571,3 +571,75 @@ Progress, 9 Dec (**Observed**, simulated):
 - `MaskedValue`: F-013 gives it no options; it is the value of a labelled field. The review now lays it out as F-013's other forms do (`span.form-label`). The word and sentence still share a line, as on every record page: the shared component, not changed.
 - Existing assertions changed because the behaviour asked for changed (**a reviewer should check**): CAP-16 expected "Dismiss" first, now "Discard" first and primary; the note review expected the text in the "Your notes" card, now expects it only in the Notes box.
 - `capture-note-text.test.ts`: the constant `SECRET` is now `NOTE_MARKER_SENTENCE`; the foundation scan is unchanged and passes.
+
+## Residency, offline and security checks (T077)
+
+- T077, 9 Dec 13:19: `npm test -- tests/unit/capture-residency.test.ts` — with the calendar connector's location planted as "Singapore" in `scripts/simulated-access-services.ts` 1 failed, 2 passed; plant removed, 3 passed (**Observed**).
+- `npm test -- tests/security --maxWorkers=3`: 114 files, 759 passed, 2 todo, foundation scan included (**Observed**).
+- `python3 governance/scripts/check_residency.py`: passed, 0 region problems, 12 locations not recorded in the catalogue. `check_graph_scopes.py`: passed, 0 problems (**Observed**).
+- `gitleaks`: **not run** (refused to the agent; a person runs it).
+- Offline: `npm test -- --config vitest.capture-offline.config.ts --maxWorkers=3` — 53 files passed, 2 failed; 623 tests passed, 2 failed (**Observed**): the pack label (T020, held at 2.14.0) and "listed as served" (T078). No connection to another host was refused.
+- **ASSUMPTION**: the capture suites have their own offline config, `vitest.capture-offline.config.ts`, with the same blocker, not lines in `vitest.offline.config.ts`: that run is near its 600 s limit (F-050 T041 moved suites out for the same reason). No wrapper test was added, because it would have to leave out the held pack-version case.
+- `lint` and `type-check` passed.
+
+### Threats to tests and results (9 Dec, simulated; early warning only, R-06)
+
+"Pass" means the named files passed in the security run, the offline run or the browser runs above.
+
+| Threat | Tests (file names under `tests/`) | Result |
+|---|---|---|
+| T-01 other user reads | security/capture-owner-only, capture-ring-fence | Pass |
+| T-02 other user writes | security/capture-owner-only; system/capture-opt-in | Pass |
+| T-03 another's reference | security/capture-other-reference; system/capture-save-meeting | Pass |
+| T-04 hidden person oracle | system/capture-people-matching | Pass |
+| T-05 already-recorded oracle | integration/capture-already-recorded | Pass |
+| T-06 calendar read without a request | integration/capture-it07, -opt-out, -r1; system/capture-matching-not-switched-on, -switch-start; e2e/capture-session-tick | Pass |
+| T-07 private event | integration/capture-matching-rules; system/capture-save-meeting; contract/calendar-port-1-1 | Pass; real calendar: sandbox |
+| T-08 note text leaks | security/capture-note-text, capture-access-log | Pass |
+| T-09 no record of a step | security/capture-audit; system/capture-opt-in | Pass |
+| T-10 calendar source through F-016's door | system/capture-confirm | Pass |
+| T-11 two confirms | integration/capture-already-recorded; system/capture-confirm | Pass (one process only, R-01) |
+| T-12 body or content kept | security/capture-no-body-stored; integration/capture-waiting-attachments | Pass |
+| T-13 wrong folder or label | integration/capture-attachments, capture-waiting-attachments | Pass; real labels: sandbox |
+| T-14 secret or permission in a package | unit/capture-packages (Teams) | Pass; add-in rows not applicable (DEC-F018-13) |
+| T-15 other script in the add-in page | unit/capture-packages (no add-in file or office.js address in any build) | Not applicable (DEC-F018-13) |
+| T-16 Teams sign-in fails open | e2e/capture-teams-sign-in | Pass; real Teams: sandbox |
+| T-17 injected text acted on | security/capture-injection | Pass |
+| T-18 exhaustion | integration/capture-matching-duplicates, capture-faults | Pass |
+| T-19 oversized body | system/capture-notes, body-limit | Pass |
+| T-20 read without a log entry | security/capture-access-log | Pass |
+| T-21 scenario runs as the engine | integration/capture-it07 | Pass |
+| T-22 real data or answer key loaded | unit/capture-pack | Safety checks pass; one assertion of the file fails (pack label, T020) |
+| T-23 false success on a fault | integration/capture-faults; system/capture-save-throttled; contract/capture-parity | Pass; sandbox parity: a person |
+| T-24 unlisted attachment | system/capture-confirm | Pass |
+| T-25 app registration (OI-02) | e2e/capture-teams-sign-in | Hub side pass; registration not changed, sandbox check by a person |
+| T-26 two items for one source | system/capture-save-email; integration/capture-matching-duplicates | Pass (one process only, R-01) |
+
+| Privacy flow (LINDDUN) | Tests | Result |
+|---|---|---|
+| Save | system/capture-save-email; security/capture-other-reference | Pass; the add-in itself not applicable (DEC-F018-13) |
+| Matching | integration/capture-it07, -matching-rules, -signed-out-gap, -opt-out, -r1 | Pass with the test switch on; shipped off |
+| Opt-in | system/capture-opt-in; integration/capture-r1; security/capture-owner-only | Pass with the test switch on |
+| Notes | security/capture-note-text; system/capture-notes | Pass |
+| Attachments waiting | integration/capture-waiting-attachments | Pass |
+| Capture rate | system/capture-rate | Pass |
+| Already-recorded check | integration/capture-already-recorded | Pass |
+
+## Architecture checked against the code (T079)
+
+- T079, 9 Dec: documents only. Task text says `architecture.md` §16; F-018's section is **§17** (renumbered on a merge).
+- Module found for each step (**Observed** by reading the code; modules under `services/bff/src/` unless named):
+
+| Sequence | Modules | Result |
+|---|---|---|
+| S1 save an email | `api/capture-write-doors.ts`, `capture/save-to-inbox.ts` (`saveEmail`), `capture/inbox-items.ts`, `capture-locks.ts` | Updated: `source_unavailable` and the 250-attachment limit. The add-in caller is not built |
+| S2 save a meeting | `capture/save-to-inbox.ts` (`saveMeeting`) | Updated: no `readChosenEvent` |
+| S3 opt in and out | `capture/calendar-matching.ts` (`currentDecision`, `setDecision`, `writeDecision`) | Matches |
+| S4 matching run | `capture/calendar-matching.ts` (`runMatching`), `cancelled-meetings.ts`, `meeting-windows.ts`, `meeting-offer.ts`, `read-point.ts` | Updated: cancellations first; item and rate record are two writes; read point saved once a run |
+| S5 open, already recorded | `capture/item-review.ts`, `already-recorded.ts` | Matches |
+| S6 confirm | `capture/confirm-capture.ts`, `confirm-source.ts`, `confirm-writes.ts`, `waiting-attachments.ts` | Updated: the checks before and inside the kept reply; RS-05 timing |
+| S7 retry | `capture/waiting-attachments.ts`, `waiting-row.ts`, `store-attachment.ts` | Matches |
+| S8 Teams sign-in | `apps/web/src/features/sign-in/nested-app-sign-in.ts`, `capture/capture-session-tick.ts` (web) | Updated: "Sign in" asks Teams again |
+
+- `connectors/outlook-calendar/SPEC.md`, `connectors/record-store/SPEC.md` and `mocks/record-store/SPEC.md` already say what was built; not changed.
+- ADR statuses stay "Proposed (G3)": a person records approval. ADR-F018-05 and `change-requests.md` gained an "As built" note.
