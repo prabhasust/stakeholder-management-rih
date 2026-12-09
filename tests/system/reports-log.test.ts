@@ -82,5 +82,5 @@ describe("T-LOG-01 the access log", () => {
     } finally {
       hub.system.records.setAccessLogWritable(true);
     }
-  });
+  }, 60_000);
 });

@@ -35,7 +35,7 @@ describe("T-REM-01 removed interactions", () => {
     };
     const [removed, draft, archived, control] = await shownIds();
     expect(control).toBeDefined();
-    records.changeRow(INTERACTIONS, removed, { srih_removal: JSON.stringify({ by: "test", at: "2026-11-30T00:00:00Z" }) });
+    records.changeRow(INTERACTIONS, removed, { srih_removal: "soft-deleted" });
     records.changeRow(INTERACTIONS, draft, { srih_status: "draft" });
     records.changeRow(INTERACTIONS, archived, { statecode: 1 });
     expect(records.readRow(INTERACTIONS, removed), "the store still returns the removed interaction").toBeDefined();

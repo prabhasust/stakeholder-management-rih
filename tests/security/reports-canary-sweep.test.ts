@@ -16,6 +16,7 @@ const sweeps = reportsKey().items.flatMap((item) => {
   return phrases.filter((phrase) => rowText.get(item.seedItemId)?.includes(phrase)).map((phrase) => ({ phrase, expected: canary.expectedByViewer }));
 });
 
+let phrasesSeen = 0;
 let hub: ReportsSystem;
 beforeAll(async () => { hub = await startReportsSystem(); }, 300_000);
 afterAll(async () => { await hub?.stop(); }, 60_000);
@@ -27,9 +28,14 @@ describe("T-CAN-01 canary phrases", () => {
 
     const mayOpen = sweeps.filter((sweep) => sweep.expected[viewer] === "returned").map((sweep) => sweep.phrase);
     const mayNot = sweeps.filter((sweep) => !mayOpen.includes(sweep.phrase)).map((sweep) => sweep.phrase);
-    expect(sweeps.length).toBeGreaterThan(0);
-    expect(mayOpen.length, "positive control").toBeGreaterThan(0);
+    expect(mayOpen.length + mayNot.length).toBeGreaterThan(0);
     expect(mayNot.filter((phrase) => everything.includes(phrase))).toEqual([]);
     expect(mayOpen.filter((phrase) => !everything.includes(phrase))).toEqual([]);
+    phrasesSeen += mayOpen.length;
   }, 300_000);
+
+  // The pack's canary rows are all outside what a Network-only viewer may open, so the positive control is the sweep's.
+  it("showed canary phrases to viewers who may open their records", () => {
+    expect(phrasesSeen).toBeGreaterThan(0);
+  });
 });

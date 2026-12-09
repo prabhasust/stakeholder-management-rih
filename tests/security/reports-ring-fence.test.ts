@@ -48,8 +48,7 @@ describe("T-RF-01 every row is one the viewer may be shown", () => {
 
   it("ACCESS-018 is returned to V2 and not to V3", () => {
     const item = reportsKey().items.find((candidate) => candidate.seedItemId === "PLANT-ACCESS-018")!;
-    const itemId = item.seededBackends.find((backend) => backend.sysId === "SYS-006")!.itemId;
-    const planted = [...records.values()].find((record) => record.itemId === itemId)!;
+    const planted = records.get(item.seededBackends.find((backend) => backend.sysId === "SYS-006")!.itemId)!;
 
     expect(shownByViewer.get("V2-NET-ENG-RES")!.has(planted.id)).toBe(true);
     expect(shownByViewer.get("V3-RET-ENG-GEN")!.has(planted.id)).toBe(false);

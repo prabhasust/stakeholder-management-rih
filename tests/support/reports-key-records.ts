@@ -31,21 +31,23 @@ export function seededReportRecords(): Map<string, KeyedRecord & { itemId: strin
 // A link row's verdict is about the link, not about either record, so it says nothing about one record.
 const RECORD_TABLES = new Set(["Organisations", "Stakeholders", "Interactions", "Commitments", "Risks"]);
 
-/** The record id a key item's row is derived from, through the records-store item it names. */
-function sourceRecordIds(item: ReportsKeyItem, idByItem: Map<string, string>): string[] {
-  return item.seededBackends.filter((backend) => backend.sysId === "SYS-006").flatMap((backend) => idByItem.get(backend.itemId) ?? []);
+/** The record id a key item's row is derived from: the key names it under the records store (SYS-006). */
+function sourceRecordIds(item: ReportsKeyItem): string[] {
+  return item.seededBackends.filter((backend) => backend.sysId === "SYS-006").map((backend) => backend.itemId);
 }
 
-/** Per record id, the key's T-RF-01 verdict for each viewer. */
+/**
+ * Per record id, whether each viewer may be given the report row of that record. The key states it for every seeded row
+ * under T-SEED-07 (T-RF-01 is stated for the planted row ACCESS-018 only).
+ */
 export function rowVerdicts(): Map<string, Record<ViewerKey, "returned" | "not-returned">> {
-  const idByItem = new Map([...seededReportRecords().values()].map((record) => [record.itemId, record.id]));
   const verdicts = new Map<string, Record<ViewerKey, "returned" | "not-returned">>();
   for (const item of reportsKey().items) {
-    const ringFence = item.connectorTests.find((test) => test.testId === "T-RF-01");
+    const row = item.connectorTests.find((test) => test.testId === "T-SEED-07");
     // A restricted plant row names an ordinary record as the source of its words; its verdict is about the plant.
-    if (!ringFence || item.itemKind === "restricted-plant-row" || !RECORD_TABLES.has(String(item.table))) continue;
-    for (const recordId of sourceRecordIds(item, idByItem)) {
-      verdicts.set(recordId, ringFence.expectedByViewer as Record<ViewerKey, "returned" | "not-returned">);
+    if (!row || item.itemKind === "restricted-plant-row" || !RECORD_TABLES.has(String(item.table))) continue;
+    for (const recordId of sourceRecordIds(item)) {
+      verdicts.set(recordId, row.expectedByViewer as Record<ViewerKey, "returned" | "not-returned">);
     }
   }
   return verdicts;
