@@ -3,6 +3,7 @@
 //
 // F-018 (CR-F018-06) adds two actions that call the hub's backend. The engine's own command starts no backend, so a
 // test that started one registers it here; without one the step is "target not present".
+import { randomUUID } from "node:crypto";
 import type { Delivery } from "./event-player";
 import type { ScenarioStep } from "./types";
 
@@ -40,10 +41,10 @@ function saveCalls(step: ScenarioStep, hub: HubBackend, requestIdentifier: strin
 }
 
 /** What the web app's session tick asks: a matching run, then the waiting attachments. */
-const tickCalls = (): HubCall[] => [
-  { method: "POST", path: "/api/v1/capture/calendar-matching/runs" },
-  { method: "POST", path: "/api/v1/capture/waiting-attachments/retries" },
-];
+const tickCalls = (): HubCall[] =>
+  ["/api/v1/capture/calendar-matching/runs", "/api/v1/capture/waiting-attachments/retries"]
+    // A new key for each call of each step: a repeated key would be given the earlier reply and run nothing.
+    .map((path) => ({ method: "POST", path, headers: { "idempotency-key": randomUUID() } }));
 
 const REGISTERED: readonly UserActionDefinition[] = [
   { name: "lodge-submission", route: "intake" },

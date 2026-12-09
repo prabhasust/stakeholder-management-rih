@@ -213,7 +213,7 @@ export interface paths {
         put?: never;
         /**
          * Match the user's ended meetings since their read point, on a request from their own signed-in app (FR-007 to FR-012)
-         * @description The only door that lists a calendar, and only with the caller's own token (Q2; FR-009). Off, or calendar matching not switched on - answers state off and reads nothing. On - lists events through CON-03 listEvents (opted_in) in windows of at most 31 days from the later of the current opt-in and the read point up to now; offers each meeting that ended in that span, is not cancelled, was not declined by the user, and has an organiser or attendee (not declined) whose work email matches an external person the user may open; one capture item and one rate record per meeting per user (an item the user can read for the same event - new, confirmed or dismissed - is not offered again; a hand-saved one gets its rate record). Each look-then-create runs inside the per-user source lock that save also takes. Before each create the decision is read again; off stops the run. The read point moves to the end of the last window read in full. Then the user's new items of origin matched whose meeting ended in the last 7 days (at most 20) are read again and marked meeting_cancelled when cancelled. At most 20 pages of 100 events per run; the rest is read on the next request (DEC-F018-03). A second request while one runs answers state running. The read point counts failed runs in a row; at 3, one support alert with no content (FR-030, IT-77).
+         * @description The only door that lists a calendar, and only with the caller's own token (Q2; FR-009). Off, or calendar matching not switched on - answers state off and reads nothing. On - lists events through CON-03 listEvents (opted_in) in windows of at most 31 days from the later of the current opt-in and the read point up to now; offers each meeting that ended in that span, is not cancelled, was not declined by the user, and has an organiser or attendee (not declined) whose work email matches an external person the user may open; one capture item and one rate record per meeting per user (an item the user can read for the same event - new, confirmed or dismissed - is not offered again; a hand-saved one gets its rate record). Each look-then-create runs inside the per-user source lock that save also takes. Before each create the decision is read again; off stops the run. The read point moves to the end of the last window read in full. Then the user's new items of origin matched whose meeting ended in the last 7 days (at most 20) are read again and marked meeting_cancelled when cancelled. At most 20 pages of 100 events per run; the rest is read on the next request (DEC-F018-03). A second request while one runs answers state running. The read point counts failed runs in a row; at 3, one support alert with no content (FR-030, IT-77). A retry with the same Idempotency-Key returns the first reply.
          */
         post: operations["runCalendarMatching"];
         delete?: never;
@@ -233,7 +233,7 @@ export interface paths {
         put?: never;
         /**
          * Try once more to store the user's waiting attachments that are due (FR-021, FR-024)
-         * @description Own waiting references only, due now (nextAttemptAt passed). First, any due remainder row has its missing references written (data-model section 9.2). Then at most 10 files per request, oldest due first. For each - read the attachment again from the user's own mailbox (CON-02, as the user), then store it through CON-05 in the folder for the interaction's scope and sensitivity read now, repeating the same hubDocumentId so it is stored once and a missing label is applied again; capture makes no label call. Stored with label - one change set creates the document record (id = hubDocumentId), associates it with the interaction and archives the reference. Label not applied - shown so, and support alerted once (no content). Email gone - email_gone. A service unavailable, slow or throttling never ends the retries: one alert at the 8th attempt, then hourly. Any other failure - the 8th gives retries_used_up, support alerted. An interaction the user can no longer open - interaction_closed, not stored, support alerted once (P-18).
+         * @description Own waiting references only, due now (nextAttemptAt passed). First, any due remainder row has its missing references written (data-model section 9.2). Then at most 10 files per request, oldest due first. For each - read the attachment again from the user's own mailbox (CON-02, as the user), then store it through CON-05 in the folder for the interaction's scope and sensitivity read now, repeating the same hubDocumentId so it is stored once and a missing label is applied again; capture makes no label call. Stored with label - one change set creates the document record (id = hubDocumentId), associates it with the interaction and archives the reference. Label not applied - shown so, and support alerted once (no content). Email gone - email_gone. A service unavailable, slow or throttling never ends the retries: one alert at the 8th attempt, then hourly. Any other failure - the 8th gives retries_used_up, support alerted. An interaction the user can no longer open - interaction_closed, not stored, support alerted once (P-18). A retry with the same Idempotency-Key returns the first reply.
          */
         post: operations["retryWaitingAttachments"];
         delete?: never;
@@ -1049,8 +1049,10 @@ export interface operations {
     runCalendarMatching: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description BE-13, API-08. A repeat with the same key within 24 hours returns the first reply and is not logged twice. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -1067,6 +1069,7 @@ export interface operations {
                     "application/json": components["schemas"]["MatchingRun"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["NotAllowed"];
             429: components["responses"]["Throttled"];
@@ -1076,8 +1079,10 @@ export interface operations {
     retryWaitingAttachments: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description BE-13, API-08. A repeat with the same key within 24 hours returns the first reply and is not logged twice. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -1094,6 +1099,7 @@ export interface operations {
                     "application/json": components["schemas"]["AttachmentRetryRun"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["NotAllowed"];
             429: components["responses"]["Throttled"];

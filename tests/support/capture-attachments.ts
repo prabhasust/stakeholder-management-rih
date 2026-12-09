@@ -44,7 +44,8 @@ export async function confirmKeepingLetter(system: StartedSystem, changes: Row =
 type CaptureUser = Awaited<ReturnType<typeof captureUserOn>>;
 
 /** What the session tick sends for waiting attachments. */
-export const retry = (user: CaptureUser) => user.post("/waiting-attachments/retries", undefined);
+export const retry = (user: CaptureUser) =>
+  user.post("/waiting-attachments/retries", undefined, { "idempotency-key": randomUUID() });
 
 /**
  * One request of a user to a capture door below HTTP, at a time the test chooses. The record store, mail, documents and
@@ -66,7 +67,7 @@ export function belowHttp(system: StartedSystem, userId: string, now: Date = new
 
   /** The retry door's reply body: `{state, stored, stillWaiting, failed}`. */
   async function retryDue(): Promise<Row> {
-    const call = callOf({ operation: "retryWaitingAttachments", kind: "write" }, undefined, {});
+    const call = callOf({ operation: "retryWaitingAttachments", kind: "write" }, undefined, { idempotencyKey: randomUUID() });
     const outcome = await retryWaitingAttachmentsDoor(services, call, reader);
     if (outcome.kind !== "ok") throw new Error(`The retry failed: ${JSON.stringify(outcome)}`);
     return outcome.body as Row;

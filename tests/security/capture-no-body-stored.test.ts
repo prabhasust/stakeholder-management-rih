@@ -1,6 +1,7 @@
 // No email or meeting body is ever stored (threat T-12; FR-019, NFR-PRV-02). After each step, every row of every table
 // of the records mock is searched for a sentence that only the seeded body of CAP-C01 or CAP-C14 holds. The matching
 // run part goes green at T033 and the confirm part at T045.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { entitySetOf } from "../../connectors/record-store/mapping";
 import { ALL_TABLE_NAMES } from "../../packages/canonical-model/types";
@@ -46,7 +47,7 @@ describe("T-12 no body is stored", () => {
   it("fr_019 after a matching run (green at T033)", async () => {
     system.records.reset();
     const user = await captureUserOn(system, firstOf("CAP-C14").userId);
-    const run = await user.post("/calendar-matching/runs", undefined);
+    const run = await user.post("/calendar-matching/runs", undefined, { "idempotency-key": randomUUID() });
     expect(run.status, run.text).toBe(200);
     expect(tablesHoldingABody()).toEqual([]);
   });

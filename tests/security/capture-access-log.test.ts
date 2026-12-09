@@ -1,6 +1,7 @@
 // A request that returns a restricted or ring-fenced capture record writes one access-log entry, and returns nothing
 // when the entry cannot be written (TS-29; FR-045, FS-ACC-08). The first part tests the one function every capture
 // read goes through; the second part walks the doors with the seeded case and goes green as each door is built.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TableName } from "../../packages/canonical-model/types";
 import { asOneCaptureRead } from "../../services/bff/src/capture/capture-logging";
@@ -112,15 +113,18 @@ describe("TS-29 each capture read door (CAP-C31)", () => {
     ["the attachment status", "GET", () => `/interactions/${loggedInteractionOf(ownerId(0))}/attachment-status`],
   ];
 
+  /** The matching run takes a key; the read doors ignore the header. */
+  const newKey = () => ({ headers: { "idempotency-key": randomUUID() } });
+
   it.each(DOORS)("fr_045 %s writes one entry, and answers 503 with nothing when it cannot", async (name, method, path) => {
     const token = await owner(name);
     const items = await callBackend(system, token, "GET", "/api/v1/capture/items");
     const itemId = String(items.body?.items?.[0]?.id);
-    const reply = await callBackend(system, token, method, `/api/v1/capture${path(itemId)}`);
+    const reply = await callBackend(system, token, method, `/api/v1/capture${path(itemId)}`, newKey());
     expect(reply.status).toBe(200);
     expect(entriesOf(name, reply.requestId)).toHaveLength(1);
     system.records.setAccessLogWritable(false);
-    const refused = await callBackend(system, token, method, `/api/v1/capture${path(itemId)}`);
+    const refused = await callBackend(system, token, method, `/api/v1/capture${path(itemId)}`, newKey());
     system.records.setAccessLogWritable(true);
     expect(refused.status).toBe(503);
     expect(refused.body).toMatchObject({ type: "urn:srih:problem:log_unavailable" });

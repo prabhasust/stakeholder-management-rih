@@ -115,5 +115,5 @@ export const originOf = (row: Record<string, unknown>): string =>
 /** The session tick's matching request over HTTP, as the web app sends it. */
 export async function runOverHttp(system: StartedSystem, userId: string) {
   const user = await captureUserOn(system, userId);
-  return user.post("/calendar-matching/runs", undefined);
+  return user.post("/calendar-matching/runs", undefined, { "idempotency-key": randomUUID() });
 }

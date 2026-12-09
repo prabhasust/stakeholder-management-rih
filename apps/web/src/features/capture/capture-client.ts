@@ -48,15 +48,18 @@ export function createCaptureClient(signIn: BackendDoorOptions): CaptureClient {
   const send = backendDoor("/api/v1/capture", signIn);
   const get = <Reply>(path: string) => send(path, { method: "GET" }) as Promise<Reply>;
   const post = <Reply>(path: string) => send(path, { method: "POST" }) as Promise<Reply>;
-  const itemPath = (id: string, part: string) => `/items/${encodeURIComponent(id)}/${part}`;
+  // The session tick's two requests are each a new action, so each is sent with a new key.
+  const tickPost = <Reply>(path: string) =>
+    send(path, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } }) as Promise<Reply>;
+  const itemPath =(id: string, part: string) => `/items/${encodeURIComponent(id)}/${part}`;
   const changeHeaders = (action: WriteAction, version: string) => ({ "Idempotency-Key": action.idempotencyKey, "If-Match": version });
   return {
     getSettings: () => get("/settings"),
     getCalendarMatching: () => get("/calendar-matching"),
     setCalendarMatching: (action, state) =>
       send("/calendar-matching", { method: "PUT", headers: { "Idempotency-Key": action.idempotencyKey }, body: { state } }) as Promise<CalendarMatching>,
-    runMatching: () => post("/calendar-matching/runs"),
-    retryWaitingAttachments: () => post("/waiting-attachments/retries"),
+    runMatching: () => tickPost("/calendar-matching/runs"),
+    retryWaitingAttachments: () => tickPost("/waiting-attachments/retries"),
     getAttachmentStatus: (interactionId) => get(`/interactions/${encodeURIComponent(interactionId)}/attachment-status`),
     addNotes: (action, text) =>
       send("/notes", { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey }, body: { text } }) as Promise<SaveResult>,

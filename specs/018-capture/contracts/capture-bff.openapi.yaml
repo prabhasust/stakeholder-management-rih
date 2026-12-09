@@ -462,10 +462,12 @@ paths:
         and marked meeting_cancelled when cancelled. At most 20 pages of 100 events per run; the rest is read on the next
         request (DEC-F018-03). A second request while one runs answers state running. The read point counts failed runs
         in a row; at 3, one support alert with no content (FR-030, IT-77).
+        A retry with the same Idempotency-Key returns the first reply.
       x-srih-door-kind: write
       x-srih-access-probe: capture
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
       responses:
         '200':
           description: What the run did.
@@ -473,6 +475,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MatchingRun'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '429': {$ref: '#/components/responses/Throttled'}
@@ -494,10 +497,12 @@ paths:
         or throttling never ends the retries: one alert at the 8th attempt, then hourly. Any other failure - the 8th
         gives retries_used_up, support alerted. An interaction the user can no longer open - interaction_closed, not
         stored, support alerted once (P-18).
+        A retry with the same Idempotency-Key returns the first reply.
       x-srih-door-kind: write
       x-srih-access-probe: capture
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
       responses:
         '200':
           description: Counts only; no names.
@@ -505,6 +510,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AttachmentRetryRun'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '429': {$ref: '#/components/responses/Throttled'}

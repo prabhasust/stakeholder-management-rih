@@ -22,7 +22,7 @@ import { NOTES_NOT_ALLOWED } from "./capture-refusals";
 import type { ProblemKind } from "./problem";
 import type { RegisterDoorOutcome } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
-import { keyOf, once, problemOfWrite, refused, refusedAndLogged, versionOf } from "./register-write-doors";
+import { keyOf, once, problemOfWrite, refused, refusedAndLogged, unavailable, versionOf } from "./register-write-doors";
 import type { RegisterReader } from "../register/register-reads";
 
 const REFERENCE = /^[A-Za-z0-9=+/_-]{1,512}$/;
@@ -217,26 +217,49 @@ function calendarProblem(cause: ConnectorFailureResult): RegisterDoorOutcome {
   };
 }
 
-/** The two session tick doors take no body, key or version. */
-export const runCalendarMatchingDoor: CaptureDoor = async (services, call, reader) => {
+/** The kinds `once()` would keep. A repeat of a failed run must run again, so a failed run answers none of them. */
+const KEPT_BY_ONCE: readonly ProblemKind[] = ["conflict", "not_found", "not_allowed", "bad_request"];
+
+/** The reply of a matching run the record store failed: never one that stays as the reply of its Idempotency-Key. */
+export function problemOfFailedRun(reader: RegisterReader, failure: ConnectorFailureResult): RegisterDoorOutcome {
+  const reply = problemOfWrite(reader, failure);
+  const wouldBeKept = reply.kind === "problem" && KEPT_BY_ONCE.includes(reply.problem.kind);
+  return wouldBeKept ? unavailable : reply;
+}
+
+async function replyOfRun(services: CaptureDoorServices, call: CaptureDoorCall, reader: RegisterReader): Promise<RegisterDoorOutcome> {
   const outcome = await runMatching({
     ...matchingContextOf(services, reader),
     securityEvents: services.securityEvents,
     userAddress: call.claims.preferred_username,
     calendar: services.access.calendarFor?.(call.claims, call.requestId),
   });
-  if (outcome.kind === "failed") return problemOfWrite(reader, outcome.failure);
+  if (outcome.kind === "failed") return problemOfFailedRun(reader, outcome.failure);
   if (outcome.kind === "calendar_failed") return calendarProblem(outcome.cause);
   return { kind: "ok", body: { state: outcome.state, offered: outcome.offered } };
+}
+
+/**
+ * POST /capture/calendar-matching/runs. The capture right was decided before this door, so a kept reply never skips it
+ * (P7). The web app sends a new key with each tick, so each tick is a new run.
+ */
+export const runCalendarMatchingDoor: CaptureDoor = async (services, call, reader) => {
+  const invalid = headerProblem(call, false);
+  if (invalid) return invalid;
+  return once(services, call, call.headers.idempotencyKey!, () => replyOfRun(services, call, reader));
 };
 
-/** POST /capture/waiting-attachments/retries: the reply is counts only, never a file name. */
-export const retryWaitingAttachmentsDoor: CaptureDoor = async (services, call, reader) => ({
-  kind: "ok",
-  body: await retryDue({
-    reader, securityEvents: services.securityEvents, now: (services.now ?? (() => new Date()))(),
-    operation: "retryWaitingAttachments",
-    mail: services.access.sources?.mailFor(call.claims, call.requestId),
-    documents: services.access.documentStoreFor?.(call.claims, call.requestId),
-  }),
-});
+/** POST /capture/waiting-attachments/retries: the reply is counts only, never a file name. Keyed as a run is. */
+export const retryWaitingAttachmentsDoor: CaptureDoor = async (services, call, reader) => {
+  const invalid = headerProblem(call, false);
+  if (invalid) return invalid;
+  return once(services, call, call.headers.idempotencyKey!, async () => ({
+    kind: "ok",
+    body: await retryDue({
+      reader, securityEvents: services.securityEvents, now: (services.now ?? (() => new Date()))(),
+      operation: "retryWaitingAttachments",
+      mail: services.access.sources?.mailFor(call.claims, call.requestId),
+      documents: services.access.documentStoreFor?.(call.claims, call.requestId),
+    }),
+  }));
+};

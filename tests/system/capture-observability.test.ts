@@ -58,7 +58,7 @@ beforeAll(async () => {
 
   // Two failures that support hears about: three failed matching runs, and a file that could not be labelled.
   system.setMockFault(system.outlook.calendar.runId, "down");
-  for (let run = 0; run < 3; run += 1) await attendee.post("/calendar-matching/runs", undefined);
+  for (let run = 0; run < 3; run += 1) await attendee.post("/calendar-matching/runs", undefined, { "idempotency-key": randomUUID() });
   system.setMockFault(system.outlook.calendar.runId, "none");
 
   // Kept now, because the reset below empties the records mock before the letter is used a second time.

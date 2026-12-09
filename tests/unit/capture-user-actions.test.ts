@@ -40,6 +40,15 @@ describe("CR-F018-06 capture user actions", () => {
     ]);
   });
 
+  it("rdc_04 each tick call of each step has its own idempotency key", async () => {
+    const sent = recordingHub();
+    await playHubAction(tick, "request-1");
+    await playHubAction(tick, "request-1");
+    const keys = sent.map((entry) => entry.call.headers?.["idempotency-key"]);
+    expect(keys).toEqual(Array.from({ length: 4 }, () => expect.stringMatching(/^[0-9a-f-]{36}$/)));
+    expect(new Set(keys).size).toBe(4);
+  });
+
   it("nfr_sec_a07 a save is sent with the named user's token, the item's source and an idempotency key", async () => {
     const sent = recordingHub([201]);
     expect(await playHubAction(save, "request-2")).toEqual({ outcome: "played" });

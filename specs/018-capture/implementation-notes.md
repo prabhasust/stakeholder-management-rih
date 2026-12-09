@@ -626,6 +626,41 @@ Progress, 9 Dec (**Observed**, simulated):
 | Capture rate | system/capture-rate | Pass |
 | Already-recorded check | integration/capture-already-recorded | Pass |
 
+## Scenarios and whole-feature checks (T078; not ticked)
+
+Progress, 9 Dec (**Observed**, simulated):
+
+- `npm test -- tests/integration/capture-scenarios.test.ts`: 7 passed. With two faults planted (dismissed items offered again; reading from the opt-in time) 1 failed, 6 passed; both removed.
+- The capture contract moved to `SERVED_CONTRACTS`; TS-02 (`capture-doors-served`) and TS-03 (`capture-ring-fence`) pass.
+- `npm run probe`: `result=incomplete` (as designed with no plans): document and Outlook doors pass; record and assistant doors not tested; webhook door not run. Capture doors are probed by `capture-ring-fence`, not by this command.
+- Full `npm run test:e2e`, once, in one background run: 1442 passed, 3 failed, 438 skipped (46.1 min). All three were faults of this feature:
+  - Two palette tests (`framework-list`, `framework-record-page`): the palette's code was fetched only at the first Ctrl+K, so its list was empty at first. It is now fetched as soon as the shell shows (`Shell.tsx`, `useCommandPalette`); still outside the first load.
+  - `design-shell-theme` "long page name": with a count in the header the bar took a second line at 1280 px. It passed alone and failed after the capture specs, which leave the user an item. New test in `capture-inbox.spec.ts` (failed at 1280 first); fixed in `shell.css`.
+- Failed files again, with the capture and shell specs: 296 passed, 1 failed, 43 skipped. The one was `shell-frame` meeting the sign-in mock's "busy" answer; `shell-frame` and `shell-teams` then: 24 passed. The full suite was not run again after the two fixes.
+- `npm run test:e2e:capture-matching`: 53 passed, 41 skipped.
+- **ASSUMPTION** (header): from 1200 to 1365 px, while a count shows, the search box is an icon button (as on a phone). **For the product owner**; look again after the theme version 3 merge.
+- Open: one `record-door-conventions` failure, under "Needs a decision".
+
+## NFR verification (T080)
+
+Progress, 9 Dec: every row of `nfr-verification-plan.md`. "Offline run" is `npm test -- --config vitest.capture-offline.config.ts --maxWorkers=3`, run again after T078: 631 passed, 1 failed (pack label, T020) (**Observed**). All results are simulated: early warning only.
+
+| NFR | Run | Result |
+|---|---|---|
+| NFR-001 (TS-43) | Offline run | Pass but for the held pack label |
+| NFR-002 (TS-44) | `capture-residency` (in the offline run); `check_residency.py` | Pass; hosted location at F-011 |
+| NFR-003, NFR-PERF-02 (TS-45) | `npm run test:perf:capture` | 3 passed; 95th percentile of 20 loads 310 ms (limit 3 s) |
+| NFR-PERF-07 (TS-12, TS-47) | Offline run; `test:e2e:capture-matching` | Pass with the test switch on; **not delivered while shipped off** |
+| NFR-PERF-10, AVL-10, AVL-11, INT-03 (TS-04, 06, 12, 17, 30, 33, 37, 38, 49) | Offline run | Pass |
+| NFR-SEC-A07, PRV-03, PRV-04 (TS-05, 10 to 14, 26, 27, 48) | Offline run; security run (T077) | Pass; real token path: sandbox |
+| NFR-RF-01, RF-04 (TS-03, TS-25) | Offline run; `npm run probe` | Pass; probe incomplete as above |
+| NFR-UX-01, 04, 05, 06, 09, 10 (TS-35, 37, 40, 41) | Full browser run; pictures | Pass; independent audit at F-036 |
+| NFR-UX-02 | Real clients | **Not run** (a person, sandbox) |
+| NFR-AI-08 (TS-39) | Offline run | Pass |
+
+- `pipeline/proposed/ci-f018-additions.yml` and `F-018-handoff.md` written (the sandbox note is in the hand-off).
+- Last checks after the browser fixes (**Observed**): `build`, `lint`, `type-check` passed; `npm test -- tests/performance/bundle-size.test.ts apps/web tests/security/foundation-scan.test.ts` 413 passed. gitleaks not run.
+
 ## Architecture checked against the code (T079)
 
 - T079, 9 Dec: documents only. Task text says `architecture.md` §16; F-018's section is **§17** (renumbered on a merge).
