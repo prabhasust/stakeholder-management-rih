@@ -112,6 +112,28 @@ orange on the primary action and small navigation accents.
   accent (peach in dark), and the Home strip takes the dark brand colour (pale blue with dark text). A dark navy strip
   in the dark set needs its own tokens, which is a token contract change (ADR and plan gate), so it is left for later.
 
+### 0.6 Darker sidebar (owner, 9 Dec 2026)
+
+The owner asked for the left sidebar's background to be **two shades darker** than in 0.5. **This wins over 0.5 and
+section 6 for the sidebar** (light set only). Future changes keep the sidebar at this depth: do not lighten it back
+towards the page colour.
+
+A shade here is one step of 0.015 in OKLab lightness, with the hue kept. The other sidebar colours moved with the
+background so the sidebar still reads the same and still passes contrast. Nothing outside the sidebar changed.
+
+| Sidebar colour | Was (0.5) | Now | Token (light set) | Why it moved |
+|---|---|---|---|---|
+| Background | `#EFF5FC` | `#E5EBF2` | `color.sidebar.background` | the owner's request: two shades darker |
+| Hover | `#E9F0F9` | `#DFE6EF` | `color.sidebar.hover` | two shades darker too, so hover still shows |
+| Selected item | `#DDEAF8` | `#D3E0EE` | `color.sidebar.current.background` | two shades darker too, so it still stands out |
+| Divider | `#E6E9EF` | `#DCDFE5` | `color.sidebar.rule` | two shades darker too, so it still shows |
+| Labels | `#5D6D83` | `#56667C` | `color.sidebar.text` | 4.5 to 1 on the darker fill (4.88; hover 4.66) |
+| Secondary text | `#667085` | `#5E687D` | `color.sidebar.muted` | 4.5 to 1 on the darker fill (4.66) |
+| Selected-item bar | `#D35D0E` | `#CD5702` | `color.sidebar.current.bar` | 3 to 1 on the darker selected item (3.16) |
+
+The selected item's text (`#405473`, 5.73 to 1) is unchanged. The product mark's tile takes the sidebar background,
+so it darkens with it. The sidebar's labels are now a little darker than the body text in 0.5; that is intended.
+
 ## 1. Visual references
 
 1. **Theme reference (owner, 8 Dec 2026, version 3).** Section 0.1 describes it. It is held outside the repository, and
