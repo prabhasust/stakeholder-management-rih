@@ -776,3 +776,14 @@ The G5 pack still needs T002's recorded 0-error Spectral run (refused to the age
 - **T002 (Observed):** `npx --yes @stoplight/spectral-cli@6.17.1 lint specs/018-capture/contracts/capture-bff.openapi.yaml --ruleset .spectral.yaml` was refused permission in this run. Result: `not run`. Box left unticked, as the task says. The coordinator needs to run it and record the error count (must be 0).
 - **T020 (Observed):** blocked, two reasons. (1) The task starts with merging the base. `chore/sdd-factory-setup` is 134 commits ahead of this branch, and a merge is a commit, which the implement guardrails forbid. (2) `data/synthetic/config/pack.json` already reads `2.14.0`; the task text and DEC-F018-09 name 2.13.0 on a 2.12.0 base. The right version after a merge is a G03 question for a person, not a choice for the implementer.
 - No other task is unticked. Nothing else was changed in this run.
+
+## Coordinator at the convergence gate, 9 Dec 2026 (DLG-001)
+
+- **T083 / T002 (Observed, coordinator ran it):** `npx --yes @stoplight/spectral-cli@6.17.1 lint specs/018-capture/contracts/capture-bff.openapi.yaml --ruleset .spectral.yaml` gives **0 errors**, 20 warnings, 0 infos, 0 hints. Every warning is `operation-tags` or another non-error rule; nothing to fix for the 0-error target. Tick T002 and T083.
+- **T085 / T077 (Observed, coordinator ran it):** `gitleaks git . --config .gitleaks.toml --log-opts="171a6f25..HEAD" --redact` on this branch before the base merge (66 commits): **no leaks found**. Tick T085; T077 has its scan result.
+- **T084 / T020, the G03 decision (coordinator, DLG-001):** merge the base, then take pack **2.15.0** (DEC-F018-09, next minor after the base's 2.14.0).
+  - Base merged at `28e30c66` (134 commits: F-052, the owner palette FU-F052-06, F-016 follow-ups). Conflicts resolved: `BottomBar.tsx` keeps the capture place and F-052's Home current state; `design-screens.ts` keeps the capture and risk dialog entries; `architecture.md`: F-052 keeps section 17, **F-018 is now section 18**. Type-check and lint pass after the merge.
+  - Pack raised at `2d681d98`: `pack.json` 2.15.0, the three schema pins (F-006 access key, F-009 change key and change records) 2.15.0, `npm run generate`, `validate` and `reconcile` pass.
+  - The identity seed (GEN-021, `0213c6a0a54d…`) and change records (GEN-009-R11, `304274b944f1…`) differ from the base only by version and generation labels, and are byte-identical to F-021's at 2.15.0.
+  - **Left for the implement run:** once the product owner's two review records are on this branch, run `npm run generate` (the log takes the record hashes), make `capture-pack` "every seed records the new pack version" pass, run `npm test -- --maxWorkers=3`, then tick T020 and T084.
+- **T086:** left for the implement run (re-run `start-command` fr_001, fr_002 and `tls-web-dev-server` in the whole suite).
