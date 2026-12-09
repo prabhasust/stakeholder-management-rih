@@ -787,3 +787,35 @@ The G5 pack still needs T002's recorded 0-error Spectral run (refused to the age
   - The identity seed (GEN-021, `0213c6a0a54d…`) and change records (GEN-009-R11, `304274b944f1…`) differ from the base only by version and generation labels, and are byte-identical to F-021's at 2.15.0.
   - **Left for the implement run:** once the product owner's two review records are on this branch, run `npm run generate` (the log takes the record hashes), make `capture-pack` "every seed records the new pack version" pass, run `npm test -- --maxWorkers=3`, then tick T020 and T084.
 - **T086:** left for the implement run (re-run `start-command` fr_001, fr_002 and `tls-web-dev-server` in the whole suite).
+
+## Convergence round 2 (implement run, 9 Dec)
+
+### Progress
+- T002, T083, T085 ticked from the coordinator's recorded Spectral (0 errors) and gitleaks (no leaks) results (Observed by the coordinator, above).
+- T020 / T084 (Observed): `npm run generate` (pack 2.15.0), `npm run validate`, `npm run reconcile` clean. `tests/helpers/pack-version.ts` `BASE_PACK_VERSION` raised to 2.14.0 so `PACK_VERSION` is 2.15.0; `data/synthetic/config/directory-changes.json` `reviewRecordId` raised to GEN-009-R11 so the F-009 generator builds the committed change records. `npm test -- capture-pack`: 71 passed. `npm test -- f009-pack`: 25 passed.
+- Checks (Observed): `npm run build`, `lint`, `type-check`, `check_residency.py` (0 problems, 12 unrecorded), `check_graph_scopes.py` (0 problems) pass.
+- Whole suite `npm test -- --maxWorkers=3`: 9,852 tests, 9,824 passed, 5 failed. Four were the F-009 pack label above and its two wrapper suites (TS-31, T-OFF-01); the F-009, TS-31 and T-OFF-01 files now pass when re-run on their own. `start-command` fr_001, fr_002 and `tls-web-dev-server` passed in the whole run (T086 evidence).
+
+### Open: first-load budget (not ticked: T020, T084, T086)
+- `tests/performance/bundle-size.test.ts`: first load is **174,097** bytes gzip against the budget **173,532**, 565 bytes over. It passed earlier in this feature (see "Size budget: 2 passed"), so the base merge or a later F-018 change moved it. F-018's first-load parts are `capture-sign-in`, `capture-registrations`, `use-capture-home-card` and the header count.
+- I did not raise the budget (an F-010 NFR-PERF-02 threshold) and did not rework shell code outside a task. Options for a person: (1) load `CaptureShellParts` and `use-capture-home-card` on demand (recommended, as F-052 did for the palette); (2) raise the budget by 565 bytes with an ADR and a G3 change request.
+- Until then T020, T084 and T086 stay unticked because their whole-suite criterion is not met.
+
+### How to read this change
+Two one-line version raises (`pack-version.ts`, `directory-changes.json`) make the tests follow pack 2.15.0 and review GEN-009-R11. Everything else is ticks in `tasks.md` and this note.
+
+## Continuation run 3 (9 Dec, 18:00): the first-load budget, option 1 tried
+
+- **Plan documents updated:** none in this run. G3 reads STALE for `plan.md`, `data-model.md`, `capture-bff.openapi.yaml` and `capture-screens-ui.md` because T002 and T003 told the implementer to update them. This is expected; a person re-approves at the code gate.
+- **Option 1 (load the Home card's client on demand) does not help (Observed).** A throwaway test listed the first-load chunk: one file, `index-*.js`, 174,097 bytes gzip. It holds none of `capture-client`, `capture-messages` or the Home card's words ("to confirm", "Open capture inbox", "items/count", "/api/v1/capture", "Calendar matching": all 0). Home is already loaded on demand. I made the edit anyway: first load went to 174,104 (7 bytes worse), so I reverted it and deleted the throwaway test.
+- **What F-018 does keep in the first load:** the "Capture inbox" menu entry, `CaptureSignInProvider`, the registrations in `capture-registrations.tsx` and their wiring in `Shell.tsx`, `UserMenu.tsx` and `BottomBar.tsx`. That is small, so the 565 bytes over budget (173,532) may come from the base merge as much as from F-018. Not measured: a base-only build was not run.
+- **Still for a person (G03):** (a) raise the F-010 NFR-PERF-02 budget by 565 bytes with an ADR and a G3 change request, or (b) name which shell code to slim. I did neither: both change an approved threshold or shell code outside a task. T020, T084 and T086 stay unticked for that reason only.
+- Checks this run (Observed): `npm run build`, `lint`, `type-check` pass. `bundle-size` "is not above the budget" fails (174,097 > 173,532); its second test passes. Whole suite not re-run: no source changed since the previous run's 9,824 of 9,852.
+
+### How to read this change
+Notes only. No source file differs from the previous run's commit.
+
+## Fix-failures round (9 Dec, 18:08)
+
+- **Observed:** `.sdd-verify/verify.log` has no failure markers; it stops mid-run (the suite was likely cut off under load). Re-running the one known failing file, `npm test -- tests/performance/bundle-size.test.ts`, fails with 174,097 > 173,532 (565 bytes over). The file's second test passes.
+- **No change made.** The only fixes are raising the F-010 NFR-PERF-02 budget (needs an ADR and a G3 change request) or slimming shell code outside a task. Both are a person's decision (see "Continuation run 3" above). No test was weakened or skipped.
