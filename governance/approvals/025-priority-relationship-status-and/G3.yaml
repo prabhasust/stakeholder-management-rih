@@ -1,0 +1,30 @@
+gate: G3
+feature: 025-priority-relationship-status-and
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-09"
+conditions: []
+artifacts:
+  - path: specs/025-priority-relationship-status-and/cost-model.md
+    sha256: "c01a76a79b20e34af931923dba65de3f73033ee93f9a28e09d41366ffe810db2"
+  - path: specs/025-priority-relationship-status-and/data-model.md
+    sha256: "80ba2beb35b12a477a899b09abc16c6bf5d34c17dd9419e7dc047912726e9f6f"
+  - path: specs/025-priority-relationship-status-and/plan.md
+    sha256: "e983596a04c1fe3af5539759847c23f91134fc3acfe0611f235c938f3e701eda"
+  - path: specs/025-priority-relationship-status-and/quickstart.md
+    sha256: "9f7a6b5a9e44c536b8c6e7bc4f0cfc0f8b3c5f11d95358c3020d6df1913f6d9e"
+  - path: specs/025-priority-relationship-status-and/research.md
+    sha256: "35326336b120ce7d2522ab4aa063bb8d947f86b9396f032fa09ce721189e8db6"
+  - path: specs/025-priority-relationship-status-and/threat-model.md
+    sha256: "b101ff75bd3cbbfefa4d594272e362787714ef3a34ecedefe49ab650a0fa2960"
+  - path: specs/025-priority-relationship-status-and/contracts/relationship-answer-key.schema.json
+    sha256: "ffed85e3fda91a9317dcd509ba62b6923081ed6a078e9d5437ee6ef5930e1246"
+  - path: specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml
+    sha256: "d431679f0e6a3ae5d1c4129638860d3b5e090f831018fd99866d646358008872"
+  - path: specs/025-priority-relationship-status-and/contracts/relationship-screens-ui.md
+    sha256: "fa03a43744bcd566f7f61996ecba66cd7b7e047debbe396ffa8b8c5d36553aba"
+  - path: specs/025-priority-relationship-status-and/contracts/relationship-settings.schema.json
+    sha256: "44069e61ea6e8cc06c8afaf0f32c2d4f03848f4c20618e383f508a579739dddd"
+notes: "F-025 plan gate (G3) approved by the coordinator under DLG-001 (F-025 named, owner commit da2b0181b), 9 Dec 2026.\n\nIndependent review: pass 1, 0 blocking findings. No new dependency, no new backend or external service.\n\nChange requests accepted for build:\n- CR-F025-01 (F-006 access model): narrows access only. Creating an assessment needs the caller to be a current primary or secondary owner of the stakeholder (a missing fact grants nothing); no role may edit or delete an assessment; the mock copy agrees; F-025 surfaces join the ring-fencing list. The column profile and hidden fields are unchanged. Accepted as the restrictive interim that the G2 decision Q1 A implies; listed for the product owner as security lead to review before the code gate (not a widening, so building it is safe either way).\n- CR-F025-02 (records mock RS-22, assessments append-only), CR-F025-03 (F-014 list and pages), CR-F025-04 (Home reason words), CR-F025-05 (navigation priority-map built), CR-F025-07 (move changeSetting to a shared file, no behaviour change).\n- CR-F025-06 (design system: scatter map and count-grid patterns): accepted under the owner's screen rules (design-system.md section 12, concept 04, theme v3 with the owner palette 0.5 to 0.9); status by icon and word, never colour alone. The pictures are checked at the code gate.\n\nAssumed defaults DEC-F025-02, -05 to -09 and -11 accepted as written.\n\nStill open for the product owner (unchanged from G2): Q2 and Q3 / D12 (OI-F025-01). The restrictive interims stand: no score shown; opinion views for column-profile holders only.\n\nCarry into tasks (the review's worth-fixing items, all required):\n1. TS-02 or TS-26: assert 401 for no token, a bad token and a role claimed in a header or body; 413 on recordAssessment; the backend's own 429 with Retry-After.\n2. AttentionReason: oneOf (or if/then) so each kind carries its required field; a contract test for it.\n3. A door-to-logged-fields table for every view that reads opinion fields (list, map, heat map, needs-attention reason, list chip); TS-06 asserts it.\n4. Home with the needs-attention row in TS-33 and the store-call budget list; say whether a Home load writes one access-log entry.\n5. First generator task: count the current pack's stakeholders with no confirmed interaction in over 60 days at T, record it, and settle DEC-F025-10 so the Local pack has exactly the SYN 9.4 attention set of 4.\n6. P5 open until TS-01 parses the contract and resolves every $ref.\n7. recordAssessment: the same Idempotency-Key with a different body follows F-006's kept-reply rule (cite it) or answers 409; TS-10 tests it.\n8. Threat model: a pointer to the F-005 control that mock tokens work only on mocks.\nQuick speed checks only (WVR-PERF-01)."
