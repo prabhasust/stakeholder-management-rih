@@ -122,3 +122,21 @@ Recommendation: **approve G5 once items 1 to 3 are done**; the build itself matc
 | `specs/018-capture/contracts/capture-screens-ui.md` | G3-approved, then T003 | `568a729363e8` |
 | `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `11ac1faacfb9` |
 | `prompts/implement-guardrails.md`, `prompts/author-self-check.md` | Unversioned | not hashed |
+
+## 9. Update at the gate (coordinator, 9 Dec 2026, about 18:40; DLG-001)
+
+Sections 1 to 8 were written before the convergence gate. What changed since, all **Observed** by the coordinator:
+
+| Item | Result |
+|---|---|
+| T002 / T083, Spectral | 0 errors, 20 warnings (`operation-tags`); ticked |
+| T077 / T085, gitleaks | no leaks on this branch's 66 commits; ticked |
+| T020 / T084, pack | base merged (`28e30c66`); pack 2.15.0 (`2d681d98`); product owner records GEN-021 and GEN-009-R11 (`0881e697`, byte-identical seeds to F-021's); generate, validate, reconcile pass; `capture-pack` passes; ticked |
+| T086 | `start-command` and `tls-web-dev-server` passed in the whole run (9,852 tests, 9,824 passed; the other five were the F-009 label, fixed, and the size budget) and again on their own after the second base merge; ticked |
+| T087, first-load budget | owner decision "Raise budget, follow-up": 180,000 bytes gzip (CR-F018-08, ADR-F018-07); measured 174,097; follow-up FU-F018-01; ticked |
+| Second base merge | `b56277fb` (owner palette and navy sidebar, design-system 0.5 to 0.9); clean; type-check, lint, size, design-token and theme contract tests pass (177) |
+| Pictures | capture pictures retaken on the merged code (42 passed); the coordinator looked at CAP-03 (1440) and CAP-04 (390): navy sidebar, white top bar, orange primary action, phone layout intact |
+| Architecture | F-052 keeps section 17; F-018 is section 18 |
+
+Follow-ups recorded at this gate: **FU-F018-01** trim the first load before F-036 G4; **FU-F018-02** the "Capture inbox"
+item does not look current in the navy sidebar on the inbox page (check the current-item style on a feature page).
