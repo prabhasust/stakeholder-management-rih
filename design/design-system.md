@@ -112,9 +112,9 @@ orange on the primary action and small navigation accents.
   accent (peach in dark), and the Home strip takes the dark brand colour (pale blue with dark text). A dark navy strip
   in the dark set needs its own tokens, which is a token contract change (ADR and plan gate), so it is left for later.
 
-### 0.6 Darker sidebar (owner, 9 Dec 2026)
+### 0.6 Darker sidebar (owner, 9 Dec 2026; replaced by 0.7)
 
-The owner asked for the left sidebar's background to be **two shades darker** than in 0.5. **This wins over 0.5 and
+*Replaced the same day by 0.7; kept as history.* The owner asked for the left sidebar's background to be **two shades darker** than in 0.5. **This wins over 0.5 and
 section 6 for the sidebar** (light set only). Future changes keep the sidebar at this depth: do not lighten it back
 towards the page colour.
 
@@ -133,6 +133,35 @@ background so the sidebar still reads the same and still passes contrast. Nothin
 
 The selected item's text (`#405473`, 5.73 to 1) is unchanged. The product mark's tile takes the sidebar background,
 so it darkens with it. The sidebar's labels are now a little darker than the body text in 0.5; that is intended.
+
+### 0.7 Slate sidebar (owner, 9 Dec 2026)
+
+The owner set the left sidebar's background to **`#8491A5`** (slate). **This wins over 0.5, 0.6 and section 6 for the
+sidebar** (light set only). Future changes keep this sidebar colour; change it only on the owner's word.
+
+White words on `#8491A5` reach only 3.19 to 1, so the sidebar's words are dark navy. The selected item keeps the
+owner's pale fill from 0.5, which now stands out clearly against the slate. Nothing outside the sidebar changed.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#8491A5` | `color.sidebar.background` | the owner's value |
+| Labels, icons and product name | `#091D3C` | `color.sidebar.text` | dark navy: 5.25 to 1 on the slate, 5.88 on hover |
+| Secondary text (group names, tagline, role) | `#1C263B` | `color.sidebar.muted` | 4.73 to 1 on the slate |
+| Hover | `#8D9AAE` | `color.sidebar.hover` | one step lighter than the slate, so the dark words gain contrast |
+| Divider | `#727F93` | `color.sidebar.rule` | one step darker than the slate, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | the owner's 0.5 value, back from 0.6 |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | the 0.5 value, back from 0.6; 3.22 to 1 on the pale fill |
+
+Two rules changed with it:
+- **Product name:** it now always takes the sidebar's text colour (`apps/web/src/shared/theme/apply-tokens.ts`). The
+  heading colour it used before is chosen for white cards and reads at 2.47 to 1 on the slate.
+- **Selected-item bar:** the contrast report checks it on the selected item's fill only, in the light set as already in
+  the contrast set, because the bar lies wholly on that fill (`shell.css`, `.nav-current-mark`). On the slate itself it
+  would be 1.23 to 1, which is never drawn.
+
+The product mark's tile, in the sidebar and on the sign-in page, takes the sidebar colour; its navy letter and edge
+read at 3.76 to 1.
 
 ## 1. Visual references
 

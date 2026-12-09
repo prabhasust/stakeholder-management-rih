@@ -26,10 +26,10 @@ const VERSION_3: ReadonlyArray<readonly [string, string, string, string]> = [
   ["color.brand.line", "#CCD9EB", "#1C2745", "#000000"], ["color.link", "#28375D", "#A9BCEB", "#8CD9FF"],
   ["color.focus.ring", "#28375D", "#A9BCEB", "#FFFF66"], ["color.brand.accent", "#F47721", "#E3A081", "#FFC857"],
   ["color.brand.accentHover", "#E0661A", "#EDB79E", "#FFD98A"], ["color.brand.onAccent", "#141C4E", "#101A33", "#000000"],
-  ["color.sidebar.background", "#E5EBF2", "#151C29", "#000000"], ["color.sidebar.text", "#56667C", "#C3CCDB", "#FFFFFF"],
-  ["color.sidebar.muted", "#5E687D", "#A3AEC1", "#E6E6E6"], ["color.sidebar.hover", "#DFE6EF", "#1F2839", "#262626"],
-  ["color.sidebar.rule", "#DCDFE5", "#2A3346", "#8C8C8C"], ["color.sidebar.current.background", "#D3E0EE", "#26334D", "#FFFF66"],
-  ["color.sidebar.current.text", "#405473", "#E4E9F2", "#000000"], ["color.sidebar.current.bar", "#CD5702", "#E3A081", "#000000"],
+  ["color.sidebar.background", "#8491A5", "#151C29", "#000000"], ["color.sidebar.text", "#091D3C", "#C3CCDB", "#FFFFFF"],
+  ["color.sidebar.muted", "#1C263B", "#A3AEC1", "#E6E6E6"], ["color.sidebar.hover", "#8D9AAE", "#1F2839", "#262626"],
+  ["color.sidebar.rule", "#727F93", "#2A3346", "#8C8C8C"], ["color.sidebar.current.background", "#DDEAF8", "#26334D", "#FFFF66"],
+  ["color.sidebar.current.text", "#405473", "#E4E9F2", "#000000"], ["color.sidebar.current.bar", "#D35D0E", "#E3A081", "#000000"],
   ["color.tile.background", "#EDF0F6", "#2A3346", "#000000"], ["color.tile.icon", "#465469", "#C3CCDB", "#FFFF66"],
   ["color.tint.good.background", "#EDF0F6", "#2A3346", "#000000"], ["color.tint.good.text", "#465469", "#D5DCE8", "#66FF8C"],
   ["color.tint.neutral.background", "#EDF0F6", "#2A3346", "#000000"], ["color.tint.neutral.text", "#465469", "#D5DCE8", "#FFFFFF"],
@@ -98,8 +98,8 @@ describe("resolveColour: the selected-item bar follows a profile's accent", () =
   });
 
   it("takes the package value when the profile sets neither, or sets something unsafe", () => {
-    expect(bar({})).toBe("#CD5702");
-    expect(bar({ "color.brand.accent": "url(x)" })).toBe("#CD5702");
+    expect(bar({})).toBe("#D35D0E");
+    expect(bar({ "color.brand.accent": "url(x)" })).toBe("#D35D0E");
     expect(resolveColour("contrast", "color.sidebar.current.bar", {})).toBe("#000000");
   });
 });
