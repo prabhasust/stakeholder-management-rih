@@ -46,8 +46,8 @@
   background: var(--component-sidebar-background);
 }
 
-/* On the slate sidebar the navy ring would read at 2.47 to 1, so there it takes the sidebar's words colour
-   (design-system.md 0.8). The user menu's white panel keeps the navy ring (its own rule below is more specific). */
+/* On the dark navy sidebar the navy focus ring would not show, so there it takes the sidebar text colour
+   (design-system.md 0.8, 0.9). The user menu's white panel keeps the navy ring (its own rule below is more specific). */
 .shell-sidebar :focus-visible {
   outline-color: var(--component-sidebar-text);
 }

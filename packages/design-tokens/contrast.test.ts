@@ -33,8 +33,8 @@ const TEXT_PAIRS = [
   ...on("brand.onAccent", "brand.accent", "brand.accentHover"), ...on("brand.line", "brand.primary"),
   ...["good", "warn", "bad", "neutral"].flatMap((tone) => on(`tint.${tone}.text`, `tint.${tone}.background`)),
 ];
-// design-system.md 0.8: on the slate sidebar the focus ring and the product mark take the sidebar text colour, so the
-// data model's navy ring and navy mark on the sidebar are no longer drawn there.
+// design-system.md 0.8 and 0.9: on the dark sidebar the focus ring and the product mark take the sidebar text
+// colour, so the data model's navy ring and navy mark on the sidebar are no longer drawn there.
 const PART_PAIRS = [
   ...on("border", ...SURFACES), ...on("focus.ring", ...SURFACES, "brand.light"),
   ...on("sidebar.current.bar", "sidebar.current.background", "sidebar.background"),
@@ -73,7 +73,7 @@ describe("theme version 3 pairs (F-052 FR-008, FR-018)", () => {
     }
   });
 
-  // design-system.md 0.7: on the owner's slate sidebar the light bar, like the contrast one, lies wholly on its item.
+  // design-system.md 0.7 to 0.9: on the owner's dark sidebar the light bar, like the contrast one, lies wholly on its item.
   it("checks the selected-item bar against the sidebar in dark only: in light and contrast it lies on its item", () => {
     const sets = report.rows.filter((row) => named(row) === "color.sidebar.current.bar on color.sidebar.background").map((row) => row.set);
     expect([...new Set(sets)]).toEqual(["dark"]);

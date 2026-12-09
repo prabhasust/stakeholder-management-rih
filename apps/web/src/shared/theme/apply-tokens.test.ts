@@ -53,7 +53,7 @@ describe("applyTokens (F-050)", () => {
     expect(target().style.getPropertyValue("--component-sidebar-current-bar")).toBe("#405060");
   });
 
-  // The sidebar is the owner's slate (design-system.md 0.7), where the heading colour cannot be read, so the product
+  // The sidebar is the owner's dark navy (design-system.md 0.9), where the heading colour cannot be read, so the product
   // name always takes the sidebar's own text colour: the package's, or a profile's.
   it("draws the product name in the sidebar text colour", () => {
     const name = () => target().style.getPropertyValue("--color-sidebar-product-name");
