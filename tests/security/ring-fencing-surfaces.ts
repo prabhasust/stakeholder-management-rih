@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-023" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -129,6 +129,42 @@ export const RISK_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Every role holder reads the matrix and categories; only the hub administrator reads or changes contacts" },
   { id: "person-and-organisation-risks", builtBy: "F-023", checkedBy: "tests/e2e/risk-person-pages.spec.ts",
     roleRule: "The person and organisation pages list only risks the user may open, with no rating" },
+];
+
+/**
+ * F-021's commitment surfaces (FR-017, FR-027, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; CR-F021-02 D). In
+ * their own list for the same reason as F-014's. A surface whose test a later task writes names the file that task creates
+ * (`tests/security/commitment-ring-fence.test.ts` checks that every named file exists by the code gate).
+ */
+export const COMMITMENT_SURFACES: readonly RingFencingSurface[] = [
+  { id: "commitment-list", builtBy: "F-021", checkedBy: "tests/system/commitment-list.test.ts",
+    roleRule: "Only commitments the user may open are listed, and the total and group totals count those rows only; at most 1,000 are read; a filter value naming a hidden id gives an empty page" },
+  { id: "commitment-search", builtBy: "F-021", checkedBy: "tests/system/commitment-list.test.ts",
+    roleRule: "A keyword matches the titles of commitments already read as the user; the keyword is never logged" },
+  { id: "commitment-role-filter", builtBy: "F-021", checkedBy: "tests/system/commitment-role-filter.test.ts",
+    roleRule: "Links are read as the user, only for commitments already visible; a link the user may not open never makes a match; a cut read says so" },
+  { id: "commitment-board", builtBy: "F-021", checkedBy: "tests/system/commitment-board.test.ts",
+    roleRule: "As the list: four columns of at most 25 visible commitments, each column total counts visible commitments only" },
+  { id: "commitment-page", builtBy: "F-021", checkedBy: "tests/system/commitment-page.test.ts",
+    roleRule: "A commitment the user may not open is the same 404 as a missing id; each list on the page is filtered; a hidden field is null and named; a restricted read is logged first" },
+  { id: "commitment-removed-list", builtBy: "F-021", checkedBy: "tests/system/commitment-board.test.ts",
+    roleRule: "Only removal kinds the caller may restore, in scope; anyone else gets an empty page" },
+  { id: "commitment-write-requests", builtBy: "F-021", checkedBy: "tests/system/commitment-create.test.ts",
+    roleRule: "Each person, source, owner, consulted and informed id is read as the user first; a hidden one gets the reply of an unknown one" },
+  { id: "commitment-link-ends", builtBy: "F-021", checkedBy: "tests/system/commitment-links.test.ts",
+    roleRule: "Needs edit on the commitment; the link must be on that commitment, else the one 404" },
+  { id: "commitment-home", builtBy: "F-021", checkedBy: "tests/system/commitment-home.test.ts",
+    roleRule: "Counts the user's own open commitments that they may open; no view right gives mayOpenList false and zeros" },
+  { id: "person-and-organisation-commitments", builtBy: "F-021", checkedBy: "tests/system/commitment-register-lists.test.ts",
+    roleRule: "The person and organisation pages list only commitments the user may open; a removed one is left out" },
+  { id: "commitment-timeline-entries", builtBy: "F-021", checkedBy: "tests/system/commitment-timeline-kind.test.ts",
+    roleRule: "Read only through F-006 as the user; cancelled and removed commitments are not entries" },
+  { id: "commitment-follow-up", builtBy: "F-021", checkedBy: "tests/system/commitment-from-interaction.test.ts",
+    roleRule: "Offered only when the user may create a commitment; the hand-over holds only people the user may open" },
+  { id: "commitment-reminder-answer", builtBy: "F-021", checkedBy: "tests/security/commitment-reminder-content.test.ts",
+    roleRule: "Recipients are only users who may open the commitment; ids only; kind, days, title and due date only for a general commitment; returned by no backend-for-frontend door" },
+  { id: "commitment-reminder-schedule", builtBy: "F-021", checkedBy: "tests/system/commitment-reminder-schedule.test.ts",
+    roleRule: "A configuration setting: only the hub administrator changes it" },
 ];
 
 /**

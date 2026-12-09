@@ -74,8 +74,8 @@ const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
 const lastContact = () => within(screen.getByTestId("key-facts")).getByText("Last contact:").nextElementSibling?.textContent;
 
 describe.each([
-  ["person", () => <PersonRecordContent person={PERSON} />, ["Summary", "Interactions", "Details", "Roles seen"]],
-  ["organisation", () => <OrganisationRecordContent organisation={ORGANISATION} />, ["Summary", "Interactions"]],
+  ["person", () => <PersonRecordContent person={PERSON} />, ["Summary", "Commitments", "Interactions", "Details", "Roles seen"]],
+  ["organisation", () => <OrganisationRecordContent organisation={ORGANISATION} />, ["Summary", "Commitments", "Interactions"]],
 ] as const)("the %s page", (_kind, page, tabs) => {
   it("fr_005 holds the history on the Interactions tab, not under Summary", async () => {
     history = { entries: [entryOf("a", {})] };

@@ -6,6 +6,7 @@
 // - The organisation is the nearest one the user may open, by the name it had on the interaction's date (R-05).
 // - Each table is read once for the page, and the rows are handed back so the caller need not read them again.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
+import type { ReadOptions } from "../access/access-reads";
 import { organisationRowOf, type RegisterReader } from "../register/register-reads";
 import { newOrganisationCache, visibleReferencesOf } from "../register/stakeholder-cards";
 import { TimelineReadFailure, type TimelineEntry } from "../timeline/entry-kinds";
@@ -60,11 +61,17 @@ export interface AlsoRead {
   organisationFields?: readonly string[];
 }
 
-export async function entryPeopleOf(reader: RegisterReader, interactions: readonly InteractionOnPage[], also: AlsoRead = {}): Promise<EntryPeopleRead> {
+/**
+ * `options` is passed to the link read: F-021's timeline entries name commitments, which it has just read as the user, so
+ * it says the artefacts are commitment ids and F-006 does not read an interaction for each (CR-F021-12).
+ */
+export async function entryPeopleOf(
+  reader: RegisterReader, interactions: readonly InteractionOnPage[], also: AlsoRead = {}, options: ReadOptions = {},
+): Promise<EntryPeopleRead> {
   const peopleOf = new Map<string, EntryPeople>(interactions.map((interaction) => [interaction.id, []]));
   if (interactions.length === 0) return { peopleOf, links: [], people: new Map(), organisations: new Map() };
 
-  const links = readOrThrow(await reader.listIn("link", "artefact", interactions.map((interaction) => interaction.id), { fields: LINK_FIELDS }));
+  const links = readOrThrow(await reader.listIn("link", "artefact", interactions.map((interaction) => interaction.id), { fields: LINK_FIELDS }, options));
   const personIds = [...new Set(links.map((link) => textOf(link.person)).filter((id): id is string => id !== null))];
   // An archived person stays on the history they were part of; a person the user may not open is not returned.
   const personFields = [...PERSON_FIELDS, ...(also.personFields ?? [])];

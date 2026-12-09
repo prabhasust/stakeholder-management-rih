@@ -226,12 +226,17 @@ function withRouting(item: PackItem, routing: SeedRouting): PackItem {
 function buildCommitments(interactions: readonly PackItem[], input: BuildInteractionsInput, random: Random): PackItem[] {
   const { plan } = input;
   const candidates = shuffled(interactions.filter((item) => item.sensitivity === "general" && item.scope === "network" && item.dateOffsetDays <= -30), random);
-  const statuses = shuffled(expand(plan.commitmentStatus), random) as Array<"done" | "open" | "in-progress" | "overdue">;
+  // The plan's two "past due" rows are stored Open (2) and In progress (1) with a due date before T: "overdue" is worked
+  // out from that, never stored (F-021 CR-F021-10). They stay in the same slots as the old "overdue" row, so the random
+  // draws and every other item are unchanged.
+  const planned = shuffled(expand(plan.commitmentStatus), random) as PlannedStatus[];
   const madeBys = shuffled(expand(plan.commitmentMadeBy), random) as Array<"evoenergy" | "stakeholder">;
   return Array.from({ length: plan.totals.commitments }, (_, index) => {
     const interaction = candidates[index];
     if (!interaction?.interaction) throw new PackCheckError("commitment-interaction");
-    const status = statuses[index];
+    const slot = planned[index];
+    const status = slot === "open-past-due" ? "open" : slot === "in-progress-past-due" ? "in-progress" : slot;
+    const pastDue = slot === "open-past-due" || slot === "in-progress-past-due";
     const owner = madeBys[index] === "evoenergy" ? interaction.interaction.engagerId : interaction.interaction.links[0].personId;
     const title = pick(input.phrases.commitmentTexts, random);
     const form = { title, owner, madeIn: interaction.itemId };
@@ -248,14 +253,16 @@ function buildCommitments(interactions: readonly PackItem[], input: BuildInterac
       dataClass: "general",
       realInterfaceForm: marked("commitment", form),
       mockSeedForm: marked("commitment", form),
-      commitment: { interactionId: interaction.itemId, status, madeBy: madeBys[index], dueOffsetDays: dueOffset(status, interaction.dateOffsetDays, random) },
+      commitment: { interactionId: interaction.itemId, status, madeBy: madeBys[index], dueOffsetDays: dueOffset(status, pastDue, interaction.dateOffsetDays, random) },
     } as PackItem, input.routing);
   });
 }
 
-/** Overdue means due before T and not done (data-model section 1.4). */
-function dueOffset(status: string, madeOffset: number, random: Random): number {
-  if (status === "overdue") return -1 - Math.floor(random() * 20);
+type PlannedStatus = "done" | "open" | "in-progress" | "open-past-due" | "in-progress-past-due";
+
+/** Overdue means open and due before T (data-model section 1.4); a past-due commitment is due 1 to 20 days before T. */
+function dueOffset(status: string, pastDue: boolean, madeOffset: number, random: Random): number {
+  if (pastDue) return -1 - Math.floor(random() * 20);
   if (status === "done") return madeOffset + 7 + Math.floor(random() * 21);
   if (status === "open") return 7 + Math.floor(random() * 54);
   return 3 + Math.floor(random() * 40);

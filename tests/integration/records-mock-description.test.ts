@@ -38,6 +38,12 @@ describe("T-MCK-01 the records mock describes F-006's rules (FR-026)", () => {
     expect(description.leftOut.join(" ")).not.toMatch(/rating/);
   });
 
+  it("fr_011 describes F-021's RS-22 and the amended RS-12 (a removed commitment is restored)", () => {
+    expect(ruleText("RS-22")).toMatch(/srih_commitmenthistories/);
+    expect(ruleText("RS-22")).toMatch(/closure note reads as null/);
+    expect(ruleText("RS-12")).toMatch(/commitment that holds a removal/);
+  });
+
   it("no longer lists the role and action model as left out, and names the role-rights copy as sandbox evidence", () => {
     const leftOut = description.leftOut.join(" ");
     expect(leftOut).not.toMatch(/role and action model/);

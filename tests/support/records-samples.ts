@@ -16,7 +16,10 @@ export const sample = {
   interaction: (overrides: Fields = {}): Fields => common({
     subject: "Synthetic meeting", interactionType: "meeting", occurredAt: "2026-12-01T00:00:00.000Z", status: "draft", ...overrides,
   }),
-  commitment: (overrides: Fields = {}): Fields => common({ title: "Synthetic commitment", madeBy: "client", ...overrides }),
+  commitment: (overrides: Fields = {}): Fields => common({
+    // F-021 CR-F021-01 part B: a commitment is created with a due date and one status from the list.
+    title: "Synthetic commitment", madeBy: "client", dueDate: "2026-12-15", status: "open", ...overrides,
+  }),
   issue: (overrides: Fields = {}): Fields => common({ title: "Synthetic issue", issueType: "issue", ...overrides }),
   risk: (overrides: Fields = {}): Fields => common({ title: "Synthetic risk", ...overrides }),
   position: (overrides: Fields = {}): Fields => common({ title: "Synthetic position", ...overrides }),

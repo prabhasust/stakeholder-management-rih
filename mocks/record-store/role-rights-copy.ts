@@ -28,6 +28,8 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_riskescalations: "business",
   srih_escalationevents: "business",
   srih_riskrelations: "business",
+  // F-021: likewise for a commitment's history rows.
+  srih_commitmenthistories: "business",
   srih_documents: "business",
   srih_assessments: "business",
   // F-018: the five capture tables. The owner-only rule (RS-21) is applied before this one.

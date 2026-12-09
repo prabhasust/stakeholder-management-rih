@@ -12,6 +12,7 @@ import { createInteractionClient } from "../features/interactions/interaction-cl
 import { InteractionSessionProvider } from "../features/interactions/interaction-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
+import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
@@ -86,7 +87,9 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
           <InteractionSessionProvider client={interactions}>
             <RiskSessionProvider signIn={riskSignIn}>
               <CaptureSignInProvider signIn={captureSignIn}>
-                <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                <CommitmentSessionProvider signIn={riskSignIn}>
+                  <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                </CommitmentSessionProvider>
               </CaptureSignInProvider>
             </RiskSessionProvider>
           </InteractionSessionProvider>

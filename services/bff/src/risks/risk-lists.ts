@@ -78,7 +78,7 @@ export function matrixCellsOf(rows: readonly StoredRecord[], matrix: RiskMatrix 
 }
 
 /** The risks that have a link in this role which the user may open: a hidden link never makes a match. */
-async function withRole(reader: RiskListReader, risks: readonly StoredRecord[], role: string): Promise<ReadResult<RowsRead>> {
+export async function withRole(reader: RiskListReader, risks: readonly StoredRecord[], role: string): Promise<ReadResult<RowsRead>> {
   const linked = new Set<string>();
   let complete = true;
   for (let start = 0; start < risks.length; start += STORE_PAGE_SIZE) {

@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { MASKED_FIELD_WORD } from "../../shared/components/MaskedValue";
 import { formatDate } from "../../shared/format/date-time";
+import { LinkedCommitments } from "./LinkedCommitments";
 import type { LinkedLists, LinkedRecord } from "./register-client";
 
 const SECTIONS: ReadonlyArray<{ list: "commitments" | "issues" | "risks" | "documents"; heading: string; empty: string }> = [
@@ -55,9 +56,10 @@ export function LinkedRecordsSection({ linked }: { linked: LinkedLists }) {
       {SECTIONS.map((section) => (
         <section key={section.list} data-testid={`linked-${section.list}`}>
           <h3>{section.heading}</h3>
-          {section.list === "risks"
-            ? <LinkedRisks risks={linked.risks} empty={section.empty} />
-            : <LinkedList records={linked[section.list]} empty={section.empty} />}
+          {section.list === "risks" && <LinkedRisks risks={linked.risks} empty={section.empty} />}
+          {/* F-021 (CR-F021-03): a commitment links to its page and shows its status, due date and overdue mark. */}
+          {section.list === "commitments" && <LinkedCommitments commitments={linked.commitments} />}
+          {section.list !== "risks" && section.list !== "commitments" && <LinkedList records={linked[section.list]} empty={section.empty} />}
         </section>
       ))}
       {linked.more === true && <p>Only the first 100 of each are shown.</p>}

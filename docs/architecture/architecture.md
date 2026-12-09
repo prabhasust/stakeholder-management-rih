@@ -4697,6 +4697,277 @@ tables are new, so nothing is migrated; F-016's write path returns to its door; 
 `dist/` are build output, never deployed. A person removes any add-in, Teams app or app-registration change made in the
 sandbox.
 
+## 19. F-021 commitments and obligations (built; checked against the code at the implement stage, T089)
+
+**Source**: `specs/021-commitments-and-obligations/plan.md`, ADR-F021-01 to ADR-F021-07, CR-F021-01 to CR-F021-10,
+contracts `commitment-bff.openapi.yaml` (15 operations), `commitment-reminders.md` and `reminder-schedule.schema.json`.
+**Status**: Built in simulated mode (the implement stage); sandbox checks are a person's (`specs/021-commitments-and-obligations/sandbox-handoff.md`).
+Differences from the plan are marked "as built" below. The background reminder read (the second half of S7) depends on DEC-F021-01, decided as
+option A, narrowed (a two-step read; `title` only for a `general` commitment). The owner lists the second CON-08
+service use in the integration catalogue before G4.
+
+### 19.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                                                            ^
+  Background service (commitment-reminders-check; after DEC-F021-01) --CON-08 listed read---+
+        |
+        +--> SupportAlertSink (UST support, when the reminder schedule is unreadable)
+  F-032 (later) --> dueRemindersOn(day) --> Teams (SYS-003, CON-04) and mail (SYS-002, CON-02), hub users only
+```
+
+New for F-021:
+- the commitment doors (5 read, 10 write);
+- the shared rules package `packages/commitment-rules`;
+- one new Dataverse table (`srih_commitmenthistory`) and four commitment columns;
+- a proposed read-only service use for the reminder answer.
+
+No new external system, and no direct call from the browser. F-021 sends nothing; Teams and mail are F-032's.
+
+### 19.2 Containers (delta)
+
+```text
+Web app
+  features/commitments/* (list with pinned "Overdue" and "Due soon", board, commitment page with highlights header,
+                          form, close / cancel / owner / consulted-and-informed dialogs, removed list)
+  shared/records/Board.tsx, PinnedGroups.tsx, WorkRecordHighlights.tsx   (new shared parts)
+  Home: "Due soon" card (row due-soon), hero part "n commitments due this week" (CR-F021-05), tile check-commitments
+        (as built: shared/records/home-hero-registry.ts, HomeHeroLine.tsx and use-due-soon-card.tsx; one summary read feeds both)
+  Timeline: commitment entry display, "New commitment" quick action, "Add commitment" follow-up place (F-016 registries)
+  Register pages: commitments list with Overdue marking and "Open commitments only", Commitments tab,
+                  "Next steps" opens the tab (CR-F021-03, CR-F021-09)
+  Navigation item my-commitments: built, title "Commitments" (CR-F021-04)
+Backend-for-frontend
+  api/commitment-doors.ts, commitment-write-doors.ts, commitment-link-doors.ts, commitment-removal-doors.ts,
+    commitment-problems.ts, commitment-door-registry.ts (each door goes through commitment-door-logging.ts, as built:
+    one payload-free line with the operation, outcome and request id)
+    --> commitments/* (commitment-lists, commitment-page, commitment-status, commitment-links, commitment-removal,
+                       commitment-summary, commitment-entry-kind, commitment-follow-up, commitment-write-input)
+    --> packages/commitment-rules (canberra-date, due-state, board-column, reminder-schedule, due-reminders)
+    --> F-006 access-reads / access-changes; access/may-own.ts (CR-F021-08) --> CON-08
+Background service (after DEC-F021-01)
+  jobs/commitment-reminders-check.ts --> adapters/commitment-reminder-reader.ts --> CON-08 (listed read)
+    --> packages/commitment-rules/due-reminders.ts; SupportAlertSink
+Connectors and mocks (CR-F021-01)
+  CON-08: commitment status enum; dueDate and status required; removal, dueDateSetOn, closedBy, closedOn;
+          restore for commitments; listRelated for consulted and informed; table srih_commitmenthistory
+  records mock: + RS-22 (history rows create and read only), restore extended (RS-12), + RS-23 (the listed reminder read,
+                after DEC-F021-01)
+packages/access-model (CR-F021-02): removal conditions decide commitments; class business for the history table;
+                validator for the setting commitment.reminders; ring-fencing registries name F-021
+Settings row: commitment.reminders = {"offsetsDays":[-7,-1,0],"overdueEveryDays":7}
+```
+
+**Trust boundaries**:
+- **B1** browser ↔ backend: user token; every door decides with F-006.
+- **B2** backend ↔ CON-08 as the signed-in user: store row and column security; the mock applies its copy.
+- **B3** (new, only after DEC-F021-01) background service ↔ CON-08 under the listed read-only service use.
+  - It covers the listed columns, the informed relationship, one setting and the access facts of named users.
+  - It is refused to user tokens.
+  - RS-23 refuses every other column, table and write.
+
+The reminder answer reaches F-032 inside the background service. F-032 later sends to Teams and mail, and re-decides
+the recipients at delivery.
+
+### 19.3 Data flows
+
+1. **List and board**: user → B1 → `listCommitments` / `getCommitmentBoard`.
+   - At most 1,000 commitments are read as the user (B2).
+   - Due state, pinned groups, board columns, totals and the title match are worked out over returned rows only
+     (`commitment-rules`).
+   - The role filter reads links as the user for those ids, 100 a call.
+2. **Commitment page**: the commitment, links, consulted, informed, history and source, read as the user.
+   - Each list is filtered to records the viewer may open; counts are the lengths of the returned lists.
+   - `madeTo` comes from `hasHiddenLinks`.
+   - The history closure note is masked whenever the description is hidden.
+3. **Writes**: F-006 decides, the change log is written, then CON-08 is called as the user. A status, owner or
+   due-date change and its history row are one change set on the commitment's version.
+4. **Home**: `getMyCommitmentsSummary`, as the user, gives the count for this week (Monday to Sunday, Canberra) and up
+   to 5 overdue or due-soon rows.
+5. **Timeline and register lists**: F-016's `getTimeline` calls the `commitment` kind, and F-014's linked list
+   carries the stored status and the due date; both run as the user. As built, the register's reply has no `dueState`
+   (F-014's contract allows no extra field), so the person and organisation screens work the overdue mark out from the
+   status and due date with `packages/commitment-rules` on today's Canberra date.
+6. **Reminder answer**:
+   - The background check job reads under B3 and calls `dueRemindersOn(day)`.
+   - Recipients are worked out per user with their current access.
+   - For a commitment above general, a reminder carries only the reference and the link: no kind, no days, no title.
+   - The job records counts only and sends nothing.
+   - An unreadable schedule means no reminders and a support alert.
+
+### 19.4 Text sequences (each with its failure path)
+
+**S1 — Open the list (with pinned groups)**
+
+```text
+Web app -> Backend: GET /api/v1/commitments?status=open (token, X-Request-Id)
+Backend -> F-006: decide view
+Backend -> CON-08: list commitments (as the user; up to 10 pages, 1,000 rows; removed left out)
+Backend: today = Canberra date of now; dueState, pinnedGroup per row (packages/commitment-rules)
+Backend: with q, keep rows whose title holds every word; with role, list links (role, artefact in ids, 100 a call)
+Backend -> CON-08: hub user names whereIn owners of the page shown
+Backend: overdue (due asc), due soon (due asc), then the chosen sort; totals over returned rows
+Backend --> Web app: 200 CommitmentPage (rows, total, groupTotals, complete)
+
+Failure paths:
+More than 1,000 commitments, or a role's link read cut off -> complete=false -> the screen says the list may be short
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Filter names a hidden or unknown id -> 200 with no rows (never a different status)
+dueFrom 2026-02-30 -> 400 bad_request field=dueFrom (bad_date)
+```
+
+**S2 — Open the board and move a card (two users at once)**
+
+```text
+Web app -> Backend: GET /api/v1/commitments/board
+Backend -> F-006: decide view; read as S1 (every status)
+Backend: boardColumn per row; 4 columns, first 25 rows each, total per column; cancelled on none
+Backend --> Web app: 200 CommitmentBoard
+User A ("Move to..." In progress) -> Backend: PUT /api/v1/commitments/{id}/status {in-progress}, If-Match v3, Idempotency-Key kA
+User B (drag to Done; close dialog filled) -> Backend: PUT .../status {done, closureNote}, If-Match v3, Idempotency-Key kB
+Backend -> F-006: decide edit (each caller); change log entry
+Backend -> CON-08: applyChangeSet A [update status If-Match v3; create history row status open->in-progress]
+CON-08 --> Backend: applied (v4)
+Backend -> CON-08: applyChangeSet B [... If-Match v3 ...] --> 412; nothing of B written
+Backend --> A: 200 CommitmentRecordView (an overdue card stays in Overdue with the "In progress" pill)
+Backend --> B: 412 conflict -> "Someone changed this first. Nothing was changed." + the card in its current column
+
+Failure paths:
+Caller may not edit -> no move offered; a direct call -> 403 not_allowed, nothing changed
+Move to Done without a note -> the dialog asks first; a direct call -> 400 closure_note_required
+Status "overdue" sent -> 400 not_on_list field=status
+Column holds more than 25 -> "Show all <n> in the table" -> S1 with column=<id>
+Store failure -> 503 unavailable / outcome_unknown; the card returns to its column; input kept
+```
+
+**S3 — Open one commitment**
+
+```text
+Web app -> Backend: GET /api/v1/commitments/{id}
+Backend -> F-006: decide view; read the commitment as the user (restricted: access-log entry first)
+Backend -> CON-08: links of the commitment (as the user); persons on them (as the user); hasHiddenLinks
+Backend -> CON-08: listRelated consulted, informed (as the user); internal persons as the user
+Backend -> CON-08: history rows (child-of, as the user); source interaction (as the user)
+Backend: madeTo = first visible external person by linkDate, "and n more" / hidden / none
+Backend: mask closureNote and every history closureNote when description is hidden
+Backend --> Web app: 200 CommitmentRecordView (counts = list lengths; actions from F-006)
+
+Failure paths:
+Hidden or missing -> 404 (one body) -> the hub's not-found page
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+Source hidden, removed or missing -> source = null -> "None recorded." (the commitment still opens)
+Store failure -> 503 / 429 as S1
+```
+
+**S4 — Create a commitment from an interaction**
+
+```text
+Interaction page -> Web app: "Add commitment" (follow-up place filled by F-021) -> form pre-linked (source + people with roles)
+Web app -> Backend: POST /api/v1/commitments {title, madeBy, owner, dueDate, status, scope, sensitivity,
+                     sourceInteraction, people[], consulted[], informed[]}, Idempotency-Key k
+Backend -> F-006: decide create on the proposed facts (responsiblePerson = owner)
+Backend: owner rule (mayOwnRecord with the named user's access); each name: internal person (as the user) + mayOpen
+Backend -> CON-08: read each person and the source interaction as the user
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [create commitment (dueDateSetOn = today); create links; associate consulted and
+                                    informed; create history rows]
+Backend --> Web app: 201 CommitmentRecordView
+Retry with k -> F-006 decides again -> kept reply; nothing created twice
+
+Failure paths:
+Role may not create (or an Engager naming another owner) -> 403 not_allowed -> plain message, nothing saved
+Empty required field / title over 200 / madeBy off list / status not open or in-progress -> 400, field named
+Owner cannot own -> 400 owner_cannot_own field=owner
+Consulted or informed not a hub user, or may not open -> 400 name_not_allowed (one body; names the list, not the person)
+Person or role hidden or unknown -> 400 record_not_found; wrong side -> wrong_side_role; retired -> retired_value
+Source hidden or removed -> 400 source_not_openable
+Body over 20,000 characters -> 413 payload_too_large
+Store failure -> 503 unavailable / outcome_unknown; the form keeps the input; a change set is never half applied
+```
+
+**S5 — Close, cancel and reopen**
+
+```text
+Web app -> Backend: PUT /api/v1/commitments/{id}/status {done, closureNote}, If-Match v4, Idempotency-Key k
+Backend -> F-006: decide edit; read the commitment as the user (not removed); change log entry
+Backend -> CON-08: applyChangeSet [update status=done, closureNote, closedBy, closedOn If-Match v4;
+                                    create history row status open->done with the note]
+Backend --> Web app: 200 CommitmentRecordView (leaves the default list; board column Done)
+Reopen: PUT .../status {open} -> [update status=open, closureNote, closedBy, closedOn emptied;
+                                  create history row done->open]   (the earlier note stays in the done row)
+
+Failure paths:
+Done without a note -> 400 closure_note_required; Cancelled without a reason -> 400 cancel_reason_required
+closureNote sent with open or in-progress -> 400 field=closureNote
+Same status again -> 200, no change, no history row
+Removed commitment -> 400 commitment_removed
+Stale version -> 412 conflict; store failure -> 503, input kept
+```
+
+**S6 — Soft delete, archive and restore**
+
+```text
+Web app -> Backend: POST /api/v1/commitments/{id}/remove {removal: soft-deleted}, If-Match, Idempotency-Key
+Backend -> F-006: decide delete with condition soft-delete (S&E Lead, in scope)  [archive: condition archive, Data Steward]
+Backend -> F-006: change log entry
+Backend -> CON-08: update state=archived, removal=soft-deleted (links, associations and history kept)
+Backend --> Web app: 200 CommitmentRecordView (removal set); it leaves every list, board, count, Home card, timeline, reminder
+Restore: POST .../restore -> F-006 delete with the condition of the removal kind -> CON-08 restoreRecord (RS-12, extended)
+
+Failure paths:
+Wrong right for the kind (an archive right asking for soft delete) -> 403 not_allowed (not offered on screen)
+Already removed -> 400 already_removed; restore an active one -> 400 not_removed
+DELETE /api/v1/commitments/{id} -> 403 not_allowed (never_deleted), logged; nothing changes
+Store failure -> 503; nothing half applied
+```
+
+**S7 — Change the reminder schedule; work out the reminders due on a day**
+
+```text
+Hub administrator -> Backend: F-006 setting-change door, key commitment.reminders, value JSON, If-Match
+Backend -> F-006: decide edit on the configuration row (hub administrator only); validator reminder-schedule.schema.json
+Backend -> CON-08: update the setting (as the user) --> 200; the next answer uses it (no code release)
+
+Background service (daily, after DEC-F021-01): commitment-reminders-check
+Job -> CON-08 (listed read, B3): setting commitment.reminders
+Job -> CON-08 (listed read, step 1): open, active commitments (listed columns, no title); informed relationship
+Job -> CON-08 (listed read, step 2): title, for commitments whose sensitivity is general only
+Job -> CON-08 (listed read): access facts of each owner and informed user
+Job: dueRemindersOn(day): offsets and weekly overdue from D; nothing before dueDateSetOn; owner (+ informed if overdue);
+     each recipient kept only if mayOpen with their current access; kind, days, title and dueDate only when sensitivity is general
+Job: records counts in the run history; sends nothing (F-032 delivers later)
+
+Failure paths:
+Not a hub administrator -> 403 not_allowed; value breaks the schema -> 400 field=value; the earlier value is kept
+Setting missing, not JSON or breaks the schema -> scheduleReadable=false, no reminder due, SupportAlertSink raised;
+  no user sees an error
+A recipient may no longer open the commitment -> left out, counted in notRemindedCount, never named
+Sensitivity missing or unknown -> treated as restricted (reference, link and kind only)
+Store down or throttled -> the run fails and is retried under F-012's job rules; no partial answer is used
+Before DEC-F021-01: the job is not registered; the store refuses a service identity (dataverse-store-call.ts:10)
+```
+
+### 19.5 Processing locations added by F-021
+
+None new:
+- Commitment screens are part of the web app.
+- The commitment doors and the rules package run in the backend-for-frontend.
+- The check job runs in the background service.
+- F-011 hosts all three.
+- The history table is in SYS-006: Dataverse, in Australia per the catalogue.
+- Locally, everything runs on loopback.
+
+### 19.6 Rollback (F-021)
+
+1. If F-032 has merged, revert its reminder reader first.
+2. Revert the F-021 merge commits, which include CR-F021-01 to CR-F021-10.
+3. Run `npm run generate` to rebuild pack 2.14.0.
+
+No data migration is needed in simulated mode, because the history table holds only F-021 rows. A real store would
+need the three regenerated statuses and the setting value set back.
+
 ### 18.7 Sources
 
 | Path | Version | SHA-256 (12) |
@@ -4706,3 +4977,7 @@ sandbox.
 | `specs/018-capture/data-model.md` | plan stage | see G3 pack |
 | `specs/018-capture/contracts/capture-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 | `specs/018-capture/contracts/capture-ports.md` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/plan.md` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |

@@ -182,8 +182,9 @@ const CASE_CHECKS: Record<string, () => boolean> = {
   "upcoming": () => interactionRows().some((row) => row.srih_status === "confirmed" && occurredAt(row) > NOW_OFFSET_MS()),
   "later-on-day-t": () => interactionRows().some((row) => occurredAt(row) > NOW_OFFSET_MS() && occurredAt(row) < dayT() + 86_400_000),
   "draft-after-t": () => interactionRows().some((row) => isDraft(row) && occurredAt(row) > dayT() && userOf(ownerOf(row)) !== undefined),
-  "overdue-commitments": () => rowsOf("srih_commitments").filter((row) => row.srih_status === "overdue").length >= 3,
-  "upcoming-commitments": () => rowsOf("srih_commitments").some((row) => row.srih_status !== "done" && row.srih_status !== "overdue" && Date.parse(String(row.srih_duedate)) > dayT() && interactionRows().some((interaction) => idOfInteraction(interaction) === row._srih_sourceinteraction_value)),
+  // F-021 (CR-F021-10): "overdue" is worked out, never stored, so it reads "open or in progress and due before T".
+  "overdue-commitments": () => rowsOf("srih_commitments").filter((row) => (row.srih_status === "open" || row.srih_status === "in-progress") && Date.parse(String(row.srih_duedate)) < dayT()).length >= 3,
+  "upcoming-commitments": () => rowsOf("srih_commitments").some((row) => (row.srih_status === "open" || row.srih_status === "in-progress") && Date.parse(String(row.srih_duedate)) > dayT() && interactionRows().some((interaction) => idOfInteraction(interaction) === row._srih_sourceinteraction_value)),
   "source-email": () => interactionRows().some((row) => row.srih_sourcetype === "email" && sourceIds().mail.has(String(row.srih_sourcelink))),
   "source-calendar-event": () => interactionRows().some((row) => row.srih_sourcetype === "calendar-event" && sourceIds().calendar.has(String(row.srih_sourcelink))),
   "source-document": () => interactionRows().some((row) => row.srih_sourcetype === "document" && sourceIds().documents.has(String(row.srih_sourcelink))),
@@ -327,7 +328,15 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
     // F-028 plants an opinion marker in the hidden notes of one hub interaction (FILTER-013); that one change is its own.
     // F-018 adds one hidden field to one setting (capture-pack-change.ts); that one change is its own too.
     const withoutPlant = (form: Record<string, unknown> | undefined) => JSON.stringify(withoutCaptureNoteField(form)).replace(" OPINION-MARKER-CON11-013", "");
-    const changed = earlier.records.filter((record) => withoutPlant(now.get(record.itemId)) !== withoutPlant(record.mockSeedForm)).map((record) => record.itemId);
+    // F-021 (CR-F021-10, FR-013) changes two kinds of item, each by one value: the three commitments stored "overdue" are
+    // Open or In progress with the same due date, and the setting `commitment.reminders` holds the default schedule as JSON.
+    const storedOverdue = earlier.records.filter((record) => record.mockSeedForm.srih_status === "overdue");
+    const reminderSetting = earlier.records.filter((record) => record.mockSeedForm.srih_key === "commitment.reminders");
+    expect([storedOverdue.length, reminderSetting.length]).toEqual([3, 1]);
+    for (const record of storedOverdue) expect({ ...now.get(record.itemId), srih_status: "overdue" }, record.itemId).toEqual(record.mockSeedForm);
+    for (const record of reminderSetting) expect({ ...now.get(record.itemId), srih_value: record.mockSeedForm.srih_value }, record.itemId).toEqual(record.mockSeedForm);
+    const byF021 = new Set([...storedOverdue, ...reminderSetting].map((record) => record.itemId));
+    const changed = earlier.records.filter((record) => !byF021.has(record.itemId) && withoutPlant(now.get(record.itemId)) !== withoutPlant(record.mockSeedForm)).map((record) => record.itemId);
     expect(changed).toEqual([]);
   });
 

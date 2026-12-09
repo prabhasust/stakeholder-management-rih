@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import { describeRecordStoreMock } from "../../mocks/record-store/description";
 
 // RS-01 to RS-14, then F-023's two (CR-F023-01 part B and C). RS-15 to RS-19 are in SPEC.md only (see CR-F006-02).
-const RULE_IDS = [...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`), "RS-20", "RS-21"];
+// F-021 adds RS-22 (a commitment's history, CR-F021-01 part C) and RS-23 (the reminder check persona, part F).
+const RULE_IDS = [...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`), "RS-20", "RS-21", "RS-22", "RS-23"];
 
 function testFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {

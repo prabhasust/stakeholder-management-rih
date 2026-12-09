@@ -62,6 +62,8 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_topics: "configuration",
   // F-023 (CR-F023-02): the rows that hang from a risk are business records, as the risk is.
   srih_riskescalations: "business", srih_escalationevents: "business", srih_riskrelations: "business",
+  // F-021 (CR-F021-02): a commitment's history is a business record, as the commitment is.
+  srih_commitmenthistories: "business",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
@@ -81,6 +83,7 @@ const FIELD_PREFIX: Record<string, string> = {
   srih_riskescalations: "riskEscalation", srih_escalationevents: "escalationEvent", srih_riskrelations: "riskRelation",
   // F-018: the capture tables, so a hidden field of one (captureItem.noteText) comes back empty.
   srih_captureitems: "captureItem", srih_calendaroptins: "calendarOptIn", srih_calendarreadpoints: "calendarReadPoint", srih_capturerates: "captureRate",
+  srih_commitmenthistories: "commitmentHistory",
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -126,7 +129,8 @@ function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): Ac
   // F-016 CR-F016-02 B: removing an interaction names its kind: a soft delete is the S&E Lead's and an archive the Data
   // Steward's. The `delete` row is the hub's archive, so of the roles that delete business records only the Data Steward
   // holds it on an interaction. The soft delete cases are F-016's tests (access-removal-rights).
-  if (action === "delete" && kind === "srih_interactions" && grants.length > 0 && !user.roles.includes("data_steward")) {
+  // F-021 CR-F021-02 A: the same holds for a commitment (the soft delete is the lead's, the archive the Data Steward's).
+  if (action === "delete" && (kind === "srih_interactions" || kind === "srih_commitments") && grants.length > 0 && !user.roles.includes("data_steward")) {
     return [{ ...base, qualifier: "none", expected: "refused", receipt: "action" }];
   }
   // AM-01: no role refuses everything with receipt role; AM-02: a role without the right refuses with receipt action.

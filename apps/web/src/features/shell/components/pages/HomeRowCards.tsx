@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { IconName } from "../../../../shared/components/icon-name";
 import { InAppLink } from "../../../../shared/components/InAppLink";
 import { Skeleton } from "../../../../shared/components/Skeleton";
+import { StatusPill } from "../../../../shared/components/StatusPill";
 import { TruncatedText } from "../../../../shared/components/TruncatedText";
 import { TrustStrip } from "../../../../shared/components/TrustStrip";
 import { formatDate, formatRelative } from "../../../../shared/format/date-time";
@@ -52,7 +53,9 @@ function RowItem({ item, icon }: { item: HomeCardItem; icon: IconName }) {
           title={<InAppLink path={item.href}><TruncatedText text={item.title} maxCharacters={TITLE_LENGTH} /></InAppLink>}>
           {/* F-051 FR-051: the kind is also said in a word, so the icon is never the only signal. */}
           {item.kind !== undefined && <span className="kind-chip">{KINDS[item.kind].word}</span>}
-          {item.statusWord !== undefined && <span className="home-status">{item.statusWord}</span>}
+          {/* F-021 FR-012: an overdue item is shown with the overdue colour, icon and word together, as in every other view. */}
+          {item.statusWord === "Overdue" && <StatusPill tone="overdue" word="Overdue" />}
+          {item.statusWord !== undefined && item.statusWord !== "Overdue" && <span className="home-status">{item.statusWord}</span>}
         </ListRow>
       </div>
       <TrustStrip sensitivity={item.sensitivity ?? ""} trust={item.trust} />

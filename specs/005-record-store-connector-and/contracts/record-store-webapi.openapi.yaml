@@ -451,7 +451,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories]
     RecordId:
       name: id
       in: path
@@ -647,6 +647,7 @@ components:
         - $ref: "#/components/schemas/CalendarReadPoint"
         - $ref: "#/components/schemas/CaptureRate"
         - $ref: "#/components/schemas/WaitingAttachment"
+        - $ref: "#/components/schemas/CommitmentHistory"
       x-schema-by-entity-set:
         srih_stakeholdergroups: StakeholderGroup
         accounts: Organisation
@@ -684,6 +685,7 @@ components:
         srih_calendarreadpoints: CalendarReadPoint
         srih_capturerates: CaptureRate
         srih_waitingattachments: WaitingAttachment
+        srih_commitmenthistories: CommitmentHistory
     RecordPage:
       type: object
       additionalProperties: false
@@ -1001,7 +1003,8 @@ components:
       allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
       unevaluatedProperties: false
       description: Consulted and informed use associateRecords.
-      x-required-on-create: [srih_title, srih_madeby, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      # F-021 CR-F021-01 part B: a commitment is created with a due date and one status from the list.
+      x-required-on-create: [srih_title, srih_madeby, srih_duedate, srih_status, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
       x-scope-rule: no-parent
       properties:
         srih_commitmentid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
@@ -1010,9 +1013,33 @@ components:
         srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: description}
         srih_closurenote: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: closureNote}
         srih_duedate: {type: string, format: date, x-data-class: general, x-canonical: dueDate}
-        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+        srih_status: {type: string, enum: [open, in-progress, done, cancelled], x-data-class: general, x-canonical: status}
         _srih_sourceinteraction_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: sourceInteraction}
         "srih_sourceinteraction@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: sourceInteraction}
+        # F-021 CR-F021-01 part A. removal is written together with statecode; the other three are set by the backend.
+        srih_removal: {type: [string, "null"], enum: [archived, soft-deleted, null], x-data-class: general, x-canonical: removal}
+        srih_duedatesetson: {type: string, format: date, x-data-class: general, x-canonical: dueDateSetOn}
+        _srih_closedby_value: {type: [string, "null"], format: uuid, readOnly: true, x-data-class: general-personal, x-canonical: closedBy}
+        "srih_closedby@odata.bind": {type: [string, "null"], maxLength: 300, pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$", writeOnly: true, x-data-class: general-personal, x-canonical: closedBy}
+        srih_closedon: {type: [string, "null"], format: date-time, x-data-class: general, x-canonical: closedOn}
+    CommitmentHistory:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-021 CR-F021-01 part C. One change of a commitment's due date, owner or status. Create and read only (RS-22).
+      x-required-on-create: ["srih_commitment@odata.bind", srih_field, "srih_actedby@odata.bind", srih_actedon]
+      x-scope-rule: "child-of:srih_commitment"
+      properties:
+        srih_commitmenthistoryid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_commitment_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: commitment}
+        "srih_commitment@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: commitment}
+        srih_field: {type: string, enum: [due-date, owner, status], x-data-class: general, x-canonical: field}
+        srih_fromvalue: {type: [string, "null"], maxLength: 100, x-data-class: general, x-canonical: fromValue}
+        srih_tovalue: {type: [string, "null"], maxLength: 100, x-data-class: general, x-canonical: toValue}
+        srih_closurenote: {type: [string, "null"], maxLength: 4000, x-data-class: sensitive, x-canonical: closureNote}
+        _srih_actedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: actedBy}
+        "srih_actedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: actedBy}
+        srih_actedon: {type: string, format: date-time, x-data-class: general, x-canonical: actedOn}
     Risk:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]

@@ -79,6 +79,15 @@ export function isHiddenField(entitySet: string, column: string): boolean {
   return field !== undefined && hiddenFields().includes(field);
 }
 
+/**
+ * F-021 (CR-F021-01 part C, OI-F021-06): the closure note of a commitment's history row is secured the way the commitment's
+ * description is. The seeded `access.hiddenFields` does not name it, so the mock hides it from every user without the
+ * column profile, the most restrictive reading. The door applies the finer rule (masked whenever `description` is hidden).
+ */
+function isClosureNoteOfHistory(entitySet: string, column: string): boolean {
+  return entitySet === "srih_commitmenthistories" && column === "srih_closurenote";
+}
+
 // The field an AI suggestion is about: `srih_targetrecord` is `<table>:<id>` and `srih_field` a canonical field name.
 function isSuggestionAboutHiddenField(values: ColumnValues): boolean {
   const table = String(values.srih_targetrecord ?? "").split(":")[0];
@@ -91,6 +100,6 @@ function isSuggestionAboutHiddenField(values: ColumnValues): boolean {
  */
 export function isColumnHiddenFrom(user: SeededHubUser, entitySet: string, column: string, rowValues?: ColumnValues): boolean {
   if (canReadOpinionColumns(user)) return false;
-  if (isHiddenField(entitySet, column)) return true;
+  if (isHiddenField(entitySet, column) || isClosureNoteOfHistory(entitySet, column)) return true;
   return columnClass(entitySet, column) === BY_TARGET_FIELD_CLASS && rowValues !== undefined && isSuggestionAboutHiddenField(rowValues);
 }

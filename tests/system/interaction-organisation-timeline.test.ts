@@ -6,7 +6,7 @@
 //   below a hidden level is shown under the nearest organisation the user may open.
 // - Above 300 visible people the reply says it is incomplete (`rollUpComplete: false`).
 // - Outside simulated mode the hierarchy queries are unavailable: 503 with the standard body and no partial page.
-// - One page costs at most 14 store calls (NFR-PERF-10).
+// - One page costs at most 11 store calls (NFR-PERF-10; 14 until F-021's commitments joined the timeline, ADR-F021-08).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RecordStoreConnector } from "../../connectors/record-store/record-store-connector";
@@ -22,7 +22,8 @@ import {
 import { seedTable, sweepProfilePath, userMayOpen } from "../support/register-doors";
 import { creationScopeOf, mayDo, newPersonBody, oneUserPerRoleSet, organisationUserMayOpen, proposedFacts, registerWrites } from "../support/register-writes";
 
-const MAX_STORE_CALLS_PER_PAGE = 14;
+// Was 14 before F-021's commitments joined the timeline. Measured 11 on 10 Dec 2026 after CR-F021-12 (ADR-F021-08).
+const MAX_STORE_CALLS_PER_PAGE = 11;
 const ROLL_UP_LIMIT = 300;
 
 const organisationTimelines = () => keyTimelines().filter((timeline) => timeline.recordType === "organisation");
@@ -130,7 +131,7 @@ describe("TS-06 an organisation's timeline equals the key (FR-008, FR-010)", () 
     }
   }, 120_000);
 
-  it("nfr_perf_10 one page of an organisation's timeline takes at most 14 store calls", async () => {
+  it("nfr_perf_10 one page of an organisation's timeline takes at most 11 store calls", async () => {
     const timeline = found().sort((a, b) => b.entries.length - a.entries.length)[0];
     const reply = await interactionDoors.getTimeline(system, await tokenOf(timeline), { recordType: "organisation", recordId: timeline.recordId, pageSize: 25 });
     expect(reply.status, reply.text).toBe(200);

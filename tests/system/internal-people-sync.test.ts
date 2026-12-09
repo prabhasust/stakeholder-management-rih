@@ -74,7 +74,8 @@ describe("TS-31 the sync writes one internal person per hub user account (FR-023
     expect(after.map((person) => person.id).sort()).toEqual(before.map((person) => person.id).sort());
     const historyAfter = await Promise.all(before.map((person) => auditedHistoryOf(system, "person", person.id)));
     expect(historyAfter.map((history) => history.length)).toEqual(historyBefore);
-  });
+    // One history read per internal person, twice: the seeded users F-021's pack adds took this past the 5-second default.
+  }, 30_000);
 
   it("fr_023 after the key's title change and a second run the new title shows", async () => {
     const changed = keyInternalPeople().find((entry) => entry.internalPerson.afterDirectoryChange !== undefined)!;

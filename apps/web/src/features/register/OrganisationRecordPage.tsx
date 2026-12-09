@@ -4,14 +4,16 @@
 // No Roles seen. The interaction history (F-016) has its own "Interactions" tab (RecordHistory). When the roll-up covers
 // only the first 300 people it says so in words. If the page door fails, F-013's read message is shown and nothing of a
 // partial roll-up.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { daysSince, formatDate } from "../../shared/format/date-time";
 import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { TitleRow } from "../../shared/records/RecordHeader";
+import { QuickLinkRow } from "../../shared/records/QuickLinkRow";
 import { RecordTabs, type RecordTab } from "../../shared/records/RecordPage";
 import { LogInteractionButton } from "./LogInteractionButton";
+import { LinkedCommitments } from "./LinkedCommitments";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
 import { ConfirmRecord } from "./ConfirmRecord";
@@ -87,6 +89,8 @@ function countTilesOf(organisation: OrganisationRecordView): CountTile[] {
 export function OrganisationRecordContent({ organisation, onChanged }: { organisation: OrganisationRecordView; onChanged?: () => void }) {
   const { details } = organisation;
   const name = organisation.displayName ?? "";
+  // Held here so the "Next steps" quick link can open the Commitments tab (F-021, CR-F021-09).
+  const [chosenTab, setChosenTab] = useState("summary");
   const summary = (
     <>
       <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
@@ -106,7 +110,11 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
       <OrganisationPeople organisationId={organisation.id} />
     </>
   );
-  const tabs: RecordTab[] = [{ id: "summary", label: "Summary", content: summary }, ...interactionTabsOf("organisation", organisation)];
+  const tabs: RecordTab[] = [
+    { id: "summary", label: "Summary", content: summary },
+    { id: "commitments", label: "Commitments", content: <LinkedCommitments commitments={organisation.linked.commitments} /> },
+    ...interactionTabsOf("organisation", organisation),
+  ];
   return (
     <article data-testid="organisation-page" className="register-record">
       <TitleRow listName="Organisations" listPath={ORGANISATIONS_PATH} name={name} typeLabel="Organisation" />
@@ -119,11 +127,11 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
         {details.earlierName !== null && details.nameChangedOn !== null && (
           <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
         )}
+        <QuickLinkRow recordId={organisation.id} onNextSteps={() => setChosenTab("commitments")} />
       </RecordPageHeader>
       <div className="register-columns">
         <div className="register-column-main">
-          {/* With no interaction feature there is one view only, so no tab strip. */}
-          {tabs.length === 1 ? summary : <RecordTabs tabs={tabs} />}
+          <RecordTabs tabs={tabs} chosen={chosenTab} onChoose={setChosenTab} />
         </div>
         <div className="register-column-side">
           <CountTiles tiles={countTilesOf(organisation)} />
