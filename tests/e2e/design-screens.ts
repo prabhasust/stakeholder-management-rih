@@ -85,17 +85,21 @@ const PERSON = openableRecord("person");
 const ORGANISATION = openableRecord("organisation");
 const ISSUE = { user: userWithMostRecords("issue").user, id: pageIds(userWithMostRecords("issue"), 1)[0] };
 
+// A picture is of the finished page, not a speed check (WVR-PERF-01): the local stakeholder list can take about 6 s
+// while its three filter-option reads run beside it, so the list helpers wait up to 15 s for the first record.
+const LIST_WAIT = { timeout: 15_000 };
+
 /** Opens the stakeholder list and returns when its records are showing. */
 async function openStakeholders(page: Page): Promise<void> {
   await moveTo(page, "/stakeholders");
   const list = page.getByTestId("stakeholder-list");
-  await expect(list.locator("[data-stakeholder-id]").first()).toBeVisible();
+  await expect(list.locator("[data-stakeholder-id]").first()).toBeVisible(LIST_WAIT);
 }
 
 const cardView = (path: string) => async (page: Page): Promise<void> => {
   await moveTo(page, path);
   await page.getByTestId("view-toggle").getByRole("button", { name: "Cards", exact: true }).click();
-  await expect(page.getByTestId("stakeholder-list").locator("[data-stakeholder-id]").first()).toBeVisible();
+  await expect(page.getByTestId("stakeholder-list").locator("[data-stakeholder-id]").first()).toBeVisible(LIST_WAIT);
 };
 
 async function openPersonPage(page: Page): Promise<void> {
