@@ -164,9 +164,10 @@ Two rules changed with it:
 The product mark's tile, in the sidebar and on the sign-in page, takes the sidebar colour; its navy letter and edge
 read at 3.76 to 1.
 
-### 0.8 Slate sidebar with white words (owner, 9 Dec 2026)
+### 0.8 Slate sidebar with white words (owner, 9 Dec 2026; colours replaced by 0.9)
 
-**Rule: the sidebar is a slate with light words, never dark words on a dark fill.** The owner found dark navy words on
+*The owner moved the sidebar to the brand navy the same day: 0.9 replaces the colours below. The rule of light words,
+the white product mark and the white focus ring still hold.* **Rule: the sidebar is a slate with light words, never dark words on a dark fill.** The owner found dark navy words on
 the slate unreadable to the eye, and chose a slightly deeper slate so that white words pass 4.5 to 1 (white on the
 0.7 slate `#8491A5` is 3.19 to 1). **This wins over 0.5 to 0.7 and section 6 for the sidebar** (light set only).
 Future changes keep a slate sidebar with white words; change it only on the owner's word.
@@ -190,6 +191,25 @@ Two more parts follow the white words, because navy reads at about 2.5 to 1 on t
 
 The contrast report checks both through the sidebar text pair. It no longer lists the navy ring and navy mark on the
 sidebar (F-052 data-model.md section 4 lists them; that model predates this decision).
+
+### 0.9 Navy sidebar (owner, 9 Dec 2026)
+
+The owner set the left sidebar's background to **`#20365D`**, the brand navy of the Home summary strip. **This wins
+over 0.5 to 0.8 and section 6 for the sidebar** (light set only). Future changes keep the navy sidebar with light
+words; change it only on the owner's word. The rule of 0.8 stands: light words on the dark fill, never dark words.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#20365D` | `color.sidebar.background` | the owner's value |
+| Labels, icons and product name | `#FFFFFF` | `color.sidebar.text` | 12.02 to 1 on the navy |
+| Secondary text (group names, tagline, role) | `#CCD9EB` | `color.sidebar.muted` | 8.41 to 1; the same pale blue as the labels on the Home strip |
+| Hover | `#2F466F` | `color.sidebar.hover` | a lighter navy, so hover shows; white is 9.43 to 1 on it |
+| Divider | `#3A517A` | `color.sidebar.rule` | a lighter navy, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | unchanged: a pale pill on the navy |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | unchanged; 3.22 to 1 on the pale fill |
+
+The product mark (white letter and edge) and the white focus ring inside the sidebar are as in 0.8.
 
 ## 1. Visual references
 
