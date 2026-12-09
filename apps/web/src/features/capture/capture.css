@@ -57,6 +57,11 @@
   gap: var(--space-1);
 }
 
+/* A saved item has no marks: the empty box must not leave a gap above the steps on a phone. */
+.capture-marks:empty {
+  display: none;
+}
+
 .capture-note {
   display: block;
   margin: 0;

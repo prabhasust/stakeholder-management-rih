@@ -10,7 +10,6 @@ export const PROFILE_WORDS = {
     + "It offers meetings with known stakeholders in your capture inbox after they end. Private meetings are never read. "
     + "You can turn it off at any time.",
   notSwitchedOn: "Calendar matching is not switched on yet. Your calendar is not being matched.",
-  off: "Off",
   onSince: (when: string) => `On since ${when}`,
   loadFailed: "The hub could not read your calendar matching setting.",
 } as const;

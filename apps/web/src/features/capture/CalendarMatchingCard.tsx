@@ -56,7 +56,8 @@ export function CalendarMatchingCard({ client }: { client: CaptureClient }) {
         <>
           <p>{PROFILE_WORDS.notice}</p>
           <Switch label={PROFILE_WORDS.switchLabel} checked={state.matching.state === "on"} onChange={(on) => void turn(on)} disabled={saving} />
-          <p className="form-hint">{state.matching.since ? PROFILE_WORDS.onSince(formatDateTime(state.matching.since)) : PROFILE_WORDS.off}</p>
+          {/* The switch already says "Off"; only an "on" setting has more to say. */}
+          {state.matching.since && <p className="form-hint">{PROFILE_WORDS.onSince(formatDateTime(state.matching.since))}</p>}
           {saveProblem !== undefined && <p role="alert" className="form-error">{saveProblem}</p>}
         </>
       )}
