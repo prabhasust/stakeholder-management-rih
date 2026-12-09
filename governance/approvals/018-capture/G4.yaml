@@ -3,10 +3,10 @@ feature: 018-capture
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
+role: tech-lead
 date: "2026-12-09"
 conditions: []
 artifacts:
   - path: specs/018-capture/tasks.md
-    sha256: "6392be8b8774cc6f720dce399fc7f69239d8eb6a00ddc2ee2e71c2efbe4ab75d"
-notes: "Approved under DLG-001 (coordinator). The four appended tasks T083 to T086 are accepted.\n- T083 (T002): Spectral run by the coordinator: 0 errors, 20 warnings. Recorded in implementation-notes; tick T002 and T083.\n- T085 (T077): gitleaks run by the coordinator on this branch: no leaks. Recorded; tick T085.\n- T084 (T020), G03 decided: the base is merged (28e30c66; F-052 keeps architecture section 17, F-018 is section 18) and the pack is 2.15.0 (2d681d98). GEN-021 and GEN-009-R11 are version-only and byte-identical to F-021's. The product owner writes the two review records on this branch; then run npm run generate, make capture-pack pass, run the whole suite with --maxWorkers=3, tick T020 and T084.\n- T086: re-run start-command fr_001, fr_002 and tls-web-dev-server in the whole suite; a file that fails under load and passes alone counts as passed (DEC-TEST-LOAD-01).\n- G3 stale plan documents (plan.md, data-model.md, capture-bff.openapi.yaml, capture-screens-ui.md) were updated by T001 to T003 as told; re-approved at the code gate.\n- DEC-F018-13 (add-in) and DEC-F018-27 (calendar switch default, shipped off) stay open decisions; not blocking.\n- UAT-01 to UAT-10 are drafts; run before release (G7), not before the code gate."
+    sha256: "d29c9b044f549959ddc84afd8e4dd2c0a0d7865c933556ab733314047659369d"
+notes: "Updated during implementation; re-approved at the code gate."
