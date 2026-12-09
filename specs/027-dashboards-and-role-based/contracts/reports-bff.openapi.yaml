@@ -51,6 +51,7 @@ paths:
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/dashboards/{view}:
     get:
       operationId: getDashboardView
