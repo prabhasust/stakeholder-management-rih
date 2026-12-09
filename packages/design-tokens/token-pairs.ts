@@ -43,6 +43,12 @@ export const TOKEN_PAIRS: readonly TokenPair[] = [
   part("color.text", "color.surface", "UI-07"),
   part("color.brand.onPrimary", "color.brand.primary", "UI-08"),
 
+  // The primary action is the orange accent with dark navy words, and its hover (owner palette, FU-F052-06).
+  text("color.brand.onAccent", "color.brand.accent", "UI-08", "UI-09"),
+  text("color.brand.onAccent", "color.brand.accentHover", "UI-08", "UI-09"),
+  // The navy summary strip on Home: white numbers (onPrimary on primary, above) and pale labels.
+  text("color.brand.line", "color.brand.primary", "UI-01"),
+
   // Body and heading text on every ground it is drawn on. Muted text is on the card and the canvas only.
   ...(["color.canvas", "color.table.header", "color.brand.light", "color.avatar.background"] as const).map((ground) => text("color.text", ground, "UI-01", "UI-07")),
   ...([...SURFACES, "color.canvas", "color.table.header", "color.brand.light", "color.avatar.background"] as const).map((ground) =>
@@ -117,9 +123,6 @@ export const PAIRS_NOT_CHECKED: readonly PairNotChecked[] = [
   notDrawn("color.status.risk", "Error text sits on cards and the canvas only; a browser test checks this.", "color.surface.alt"),
   notDrawn("color.band.ink", BAND_NOTE, "color.status.good"),
   notDrawn("color.band.ink.risk", BAND_NOTE, "color.status.risk"),
-  notDrawn("color.brand.line","No screen draws it since the bar on the dark sidebar was removed."),
-  notDrawn("color.brand.accentHover", "No screen draws it: the primary button is the brand colour."),
-  notDrawn("color.brand.onAccent", "No screen draws words on the accent: it is a bar and a dot."),
   notDrawn("color.kind.interaction", KIND_NOTE),
   notDrawn("color.kind.commitment", KIND_NOTE),
   notDrawn("color.kind.issue", KIND_NOTE),

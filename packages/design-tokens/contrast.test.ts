@@ -29,6 +29,8 @@ const TEXT_PAIRS = [
   ...on("sidebar.current.text", "sidebar.current.background"), ...on("link", ...SURFACES),
   ...on("status.risk", "surface", "canvas"), ...on("brand.onPrimary", "brand.primary", "brand.dark"),
   ...on("brand.primary", "brand.light"), ...on("brand.dark", "brand.light"),
+  // Owner palette (FU-F052-06): the orange primary action and its hover, and the labels of the navy summary strip.
+  ...on("brand.onAccent", "brand.accent", "brand.accentHover"), ...on("brand.line", "brand.primary"),
   ...["good", "warn", "bad", "neutral"].flatMap((tone) => on(`tint.${tone}.text`, `tint.${tone}.background`)),
 ];
 const PART_PAIRS = [
@@ -42,7 +44,7 @@ const PART_PAIRS = [
 /** Pairs of the base commit that no screen draws any more (data-model.md section 4, "Removed pairs"). */
 const REMOVED = [
   ...on("text.muted", "surface.alt", "table.header", "brand.light", "avatar.background"),
-  ...on("sidebar.current.background", "sidebar.background"), ...on("brand.onAccent", "brand.accent", "brand.accentHover"),
+  ...on("sidebar.current.background", "sidebar.background"),
   ...on("brand.primary", "surface", "canvas"), ...on("brand.onPrimary", "status.good", "status.cooling", "status.risk"),
   // The risk matrix is tinted (F-023), so its words are the tint pairs above.
   ...on("band.ink", "status.good", "status.cooling"), ...on("band.ink.risk", "status.risk"),
@@ -84,7 +86,7 @@ describe("theme version 3 pairs (F-052 FR-008, FR-018)", () => {
       "color.sidebar.current.bar on color.sidebar.background (contrast): not-drawn",
       "color.status.risk on color.surface.alt: not-drawn",
     ]) expect(listed).toContain(expected);
-    const undrawn = ["band.ink", "band.ink.risk", "brand.line", "brand.accentHover", "brand.onAccent","kind.interaction", "kind.commitment", "kind.issue", "kind.risk"];
+    const undrawn = ["band.ink", "band.ink.risk", "kind.interaction", "kind.commitment", "kind.issue", "kind.risk"];
     for (const name of undrawn) expect(report.notChecked.some((entry) => entry.foreground === `color.${name}` && entry.reason === "not-drawn"), name).toBe(true);
     expect(report.notChecked.some((entry) => entry.reason === "disabled-exempt")).toBe(true);
     for (const entry of report.notChecked) expect(entry.note.length).toBeGreaterThan(20);

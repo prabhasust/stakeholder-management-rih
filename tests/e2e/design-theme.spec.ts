@@ -29,11 +29,11 @@ test("the page title uses the type tokens and no font is fetched", async ({ page
   const title = page.getByTestId("page-title");
   await expect(title).toHaveCSS("font-size", "18px");
   await expect(title).toHaveCSS("font-weight", "500");
-  await expect(title).toHaveCSS("color", "rgb(70, 84, 105)");
+  await expect(title).toHaveCSS("color", "rgb(64, 84, 115)");
   await expect(title).toHaveCSS("font-family", /^system-ui, -apple-system, "Segoe UI"/);
   await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui, -apple-system, "Segoe UI"/);
-  await expect(page.getByRole("main").getByRole("button", { name: "New person" })).toHaveCSS("background-color", "rgb(40, 55, 93)");
-  await expect(page.getByTestId("shell-navigation").locator("..")).toHaveCSS("background-color", "rgb(241, 246, 251)");
+  await expect(page.getByRole("main").getByRole("button", { name: "New person" })).toHaveCSS("background-color", "rgb(244, 119, 33)");
+  await expect(page.getByTestId("shell-navigation").locator("..")).toHaveCSS("background-color", "rgb(239, 245, 252)");
   expect(fontRequests).toEqual([]);
 });
 

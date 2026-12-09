@@ -1,7 +1,7 @@
 {
   "generatedFrom": {
-    "tokenSetVersion": "2.1.0",
-    "schemaVersion": "1.1.0",
+    "tokenSetVersion": "2.2.0",
+    "schemaVersion": "1.2.0",
     "profileId": null
   },
   "rows": [
@@ -11,7 +11,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 14.86,
+      "ratio": 5.27,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -26,7 +26,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 14.86,
+      "ratio": 5.27,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -41,7 +41,7 @@
       "foreground": "color.text",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 13.13,
+      "ratio": 4.62,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -55,7 +55,7 @@
       "foreground": "color.text",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 13.13,
+      "ratio": 4.62,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -69,7 +69,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 5.78,
+      "ratio": 4.97,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -83,40 +83,12 @@
       "foreground": "color.text.muted",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 5.78,
+      "ratio": 4.97,
       "required": 4.5,
       "passes": true,
       "usedBy": [
         "UI-07",
         "UI-14"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.surface.alt",
-      "kind": "text",
-      "ratio": 5.1,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-12"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.surface.alt",
-      "kind": "text",
-      "ratio": 5.1,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-12"
       ]
     },
     {
@@ -125,7 +97,7 @@
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 12.47,
+      "ratio": 11.7,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -139,7 +111,7 @@
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 12.47,
+      "ratio": 11.7,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -153,7 +125,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 12.47,
+      "ratio": 12.01,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -167,7 +139,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 12.47,
+      "ratio": 12.01,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -181,7 +153,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 9.84,
+      "ratio": 14.73,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -195,7 +167,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 9.84,
+      "ratio": 14.73,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -209,7 +181,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 14.86,
+      "ratio": 5.27,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -222,7 +194,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 14.86,
+      "ratio": 5.27,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -235,7 +207,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 12.47,
+      "ratio": 12.01,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -248,7 +220,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 12.47,
+      "ratio": 12.01,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -258,10 +230,398 @@
     {
       "set": "light",
       "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 5.74,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 5.74,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 4.65,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 4.65,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.brand.line",
+      "background": "color.brand.primary",
+      "kind": "text",
+      "ratio": 8.4,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.line",
+      "background": "color.brand.primary",
+      "kind": "text",
+      "ratio": 8.4,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 4.95,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 4.95,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 4.58,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 4.58,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 4.55,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 4.55,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 4.54,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 4.54,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.surface",
+      "kind": "text",
+      "ratio": 7.68,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.surface",
+      "kind": "text",
+      "ratio": 7.68,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.surface.alt",
+      "kind": "text",
+      "ratio": 6.72,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.surface.alt",
+      "kind": "text",
+      "ratio": 6.72,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 7.22,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 7.22,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 6.66,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 6.66,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 6.63,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 6.63,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 6.61,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 6.61,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.text.muted",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 4.67,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.text.muted",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 4.67,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
       "foreground": "color.link",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 11.02,
+      "ratio": 10.24,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -275,7 +635,7 @@
       "foreground": "color.link",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 11.02,
+      "ratio": 10.24,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -286,195 +646,725 @@
     {
       "set": "light",
       "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.avatar.background",
+      "foreground": "color.link",
+      "background": "color.canvas",
       "kind": "text",
-      "ratio": 12.39,
+      "ratio": 10.99,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-01"
+        "UI-06"
       ]
     },
     {
       "set": "light",
       "density": "compact",
-      "foreground": "color.text",
-      "background": "color.avatar.background",
+      "foreground": "color.link",
+      "background": "color.canvas",
       "kind": "text",
-      "ratio": 12.39,
+      "ratio": 10.99,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-01"
+        "UI-06"
       ]
     },
     {
       "set": "light",
       "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.avatar.background",
+      "foreground": "color.status.risk",
+      "background": "color.surface",
       "kind": "text",
-      "ratio": 4.82,
+      "ratio": 5.03,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-01"
+        "UI-07"
       ]
     },
     {
       "set": "light",
       "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.avatar.background",
+      "foreground": "color.status.risk",
+      "background": "color.surface",
       "kind": "text",
-      "ratio": 4.82,
+      "ratio": 5.03,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-01"
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.status.risk",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 4.73,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.status.risk",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 4.73,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
       ]
     },
     {
       "set": "light",
       "density": "comfortable",
       "foreground": "color.border",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 3.75,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.border",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 3.75,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.border",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 3.29,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.border",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 3.29,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.border",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 3.53,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.border",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 3.53,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 11.7,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 11.7,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 10.24,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 10.24,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 10.99,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 10.99,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 10.1,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 10.1,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 10.66,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 10.66,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 4.8,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 4.8,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 4.53,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 4.53,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 4.59,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 4.59,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 6.29,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 6.29,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.current.background",
+      "kind": "large-text-or-interface",
+      "ratio": 3.21,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.current.background",
+      "kind": "large-text-or-interface",
+      "ratio": 3.21,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 3.58,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 3.58,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.brand.primary",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 10.95,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.primary",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 10.95,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 10.37,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 10.37,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.brand.dark",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 12.72,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.dark",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 12.72,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 10.37,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 10.37,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 6.73,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 6.73,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.tint.good.text",
+      "background": "color.tint.good.background",
+      "kind": "text",
+      "ratio": 6.73,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.tint.good.text",
+      "background": "color.tint.good.background",
+      "kind": "text",
+      "ratio": 6.73,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.tint.warn.text",
+      "background": "color.tint.warn.background",
+      "kind": "text",
+      "ratio": 7.15,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.tint.warn.text",
+      "background": "color.tint.warn.background",
+      "kind": "text",
+      "ratio": 7.15,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.tint.bad.text",
+      "background": "color.tint.bad.background",
+      "kind": "text",
+      "ratio": 8.98,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.tint.bad.text",
+      "background": "color.tint.bad.background",
+      "kind": "text",
+      "ratio": 8.98,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.tint.neutral.text",
+      "background": "color.tint.neutral.background",
+      "kind": "text",
+      "ratio": 6.73,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.tint.neutral.text",
+      "background": "color.tint.neutral.background",
+      "kind": "text",
+      "ratio": 6.73,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.status.good",
       "background": "color.surface",
       "kind": "large-text-or-interface",
       "ratio": 3.6,
       "required": 3,
       "passes": true,
       "usedBy": [
-        "UI-02",
-        "UI-07",
-        "UI-14"
+        "UI-03",
+        "UI-05"
       ]
     },
     {
       "set": "light",
       "density": "compact",
-      "foreground": "color.border",
+      "foreground": "color.status.good",
       "background": "color.surface",
       "kind": "large-text-or-interface",
       "ratio": 3.6,
       "required": 3,
       "passes": true,
       "usedBy": [
-        "UI-02",
-        "UI-07",
-        "UI-14"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.border",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 3.18,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-02",
-        "UI-07",
-        "UI-14"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.border",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 3.18,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-02",
-        "UI-07",
-        "UI-14"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 12.47,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-09"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 12.47,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-09"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 11.02,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-09"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 11.02,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-09"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.status.good",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 3.52,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.status.good",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 3.52,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
         "UI-03",
         "UI-05"
       ]
@@ -485,7 +1375,7 @@
       "foreground": "color.status.good",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 3.11,
+      "ratio": 3.16,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -499,7 +1389,7 @@
       "foreground": "color.status.good",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 3.11,
+      "ratio": 3.16,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -513,7 +1403,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 5.4,
+      "ratio": 3.58,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -527,7 +1417,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 5.4,
+      "ratio": 3.58,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -541,7 +1431,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.77,
+      "ratio": 3.14,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -555,7 +1445,7 @@
       "foreground": "color.status.steady",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.77,
+      "ratio": 3.14,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -569,7 +1459,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.41,
+      "ratio": 3.6,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -583,7 +1473,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 4.41,
+      "ratio": 3.6,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -597,7 +1487,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 3.9,
+      "ratio": 3.15,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -611,7 +1501,7 @@
       "foreground": "color.status.cooling",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 3.9,
+      "ratio": 3.15,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -653,7 +1543,7 @@
       "foreground": "color.status.risk",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.44,
+      "ratio": 4.41,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -667,7 +1557,7 @@
       "foreground": "color.status.risk",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 4.44,
+      "ratio": 4.41,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -709,7 +1599,7 @@
       "foreground": "color.alert.overdue",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 7.98,
+      "ratio": 7.91,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -723,7 +1613,7 @@
       "foreground": "color.alert.overdue",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 7.98,
+      "ratio": 7.91,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -765,7 +1655,7 @@
       "foreground": "color.ai",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.35,
+      "ratio": 6.3,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -779,12 +1669,90 @@
       "foreground": "color.ai",
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
-      "ratio": 6.35,
+      "ratio": 6.3,
       "required": 3,
       "passes": true,
       "usedBy": [
         "UI-03",
         "UI-05"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.status.good",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 3.08,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.status.good",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 3.08,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.status.cooling",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 3.07,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.status.cooling",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 3.07,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "comfortable",
+      "foreground": "color.status.steady",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 3.06,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "light",
+      "density": "compact",
+      "foreground": "color.status.steady",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 3.06,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
       ]
     },
     {
@@ -1152,768 +2120,12 @@
       ]
     },
     {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 13.51,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.text",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 13.51,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 5.25,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 5.25,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.link",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 11.34,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-06"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.link",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 11.34,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-06"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 11.34,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 11.34,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.border",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 3.27,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.border",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 3.27,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.primary",
-      "background": "color.surface",
-      "kind": "text",
-      "ratio": 12.47,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.primary",
-      "background": "color.surface",
-      "kind": "text",
-      "ratio": 12.47,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.primary",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 11.34,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.primary",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 11.34,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 10.72,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 10.72,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.sidebar.muted",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 6.63,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.sidebar.muted",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 6.63,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.hover",
-      "kind": "text",
-      "ratio": 8.46,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.hover",
-      "kind": "text",
-      "ratio": 8.46,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.sidebar.current.text",
-      "background": "color.sidebar.current.background",
-      "kind": "text",
-      "ratio": 10.39,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.sidebar.current.text",
-      "background": "color.sidebar.current.background",
-      "kind": "text",
-      "ratio": 10.39,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.sidebar.current.background",
-      "background": "color.sidebar.background",
-      "kind": "large-text-or-interface",
-      "ratio": 10.39,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.sidebar.current.background",
-      "background": "color.sidebar.background",
-      "kind": "large-text-or-interface",
-      "ratio": 10.39,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.onAccent",
-      "background": "color.brand.accent",
-      "kind": "text",
-      "ratio": 7.44,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-08"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.onAccent",
-      "background": "color.brand.accent",
-      "kind": "text",
-      "ratio": 7.44,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-08"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.onAccent",
-      "background": "color.brand.accentHover",
-      "kind": "text",
-      "ratio": 6.31,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-08"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.onAccent",
-      "background": "color.brand.accentHover",
-      "kind": "text",
-      "ratio": 6.31,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-08"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 12.95,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.text",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 12.95,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 5.04,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 5.04,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.tile.icon",
-      "background": "color.tile.background",
-      "kind": "large-text-or-interface",
-      "ratio": 6.91,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.tile.icon",
-      "background": "color.tile.background",
-      "kind": "large-text-or-interface",
-      "ratio": 6.91,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 12.38,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01",
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.text",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 12.38,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01",
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 4.81,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 4.81,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.dark",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 8.2,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.dark",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 8.2,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.primary",
-      "background": "color.brand.light",
-      "kind": "large-text-or-interface",
-      "ratio": 10.39,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.primary",
-      "background": "color.brand.light",
-      "kind": "large-text-or-interface",
-      "ratio": 10.39,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.brand.light",
-      "kind": "large-text-or-interface",
-      "ratio": 10.39,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.brand.light",
-      "kind": "large-text-or-interface",
-      "ratio": 10.39,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.tint.good.text",
-      "background": "color.tint.good.background",
-      "kind": "text",
-      "ratio": 8.8,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.tint.good.text",
-      "background": "color.tint.good.background",
-      "kind": "text",
-      "ratio": 8.8,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.tint.warn.text",
-      "background": "color.tint.warn.background",
-      "kind": "text",
-      "ratio": 8.35,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.tint.warn.text",
-      "background": "color.tint.warn.background",
-      "kind": "text",
-      "ratio": 8.35,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.tint.bad.text",
-      "background": "color.tint.bad.background",
-      "kind": "text",
-      "ratio": 8.98,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.tint.bad.text",
-      "background": "color.tint.bad.background",
-      "kind": "text",
-      "ratio": 8.98,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.tint.neutral.text",
-      "background": "color.tint.neutral.background",
-      "kind": "text",
-      "ratio": 8.35,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.tint.neutral.text",
-      "background": "color.tint.neutral.background",
-      "kind": "text",
-      "ratio": 8.35,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.good",
-      "kind": "large-text-or-interface",
-      "ratio": 3.52,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.good",
-      "kind": "large-text-or-interface",
-      "ratio": 3.52,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.cooling",
-      "kind": "large-text-or-interface",
-      "ratio": 4.41,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.cooling",
-      "kind": "large-text-or-interface",
-      "ratio": 4.41,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.risk",
-      "kind": "large-text-or-interface",
-      "ratio": 5.03,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
-      "set": "light",
-      "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.risk",
-      "kind": "large-text-or-interface",
-      "ratio": 5.03,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
       "set": "dark",
       "density": "comfortable",
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 14.75,
+      "ratio": 9.95,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1928,7 +2140,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 14.75,
+      "ratio": 9.95,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1943,7 +2155,7 @@
       "foreground": "color.text",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 12.76,
+      "ratio": 8.75,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1957,7 +2169,7 @@
       "foreground": "color.text",
       "background": "color.surface.alt",
       "kind": "text",
-      "ratio": 12.76,
+      "ratio": 8.75,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1971,7 +2183,7 @@
       "foreground": "color.text.muted",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9,
+      "ratio": 7.19,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -1985,40 +2197,12 @@
       "foreground": "color.text.muted",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9,
+      "ratio": 7.19,
       "required": 4.5,
       "passes": true,
       "usedBy": [
         "UI-07",
         "UI-14"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.surface.alt",
-      "kind": "text",
-      "ratio": 7.79,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-12"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.surface.alt",
-      "kind": "text",
-      "ratio": 7.79,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-12"
       ]
     },
     {
@@ -2027,7 +2211,7 @@
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9.25,
+      "ratio": 8.49,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2041,7 +2225,7 @@
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
-      "ratio": 9.25,
+      "ratio": 8.49,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2055,7 +2239,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 10.52,
+      "ratio": 9.09,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2069,7 +2253,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "text",
-      "ratio": 10.52,
+      "ratio": 9.09,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2083,7 +2267,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 13.15,
+      "ratio": 11.27,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2097,7 +2281,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.dark",
       "kind": "text",
-      "ratio": 13.15,
+      "ratio": 11.27,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -2111,7 +2295,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 14.75,
+      "ratio": 9.95,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2124,7 +2308,7 @@
       "foreground": "color.text",
       "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 14.75,
+      "ratio": 9.95,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2137,7 +2321,7 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 10.52,
+      "ratio": 9.09,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -2150,1219 +2334,11 @@
       "foreground": "color.brand.onPrimary",
       "background": "color.brand.primary",
       "kind": "large-text-or-interface",
-      "ratio": 10.52,
+      "ratio": 9.09,
       "required": 3,
       "passes": true,
       "usedBy": [
         "UI-08"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.link",
-      "background": "color.surface.alt",
-      "kind": "text",
-      "ratio": 8,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-06",
-        "UI-12"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.link",
-      "background": "color.surface.alt",
-      "kind": "text",
-      "ratio": 8,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-06",
-        "UI-12"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.avatar.background",
-      "kind": "text",
-      "ratio": 9.64,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.text",
-      "background": "color.avatar.background",
-      "kind": "text",
-      "ratio": 9.64,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.avatar.background",
-      "kind": "text",
-      "ratio": 5.88,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.avatar.background",
-      "kind": "text",
-      "ratio": 5.88,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.border",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 4.72,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-02",
-        "UI-07",
-        "UI-14"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.border",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 4.72,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-02",
-        "UI-07",
-        "UI-14"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.border",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 4.08,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-02",
-        "UI-07",
-        "UI-14"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.border",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 4.08,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-02",
-        "UI-07",
-        "UI-14"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 9.25,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-09"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 9.25,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-09"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 8,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-09"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 8,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-09"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.status.good",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.55,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.status.good",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.55,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.status.good",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 7.4,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.status.good",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 7.4,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.status.steady",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 7.66,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.status.steady",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 7.66,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.status.steady",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 6.63,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.status.steady",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 6.63,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.status.cooling",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.96,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.status.cooling",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.96,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.status.cooling",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 7.75,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.status.cooling",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 7.75,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.status.risk",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 7.25,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.status.risk",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 7.25,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.status.risk",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 6.27,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.status.risk",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 6.27,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.alert.overdue",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.38,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.alert.overdue",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.38,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.alert.overdue",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 7.25,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.alert.overdue",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 7.25,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.ai",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 7.86,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.ai",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 7.86,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.ai",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 6.8,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.ai",
-      "background": "color.surface.alt",
-      "kind": "large-text-or-interface",
-      "ratio": 6.8,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-03",
-        "UI-05"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.category.1",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.07,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.category.1",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.07,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.category.2",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.33,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.category.2",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.33,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.category.3",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 9.26,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.category.3",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 9.26,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.category.4",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.06,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.category.4",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.06,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.category.5",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 10.34,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.category.5",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 10.34,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.category.6",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.04,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.category.6",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.04,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.category.7",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.21,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.category.7",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.21,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.category.8",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.63,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.category.8",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.63,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.sequence.1",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 4.89,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.sequence.1",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 4.89,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.sequence.2",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 6.5,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.sequence.2",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 6.5,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.sequence.3",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.37,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.sequence.3",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 8.37,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.sequence.4",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 10.54,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.sequence.4",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 10.54,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.chart.sequence.5",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 12.87,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.chart.sequence.5",
-      "background": "color.surface",
-      "kind": "large-text-or-interface",
-      "ratio": 12.87,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-26",
-        "UI-29"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 16.3,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.text",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 16.3,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 9.95,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 9.95,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.link",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 10.22,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-06"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.link",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 10.22,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-06"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 10.22,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 10.22,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.border",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 5.21,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.border",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 5.21,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.brand.primary",
-      "background": "color.surface",
-      "kind": "text",
-      "ratio": 9.25,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.brand.primary",
-      "background": "color.surface",
-      "kind": "text",
-      "ratio": 9.25,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.brand.primary",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 10.22,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.brand.primary",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 10.22,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 13.22,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 13.22,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.sidebar.muted",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 8.18,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.sidebar.muted",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 8.18,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.hover",
-      "kind": "text",
-      "ratio": 10.64,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.hover",
-      "kind": "text",
-      "ratio": 10.64,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.sidebar.current.text",
-      "background": "color.sidebar.current.background",
-      "kind": "text",
-      "ratio": 10.39,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.sidebar.current.text",
-      "background": "color.sidebar.current.background",
-      "kind": "text",
-      "ratio": 10.39,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.sidebar.current.background",
-      "background": "color.sidebar.background",
-      "kind": "large-text-or-interface",
-      "ratio": 12.8,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.sidebar.current.background",
-      "background": "color.sidebar.background",
-      "kind": "large-text-or-interface",
-      "ratio": 12.8,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
       ]
     },
     {
@@ -3371,11 +2347,12 @@
       "foreground": "color.brand.onAccent",
       "background": "color.brand.accent",
       "kind": "text",
-      "ratio": 9.78,
+      "ratio": 7.89,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-08"
+        "UI-08",
+        "UI-09"
       ]
     },
     {
@@ -3384,11 +2361,12 @@
       "foreground": "color.brand.onAccent",
       "background": "color.brand.accent",
       "kind": "text",
-      "ratio": 9.78,
+      "ratio": 7.89,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-08"
+        "UI-08",
+        "UI-09"
       ]
     },
     {
@@ -3397,11 +2375,12 @@
       "foreground": "color.brand.onAccent",
       "background": "color.brand.accentHover",
       "kind": "text",
-      "ratio": 11.11,
+      "ratio": 9.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-08"
+        "UI-08",
+        "UI-09"
       ]
     },
     {
@@ -3410,11 +2389,66 @@
       "foreground": "color.brand.onAccent",
       "background": "color.brand.accentHover",
       "kind": "text",
-      "ratio": 11.11,
+      "ratio": 9.74,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-08"
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.brand.line",
+      "background": "color.brand.primary",
+      "kind": "text",
+      "ratio": 7.77,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.brand.line",
+      "background": "color.brand.primary",
+      "kind": "text",
+      "ratio": 7.77,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 11.19,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 11.19,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
       ]
     },
     {
@@ -3423,10 +2457,11 @@
       "foreground": "color.text",
       "background": "color.table.header",
       "kind": "text",
-      "ratio": 12.76,
+      "ratio": 8.75,
       "required": 4.5,
       "passes": true,
       "usedBy": [
+        "UI-01",
         "UI-07"
       ]
     },
@@ -3436,62 +2471,11 @@
       "foreground": "color.text",
       "background": "color.table.header",
       "kind": "text",
-      "ratio": 12.76,
+      "ratio": 8.75,
       "required": 4.5,
       "passes": true,
       "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 7.79,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 7.79,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "comfortable",
-      "foreground": "color.tile.icon",
-      "background": "color.tile.background",
-      "kind": "large-text-or-interface",
-      "ratio": 7.92,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "dark",
-      "density": "compact",
-      "foreground": "color.tile.icon",
-      "background": "color.tile.background",
-      "kind": "large-text-or-interface",
-      "ratio": 7.92,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
+        "UI-01",
         "UI-07"
       ]
     },
@@ -3501,7 +2485,7 @@
       "foreground": "color.text",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 11.06,
+      "ratio": 7.8,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3515,7 +2499,203 @@
       "foreground": "color.text",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 11.06,
+      "ratio": 7.8,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 7.14,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 7.14,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.surface",
+      "kind": "text",
+      "ratio": 13.21,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.surface",
+      "kind": "text",
+      "ratio": 13.21,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.surface.alt",
+      "kind": "text",
+      "ratio": 11.62,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.surface.alt",
+      "kind": "text",
+      "ratio": 11.62,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 14.86,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 14.86,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 11.62,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 11.62,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 10.36,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 10.36,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 9.49,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 9.49,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3527,9 +2707,9 @@
       "set": "dark",
       "density": "comfortable",
       "foreground": "color.text.muted",
-      "background": "color.brand.light",
+      "background": "color.canvas",
       "kind": "text",
-      "ratio": 6.75,
+      "ratio": 8.09,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3540,9 +2720,553 @@
       "set": "dark",
       "density": "compact",
       "foreground": "color.text.muted",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 8.09,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.link",
+      "background": "color.surface.alt",
+      "kind": "text",
+      "ratio": 7.47,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-06",
+        "UI-12"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.link",
+      "background": "color.surface.alt",
+      "kind": "text",
+      "ratio": 7.47,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-06",
+        "UI-12"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.link",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 9.55,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-06"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.link",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 9.55,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-06"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.risk",
+      "background": "color.surface",
+      "kind": "text",
+      "ratio": 7.05,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.risk",
+      "background": "color.surface",
+      "kind": "text",
+      "ratio": 7.05,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.risk",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 7.93,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.risk",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 7.93,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.border",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 4.45,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.border",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 4.45,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.border",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 3.91,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.border",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 3.91,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.border",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 5.01,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.border",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 5.01,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.49,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.49,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 7.47,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 7.47,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 9.55,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 9.55,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 6.66,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 6.66,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 9,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 9,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 10.55,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 10.55,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 7.62,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 7.62,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 9.13,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 9.13,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 10.36,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 10.36,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.current.background",
+      "kind": "large-text-or-interface",
+      "ratio": 5.77,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.current.background",
+      "kind": "large-text-or-interface",
+      "ratio": 5.77,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 7.81,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 7.81,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.brand.primary",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 9,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.brand.primary",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 9,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 6.75,
+      "ratio": 6.66,
+      "required": 4.5,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 6.66,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3555,7 +3279,7 @@
       "foreground": "color.brand.dark",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 8.67,
+      "ratio": 8.25,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3568,7 +3292,7 @@
       "foreground": "color.brand.dark",
       "background": "color.brand.light",
       "kind": "text",
-      "ratio": 8.67,
+      "ratio": 8.25,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3581,7 +3305,7 @@
       "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 6.93,
+      "ratio": 6.66,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3594,7 +3318,7 @@
       "foreground": "color.brand.primary",
       "background": "color.brand.light",
       "kind": "large-text-or-interface",
-      "ratio": 6.93,
+      "ratio": 6.66,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3604,10 +3328,10 @@
     {
       "set": "dark",
       "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.brand.light",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
       "kind": "large-text-or-interface",
-      "ratio": 6.93,
+      "ratio": 7.81,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3617,10 +3341,10 @@
     {
       "set": "dark",
       "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.brand.light",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
       "kind": "large-text-or-interface",
-      "ratio": 6.93,
+      "ratio": 7.81,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3633,7 +3357,7 @@
       "foreground": "color.tint.good.text",
       "background": "color.tint.good.background",
       "kind": "text",
-      "ratio": 9.55,
+      "ratio": 9.17,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3646,7 +3370,7 @@
       "foreground": "color.tint.good.text",
       "background": "color.tint.good.background",
       "kind": "text",
-      "ratio": 9.55,
+      "ratio": 9.17,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3659,7 +3383,7 @@
       "foreground": "color.tint.warn.text",
       "background": "color.tint.warn.background",
       "kind": "text",
-      "ratio": 9.62,
+      "ratio": 9.33,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3672,7 +3396,7 @@
       "foreground": "color.tint.warn.text",
       "background": "color.tint.warn.background",
       "kind": "text",
-      "ratio": 9.62,
+      "ratio": 9.33,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3711,7 +3435,7 @@
       "foreground": "color.tint.neutral.text",
       "background": "color.tint.neutral.background",
       "kind": "text",
-      "ratio": 9.37,
+      "ratio": 9.17,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3724,7 +3448,7 @@
       "foreground": "color.tint.neutral.text",
       "background": "color.tint.neutral.background",
       "kind": "text",
-      "ratio": 9.37,
+      "ratio": 9.17,
       "required": 4.5,
       "passes": true,
       "usedBy": [
@@ -3734,10 +3458,346 @@
     {
       "set": "dark",
       "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.good",
+      "foreground": "color.status.good",
+      "background": "color.surface",
       "kind": "large-text-or-interface",
-      "ratio": 9.73,
+      "ratio": 7.88,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.good",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.88,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.good",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 6.93,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.good",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 6.93,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.steady",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 6.53,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.steady",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 6.53,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.steady",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 5.75,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.steady",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 5.75,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.cooling",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 9.4,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.cooling",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 9.4,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.cooling",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 8.27,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.cooling",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 8.27,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.risk",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.05,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.risk",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.05,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.risk",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 6.2,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.status.risk",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 6.2,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.alert.overdue",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.15,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.alert.overdue",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.15,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.alert.overdue",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 7.17,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.alert.overdue",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 7.17,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.ai",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.64,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.ai",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.64,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.ai",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 6.72,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.ai",
+      "background": "color.surface.alt",
+      "kind": "large-text-or-interface",
+      "ratio": 6.72,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-03",
+        "UI-05"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.status.good",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 6.93,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3747,10 +3807,10 @@
     {
       "set": "dark",
       "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.good",
+      "foreground": "color.status.good",
+      "background": "color.progress.track",
       "kind": "large-text-or-interface",
-      "ratio": 9.73,
+      "ratio": 6.93,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3760,10 +3820,10 @@
     {
       "set": "dark",
       "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.cooling",
+      "foreground": "color.status.cooling",
+      "background": "color.progress.track",
       "kind": "large-text-or-interface",
-      "ratio": 10.2,
+      "ratio": 8.27,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3773,10 +3833,10 @@
     {
       "set": "dark",
       "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.cooling",
+      "foreground": "color.status.cooling",
+      "background": "color.progress.track",
       "kind": "large-text-or-interface",
-      "ratio": 10.2,
+      "ratio": 8.27,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3786,10 +3846,10 @@
     {
       "set": "dark",
       "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.risk",
+      "foreground": "color.status.steady",
+      "background": "color.progress.track",
       "kind": "large-text-or-interface",
-      "ratio": 8.25,
+      "ratio": 5.75,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -3799,13 +3859,377 @@
     {
       "set": "dark",
       "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.risk",
+      "foreground": "color.status.steady",
+      "background": "color.progress.track",
       "kind": "large-text-or-interface",
-      "ratio": 8.25,
+      "ratio": 5.75,
       "required": 3,
       "passes": true,
       "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.category.1",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.85,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.category.1",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.85,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.category.2",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.1,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.category.2",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.1,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.category.3",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 9,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.category.3",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 9,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.category.4",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.84,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.category.4",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.84,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.category.5",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 10.06,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.category.5",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 10.06,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.category.6",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.82,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.category.6",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.82,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.category.7",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.98,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.category.7",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 7.98,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.category.8",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.39,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.category.8",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.39,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.sequence.1",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 4.76,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.sequence.1",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 4.76,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.sequence.2",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 6.33,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.sequence.2",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 6.33,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.sequence.3",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.14,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.sequence.3",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 8.14,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.sequence.4",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 10.25,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.sequence.4",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 10.25,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "comfortable",
+      "foreground": "color.chart.sequence.5",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 12.51,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
+        "UI-29"
+      ]
+    },
+    {
+      "set": "dark",
+      "density": "compact",
+      "foreground": "color.chart.sequence.5",
+      "background": "color.surface",
+      "kind": "large-text-or-interface",
+      "ratio": 12.51,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-26",
         "UI-29"
       ]
     },
@@ -3816,7 +4240,7 @@
       "background": "color.surface",
       "kind": "text",
       "ratio": 21,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-07",
@@ -3831,7 +4255,7 @@
       "background": "color.surface",
       "kind": "text",
       "ratio": 21,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-07",
@@ -3846,7 +4270,7 @@
       "background": "color.surface.alt",
       "kind": "text",
       "ratio": 19.79,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-07",
@@ -3860,7 +4284,7 @@
       "background": "color.surface.alt",
       "kind": "text",
       "ratio": 19.79,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-07",
@@ -3874,7 +4298,7 @@
       "background": "color.surface",
       "kind": "text",
       "ratio": 16.82,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-07",
@@ -3888,7 +4312,7 @@
       "background": "color.surface",
       "kind": "text",
       "ratio": 16.82,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-07",
@@ -3898,39 +4322,11 @@
     {
       "set": "contrast",
       "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.surface.alt",
-      "kind": "text",
-      "ratio": 15.86,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-12"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.surface.alt",
-      "kind": "text",
-      "ratio": 15.86,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07",
-        "UI-12"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
       "foreground": "color.link",
       "background": "color.surface",
       "kind": "text",
       "ratio": 13.48,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-06",
@@ -3944,7 +4340,7 @@
       "background": "color.surface",
       "kind": "text",
       "ratio": 13.48,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-06",
@@ -3958,7 +4354,7 @@
       "background": "color.brand.primary",
       "kind": "text",
       "ratio": 19.74,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-08",
@@ -3972,7 +4368,7 @@
       "background": "color.brand.primary",
       "kind": "text",
       "ratio": 19.74,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-08",
@@ -3986,7 +4382,7 @@
       "background": "color.brand.dark",
       "kind": "text",
       "ratio": 14.66,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-08",
@@ -4000,7 +4396,7 @@
       "background": "color.brand.dark",
       "kind": "text",
       "ratio": 14.66,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-08",
@@ -4062,11 +4458,399 @@
     {
       "set": "contrast",
       "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 13.65,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accent",
+      "kind": "text",
+      "ratio": 13.65,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 15.54,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.onAccent",
+      "background": "color.brand.accentHover",
+      "kind": "text",
+      "ratio": 15.54,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-08",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.brand.line",
+      "background": "color.brand.primary",
+      "kind": "text",
+      "ratio": 19.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.line",
+      "background": "color.brand.primary",
+      "kind": "text",
+      "ratio": 19.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 19.79,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 19.79,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 16.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 16.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 15.13,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 15.13,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.surface",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.surface",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.surface.alt",
+      "kind": "text",
+      "ratio": 19.79,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.surface.alt",
+      "kind": "text",
+      "ratio": 19.79,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 19.79,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.table.header",
+      "kind": "text",
+      "ratio": 19.79,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 16.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 16.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text.heading",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 15.13,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text.heading",
+      "background": "color.avatar.background",
+      "kind": "text",
+      "ratio": 15.13,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01",
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.text.muted",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 16.82,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.text.muted",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 16.82,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
       "foreground": "color.link",
       "background": "color.surface.alt",
       "kind": "text",
       "ratio": 12.71,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-06",
@@ -4080,7 +4864,7 @@
       "background": "color.surface.alt",
       "kind": "text",
       "ratio": 12.71,
-      "required": 4.5,
+      "required": 7,
       "passes": true,
       "usedBy": [
         "UI-06",
@@ -4090,53 +4874,79 @@
     {
       "set": "contrast",
       "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.avatar.background",
+      "foreground": "color.link",
+      "background": "color.canvas",
       "kind": "text",
-      "ratio": 15.13,
-      "required": 4.5,
+      "ratio": 13.48,
+      "required": 7,
       "passes": true,
       "usedBy": [
-        "UI-01"
+        "UI-06"
       ]
     },
     {
       "set": "contrast",
       "density": "compact",
-      "foreground": "color.text",
-      "background": "color.avatar.background",
+      "foreground": "color.link",
+      "background": "color.canvas",
       "kind": "text",
-      "ratio": 15.13,
-      "required": 4.5,
+      "ratio": 13.48,
+      "required": 7,
       "passes": true,
       "usedBy": [
-        "UI-01"
+        "UI-06"
       ]
     },
     {
       "set": "contrast",
       "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.avatar.background",
+      "foreground": "color.status.risk",
+      "background": "color.surface",
       "kind": "text",
-      "ratio": 12.12,
-      "required": 4.5,
+      "ratio": 9.91,
+      "required": 7,
       "passes": true,
       "usedBy": [
-        "UI-01"
+        "UI-07"
       ]
     },
     {
       "set": "contrast",
       "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.avatar.background",
+      "foreground": "color.status.risk",
+      "background": "color.surface",
       "kind": "text",
-      "ratio": 12.12,
-      "required": 4.5,
+      "ratio": 9.91,
+      "required": 7,
       "passes": true,
       "usedBy": [
-        "UI-01"
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.status.risk",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 9.91,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.status.risk",
+      "background": "color.canvas",
+      "kind": "text",
+      "ratio": 9.91,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
       ]
     },
     {
@@ -4191,6 +5001,36 @@
       "background": "color.surface.alt",
       "kind": "large-text-or-interface",
       "ratio": 19.79,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.border",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 21,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-02",
+        "UI-07",
+        "UI-14"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.border",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 21,
       "required": 3,
       "passes": true,
       "usedBy": [
@@ -4253,6 +5093,454 @@
       "usedBy": [
         "UI-07",
         "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.canvas",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 15.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 15.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.focus.ring",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.focus.ring",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07",
+        "UI-09"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 16.82,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.sidebar.muted",
+      "background": "color.sidebar.background",
+      "kind": "text",
+      "ratio": 16.82,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 15.13,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.sidebar.text",
+      "background": "color.sidebar.hover",
+      "kind": "text",
+      "ratio": 15.13,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 19.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.sidebar.current.text",
+      "background": "color.sidebar.current.background",
+      "kind": "text",
+      "ratio": 19.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.current.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.sidebar.current.bar",
+      "background": "color.sidebar.current.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.brand.primary",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.primary",
+      "background": "color.sidebar.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 15.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 15.74,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.brand.dark",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 11.69,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.dark",
+      "background": "color.brand.light",
+      "kind": "text",
+      "ratio": 11.69,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-01"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 15.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.brand.primary",
+      "background": "color.brand.light",
+      "kind": "large-text-or-interface",
+      "ratio": 15.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.tile.icon",
+      "background": "color.tile.background",
+      "kind": "large-text-or-interface",
+      "ratio": 19.74,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-07"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.tint.good.text",
+      "background": "color.tint.good.background",
+      "kind": "text",
+      "ratio": 16.24,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.tint.good.text",
+      "background": "color.tint.good.background",
+      "kind": "text",
+      "ratio": 16.24,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.tint.warn.text",
+      "background": "color.tint.warn.background",
+      "kind": "text",
+      "ratio": 13.65,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.tint.warn.text",
+      "background": "color.tint.warn.background",
+      "kind": "text",
+      "ratio": 13.65,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.tint.bad.text",
+      "background": "color.tint.bad.background",
+      "kind": "text",
+      "ratio": 9.91,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.tint.bad.text",
+      "background": "color.tint.bad.background",
+      "kind": "text",
+      "ratio": 9.91,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.tint.neutral.text",
+      "background": "color.tint.neutral.background",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.tint.neutral.text",
+      "background": "color.tint.neutral.background",
+      "kind": "text",
+      "ratio": 21,
+      "required": 7,
+      "passes": true,
+      "usedBy": [
+        "UI-03"
       ]
     },
     {
@@ -4589,6 +5877,84 @@
       "usedBy": [
         "UI-03",
         "UI-05"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.status.good",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 15.31,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.status.good",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 15.31,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.status.cooling",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 12.87,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.status.cooling",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 12.87,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "comfortable",
+      "foreground": "color.status.steady",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 14.65,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
+      ]
+    },
+    {
+      "set": "contrast",
+      "density": "compact",
+      "foreground": "color.status.steady",
+      "background": "color.progress.track",
+      "kind": "large-text-or-interface",
+      "ratio": 14.65,
+      "required": 3,
+      "passes": true,
+      "usedBy": [
+        "UI-29"
       ]
     },
     {
@@ -4954,762 +6320,93 @@
         "UI-26",
         "UI-29"
       ]
-    },
+    }
+  ],
+  "notChecked": [
     {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 21,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.text",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 21,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 16.82,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 16.82,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.link",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 13.48,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-06"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.link",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 13.48,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-06"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 19.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 19.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.border",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 21,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.border",
-      "background": "color.canvas",
-      "kind": "large-text-or-interface",
-      "ratio": 21,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.primary",
+      "foreground": "color.border.hairline",
       "background": "color.surface",
-      "kind": "text",
-      "ratio": 19.74,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
+      "reason": "decorative",
+      "note": "Card borders and dividers: the card is also a white surface on the canvas."
     },
     {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.primary",
-      "background": "color.surface",
-      "kind": "text",
-      "ratio": 19.74,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.primary",
+      "foreground": "color.border.hairline",
       "background": "color.canvas",
-      "kind": "text",
-      "ratio": 19.74,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
+      "reason": "decorative",
+      "note": "Card borders and dividers: the card is also a white surface on the canvas."
     },
     {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.primary",
-      "background": "color.canvas",
-      "kind": "text",
-      "ratio": 19.74,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.sidebar.text",
+      "foreground": "color.sidebar.rule",
       "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 21,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
+      "reason": "decorative",
+      "note": "A divider inside the sidebar: the groups are also named in words."
     },
     {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 21,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.sidebar.muted",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 16.82,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.sidebar.muted",
-      "background": "color.sidebar.background",
-      "kind": "text",
-      "ratio": 16.82,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.hover",
-      "kind": "text",
-      "ratio": 15.13,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.sidebar.text",
-      "background": "color.sidebar.hover",
-      "kind": "text",
-      "ratio": 15.13,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.sidebar.current.text",
-      "background": "color.sidebar.current.background",
-      "kind": "text",
-      "ratio": 19.74,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.sidebar.current.text",
-      "background": "color.sidebar.current.background",
-      "kind": "text",
-      "ratio": 19.74,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
       "foreground": "color.sidebar.current.background",
       "background": "color.sidebar.background",
-      "kind": "large-text-or-interface",
-      "ratio": 19.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
+      "reason": "decorative",
+      "note": "The current item's pale fill: its bar, its weight and aria-current identify it (FR-005)."
     },
     {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.sidebar.current.background",
+      "foreground": "color.focus.ring",
+      "background": "color.sidebar.current.background",
+      "reason": "not-drawn",
+      "note": "The ring is drawn 2px outside the item, on the sidebar background."
+    },
+    {
+      "foreground": "color.sidebar.current.bar",
       "background": "color.sidebar.background",
-      "kind": "large-text-or-interface",
-      "ratio": 19.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
+      "reason": "not-drawn",
+      "note": "The bar lies wholly on the current item's fill.",
+      "set": "contrast"
     },
     {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.onAccent",
-      "background": "color.brand.accent",
-      "kind": "text",
-      "ratio": 13.65,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-08"
-      ]
+      "foreground": "color.status.risk",
+      "background": "color.surface.alt",
+      "reason": "not-drawn",
+      "note": "Error text sits on cards and the canvas only; a browser test checks this."
     },
     {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.onAccent",
-      "background": "color.brand.accent",
-      "kind": "text",
-      "ratio": 13.65,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-08"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.onAccent",
-      "background": "color.brand.accentHover",
-      "kind": "text",
-      "ratio": 15.54,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-08"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.onAccent",
-      "background": "color.brand.accentHover",
-      "kind": "text",
-      "ratio": 15.54,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-08"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 19.79,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.text",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 19.79,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 15.86,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.table.header",
-      "kind": "text",
-      "ratio": 15.86,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.tile.icon",
-      "background": "color.tile.background",
-      "kind": "large-text-or-interface",
-      "ratio": 19.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.tile.icon",
-      "background": "color.tile.background",
-      "kind": "large-text-or-interface",
-      "ratio": 19.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.text",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 16.74,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01",
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.text",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 16.74,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01",
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.text.muted",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 13.41,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.text.muted",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 13.41,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.dark",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 11.69,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.dark",
-      "background": "color.brand.light",
-      "kind": "text",
-      "ratio": 11.69,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-01"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.primary",
-      "background": "color.brand.light",
-      "kind": "large-text-or-interface",
-      "ratio": 15.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.primary",
-      "background": "color.brand.light",
-      "kind": "large-text-or-interface",
-      "ratio": 15.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.focus.ring",
-      "background": "color.brand.light",
-      "kind": "large-text-or-interface",
-      "ratio": 15.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.focus.ring",
-      "background": "color.brand.light",
-      "kind": "large-text-or-interface",
-      "ratio": 15.74,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-07"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.tint.good.text",
-      "background": "color.tint.good.background",
-      "kind": "text",
-      "ratio": 16.24,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.tint.good.text",
-      "background": "color.tint.good.background",
-      "kind": "text",
-      "ratio": 16.24,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.tint.warn.text",
-      "background": "color.tint.warn.background",
-      "kind": "text",
-      "ratio": 13.65,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.tint.warn.text",
-      "background": "color.tint.warn.background",
-      "kind": "text",
-      "ratio": 13.65,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.tint.bad.text",
-      "background": "color.tint.bad.background",
-      "kind": "text",
-      "ratio": 9.91,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.tint.bad.text",
-      "background": "color.tint.bad.background",
-      "kind": "text",
-      "ratio": 9.91,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.tint.neutral.text",
-      "background": "color.tint.neutral.background",
-      "kind": "text",
-      "ratio": 21,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.tint.neutral.text",
-      "background": "color.tint.neutral.background",
-      "kind": "text",
-      "ratio": 21,
-      "required": 4.5,
-      "passes": true,
-      "usedBy": [
-        "UI-03"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
+      "foreground": "color.band.ink",
       "background": "color.status.good",
-      "kind": "large-text-or-interface",
-      "ratio": 16.24,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
+      "reason": "not-drawn",
+      "note": "No screen draws it: the risk matrix cells are tinted and use the tint text colours."
     },
     {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.good",
-      "kind": "large-text-or-interface",
-      "ratio": 16.24,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.cooling",
-      "kind": "large-text-or-interface",
-      "ratio": 13.65,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.cooling",
-      "kind": "large-text-or-interface",
-      "ratio": 13.65,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
-    },
-    {
-      "set": "contrast",
-      "density": "comfortable",
-      "foreground": "color.brand.onPrimary",
+      "foreground": "color.band.ink.risk",
       "background": "color.status.risk",
-      "kind": "large-text-or-interface",
-      "ratio": 9.91,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
+      "reason": "not-drawn",
+      "note": "No screen draws it: the risk matrix cells are tinted and use the tint text colours."
     },
     {
-      "set": "contrast",
-      "density": "compact",
-      "foreground": "color.brand.onPrimary",
-      "background": "color.status.risk",
-      "kind": "large-text-or-interface",
-      "ratio": 9.91,
-      "required": 3,
-      "passes": true,
-      "usedBy": [
-        "UI-29"
-      ]
+      "foreground": "color.kind.interaction",
+      "background": "color.surface",
+      "reason": "not-drawn",
+      "note": "No screen draws it: a kind is shown by its icon tile and its word."
+    },
+    {
+      "foreground": "color.kind.commitment",
+      "background": "color.surface",
+      "reason": "not-drawn",
+      "note": "No screen draws it: a kind is shown by its icon tile and its word."
+    },
+    {
+      "foreground": "color.kind.issue",
+      "background": "color.surface",
+      "reason": "not-drawn",
+      "note": "No screen draws it: a kind is shown by its icon tile and its word."
+    },
+    {
+      "foreground": "color.kind.risk",
+      "background": "color.surface",
+      "reason": "not-drawn",
+      "note": "No screen draws it: a kind is shown by its icon tile and its word."
+    },
+    {
+      "foreground": "color.text",
+      "background": "color.surface",
+      "reason": "disabled-exempt",
+      "note": "A disabled control is drawn at 0.7 opacity over any pair: WCAG 2.1 1.4.3 exempts inactive controls."
     }
   ],
   "buttonBackgroundToken": "color.brand.primary",
