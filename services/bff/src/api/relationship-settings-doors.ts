@@ -62,6 +62,6 @@ function changeDoor<Value>(
 /** PUT /api/v1/relationships/settings/priority-weights */
 export const changePriorityWeightsDoor = changeDoor(RELATIONSHIP_SETTING_KEYS.priorityWeights, checkedPriorityWeights, "weights_invalid", (weights) => JSON.stringify(weights));
 /** PUT /api/v1/relationships/settings/attention-statuses */
-export const changeAttentionStatusesDoor = changeDoor(RELATIONSHIP_SETTING_KEYS.attentionStatuses, checkedAttentionStatuses, "statuses_invalid", (statuses) => JSON.stringify(statuses));
+export const changeAttentionStatusesDoor = changeDoor(RELATIONSHIP_SETTING_KEYS.attentionStatuses, checkedAttentionStatuses, "statuses_invalid", (statuses) => JSON.stringify({ statuses }));
 /** PUT /api/v1/relationships/settings/stale-days: the body wraps the number as {days}; the row holds the bare integer. */
 export const changeStaleDaysDoor = changeDoor(RELATIONSHIP_SETTING_KEYS.staleDays, (body) => checkedStaleDays(body), "days_invalid", (days) => JSON.stringify(days));

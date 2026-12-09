@@ -35,7 +35,7 @@ const SCORE_WORDS = ["1 (low)", "2", "3", "4", "5 (high)"] as const;
 interface Entries {
   status?: AssessedStatus;
   sentiment: "positive" | "neutral" | "negative" | "none";
-  scores: Partial<Record<ScoreField, number>>;
+  levels: Partial<Record<ScoreField, number>>;
   comment: string;
 }
 
@@ -43,7 +43,7 @@ interface Entries {
 function missingFields(entries: Entries): string[] {
   const missing: string[] = [];
   if (entries.status === undefined) missing.push("relationshipStatus");
-  for (const field of SCORE_FIELDS) if (entries.scores[field] === undefined) missing.push(field);
+  for (const field of SCORE_FIELDS) if (entries.levels[field] === undefined) missing.push(field);
   if (entries.comment.length > COMMENT_LIMIT) missing.push("comment");
   return missing;
 }
@@ -54,10 +54,10 @@ function inputOf(entries: Entries): AssessmentInput {
   return {
     relationshipStatus: entries.status as AssessedStatus,
     sentiment: entries.sentiment === "none" ? null : entries.sentiment,
-    power: entries.scores.power as number,
-    proximity: entries.scores.proximity as number,
-    interest: entries.scores.interest as number,
-    urgency: entries.scores.urgency as number,
+    power: entries.levels.power as number,
+    proximity: entries.levels.proximity as number,
+    interest: entries.levels.interest as number,
+    urgency: entries.levels.urgency as number,
     comment: comment === "" ? null : comment,
   };
 }
@@ -78,7 +78,7 @@ export function AssessmentForm({ kind, id, name, onSaved, onClose }: AssessmentF
   const client = useRelationshipClient();
   const headingId = useId();
   const commentId = useId();
-  const [entries, setEntries] = useState<Entries>({ sentiment: "none", scores: {}, comment: "" });
+  const [entries, setEntries] = useState<Entries>({ sentiment: "none", levels: {}, comment: "" });
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   // The change being sent and its key: the same change again reuses the key, so a retry never saves a second assessment.
@@ -144,8 +144,8 @@ export function AssessmentForm({ kind, id, name, onSaved, onClose }: AssessmentF
             {SCORE_WORDS.map((words, index) => (
               <label key={words} className="assessment-choice">
                 <input
-                  type="radio" name={field} checked={entries.scores[field] === index + 1}
-                  onChange={() => setEntries({ ...entries, scores: { ...entries.scores, [field]: index + 1 } })}
+                  type="radio" name={field} checked={entries.levels[field] === index + 1}
+                  onChange={() => setEntries({ ...entries, levels: { ...entries.levels, [field]: index + 1 } })}
                 />
                 <span>{words}</span>
               </label>

@@ -50,8 +50,10 @@
   display: flex; align-items: center; justify-content: center; gap: var(--space-xs);
   min-height: calc(var(--space-unit) * 9); padding: var(--space-sm);
   border: 1px solid var(--component-card-border); border-radius: var(--radius-small);
-  background: var(--component-card-background); color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere;
+  font: inherit; cursor: pointer; overflow-wrap: anywhere;
 }
+/* The plain card colour is the default only: `:where` gives it no weight, so a column's status-pill class (UI-04) is what colours a cell with people. */
+:where(.heat-cell) { background: var(--component-card-background); color: inherit; }
 .heat-cell:focus-visible { outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--space-xs); }
 .heat-cell-count { font-weight: var(--font-weight-medium); }
 
@@ -61,6 +63,7 @@
 .assessment-choices > legend { color: var(--component-title-text); font-weight: var(--component-type-label-weight); margin-bottom: var(--space-sm); }
 .assessment-choice { display: inline-flex; gap: var(--space-sm); align-items: center; min-height: var(--density-control); }
 .assessment-choice-error { color: var(--component-text-muted); margin: 0; }
+.assessment-history-scroll { max-width: 100%; overflow-x: auto; }
 .assessment-comment textarea { width: 100%; box-sizing: border-box; }
 .assessment-counter { color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
 .assessment-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-sm) var(--space-2); margin: 0; }

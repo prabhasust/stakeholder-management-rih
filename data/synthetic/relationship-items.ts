@@ -2,7 +2,7 @@
 // assignments (a steward among them) and the interactions and links the stale cases need. Every value is invented; the
 // same plan, seeded users and earlier rows always give the same items.
 import { readFileSync } from "node:fs";
-import { makeHubRecordItem, type Placement } from "./hub-records";
+import { makeHubRecordItem, referenceRowPlacement, type Placement, type RecordPerson } from "./hub-records";
 import { layoutRelationships, type LaidAssessment, type LaidAssignment, type LaidInteraction, type RelationshipLayout, type SeedRow } from "./relationship-layout";
 import type { SeededHubUserEntry } from "./seeded-users";
 import type { PackItem } from "./types";
@@ -49,9 +49,31 @@ function assignmentItem(assignment: LaidAssignment): PackItem {
   }, placement, "general-personal");
 }
 
-/** Every relationship item, in a fixed order: assessments, then assignments, then interactions with their links. */
-export function relationshipItemsOf(layout: RelationshipLayout): PackItem[] {
-  return [...layout.assessments.map(assessmentItem), ...layout.assignments.map(assignmentItem), ...layout.interactions.flatMap(interactionItems)];
+/** Rows 1 to 20 of the settings table belong to earlier features (hub-records.ts, framework, assistant, risks). */
+const WEIGHTS_SETTING_NUMBER = 21;
+const ATTENTION_STATUSES_SETTING_NUMBER = 22;
+
+/**
+ * The two settings F-025 adds, at the pack's defaults (data-model.md section 3): the default weights and the default
+ * attention statuses of the plan. `stale.days` is an earlier row (60) and is reused. Without these rows the views fail
+ * closed (`settingsReady: false`).
+ */
+function settingItems(layout: RelationshipLayout, people: readonly RecordPerson[]): PackItem[] {
+  const defaultWeights = layout.plan.weightConfigurations.find((configuration) => configuration.configurationId === "default")!.weights;
+  const defaultStatuses = layout.plan.thresholdConfigurations.find((configuration) => configuration.configurationId === "default")!.statuses;
+  const settings: Array<[number, string, unknown, string]> = [
+    [WEIGHTS_SETTING_NUMBER, "relationships.priorityWeights", defaultWeights, "Weights of the four scores that order the priority list. Synthetic test data (F-025)."],
+    [ATTENTION_STATUSES_SETTING_NUMBER, "relationships.attentionStatuses", { statuses: defaultStatuses }, "Relationship statuses that put a stakeholder on the needs-attention list. Synthetic test data (F-025)."],
+  ];
+  return settings.map(([number, key, value, description]) =>
+    makeHubRecordItem("setting", number, { srih_key: key, srih_value: JSON.stringify(value), srih_description: description }, referenceRowPlacement(people, number), "general"));
+}
+
+/** Every relationship item, in a fixed order: the two settings, assessments, then assignments, then interactions with their links. */
+export function relationshipItemsOf(layout: RelationshipLayout, people: readonly RecordPerson[]): PackItem[] {
+  return [
+    ...settingItems(layout, people), ...layout.assessments.map(assessmentItem), ...layout.assignments.map(assignmentItem), ...layout.interactions.flatMap(interactionItems),
+  ];
 }
 
 const generatedUsers = (): SeededHubUserEntry[] =>
@@ -68,5 +90,5 @@ export const isRelationshipRow = (row: Pick<SeedRow, "itemId">): boolean => /^PA
 
 /** Every relationship item. The generator passes the seeded users and rows it has just derived; a test may pass neither. */
 export function createRelationshipItems(users: readonly SeededHubUserEntry[] = generatedUsers(), earlierRows: readonly SeedRow[] = generatedEarlierRows()): PackItem[] {
-  return relationshipItemsOf(layoutRelationships(users, earlierRows));
+  return relationshipItemsOf(layoutRelationships(users, earlierRows), users);
 }

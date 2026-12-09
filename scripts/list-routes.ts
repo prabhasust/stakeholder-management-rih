@@ -18,7 +18,7 @@ const ROW_NOT_READY_YET = 6;
 
 /** The feature folders whose pages the rows below cover. A page from a new folder needs a row first. */
 // `ask` is F-028's pane, row 25: it has no address of its own and opens over any page.
-const FEATURES_WITH_ROWS = ["ask", "capture", "framework-proving", "interactions", "register", "risks", "shell", "style-guide"];
+const FEATURES_WITH_ROWS = ["ask", "capture", "framework-proving", "interactions", "register", "relationships", "risks", "shell", "style-guide"];
 
 const SOURCE = "apps/web/src";
 

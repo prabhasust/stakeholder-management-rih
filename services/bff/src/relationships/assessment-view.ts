@@ -40,8 +40,12 @@ export function maskedAssessmentsView(stakeholder: ReturnType<typeof stakeholder
   };
 }
 
-/** The stakeholder row fields a page needs: its name, scope, level and state, for the view and for the `create` decision. */
-export const STAKEHOLDER_PAGE_FIELDS = ["fullName", "givenName", "familyName", "name", "scope", "sensitivity", "state"];
+/**
+ * The stakeholder row fields a page needs: its name, scope, level and state, for the view and for the `create` decision.
+ * A person and an organisation name themselves with different fields, and the store refuses a field its table lacks.
+ */
+export const stakeholderPageFields = (kind: "person" | "organisation"): string[] =>
+  [...(kind === "person" ? ["fullName", "givenName", "familyName"] : ["name"]), "scope", "sensitivity", "state"];
 
 export async function assessmentsViewOf(reader: RegisterReader, kind: "person" | "organisation", row: StoredRecord, now: Date): Promise<ReadResult<unknown>> {
   const stakeholder = stakeholderRefOf(kind, row);

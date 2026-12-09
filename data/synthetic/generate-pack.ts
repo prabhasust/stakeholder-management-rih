@@ -376,7 +376,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const earlierRelationshipRows: SeedRow[] = earlierRecordsSeed.records.filter((record) => !record.itemId.startsWith("FAULT-"))
     .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
   const relationshipLayout = layoutRelationships(access.seededHubUsers, earlierRelationshipRows);
-  const relationshipItems = relationshipItemsOf(relationshipLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const relationshipItems = relationshipItemsOf(relationshipLayout, access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const firstQuestionInputs = questionInputsWithout([...earlierItems, ...relationshipItems]);
   const suggestedQuestions = [
     SIX_WEEK_QUESTION,

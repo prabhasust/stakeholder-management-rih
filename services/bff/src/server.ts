@@ -132,6 +132,12 @@ export interface BackendOptions {
    * and the test harness variable is set, so no other build can read a calendar before DEC-F018-27 is decided.
    */
   calendarMatchingTestSwitch?: boolean;
+  /**
+   * Test only (F-025): the clock the relationship doors count days with. The records mock moves the pack's dates to the
+   * day the system started, so a test that compares day counts with the answer key fixes the time of day too. Refused at
+   * start unless the mode is `simulated` and the test harness variable is set.
+   */
+  relationshipClock?: () => Date;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -162,6 +168,14 @@ function assertMatchingTestSwitchAllowed(options: BackendOptions): void {
   if (options.calendarMatchingTestSwitch !== true) return;
   if (options.profile.mode !== "simulated"|| process.env.SRIH_TEST_HARNESS !== "1") {
     throw new Error("The backend refuses the calendar matching test switch outside a simulated test harness.");
+  }
+}
+
+/** F-025: the same rule for the relationship clock. */
+function assertRelationshipClockAllowed(options: BackendOptions): void {
+  if (options.relationshipClock === undefined) return;
+  if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
+    throw new Error("The backend refuses the relationship test clock outside a simulated test harness.");
   }
 }
 
@@ -370,6 +384,7 @@ function serveAiControl(apiRoute: ApiRoute, services: AiControlServices, call: A
 export function createBackendServer(options: BackendOptions): Server {
   assertTestRoutesAllowed(options);
   assertMatchingTestSwitchAllowed(options);
+  assertRelationshipClockAllowed(options);
   const { profile } = options;
   const verifier = options.verifier
     ?? new JoseTokenVerifier(profile, { trustedCertificate: profile.mode === "simulated" ? options.trustedCertificate : undefined });
@@ -664,7 +679,7 @@ export function createBackendServer(options: BackendOptions): Server {
     }
     if (apiRoute === "relationship-read" || apiRoute === "relationship-write") {
       const services: RelationshipDoorServices = {
-        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: relationshipReplies,
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: relationshipReplies, now: options.relationshipClock,
       };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
       const route = relationshipRouteOf(request.method, url.pathname)!;

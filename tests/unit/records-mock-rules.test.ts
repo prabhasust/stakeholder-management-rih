@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { describeRecordStoreMock } from "../../mocks/record-store/description";
 
 // RS-01 to RS-14, then F-023's two (CR-F023-01 part B and C). RS-15 to RS-19 are in SPEC.md only (see CR-F006-02).
-const RULE_IDS = [...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`), "RS-20", "RS-21"];
+const RULE_IDS = [...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`), "RS-20", "RS-21", "RS-22"];
 
 function testFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -23,7 +23,7 @@ const titles = testFiles("tests").filter((path) => !path.endsWith("records-mock-
 describe("T-MCK-03 the rule list is complete and each rule has a named test", () => {
   const listed = describeRecordStoreMock().rules;
 
-  it("lists RS-01 to RS-14, RS-20 and RS-21, each once, with a summary", () => {
+  it("lists RS-01 to RS-14, RS-20, RS-21 and RS-22, each once, with a summary", () => {
     expect(listed.map((rule) => rule.ruleId).sort()).toEqual(RULE_IDS);
     for (const rule of listed) expect(rule.summary.length).toBeGreaterThan(20);
   });

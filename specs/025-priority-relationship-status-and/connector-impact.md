@@ -28,3 +28,7 @@ in sandbox mode (`quickstart.md`). Expected results are the same in both. Sandbo
 ## Certification
 
 No change to live-mode readiness; certification for live is a person's, in a client environment (NFR-INT-12).
+
+## As built (T094)
+
+No new connector, operation or backend. F-025 uses the F-006 access reads and changes over CON-08 as the user, as planned. Store calls per door are counted in tests/system/relationship-budgets.test.ts; listNeedsAttention is over its budget (see implementation-notes.md, T090).

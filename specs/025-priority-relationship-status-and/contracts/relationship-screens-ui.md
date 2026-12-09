@@ -98,3 +98,7 @@ themes (TS-29).
 ## Sources used
 
 As `plan.md` "Sources used".
+
+## As built (T094)
+
+Built as UI-01 to UI-06 describe. Differences: the heat map colours a cell with people by the status-pill class of its column; the history table scrolls inside its own region on a phone; the needs-attention page counts what it lists. Pictures: evidence/screenshots/; differences found in review: evidence/defects.md.

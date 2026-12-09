@@ -4904,3 +4904,22 @@ allowed for some roles) are acceptable again. Revert later readers (F-027, F-030
 | `specs/025-priority-relationship-status-and/spec.md` | G2-approved | `917e7f28ce77` |
 | `specs/025-priority-relationship-status-and/plan.md` | plan stage | see G3 pack |
 | `specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+### 19.8 As built (T094, implement stage)
+
+**Status**: built in simulated mode; each sequence in 19.4 matches a passing system test.
+
+| Sequence | Passing test (**Observed**) |
+|---|---|
+| S1 open a person's page parts | `tests/system/relationship-page-reads.test.ts`, `tests/e2e/relationship-page.spec.ts` |
+| S2 priority list and map | `tests/system/relationship-priority.test.ts`, `relationship-map.test.ts`, `tests/e2e/relationship-priority.spec.ts` |
+| S3 heat map and a cell | `tests/system/relationship-heat-map.test.ts`, `tests/e2e/relationship-heat-map.spec.ts` |
+| S4 needs attention and Home's row | `tests/system/relationship-needs-attention.test.ts`, `relationship-home-log.test.ts`, `tests/e2e/relationship-needs-attention.spec.ts` |
+| S5 record an assessment (retry, two owners) | `tests/system/relationship-record.test.ts`, `relationship-retry.test.ts`, `relationship-refusals.test.ts` |
+| S6 change a setting | `tests/system/relationship-settings.test.ts` |
+| Failure paths of every sequence | `tests/system/relationship-faults.test.ts` (13 operations under five fault modes) |
+
+Differences from the plan-stage text:
+- **Opinion-read log:** the doors write one F-006 access-log entry per request that returns opinion fields, built in `services/bff/src/relationships/opinion-read-log.ts` (the table of field names and counts is in that file and in `implementation-notes.md`); a failed log write answers 503 `log_unavailable`.
+- **Store calls:** `listNeedsAttention` reads every stakeholder's contact links and interactions through F-014's `contactOf`; it makes 100 or more store calls in the Local pack against the plan's budget of 62, and Home with its row and the needs-attention page load in about 4 to 9 seconds. Not changed here: a person decides (see `implementation-notes.md`, T090).
+- **Heat map colour:** a cell with people takes its column's status-pill class; an empty cell and the "Not assessed" column are the plain card colour.

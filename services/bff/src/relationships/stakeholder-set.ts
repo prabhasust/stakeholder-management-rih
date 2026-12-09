@@ -41,7 +41,11 @@ function organisationRowOf(row: StoredRecord): StakeholderRow {
 }
 
 /** Every external person and organisation the user may open, narrowed by the filters. */
-export async function readStakeholderSet(reader: RegisterReader, filters: StakeholderFilters, now: Date): Promise<ReadResult<StakeholderSet>> {
+export async function readStakeholderSet(
+  reader: RegisterReader, filters: StakeholderFilters, now: Date,
+  /** The heat map counts people only: an organisation stays whatever its own owners and roles are, and a row is made only when a person is counted in it. */
+  narrowOrganisations = true,
+): Promise<ReadResult<StakeholderSet>> {
   const peopleRead = await reader.listAll("person", { where: { personType: "external" }, fields: PERSON_FIELDS });
   if (!peopleRead.ok) return peopleRead;
   const organisationsRead = await reader.listAll("organisation", { fields: ORGANISATION_FIELDS });
@@ -65,7 +69,7 @@ export async function readStakeholderSet(reader: RegisterReader, filters: Stakeh
     people = people.filter((person) => seen.has(person.id));
     // An organisation is kept when one of its people is.
     const organisationsOfSeen = new Set(people.map((person) => person.organisationId));
-    organisations = organisations.filter((organisation) => organisationsOfSeen.has(organisation.id));
+    if (narrowOrganisations) organisations = organisations.filter((organisation) => organisationsOfSeen.has(organisation.id));
   }
 
   if (filters.owner !== undefined) {
@@ -73,7 +77,7 @@ export async function readStakeholderSet(reader: RegisterReader, filters: Stakeh
     if (!assignments.ok) return assignments;
     const owns = (stakeholder: StakeholderRow) => ownersOf(assignments.value.get(stakeholder.id) ?? [], now).includes(filters.owner!);
     people = people.filter(owns);
-    organisations = organisations.filter(owns);
+    if (narrowOrganisations) organisations = organisations.filter(owns);
   }
 
   return { ok: true, value: { people, organisations, complete } };

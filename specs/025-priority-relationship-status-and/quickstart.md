@@ -48,3 +48,7 @@ npm run test:perf:relationships   # new script: playwright test --config tests/p
 Run `tests/contract/record-store-f025-assessments.test.ts` in sandbox mode against the UST tenant, as F-005's sandbox
 hand-off describes. Check OI-F025-02: the store role allows create and read only on `srih_assessment`, create only for
 owners, and hides the eight opinion columns from non-holders.
+
+## As built (T094)
+
+Door checks: npm test -- tests/system/relationship-door-inventory.test.ts tests/system/access-probe-relationships.test.ts. Browser: npm run test:e2e -- relationship-. Review pictures: npm run test:e2e:shots-relationships. Speed: npm run test:perf:relationships.

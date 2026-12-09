@@ -98,12 +98,13 @@ export function createRelationshipAnswerKey(inputs: RelationshipAnswerKeyInputs)
     interactionsById.set(interaction.id, { status: interaction.status, at: interaction.occurredAt, archived: false, scope: interaction.scope, sensitivity: interaction.sensitivity });
   }
   const contacts = new Map<string, Contact[]>();
-  const roles = new Map<string, Array<{ roleId: string; scope: string; sensitivity: Sensitivity }>>();
+  const roles = new Map<string, Array<{ roleId: string; scope: string; sensitivity: Sensitivity; interactionScope: string; interactionSensitivity: Sensitivity }>>();
   const addLink = (personId: string, artefactId: string, roleId: string, scope: string, sensitivity: Sensitivity) => {
     const interaction = interactionsById.get(artefactId);
     if (!interaction || interaction.archived) return;
-    roles.set(personId, [...(roles.get(personId) ?? []), { roleId, scope, sensitivity }]);
+    // A role is seen only on a link to a confirmed interaction the user may also open (F-014 roles seen).
     if (interaction.status !== "confirmed") return;
+    roles.set(personId, [...(roles.get(personId) ?? []), { roleId, scope, sensitivity, interactionScope: interaction.scope, interactionSensitivity: interaction.sensitivity }]);
     contacts.set(personId, [...(contacts.get(personId) ?? []), {
       days: TODAY_DAY - canberraDay(interaction.at), linkScope: scope, linkSensitivity: sensitivity, interactionScope: interaction.scope, interactionSensitivity: interaction.sensitivity,
     }]);
@@ -129,7 +130,6 @@ export function createRelationshipAnswerKey(inputs: RelationshipAnswerKeyInputs)
   const current = (assignment: Assignment) => assignment.start <= TODAY && (assignment.end === null || assignment.end > TODAY);
   const ownedBy = (userId: string, stakeholderId: string) => assignments.some((assignment) => current(assignment) && assignment.stakeholderId === stakeholderId
     && assignment.userId === userId && ["primary-owner", "secondary"].includes(assignment.type));
-  const primaryOwnerOf = (stakeholderId: string) => assignments.find((assignment) => current(assignment) && assignment.stakeholderId === stakeholderId && assignment.type === "primary-owner")?.userId ?? null;
 
   // -------------------------------------------------------------------------------------------
   // What a user may open and receive
@@ -139,7 +139,8 @@ export function createRelationshipAnswerKey(inputs: RelationshipAnswerKeyInputs)
   const holds = (user: SeededHubUserEntry) => user.holdsColumnProfile && user.roles.length > 0;
   const statusOf = (stakeholderId: string): Column => latestOf(stakeholderId)?.status ?? "not-assessed";
   const rolesSeenBy = (user: SeededHubUserEntry, personId: string) => new Set((roles.get(personId) ?? [])
-    .filter((link) => userSeesRecord(user, "srih_links", link.scope, link.sensitivity)).map((link) => link.roleId));
+    .filter((link) => userSeesRecord(user, "srih_links", link.scope, link.sensitivity) && userSeesRecord(user, "srih_interactions", link.interactionScope, link.interactionSensitivity))
+    .map((link) => link.roleId));
 
   /** Days since the last confirmed contact the user may see; undefined when never contacted. An organisation takes the latest of its people the user may open. */
   const lastContactDays = (user: SeededHubUserEntry, stakeholder: Stakeholder): number | undefined => {
@@ -152,9 +153,15 @@ export function createRelationshipAnswerKey(inputs: RelationshipAnswerKeyInputs)
     return days.length === 0 ? undefined : Math.min(...days);
   };
 
+  /** The role filter: a person seen in the role on a link the user may open; an organisation when one of its people is (contract RoleFilter). */
+  const seenInRole = (user: SeededHubUserEntry, stakeholder: Stakeholder, role: string): boolean => stakeholder.kind === "person"
+    ? rolesSeenBy(user, stakeholder.id).has(role)
+    : stakeholders.some((person) => person.kind === "person" && person.organisationId === stakeholder.id && !person.archived && mayOpen(user, person) && rolesSeenBy(user, person.id).has(role));
+
+  // The owner filter keeps stakeholders the user currently owns as primary or secondary owner (contract OwnerFilter).
   const matches = (user: SeededHubUserEntry, stakeholder: Stakeholder, filter: Filter): boolean =>
-    (filter.owner === undefined || primaryOwnerOf(stakeholder.id) === filter.owner)
-    && (filter.role === undefined || (stakeholder.kind === "person" && rolesSeenBy(user, stakeholder.id).has(filter.role)))
+    (filter.owner === undefined || ownedBy(filter.owner, stakeholder.id))
+    && (filter.role === undefined || seenInRole(user, stakeholder, filter.role))
     && (filter.organisation === undefined || stakeholder.organisationId === filter.organisation)
     && (filter.relationshipStatus === undefined || statusOf(stakeholder.id) === filter.relationshipStatus);
 
@@ -174,9 +181,10 @@ export function createRelationshipAnswerKey(inputs: RelationshipAnswerKeyInputs)
     const counts = new Map<string, { power: number; interest: number; urgencyStep: number; count: number }>();
     for (const stakeholder of listed) {
       const latest = latestOf(stakeholder.id)!;
-      const point = `${latest.power}|${latest.interest}|${latest.urgency}`;
+      // Stakeholders at the same power and interest share one point; its size step is the highest urgency among them (FR-012).
+      const point = `${latest.power}|${latest.interest}`;
       const found = counts.get(point);
-      if (found) found.count += 1;
+      if (found) { found.count += 1; found.urgencyStep = Math.max(found.urgencyStep, latest.urgency); }
       else counts.set(point, { power: latest.power, interest: latest.interest, urgencyStep: latest.urgency, count: 1 });
     }
     return [...counts.values()].sort((first, second) => first.power - second.power || first.interest - second.interest || first.urgencyStep - second.urgencyStep);
@@ -263,7 +271,7 @@ export function createRelationshipAnswerKey(inputs: RelationshipAnswerKeyInputs)
           configurationId: configuration.configurationId, filter: {}, stakeholderIds: listedFor(user, configuration.weights, {}).map((listed) => listed.id).filter((id) => pairIds.includes(id)),
         }));
         const point = latestOf(stakeholder.id)!;
-        expected.mapPoints = mapPointsOf(listedFor(user, defaultWeights, {})).filter((candidate) => candidate.power === point.power && candidate.interest === point.interest && candidate.urgencyStep === point.urgency);
+        expected.mapPoints = mapPointsOf(listedFor(user, defaultWeights, {})).filter((candidate) => candidate.power === point.power && candidate.interest === point.interest);
       }
       if (HEAT_CASES.includes(laid.caseId)) {
         const filters: Filter[] = [{}, { role: hubRowId("role", 2) }, { owner: layout.userIds.owner }];

@@ -55,3 +55,8 @@ boundary; LINDDUN per new data flow. Every control names its test; pass and fail
 - An assessment created directly in the store by a user whose store role allows it (T-18) is not prevented by the hub.
 - The F-006 column-profile holders are a placeholder (A-06); who sees opinion-derived views stays restrictive until the
   compliance owner decides Q2 (G2 note).
+
+## As built (T094)
+
+- **Mock tokens (pointer to the F-005 control):** mock tokens work only on mocks, in simulated mode, and no mock is deployed to a client. F-025 adds no token path; every door verifies the caller as F-006 does. tests/system/relationship-request-limits.test.ts shows 401 for no, malformed, wrongly signed and expired tokens, and that a claimed role changes nothing.
+- **Log scan:** no comment or assessment value reaches a backend log line or an access-log entry (tests/security/relationship-no-values-logged.test.ts).

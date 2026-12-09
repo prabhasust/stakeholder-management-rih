@@ -3,7 +3,6 @@
 // down, slow and unknown outcomes show F-013's words and keep every entry; status and sentiment are choices with icon and word;
 // one column under 768 px. The refusals and faults are put in the way of the form's own request with `page.route`, so the screen
 // is checked on what it does with each answer; the backend's own answers are tested at its doors.
-// WRITTEN, NOT RUN: the started system stops until the seed review record for GEN-022 exists (see implementation-notes.md).
 import { expect, test, type Page } from "@playwright/test";
 import { RELATIONSHIP_WORDS } from "../../apps/web/src/features/relationships/relationship-messages";
 import { openAs, pageOfCase, recorderOf } from "./relationship-support";

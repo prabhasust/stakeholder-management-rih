@@ -122,7 +122,7 @@ export function mapView(ranked: readonly Ranked[]) {
 export async function heatPeopleOf(
   reader: RegisterReader, filters: StakeholderFilters, now: Date,
 ): Promise<ReadResult<{ people: HeatPerson[]; personRows: StakeholderRow[]; organisations: StakeholderRow[]; complete: boolean }>> {
-  const set = await readStakeholderSet(reader, filters, now);
+  const set = await readStakeholderSet(reader, filters, now, false);
   if (!set.ok) return set;
   const assessments = await allAssessments(reader);
   if (!assessments.ok) return assessments;

@@ -136,10 +136,15 @@ describe("TS-05 door inventory of the started system", () => {
   });
 
   it("nfr_sec_d06 no /api/test/ path answers in the command's system", async () => {
-    const token = await system.tokenFor(seededUsers().find((user) => user.roles.includes("engager"))!.hubUserId);
-    for (const method of ["GET", "PATCH", "POST"]) {
-      const reply = await call(`${system.addresses.backend}/api/test/framework/records/issue/${randomUUID()}`, method, { authorization: `Bearer ${token}`, "x-request-id": randomUUID() });
-      expect(reply.status, method).toBe(404);
-    }
-  });
+    // A system of its own: the inventory above calls every served operation from one address, and the backend's limit
+    // (120 requests a minute per client) answers 429 before it looks at the path. F-025 added 13 operations to that walk.
+    const fresh = await startSystem({ write: () => undefined });
+    try {
+      const token = await fresh.tokenFor(seededUsers().find((user) => user.roles.includes("engager"))!.hubUserId);
+      for (const method of ["GET", "PATCH", "POST"]) {
+        const reply = await call(`${fresh.addresses.backend}/api/test/framework/records/issue/${randomUUID()}`, method, { authorization: `Bearer ${token}`, "x-request-id": randomUUID() });
+        expect(reply.status, method).toBe(404);
+      }
+    } finally { await fresh.stop(); }
+  }, 120_000);
 });

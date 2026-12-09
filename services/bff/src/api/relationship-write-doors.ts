@@ -11,7 +11,7 @@ import { withChangeLogged } from "../access/access-logging-steps";
 import { factsOf, storeTableOf, withStakeholderOwners } from "../access/record-facts";
 import { assignmentsOf } from "../register/register-facts";
 import { holdsAssessmentProfile, assessmentIdOf, checkedAssessmentInput } from "../relationships/assessment-rules";
-import { assessmentsViewOf, STAKEHOLDER_PAGE_FIELDS } from "../relationships/assessment-view";
+import { assessmentsViewOf, stakeholderPageFields } from "../relationships/assessment-view";
 import { keyOf, once, problem, problemOfWrite, readyReader, refusedAndLogged } from "./register-write-doors";
 import {
   notFound, problemOfRead, refused, refusedFor, unavailable, UUID,
@@ -30,7 +30,7 @@ async function stakeholderOf(
 ): Promise<{ refusal: RelationshipDoorOutcome } | { table: "person" | "organisation"; row: StoredRecord }> {
   const { kind, id = "" } = call.route;
   const table = KINDS[kind as keyof typeof KINDS];
-  const row = await reader.readOne(table, id, STAKEHOLDER_PAGE_FIELDS);
+  const row = await reader.readOne(table, id, stakeholderPageFields(table));
   if (!row.ok) return { refusal: problemOfRead(reader, row.failure, "one") };
   if (row.value === undefined) return { refusal: notFound };
   return { table, row: row.value };
@@ -81,7 +81,7 @@ export async function recordAssessmentDoor(services: RelationshipDoorServices, c
   if (earlier?.kind === "ok" && (earlier.body as { hash: string }).hash !== bodyHash) return { kind: "problem", problem: { kind: "conflict", field: "Idempotency-Key" } };
 
   const pageAfter = async (): Promise<RelationshipDoorOutcome> => {
-    const reread = await reader.readOne(table, stakeholderId, STAKEHOLDER_PAGE_FIELDS);
+    const reread = await reader.readOne(table, stakeholderId, stakeholderPageFields(table));
     if (!reread.ok || reread.value === undefined) return problem("outcome_unknown");
     const view = await assessmentsViewOf(reader, table, reread.value, now(services));
     return view.ok ? { kind: "ok", body: view.value, status: 201 } : problem("outcome_unknown");

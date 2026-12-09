@@ -19,6 +19,7 @@ export interface ExpectedPart {
   needsAttention?: Array<{ configurationId: string; items: Array<{ stakeholderId: string; owned: boolean; reasons: string[] }> }>;
   heatCells?: Array<{ filter: Record<string, string>; organisationId: string; column: string; count: number; colour: string }>;
   save?: { outcome: "saved" | "refused"; refusal?: string; field?: string; assessmentsAfter: number };
+  surfacesEmpty: string[];
 }
 
 let loaded: RelationshipAnswerKey | undefined;

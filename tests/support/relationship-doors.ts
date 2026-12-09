@@ -28,7 +28,7 @@ export function declaredOperations(): DeclaredOperation[] {
     const resolved = dereference(RELATIONSHIP_CONTRACT, operation) as Json;
     return {
       method,
-      path: path.replace("{kind}", "person").replace(/\{[^}]+\}/g, () => randomUUID()),
+      path: path.replace("{kind}", "people").replace(/\{[^}]+\}/g, () => randomUUID()),
       name: String(resolved.operationId),
       takesBody: resolved.requestBody !== undefined,
       declared: Object.keys((resolved.responses ?? {}) as Json),

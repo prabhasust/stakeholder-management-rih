@@ -33,6 +33,7 @@ import {
   cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
 import { rollUpOf } from "../register/roll-up";
+import { asOpinionRead, STATUS_ONLY_FIELDS, summaryFor } from "../relationships/opinion-read-log";
 import { mayReadAssessments } from "../relationships/relationship-reads";
 import { stakeholderIdsWithStatus, type RelationshipStatus } from "../relationships/relationship-status";
 import { organisationTreeOf, reattachBelowHiddenLevels } from "../register/organisation-tree";
@@ -195,6 +196,20 @@ const RELATIONSHIP_STATUS_VALUES = ["strong", "steady", "cooling", "at-risk", "n
 
 /** GET /api/v1/register/stakeholders: one page of the people and organisations the user may open. */
 export async function listStakeholdersDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  // A page whose cards show a relationship status writes one entry for it (F-025 FR-008, T031); the entry for restricted
+  // records a page reads stays as F-014 wrote it when no card shows a status.
+  return asOpinionRead(reader, "listStakeholders", () => listStakeholdersWith(services, call, reader), (body) => summaryFor(STATUS_ONLY_FIELDS, cardsShowingStatus(body.cards)), true);
+}
+
+/** The cards of a page that show a relationship status. */
+function cardsShowingStatus(cards: unknown): number {
+  if (!Array.isArray(cards)) return 0;
+  return (cards as Array<{ relationshipStatus?: unknown }>).filter((card) => card.relationshipStatus !== null && card.relationshipStatus !== undefined).length;
+}
+
+async function listStakeholdersWith(services: RegisterDoorServices, call: RegisterDoorCall, reader: RegisterReader): Promise<RegisterDoorOutcome> {
   const { values, refusal } = checkedQuery(call.query, LIST_PARAMETERS);
   if (refusal) return refusal;
   const { kind, organisation, owner, roleSeen, status, personType, relationshipStatus } = values;
@@ -210,8 +225,7 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
   const askedSize = pageSizeOfText(values.pageSize);
   if (askedSize === "refused") return refused("pageSize");
   if (values.cursor !== undefined && !CURSOR.test(values.cursor)) return refused("cursor");
-  const reader = readerOf(services, call);
-  if (!reader || !services.cursorKey) return unavailable;
+  if (!services.cursorKey) return unavailable;
   // The units below an organisation come from the hierarchy query. Where it is not available, the filter answers 503
   // whatever the id, before the id is read, so the reply never tells a hidden id from a visible one (CR-F014-01).
   if (organisation !== undefined && !await reader.hierarchyAvailable()) return unavailable;
@@ -277,10 +291,15 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
     if (table === "person" && personType !== undefined) where.personType = personType;
     const base: ListQuery = { where, includeArchived: includeArchived === true };
     const ids = idsByTable.get(table);
-    if (table === "person" && personOrganisations !== undefined) {
-      // People of the organisation and its units; with another filter too, only the ids that filter left.
-      const tableSources = sourcesOf(table, base, { field: "organisation", values: personOrganisations });
-      sources.push(...(ids === undefined ? tableSources : tableSources.flatMap((source) => sourcesOf(table, source.query, { field: "id", values: ids }))));
+    if (table === "person" && personOrganisations !== undefined && ids !== undefined) {
+      // People of the organisation and its units that another filter also left: one read gives each person's organisation,
+      // so the page is made from the ids alone (a second `whereIn` on the same query would replace the organisation one).
+      const people = ids.length === 0 ? { ok: true as const, value: [] as StoredRecord[] } : await reader.listIn("person", "id", ids, { fields: ["organisation"] });
+      if (!people.ok) return problemOf(reader, people.failure, "many");
+      const inOrganisation = people.value.filter((row) => personOrganisations!.includes(String(row.organisation))).map((row) => row.id);
+      sources.push(...sourcesOf(table, base, { field: "id", values: inOrganisation }));
+    } else if (table === "person" && personOrganisations !== undefined) {
+      sources.push(...sourcesOf(table, base, { field: "organisation", values: personOrganisations }));
     } else {
       sources.push(...sourcesOf(table, base, ids === undefined ? undefined : { field: "id", values: ids }));
     }

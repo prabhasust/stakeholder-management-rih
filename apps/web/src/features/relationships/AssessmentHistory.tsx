@@ -14,6 +14,9 @@ export function AssessmentHistory({ view }: { view: StakeholderAssessmentsView }
       {view.history.length === 0 ? (
         <p>{RELATIONSHIP_WORDS.M05}</p>
       ) : (
+        // Eight columns do not fit a phone: the table scrolls inside this region, so the page itself never scrolls sideways.
+        // The region takes focus so a keyboard user can scroll it.
+        <div className="assessment-history-scroll" role="region" aria-label="Assessment history table" tabIndex={0}>
         <table>
           <caption className="visually-hidden">Assessments, newest first</caption>
           <thead>
@@ -34,6 +37,7 @@ export function AssessmentHistory({ view }: { view: StakeholderAssessmentsView }
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {!view.historyComplete && <p>{RELATIONSHIP_WORDS.M13}</p>}
     </section>
