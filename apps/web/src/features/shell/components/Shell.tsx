@@ -184,7 +184,8 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
     setMoreWanted(true);
     setMoreOpen(true);
   };
-  // The palette keeps its own state once it is there; a request made before it has arrived is remembered here.
+  // The palette keeps its own state once it is there; until then the first request is remembered here, so a press before
+  // its code has arrived is not lost.
   const CommandPalette = useCommandPalette();
   const [paletteWanted, setPaletteWanted] = useState(false);
   useCommandPaletteShortcut(useCallback(() => setPaletteWanted(true), []));
@@ -238,7 +239,7 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
         </Suspense>
       )}
       <Footer shell={settings.shell} buildVersion={settings.buildVersion} onOpenPrivacyNotice={onOpenPrivacyNotice} />
-      {CommandPalette && <CommandPalette allowedKeys={session.allowedItemKeys} openAtStart={paletteWanted} />}
+      {paletteWanted && CommandPalette && <CommandPalette allowedKeys={session.allowedItemKeys} openAtStart />}
       {/* F-018: the session tick and the inbox count, for capture users only. */}
       <CaptureShellParts />
     </div>

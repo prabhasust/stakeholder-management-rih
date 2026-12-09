@@ -20,7 +20,7 @@ interface PaletteOption {
   run: () => void;
 }
 
-/** @param openAtStart true when the palette was asked for before its code had arrived, so it arrives open (F-018) */
+/** @param openAtStart the shell adds the palette when it is first asked for, so it arrives open (F-018) */
 export function CommandPalette({ allowedKeys, openAtStart = false }: { allowedKeys: readonly NavigationItemKey[]; openAtStart?: boolean }) {
   const [open, setOpen] = useState(openAtStart);
   const [query, setQuery] = useState("");
