@@ -91,8 +91,12 @@ describe.each(MODES)("TS-37 %s", (mode) => {
     const alertsOf = async (matching: ReturnType<typeof matchingAs>) =>
       (await matching.events()).filter((event) => event.type === "flow.failed");
 
+    // A repeated event, and a malformed one among good ones (`bad_data`), leave the list usable (F-017): the good
+    // meetings are offered once each and the run does not count as failed.
+    const failsTheList = mode !== "duplicate" && mode !== "bad_data";
+
     await whileFaulty(system, system.outlook.calendar.runId, mode, async () => {
-      if (!faultsTheCall) {
+      if (!failsTheList) {
         expect(await beforeRestart.run()).toMatchObject({ state: "ran" });
         return;
       }
@@ -104,8 +108,8 @@ describe.each(MODES)("TS-37 %s", (mode) => {
       expect(await alertsOf(afterRestart)).toHaveLength(1);
     });
 
-    expect(itemsFor(system, ENGAGER01, meeting)).toHaveLength(faultsTheCall ? 0 : 1);
-    if (faultsTheCall) {
+    expect(itemsFor(system, ENGAGER01, meeting)).toHaveLength(failsTheList ? 0 : 1);
+    if (failsTheList) {
       // Nothing was lost: the next good run offers the meeting once.
       await matchingAs(system, ENGAGER01).run();
       expect(itemsFor(system, ENGAGER01, meeting)).toHaveLength(1);
@@ -160,17 +164,19 @@ describe.each(MODES)("TS-37 %s", (mode) => {
     const saver = await captureUserOn(system, other.userId);
     const before = interactionCount(system);
 
-    const { confirmed, saved } = await whileFaulty(system, system.recordsMock.runId, mode, async () => ({
-      confirmed: await user.confirmWith(review.body.id, review.body.version, body),
-      saved: await saver.save(other.reference),
-    }));
+    // The record store is switched by its own control, not by the shared run manager.
+    system.records.setFault(mode);
+    const confirmed = await user.confirmWith(review.body.id, review.body.version, body);
+    const saved = await saver.save(other.reference);
+    system.records.setFault("none");
     const savedItems = () => storedItemsOf(system, other.userId).filter((row) => row.srih_sourcereference === other.reference);
 
     if (confirmed.status === 201) {
       expect(faultsTheCall, "a faulty record store reported a save").toBe(false);
       expect(interactionCount(system)).toBe(before + 1);
     } else {
-      expect(confirmed.status, confirmed.text).toBeGreaterThanOrEqual(500);
+      // 429 busy, or 503 unavailable: either way the user is told it did not happen.
+      expect([429, 503], confirmed.text).toContain(confirmed.status);
       expect(interactionCount(system)).toBe(before);
       expect(storedItem(system, review.body.id)).toMatchObject({ srih_status: "new" });
     }

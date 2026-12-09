@@ -74,9 +74,11 @@ test("CAP-07 a person with no role is named and nothing is sent", async ({ page 
 
 test("FR-030 a failed confirm keeps what was entered, and so does a changed item", async ({ page }) => {
   let status = 503;
+  // Set when the email itself could not be checked; otherwise the record store is what failed.
+  let field: string | undefined;
   await page.route("**/api/v1/capture/items/*/confirm", (route) => route.fulfill({
     status, contentType: "application/problem+json",
-    json: { type: status === 503 ? "urn:srih:problem:unavailable" : "urn:srih:problem:conflict" },
+    json: { type: status === 503 ? "urn:srih:problem:unavailable" : "urn:srih:problem:conflict", field },
   }));
   await openSaved(page);
   await completeThePeople(page);
@@ -84,10 +86,16 @@ test("FR-030 a failed confirm keeps what was entered, and so does a changed item
   await page.getByLabel("Title (Required)").fill("Kept title");
 
   await page.getByRole("button", { name: "Confirm and save" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "The hub could not save this change." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "The hub could not save this. Nothing was saved. Try again." })).toBeVisible();
+  await expect(page.getByLabel("Title (Required)")).toHaveValue("Kept title");
+
+  field = "source_unavailable";
+  await page.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "The hub could not check the email. Nothing was saved. Try again." })).toBeVisible();
   await expect(page.getByLabel("Title (Required)")).toHaveValue("Kept title");
 
   status = 412;
+  field = undefined;
   await page.getByRole("button", { name: "Confirm and save" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "This item changed." })).toBeVisible();
   await expect(page.getByLabel("Title (Required)")).toHaveValue("Kept title");

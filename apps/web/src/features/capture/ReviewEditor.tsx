@@ -7,7 +7,7 @@ import { useSave } from "../../shared/records/useSave";
 import { useTypeChoices } from "../interactions/useTypeChoices";
 import type { CaptureClient, CaptureReviewView, CaptureSourceView } from "./capture-client";
 import { announceInboxChanged } from "./capture-events";
-import { ITEM_CHANGED, refusalWords, REVIEW_WORDS } from "./capture-messages";
+import { confirmDownWords, ITEM_CHANGED, refusalWords, REVIEW_WORDS } from "./capture-messages";
 import { confirmBodyOf, initialValuesOf, peopleNeedingRole, problemsOf, REQUIRED_FIELDS, type RequiredField } from "./review-values";
 import { ReviewActionBar } from "./ReviewActionBar";
 import { ReviewForm, type FieldControls } from "./ReviewForm";
@@ -42,11 +42,15 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
   const sourceGone = source?.outcome === "source_gone" || review.marks.includes("source_gone");
   const needingRole = peopleNeedingRole(values.rows);
 
-  const failed = state.results.find((entry) => entry.result.state === "failed")?.result;
+  const failedEntry = state.results.find((entry) => entry.result.state === "failed");
+  const failed = failedEntry?.result;
   let failure: string | undefined;
   if (failed?.state === "failed" && !state.saving) {
     const changed = failed.kind === "conflict" && failed.field === undefined;
-    failure = changed ? ITEM_CHANGED : refusalWords(failed.kind, failed.field, failed.detail) ?? problemMessage(failed.kind, "save").lines.join(" ");
+    const confirmDown = failedEntry?.call.id === "confirm" ? confirmDownWords(failed.kind, failed.field) : undefined;
+    failure = changed
+      ? ITEM_CHANGED
+      : confirmDown ?? refusalWords(failed.kind, failed.field, failed.detail) ?? problemMessage(failed.kind, "save").lines.join(" ");
   }
 
   /**

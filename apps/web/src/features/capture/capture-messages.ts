@@ -148,6 +148,16 @@ const REFUSALS: Record<string, string> = {
   confirm_rule_role_missing: "Each person needs a role before you can confirm. Add the missing roles.",
 };
 
+/**
+ * A confirm that failed because something the hub needs was down (plan "Performance and reliability"): the user has
+ * just pressed save, so the words say that nothing was saved. Undefined for every other refusal.
+ */
+export function confirmDownWords(kind: ProblemKind, field: string | undefined): string | undefined {
+  if (field === "source_unavailable") return "The hub could not check the email. Nothing was saved. Try again.";
+  if (kind === "unavailable" && field === undefined) return "The hub could not save this. Nothing was saved. Try again.";
+  return undefined;
+}
+
 /** 412: the item changed since it was read. The review reads it again and keeps what the user typed. */
 export const ITEM_CHANGED = "This item changed. What you entered is kept. Check it and confirm again.";
 
