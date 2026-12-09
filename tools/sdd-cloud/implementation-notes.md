@@ -159,6 +159,34 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
     allowed.
   - Inferred from the two files; not tried.
 
+### T036 finding 5: the pictures check in a folder that is no longer a worktree (10 Dec 2026)
+
+- **What happened (Observed by the coordinator):** after F-021 was merged, `pictures check` failed
+  in its clean-up with "git checkout -- . :(exclude)test-results/ ... pathspec '.' did not match".
+- **Cause (Inferred, reproduced in the test):**
+  - The feature's folder under `.sdd/worktrees/` was left without its own git worktree.
+  - Git then works on the repository around the folder, which is the main checkout. There,
+    `.sdd/` is ignored, so `.` matches no tracked file.
+  - The check could also have read the main checkout's pictures or run scripts in the wrong
+    folder.
+- **Fix:** `check_pictures` now refuses a folder that is not the top of its own git worktree
+  (`own_worktree`), before it reads a picture or runs a script. The message says to run the
+  check before the merge.
+- **Test:** `test_t036_a_folder_that_is_no_longer_a_worktree_is_refused_and_nothing_runs`. It
+  checks that no script ran and that the main checkout is unchanged.
+
+### T036 finding 6: an exported SDD_HOME (10 Dec 2026)
+
+- **What happened (Observed by the coordinator):** `SDD_HOME=/private/tmp/sdd-cloud-probe`,
+  left exported from the phase 1 probe, sent `sdd.py reject` to the probe copy without a warning.
+- **sdd-cloud itself is not affected (Observed in the code):** every driver call it makes sets
+  `SDD_HOME` to the repository it runs in (`cli.py`, `driver_status` and `driver_command`).
+- **The T036 helper** (`.local/`, git-ignored) now stops before any step when `SDD_HOME` names a
+  folder other than `$SDD_MAIN`, and says `unset SDD_HOME`. Checked with scratch folders: empty,
+  the same folder and a link to it carry on; another folder, or one that does not exist, stops.
+- **Not changed (for a person):** `tools/sdd.py` is human-owned, so a direct
+  `uv run tools/sdd.py ...` still follows `SDD_HOME` without a warning.
+
 ### T036 finding: the job's status check after a stage (9 Dec 2026)
 
 - **What happened (Observed by the coordinator in the cloud logs):** F-021's spec stage reached its
