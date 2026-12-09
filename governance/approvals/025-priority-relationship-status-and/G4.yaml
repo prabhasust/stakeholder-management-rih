@@ -1,0 +1,12 @@
+gate: G4
+feature: 025-priority-relationship-status-and
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-09"
+conditions: []
+artifacts:
+  - path: specs/025-priority-relationship-status-and/tasks.md
+    sha256: "9e1c45db2a2140c9ec7235e432af5cef101ae75ed527ca7c0dcdba5613afc230"
+notes: "F-025 tasks gate (G4) approved by the coordinator under DLG-001, 9 Dec 2026, pass 2.\n\nIndependent review pass 2: 0 blocking; all five pass-1 findings (G3 conditions 1 to 5) and the twelve worth-fixing items are fixed in tasks.md (Observed in the review table).\n\nAccepted with --accept-blocking for the one size check (97 tasks against 40): the stories share one data model, one set of doors and one pack, as F-018 (82) and F-021 (103) did; splitting adds a feature cycle and no safety.\n\nBuild conditions: tests first; quick speed checks only (WVR-PERF-01); screens per design-system.md section 12 and concept 04, theme v3 with the owner palette; restrictive interims Q1 to Q5 stand (no score shown, opinion views for column-profile holders only, append-only assessments by owners only). CR-F025-01 is listed for the product owner as security lead before the code gate. Restore tracked test-results files before each commit."
