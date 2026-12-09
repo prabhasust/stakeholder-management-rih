@@ -29,6 +29,15 @@ One line per task: the task id, the time, the test command with its result.
 - T022 08:57 `npm test -- --maxWorkers=3 tests/system/reports-viewer-identity.test.ts tests/system/reports-request-id.test.ts tests/unit/reports-connector-spec.test.ts` seen failing (3 of 3 files could not load).
 - T023 08:58 the same three files and the five T005 files: 122 passed, 3 failed (two T024 cases, and one case whose stub row used a column the table does not have; the test's data was corrected).
 - T024 09:00 `npm test -- --maxWorkers=3 tests/system/reports- tests/security/reports- tests/contract/reports- tests/unit/reports- tests/integration/reports- tests/integration/local-start-simulation.test.ts tests/integration/mock-conformance.test.ts tests/security/mock-boundary.test.ts`: 285 passed (31 files). `npm run type-check` and `npm run lint` clean. Full suite, build, security scan, residency and Graph-scope checks not run in this round.
+- T025 to T031 09:14 to 09:20, tests written and seen failing before the code (see "First failing run"). The phase 7 test files, `tests/system/reports-start.test.ts` and `tests/security/reports-no-direct-call.test.ts` at the end of the phase, `npm test -- --maxWorkers=3 <the files>`: 9 slow security and removal files 60 passed, the other 15 files 108 passed.
+- T032 passed. `tests/unit/reports-reader.test.ts` (10 passed) was written after the reader, so it was not seen failing first.
+- T033 passed (T025, T026, T027).
+- T034 passed (T030).
+- T035 passed (T028 view parts, T029).
+- T036 passed (T031 log part). `ReturnedRows` takes two more additive fields (`moreRows`, `reportDetail`), see "Phase 7".
+- T037 passed (three routes, T-START-01 routes part, no-direct-call test).
+- T038 `npm run type-check` and `npm run lint` clean; the F-043 and F-006 probe and ring-fencing files pass (`npm test -- --maxWorkers=3 probe boundar ring-fenc ring-fence answer-key synthetic-only`: 433 passed, 62 files). The probe itself was not run for the `reports` door (T071).
+- End of phase 7: `tests/security/access tests/unit/access` 743 passed, 2 todo; the other reports files 234 passed; `start`, records and boundary files 152 passed and 2 failed in `tests/integration/local-smoke-start.test.ts` (the T016 defect under "Phase 7"), then 3 of 3 passed after the fix; `npm run type-check`, `npm run lint`, `npm run build` clean. Full suite, security scan, residency and Graph-scope checks not run.
 
 ## Contract parse and lint (T001)
 
@@ -86,6 +95,9 @@ Baseline commands (**Observed**, 2026-12-10):
 | T018 | `tests/system/reports-start.test.ts` | Failed | No `reports-mock` part. |
 | T-SEED-03 (started mock), T-KEY-02 (run time) | `tests/integration/reports-seed.test.ts`, `tests/security/reports-answer-key-not-loaded.test.ts` | Passed on the first run | The mock already existed. With re-basing broken on purpose, the T-SEED-03 case failed (0 rows, 24 expected); the code was then restored. The T-KEY-02 trace has a positive control (it must see `sys-008.json` being read). |
 | T022 | `tests/system/reports-viewer-identity.test.ts`, `tests/system/reports-request-id.test.ts`, `tests/unit/reports-connector-spec.test.ts` | 3 of 3 files failed (could not load) | The connector did not exist. The two T024 cases on `SPEC.md` still failed after T023, until T024. |
+| T025 to T031 | every new `tests/{security,system,contract,integration}/reports-*` file of phase 7 | Failed | `row-check.ts` did not exist and the dashboard routes answered 404. Passed before the code: four "refuses the figure with 400" cases of `reports-drill` (an unknown address already gave 400) and the two older connector cases of `reports-request-id`. |
+| T032 | `tests/unit/reports-reader.test.ts` | Not seen failing first | Written after the reader. Its one first failure was a fault in the test (a defaulted token parameter). A gap for the code gate. |
+| T037 | `tests/security/reports-no-direct-call.test.ts` | Passed on the first run | It states that something is absent. A gap for the code gate. |
 
 ## P10 gaps for the code gate
 
@@ -110,6 +122,9 @@ For re-approval at the code gate.
 | `specs/048-local-data-pack-at/contracts/plants.schema.json` | CR-F027-08 B and C: `targetConId` takes `CON-10`; the ACCESS plants of CON-10 name seeded users (the same `if` as CON-08 and CON-11) | T010, T013 |
 | `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`, `…/directory-change-records.schema.json` | `packVersion` const 2.15.0 → 2.16.0 (DEC-F027-01), as at the 2.15.0 bump | T013 |
 | `data/synthetic/config/directory-changes.json` | `reviewRecordId` GEN-009-R11 → GEN-009-R12 (the pin a fresh build uses; not a human-owned file) | T013 |
+| `mocks/ring-fence-probe/door-registry.ts` | The four `reports` doors and the request of each (CR-F027-07; code of another feature) | T038 |
+| `tests/security/ring-fencing-surfaces.ts` | `REPORT_SURFACES` S1 to S6; `builtBy` takes `F-027` | T038 |
+| `services/bff/src/access/access-logging-steps.ts` | F-006 code, additive: `ReturnedRows.moreRows` and `reportDetail`; a mixed list is recorded as `several_tables`; an `alwaysLogged` entry is not held back | T036 |
 
 Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
 
@@ -157,6 +172,30 @@ Differences between the mock and what the specifications say:
 
 - ASSUMPTION (T023): a status the error table does not name is `bad_data` and is not retried (fail closed). A field the data-class filter would drop stops the whole call (`forbidden`), as F-019 does.
 - ASSUMPTION (T023): until T060 there is no retry, breaker, request limit, view budget or reply size limit; `vendor-errors.ts` already says which failures may be retried and gives the Retry-After text.
+
+## Phase 7: views, drill-through and filters
+
+Defects found in earlier work and fixed at their source:
+
+- Answer key (T015): `data/synthetic/reports-answer-key.ts` took the day of a time in UTC; the specification counts the Canberra day, so some month and period counts were one out. The generator was fixed and `npm run generate` run; only `reports-answer-key.json` changed.
+- Reports mock (T016): `mocks/reports/queries.ts` read its contract files when imported, so the local smoke start from a folder without them stopped (2 of 3 cases of `local-smoke-start.test.ts` failed). It now reads them on first use.
+
+Differences from the specifications:
+
+- The key states T-RF-01 for the planted row ACCESS-018 only; the per-row verdicts of the sweep are the key's T-SEED-07 entries.
+- Filter choices for the owner are `me` and `any` (task T030); data-model §2.4 names `me` only.
+- Default page size 25 and default period 12 months are constants, not the profile settings of data-model §11.
+- A backend started with no cursor key answers 503 on the dashboard routes.
+- The `reports` probe door is registered as a list with its requests, as the record and capture doors are. F-043's seven-door run has no adapter for it and still reports it "not tested" until T071.
+
+Assumptions (the more restrictive choice was taken):
+
+- ASSUMPTION (T032): `leftOut` for risks uses `createdOn`, because the store holds no raised date.
+- ASSUMPTION (T034): `from` after `to`, or a period over 36 months, names the field `from`.
+- ASSUMPTION (T035): the escalated list also drops a risk whose live `escalated` is not true.
+- ASSUMPTION (T036): the AM-14 hold on repeated reads does not apply to a report read, so each request has its own entry.
+
+Test set-up: the tests fake the clock to the pack's day T and lift the request limit to 10,000 a minute; the mover and moved-scope cases are made through the records mock (`changeUserAccess`, and the new test hook `changeRow`). The phase 7 security sweeps take about 6 minutes with 3 workers.
 
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
 

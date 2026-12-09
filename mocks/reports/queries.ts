@@ -8,9 +8,17 @@ import { vendorError, type MockReply } from "./faults";
 import { rulesGive, rulesOfViewer } from "./row-rules";
 import type { ReportsRunState } from "./run-state";
 
-const contractChecks = loadContractChecks(VENDOR_CONTRACT_PATH);
+/** `load` runs on the first call only. */
+function once<T>(load: () => T): () => T {
+  let loaded: T | undefined;
+  return () => (loaded ??= load());
+}
+
+// Both are read when first needed, not when this file is imported: the local command imports every mock, also for a
+// smoke start from a folder that holds none of this feature's contract files.
+const contractChecks = once(() => loadContractChecks(VENDOR_CONTRACT_PATH));
 /** The class of every field the interface has, keyed as the connector's data-class filter names it (RPT-10). */
-const fieldClasses = loadReportsMapping().outgoingDataClasses;
+const fieldClasses = once(() => loadReportsMapping().outgoingDataClasses);
 const QUERY_OF_TABLE = /^EVALUATE '(\w+)'$/;
 /** Headers the contract declares; any other header is the HTTP layer's own and is not recorded. */
 const CONTRACT_HEADERS = ["x-ms-client-request-id", "x-srih-mock-run"];
@@ -49,7 +57,7 @@ export interface VendorCall {
 /** The table a body asks for, or undefined when it is not the one fixed query shape (RPT-05). */
 export function tableOfBody(call: VendorCall): string | undefined {
   if (call.route.operationId !== "executeQueries") return undefined;
-  if (contractChecks.refusalOfBody(call.route.path, "post", call.body) !== undefined) return undefined;
+  if (contractChecks().refusalOfBody(call.route.path, "post", call.body) !== undefined) return undefined;
   const { queries } = call.body as { queries: Array<{ query: string }> };
   return QUERY_OF_TABLE.exec(queries[0].query)?.[1];
 }
@@ -79,7 +87,7 @@ export function receivedFields(call: VendorCall): { fieldNames: string[]; dataCl
     ...call.query.keys(),
     ...bodyFieldNames(call.body),
   ];
-  return { fieldNames, dataClasses: fieldNames.map((name) => fieldClasses[name] ?? "unclassified") };
+  return { fieldNames, dataClasses: fieldNames.map((name) => fieldClasses()[name] ?? "unclassified") };
 }
 
 const ok = (body: unknown, rowCount = 0): MockReply => ({ status: 200, body, rowCount });
@@ -104,7 +112,7 @@ export function answerVendorCall(call: VendorCall, state: ReportsRunState, group
     // The real service also sends addresses of the report; the hub drops them (no report is embedded, ADR-F027-01).
     return ok({ id: reportId, name, datasetId, webUrl: "https://127.0.0.1/simulated-report", embedUrl: "https://127.0.0.1/simulated-embed" });
   }
-  if (contractChecks.refusalOfParameter(call.route.path, "get", "$top", call.query.get("$top") ?? "") !== undefined) {
+  if (contractChecks().refusalOfParameter(call.route.path, "get", "$top", call.query.get("$top") ?? "") !== undefined) {
     return vendorError(400, "BadRequest", "The refresh history is read with $top=1.");
   }
   return ok({ value: [{ status: state.refresh.status, endTime: state.refresh.endTime }] });
