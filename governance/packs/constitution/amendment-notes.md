@@ -1,4 +1,4 @@
-# Constitution Amendment Notes: F-018 Replanning (Capture)
+# Constitution Amendment Notes: F-021 Replanning (Commitments and obligations)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
@@ -13,38 +13,42 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed (Observed by reading the files)
 
-- `tasks.md`: two Convergence phases. Phase 14 (T083 to T086) and Phase 15 (T087), all ticked.
-- `reviews/pr-review.md` (pass 1, 1 blocking: the first-load budget).
-- `implementation-notes.md` (failing runs first, planted faults, continuation runs 1 to 3, the
-  coordinator's budget decision CR-F018-08 and ADR-F018-07) and `analysis.md` "Constitution
-  alignment" (built against 1.5.0; H4 kept-reply finding resolved before build).
-- Earlier implementation notes of F-014, F-023, F-028 and F-050, to count earlier first-load
-  budget breaches.
+- `tasks.md`: Phase 12 (T110 to T116) and Phase 13 (T117 to T120), both Convergence. T113, T114
+  and T120 are unticked in the merged file.
+- `implementation-notes.md`, `analysis.md`, `reviews/pr-review.md` (pass 4, 0 blocking) and
+  `review/pr-feedback-1.md` to `-3.md`.
+- A text search of other features' notes, to count earlier test-first gaps, store-call budget
+  breaches and clock faults.
 
 ## Lessons looked at
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| First load 565 bytes over F-010's budget (NFR-PERF-02); owner raised it to 180,000 bytes | T087; pr-review blocking 1; notes "Coordinator, 9 Dec about 18:20" | Recurring (F-023 472 bytes, F-028 184 bytes, F-050 over budget, now F-018). Each time `bundle-size.test.ts` failed before merge, so P12 and its control **did prevent** a breach reaching `main`. The raise is an NFR threshold change by the owner with an ADR and a G3 change request, the route Part A already requires; it does not loosen a MUST in the constitution. **PROPOSAL** (for a person, not constitution text): a screen feature's plan states its first-load bytes and what it loads on demand, so the budget is met at G3, not found at convergence |
-| Spectral and gitleaks are refused to the agent; a person ran them | T083, T085 | Tool policy by design (Article 5). Same as earlier features |
-| Base merge and pack version (2.13.0 in plan, 2.15.0 set) | T084; pr-review "Assumed defaults" | Coordination of a branch base, settled under DLG-001. Not a rule gap |
-| `start-command` and `tls-web-dev-server` failed only on port contention | T086 | Environment, covered by DEC-TEST-LOAD-01 and the whole-suite waiver. Passed alone |
-| Kept replies on five Idempotency-Key doors | analysis H4; tasks.md rules | P7 kept-reply rule (1.3.0) caught it at analysis, before build. **The rule worked** |
-| Pictures in the previous theme until the F-052 merge; retaken on the merged base | notes "The pictures are in the previous theme"; commit `dd6f2ebb6` | P21 applied at the code gate. Same as the F-052 proposal ("retake all pictures after the last base merge"), still a task-level control |
-| Contract replies checked with Ajv; planted faults seen to fail | notes "Replies checked against the contract"; planted faults T075, scenarios | P10 test first (1.1.1) kept. **The rule worked** |
+| Tests written after the code (browser specs, page door, reading-level check, T111 unit test, T119) | T115; notes "Test-first gap" | Recurring: also F-005, F-006, F-009, F-010, F-023, F-028, F-051. P10 already forbids it and says to report it as a gap, which F-021 did each time. The rule is clear; it is not kept, so more wording would not help. **PROPOSAL** (control, for a person): G4 refuses a screen task whose browser spec has no earlier failing-test task |
+| Due state a day off between about 13:00 and 24:00 UTC: the mock used the UTC day, the doors the Canberra day | pr-feedback-3 item 1 | One earlier clock fault (F-016 T049, the form's time zone), with a different cause. The baseline already sets Canberra time (SYN-TIM-02; Functional Specification 9.6). `canberraDateOf` is now shared, and P3's reuse rule makes later features use it |
+| Timelines over F-016's store-call budgets (16 against 8; 33 against 14) after F-021 added an entry kind | T111; ADR-F021-08 | Recurring (F-014 list, F-016). The budget tests failed before merge, so P12's control **worked**. The owner raised the budgets to the measured 10 and 11, with a change request and an ADR. **PROPOSAL:** a plan that adds reads to a merged page states that page's new store-call count |
+| The plan assumed `hasHiddenLinks` took a commitment, so "None recorded" showed as "Hidden" | T117; CR-F021-13 | One feature's plan error. The build failed closed (P7) until it was fixed. **The rule worked** |
+| F-048's local-pack schema lacked `commitment-history`; stale F-009 generation log | T110, T112 | Failing tests caught both. Coordination across features, settled by change request |
+| Some named screen states had no picture | T113 | P21 caught it, and convergence raised it as a gap. **The rule worked** |
+| Spec, pack and answer-key checks | T019 to T026 | P10's answer-key rule (1.6.0): the tests read the key and differences were recorded. **The rule worked** |
 
 ## Decisions every later feature must follow
 
-F-018's decisions (problem kind `source_throttled`, Teams nested sign-in, calendar matching
-switched off, capture inbox on `srih_captureitem`) are feature contracts and ADRs. Later features
-reuse them through P3's existing reuse rule; none needs constitution text.
+The due-date rules in `packages/commitment-rules`, the reminder read through `dueRemindersOn` only,
+the Home hero registry, and the shared `Board`, `PinnedGroups` and `WorkRecordHighlights` parts are
+reused through P3. None needs constitution text. CR-F021-12's skipped interaction read is accepted
+for a single caller only; it is not a general rule.
 
 ## Outcome
 
-- No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
-  is left as it is, as in the earlier no-change replannings (F-007 to F-028, F-050, F-052).
-- Follow-ups for a person, not this file: OI-03 (`features.yml` does not list F-007 in F-018's
-  `depends_on`) is for the roadmap replanning. The first-load budget PROPOSAL above.
+- No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md` is
+  left as it is, as in the earlier no-change replannings; it still describes F-041's amendment.
+- Follow-ups for a person, not this file:
+  - T113, T114 and T120 are unticked in the merged `tasks.md`, and F-021's approvals folder holds
+    G2 to G4 but no G5 record. The merge commit cites a product owner decision. Please confirm the
+    pictures, secret scan and start time were settled.
+  - OI-F021-10 (`features.yml`: F-032 depends on F-021) is for the roadmap replanning.
+  - The two PROPOSALS above.
 - Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
   checkout" (a patch-level fix, for a person).
 
@@ -55,10 +59,10 @@ reuse them through P3's existing reuse rule; none needs constitution text.
 | `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
 | `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/018-capture/spec.md` | As merged (`6c4405024`) | `b7c507508356` |
-| `specs/018-capture/plan.md` | As merged | `425959970eeb` |
-| `specs/018-capture/tasks.md` | As merged | `69cfca60d93c` |
-| `specs/018-capture/analysis.md` | As merged | `c1b9904a1677` |
-| `specs/018-capture/implementation-notes.md` | As merged | `1cf32f83b30f` |
-| `specs/018-capture/reviews/pr-review.md` | Pass 1, as merged | `93381da5e56d` |
-| `specs/018-capture/review/tasks-feedback-1.md` | As merged | `74265899f9a9` |
+| `specs/021-commitments-and-obligations/tasks.md` | As merged (`c729b7c7d`) | `e8169bcbd3bd` |
+| `specs/021-commitments-and-obligations/analysis.md` | As merged | `9e36eb45b6f0` |
+| `specs/021-commitments-and-obligations/implementation-notes.md` | As merged | `e651c71413d4` |
+| `specs/021-commitments-and-obligations/reviews/pr-review.md` | Pass 4, as merged | `3e4f4f9d95e4` |
+| `specs/021-commitments-and-obligations/review/pr-feedback-1.md` | As merged | `2abd9bd29db9` |
+| `specs/021-commitments-and-obligations/review/pr-feedback-2.md` | As merged | `45226ec9a871` |
+| `specs/021-commitments-and-obligations/review/pr-feedback-3.md` | As merged | `3283623f6cf7` |
