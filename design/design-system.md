@@ -134,9 +134,10 @@ background so the sidebar still reads the same and still passes contrast. Nothin
 The selected item's text (`#405473`, 5.73 to 1) is unchanged. The product mark's tile takes the sidebar background,
 so it darkens with it. The sidebar's labels are now a little darker than the body text in 0.5; that is intended.
 
-### 0.7 Slate sidebar (owner, 9 Dec 2026)
+### 0.7 Slate sidebar (owner, 9 Dec 2026; words replaced by 0.8)
 
-The owner set the left sidebar's background to **`#8491A5`** (slate). **This wins over 0.5, 0.6 and section 6 for the
+*The owner rejected the dark navy words the same day: 0.8 replaces the sidebar colours below. The two rules at the end
+still hold.* The owner set the left sidebar's background to **`#8491A5`** (slate). **This wins over 0.5, 0.6 and section 6 for the
 sidebar** (light set only). Future changes keep this sidebar colour; change it only on the owner's word.
 
 White words on `#8491A5` reach only 3.19 to 1, so the sidebar's words are dark navy. The selected item keeps the
@@ -162,6 +163,33 @@ Two rules changed with it:
 
 The product mark's tile, in the sidebar and on the sign-in page, takes the sidebar colour; its navy letter and edge
 read at 3.76 to 1.
+
+### 0.8 Slate sidebar with white words (owner, 9 Dec 2026)
+
+**Rule: the sidebar is a slate with light words, never dark words on a dark fill.** The owner found dark navy words on
+the slate unreadable to the eye, and chose a slightly deeper slate so that white words pass 4.5 to 1 (white on the
+0.7 slate `#8491A5` is 3.19 to 1). **This wins over 0.5 to 0.7 and section 6 for the sidebar** (light set only).
+Future changes keep a slate sidebar with white words; change it only on the owner's word.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#66748A` | `color.sidebar.background` | the owner's choice: one step deeper than `#8491A5`, same blue-grey |
+| Labels, icons and product name | `#FFFFFF` | `color.sidebar.text` | 4.74 to 1 on the slate |
+| Secondary text (group names, tagline, role) | `#FFFFFF` | `color.sidebar.muted` | 4.74 to 1; no lighter grey passes on the slate, so size marks them |
+| Hover | `#5F6D81` | `color.sidebar.hover` | one step deeper, so white words gain contrast (5.26 to 1) |
+| Divider | `#7A899F` | `color.sidebar.rule` | one step lighter than the slate, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | unchanged: a pale pill on the slate (3.88 to 1 against it) |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | unchanged; 3.22 to 1 on the pale fill |
+
+Two more parts follow the white words, because navy reads at about 2.5 to 1 on the slate:
+- **Product mark** (`component.mark.text`): the letter and edge take the sidebar text colour, in the sidebar and on
+  the sign-in page, where the tile also takes the sidebar colour.
+- **Focus ring inside the sidebar** (`shell.css`, `.shell-sidebar :focus-visible`): it takes the sidebar text colour.
+  The user menu's white panel keeps the navy ring.
+
+The contrast report checks both through the sidebar text pair. It no longer lists the navy ring and navy mark on the
+sidebar (F-052 data-model.md section 4 lists them; that model predates this decision).
 
 ## 1. Visual references
 

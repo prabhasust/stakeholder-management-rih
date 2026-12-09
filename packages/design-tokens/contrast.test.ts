@@ -33,10 +33,12 @@ const TEXT_PAIRS = [
   ...on("brand.onAccent", "brand.accent", "brand.accentHover"), ...on("brand.line", "brand.primary"),
   ...["good", "warn", "bad", "neutral"].flatMap((tone) => on(`tint.${tone}.text`, `tint.${tone}.background`)),
 ];
+// design-system.md 0.8: on the slate sidebar the focus ring and the product mark take the sidebar text colour, so the
+// data model's navy ring and navy mark on the sidebar are no longer drawn there.
 const PART_PAIRS = [
-  ...on("border", ...SURFACES), ...on("focus.ring", ...SURFACES, "brand.light", "sidebar.background"),
+  ...on("border", ...SURFACES), ...on("focus.ring", ...SURFACES, "brand.light"),
   ...on("sidebar.current.bar", "sidebar.current.background", "sidebar.background"),
-  ...on("brand.primary", "brand.light", "sidebar.background"), ...on("tile.icon", "tile.background"),
+  ...on("brand.primary", "brand.light"), ...on("tile.icon", "tile.background"),
   ...MEANING.flatMap((colour) => on(colour, "surface", "surface.alt")),
   ...["status.good", "status.cooling", "status.steady"].flatMap((colour) => on(colour, "progress.track")),
   ...CHARTS.flatMap((colour) => on(colour, "surface")),
