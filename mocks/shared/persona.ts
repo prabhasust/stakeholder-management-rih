@@ -63,6 +63,14 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-021 (RS-23, DEC-F021-01 option A narrowed): the background service's commitment reminder check. It may read the
+  // listed commitment facts, the informed people, the reminder setting and, for a general commitment only, the title.
+  {
+    personaId: "MOCK-RECORDS-REMINDER-CHECK-PERSONA",
+    scope: ["commitment-reminders:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
 ];
 
 /** The persona id of the records mock's backend service identity (F-006). */
@@ -73,6 +81,9 @@ export const RECORDS_DIRECTORY_SYNC_PERSONA_ID = "MOCK-RECORDS-DIRECTORY-SYNC-PE
 
 /** The persona id of the audit call context against the records mock (F-014, `records-audit`, RS-19). */
 export const RECORDS_AUDIT_PERSONA_ID = "MOCK-RECORDS-AUDIT-PERSONA";
+
+/** The persona id of the commitment reminder check against the records mock (F-021, `records-reminder-check`, RS-23). */
+export const RECORDS_REMINDER_CHECK_PERSONA_ID = "MOCK-RECORDS-REMINDER-CHECK-PERSONA";
 
 /**
  * The id the records mock writes as `createdby` of an entry its backend service identity creates. The overlay contract

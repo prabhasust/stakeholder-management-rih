@@ -15,6 +15,7 @@ import {
   recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf,
 } from "../support/register-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutCaptureNoteField } from "../support/capture-pack-change";
 
 /** The FR-030 cases, by item, as the spec lists them. The plan must name each one, and the seed must hold it. */
 const REQUIRED_CASES: Record<number, readonly string[]> = {
@@ -150,7 +151,8 @@ describe("TS-37 the current pack holds every FR-030 case (FR-030)", () => {
       try { return !holds(); } catch { return true; }
     }).map(([kind]) => kind);
     expect(missing).toEqual([]);
-  });
+    // The checks read the whole seed again and again, so the time grows with the pack: 5 seconds was too short once F-021 added its rows.
+  }, 30_000);
 });
 
 describe("TS-37 the register's people and organisations come from the reference file and the cast (FR-029, DEC-F014-15)", () => {
@@ -219,9 +221,21 @@ describe("TS-37 the register's people and organisations come from the reference 
     // hidden notes of one confirmed Network General interaction (CR-F019-03). Every other field of it, and every other
     // record, is as it was in 2.5.0.
     const withF019Marker = (form: Record<string, unknown>) => ({ ...form, [FILTER_013.field]: `${String(form[FILTER_013.field] ?? "")} ${FILTER_013.marker}`.trim() });
+    // F-021 (CR-F021-10, FR-013) changes two kinds of earlier item by one value each: the commitments stored "overdue" are now
+    // open or in progress with the same due date, and the setting `commitment.reminders` holds the default schedule as JSON.
+    const byF021 = earlier.records.filter((record) => record.mockSeedForm.srih_status === "overdue" || record.mockSeedForm.srih_key === "commitment.reminders");
+    expect(byF021.map((record) => record.itemId).sort()).toEqual(["COM-001", "COM-012", "COM-014", "PACK-SET-007"]);
+    for (const record of byF021) {
+      const form = now.get(record.itemId) as Record<string, unknown>;
+      const [column, value] = record.mockSeedForm.srih_key === "commitment.reminders" ? ["srih_value", record.mockSeedForm.srih_value] : ["srih_status", "overdue"];
+      expect({ ...form, [column]: value }, record.itemId).toEqual(record.mockSeedForm);
+    }
+    const exempt = new Set(byF021.map((record) => record.itemId));
     const changed = earlier.records
+      .filter((record) => !exempt.has(record.itemId))
       .filter((record) => {
-        const unchanged = JSON.stringify(now.get(record.itemId)) === JSON.stringify(record.mockSeedForm);
+        // F-018 adds one hidden field to one setting (capture-pack-change.ts); it is taken out before comparing.
+        const unchanged = JSON.stringify(withoutCaptureNoteField(now.get(record.itemId))) === JSON.stringify(record.mockSeedForm);
         const markerOnly = JSON.stringify(now.get(record.itemId)) === JSON.stringify(withF019Marker(record.mockSeedForm));
         return !unchanged && !markerOnly;
       })

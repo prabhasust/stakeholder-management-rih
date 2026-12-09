@@ -2,8 +2,10 @@
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
 put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30).
 
-It has steps 1 to 5 and 7 to 15 of plan section 6. Step 7 merges the refs the owner
-named before the stage (merge_refs.py, FR-33). Step 10 classifies the stage's
+It has steps 1 to 15 of plan section 6. Step 6 watches the stage while it runs: it copies the
+stage log to Cloud Logging and writes a progress record and checkpoints (progress.py, FR-35,
+FR-42, FR-45). Step 7 merges the refs the owner named before the stage (merge_refs.py, FR-33).
+Step 10 classifies the stage's
 result (outcome.py, FR-29), and step 9 retries a failed step once when time allows (FR-31). Step 12
 removes the credential from the outputs and scans them for secrets; a finding sends them to
 quarantine (redact.py, FR-34). The
@@ -39,8 +41,9 @@ from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with
                                   merge_in_progress, merge_ref)
 from sdd_cloud.outcome import (STATUS_CHECK, Outcome, classify, laptop_steps, run_environment,  # noqa: E402
                                stop_notes)
+from sdd_cloud.progress import StageWatch, intervals_from, withdraw_progress      # noqa: E402
 from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
-                              scan_archive, scan_commits, scan_config)
+                              redact_text, scan_archive, scan_commits, scan_config)
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
@@ -59,6 +62,10 @@ class StatusUnreadable(Exception):
 
 
 def main() -> int:
+    # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
+    # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
     started = time.monotonic()   # the task's clock, for the stage retry (FR-31)
     run_id, feature_id = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"]
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
@@ -76,7 +83,12 @@ def main() -> int:
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
         driver = driver_path(repo, inputs)
-        outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
+        print(f"sdd-cloud job: {feature_id} run {run_id}, attempt {attempt}: {inputs['action']} ({inputs['stage']})")
+        watch = start_watch(store, repo, inputs, env, execution, attempt)
+        try:
+            outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
+        finally:   # however the stage ends, the rest of its log and a last record go out first
+            watch.stop()
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
     except InfrastructureError as error:
         print(f"sdd-cloud job: infrastructure-error: {error}", file=sys.stderr)
@@ -179,6 +191,15 @@ def stop_notes_now(repo: Path, inputs: dict) -> set[str]:
     return stop_notes(feature.worktree if feature.worktree.exists() else repo)
 
 
+def start_watch(store, repo: Path, inputs: dict, env: dict, execution: str, attempt: int) -> StageWatch:
+    """Step 6: start the progress thread for the stage about to run (progress.py)."""
+    feature = FeatureState(repo, inputs["feature"], inputs["settings"]["worktree_ignored_keep"])
+    watch = StageWatch(store, inputs, feature.worktree, stage_log(repo, inputs["feature"]), execution, attempt,
+                       credential_values(env), intervals_from(os.environ))
+    watch.start()
+    return watch
+
+
 def merge_run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, downloads: Path,
                            started: float) -> tuple[Outcome, bool]:
     """Steps 7 to 10: merge the refs the owner named, run the action, retry a failed step once if
@@ -245,11 +266,13 @@ def put_back_as_it_arrived(repo: Path, inputs: dict, downloads: Path) -> None:
 
 def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str) -> None:
     """Step 8 (and step 9's `retry`): one driver action. Its own log goes to .sdd/logs/<F-NNN>.log
-    as on the laptop."""
+    as on the laptop, and step 6 copies that to Cloud Logging as it grows. The driver's few lines
+    of its own are printed when it ends, without the credential (FR-34)."""
     done = subprocess.run([sys.executable, str(driver), action, feature_id], cwd=repo, env=env,
                           capture_output=True, text=True)
-    print(done.stdout, end="")
-    print(done.stderr, end="", file=sys.stderr)
+    credentials = credential_values(env)
+    print(redact_text(done.stdout, credentials), end="")
+    print(redact_text(done.stderr, credentials), end="", file=sys.stderr)
 
 
 def run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, action: str,
@@ -311,6 +334,7 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
         if findings:   # FR-34: held back, and the result says why
             outcome = Outcome("secret-found", detail=f"the stage ended {outcome.text()}; found "
                                                      + "; ".join(finding.text() for finding in findings))
+            withdraw_progress(store, feature_id, run_id, attempt)
         outputs = quarantine_folder(run_id, attempt) if findings else attempt_folder(feature_id, run_id, attempt)
         upload_with_manifest(store, outputs, files, redact_fields({
             "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,

@@ -8,11 +8,12 @@ export {
   type SettingsProblem, type SettingsRead,
 } from "./settings";
 export { accessOf, rolesOfGroups, type UserAccess } from "./user-access";
-export { canSee, linkScopeOf } from "./visibility";
+export { canSee, isAnotherUsersRow, linkScopeOf, ownerFieldOf } from "./visibility";
 export { decideAction, isAnotherUsersDraft, refusal, type Decision, type RecordFacts } from "./decide-action";
 export {
   checkInteractionTypes, INTERACTION_TYPES_KEY, MAX_INTERACTION_TYPES, type InteractionTypesCheck, type InteractionTypesProblem,
 } from "./interaction-types";
+export { checkCommitmentReminders, COMMITMENT_REMINDERS_KEY, type SettingValueCheck } from "./setting-validators";
 export { JOB_ACTION_TARGET } from "./job-action-target";
 export {
   grantHeld, ROLE_RIGHTS, setRelationshipOwnerInteractionRule, type Grant, type GrantCondition, type RelationshipOwnerInteractionRule,

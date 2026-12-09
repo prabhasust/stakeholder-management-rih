@@ -1,0 +1,896 @@
+openapi: 3.1.0
+info:
+  title: SRIH commitment doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-021 FR-001 to FR-036. The doors that the commitment screens use: the list, the board, one commitment's page, the
+    Home summary, the removed list, and the writes (create, update, status including close, cancel, reopen and board
+    moves, owner, consulted and informed, links to people, remove and restore). Served by services/bff (research R-01,
+    ADR-F021-01). Every door follows F-013's record-door conventions RDC-01 to RDC-13
+    (specs/013-record-screens-framework/contracts/record-door-conventions.md), which are reused, not copied. Every
+    request is decided by F-006's access decision against the current settings, a repeat included (constitution P7).
+    Reads run F-006's read sequence and writes run F-006's change sequence (decide, log, store call as the signed-in
+    user), failing closed with log_unavailable. A commitment the user may not open is 404, the same as a missing one
+    (FS-ACC-04). Every list, column, pinned group, total, filter value and count is worked out only over records the
+    user may open (FR-027). Scope is never returned (FS 9.6). The caller's identity and roles come only from the
+    validated token (BE-08, BE-09). Overdue, due soon and the board column are worked out by
+    packages/commitment-rules and are never request properties (FR-007). Problem replies, the request identifier, the
+    idempotency key, the security scheme, If-Match, HubUserRef, RoleRef, PersonRef, Removal and Date are F-006's,
+    F-013's, F-014's, F-016's and F-023's definitions, referenced (constitution P3). F-021 adds no problem type. Every
+    object schema sets additionalProperties false. A removed commitment takes no change except restoreCommitment
+    (commitment_removed, 400 naming state). The reminder answer for the background service is not a door here; see
+    commitment-reminders.md.
+  x-srih-feature: F-021
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit, the reply is 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store
+  throttle that outlasts the connector's retries is also 429 with Retry-After.
+paths:
+  /api/v1/commitments:
+    get:
+      operationId: listCommitments
+      summary: One page of the commitments list - the commitments the signed-in user may open (FR-010, FR-012, FR-017, FR-018, FR-027)
+      description: >
+        Order: overdue commitments first (pinnedGroup overdue, due date ascending), then due-soon ones (due date
+        ascending), then the rest in the chosen sort; record id breaks ties (research R-10). With the default status
+        filter, only open commitments (Open, In progress) are listed. Removed commitments are never listed here
+        (listRemovedCommitments). At most 1,000 commitments are read as the user; q, role and column are applied to
+        those. complete is false when more than 1,000 match the other filters, or when a link read for the role filter
+        is cut off, and the screen says so in words. A filter value that names a hidden or unknown record gives an empty
+        page, never a different status.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/DueStateFilter'
+        - $ref: '#/components/parameters/MadeByFilter'
+        - $ref: '#/components/parameters/DueFrom'
+        - $ref: '#/components/parameters/DueTo'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/ColumnFilter'
+        - $ref: '#/components/parameters/Keyword'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of commitment rows.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommitmentPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createCommitment
+      summary: Create a commitment, optionally from an interaction, with its links, consulted and informed users (FR-001 to FR-006, FR-025)
+      description: >
+        Decided by F-006 create on the proposed facts, with the proposed owner as responsiblePerson: an Engager may
+        create only a commitment they own. The owner must pass the owner rule (owner_cannot_own). Each consulted and
+        informed id must name a hub user who may open the commitment as proposed (name_not_allowed, one body for an
+        unknown id and a hidden one). Each person must be one the user may open (record_not_found), each role on the
+        matching side (wrong_side_role) and active (retired_value). sourceInteraction must be an active interaction the
+        user may open (source_not_openable). status is open or in-progress only (not_on_list otherwise). scope must be
+        one the user belongs to and sensitivity a level they are cleared for (FR-002; F-006 decides). The commitment,
+        its links, its associations and its first history rows are one all-or-nothing change set. A repeat with the same
+        Idempotency-Key, decided again, gets the kept reply and creates nothing (FR-004).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommitmentCreate'}
+      responses:
+        '201':
+          description: Created. The new commitment's page.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommitmentRecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/commitments/board:
+    get:
+      operationId: getCommitmentBoard
+      summary: The board - columns Open, In progress, Overdue and Done, each with its first page (FR-019, FR-021, FR-027)
+      description: >
+        Takes the list's filters except column, sort and the cursor. Always 4 columns in the order open, in-progress,
+        overdue, done. A column holds at most 25 rows (F-013 page size), ordered by due date then id (Done by closedOn,
+        newest first). total is the column's matching commitments the user may open; the screen shows "Show all <total>
+        in the table" when total is more than the rows shown. Cancelled commitments are on no column. The board takes no
+        status filter: it reads every status, so the Done column is filled. Never more than 100 rows in one reply.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/DueStateFilter'
+        - $ref: '#/components/parameters/MadeByFilter'
+        - $ref: '#/components/parameters/DueFrom'
+        - $ref: '#/components/parameters/DueTo'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/Keyword'
+      responses:
+        '200':
+          description: The board.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommitmentBoard'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/commitments/mine/summary:
+    get:
+      operationId: getMyCommitmentsSummary
+      summary: Home - the hero count, the "Due soon" card and whether the list may be opened (FR-031)
+      description: >
+        Over the open commitments the signed-in user owns and may open. dueThisWeek counts those due in the
+        Monday-to-Sunday week holding today in Canberra time, overdue ones of that week included (P-05). dueSoon lists
+        at most 5, overdue first, then due soon, each by due date. A user with no view right on commitments gets
+        mayOpenList false and zero counts, not a refusal, so Home shows nothing about commitments.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The summary.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyCommitmentsSummary'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/commitments/removed:
+    get:
+      operationId: listRemovedCommitments
+      summary: Soft-deleted and archived commitments the user may restore (FR-011)
+      description: >
+        Only commitments whose removal kind the caller's role may restore (F-006 delete with the matching condition), in
+        the caller's scope; newest removal first. Any other caller gets an empty page, never a refusal that hints at
+        removed records.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of removed commitments.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RemovedCommitmentPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/commitments/{id}:
+    get:
+      operationId: getCommitment
+      summary: One commitment's page - header facts, details, people, source, history and allowed actions (FR-023 to FR-029)
+      description: >
+        A commitment the user may not open, or a missing one, is 404 with one body. A removed commitment opens for a
+        user who may open it, with removal set. Masked fields are null and named in maskedFields (description,
+        closureNote, and every history closureNote when description is hidden). consulted, informed and people hold
+        only users and people the viewer may open; counts are the lengths of the returned lists. source is null when the
+        interaction is hidden from the viewer, removed or missing (FR-028). A restricted commitment's read is written to
+        the access log first; if it cannot be written, the reply is 503 log_unavailable and nothing is shown.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The commitment's page.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommitmentRecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: updateCommitment
+      summary: Change title, made by, description or due date (FR-001, FR-004, FR-029)
+      description: >
+        Decided by F-006 edit. Only the properties sent change. A due-date change sets dueDateSetOn to today and writes a
+        due-date history row in the same change set. A stale If-Match is 412 and the other change is kept.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommitmentChange'}
+      responses:
+        '200': {$ref: '#/components/responses/RecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+    delete:
+      operationId: deleteCommitment
+      summary: Always refused - no role may delete a commitment outright (FR-011, BRU-10)
+      description: >
+        Decided first by F-006 view (a hidden or missing commitment is 404). Otherwise always 403 not_allowed with reason
+        never_deleted, logged as a refusal. Nothing changes. Soft delete and archive are removeCommitment.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/commitments/{id}/status:
+    put:
+      operationId: changeCommitmentStatus
+      summary: Change the status - start, close with a note, cancel with a reason, reopen, or a board move (FR-007 to FR-009, FR-020)
+      description: >
+        Decided by F-006 edit. To done needs closureNote (closure_note_required); to cancelled needs closureNote as the
+        reason (cancel_reason_required); either sets closedBy and closedOn. From done or cancelled to open or
+        in-progress reopens: closureNote, closedBy and closedOn are emptied, and the history keeps the earlier note.
+        closureNote sent with open or in-progress is 400 naming closureNote. Overdue is never a status (not_on_list).
+        Setting the current status again is 200 with no change and no history row. The status and its history row are
+        one change set on the commitment's version; a stale If-Match (for example two board moves at once) is 412 and
+        the other change is kept.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StatusChange'}
+      responses:
+        '200': {$ref: '#/components/responses/RecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/commitments/{id}/owner:
+    put:
+      operationId: changeCommitmentOwner
+      summary: Name another hub user as the owner (FR-005)
+      description: >
+        Decided by F-006 edit for the caller, then the owner rule for the named user: that user, with their current
+        access, may open the commitment and, as its owner, edit it (owner_cannot_own otherwise; the earlier owner is
+        kept). The owner and its history row are one change set.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OwnerChange'}
+      responses:
+        '200': {$ref: '#/components/responses/RecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/commitments/{id}/consulted-and-informed:
+    put:
+      operationId: changeConsultedAndInformed
+      summary: Set who is consulted and who is informed (FR-006)
+      description: >
+        Decided by F-006 edit. The two lists replace the current ones; the door works out which names to associate and
+        which to disassociate, and does it as one change set. Each id must be a hub user with an internal person record
+        who may open the commitment (name_not_allowed, one body for unknown and hidden; field names the list). Naming
+        gives no access. The same user may be in both lists. A user who is already named but can no longer open the
+        commitment may stay named; they are not shown to viewers who may not see them and get no reminder.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConsultedAndInformedChange'}
+      responses:
+        '200': {$ref: '#/components/responses/RecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/commitments/{id}/people:
+    post:
+      operationId: addCommitmentPersonLink
+      summary: Link a person with one role (FR-025)
+      description: >
+        Decided by F-006 edit on the commitment alone, read as the user. The person must be one the user may open
+        (record_not_found, one body for unknown and hidden); the role must be active (retired_value) and on the person's
+        side (wrong_side_role). At most 40 active links (400 naming people).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonLinkInput'}
+      responses:
+        '201': {$ref: '#/components/responses/RecordViewCreated'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/commitments/{id}/people/{linkId}/end:
+    post:
+      operationId: endCommitmentPersonLink
+      summary: End a person's link (archived, never deleted) (FR-025)
+      description: >
+        Decided by F-006 edit on the commitment. The link, read as the user, must be active and have artefact {id};
+        otherwise 404 with one body (not_on_this_commitment), and nothing changes.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200': {$ref: '#/components/responses/RecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/commitments/{id}/remove:
+    post:
+      operationId: removeCommitment
+      summary: Soft delete (SRIH S&E Lead) or archive (SRIH Data Steward) (FR-011)
+      description: >
+        Decided by F-006 delete with the condition of the kind asked (soft-delete or archive, CR-F021-02 A). Links,
+        associations and history are kept. The commitment leaves every list, board, count, Home card, timeline and
+        reminder at once. Removing a removed commitment is 400 already_removed.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RemovalRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/RecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/commitments/{id}/restore:
+    post:
+      operationId: restoreCommitment
+      summary: Restore a removed commitment (the right of the kind that removed it) (FR-011)
+      description: >
+        Decided by F-006 delete with the condition of the commitment's removal kind. Restoring an active commitment is
+        400 not_removed. It comes back with the same status, links, associations and history.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200': {$ref: '#/components/responses/RecordView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    LinkId:
+      name: linkId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    IfMatch:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    OwnerFilter:
+      name: owner
+      in: query
+      required: false
+      description: A hub user id. An id that owns no commitment the user may open gives an empty result.
+      schema: {type: string, format: uuid, x-data-class: general-personal}
+    StatusFilter:
+      name: status
+      in: query
+      required: false
+      description: open = Open and In progress (FR-010); closed = Done and Cancelled; or one status; or all.
+      schema: {type: string, enum: [open, closed, all, in-progress, done, cancelled], default: open, x-data-class: general}
+    DueStateFilter:
+      name: dueState
+      in: query
+      required: false
+      schema: {type: string, enum: [overdue, due-soon], x-data-class: general}
+    MadeByFilter:
+      name: madeBy
+      in: query
+      required: false
+      schema: {$ref: '#/components/schemas/MadeBy'}
+    DueFrom:
+      name: dueFrom
+      in: query
+      required: false
+      description: Due date on or after this Canberra date. Not a real date is 400 naming dueFrom (bad_date).
+      schema: {$ref: '#/components/schemas/Date'}
+    DueTo:
+      name: dueTo
+      in: query
+      required: false
+      description: Due date on or before this Canberra date. Before dueFrom is 400 naming dueTo.
+      schema: {$ref: '#/components/schemas/Date'}
+    RoleFilter:
+      name: role
+      in: query
+      required: false
+      description: A role id (stakeholder or client side). Matches a commitment with at least one active link the user may open that holds this role (FR-018).
+      schema: {type: string, format: uuid, x-data-class: general}
+    ColumnFilter:
+      name: column
+      in: query
+      required: false
+      description: The board column the "Show all <n> in the table" link opens (FR-021). With column, status is ignored.
+      schema: {$ref: '#/components/schemas/BoardColumn'}
+    Keyword:
+      name: q
+      in: query
+      required: false
+      description: >
+        Every word given appears in the title, ignoring case. Matched by the backend over the titles of the commitments
+        already read (R-10). Plain text; never logged (BE-20).
+      schema: {type: string, minLength: 2, maxLength: 100, x-data-class: general-personal}
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: >
+        Order of the rows after the two pinned groups (RDC-06: the two values are the commitment list's sortable
+        fields in data-model.md; the list's own filters are the named parameters above).
+      schema: {type: string, enum: [due-date, title], default: due-date, x-data-class: general}
+  responses:
+    BadRequest:
+      description: An input outside the contract's limits, or a refusal of data-model.md section 5; field names it.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No valid token (urn:srih:problem:not_signed_in). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: F-006 or a commitment rule refused the action (urn:srih:problem:not_allowed). Nothing changed.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: The commitment or link is missing or the user may not open it - one body for both (FS-ACC-04).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Stale If-Match (412, urn:srih:problem:conflict). Nothing changed; the other change is kept.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TooLarge:
+      description: The body is over the backend's limit for commitment writes (payload_too_large, CR-F021-07). Nothing changed.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the rate limit or the store throttled (urn:srih:problem:throttled). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: The store is down, slow past the time-out, or sent bad data; or the access log could not be written (unavailable, log_unavailable). No partial reply.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: >
+        Nothing written (unavailable, log_unavailable), or the store timed out after the write was sent
+        (urn:srih:problem:outcome_unknown). A change set is never half applied.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    RecordView:
+      description: Changed (or unchanged when the value was already set). The commitment's page as the caller now sees it.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CommitmentRecordView'}
+    RecordViewCreated:
+      description: Created. The commitment's page as the caller now sees it.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CommitmentRecordView'}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    Date:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/Date'
+    PersonRef:
+      $ref: '../../016-interaction-history/contracts/interaction-bff.openapi.yaml#/components/schemas/PersonRef'
+    Removal:
+      $ref: '../../016-interaction-history/contracts/interaction-bff.openapi.yaml#/components/schemas/Removal'
+    RemovalRequest:
+      $ref: '../../016-interaction-history/contracts/interaction-bff.openapi.yaml#/components/schemas/RemovalRequest'
+    RoleRef:
+      $ref: '../../023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml#/components/schemas/RoleRef'
+    CommitmentStatus:
+      type: string
+      enum: [open, in-progress, done, cancelled]
+      x-data-class: general
+    MadeBy:
+      type: string
+      enum: [client, stakeholder]
+      x-data-class: general
+    DueState:
+      type: string
+      enum: [overdue, due-soon, none]
+      x-data-class: general
+    BoardColumn:
+      type: string
+      enum: [open, in-progress, overdue, done]
+      x-data-class: general
+    Title:
+      type: string
+      minLength: 1
+      maxLength: 200
+      x-data-class: general
+    LongText:
+      type: string
+      maxLength: 4000
+      x-data-class: sensitive
+    UserIdList:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      items: {type: string, format: uuid, x-data-class: general-personal}
+    PersonLinkInput:
+      type: object
+      additionalProperties: false
+      required: [person, role]
+      properties:
+        person: {type: string, format: uuid, x-data-class: general-personal}
+        role: {type: string, format: uuid, x-data-class: general}
+    CommitmentCreate:
+      type: object
+      additionalProperties: false
+      required: [title, madeBy, owner, dueDate, status, scope, sensitivity]
+      properties:
+        title: {$ref: '#/components/schemas/Title'}
+        madeBy: {$ref: '#/components/schemas/MadeBy'}
+        description: {$ref: '#/components/schemas/LongText'}
+        owner: {type: string, format: uuid, description: The hub user who is the responsible person (FR-005)., x-data-class: general-personal}
+        dueDate: {$ref: '#/components/schemas/Date'}
+        status: {type: string, enum: [open, in-progress], description: A new commitment is open unless in-progress is chosen (FR-007)., x-data-class: general}
+        scope: {type: string, enum: [network, retail-facing, network-and-retail-facing], description: Chosen from the scopes the user belongs to; never shown with the word scope (FS 9.6)., x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        sourceInteraction: {type: [string, 'null'], format: uuid, x-data-class: general}
+        consulted: {$ref: '#/components/schemas/UserIdList'}
+        informed: {$ref: '#/components/schemas/UserIdList'}
+        people: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/PersonLinkInput'}}
+    CommitmentChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: {$ref: '#/components/schemas/Title'}
+        madeBy: {$ref: '#/components/schemas/MadeBy'}
+        description: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
+        dueDate: {$ref: '#/components/schemas/Date'}
+    StatusChange:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {$ref: '#/components/schemas/CommitmentStatus'}
+        closureNote: {type: string, maxLength: 4000, description: Required (non-blank) for done and cancelled; refused for open and in-progress., x-data-class: sensitive}
+    OwnerChange:
+      type: object
+      additionalProperties: false
+      required: [owner]
+      properties:
+        owner: {type: string, format: uuid, x-data-class: general-personal}
+    ConsultedAndInformedChange:
+      type: object
+      additionalProperties: false
+      required: [consulted, informed]
+      properties:
+        consulted: {$ref: '#/components/schemas/UserIdList'}
+        informed: {$ref: '#/components/schemas/UserIdList'}
+    CommitmentRow:
+      type: object
+      additionalProperties: false
+      required: [id, title, madeBy, owner, dueDate, status, dueState, pinnedGroup, boardColumn, sensitivity]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        madeBy: {$ref: '#/components/schemas/MadeBy'}
+        owner: {$ref: '#/components/schemas/HubUserRef'}
+        dueDate: {$ref: '#/components/schemas/Date'}
+        status: {$ref: '#/components/schemas/CommitmentStatus'}
+        dueState: {$ref: '#/components/schemas/DueState'}
+        pinnedGroup: {type: [string, 'null'], enum: [overdue, due-soon, null], x-data-class: general}
+        boardColumn: {type: [string, 'null'], enum: [open, in-progress, overdue, done, null], description: null for a cancelled commitment., x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    CommitmentPage:
+      type: object
+      additionalProperties: false
+      required: [rows, pageSize, total, groupTotals, complete]
+      properties:
+        rows: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/CommitmentRow'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        total: {type: integer, minimum: 0, maximum: 1000, description: Matching commitments the user may open (heading number)., x-data-class: general}
+        groupTotals:
+          type: object
+          additionalProperties: false
+          required: [overdue, dueSoon]
+          properties:
+            overdue: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+            dueSoon: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        complete: {type: boolean, description: False when the 1,000-commitment cap or a link read cut the result short (R-10)., x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    BoardColumnView:
+      type: object
+      additionalProperties: false
+      required: [column, rows, total]
+      properties:
+        column: {$ref: '#/components/schemas/BoardColumn'}
+        rows: {type: array, maxItems: 25, items: {$ref: '#/components/schemas/CommitmentRow'}}
+        total: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+    CommitmentBoard:
+      type: object
+      additionalProperties: false
+      required: [columns, complete]
+      properties:
+        columns: {type: array, minItems: 4, maxItems: 4, items: {$ref: '#/components/schemas/BoardColumnView'}}
+        complete: {type: boolean, x-data-class: general}
+    MadeTo:
+      description: The header's fourth fact (data-model.md section 7; FR-024).
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state: {type: string, enum: [named, hidden, none], x-data-class: general}
+        person: {$ref: '#/components/schemas/PersonRef'}
+        more: {type: integer, minimum: 0, maximum: 40, x-data-class: general}
+    LinkedPerson:
+      type: object
+      additionalProperties: false
+      required: [linkId, version, person, role, linkDate]
+      properties:
+        linkId: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        person: {$ref: '#/components/schemas/PersonRef'}
+        role: {$ref: '#/components/schemas/RoleRef'}
+        linkDate: {$ref: '#/components/schemas/Date'}
+    SourceRef:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [id, subject, occurredAt]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        subject: {type: string, maxLength: 200, x-data-class: general}
+        occurredAt: {type: string, format: date-time, x-data-class: general}
+    Closed:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [by, on]
+      properties:
+        by: {$ref: '#/components/schemas/HubUserRef'}
+        on: {type: string, format: date-time, x-data-class: general}
+    HistoryEntry:
+      type: object
+      additionalProperties: false
+      required: [field, fromValue, toValue, closureNote, actedBy, actedOn]
+      properties:
+        field: {type: string, enum: [due-date, owner, status], x-data-class: general}
+        fromValue: {type: [string, 'null'], maxLength: 200, description: A date, a status, or an owner's display name ("Hidden" for one the viewer may not see)., x-data-class: general-personal}
+        toValue: {type: [string, 'null'], maxLength: 200, x-data-class: general-personal}
+        closureNote: {type: [string, 'null'], maxLength: 4000, description: The note given when closing; null otherwise, and null whenever description is hidden from the viewer., x-data-class: sensitive}
+        actedBy: {$ref: '#/components/schemas/HubUserRef'}
+        actedOn: {type: string, format: date-time, x-data-class: general}
+    CommitmentActions:
+      type: object
+      additionalProperties: false
+      required: [mayEdit, mayChangeStatus, mayChangeOwner, maySoftDelete, mayArchive, mayRestore, moveTargets]
+      properties:
+        mayEdit: {type: boolean, x-data-class: general}
+        mayChangeStatus: {type: boolean, x-data-class: general}
+        mayChangeOwner: {type: boolean, x-data-class: general}
+        maySoftDelete: {type: boolean, x-data-class: general}
+        mayArchive: {type: boolean, x-data-class: general}
+        mayRestore: {type: boolean, x-data-class: general}
+        moveTargets: {type: array, maxItems: 3, uniqueItems: true, items: {type: string, enum: [open, in-progress, done], x-data-class: general}}
+    CommitmentRecordView:
+      type: object
+      additionalProperties: false
+      required: [id, version, title, madeBy, description, dueDate, status, dueState, closureNote, closed, owner, consulted, informed, people, madeTo, source, history, counts, sensitivity, removal, maskedFields, actions]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        madeBy: {$ref: '#/components/schemas/MadeBy'}
+        description: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
+        dueDate: {$ref: '#/components/schemas/Date'}
+        status: {$ref: '#/components/schemas/CommitmentStatus'}
+        dueState: {$ref: '#/components/schemas/DueState'}
+        closureNote: {type: [string, 'null'], maxLength: 4000, x-data-class: sensitive}
+        closed: {$ref: '#/components/schemas/Closed'}
+        owner: {$ref: '#/components/schemas/HubUserRef'}
+        consulted: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/HubUserRef'}}
+        informed: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/HubUserRef'}}
+        people: {type: array, maxItems: 40, items: {$ref: '#/components/schemas/LinkedPerson'}}
+        madeTo: {$ref: '#/components/schemas/MadeTo'}
+        source: {$ref: '#/components/schemas/SourceRef'}
+        history: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/HistoryEntry'}}
+        counts:
+          type: object
+          additionalProperties: false
+          required: [people, history]
+          properties:
+            people: {type: integer, minimum: 0, maximum: 40, x-data-class: general}
+            history: {type: integer, minimum: 0, maximum: 200, x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        removal: {type: [string, 'null'], enum: [archived, soft-deleted, null], x-data-class: general}
+        maskedFields: {type: array, maxItems: 3, uniqueItems: true, items: {type: string, enum: [description, closureNote, historyClosureNote], x-data-class: general}}
+        actions: {$ref: '#/components/schemas/CommitmentActions'}
+    MyCommitmentsSummary:
+      type: object
+      additionalProperties: false
+      required: [mayOpenList, dueThisWeek, dueSoon, dueSoonTotal]
+      properties:
+        mayOpenList: {type: boolean, x-data-class: general}
+        dueThisWeek: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        dueSoon: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/CommitmentRow'}}
+        dueSoonTotal: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+    RemovedCommitment:
+      type: object
+      additionalProperties: false
+      required: [id, title, dueDate, removal, removedOn]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        title: {$ref: '#/components/schemas/Title'}
+        dueDate: {$ref: '#/components/schemas/Date'}
+        removal: {$ref: '#/components/schemas/Removal'}
+        removedOn: {type: string, format: date-time, x-data-class: general}
+    RemovedCommitmentPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/RemovedCommitment'}}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}

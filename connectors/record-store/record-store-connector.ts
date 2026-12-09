@@ -29,6 +29,7 @@ import {
   type ServiceCallContext, type StoredRecord,
   isAuditCallContext, isDirectorySyncCallContext, type AuditCallContext, type ChangeSetResult, type ChangeSetWrite,
   type DirectorySyncCallContext, type HierarchyPageQuery, type InternalPersonFields, type RegisterStorePort,
+  isReminderCheckCallContext, type ReminderCheckCallContext, type ReminderCheckPort, type ReminderFacts,
 } from "./port";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
@@ -47,8 +48,11 @@ const FIXED_AT_CREATION = ["scope", "sensitivity"];
 /** F-014 (ADR-F014-02): a change set holds 2 to 10 writes; F-016 (CR-F016-01 F) raises that to 60. */
 const MIN_CHANGE_SET_WRITES = 2;
 const MAX_CHANGE_SET_WRITES = 60;
-/** The most pages of related rows one call follows (100 rows a page): far more than any interaction has topics. */
+/** The most pages of related rows one call follows (100 rows a page): more than an interaction's topics, or its 250 documents. */
 const MAX_RELATED_PAGES = 10;
+/** F-021 RS-23: the step 1 columns of the reminder read, and the setting row it reads (ADR-F021-07). */
+const REMINDER_FACT_FIELDS = ["responsiblePerson", "dueDate", "dueDateSetOn", "status", "removal", "scope", "sensitivity"];
+const REMINDER_SETTING_KEY = "commitment.reminders";
 const OPERATIONS = [
   "health", "capabilities", "createRecord", "readRecord", "listRecords", "updateRecord", "archiveRecord",
   "associate", "searchRecords", "listChangesSince", "readChangeHistory",
@@ -79,7 +83,7 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -408,12 +412,14 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
    * needs an elevated read, accepted with conditions (DEC-F016-CR09): the security lead reviews the rule before it is
    * built, and a person tests it in sandbox. Both are open.
    */
-  public async hasHiddenLinks(context: CallContext, id: string): Promise<ConnectorResult<{ hidden: boolean }>> {
+  public async hasHiddenLinks(context: CallContext, id: string, table: "interaction" | "commitment" = "interaction"): Promise<ConnectorResult<{ hidden: boolean }>> {
     return this.runSimulatedOnly("hasHiddenLinks", context, async () => {
       if (!isRecordId(id)) refuse("id");
+      // F-021 CR-F021-13: a commitment is asked the same way; any other table is refused before a call.
+      if (table !== "interaction" && table !== "commitment") refuse("table");
       const reply = await this.call(context, {
-        method: "GET", path: `${DATA_API_PATH}/${entitySetOf("interaction")}(${id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`,
-      }, "interaction");
+        method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`,
+      }, table);
       const body = (reply.body ?? {}) as Json;
       // The contract declares this one property; any other shape is refused.
       if (typeof body.HasHiddenLinks !== "boolean" || Object.keys(body).length !== 1) return refuse();
@@ -444,7 +450,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         cursor = page.nextCursor;
         if (!cursor) return { records: uniqueById(records) };
       }
-      // More pages than any interaction has topics: not a reply this store gives.
+      // More pages than any interaction has topics or documents (250 at most): not a reply this store gives.
       return refuse();
     });
   }
@@ -700,6 +706,82 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const version = reply.headers.etag;
       if (!id || typeof version !== "string") return refuse();
       return { id, version };
+    });
+  }
+
+  // ----- F-021 CR-F021-06 / RS-23: the commitment reminder check's reads (read only, two steps) -----
+
+  /**
+   * Runs one reminder read: refused `not_allowed` before a request is built unless the context was made by
+   * createReminderCheckCallContext, and `unavailable` outside simulated mode until a person sets and checks the store role
+   * in sandbox (OI-F021-01). The work is given the context as a plain caller whose token is the reminder check's own.
+   */
+  private async runReminderRead<T>(operation: string, context: ReminderCheckCallContext, work: (sender: CallContext) => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = !isReminderCheckCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked(operation, context, refusal, () => work({ identity: context.identity, userToken: context.reminderCheckToken, requestContext: context.requestContext }));
+  }
+
+  /** Step 1: every open or in-progress commitment's reminder facts (the listed columns and nothing else). */
+  public async readReminderFacts(context: ReminderCheckCallContext): Promise<ConnectorResult<ReminderFacts[]>> {
+    return this.runReminderRead("readReminderFacts", context, async (sender) => {
+      const found: ReminderFacts[] = [];
+      for (const status of ["open", "in-progress"]) {
+        let cursor: string | undefined;
+        do {
+          const page = await this.readPage(sender, "commitment", {
+            $select: selectOf("commitment", REMINDER_FACT_FIELDS), $filter: equalsTerm("commitment", "status", status), ...(cursor ? { $skiptoken: cursor } : {}),
+          }, `odata.maxpagesize=${MAX_PAGE_SIZE}`);
+          found.push(...page.entries.map((entry) => withStoredDefaults("commitment", REMINDER_FACT_FIELDS, fromRow("commitment", entry)) as unknown as ReminderFacts));
+          cursor = page.nextCursor;
+        } while (cursor);
+      }
+      return uniqueById(found as unknown as StoredRecord[]) as unknown as ReminderFacts[];
+    });
+  }
+
+  /** Step 1: the hub user ids of the people a commitment names as informed. */
+  public async readReminderInformed(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>> {
+    return this.runReminderRead("readReminderInformed", context, async (sender) => {
+      if (!isRecordId(commitmentId)) refuse("id");
+      const related = relatedOf("commitment", "informed");
+      if (!related) refuse("relationship");
+      const page = await this.readPage(sender, related.relatedTable, { $select: selectOf(related.relatedTable, ["hubUser"]) }, `odata.maxpagesize=${MAX_PAGE_SIZE}`,
+        `${DATA_API_PATH}/${entitySetOf("commitment")}(${commitmentId})/${related.navigation}`);
+      return page.entries.flatMap((entry) => {
+        const hubUser = (fromRow(related.relatedTable, entry) as { hubUser?: unknown }).hubUser;
+        return typeof hubUser === "string" ? [hubUser] : [];
+      });
+    });
+  }
+
+  /** Step 1: the text of the setting row `commitment.reminders`, or nothing when the store has no such row. */
+  public async readReminderSetting(context: ReminderCheckCallContext): Promise<ConnectorResult<string | undefined>> {
+    return this.runReminderRead("readReminderSetting", context, async (sender) => {
+      const page = await this.readPage(sender, "setting", {
+        $select: selectOf("setting", ["key", "value"]), $filter: equalsTerm("setting", "key", REMINDER_SETTING_KEY),
+      }, "odata.maxpagesize=2");
+      const value = (fromRow("setting", page.entries[0] ?? {}) as { value?: unknown }).value;
+      return typeof value === "string" ? value : undefined;
+    });
+  }
+
+  /** Step 2: the titles of the given commitments. The store gives a title for a general commitment only; any other is refused. */
+  public async readReminderTitles(context: ReminderCheckCallContext, commitmentIds: string[]): Promise<ConnectorResult<Record<string, string>>> {
+    return this.runReminderRead("readReminderTitles", context, async (sender) => {
+      if (!Array.isArray(commitmentIds) || commitmentIds.some((id) => !isRecordId(id))) refuse("id");
+      const titles: Record<string, string> = {};
+      // At most a hundred ids in one filter (the store's limit on a list of values).
+      for (let start = 0; start < commitmentIds.length; start += MAX_PAGE_SIZE) {
+        const chunk = commitmentIds.slice(start, start + MAX_PAGE_SIZE);
+        const page = await this.readPage(sender, "commitment", {
+          $select: selectOf("commitment", ["title"]), $filter: inTerm("commitment", "id", chunk),
+        }, `odata.maxpagesize=${MAX_PAGE_SIZE}`);
+        for (const entry of page.entries) {
+          const row = fromRow("commitment", entry) as { id?: string; title?: string };
+          if (typeof row.id === "string" && typeof row.title === "string") titles[row.id] = row.title;
+        }
+      }
+      return titles;
     });
   }
 

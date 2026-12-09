@@ -94,6 +94,8 @@ export interface Interaction extends RecordBase, Responsible {
   sentiment?: "positive" | "neutral" | "negative" | null;
   /** Why the interaction is out of the default lists; empty while it is active (FR-035). Written with `state`. */
   removal?: "archived" | "soft-deleted" | null;
+  /** F-018: a SHA-256 of the meeting's or email's own identity, so a second capture of it is recognised. */
+  sharedIdentity?: string;
 }
 
 export interface Link extends RecordBase {
@@ -136,14 +138,36 @@ export interface PositionVersion extends RecordBase {
   approvedOn?: string;
 }
 
+/** The four statuses a commitment may hold (F-021 FR-007). "Overdue" is worked out from the due date and never stored. */
+export type CommitmentStatus = "open" | "in-progress" | "done" | "cancelled";
+
 export interface Commitment extends RecordBase, Responsible {
   title?: string;
   madeBy?: "client" | "stakeholder";
   description?: string;
   closureNote?: string;
   dueDate?: string;
-  status?: string;
+  status?: CommitmentStatus;
   sourceInteraction?: string;
+  /** Why the commitment is out of the default lists; empty while it is active. Written with `state` (CR-F021-01 part A). */
+  removal?: "archived" | "soft-deleted" | null;
+  /** The date the current due date was set, so a reminder date before it is never due. Written by the backend only. */
+  dueDateSetOn?: string;
+  /** Who closed the commitment (Done or Cancelled), and when; both empty again on a reopen. */
+  closedBy?: string | null;
+  closedOn?: string | null;
+}
+
+/** One change of a commitment's due date, owner or status. Created and read, never changed (RS-22). */
+export interface CommitmentHistory extends RecordBase {
+  commitment?: string;
+  field?: "due-date" | "owner" | "status";
+  fromValue?: string | null;
+  toValue?: string | null;
+  /** The note given when the status became Done or Cancelled; kept after a reopen. */
+  closureNote?: string | null;
+  actedBy?: string;
+  actedOn?: string;
 }
 
 export interface Risk extends RecordBase, Responsible {
@@ -235,7 +259,59 @@ export interface CaptureItem extends RecordBase {
   proposedMatches?: string;
   proposedSummaryAndFields?: string;
   status?: "new" | "confirmed" | "dismissed";
+  /** The owner: the only hub user who may see the row (F-018 FR-041). */
   user?: string;
+  /** The interaction the item became, set at confirm. */
+  interaction?: string | null;
+  sharedIdentity?: string | null;
+  /** The user's typed note: opinion text, hidden from a user without the column profile. */
+  noteText?: string | null;
+}
+
+// The four tables F-018 adds beside the capture item (data-model §3 to §6). Each row belongs to one user.
+
+/** One calendar matching decision. A new decision is a new row; a row is only ever archived. */
+export interface CalendarOptIn extends RecordBase {
+  user?: string;
+  decision?: "on" | "off";
+  decidedAt?: string;
+  recordedBy?: "user" | "access_changed" | "no_readable_record";
+  /** The user's access when deciding, so a later change of access turns matching off. */
+  decidedUnderAccess?: string;
+}
+
+/** How far calendar matching has read for one user. */
+export interface CalendarReadPoint extends RecordBase {
+  user?: string;
+  optIn?: string;
+  readUpTo?: string | null;
+  failedRuns?: number;
+}
+
+/** One matched meeting, counted once for the capture rate. */
+export interface CaptureRate extends RecordBase {
+  user?: string;
+  captureItem?: string;
+  countedOn?: string;
+  confirmed?: boolean;
+}
+
+/** An email attachment still to be stored. It holds references only, never content. */
+export interface WaitingAttachment extends RecordBase {
+  user?: string;
+  interaction?: string;
+  messageRef?: string;
+  /** Empty on a remainder row, which holds `pendingFileKeys` instead of one file. */
+  attachmentRef?: string;
+  attachmentName?: string;
+  hubDocumentId?: string | null;
+  pendingFileKeys?: string | null;
+  attachmentState?: "waiting" | "label_not_applied" | "stored" | "email_gone" | "retries_used_up" | "interaction_closed";
+  attempts?: number;
+  countedFailures?: number;
+  nextAttemptAt?: string;
+  delayAlerted?: boolean;
+  labelAlerted?: boolean;
 }
 
 export interface BriefingPack extends RecordBase {
@@ -417,6 +493,7 @@ export interface TableTypes {
   position: Position;
   "position-version": PositionVersion;
   commitment: Commitment;
+  "commitment-history": CommitmentHistory;
   risk: Risk;
   "risk-escalation": RiskEscalation;
   "escalation-event": EscalationEvent;
@@ -441,6 +518,10 @@ export interface TableTypes {
   "read-cursor": ReadCursorRow;
   "access-log-entry": AccessLogEntryRow;
   "incomplete-move": IncompleteMoveRow;
+  "calendar-opt-in": CalendarOptIn;
+  "calendar-read-point": CalendarReadPoint;
+  "capture-rate": CaptureRate;
+  "waiting-attachment": WaitingAttachment;
 }
 
 export type TableName = keyof TableTypes;
@@ -452,6 +533,8 @@ export const TABLE_NAMES = [
   "migration-batch", "migration-row", "topic", "category", "setting", "ai-field-mode",
   // F-023 CR-F023-01: three business tables that hang from a risk.
   "risk-escalation", "escalation-event", "risk-relation",
+  // F-021 CR-F021-01 part C: one table that hangs from a commitment.
+  "commitment-history",
 ] as const satisfies readonly TableName[];
 
 /** The four tables F-008 adds (CR-F008-03). They are not business records, so they are not in `TABLE_NAMES`. */
@@ -459,8 +542,13 @@ export const SECURITY_TABLE_NAMES = [
   "elevation-request", "elevation-step", "security-event-outbox", "read-cursor",
 ] as const satisfies readonly TableName[];
 
-/** Every table the record store port knows: the 28 and the four security tables. */
-export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES];
+/** The four tables F-018 adds (CR-F018-01 C). They are one user's working rows, so they are not in `TABLE_NAMES`. */
+export const CAPTURE_TABLE_NAMES = [
+  "calendar-opt-in", "calendar-read-point", "capture-rate", "waiting-attachment",
+] as const satisfies readonly TableName[];
+
+/** Every table the record store port knows: the 28, the four security tables and F-018's four. */
+export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES];
 
 /**
  * The two tables F-006 adds (data-model sections 8 and 13). They are not in `ALL_TABLE_NAMES`: no user operation of
@@ -486,12 +574,13 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   organisation: fieldsOf<Organisation>()([...BASE_FIELDS, "responsiblePerson", "name", "group", "parentOrganisation", "organisationType", "status", "steward", "nextReviewDate", "source", "verified", "earlierName", "nameChangedOn"]),
   person: fieldsOf<Person>()([...BASE_FIELDS, "responsiblePerson", "givenName", "familyName", "fullName", "organisation", "positionTitle", "branch", "workEmail", "workPhone", "personType", "personStatus", "steward", "nextReviewDate", "source", "verified", "hubUser"]),
   role: fieldsOf<Role>()([...BASE_FIELDS, "name", "side", "description", "active", "order"]),
-  interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment", "removal"]),
+  interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment", "removal", "sharedIdentity"]),
   link: fieldsOf<Link>()([...BASE_FIELDS, "person", "artefact", "linkType", "role", "roleSource", "linkDate"]),
   issue: fieldsOf<Issue>()([...BASE_FIELDS, "responsiblePerson", "title", "issueType", "category", "stateOfPlay", "description", "status"]),
   position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate"]),
   "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
-  commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction"]),
+  commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction", "removal", "dueDateSetOn", "closedBy", "closedOn"]),
+  "commitment-history": fieldsOf<CommitmentHistory>()([...BASE_FIELDS, "commitment", "field", "fromValue", "toValue", "closureNote", "actedBy", "actedOn"]),
   risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedBy", "escalatedOn"]),
   "risk-escalation": fieldsOf<RiskEscalation>()([...BASE_FIELDS, "risk", "entryType", "level", "actedBy", "actedOn", "note"]),
   "escalation-event": fieldsOf<EscalationEvent>()([...BASE_FIELDS, "risk", "riskTitle", "riskRating", "level", "flaggedBy", "flaggedOn", "recipients", "notNotifiedCount"]),
@@ -499,7 +588,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveId", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
-  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user"]),
+  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText"]),
   "briefing-pack": fieldsOf<BriefingPack>()([...BASE_FIELDS, "subject", "timeFrame", "roleFilter", "status", "generatedBy", "generatedOn", "exportLink", "body"]),
   "briefing-source": fieldsOf<BriefingSource>()([...BASE_FIELDS, "briefingPack", "sourceRecord", "quotedLineReference"]),
   "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedValue", "sources", "action", "user", "time"]),
@@ -521,4 +610,8 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
     "queryFrom", "queryTo", "entriesReturned", "detail", "page",
   ]),
   "incomplete-move": fieldsOf<IncompleteMoveRow>()(["id", "documentId", "fromScope", "fromSensitivity", "toScope", "toSensitivity", "requestId", "state"]),
+  "calendar-opt-in": fieldsOf<CalendarOptIn>()([...BASE_FIELDS, "user", "decision", "decidedAt", "recordedBy", "decidedUnderAccess"]),
+  "calendar-read-point": fieldsOf<CalendarReadPoint>()([...BASE_FIELDS, "user", "optIn", "readUpTo", "failedRuns"]),
+  "capture-rate": fieldsOf<CaptureRate>()([...BASE_FIELDS, "user", "captureItem", "countedOn", "confirmed"]),
+  "waiting-attachment": fieldsOf<WaitingAttachment>()([...BASE_FIELDS, "user", "interaction", "messageRef", "attachmentRef", "attachmentName", "hubDocumentId", "pendingFileKeys", "attachmentState", "attempts", "countedFailures", "nextAttemptAt", "delayAlerted", "labelAlerted"]),
 };

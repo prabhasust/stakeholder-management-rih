@@ -22,9 +22,12 @@ import type { SendRequest, WebhookOutcome } from "../../packages/saas-domain/typ
 import type { SupportAlert } from "../../services/background/src/domain/ports/support-alert-sink";
 import type { WebhookDoorPlan } from "../../mocks/ring-fence-probe/webhook-door-run";
 import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
-import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
+import type { SecurityEventOutbox } from "../../packages/security-domain/src/ports";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
-import type { MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
+import type { GraphMessage, MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
+import type { CalendarStore, GraphEvent } from "../../mocks/outlook-calendar/calendar-store";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
@@ -58,6 +61,11 @@ export interface SystemOptions {
    * backend's `testRoutes`. Off by default; the backend accepts it only in simulated mode under the test harness.
    */
   provingWriteDoor?: boolean;
+  /**
+   * F-018 (data-model §3.1): switches calendar matching on. Off by default, as shipped; the backend accepts it only in
+   * simulated mode under the test harness.
+   */
+  calendarMatchingTestSwitch?: boolean;
   /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
   assistantHarness?: AssistantHarness;
   /**
@@ -95,6 +103,16 @@ export interface StartedSystem {
   saas: SaasControls;
   /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
   documents: DocumentsMockControls;
+  /**
+   * F-018: the labels mock's run: its id (for a fault), the labels on a stored file, and the request ids of the latest
+   * label assignments (the mock keeps only its latest requests).
+   */
+  labels: { runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; assignments(): string[] };
+  /**
+   * F-018: the access services and security-event outbox of a second backend over the same mocks, for a test that
+   * calls a door below HTTP with its own clock. Its connectors are new, so no circuit breaker is carried over.
+   */
+  backendParts(): { access: BackendAccessServices; securityEvents: SecurityEventOutbox };
   /** The local certificate every HTTPS part uses. */
   certificate: Buffer;
   /** F-019: every event in the hub's F-008 security-event outbox that has not been delivered yet, oldest first. */
@@ -131,12 +149,20 @@ export interface StartedSystem {
   changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
   setMockFault(runId: string, mode: FaultMode): void;
+  /** F-018 (TS-45): one run's mock-control credential, so a browser spec can set that run's fault itself. */
+  mockRunCredential(runId: string): string;
   /**
    * F-016 (DEC-F016-10): puts a copy of one message, under the same id, in another seeded user's mailbox on the mail
    * mock. Real mailboxes give each copy its own id, so this builds the one case where a user who is not an interaction's
    * owner holds the message the interaction names. `resetMocks()` undoes it.
    */
   copyMailMessage(fromUserId: string, toUserId: string, messageId: string): void;
+  /** F-018 (TS-15): changes one event in a user's calendar on the calendar mock, as its owner would in Outlook. */
+  changeCalendarEvent(userId: string, eventId: string, change: (event: GraphEvent) => void): void;
+  /** F-018 (TS-21): changes one message in a user's mailbox on the mail mock. `resetMocks()` undoes it. */
+  changeMailMessage(userId: string, messageId: string, change: (message: GraphMessage) => void): void;
+  /** F-018 (TS-33): deletes one message from a user's mailbox. Returns the way to put it back. */
+  removeMailMessage(userId: string, messageId: string): () => void;
   readySeconds: number;
   stop(): Promise<void>;
 }
@@ -316,6 +342,23 @@ function documentsControls(started: StartedDocumentsMock): DocumentsMockControls
   };
 }
 
+function labelsControls(manager: MockRunManager, run: StartedLabelsRun): StartedSystem["labels"] {
+  return {
+    runId: run.runId,
+    async labelsOf(driveId, itemId) {
+      const path = `/v1.0/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}/extractSensitivityLabels`;
+      const reply = await fetch(`${run.address}${path}`, {
+        method: "POST", headers: { authorization: `Bearer ${run.bearer}`, "x-mock-token-kind": "delegated" },
+      });
+      if (reply.status !== 200) throw new Error(`The labels mock answered ${reply.status}.`);
+      const body = (await reply.json()) as { labels: Array<{ sensitivityLabelId: string }> };
+      return body.labels.map((label) => label.sensitivityLabelId);
+    },
+    assignments: () => (manager.status(run.runId)?.requestLog ?? [])
+      .filter((entry) => entry.outcome === "label_assigned").map((entry) => entry.requestIdentifier),
+  };
+}
+
 /**
  * F-009: the default profile's hub and pick-up groups are the generated seed's. A test that gives F-004's small test
  * seed needs that seed's groups instead, so it gets the fixture profile that holds them (F-009 PR feedback 1,
@@ -325,12 +368,26 @@ function profileForSeed(identitySeedPath: string | undefined): string | undefine
   return identitySeedPath === undefined ? undefined : TEST_SEED_PROFILE;
 }
 
+/**
+ * The start picks free ports by opening and closing a probe, so two test workers starting at once can be given the same
+ * port. The loser answers "already in use"; it is started again (up to three tries) instead of failing the test. Any other
+ * refusal is returned at once.
+ */
+async function startWhenPortsAreFree(startOptions: StartOptions): Promise<Awaited<ReturnType<typeof startLocalSystem>>> {
+  let result = await startLocalSystem(startOptions);
+  for (let retry = 0; retry < 2 && !result.ok && /already in use/i.test(result.reason); retry += 1) {
+    result = await startLocalSystem(startOptions);
+  }
+  return result;
+}
+
 /** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
 export async function startSystem(options: SystemOptions = {}): Promise<StartedSystem> {
   // The backend runs in this process and checks the harness marker in this process's environment before it mounts a
-  // test route (LS-08). Only this test helper sets it, and only for its two test doors.
+  // test route (LS-08). Only this test helper sets it, and only for its two test doors and F-018's test switch.
   const stateDoor = options.saas?.stateDoor;
-  if (options.provingWriteDoor === true || stateDoor !== undefined) process.env.SRIH_TEST_HARNESS = "1";
+  const needsHarnessMarker = options.provingWriteDoor === true || stateDoor !== undefined || options.calendarMatchingTestSwitch === true;
+  if (needsHarnessMarker) process.env.SRIH_TEST_HARNESS = "1";
   // F-041: the webhook state door reads the stores, which exist only once the system has started.
   let hubCounts: () => Promise<{ accepted: number; outcomes: number }> = async () => ({ accepted: 0, outcomes: 0 });
   const startOptions: StartOptions = {
@@ -346,13 +403,14 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       ...(stateDoor !== undefined
         ? { testRoutes: createWebhookStateDoor(typeof stateDoor === "function" ? stateDoor : () => hubCounts()) }
         : {}),
+      ...(options.calendarMatchingTestSwitch === true ? { calendarMatchingTestSwitch: true } : {}),
     },
     assistantHarness: options.assistantHarness,
     saas: options.saas,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
   };
-  const result = await startLocalSystem(startOptions);
+  const result = await startWhenPortsAreFree(startOptions);
   if (!result.ok) throw new SystemStartFailed(result.reason, result.failedPart);
 
   const { context } = result.system;
@@ -387,6 +445,15 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
     saas: saasControls(context),
+    labels: labelsControls(manager, context.labelsRun as StartedLabelsRun),
+    backendParts() {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const access = createSimulatedAccessServices("simulated", context.recordsMock as StartedRecordsMock, undefined, {
+        outlook, documents: context.documentsMock as StartedDocumentsMock, labels: context.labelsRun,
+      });
+      if (access === undefined || context.hub === undefined) throw new Error("The system started no backend.");
+      return { access, securityEvents: context.hub.securityEvents };
+    },
     certificate: context.tls.cert,
     async hubSecurityEvents() {
       // Pending entries due by the end of time: every event not yet delivered (local delivery runs only on a tick).
@@ -396,12 +463,31 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
+    mockRunCredential: (runId) => manager.getRun(runId)?.credential.credential ?? "",
     copyMailMessage(fromUserId, toUserId, messageId) {
       const outlook = context.outlook as StartedOutlookMocks;
       const store = manager.getBackendState<MailboxStore>(outlook.mail.runId);
       const message = store?.find(fromUserId, messageId);
       if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${fromUserId}.`);
       store.add(toUserId, structuredClone(message), "scenario-engine");
+    },
+    changeMailMessage(userId, messageId, change) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const message = manager.getBackendState<MailboxStore>(outlook.mail.runId)?.find(userId, messageId);
+      if (message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${userId}.`);
+      change(message);
+    },
+    removeMailMessage(userId, messageId) {
+      const store = manager.getBackendState<MailboxStore>((context.outlook as StartedOutlookMocks).mail.runId);
+      const message = store?.find(userId, messageId);
+      if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${userId}.`);
+      store.remove(userId, messageId);
+      return () => store.add(userId, message, "seed");
+    },
+    changeCalendarEvent(userId, eventId, change) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const store = manager.getBackendState<CalendarStore>(outlook.calendar.runId);
+      if (!store?.changeEvent(userId, eventId, change)) throw new Error(`The calendar mock holds no event ${eventId} for ${userId}.`);
     },
 
     tokenFor,

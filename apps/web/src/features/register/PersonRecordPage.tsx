@@ -19,6 +19,7 @@ import { RecordTabs, useNarrowScreen } from "../../shared/records/RecordPage";
 import { TitleRow } from "../../shared/records/RecordHeader";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
 import { ConfirmRecord } from "./ConfirmRecord";
+import { LinkedCommitments } from "./LinkedCommitments";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
@@ -144,6 +145,8 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
   const [editing, setEditing] = useState(() => isEditRequestedFor(person.id));
   useEffect(() => clearEditRequest(), []);
   const lastContact = useLastContact(person.id);
+  // Held here so the "Next steps" quick link can open the Commitments tab (F-021, CR-F021-09).
+  const [chosenTab, setChosenTab] = useState("summary");
   // The directory keeps internal people (FR-023), and an archived record is not changed: no Edit for either.
   const mayEdit = onChanged !== undefined && !internal && !person.archived && person.allowedActions.includes("edit");
   const name = person.displayName ?? "";
@@ -176,7 +179,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
             allowedActions={person.allowedActions}
           />
         </div>
-        <QuickLinkRow recordId={person.id} />
+        <QuickLinkRow recordId={person.id} onNextSteps={() => setChosenTab("commitments")} />
       </RecordPageHeader>
       {mayEdit && editing && (
         <PersonEdit
@@ -187,8 +190,9 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
       <div className="register-columns">
         <div className="register-column-main">
           <HistoryListener.Provider value={lastContact.listener}>
-            <RecordTabs tabs={[
+            <RecordTabs chosen={chosenTab} onChoose={setChosenTab} tabs={[
               { id: "summary", label: "Summary", content: <LinkedRecordsSection linked={person.linked} /> },
+              { id: "commitments", label: "Commitments", content: <LinkedCommitments commitments={person.linked.commitments} /> },
               ...interactionTabsOf("person", person),
               { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
               { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },

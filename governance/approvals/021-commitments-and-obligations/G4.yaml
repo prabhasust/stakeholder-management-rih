@@ -1,0 +1,12 @@
+gate: G4
+feature: 021-commitments-and-obligations
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-09"
+conditions: []
+artifacts:
+  - path: specs/021-commitments-and-obligations/tasks.md
+    sha256: "2cdcc9e593eae84515be4d1094eb325d5d2d14c481d6faa2caea3c7c4c2c48f6"
+notes: "Recorded by sdd approve."

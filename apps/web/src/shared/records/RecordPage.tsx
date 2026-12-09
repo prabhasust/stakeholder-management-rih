@@ -201,8 +201,15 @@ export interface RecordTab {
 }
 
 /** Tabs with **Summary** first: arrow keys move between them, and only the chosen tab's panel is shown. */
-export function RecordTabs({ tabs }: { tabs: readonly RecordTab[] }) {
-  const [chosen, setChosen] = useState(tabs[0].id);
+export function RecordTabs({ tabs, chosen: chosenFromOutside, onChoose }: {
+  tabs: readonly RecordTab[];
+  /** Set (with `onChoose`) by a page that also opens a tab from outside the strip, such as a quick link. Left out, the strip keeps its own choice. */
+  chosen?: string;
+  onChoose?: (id: string) => void;
+}) {
+  const [own, setOwn] = useState(tabs[0].id);
+  const chosen = chosenFromOutside ?? own;
+  const setChosen = (id: string) => { setOwn(id); onChoose?.(id); };
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 

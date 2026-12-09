@@ -6,6 +6,8 @@
 //     taken, so the link itself is never sent anywhere;
 //   3 for a document, the `driveId/itemId` that listSourceDocuments gave.
 // Whatever else is given is refused here, before any connector is asked (the Graph request log then shows no call).
+// F-018 (CR-F018-04 part A): a stored interaction may also have the source type `note`, with an empty link. It is not
+// in the list below, so nobody can send it: only capture's confirm writes it (confirmed-write.ts).
 export const SOURCE_TYPES = ["email", "calendar-event", "document"] as const;
 export type SourceType = typeof SOURCE_TYPES[number];
 

@@ -47,6 +47,12 @@ def status_row(home):
 def run_job(tmp_path, bucket, run_id, **extra):
     """Run the job's entrypoint as Cloud Run would, against the folder bucket. `extra` adds
     environment variables (test_outcome.py sets SDD_STUB_DRIVER so the stub writes a real pack)."""
+    return subprocess.run([sys.executable, str(ENTRYPOINT)], capture_output=True, text=True,
+                          env=job_env(tmp_path, bucket, run_id, **extra))
+
+
+def job_env(tmp_path, bucket, run_id, **extra):
+    """The environment Cloud Run gives the job, with the folder bucket and the stub Spec Kit."""
     env = {key: value for key, value in os.environ.items() if not key.startswith(("SDD_", "CLOUD_RUN_"))}
     env.update(
         PATH=f"{STUB_SPECIFY_DIR}{os.pathsep}{STUB_CLAUDE_DIR}{os.pathsep}{env['PATH']}",
@@ -58,7 +64,7 @@ def run_job(tmp_path, bucket, run_id, **extra):
     )
     env.update(extra)
     (tmp_path / "job-user").mkdir()
-    return subprocess.run([sys.executable, str(ENTRYPOINT)], capture_output=True, text=True, env=env)
+    return env
 
 
 def test_fr15_run_refuses_a_dirty_main_checkout_under_driver_inputs(tmp_path):

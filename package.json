@@ -14,6 +14,7 @@
     "generate": "npm run generate:names && tsx data/synthetic/generate-pack.ts --fixed-seed 2026-12-01 --config data/synthetic/config/pack.json --output data/synthetic/generated",
     "validate": "tsx data/synthetic/validate-pack.ts --pack data/synthetic/generated --catalogue governance/semantics/integration-catalogue.yaml",
     "reconcile": "tsx data/synthetic/reconcile-local-pack.ts --pack data/synthetic/generated --seeds data/synthetic/seeds --required-values data/synthetic/reconciliation/local-required-values.json",
+    "package:teams-app": "tsx scripts/teams-app/package-teams-app.ts",
     "start:local": "tsx scripts/start-local.ts",
     "start:background": "tsx scripts/start-background-simulated.ts",
     "check:profile": "tsx scripts/check-profile.ts",
@@ -26,7 +27,9 @@
     "check:access-platform": "tsx scripts/access/check-platform-match.ts",
     "dev:web": "vite --config apps/web/vite.config.ts",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
-    "test:e2e:shots-before": "DESIGN_SHOTS=before playwright test --config tests/e2e/playwright.config.ts design-screenshots.spec.ts",
+    "test:e2e:capture-matching": "SRIH_E2E_CALENDAR_MATCHING=on playwright test --config tests/e2e/playwright.config.ts capture-",
+    "test:e2e:shots-capture": "CAPTURE_SHOTS=1 SRIH_E2E_CALENDAR_MATCHING=on playwright test --config tests/e2e/playwright.config.ts capture-screenshots.spec.ts && CAPTURE_SHOTS=shipped playwright test --config tests/e2e/playwright.config.ts capture-screenshots.spec.ts",
+    "test:e2e:shots-before":"DESIGN_SHOTS=before playwright test --config tests/e2e/playwright.config.ts design-screenshots.spec.ts",
     "test:e2e:shots-patterns": "DESIGN_SHOTS=after playwright test --config tests/e2e/playwright.config.ts design-patterns-screenshots.spec.ts",
     "test:e2e:shots-after":"DESIGN_SHOTS=after playwright test --config tests/e2e/playwright.config.ts design-screenshots.spec.ts",
     "test:e2e:shots-families": "FAMILIES_SHOTS=phase1 playwright test --config tests/e2e/playwright.config.ts families-screenshots.spec.ts",
@@ -52,7 +55,9 @@
     "test:perf:register": "playwright test --config tests/performance/playwright.register.config.ts",
     "test:perf:risks": "playwright test --config tests/performance/playwright.risks.config.ts",
     "test:perf:interactions": "playwright test --config tests/performance/playwright.interactions.config.ts",
-    "generate:api-types": "openapi-typescript specs/010-web-app-shell/contracts/bff-me.openapi.yaml -o apps/web/src/shared/api/bff-types.ts && openapi-typescript specs/013-record-screens-framework/contracts/records-bff.openapi.yaml -o apps/web/src/shared/records/records-types.ts && openapi-typescript specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml -o apps/web/src/features/register/register-types.ts && openapi-typescript specs/016-interaction-history/contracts/interaction-bff.openapi.yaml -o apps/web/src/features/interactions/interaction-types.ts && openapi-typescript specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml -o apps/web/src/features/ask/ask-types.ts && openapi-typescript specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml -o apps/web/src/features/ask/suggested-types.ts && openapi-typescript specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml -o apps/web/src/features/risks/risk-types.ts"
+    "test:perf:capture": "playwright test --config tests/performance/playwright.capture.config.ts",
+    "test:perf:commitments": "playwright test --config tests/performance/playwright.commitments.config.ts",
+    "generate:api-types": "openapi-typescript specs/010-web-app-shell/contracts/bff-me.openapi.yaml -o apps/web/src/shared/api/bff-types.ts && openapi-typescript specs/013-record-screens-framework/contracts/records-bff.openapi.yaml -o apps/web/src/shared/records/records-types.ts && openapi-typescript specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml -o apps/web/src/features/register/register-types.ts && openapi-typescript specs/016-interaction-history/contracts/interaction-bff.openapi.yaml -o apps/web/src/features/interactions/interaction-types.ts && openapi-typescript specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml -o apps/web/src/features/ask/ask-types.ts && openapi-typescript specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml -o apps/web/src/features/ask/suggested-types.ts && openapi-typescript specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml -o apps/web/src/features/risks/risk-types.ts && openapi-typescript specs/018-capture/contracts/capture-bff.openapi.yaml -o apps/web/src/features/capture/capture-types.ts && openapi-typescript specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml -o apps/web/src/features/commitments/commitment-types.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

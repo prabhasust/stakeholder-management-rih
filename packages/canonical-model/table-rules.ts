@@ -34,6 +34,7 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   position: { kind: "no-parent" },
   "position-version": { kind: "child-of", parentField: "position", parentTables: ["position"] },
   commitment: { kind: "no-parent" },
+  "commitment-history": { kind: "child-of", parentField: "commitment", parentTables: ["commitment"] },
   risk: { kind: "no-parent" },
   "risk-escalation": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
   "escalation-event": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
@@ -61,4 +62,9 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
     kind: "append-only-log", scope: "hub-wide", sensitivity: "general", allowsUpdate: false, allowsArchive: false, createdBy: "service-identity",
   },
   "incomplete-move": { kind: "held-move", documentField: "documentId" },
+  // F-018: each capture row is given its own scope and level when it is made (data-model §8).
+  "calendar-opt-in": { kind: "no-parent" },
+  "calendar-read-point": { kind: "no-parent" },
+  "capture-rate": { kind: "no-parent" },
+  "waiting-attachment": { kind: "no-parent" },
 };

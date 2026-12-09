@@ -1,9 +1,9 @@
-# Constitution Amendment Notes: F-052 Replanning (Theme version 3, light slate theme on every screen)
+# Constitution Amendment Notes: F-021 Replanning (Commitments and obligations)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
-(both SHA-256 `b181f3125d7d…`, **Observed**). The F-041 amendment (1.5.0 → 1.6.0, P10
-answer-key rule) is already in both files; this round adds nothing to it.
+(both SHA-256 `b181f3125d7d…`, **Observed**). The draft is left exactly as it was, as
+`prompts/replan.md` asks when nothing qualifies.
 
 ## Test applied
 
@@ -13,51 +13,44 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed (Observed by reading the files)
 
-- `tasks.md`: **no Convergence phase.** Build phase 1 (T001 to T018) and build phase 2 (T019 to
-  T033), all ticked. Phase 2 was planned at G4 and started after the dated phase-1 review.
-- `review/convergence-feedback-1.md` (build phase 2 as approved) and `-2.md` (base merge of F-023
-  and F-041; T029 ticked on the coordinator's layout decision; merge fallout on the risk matrix).
-- `reviews/pr-review.md` (pass 1, 3 blocking) and `review/pr-feedback-1.md` (one fix round).
-- `implementation-notes.md` (failing runs seen first, changed look assertions, decisions, checks)
-  and `analysis.md` "Constitution alignment" (no MUST conflict; P10 and P21 checked).
-- Earlier replanning notes for F-023 (`69cd7d77`) and F-016 (`bd5e26dc`), to count earlier
-  instances of each lesson.
+- `tasks.md`: Phase 12 (T110 to T116) and Phase 13 (T117 to T120), both Convergence. T113, T114
+  and T120 are unticked in the merged file.
+- `implementation-notes.md`, `analysis.md`, `reviews/pr-review.md` (pass 4, 0 blocking) and
+  `review/pr-feedback-1.md` to `-3.md`.
+- A text search of other features' notes, to count earlier test-first gaps, store-call budget
+  breaches and clock faults.
 
 ## Lessons looked at
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| Secondary lines left at 12 px, not the owner's 11 px meta role; pictures recorded as "met" | pr-review blocking 1; pr-feedback-1 item 1 | P21 (1.5.0) caught it: the reviewer compared pictures with `design/target.html` and found the gap after tests passed, which is the case P21 names. Fixed test first. **The rule worked** |
-| Phone text area 12 px (`font: inherit` beat the 16 px rule) | pr-review blocking 2 | Feature correctness against FR-026. One instance; read from the CSS cascade, now checked |
-| F-023 screens that reached the base after the spec were not all on the screen list; pictures predated the merge | pr-review blocking 3; pr-feedback-1 item 3 | FR-013 and the spec's edge case already required it, and P21 requires pictures of the started system for every changed screen. Second instance of out-of-date pictures (F-023 T096, T098 was the first); both times P21 was applied at the code gate and the pictures were retaken before merge. Not a failure the principles **did not prevent**. **PROPOSAL** (for a person, not constitution text): a cross-cutting feature's tasks include "retake all pictures after the last base merge" |
-| A check's viewport changed from 1280 × 800 to 1440 × 900 and 390 × 844 | notes, "Changed look assertions" (T019) | Not a move to make a check pass: the sizes are the ones `contracts/theme-v3-ui.md` §6 names, recorded under FR-017. P21's last sentence holds |
-| 230 layout differences accepted against SC-002's 0 px | `evidence/layout/coordinator-decision.md` | A recorded decision with reasons, which P21 allows ("fixed or recorded as a decision"). Feature scope, decided under DLG-001 |
-| One commit per task not kept (`git commit` refused in a round; snapshot job commits) | notes "Not done, and why"; pr-review "Worth fixing" | AGENTS.md process rule and the run harness, as in F-041 (R-09). Not constitution text |
-| Commits after the last secret scan not scanned | pr-review "Worth fixing" | Process at the code gate; Article 8.2 already ties approval to exact versions. Same as F-023 B2 |
-| Whole browser run: 94 failures under load, passed alone | notes T031 | Covered by WVR-E2E-01 and DEC-TEST-LOAD-01. Environment, not a rule gap |
-| Test first | notes "Failing runs seen before the code" | P10 1.1.1 kept: each task's first failing run is recorded with command and failure. **The rule worked** |
+| Tests written after the code (browser specs, page door, reading-level check, T111 unit test, T119) | T115; notes "Test-first gap" | Recurring: also F-005, F-006, F-009, F-010, F-023, F-028, F-051. P10 already forbids it and says to report it as a gap, which F-021 did each time. The rule is clear; it is not kept, so more wording would not help. **PROPOSAL** (control, for a person): G4 refuses a screen task whose browser spec has no earlier failing-test task |
+| Due state a day off between about 13:00 and 24:00 UTC: the mock used the UTC day, the doors the Canberra day | pr-feedback-3 item 1 | One earlier clock fault (F-016 T049, the form's time zone), with a different cause. The baseline already sets Canberra time (SYN-TIM-02; Functional Specification 9.6). `canberraDateOf` is now shared, and P3's reuse rule makes later features use it |
+| Timelines over F-016's store-call budgets (16 against 8; 33 against 14) after F-021 added an entry kind | T111; ADR-F021-08 | Recurring (F-014 list, F-016). The budget tests failed before merge, so P12's control **worked**. The owner raised the budgets to the measured 10 and 11, with a change request and an ADR. **PROPOSAL:** a plan that adds reads to a merged page states that page's new store-call count |
+| The plan assumed `hasHiddenLinks` took a commitment, so "None recorded" showed as "Hidden" | T117; CR-F021-13 | One feature's plan error. The build failed closed (P7) until it was fixed. **The rule worked** |
+| F-048's local-pack schema lacked `commitment-history`; stale F-009 generation log | T110, T112 | Failing tests caught both. Coordination across features, settled by change request |
+| Some named screen states had no picture | T113 | P21 caught it, and convergence raised it as a gap. **The rule worked** |
+| Spec, pack and answer-key checks | T019 to T026 | P10's answer-key rule (1.6.0): the tests read the key and differences were recorded. **The rule worked** |
 
 ## Decisions every later feature must follow
 
-F-052 makes `design/design-system.md` version 3 the design reference (light slate theme, 12 px
-body, 11 px meta role, interface family for titles, navy button), removes the profile's body text
-size override, and extends the token-use check to font weights and families. P21 already names
-`design/design-system.md` as the reference without a version, so later screens follow version 3
-through P21 and P3 (reuse tokens and shared components). P16 already keeps client looks as
-profile settings. These are design-reference and contract facts (CR-F052-01, CR-F052-02), not
-constitution text.
+The due-date rules in `packages/commitment-rules`, the reminder read through `dueRemindersOn` only,
+the Home hero registry, and the shared `Board`, `PinnedGroups` and `WorkRecordHighlights` parts are
+reused through P3. None needs constitution text. CR-F021-12's skipped interaction read is accepted
+for a single caller only; it is not a general rule.
 
 ## Outcome
 
-- No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
-  is left as it is, as in the earlier no-change replannings (F-007 to F-028, F-050).
-- Follow-ups for a person, not this file: the phone command palette off the right edge at 390 px
-  (older than F-052, an exception to FR-019); the six out-of-date `shell-not-ready-risks-*`
-  pictures, if any are still present; OI-F052-01 (baseline change note, G7).
+- No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md` is
+  left as it is, as in the earlier no-change replannings; it still describes F-041's amendment.
+- Follow-ups for a person, not this file:
+  - T113, T114 and T120 are unticked in the merged `tasks.md`, and F-021's approvals folder holds
+    G2 to G4 but no G5 record. The merge commit cites a product owner decision. Please confirm the
+    pictures, secret scan and start time were settled.
+  - OI-F021-10 (`features.yml`: F-032 depends on F-021) is for the roadmap replanning.
+  - The two PROPOSALS above.
 - Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
-  checkout", but it is there (a patch-level fix, for a person). The "Sources used" table of the
-  constitution cites `design/design-system.md` version 2 as the source of P21; that is provenance
-  of when P21 was written and stays correct.
+  checkout" (a patch-level fix, for a person).
 
 ## Sources used
 
@@ -66,14 +59,10 @@ constitution text.
 | `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
 | `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/052-theme-version-3-light/spec.md` | As merged (`144e7658`) | `fef2170da7a6` |
-| `specs/052-theme-version-3-light/plan.md` | As merged | `da6822c0957f` |
-| `specs/052-theme-version-3-light/tasks.md` | As merged | `045842b83c73` |
-| `specs/052-theme-version-3-light/analysis.md` | As merged | `d7d79480f05a` |
-| `specs/052-theme-version-3-light/implementation-notes.md` | As merged | `e61513cadcfe` |
-| `specs/052-theme-version-3-light/review/convergence-feedback-1.md` | As merged | `cc05ea6ddd0b` |
-| `specs/052-theme-version-3-light/review/convergence-feedback-2.md` | As merged | `383c2bb1a4b5` |
-| `specs/052-theme-version-3-light/review/pr-feedback-1.md` | As merged | `85e281f8ddec` |
-| `specs/052-theme-version-3-light/reviews/pr-review.md` | Pass 1, as merged | `4c3395621e7f` |
-| `specs/052-theme-version-3-light/evidence/layout/coordinator-decision.md` | As merged | `0f64e58bb595` |
-| `governance/packs/constitution/amendment-notes.md` (F-023 `69cd7d77`, F-016 `bd5e26dc`, F-028 `c5b2c440`) | As committed | see git |
+| `specs/021-commitments-and-obligations/tasks.md` | As merged (`c729b7c7d`) | `e8169bcbd3bd` |
+| `specs/021-commitments-and-obligations/analysis.md` | As merged | `9e36eb45b6f0` |
+| `specs/021-commitments-and-obligations/implementation-notes.md` | As merged | `e651c71413d4` |
+| `specs/021-commitments-and-obligations/reviews/pr-review.md` | Pass 4, as merged | `3e4f4f9d95e4` |
+| `specs/021-commitments-and-obligations/review/pr-feedback-1.md` | As merged | `2abd9bd29db9` |
+| `specs/021-commitments-and-obligations/review/pr-feedback-2.md` | As merged | `45226ec9a871` |
+| `specs/021-commitments-and-obligations/review/pr-feedback-3.md` | As merged | `3283623f6cf7` |

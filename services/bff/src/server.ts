@@ -14,6 +14,7 @@
 // server refuses to start with them outside simulated mode or without the harness variable (LS-08).
 // F-019 (T022): `POST /api/v1/assistant/questions` joins step 6 (assistant/ask-route.ts). Its refusals before a
 // question exists (no or unverified token, the per-client limit) are written once to F-006's log (DEC-F019-13).
+// F-018: the capture doors join step 6 (api/capture-doors.ts). Two have body limits of their own (CR-F018-04 part D).
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createAccessSettingsReader } from "./access/access-settings-reader";
@@ -44,6 +45,9 @@ import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type Re
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { serveRiskDoor } from "./api/risk-door-registry";
 import { riskOperationTakesBody, riskRouteOf, type RiskDoorServices } from "./api/risk-doors";
+import { serveCommitmentDoor } from "./api/commitment-door-registry";
+import { registerCommitmentFollowUp } from "./commitments/commitment-follow-up";
+import { commitmentOperationTakesBody, commitmentRouteOf, type CommitmentDoorServices } from "./api/commitment-doors";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { groupsOfNamedUser } from "./directory-access/confirm-membership";
@@ -70,6 +74,9 @@ import {
 import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
 import { readSaasChanges } from "./saas/changes-route";
 import { readSaasHealth } from "./saas/health-route";
+import { captureRouteOf, serveCaptureDoor } from "./api/capture-doors";
+import type { CaptureDoorServices } from "./api/capture-door-call";
+import { isMatchingSwitchedOn } from "./capture/calendar-matching-switch";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
 import type { SaasBackendServices } from "./saas/settings";
 import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
@@ -121,6 +128,11 @@ export interface BackendOptions {
   securityEvents?: SecurityEventOutbox;
   /** F-041: what the SaaS routes need. Without it they answer 503 and nothing leaves the hub (fail closed). */
   saas?: SaasBackendServices;
+  /**
+   * Test only (F-018 data-model §3.1): switches calendar matching on. Refused at start unless the mode is `simulated`
+   * and the test harness variable is set, so no other build can read a calendar before DEC-F018-27 is decided.
+   */
+  calendarMatchingTestSwitch?: boolean;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -143,6 +155,14 @@ function assertTestRoutesAllowed(options: BackendOptions): void {
   if (options.testRoutes === undefined) return;
   if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
     throw new Error("The backend refuses test routes outside a simulated test harness.");
+  }
+}
+
+/** F-018: the same rule for the switch that turns calendar matching on. */
+function assertMatchingTestSwitchAllowed(options: BackendOptions): void {
+  if (options.calendarMatchingTestSwitch !== true) return;
+  if (options.profile.mode !== "simulated"|| process.env.SRIH_TEST_HARNESS !== "1") {
+    throw new Error("The backend refuses the calendar matching test switch outside a simulated test harness.");
   }
 }
 
@@ -240,7 +260,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
-  | "saas-send" | "saas-changes" | "saas-health";
+  | "commitment-read" | "commitment-write" | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -248,6 +268,9 @@ const SAAS_CHANGES_PATH = "/api/v1/saas/changes";
 const SAAS_HEALTH_PATH = "/api/v1/saas/health";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  // F-018's capture doors, split by what the door takes: a body, a query, or neither.
+  const captureRoute = captureRouteOf(method, path);
+  if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
   if (method === "GET" && path === SAAS_HEALTH_PATH) return "saas-health";
   if (method === "POST" && path === SAAS_SEND_PATH) return "saas-send";
   if (method === "GET" && path === SAAS_CHANGES_PATH) return "saas-changes";
@@ -263,6 +286,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-023's risk doors, split the same way.
   const riskRoute = riskRouteOf(method, path);
   if (riskRoute) return riskOperationTakesBody(riskRoute.operation) ? "risk-write" : "risk-read";
+  // F-021's commitment doors, split the same way.
+  const commitmentRoute = commitmentRouteOf(method, path);
+  if (commitmentRoute) return commitmentOperationTakesBody(commitmentRoute.operation) ? "commitment-write" : "commitment-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
   if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
   if (method === "POST" && INTERACTION_REMOVAL_PATH.test(path)) return "interaction-removal";
@@ -290,14 +316,17 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 /** The routes that take a JSON body; every other route refuses one. */
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
-  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "saas-send",
+  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
+  "capture-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write"];
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
 const MAX_RISK_BODY_CHARACTERS = 20_000;
+/** A commitment body holds a description and a closure note of 4,000 characters each, and two lists of names (CR-F021-07). */
+const MAX_COMMITMENT_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "saas-changes"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "saas-changes", "capture-query"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -340,6 +369,9 @@ function serveAiControl(apiRoute: ApiRoute, services: AiControlServices, call: A
 
 export function createBackendServer(options: BackendOptions): Server {
   assertTestRoutesAllowed(options);
+  // F-021: "Add commitment" on an interaction's page. Registering again replaces the same place, so a restart in one process is safe.
+  registerCommitmentFollowUp();
+  assertMatchingTestSwitchAllowed(options);
   const { profile } = options;
   const verifier = options.verifier
     ?? new JoseTokenVerifier(profile, { trustedCertificate: profile.mode === "simulated" ? options.trustedCertificate : undefined });
@@ -356,6 +388,9 @@ export function createBackendServer(options: BackendOptions): Server {
   // F-016's interaction writes keep theirs the same way, apart from the register's.
   const interactionReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const riskReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const commitmentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const calendarMatchingSwitchedOn = isMatchingSwitchedOn(options.calendarMatchingTestSwitch);
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
@@ -448,11 +483,15 @@ export function createBackendServer(options: BackendOptions): Server {
     let body: unknown;
     if (BODY_ROUTES.includes(apiRoute)) {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS
-        : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
+        : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS
+          : apiRoute === "commitment-write" ? MAX_COMMITMENT_BODY_CHARACTERS
+          : captureRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
       // naming `question`) and writes its one AI query entry (FR-007).
       if (!read.ok && apiRoute !== "assistant-ask") {
+        // The commitment contract answers a body over its limit with 413 and a body that is not JSON with 400 (CR-F021-07).
+        if (apiRoute === "commitment-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
         return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
       }
       body = read.ok ? read.value : undefined;
@@ -484,6 +523,21 @@ export function createBackendServer(options: BackendOptions): Server {
       // A send that sent nothing also has its reason in the log (FR-010).
       if (sent.logReason) return refuse(response, sent.problem, sent.logReason, requestId);
       return sendProblem(response, sent.problem, requestId, undefined, sent.field);
+    }
+
+    if (apiRoute === "capture-read" || apiRoute === "capture-query" || apiRoute === "capture-write") {
+      const services: CaptureDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: captureReplies,
+        securityEvents: options.securityEvents, now: () => options.membership.clock.now(), calendarMatchingSwitchedOn,
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = captureRouteOf(request.method, url.pathname)!;
+      const served = await serveCaptureDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      // A stale If-Match is 412. Capture's own 409 reasons name themselves in `field`, so they stay 409.
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: field === undefined ? 412 : undefined, detail });
     }
 
     // F-016's interaction doors: the two form writes (a body of up to 32,000 characters), the page, and the refused delete.
@@ -608,6 +662,20 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale If-Match is 412 on the risk doors, as on the register's.
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
+    }
+    if (apiRoute === "commitment-read" || apiRoute === "commitment-write") {
+      const services: CommitmentDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: commitmentReplies,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = commitmentRouteOf(request.method, url.pathname)!;
+      const served = await serveCommitmentDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // A stale If-Match is 412 on the commitment doors, as on the register's and the risk register's.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
     }
     if (apiRoute === "my-access") {

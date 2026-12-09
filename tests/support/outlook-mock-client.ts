@@ -25,7 +25,7 @@ export interface MockAnswer {
 /** The query every message read sends (the contract's `$select` and `$expand` constants). */
 export const MESSAGE_QUERY = "?$select=id,internetMessageId,conversationId,subject,sentDateTime,receivedDateTime,from,toRecipients,ccRecipients,body&$expand=attachments($select=id,name,contentType,size,isInline)";
 /** The `$select` every event read sends. */
-export const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity";
+export const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity,iCalUId";
 
 export function callMock(baseUrl: string, certificatePem: string, call: MockCall): Promise<MockAnswer> {
   const url = new URL(`${baseUrl}${call.path}`);

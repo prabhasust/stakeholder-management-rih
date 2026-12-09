@@ -4,14 +4,17 @@
 //
 // Until the person has accepted the privacy notice on this browser, none of the hub is shown: only the status strip, the
 // notice, and after Escape a panel that reopens it (FR-022, decision I4).
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
+import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
+import { useCaptureSignIn } from "../../capture/capture-sign-in";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
 import { registerInteractionPages } from "../../interactions/interaction-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
+import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
@@ -20,15 +23,14 @@ import { decideRoute, type RouteDecision } from "../../../shared/shell/route-dec
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
 import { AskPaneProvider, useOptionalAskPane, type AskBff } from "../../ask/AskPaneProvider";
+import { useCommandPaletteShortcut } from "../hooks/useCommandPaletteShortcut";
 import { useCurrentPath } from "../hooks/useCurrentPath";
 import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
 import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
 import type { ShellSession } from "../hooks/useShellSession";
 import { BottomBar } from "./BottomBar";
-import { CommandPalette } from "./CommandPalette";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
-import { MorePanel } from "./MorePanel";
 import { Navigation } from "./Navigation";
 import { PageArea } from "./PageArea";
 import { PageErrorBoundary } from "./PageErrorBoundary";
@@ -96,6 +98,22 @@ export function pageFor(decision: RouteDecision, path: string, home: HomeFacts =
 }
 
 const AskPane = lazy(() => import("../../ask/components/AskPane"));
+// Only a phone opens it, so it is fetched on the first press of More and does not add to the first load (F-010's
+// budget). Whether it is open is held here, so a press before it has arrived is not lost.
+const MorePanel = lazy(async () => ({ default: (await import("./MorePanel")).MorePanel }));
+
+/**
+ * The command palette, fetched just after the shell is shown: it stays out of the first load (F-010's budget) and is
+ * already there at the first Ctrl+K, so its list is complete as soon as it opens (F-013 FR-044). Not `lazy`, which
+ * would fetch it only at that first press and show nothing until it arrived.
+ */
+function useCommandPalette() {
+  const [palette, setPalette] = useState<typeof import("./CommandPalette")>();
+  useEffect(() => {
+    void import("./CommandPalette").then(setPalette);
+  }, []);
+  return palette?.CommandPalette;
+}
 
 export function Shell({ settings, session, onSignOut, status, askBff }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
@@ -108,6 +126,12 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-023 (CR-F023-04): the risk pages, registered the same way.
   useState(registerRiskPages);
   useEffect(() => registerRiskPages(), []);
+  // F-018 (CR-F018-05): the capture inbox's page, registered the same way.
+  useState(registerCapturePages);
+  useEffect(() => registerCapturePages(), []);
+  // F-021 (CR-F021-04): the commitment pages, "Add commitment" and "New commitment", registered the same way.
+  useState(registerCommitmentPages);
+  useEffect(() => registerCommitmentPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
@@ -152,10 +176,23 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   // F-050 FR-045: the style guide, in simulated and sandbox mode only; elsewhere its address stays not found.
   const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
-  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : pageFor(decision, path, home);
+  // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
+  const profile = captureProfilePage(path, useCaptureSignIn());
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? pageFor(decision, path, home);
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
+  // Stays true after the first press, so the panel stays in the page for the dialog to close and open.
+  const [moreWanted, setMoreWanted] = useState(false);
+  const openMore = () => {
+    setMoreWanted(true);
+    setMoreOpen(true);
+  };
+  // The palette keeps its own state once it is there; until then the first request is remembered here, so a press before
+  // its code has arrived is not lost.
+  const CommandPalette = useCommandPalette();
+  const [paletteWanted, setPaletteWanted] = useState(false);
+  useCommandPaletteShortcut(useCallback(() => setPaletteWanted(true), []));
   // F-028: signing out first aborts any question in flight and empties the pane, so nothing arrives later (T-MEM-02).
   const ask = useOptionalAskPane();
   const signOut = () => {
@@ -193,16 +230,22 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
       </PageArea>
       {/* The pane's code is fetched when it is first opened, so it does not add to the first load (F-010's budget). */}
       {ask?.isOpen && <Suspense fallback={null}><AskPane /></Suspense>}
-      <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
-      <MorePanel
-        open={moreOpen}
-        allowedKeys={session.allowedItemKeys}
-        currentPath={path}
-        onClose={() => setMoreOpen(false)}
-        returnFocusTo={moreButton}
-      />
+      <BottomBar onOpenMore={openMore} moreRef={moreButton} />
+      {moreWanted && (
+        <Suspense fallback={null}>
+          <MorePanel
+            open={moreOpen}
+            allowedKeys={session.allowedItemKeys}
+            currentPath={path}
+            onClose={() => setMoreOpen(false)}
+            returnFocusTo={moreButton}
+          />
+        </Suspense>
+      )}
       <Footer shell={settings.shell} buildVersion={settings.buildVersion} onOpenPrivacyNotice={onOpenPrivacyNotice} />
-      <CommandPalette allowedKeys={session.allowedItemKeys} />
+      {paletteWanted && CommandPalette && <CommandPalette allowedKeys={session.allowedItemKeys} openAtStart />}
+      {/* F-018: the session tick and the inbox count, for capture users only. */}
+      <CaptureShellParts />
     </div>
   );
 }

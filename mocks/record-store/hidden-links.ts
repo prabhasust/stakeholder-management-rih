@@ -6,11 +6,12 @@ import { canSeeStoredRow, findVisibleRow, type OperationContext } from "./operat
 import { notFoundReply, type Reply } from "./reply";
 import { ARCHIVED_STATE } from "./store";
 
-export function hasHiddenLinks(context: OperationContext, interactionId: string): Reply {
-  // An interaction the caller may not open is the same 404 as a missing one (RS-09).
-  if (!findVisibleRow(context, "srih_interactions", interactionId)) return notFoundReply();
+// F-021 CR-F021-13: the same question for a commitment, so the page can tell "None recorded" from "Hidden".
+export function hasHiddenLinks(context: OperationContext, entitySet: string, artefactId: string): Reply {
+  // A record the caller may not open is the same 404 as a missing one (RS-09).
+  if (!findVisibleRow(context, entitySet, artefactId)) return notFoundReply();
   const hidden = context.store.rowsOf("srih_links").some((link) =>
-    String(link.columns._srih_artefact_value ?? "").toLowerCase() === interactionId
+    String(link.columns._srih_artefact_value ?? "").toLowerCase() === artefactId
     && link.columns.statecode !== ARCHIVED_STATE
     && !canSeeStoredRow(context, link));
   return { status: 200, body: { HasHiddenLinks: hidden } };

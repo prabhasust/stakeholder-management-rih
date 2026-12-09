@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { refusal, type Decision } from "./decide-action";
 import { checkInteractionTypes, INTERACTION_TYPES_KEY } from "./interaction-types";
 import { ACCESS_SETTING_KEYS, checkSettings, type SettingsRead } from "./settings";
+import { checkCommitmentReminders, COMMITMENT_REMINDERS_KEY } from "./setting-validators";
 import { accessOf, type UserAccess } from "./user-access";
 import { isAtLeast, type TeamScope } from "./vocabulary";
 
@@ -34,6 +35,11 @@ export function decideSettingsChange(
   // one a role, scope or level, so the self-grant check below has nothing to look at.
   if (key === INTERACTION_TYPES_KEY) {
     return checkInteractionTypes(value, interactionTypeCodesInUse).kind === "complete"
+      ? { allowed: true, receipt: "action" } : { allowed: false, reason: "incomplete", field: key };
+  }
+  // F-021 CR-F021-02 C: likewise the commitment reminder schedule; it grants no access either.
+  if (key === COMMITMENT_REMINDERS_KEY) {
+    return checkCommitmentReminders(value).kind === "complete"
       ? { allowed: true, receipt: "action" } : { allowed: false, reason: "incomplete", field: key };
   }
   if (!(ACCESS_SETTING_KEYS as readonly string[]).includes(key)) return { allowed: false, reason: "incomplete", field: key };

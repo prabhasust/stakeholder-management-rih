@@ -20,6 +20,7 @@
     "notes": { "type": "string", "maxLength": 4000, "x-data-class": "opinion", "x-secured": true },
     "stakeholderViews": { "type": "string", "maxLength": 4000, "x-data-class": "opinion", "x-secured": true },
     "sentiment": { "type": ["string", "null"], "enum": ["positive", "neutral", "negative", null], "x-data-class": "opinion", "x-secured": true },
-    "removal": { "type": ["string", "null"], "enum": ["archived", "soft-deleted", null], "x-data-class": "general" }
+    "removal": { "type": ["string", "null"], "enum": ["archived", "soft-deleted", null], "x-data-class": "general" },
+    "sharedIdentity": { "type": "string", "pattern": "^[0-9a-f]{64}$", "x-data-class": "general" }
   }
 }

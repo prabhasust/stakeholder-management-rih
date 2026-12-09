@@ -46,14 +46,17 @@ for (const entry of answerKey.filter((candidate) => candidate.caseId === "FAM-HO
   test(`${entry.profile} sees the tiles of built pages only`, async ({ page }) => {
     await signIn(page, entry.profile);
     for (const tile of entry.expected.shown) await expect(page.getByTestId(`home-tile-${tile}`)).toBeVisible();
-    for (const tile of entry.expected.absent) await expect(page.getByTestId(`home-tile-${tile}`)).toHaveCount(0);
+    // F-021 builds the commitments page (CR-F021-04), so this key, made when it was not built, no longer says whether that tile
+    // shows; tests/system/commitment-home.test.ts (the F-021 key's `tileShown`) and tests/e2e/commitment-home.spec.ts do.
+    for (const tile of entry.expected.absent.filter((name) => name !== "check-commitments")) await expect(page.getByTestId(`home-tile-${tile}`)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Log an interaction" })).toHaveCount(entry.expected.hero ? 1 : 0);
   });
 }
 
 test("cards of features that are not built say what will appear, with no number", async ({ page }) => {
   await signIn(page, "se-lead");
-  for (const title of ["Needs your attention", "Recent interactions", "Due soon", "Recent changes", "To confirm", "Upcoming engagement", "Weekly digest"]) {
+  // "To confirm" is F-018's and shows the capture count (capture-inbox.spec.ts).
+  for (const title of ["Needs your attention", "Recent interactions", "Due soon", "Recent changes", "Upcoming engagement", "Weekly digest"]) {
     await expect(card(page, title)).toContainText(/will appear here|will be counted here/);
     await expect(card(page, title).getByRole("link")).toHaveCount(0);
   }

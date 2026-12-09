@@ -10,6 +10,7 @@ import { seededUsers } from "../../data/synthetic/seeded-users";
 import { SERVED_CONTRACTS, type ServedContract } from "../../scripts/local-system/served-contracts";
 import { dereference, loadContractFile, operationsOf, type Json } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
 let system: StartedSystem;
@@ -19,7 +20,7 @@ afterAll(async () => { await system?.stop(); }, 60_000);
 interface Reply { status: number; contentType: string }
 
 /** One HTTP(S) call to a started part; HTTPS trusts only the local certificate. */
-function call(url: string, method: string, headers: Record<string, string>, body?: string): Promise<Reply> {
+function call(url: string, method: string, headers: Record<string, string>, body?: string, certificate: Buffer = system.certificate): Promise<Reply> {
   if (url.startsWith("http://")) {
     return fetch(url, { method, headers, body }).then(async (reply) => {
       await reply.arrayBuffer();
@@ -27,7 +28,7 @@ function call(url: string, method: string, headers: Record<string, string>, body
     });
   }
   return new Promise((done, fail) => {
-    const outgoing = httpsRequest(url, { method, headers, ca: system.certificate }, (incoming) => {
+    const outgoing = httpsRequest(url, { method, headers, ca: certificate }, (incoming) => {
       incoming.resume();
       incoming.on("end", () => done({ status: incoming.statusCode ?? 0, contentType: String(incoming.headers["content-type"] ?? "") }));
     });
@@ -106,6 +107,10 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
       const declared = Object.keys((resolved.responses ?? {}) as Json);
       const name = `${method} ${path} (${String(resolved.operationId)})`;
       const isProblemBody = /json/.test(reply.contentType);
+      // F-021's doors answer 501 until their tasks build them; tests/support/commitment-doors.ts lists exactly those, and
+      // commitment-door-inventory.test.ts fails if a built door stays listed, so this allowance only shrinks.
+      const notBuiltYet = contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(String(resolved.operationId));
+      if (reply.status === 501 && notBuiltYet) continue;
       if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
       else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
       else if (reply.status === 404 && !isProblemBody) findings.push({ operation: name, status: 404, why: "no route on a declared path" });
@@ -136,10 +141,18 @@ describe("TS-05 door inventory of the started system", () => {
   });
 
   it("nfr_sec_d06 no /api/test/ path answers in the command's system", async () => {
-    const token = await system.tokenFor(seededUsers().find((user) => user.roles.includes("engager"))!.hubUserId);
-    for (const method of ["GET", "PATCH", "POST"]) {
-      const reply = await call(`${system.addresses.backend}/api/test/framework/records/issue/${randomUUID()}`, method, { authorization: `Bearer ${token}`, "x-request-id": randomUUID() });
-      expect(reply.status, method).toBe(404);
+    // A system of its own: the inventory above sends the backend more than its 120 calls a minute from this one client, and
+    // the later calls would answer 429 whatever the path is. A fresh system has a fresh rate window, so the 404 below means
+    // "no such path" and nothing else. The product's limit is not changed.
+    const fresh = await startSystem({ write: () => undefined });
+    try {
+      const token = await fresh.tokenFor(seededUsers().find((user) => user.roles.includes("engager"))!.hubUserId);
+      for (const method of ["GET", "PATCH", "POST"]) {
+        const reply = await call(`${fresh.addresses.backend}/api/test/framework/records/issue/${randomUUID()}`, method, { authorization: `Bearer ${token}`, "x-request-id": randomUUID() }, undefined, fresh.certificate);
+        expect(reply.status, method).toBe(404);
+      }
+    } finally {
+      await fresh.stop();
     }
-  });
+  }, 120_000);
 });

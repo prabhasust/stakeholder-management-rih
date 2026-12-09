@@ -421,6 +421,100 @@ aside.detail-panel .detail-panel-close-words {
   }
 }
 
+/* A list in one card whose rows are chosen, one at a time (F-018 capture inbox): `ListRow` parts, hairlines between. */
+.select-list {
+  margin: 0;
+  /* Room around each row for the focus ring, which sits outside it. */
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+
+.select-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-2);
+  cursor: pointer;
+  border-left: var(--space-xs) solid transparent;
+  border-radius: var(--radius-small);
+}
+
+.select-list-item + .select-list-item {
+  border-top: 1px solid var(--component-card-border);
+}
+
+.select-list-item[aria-selected="true"] {
+  background: var(--component-toggle-selected-background);
+  border-left-color: var(--component-toggle-selected-text);
+}
+
+.select-list-item .kind-chip {
+  display: inline-block;
+  margin-left: var(--space-1);
+}
+
+/* A header button that is a link and carries a count chip, so it matches the buttons beside it. */
+.button-secondary.header-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  /* Narrower than a button's own padding, so the header's search keeps its words. */
+  padding: 0 var(--space-1);
+  text-decoration: none;
+  white-space: nowrap;
+  font-weight: var(--font-weight-strong);
+}
+
+/* The steps of a short task (Stepper; design-system.md 12.3). */
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-xs);
+  color: var(--color-text-muted);
+  border-radius: var(--component-chip-radius);
+}
+
+.step-current {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  font-weight: var(--font-weight-strong);
+}
+
+.step-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--space-unit) * 3);
+  height: calc(var(--space-unit) * 3);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: 50%;
+  font-size: var(--component-type-chip-size);
+}
+
+.step-mark .icon {
+  margin: 0;
+}
+
+.step-current .step-mark {
+  color: var(--component-card-background);
+  background: var(--component-toggle-selected-text);
+  border-color: var(--component-toggle-selected-text);
+}
+
 /* A card with nothing yet (F-051 FR-055): a dashed box, an icon tile and one sentence. */
 .empty-note {
   display: flex;

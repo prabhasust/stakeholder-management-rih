@@ -75,5 +75,33 @@ describe("TS-10 every other route still refuses 4,001 characters", () => {
     expect(reply.status).toBe(400);
   });
 });
+
+// F-018 T012 (CR-F018-04 part D): a pasted note and a capture confirm have limits of their own. Escaping can triple a
+// 4,000-character note, and a confirm carries a choice for each of up to 250 attachments.
+const CAPTURE_LIMITS: Array<{ name: string; path: string; limit: number }> = [
+  { name: "addNotesToCaptureInbox", path: "/api/v1/capture/notes", limit: 16_000 },
+  { name: "confirmCaptureItem", path: `/api/v1/capture/items/${SOME_INTERACTION_ID}/confirm`, limit: 48_000 },
+  { name: "saveToCaptureInbox", path: "/api/v1/capture/saves", limit: 4_000 },
+];
+
+describe("TS-10 the capture body limits", () => {
+  for (const door of CAPTURE_LIMITS) {
+    const send = (length: number) => callBackend(system, token, "POST", door.path, {
+      rawBody: bodyOfLength(length), headers: { "idempotency-key": "5eed0018-0000-4000-8000-00000000000a", "if-match": 'W/"1"' },
+    });
+
+    it(`fr_033 ${door.name}: ${door.limit} characters pass the limit, and the route exists`, async () => {
+      const reply = await send(door.limit);
+      expect(reply.status, `${door.name} answered ${reply.text.slice(0, 120)}`).not.toBe(404);
+      expect(namesBody(reply), "the body-limit refusal").toBe(false);
+    });
+
+    it(`fr_033 ${door.name}: one character more is refused 400 naming body`, async () => {
+      const reply = await send(door.limit + 1);
+      expect(reply.status).toBe(400);
+      expect(reply.body).toMatchObject({ type: "urn:srih:problem:bad_request", field: "body" });
+    });
+  }
+});
 // The other interaction routes (confirm, removal, restore) take no body, so a body there is refused whatever its size;
 // that is checked with each route, by T024 (confirm) and T034 (removal and restore), not here.

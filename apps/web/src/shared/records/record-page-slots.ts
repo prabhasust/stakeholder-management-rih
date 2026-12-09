@@ -15,6 +15,8 @@ export interface RecordPageSlots {
   whyCanISeeThis?: (record: RecordView) => ReactNode;
   timeline?: (record: RecordView) => ReactNode;
   assistant?: (record: RecordView) => ReactNode;
+  /** F-018: the documents card of an interaction's page, which F-016 draws without a `RecordView`. */
+  documents?: (record: Pick<RecordView, "id">) => ReactNode;
   tabs?: readonly RecordPageTab[];
 }
 

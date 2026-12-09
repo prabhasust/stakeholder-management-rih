@@ -73,6 +73,26 @@
 }
 .interaction-row-end { align-items: flex-end; }
 
+/*
+ * The search box and a person's role take the width there is; their buttons sit beside them, or together below. The
+ * role's basis is wide so that in a narrow card both of its buttons move below it, never just one of them.
+ */
+.interaction-find > .form-field { flex: 1 1 calc(var(--space-unit) * 18); }
+.interaction-person > .form-field { flex: 1 1 calc(var(--space-unit) * 40); }
+
+/* The topics that can be added, in even columns rather than one long stack of buttons. */
+.interaction-topics-to-add {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-unit) * 18), 1fr));
+  gap: var(--space-1);
+}
+.interaction-topics-to-add button {
+  width: 100%;
+  height: 100%;
+  padding-block: var(--space-xs);
+  text-align: left;
+}
+
 .interaction-list {
   display: flex;
   flex-direction: column;

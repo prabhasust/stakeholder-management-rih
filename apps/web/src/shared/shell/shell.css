@@ -276,6 +276,16 @@
   line-height: var(--line-box-chip);
 }
 
+/*
+ * A header count (the capture inbox's) takes room from the search box. Below 1600 px the box drops its key hint, so
+ * its words are not cut short. The shortcut itself still works.
+ */
+@media (max-width: 1599px) {
+  .shell-header:has(.header-count) .header-search-key {
+    display: none;
+  }
+}
+
 .header-place:empty {
   display: none;
 }
@@ -573,6 +583,25 @@
   }
 }
 
+/*
+ * F-018: on a small laptop there is no room for the search words beside a header count, and the bar would take a second
+ * line. The search box becomes an icon button, as on a phone; its words stay its accessible name.
+ */
+@media (min-width: 1200px) and (max-width: 1365px) {
+  .shell-header:has(.header-count) .header-search {
+    flex: 0 0 var(--size-touch);
+    min-width: var(--size-touch);
+    justify-content: center;
+  }
+
+  .shell-header:has(.header-count) .header-search-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
 /* Phone width: the bottom bar takes the place of the sidebar. */
 @media (max-width: 767px) {
   .shell {
@@ -689,6 +718,11 @@ dialog {
 
 .page-message > p {
   margin-top: 0;
+}
+
+/* F-018: "Log an interaction" fills the top of the panel. */
+.more-panel-log {
+  display: grid;
 }
 
 .more-panel ul {

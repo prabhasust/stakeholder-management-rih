@@ -4,7 +4,7 @@
 import type { RecordFields } from "../../../../connectors/record-store/port";
 import { entitySetOf, vendorColumnOf } from "../../../../connectors/record-store/mapping";
 import {
-  kindClassOf, opinionFieldsOfCanonicalModel, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
+  kindClassOf, opinionFieldsOfCanonicalModel, ownerFieldOf, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
 } from "../../../../packages/access-model";
 import { TABLE_RULES } from "../../../../packages/canonical-model/table-rules";
 import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
@@ -30,7 +30,9 @@ function readableFieldsOf(table: TableName): string[] {
 /** The fact fields one table holds: the store refuses a field a table does not have. */
 export function factFieldsOf(table: TableName): string[] {
   const readable = readableFieldsOf(table);
-  return FACT_FIELDS.filter((field) => readable.includes(field));
+  // F-018: an owner-only table also needs its owner field, or the row would count as nobody's.
+  const owner = ownerFieldOf(storeTableOf(table));
+  return [...FACT_FIELDS, ...(owner ? [owner] : [])].filter((field) => readable.includes(field));
 }
 
 /** The fields to ask the store for: the caller's (all of them when none are named), plus the facts the decision needs. */
@@ -46,7 +48,9 @@ export function factsOf(table: TableName, record: RecordFields, linkedDraftOwner
   // A configuration row (a reference value) has no scope or level of its own: it is hub-wide and general, as F-006's
   // settings target is, so the only question left is the role's right (F-014 T035).
   const configuration = kindClass === "configuration";
+  const ownerField = ownerFieldOf(storeTable);
   return {
+    owner: ownerField ? text(record[ownerField]) : undefined,
     table: storeTable,
     kindClass,
     scope: (text(record.scope) ?? (configuration ? "hub-wide" : undefined)) as Scope | undefined,

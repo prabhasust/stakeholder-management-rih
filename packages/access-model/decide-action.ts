@@ -1,9 +1,9 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
-// The order is fixed: no role first (before the record is looked at), then visibility, then own draft, then the
-// role-rights table. Every refusal carries the receipt of the dimension that decided it.
+// The order is fixed: no role first (before the record is looked at), then another user's owner-only row (F-018),
+// then visibility, then own draft, then the role-rights table. Every refusal carries the receipt of the dimension that decided it.
 import { grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
-import { canSee } from "./visibility";
+import { canSee, isAnotherUsersRow } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
 
 /** What the decision needs about one record; never a field value (port section 1). */
@@ -21,14 +21,16 @@ export interface RecordFacts {
   personType?: string;
   /** F-014 CR-F014-06: whether an Organisation or Person is confirmed. Only `false` lets the confirm grant apply. */
   verified?: boolean;
-  /** F-016 CR-F016-02 B: the kind of removal being asked for on an interaction; none named is refused. */
+  /** F-016 CR-F016-02 B, F-021 CR-F021-02 A: the kind of removal being asked for on an interaction or a commitment; none named is refused. */
   removalKind?: "soft-delete" | "archive";
-  /** F-016 CR-F016-02 B: an interaction's own removal. A restore reads it, so only the matching right restores. */
+  /** F-016 CR-F016-02 B, F-021 CR-F021-02 A: the record's own removal. A restore reads it, so only the matching right restores. */
   removal?: "archived" | "soft-deleted" | null;
   /** F-016 CR-F016-02 C: the responsible persons of the people an interaction links to and of their organisation records. */
   linkedStakeholderOwners?: readonly string[];
   /** F-016 CR-F016-02 A: on a link, the responsible person of the draft interaction it points at (absent: no draft). */
   linkedDraftOwner?: string;
+  /** F-018 CR-F018-02 A: the owner of a row of an owner-only table (the capture tables). */
+  owner?: string;
 }
 
 const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } as const;
@@ -37,6 +39,7 @@ const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } a
 const CHANGING_ACTIONS: readonly Action[] = ["create", "edit", "delete"];
 const PERSON_TABLE = "contact";
 const RISK_TABLE = "srih_risk";
+const COMMITMENT_TABLE = "srih_commitment";
 
 /** `reason` is for tests only: it is never logged and never returned to a person (NFR-002). */
 export type Decision =
@@ -50,6 +53,8 @@ export function refusal(reason: RefusalReason): Decision {
 
 export function decideAction(user: UserAccess, action: Action, record: RecordFacts): Decision {
   if (user.roles.length === 0) return refusal("no_role");
+  // F-018: decided before scope and level, so the answer never says anything about another user's row.
+  if (isAnotherUsersRow(user, record)) return refusal("not_found");
   if (!canSee(user, record.scope, record.sensitivity)) return refusal(whyNotVisible(user, record));
   // F-016 CR-F016-02 A: a draft is its owner's alone; for anyone else it does not exist, whatever the role or action.
   if (isAnotherUsersDraft(user, record)) return refusal("not_found");
@@ -112,13 +117,16 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
   }
 }
 
+/** The tables whose removal has a kind: F-016's interaction and, since F-021 CR-F021-02 part A, the commitment. */
+const TABLES_WITH_REMOVAL_KINDS: readonly string[] = [INTERACTION_TABLE, COMMITMENT_TABLE];
+
 /**
- * The removal grants decide an interaction only: the kind asked for must match the grant. A record that is already
- * removed can only be restored, and the restore is the right of the kind that removed it. Any other table is not
- * asked about the kind.
+ * The removal grants decide an interaction and a commitment: the kind asked for must match the grant. A record that is
+ * already removed can only be restored, and the restore is the right of the kind that removed it. Any other table is
+ * not asked about the kind.
  */
 function removalAllowed(record: RecordFacts, kind: "soft-delete" | "archive"): boolean {
-  if (record.table !== INTERACTION_TABLE) return true;
+  if (!TABLES_WITH_REMOVAL_KINDS.includes(record.table)) return true;
   const asked = record.removal ? KIND_OF_REMOVAL[record.removal] : record.removalKind;
   return asked === kind;
 }

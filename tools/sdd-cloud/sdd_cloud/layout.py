@@ -21,6 +21,22 @@ def attempt_folder(feature_id: str, run_id: str, attempt: int) -> str:
     return f"{run_folder(feature_id, run_id)}/attempt-{attempt}"
 
 
+def progress_key(feature_id: str, run_id: str, attempt: int) -> str:
+    """Rewritten by the job while the stage runs: step, tasks ticked, last change (spec FR-35)."""
+    return f"{attempt_folder(feature_id, run_id, attempt)}/progress.json"
+
+
+def checkpoint_key(feature_id: str, run_id: str, attempt: int) -> str:
+    """Rewritten by the job while the stage runs: the worktree as it is, for `peek` (spec FR-45)."""
+    return f"{attempt_folder(feature_id, run_id, attempt)}/checkpoint.bundle"
+
+
+def peek_ref(feature_id: str) -> str:
+    """Where `peek` puts the newest checkpoint on the laptop: a ref that is not a branch, so nothing
+    can be committed onto it by accident (spec FR-45)."""
+    return f"refs/sdd-cloud/peek/{feature_id}"
+
+
 def result_key(feature_id: str, run_id: str) -> str:
     """Create-only marker naming the attempt whose outputs are the run's result."""
     return f"{run_folder(feature_id, run_id)}/result.json"

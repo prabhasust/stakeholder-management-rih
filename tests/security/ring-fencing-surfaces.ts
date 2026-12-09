@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-019" | "F-023" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -132,6 +132,42 @@ export const RISK_SURFACES: readonly RingFencingSurface[] = [
 ];
 
 /**
+ * F-021's commitment surfaces (FR-017, FR-027, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; CR-F021-02 D). In
+ * their own list for the same reason as F-014's. A surface whose test a later task writes names the file that task creates
+ * (`tests/security/commitment-ring-fence.test.ts` checks that every named file exists by the code gate).
+ */
+export const COMMITMENT_SURFACES: readonly RingFencingSurface[] = [
+  { id: "commitment-list", builtBy: "F-021", checkedBy: "tests/system/commitment-list.test.ts",
+    roleRule: "Only commitments the user may open are listed, and the total and group totals count those rows only; at most 1,000 are read; a filter value naming a hidden id gives an empty page" },
+  { id: "commitment-search", builtBy: "F-021", checkedBy: "tests/system/commitment-list.test.ts",
+    roleRule: "A keyword matches the titles of commitments already read as the user; the keyword is never logged" },
+  { id: "commitment-role-filter", builtBy: "F-021", checkedBy: "tests/system/commitment-role-filter.test.ts",
+    roleRule: "Links are read as the user, only for commitments already visible; a link the user may not open never makes a match; a cut read says so" },
+  { id: "commitment-board", builtBy: "F-021", checkedBy: "tests/system/commitment-board.test.ts",
+    roleRule: "As the list: four columns of at most 25 visible commitments, each column total counts visible commitments only" },
+  { id: "commitment-page", builtBy: "F-021", checkedBy: "tests/system/commitment-page.test.ts",
+    roleRule: "A commitment the user may not open is the same 404 as a missing id; each list on the page is filtered; a hidden field is null and named; a restricted read is logged first" },
+  { id: "commitment-removed-list", builtBy: "F-021", checkedBy: "tests/system/commitment-board.test.ts",
+    roleRule: "Only removal kinds the caller may restore, in scope; anyone else gets an empty page" },
+  { id: "commitment-write-requests", builtBy: "F-021", checkedBy: "tests/system/commitment-create.test.ts",
+    roleRule: "Each person, source, owner, consulted and informed id is read as the user first; a hidden one gets the reply of an unknown one" },
+  { id: "commitment-link-ends", builtBy: "F-021", checkedBy: "tests/system/commitment-links.test.ts",
+    roleRule: "Needs edit on the commitment; the link must be on that commitment, else the one 404" },
+  { id: "commitment-home", builtBy: "F-021", checkedBy: "tests/system/commitment-home.test.ts",
+    roleRule: "Counts the user's own open commitments that they may open; no view right gives mayOpenList false and zeros" },
+  { id: "person-and-organisation-commitments", builtBy: "F-021", checkedBy: "tests/system/commitment-register-lists.test.ts",
+    roleRule: "The person and organisation pages list only commitments the user may open; a removed one is left out" },
+  { id: "commitment-timeline-entries", builtBy: "F-021", checkedBy: "tests/system/commitment-timeline-kind.test.ts",
+    roleRule: "Read only through F-006 as the user; cancelled and removed commitments are not entries" },
+  { id: "commitment-follow-up", builtBy: "F-021", checkedBy: "tests/system/commitment-from-interaction.test.ts",
+    roleRule: "Offered only when the user may create a commitment; the hand-over holds only people the user may open" },
+  { id: "commitment-reminder-answer", builtBy: "F-021", checkedBy: "tests/security/commitment-reminder-content.test.ts",
+    roleRule: "Recipients are only users who may open the commitment; ids only; kind, days, title and due date only for a general commitment; returned by no backend-for-frontend door" },
+  { id: "commitment-reminder-schedule", builtBy: "F-021", checkedBy: "tests/system/commitment-reminder-schedule.test.ts",
+    roleRule: "A configuration setting: only the hub administrator changes it" },
+];
+
+/**
  * F-016's interaction surfaces (FR-011, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; T008). In their own list,
  * as F-014's are, so F-006's pack stays as F-006 built it.
  */
@@ -152,6 +188,51 @@ export const INTERACTION_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Only the holder of the removal kind's right sees removed interactions of that kind, in scope and level; drafts only for their owner; every other role gets nothing" },
   { id: "interaction-type-list", builtBy: "F-016", checkedBy: "tests/system/interaction-type-list.test.ts",
     roleRule: "Every role holder gets the active types; only a user who may change configuration gets the stored list and its version; a user with no role is refused; no hub record is read" },
+];
+
+/**
+ * F-018's capture surfaces (FR-028, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; T017). In their own list, as
+ * F-014's are. Some of the tests named are written by later tasks; `capture-ring-fence.test.ts` fails until all exist.
+ */
+export const CAPTURE_SURFACES: readonly RingFencingSurface[] = [
+  { id: "capture-inbox", builtBy: "F-018", checkedBy: "tests/system/capture-inbox.test.ts",
+    roleRule: "Only a user who may use capture, and only their own new items; restricted or ring-fenced reads are logged and fail closed" },
+  { id: "capture-review", builtBy: "F-018", checkedBy: "tests/system/capture-people-matching.test.ts",
+    roleRule: "The owner only; people are matched only to ones the user may open; note text only with the column profile" },
+  { id: "capture-source", builtBy: "F-018", checkedBy: "tests/system/capture-source.test.ts",
+    roleRule: "The owner only, read from their own mailbox or calendar and never kept; no read while opted out for a matched item" },
+  { id: "capture-count", builtBy: "F-018", checkedBy: "tests/system/capture-inbox.test.ts",
+    roleRule: "Counts the user's own new items and nobody else's" },
+  { id: "capture-header-control", builtBy: "F-018", checkedBy: "tests/e2e/capture-inbox.spec.ts",
+    roleRule: "Shows the count door's own count, and is absent for a user who may not use capture" },
+  { id: "capture-home-card", builtBy: "F-018", checkedBy: "tests/e2e/capture-inbox.spec.ts",
+    roleRule: "Shows the count door's own count and a link, and is absent for a user who may not use capture" },
+  { id: "capture-timeline-save-place", builtBy: "F-018", checkedBy: "tests/e2e/capture-inbox.spec.ts",
+    roleRule: "Help words and a link only; it reads and shows no record" },
+  { id: "capture-already-recorded", builtBy: "F-018", checkedBy: "tests/integration/capture-already-recorded.test.ts",
+    roleRule: "The interaction is read as the user; one they may not open shows nothing, neither its id nor its owner" },
+  { id: "capture-attachment-status", builtBy: "F-018", checkedBy: "tests/integration/capture-waiting-attachments.test.ts",
+    roleRule: "The interaction must be readable first; only the user's own waiting files, so others get an empty list" },
+  { id: "interaction-documents", builtBy: "F-018", checkedBy: "tests/integration/capture-attachments.test.ts",
+    roleRule: "A hidden, missing or removed interaction is the one 404; each document is checked as the user, hidden ones absent and not counted" },
+  { id: "capture-rate", builtBy: "F-018", checkedBy: "tests/system/capture-rate.test.ts",
+    roleRule: "The user's own counts and rate only; there is no door for another user or a team" },
+  { id: "capture-opt-in", builtBy: "F-018", checkedBy: "tests/system/capture-opt-in.test.ts",
+    roleRule: "The user's own decision only; its rows are never edited, and none is written while matching is not switched on" },
+  { id: "capture-tick-settings", builtBy: "F-018", checkedBy: "tests/e2e/capture-session-tick.spec.ts",
+    roleRule: "Only a user who may use capture; gives the interval and whether matching is available, and no record" },
+  { id: "capture-matching-run", builtBy: "F-018", checkedBy: "tests/security/capture-owner-only.test.ts",
+    roleRule: "Reads the user's own calendar after reading their decision again, and returns counts only" },
+  { id: "capture-outlook-add-in-pane", builtBy: "F-018", checkedBy: "tests/security/capture-other-reference.test.ts",
+    roleRule: "Saves only from the user's own mailbox and returns an outcome line; another user's reference is the not-found reply" },
+  { id: "capture-teams-tab", builtBy: "F-018", checkedBy: "tests/e2e/capture-teams-sign-in.spec.ts",
+    roleRule: "The web app and its doors as in a browser; nothing is shown without the hub's own sign-in" },
+  { id: "capture-scenario-user-actions", builtBy: "F-018", checkedBy: "tests/unit/capture-user-actions.test.ts",
+    roleRule: "Test only: each action runs as the named user through the same doors" },
+  { id: "capture-support-alerts", builtBy: "F-018", checkedBy: "tests/integration/capture-waiting-attachments.test.ts",
+    roleRule: "A flow, a reason and a time inside the managed service; no content, name or address" },
+  { id: "capture-logs-and-diagnostics", builtBy: "F-018", checkedBy: "tests/security/capture-note-text.test.ts",
+    roleRule: "Request ids and outcomes only; no content and no note text" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

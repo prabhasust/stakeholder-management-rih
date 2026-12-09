@@ -1,5 +1,5 @@
-// CalendarPort 1.0.0: what the hub may ask the Outlook calendar connector, CON-03 (FR-005 to FR-011;
-// contracts/outlook-ports.md; data-model §1 and §3).
+// CalendarPort 1.1.0: what the hub may ask the Outlook calendar connector, CON-03 (FR-005 to FR-011;
+// contracts/outlook-ports.md; data-model §1 and §3). 1.1.0 adds `sharedIdentity` on an event (F-018 CR-F018-03).
 // The port reads the signed-in, opted-in user's own events, reports changes since a point the caller holds, and looks
 // after change subscriptions. It is stateless: the caller supplies the opt-in state, the change point and, for
 // notifications, a lookup of each subscription's client state and opt-in state (ADR-F017-03). There is deliberately
@@ -60,6 +60,8 @@ export interface CalendarEvent {
   seriesRef: string | null;
   isCancelled: boolean;
   body: { format: "text" | "html"; content: string };
+  /** The same for one meeting in every attendee's calendar (Graph `iCalUId`); `null` when Graph sends none. */
+  sharedIdentity: string | null;
 }
 
 export interface EventPage {

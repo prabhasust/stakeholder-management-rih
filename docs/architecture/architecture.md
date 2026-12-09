@@ -4408,3 +4408,576 @@ values and the UI contract texts return. No data migration and no pack change.
 | `specs/052-theme-version-3-light/plan.md` | plan stage | see G3 pack |
 | `specs/052-theme-version-3-light/design/target.html` | version 3 target | see G3 pack |
 | `design/design-system.md` | version 3 section 0 | `55dee2c4789c` |
+
+## 18. F-018 capture (built in simulated mode; awaiting G5)
+
+**As built (T079).** The Outlook add-in pane is **not built** (DEC-F018-13 open), so the parts below that name it
+describe the save door's caller to come. `readChosenEvent` is not built (DEC-F018-05 open). Calendar matching is built
+and shipped **off** (DEC-F018-27). Sequences S1 to S8 below follow the code.
+
+**Proposal (G3).** Source: `specs/018-capture/plan.md`, ADR-F018-01 to ADR-F018-06, `architecture/change-requests.md`
+(CR-F018-01 to CR-F018-07). Names as in `specs/018-capture/data-model.md` and `contracts/`. Every call that reaches
+Outlook, SharePoint or Dataverse is made as the signed-in user; no service identity, stored token, subscription or
+background read is used (Q2).
+
+### 18.1 Context (delta)
+
+```mermaid
+flowchart LR
+  user([Engager]) -->|Save to Hub| addin[Outlook add-in pane]
+  user -->|browser or Teams tab| web[Web app: capture inbox, review, profile]
+  addin -->|item reference + hub token| bff[Backend-for-frontend: capture doors]
+  web -->|hub token| bff
+  bff -->|CON-02 as user| mail[(SYS-002 Outlook mail)]
+  bff -->|CON-03 1.1.0 as user| cal[(SYS-021 Outlook calendar)]
+  bff -->|CON-05 as user| sp[(SYS-004 SharePoint)]
+  bff -->|CON-08 as user| dv[(SYS-006 Dataverse)]
+  bff -->|record.change, flow.failed| f008[F-008 audit and security events]
+  teams[SYS-003 Teams client] -. hosts .-> web
+  entra[SYS-001 Entra ID] -. sign-in, nested app auth .-> web
+  entra -. sign-in .-> addin
+  officejs[Microsoft office.js host] -. static script only .-> addin
+```
+
+New: the Outlook add-in pane (only if DEC-F018-13 is approved), the Teams app package, the capture doors, four
+owner-only tables. No new backend system.
+
+### 18.2 Containers and trust boundaries
+
+```mermaid
+flowchart TB
+  subgraph device[User device]
+    web[Web app: capture screens and session tick]
+    pane[Outlook add-in page]
+    tab[Teams tab: the same web app]
+  end
+  subgraph backend[Backend-for-frontend, one process]
+    doors[Capture doors]
+    domain[Capture domain: access, fit-to-column, matching, attachments]
+    locks[In-memory locks: source, identity, run, attachment]
+    f016[F-016 confirmed write]
+    gateways[Outlook and documents gateways]
+  end
+  subgraph m365[Microsoft 365, as the signed-in user]
+    dv[(Dataverse: capture item, four owner-only tables, interaction)]
+    mail[(Outlook mail and calendar)]
+    sp[(SharePoint)]
+  end
+  f008[F-008 audit and security events]
+  web -->|HTTPS, hub token| doors
+  pane -->|HTTPS, hub token, item reference| doors
+  tab -->|HTTPS, hub token| doors
+  doors --> domain
+  domain --> locks
+  domain --> f016
+  domain --> gateways
+  domain -->|CON-08| dv
+  f016 -->|CON-08| dv
+  gateways -->|CON-02, CON-03| mail
+  gateways -->|CON-05| sp
+  domain -->|ids and reasons only| f008
+```
+
+| Container | Trust boundary | What crosses it | Control |
+|---|---|---|---|
+| Browser (web app, `apps/web/src/features/capture/`) | TB-A user device ↔ backend | hub token; capture items, own counts, own rate; source shown, never kept | F-004 token checks; owner-only reads |
+| Outlook add-in pane (`apps/outlook-add-in/`) | TB-B Outlook client ↔ backend | one item reference, hub token | `ReadItem` only; CSP allows the hub and office.js host only (DEC-F018-13) |
+| Teams tab (SYS-003) | TB-C Teams client ↔ web app | address host values; token via nested app auth | no data sent to Teams; failed sign-in shows no data |
+| Backend capture doors (`services/bff/src/api/capture-*doors.ts`, `capture/`) | TB-D backend ↔ connectors | user token per call | F-006 decisions; capture right; per-user run lock; identity lock |
+| Records store (Dataverse / records mock) with **RS-21** | TB-E backend ↔ store | capture records, interactions, documents rows | owner-only for five tables (`x-owner-column: user`), service identity refused, RS-17 count excludes them |
+| Outlook mail and calendar (CON-02, CON-03) | TB-F backend ↔ Microsoft 365 | `/me` reads only | delegated token; opt-in state; privacy skip |
+| SharePoint (CON-05 through F-007's gateway) | TB-F | file content in transit only | folder by scope and level; label by CON-05 |
+| F-008 | internal | events with ids only, no content | payload-free |
+| Scenario engine (F-043) | test only | `user.action` as the named user | never deployed |
+
+### 18.3 Data flows
+
+| Flow | From → to | Data | Kept? |
+|---|---|---|---|
+| Save | add-in → backend → CON-02/CON-03 → Dataverse | reference; header, people, attachment list | item with references and people only (no body, no content) |
+| Match | web tick → backend → CON-03 → Dataverse | ended events since the read point | items, rate records, read point |
+| Review | web → backend → Dataverse; source via CON-02/CON-03 | item; live original | original not kept |
+| Confirm | web → backend → Dataverse (one change set) | interaction, links, topics, item, rate, waiting refs | yes (records) |
+| Store attachment | backend → CON-02 → CON-05 → Dataverse | file content in transit | file in SharePoint; document row; no content in the hub |
+| Alerts | backend → F-008 | `flow.failed` with flow and reason | event only |
+
+### 18.4 Text sequences (each with its failure path)
+
+**S1 — Save an email from Outlook**
+
+```text
+User -> Add-in: Save to Hub (open email)
+Add-in -> Entra (nested app auth): hub token for the user
+Add-in -> Backend: POST /api/v1/capture/saves {sourceType: email, reference} (token, Idempotency-Key)
+Backend: capture right (FR-040); captureAccessOf(user)
+Backend -> CON-02: readSavedMessage(reference) as the user (/me)
+Backend: per-user source lock (the same one matching takes)
+Backend -> CON-08: own items for this source (user eq me)
+Backend -> CON-08: create capture item (new; origin saved; people, fields, attachment keys, sharedIdentity) as the user
+Backend -> F-008: audit + record.change (ids only)
+Backend --> Add-in: 201 {outcome: created} -> "Saved to your capture inbox."
+
+Failure paths:
+Another user's or missing message -> CON-02 not_found -> 404 source_not_found (one body), no item
+Already new / confirmed -> 200 already_saved / already_confirmed, nothing created
+Mail throttled after retries -> 503 source_throttled, Retry-After -> "Your email was not saved yet. Try again in a minute."
+Mail down, slow or bad data, or more than 250 attachments -> 503 source_unavailable, no item
+Record store down -> 503, no item
+No capture role or no team scope -> 403 capture, no read
+```
+
+**S2 — Save a meeting**
+
+```text
+Add-in -> Backend: POST /api/v1/capture/saves {sourceType: calendar-event, reference}
+Backend -> CON-08: current opt-in decision (R1)
+opted in:     Backend -> CON-03: readEvent(eventRef, opted_in) as the user
+not opted in: refused before any calendar read (readChosenEvent is not built, DEC-F018-05)
+Backend: not cancelled? ended? -> create item (calendar-event, sharedIdentity from iCalUId)
+Backend --> Add-in: 201 created
+
+Failure paths:
+Private / confidential / personal or unreadable -> not_found -> 404 meeting_not_saved; nothing stored
+Not ended -> 409 meeting_not_ended; cancelled -> 409 meeting_cancelled
+Not opted in and DEC-F018-05 not approved -> 409 calendar_matching_off, no calendar read
+Matching not switched on and DEC-F018-05 not approved -> 409 meeting_save_not_available, no calendar read
+Item already new or confirmed (also from matching) -> 200 already_saved / already_confirmed
+```
+
+**S3 — Opt in and out (R1)**
+
+```text
+Web -> Backend: GET /api/v1/capture/calendar-matching
+Matching not switched on (until DEC-F018-27 has a recorded yes): answer off; PUT on -> 409
+  calendar_matching_not_available; nothing is read or written. Otherwise:
+Backend -> CON-08: newest opt-in row not archived (user eq me; rows are hub-wide, DEC-F018-27)
+  none -> create {decision: off, recordedBy: no_readable_record} -> answer off
+  on, written under other access -> change set [row off access_changed; archive older rows] -> answer off
+Web -> Backend: PUT {state: on}
+Backend -> CON-08: change set [row on + access; archive older rows; read point {optIn, readUpTo: null}]; audit
+Web -> Backend: PUT {state: off}
+Backend -> CON-08: change set [row off + access; archive older rows; read point discarded]; audit
+
+Failure paths:
+Store down -> 503; the setting is unchanged and the screen says so; nothing is read
+Access changed and changed back, with a request in between -> the "off" row wins -> no calendar read (TS-14)
+```
+
+**S4 — Matching run from the session tick**
+
+```text
+Web (sign-in, then every 10 min) -> Backend: POST /api/v1/capture/calendar-matching/runs (user's token)
+Backend: matching not switched on -> answer off, no store or calendar read
+Backend: per-user run lock (second request -> running)
+Backend -> CON-08: current decision (R1); off -> answer off, no read
+Backend -> CON-08: read point for the current opt-in
+Backend -> CON-03: first, re-read own new matched items ended in last 7 days (<= 20); cancelled -> mark meeting_cancelled
+loop windows <= 31 days from max(optIn, readUpTo) to now, <= 20 pages of 100
+  Backend -> CON-03: listEvents(window, opted_in) as the user
+  Backend: select ended, not cancelled, not declined by user, a non-declined external match the user may open
+  for each selected event
+    Backend: per-user source lock (the same one save takes)
+    Backend -> CON-08: current decision again; off -> stop
+    Backend -> CON-08: own item for this event? (any status) -> skip, adding its rate record if it has none
+    Backend -> CON-08: create capture item (origin matched), then its rate record (two writes); audit + record.change
+  end
+end
+Backend -> CON-08: read point readUpTo = end of the last window read in full (once, at the end of the run; If-Match)
+Backend --> Web: 200 {state: ran | partly_read, offered}
+
+Failure paths:
+Calendar down / slow / throttled -> run stops; the failed run and the last full window are saved; retried next tick
+3 failed runs in a row (counted on the read point) -> F-008 flow.failed (capture-matching, calendar_unavailable), once
+Opt-out during the run -> no further item created, nothing more written
+Record store down -> 503; items already made stay; one that missed its rate record gets it on a later run
+```
+
+**S5 — Open an item and "Already recorded"**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/review
+Backend -> CON-08: own item (user eq me); 404 if not own
+Backend: match people over people the user may open (name on the day)
+Backend -> CON-08: interactions where sharedIdentity = item's, as the user (F-006)
+  found + links every matched person -> change set [item confirmed, pointer, values emptied; rate confirmed]; audit -> kind closed
+  found, not every person -> alreadyRecorded needs_owner (owner name), canConfirm false
+  not found (or not openable) -> ordinary review
+Backend: access-log entry if restricted or ring-fenced; note text only with the column profile (logged)
+Backend --> Web: 200 CaptureReview
+
+Failure paths:
+Access log down for a logged read -> 503 log_unavailable, nothing returned
+Store down -> 503; the inbox stays as it was
+```
+
+**S6 — Confirm with attachments**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/confirm (If-Match, Idempotency-Key, ConfirmRequest)
+Backend (before the kept reply): own item; note item without profile -> 403 note_masked; F-006 create decision
+Backend (once per key): item still new and If-Match current; F-016's hidden-links question (confirm is closed
+  wherever F-016's is)
+Backend: withIdentityLock(sharedIdentity, or the item's id)
+  Backend: Already-recorded check again -> found -> 409 already_recorded, nothing saved
+  Backend: source check (email: CON-02 read as the user; meeting: reference = item's own, no read; note: none)
+  Backend: F-016 confirm rules
+  Backend -> CON-08: change set [interaction confirmed; links; topics; item confirmed+emptied; rate; waiting refs
+    that fit; one remainder row if some do not] (<= 60 writes)
+end lock
+Backend -> F-008: audit + record.change
+under the user's attachment lock:
+  while a remainder row has keys: change set [<= 59 waiting refs (ids from item id + key); remainder row keys removed]
+  for at most 10 waiting refs: CON-02 readAttachment -> F-007 gateway storeDocument
+  stored with label -> change set [create srih_document (id = hubDocumentId); associate; archive ref]
+Backend --> Web: 201 {interactionId, attachments[state]}
+
+Failure paths:
+Rule not met -> 400 with F-016's words, nothing saved; edits kept on screen
+Email gone -> 409 source_gone; mail down -> 503 source_unavailable; nothing saved
+Store down or timeout after send -> 503 / outcome_unknown; change set all or nothing; item stays new
+Attachment named that is not in the message, or a storable one not named -> 400 attachment_not_listed, nothing saved
+Follow-up change set fails -> interaction saved; remainder row keeps the keys; the session retry writes them
+Documents down -> interaction saved; attachment "Not stored yet" (owner only)
+Label not applied -> "Stored, label not applied"; no document row; flow.failed alert at the first result
+```
+
+The interaction is created already confirmed inside the change set, so rule RS-05 (its people) must be judged at the
+end of the set. The records mock does so; **[Confirm]** in the sandbox that the real store does the same.
+
+**S7 — Waiting attachment retry**
+
+```text
+Web (tick) -> Backend: POST /api/v1/capture/waiting-attachments/retries
+Backend -> CON-08: own due remainder rows -> write their missing refs (follow-up change sets, as S6)
+Backend -> CON-08: own waiting refs due now (<= 10, oldest due first)
+for each: Backend -> CON-08: interaction readable by the user?
+          Backend -> CON-02: readAttachment as the user
+          Backend -> F-007 gateway: storeDocument(same hubDocumentId; folder for scope and level now)
+          stored with label -> document row + associate; archive ref
+Backend --> Web: 200 {stored, stillWaiting, failed}
+
+Failure paths:
+Email deleted -> email_gone; the user is told on the interaction
+Service unavailable, slow or throttling -> stays waiting; one alert at the 8th attempt, then hourly
+Any other failure, 8th time -> retries_used_up; flow.failed alert (no content)
+Interaction no longer openable -> interaction_closed; not stored; one alert
+Reference no longer readable by its owner -> never read, never retried (known limit)
+User signed out -> no request, so no attempt is used
+```
+
+**S8 — Teams tab sign-in**
+
+```text
+Teams -> Web: tab address ?host=teams&theme=...&page=home (F-010 R-09)
+Web -> MSAL nested app authentication: hub token for the Teams user (no second sign-in)
+Web -> Backend: GET /me (F-004); shell loads
+Web -> Backend: GET /api/v1/capture/settings; session tick starts for a capture user
+
+Failure paths:
+Nested app auth fails, or identity down -> "We couldn't sign you in through Teams. Sign in to continue."
+  with "Sign in", which asks Teams again with its own prompt; no record or count is shown
+A tab that offers no single sign-on at all -> F-004's sign-in
+```
+
+### 18.5 Processing locations added by F-018
+
+| Component | Region | In Australia? |
+|---|---|---|
+| Capture doors and domain | existing backend (F-011 Australian region when hosted) | Yes |
+| Capture records (5 tables) | Dataverse, Australia geography | Yes |
+| Stored attachments | SharePoint per catalogue | Yes |
+| Outlook add-in page | served with the web app | Yes |
+| office.js | Microsoft's script host [Confirm] | Not applicable: receives no hub data (DEC-F018-13) |
+| Teams client | user's device | Not applicable: no data sent |
+
+### 18.6 Rollback (F-018)
+
+Revert the F-018 merge commits, then `npm run generate` to rebuild the earlier pack. The new columns are optional and the
+tables are new, so nothing is migrated; F-016's write path returns to its door; CON-03 returns to 1.0.0. Packages under
+`dist/` are build output, never deployed. A person removes any add-in, Teams app or app-registration change made in the
+sandbox.
+
+## 19. F-021 commitments and obligations (built; checked against the code at the implement stage, T089)
+
+**Source**: `specs/021-commitments-and-obligations/plan.md`, ADR-F021-01 to ADR-F021-07, CR-F021-01 to CR-F021-10,
+contracts `commitment-bff.openapi.yaml` (15 operations), `commitment-reminders.md` and `reminder-schedule.schema.json`.
+**Status**: Built in simulated mode (the implement stage); sandbox checks are a person's (`specs/021-commitments-and-obligations/sandbox-handoff.md`).
+Differences from the plan are marked "as built" below. The background reminder read (the second half of S7) depends on DEC-F021-01, decided as
+option A, narrowed (a two-step read; `title` only for a `general` commitment). The owner lists the second CON-08
+service use in the integration catalogue before G4.
+
+### 19.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                                                            ^
+  Background service (commitment-reminders-check; after DEC-F021-01) --CON-08 listed read---+
+        |
+        +--> SupportAlertSink (UST support, when the reminder schedule is unreadable)
+  F-032 (later) --> dueRemindersOn(day) --> Teams (SYS-003, CON-04) and mail (SYS-002, CON-02), hub users only
+```
+
+New for F-021:
+- the commitment doors (5 read, 10 write);
+- the shared rules package `packages/commitment-rules`;
+- one new Dataverse table (`srih_commitmenthistory`) and four commitment columns;
+- a proposed read-only service use for the reminder answer.
+
+No new external system, and no direct call from the browser. F-021 sends nothing; Teams and mail are F-032's.
+
+### 19.2 Containers (delta)
+
+```text
+Web app
+  features/commitments/* (list with pinned "Overdue" and "Due soon", board, commitment page with highlights header,
+                          form, close / cancel / owner / consulted-and-informed dialogs, removed list)
+  shared/records/Board.tsx, PinnedGroups.tsx, WorkRecordHighlights.tsx   (new shared parts)
+  Home: "Due soon" card (row due-soon), hero part "n commitments due this week" (CR-F021-05), tile check-commitments
+        (as built: shared/records/home-hero-registry.ts, HomeHeroLine.tsx and use-due-soon-card.tsx; one summary read feeds both)
+  Timeline: commitment entry display, "New commitment" quick action, "Add commitment" follow-up place (F-016 registries)
+  Register pages: commitments list with Overdue marking and "Open commitments only", Commitments tab,
+                  "Next steps" opens the tab (CR-F021-03, CR-F021-09)
+  Navigation item my-commitments: built, title "Commitments" (CR-F021-04)
+Backend-for-frontend
+  api/commitment-doors.ts, commitment-write-doors.ts, commitment-link-doors.ts, commitment-removal-doors.ts,
+    commitment-problems.ts, commitment-door-registry.ts (each door goes through commitment-door-logging.ts, as built:
+    one payload-free line with the operation, outcome and request id)
+    --> commitments/* (commitment-lists, commitment-page, commitment-status, commitment-links, commitment-removal,
+                       commitment-summary, commitment-entry-kind, commitment-follow-up, commitment-write-input)
+    --> packages/commitment-rules (canberra-date, due-state, board-column, reminder-schedule, due-reminders)
+    --> F-006 access-reads / access-changes; access/may-own.ts (CR-F021-08) --> CON-08
+Background service (after DEC-F021-01)
+  jobs/commitment-reminders-check.ts --> adapters/commitment-reminder-reader.ts --> CON-08 (listed read)
+    --> packages/commitment-rules/due-reminders.ts; SupportAlertSink
+Connectors and mocks (CR-F021-01)
+  CON-08: commitment status enum; dueDate and status required; removal, dueDateSetOn, closedBy, closedOn;
+          restore for commitments; listRelated for consulted and informed; table srih_commitmenthistory
+  records mock: + RS-22 (history rows create and read only), restore extended (RS-12), + RS-23 (the listed reminder read,
+                after DEC-F021-01)
+packages/access-model (CR-F021-02): removal conditions decide commitments; class business for the history table;
+                validator for the setting commitment.reminders; ring-fencing registries name F-021
+Settings row: commitment.reminders = {"offsetsDays":[-7,-1,0],"overdueEveryDays":7}
+```
+
+**Trust boundaries**:
+- **B1** browser ↔ backend: user token; every door decides with F-006.
+- **B2** backend ↔ CON-08 as the signed-in user: store row and column security; the mock applies its copy.
+- **B3** (new, only after DEC-F021-01) background service ↔ CON-08 under the listed read-only service use.
+  - It covers the listed columns, the informed relationship, one setting and the access facts of named users.
+  - It is refused to user tokens.
+  - RS-23 refuses every other column, table and write.
+
+The reminder answer reaches F-032 inside the background service. F-032 later sends to Teams and mail, and re-decides
+the recipients at delivery.
+
+### 19.3 Data flows
+
+1. **List and board**: user → B1 → `listCommitments` / `getCommitmentBoard`.
+   - At most 1,000 commitments are read as the user (B2).
+   - Due state, pinned groups, board columns, totals and the title match are worked out over returned rows only
+     (`commitment-rules`).
+   - The role filter reads links as the user for those ids, 100 a call.
+2. **Commitment page**: the commitment, links, consulted, informed, history and source, read as the user.
+   - Each list is filtered to records the viewer may open; counts are the lengths of the returned lists.
+   - `madeTo` comes from `hasHiddenLinks`.
+   - The history closure note is masked whenever the description is hidden.
+3. **Writes**: F-006 decides, the change log is written, then CON-08 is called as the user. A status, owner or
+   due-date change and its history row are one change set on the commitment's version.
+4. **Home**: `getMyCommitmentsSummary`, as the user, gives the count for this week (Monday to Sunday, Canberra) and up
+   to 5 overdue or due-soon rows.
+5. **Timeline and register lists**: F-016's `getTimeline` calls the `commitment` kind, and F-014's linked list
+   carries the stored status and the due date; both run as the user. As built, the register's reply has no `dueState`
+   (F-014's contract allows no extra field), so the person and organisation screens work the overdue mark out from the
+   status and due date with `packages/commitment-rules` on today's Canberra date.
+6. **Reminder answer**:
+   - The background check job reads under B3 and calls `dueRemindersOn(day)`.
+   - Recipients are worked out per user with their current access.
+   - For a commitment above general, a reminder carries only the reference and the link: no kind, no days, no title.
+   - The job records counts only and sends nothing.
+   - An unreadable schedule means no reminders and a support alert.
+
+### 19.4 Text sequences (each with its failure path)
+
+**S1 — Open the list (with pinned groups)**
+
+```text
+Web app -> Backend: GET /api/v1/commitments?status=open (token, X-Request-Id)
+Backend -> F-006: decide view
+Backend -> CON-08: list commitments (as the user; up to 10 pages, 1,000 rows; removed left out)
+Backend: today = Canberra date of now; dueState, pinnedGroup per row (packages/commitment-rules)
+Backend: with q, keep rows whose title holds every word; with role, list links (role, artefact in ids, 100 a call)
+Backend -> CON-08: hub user names whereIn owners of the page shown
+Backend: overdue (due asc), due soon (due asc), then the chosen sort; totals over returned rows
+Backend --> Web app: 200 CommitmentPage (rows, total, groupTotals, complete)
+
+Failure paths:
+More than 1,000 commitments, or a role's link read cut off -> complete=false -> the screen says the list may be short
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Filter names a hidden or unknown id -> 200 with no rows (never a different status)
+dueFrom 2026-02-30 -> 400 bad_request field=dueFrom (bad_date)
+```
+
+**S2 — Open the board and move a card (two users at once)**
+
+```text
+Web app -> Backend: GET /api/v1/commitments/board
+Backend -> F-006: decide view; read as S1 (every status)
+Backend: boardColumn per row; 4 columns, first 25 rows each, total per column; cancelled on none
+Backend --> Web app: 200 CommitmentBoard
+User A ("Move to..." In progress) -> Backend: PUT /api/v1/commitments/{id}/status {in-progress}, If-Match v3, Idempotency-Key kA
+User B (drag to Done; close dialog filled) -> Backend: PUT .../status {done, closureNote}, If-Match v3, Idempotency-Key kB
+Backend -> F-006: decide edit (each caller); change log entry
+Backend -> CON-08: applyChangeSet A [update status If-Match v3; create history row status open->in-progress]
+CON-08 --> Backend: applied (v4)
+Backend -> CON-08: applyChangeSet B [... If-Match v3 ...] --> 412; nothing of B written
+Backend --> A: 200 CommitmentRecordView (an overdue card stays in Overdue with the "In progress" pill)
+Backend --> B: 412 conflict -> "Someone changed this first. Nothing was changed." + the card in its current column
+
+Failure paths:
+Caller may not edit -> no move offered; a direct call -> 403 not_allowed, nothing changed
+Move to Done without a note -> the dialog asks first; a direct call -> 400 closure_note_required
+Status "overdue" sent -> 400 not_on_list field=status
+Column holds more than 25 -> "Show all <n> in the table" -> S1 with column=<id>
+Store failure -> 503 unavailable / outcome_unknown; the card returns to its column; input kept
+```
+
+**S3 — Open one commitment**
+
+```text
+Web app -> Backend: GET /api/v1/commitments/{id}
+Backend -> F-006: decide view; read the commitment as the user (restricted: access-log entry first)
+Backend -> CON-08: links of the commitment (as the user); persons on them (as the user); hasHiddenLinks
+Backend -> CON-08: listRelated consulted, informed (as the user); internal persons as the user
+Backend -> CON-08: history rows (child-of, as the user); source interaction (as the user)
+Backend: madeTo = first visible external person by linkDate, "and n more" / hidden / none
+Backend: mask closureNote and every history closureNote when description is hidden
+Backend --> Web app: 200 CommitmentRecordView (counts = list lengths; actions from F-006)
+
+Failure paths:
+Hidden or missing -> 404 (one body) -> the hub's not-found page
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+Source hidden, removed or missing -> source = null -> "None recorded." (the commitment still opens)
+Store failure -> 503 / 429 as S1
+```
+
+**S4 — Create a commitment from an interaction**
+
+```text
+Interaction page -> Web app: "Add commitment" (follow-up place filled by F-021) -> form pre-linked (source + people with roles)
+Web app -> Backend: POST /api/v1/commitments {title, madeBy, owner, dueDate, status, scope, sensitivity,
+                     sourceInteraction, people[], consulted[], informed[]}, Idempotency-Key k
+Backend -> F-006: decide create on the proposed facts (responsiblePerson = owner)
+Backend: owner rule (mayOwnRecord with the named user's access); each name: internal person (as the user) + mayOpen
+Backend -> CON-08: read each person and the source interaction as the user
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [create commitment (dueDateSetOn = today); create links; associate consulted and
+                                    informed; create history rows]
+Backend --> Web app: 201 CommitmentRecordView
+Retry with k -> F-006 decides again -> kept reply; nothing created twice
+
+Failure paths:
+Role may not create (or an Engager naming another owner) -> 403 not_allowed -> plain message, nothing saved
+Empty required field / title over 200 / madeBy off list / status not open or in-progress -> 400, field named
+Owner cannot own -> 400 owner_cannot_own field=owner
+Consulted or informed not a hub user, or may not open -> 400 name_not_allowed (one body; names the list, not the person)
+Person or role hidden or unknown -> 400 record_not_found; wrong side -> wrong_side_role; retired -> retired_value
+Source hidden or removed -> 400 source_not_openable
+Body over 20,000 characters -> 413 payload_too_large
+Store failure -> 503 unavailable / outcome_unknown; the form keeps the input; a change set is never half applied
+```
+
+**S5 — Close, cancel and reopen**
+
+```text
+Web app -> Backend: PUT /api/v1/commitments/{id}/status {done, closureNote}, If-Match v4, Idempotency-Key k
+Backend -> F-006: decide edit; read the commitment as the user (not removed); change log entry
+Backend -> CON-08: applyChangeSet [update status=done, closureNote, closedBy, closedOn If-Match v4;
+                                    create history row status open->done with the note]
+Backend --> Web app: 200 CommitmentRecordView (leaves the default list; board column Done)
+Reopen: PUT .../status {open} -> [update status=open, closureNote, closedBy, closedOn emptied;
+                                  create history row done->open]   (the earlier note stays in the done row)
+
+Failure paths:
+Done without a note -> 400 closure_note_required; Cancelled without a reason -> 400 cancel_reason_required
+closureNote sent with open or in-progress -> 400 field=closureNote
+Same status again -> 200, no change, no history row
+Removed commitment -> 400 commitment_removed
+Stale version -> 412 conflict; store failure -> 503, input kept
+```
+
+**S6 — Soft delete, archive and restore**
+
+```text
+Web app -> Backend: POST /api/v1/commitments/{id}/remove {removal: soft-deleted}, If-Match, Idempotency-Key
+Backend -> F-006: decide delete with condition soft-delete (S&E Lead, in scope)  [archive: condition archive, Data Steward]
+Backend -> F-006: change log entry
+Backend -> CON-08: update state=archived, removal=soft-deleted (links, associations and history kept)
+Backend --> Web app: 200 CommitmentRecordView (removal set); it leaves every list, board, count, Home card, timeline, reminder
+Restore: POST .../restore -> F-006 delete with the condition of the removal kind -> CON-08 restoreRecord (RS-12, extended)
+
+Failure paths:
+Wrong right for the kind (an archive right asking for soft delete) -> 403 not_allowed (not offered on screen)
+Already removed -> 400 already_removed; restore an active one -> 400 not_removed
+DELETE /api/v1/commitments/{id} -> 403 not_allowed (never_deleted), logged; nothing changes
+Store failure -> 503; nothing half applied
+```
+
+**S7 — Change the reminder schedule; work out the reminders due on a day**
+
+```text
+Hub administrator -> Backend: F-006 setting-change door, key commitment.reminders, value JSON, If-Match
+Backend -> F-006: decide edit on the configuration row (hub administrator only); validator reminder-schedule.schema.json
+Backend -> CON-08: update the setting (as the user) --> 200; the next answer uses it (no code release)
+
+Background service (daily, after DEC-F021-01): commitment-reminders-check
+Job -> CON-08 (listed read, B3): setting commitment.reminders
+Job -> CON-08 (listed read, step 1): open, active commitments (listed columns, no title); informed relationship
+Job -> CON-08 (listed read, step 2): title, for commitments whose sensitivity is general only
+Job -> CON-08 (listed read): access facts of each owner and informed user
+Job: dueRemindersOn(day): offsets and weekly overdue from D; nothing before dueDateSetOn; owner (+ informed if overdue);
+     each recipient kept only if mayOpen with their current access; kind, days, title and dueDate only when sensitivity is general
+Job: records counts in the run history; sends nothing (F-032 delivers later)
+
+Failure paths:
+Not a hub administrator -> 403 not_allowed; value breaks the schema -> 400 field=value; the earlier value is kept
+Setting missing, not JSON or breaks the schema -> scheduleReadable=false, no reminder due, SupportAlertSink raised;
+  no user sees an error
+A recipient may no longer open the commitment -> left out, counted in notRemindedCount, never named
+Sensitivity missing or unknown -> treated as restricted (reference, link and kind only)
+Store down or throttled -> the run fails and is retried under F-012's job rules; no partial answer is used
+Before DEC-F021-01: the job is not registered; the store refuses a service identity (dataverse-store-call.ts:10)
+```
+
+### 19.5 Processing locations added by F-021
+
+None new:
+- Commitment screens are part of the web app.
+- The commitment doors and the rules package run in the backend-for-frontend.
+- The check job runs in the background service.
+- F-011 hosts all three.
+- The history table is in SYS-006: Dataverse, in Australia per the catalogue.
+- Locally, everything runs on loopback.
+
+### 19.6 Rollback (F-021)
+
+1. If F-032 has merged, revert its reminder reader first.
+2. Revert the F-021 merge commits, which include CR-F021-01 to CR-F021-10.
+3. Run `npm run generate` to rebuild pack 2.14.0.
+
+No data migration is needed in simulated mode, because the history table holds only F-021 rows. A real store would
+need the three regenerated statuses and the setting value set back.
+
+### 18.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/018-capture/spec.md` | G2-approved | `b7c507508356` |
+| `specs/018-capture/plan.md` | plan stage | see G3 pack |
+| `specs/018-capture/data-model.md` | plan stage | see G3 pack |
+| `specs/018-capture/contracts/capture-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/018-capture/contracts/capture-ports.md` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/plan.md` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |

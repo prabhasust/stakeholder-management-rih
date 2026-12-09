@@ -1,0 +1,14 @@
+gate: G5
+feature: 018-capture
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-09"
+conditions: []
+artifacts:
+  - path: specs/018-capture/tasks.md
+    sha256: "d29c9b044f549959ddc84afd8e4dd2c0a0d7865c933556ab733314047659369d"
+  - path: governance/packs/018-capture/G5-pack.md
+    sha256: "a9138e1effd24d56afa035ea85f3a4bd69db34f4bec955ab1b9b58ba28d57ce9"
+notes: "F-018 code gate (G5) approved by the coordinator under DLG-001, 9 Dec 2026.\n\nSecurity items accepted by the product owner as security lead, in chat (\"Accept, close F-018\"): G5 pack section 5 items 3 (simulated labels stand-in behind a second documents gateway, simulated only), 4 (capture queries ask for the user's own items; F-006's second check drops anything outside scope or level, fails closed; OI-10 sandbox check) and 9 (DEC-F018-05, -13, -27, OI-02, OI-10 stay open and are built only in their restrictive interims).\n\nFirst-load budget: owner decision \"Raise budget, follow-up\" - 180,000 bytes gzip (CR-F018-08, ADR-F018-07); measured 174,097.\n\nEvidence (Observed by the coordinator): 87 of 87 tasks ticked; Spectral 0 errors; gitleaks no leaks on chore/sdd-factory-setup..sdd/F-018; pack 2.15.0 with the owner's GEN-021 and GEN-009-R11; second base merge b56277fb clean; type-check, lint, size, design-token and theme contract tests pass (177); capture pictures retaken in the navy theme (42 passed) and looked at; whole suite 9,824 of 9,852 with every other failure passing alone (DEC-TEST-LOAD-01), including the post-merge re-runs.\n\nStale G3 plan documents re-approved as the tasks told the builder to update them (T002, T003): plan.md, data-model.md, contracts/capture-bff.openapi.yaml, contracts/capture-screens-ui.md, test-strategy.md. Idempotency-Key on runCalendarMatching and retryWaitingAttachments accepted (G5 pack item 1).\n\nAccepted with blocking checks listed in the pack (--accept-blocking); non-security items carried as follow-ups: FU-F018-01 trim the first load before F-036 G4; FU-F018-02 Capture inbox current-item style in the navy sidebar; G5 items 2, 5, 6, 7, 8 (RS-05 sandbox check, RS-21 id shared with F-023, meeting throttle wording, CAP-C07 pack data, data steward menu item). Sandbox checks in the hand-off note are for a person. UAT (uat.md) runs before G7."

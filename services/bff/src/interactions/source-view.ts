@@ -103,7 +103,7 @@ async function readSource(gateways: SourceGateways, claims: VerifiedClaims, requ
   return readEmail(gateways, claims, requestId, source.id);
 }
 
-/** The answer of "View source" for one interaction. */
+/** The answer of "View source" for one interaction. A `note` has no original to open, so it answers `no_source`. */
 export async function viewSource(gateways: SourceGateways, claims: VerifiedClaims, requestId: string, saved: SourceOfInteraction): Promise<SourceView> {
   const sourceType = (["email", "calendar-event", "document"] as const).find((type) => type === saved.sourceType);
   if (sourceType === undefined || saved.sourceLink === null) return { outcome: "no_source" };

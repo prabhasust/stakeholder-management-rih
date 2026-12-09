@@ -20,6 +20,8 @@ const EVERY_KIND = {
   count_limit_reached: true,
   // F-041 CR-F041-03 adds these three.
   not_sent: true, payload_too_large: true, unsupported_media_type: true,
+  // F-018: Outlook throttled the hub; it is sent as the `throttled` type with status 503.
+  source_throttled: true,
 } satisfies Record<ProblemKind, true>;
 
 interface CapturedReply {

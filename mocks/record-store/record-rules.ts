@@ -33,6 +33,8 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_riskescalations: "srih_risk@odata.bind",
   srih_escalationevents: "srih_risk@odata.bind",
   srih_riskrelations: "srih_risk@odata.bind",
+  // F-021: a history row takes its commitment's scope and level, and the scope change moves it with the commitment.
+  srih_commitmenthistories: "srih_commitment@odata.bind",
 };
 
 export interface RuleOutcome {
@@ -83,14 +85,18 @@ export function checkVersion(context: OperationContext, row: StoredRow): Reply |
   return undefined;
 }
 
+/** The tables whose rows carry a `removal`, so a removed row of one is restored by a change that clears it. */
+const RESTORABLE_ENTITY_SETS: readonly string[] = ["srih_interactions", "srih_commitments"];
+
 /**
- * RS-12: an archived record is never restored, from any writer, with one exception (F-016 CR-F016-01 part B, FR-035):
- * an interaction that holds a `removal` is restored by one change that sets it active and clears `removal`.
+ * RS-12: an archived record is never restored, from any writer, with one exception (F-016 CR-F016-01 part B, FR-035;
+ * F-021 CR-F021-01 part D, FR-011): an interaction or a commitment that holds a `removal` is restored by one change that
+ * sets it active and clears `removal`.
  */
 export function checkNoRestore(row: StoredRow, body: ColumnValues): Reply | undefined {
   if (row.columns.statecode === ARCHIVED_STATE && body.statecode === ACTIVE_STATE) {
-    const isRemovedInteraction = row.entitySet === "srih_interactions" && Boolean(row.columns.srih_removal);
-    if (isRemovedInteraction && body.srih_removal === null) return undefined;
+    const isRemovedRow = RESTORABLE_ENTITY_SETS.includes(row.entitySet) && Boolean(row.columns.srih_removal);
+    if (isRemovedRow && body.srih_removal === null) return undefined;
     return ruleRefusal("RS-12", "statecode", "An archived record is not restored.");
   }
   return undefined;
@@ -337,8 +343,14 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   if (missing) return { refusal: ruleRefusal("RS-06", missing, "A value is required when the record is created."), body };
 
   if (entitySet === "srih_interactions" && filled.srih_status === "confirmed") {
-    const cannotConfirm = checkCanConfirm(context, id, filled.srih_interactiontype);
-    if (cannotConfirm) return { refusal: cannotConfirm, body };
+    const judge = () => checkCanConfirm(context, id, filled.srih_interactiontype);
+    // In a change set the links follow the interaction, so RS-05 is judged when they are all in (F-018 data-model §9).
+    if (context.atCommit) {
+      context.atCommit.push(judge);
+    } else {
+      const cannotConfirm = judge();
+      if (cannotConfirm) return { refusal: cannotConfirm, body };
+    }
   }
   return { body: { ...withRiskRating(entitySet, filled), _ownerid_value: owningTeamOf(filled) } };
 }

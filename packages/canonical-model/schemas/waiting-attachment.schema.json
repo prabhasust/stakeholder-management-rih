@@ -1,0 +1,33 @@
+{
+  "$id": "srih:canonical/waiting-attachment",
+  "title": "Waiting attachment reference (a file still to be stored; it holds no content)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_waitingattachment",
+  "x-scope-rule": "no-parent",
+  "x-owner-column": "user",
+  "x-includes": ["common"],
+  "x-required-on-create": [
+    "interaction", "messageRef", "attachmentState", "attempts", "countedFailures", "nextAttemptAt", "delayAlerted",
+    "labelAlerted", "scope", "sensitivity"
+  ],
+  "properties": {
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "interaction": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "messageRef": { "type": "string", "maxLength": 512, "x-data-class": "general" },
+    "attachmentRef": { "type": "string", "maxLength": 512, "x-data-class": "general" },
+    "attachmentName": { "type": "string", "maxLength": 255, "x-data-class": "sensitive" },
+    "hubDocumentId": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+    "pendingFileKeys": { "type": ["string", "null"], "maxLength": 4000, "x-data-class": "general" },
+    "attachmentState": {
+      "type": "string",
+      "enum": ["waiting", "label_not_applied", "stored", "email_gone", "retries_used_up", "interaction_closed"],
+      "x-data-class": "general"
+    },
+    "attempts": { "type": "integer", "minimum": 0, "x-data-class": "general" },
+    "countedFailures": { "type": "integer", "minimum": 0, "maximum": 8, "x-data-class": "general" },
+    "nextAttemptAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "delayAlerted": { "type": "boolean", "x-data-class": "general" },
+    "labelAlerted": { "type": "boolean", "x-data-class": "general" }
+  }
+}

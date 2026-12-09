@@ -25,6 +25,8 @@ export interface GraphEvent {
   isCancelled: boolean;
   body: { contentType: string; content: string };
   sensitivity: string;
+  /** The same in every attendee's copy of one meeting (F-018 CR-F018-03). The seed holds it from pack 2.15.0. */
+  iCalUId?: string;
 }
 
 export type ChangeType = "created" | "updated" | "deleted";

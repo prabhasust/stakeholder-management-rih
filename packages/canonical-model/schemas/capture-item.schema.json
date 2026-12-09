@@ -5,6 +5,7 @@
   "additionalProperties": false,
   "x-table": "srih_captureitem",
   "x-scope-rule": "no-parent",
+  "x-owner-column": "user",
   "x-includes": ["common"],
   "x-required-on-create": ["sourceType", "status", "scope", "sensitivity"],
   "properties": {
@@ -13,6 +14,9 @@
     "proposedMatches": { "type": "string", "maxLength": 4000, "x-data-class": "general-personal" },
     "proposedSummaryAndFields": { "type": "string", "maxLength": 4000, "x-data-class": "restricted" },
     "status": { "type": "string", "enum": ["new", "confirmed", "dismissed"], "x-data-class": "general" },
-    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "interaction": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+    "sharedIdentity": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "x-data-class": "general" },
+    "noteText": { "type": ["string", "null"], "maxLength": 4000, "x-data-class": "opinion", "x-secured": true }
   }
 }

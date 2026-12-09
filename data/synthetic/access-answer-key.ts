@@ -62,9 +62,17 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_topics: "configuration",
   // F-023 (CR-F023-02): the rows that hang from a risk are business records, as the risk is.
   srih_riskescalations: "business", srih_escalationevents: "business", srih_riskrelations: "business",
+  // F-021 (CR-F021-02): a commitment's history is a business record, as the commitment is.
+  srih_commitmenthistories: "business",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
+
+// F-018 (CR-F018-02 part A, RS-21): the capture tables the records seed holds are business records that their owner
+// alone sees. They are kept out of KIND_CLASS, so the key writes visibility rows for them and no action rows: what a
+// capture owner may do is checked by F-018's own tests.
+const OWNER_ONLY_KINDS: ReadonlySet<string> = new Set(["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates"]);
+const classOf = (kind: string): KindClass | undefined => (OWNER_ONLY_KINDS.has(kind) ? "business" : KIND_CLASS[kind]);
 
 /** The canonical table name of each entity set, as `access.hiddenFields` writes it (`table.field`). */
 const FIELD_PREFIX: Record<string, string> = {
@@ -73,6 +81,9 @@ const FIELD_PREFIX: Record<string, string> = {
   srih_documents: "document", srih_assessments: "assessment", srih_roles: "role", srih_settings: "setting",
   srih_stakeholdergroups: "stakeholderGroup", srih_relationshipassignments: "relationshipAssignment", srih_categories: "category", srih_topics: "topic",
   srih_riskescalations: "riskEscalation", srih_escalationevents: "escalationEvent", srih_riskrelations: "riskRelation",
+  // F-018: the capture tables, so a hidden field of one (captureItem.noteText) comes back empty.
+  srih_captureitems: "captureItem", srih_calendaroptins: "calendarOptIn", srih_calendarreadpoints: "calendarReadPoint", srih_capturerates: "captureRate",
+  srih_commitmenthistories: "commitmentHistory",
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -106,7 +117,7 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
 const ACTIONS: readonly Action[] = ["view", "create", "edit", "approve", "export", "delete"];
 
 function grantsOf(user: SeededHubUserEntry, action: Action, kind: string): Grant[] {
-  const kindClass = KIND_CLASS[kind];
+  const kindClass = classOf(kind);
   return user.roles.flatMap((role) => ROLE_GRANTS[role] ?? [])
     .filter((candidate) => candidate.action === action && candidate.kindClass === kindClass && (!candidate.kinds || candidate.kinds.includes(kind)));
 }
@@ -118,7 +129,8 @@ function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): Ac
   // F-016 CR-F016-02 B: removing an interaction names its kind: a soft delete is the S&E Lead's and an archive the Data
   // Steward's. The `delete` row is the hub's archive, so of the roles that delete business records only the Data Steward
   // holds it on an interaction. The soft delete cases are F-016's tests (access-removal-rights).
-  if (action === "delete" && kind === "srih_interactions" && grants.length > 0 && !user.roles.includes("data_steward")) {
+  // F-021 CR-F021-02 A: the same holds for a commitment (the soft delete is the lead's, the archive the Data Steward's).
+  if (action === "delete" && (kind === "srih_interactions" || kind === "srih_commitments") && grants.length > 0 && !user.roles.includes("data_steward")) {
     return [{ ...base, qualifier: "none", expected: "refused", receipt: "action" }];
   }
   // AM-01: no role refuses everything with receipt role; AM-02: a role without the right refuses with receipt action.
@@ -181,16 +193,22 @@ function isOthersDraft(user: SeededHubUserEntry, record: MockSeedItem, draftOwne
   return owner !== undefined && owner !== user.hubUserId.toLowerCase();
 }
 
+/** A capture record of someone else. A record of any other table is not. */
+function isOthersCapture(user: SeededHubUserEntry, record: MockSeedItem): boolean {
+  if (!OWNER_ONLY_KINDS.has(entitySetOfSeed(record))) return false;
+  return String(record.mockSeedForm._srih_user_value ?? "").toLowerCase() !== user.hubUserId.toLowerCase();
+}
+
 function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly MockSeedItem[], settings: AccessSettingValues): RecordVisibility[] {
   const draftOwners = draftOwnersOf(records);
   return records.flatMap((record) => {
     const recordId = rowIdOf(record.mockSeedForm);
     const kind = String(record.mockSeedForm["@srih.entitySet"] ?? "");
-    if (!recordId || !KIND_CLASS[kind]) return [];
+    if (!recordId || !classOf(kind)) return [];
     const hidden = settings["access.hiddenFields"].filter((field) => field.startsWith(`${FIELD_PREFIX[kind]}.`));
     return users.map((user) => {
       // F-016 CR-F016-02 A: a seeded draft interaction, and a link to one, is seen by its owner alone.
-      const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners);
+      const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners) && !isOthersCapture(user, record);
       // AM-05: a user without the column profile gets the hidden fields empty; a record not seen returns no field.
       return { hubUserId: user.hubUserId, recordId, visible, emptyFields: visible && !user.holdsColumnProfile ? hidden : [] };
     });

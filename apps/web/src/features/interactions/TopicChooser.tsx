@@ -63,10 +63,10 @@ export function TopicChooser({ active, held, selected, onChange }: TopicChooserP
           </ul>
         )}
         {others.length > 0 && (
-          <ul aria-label="Topics to add" className="interaction-row interaction-chips">
+          <ul aria-label="Topics to add" className="interaction-chips interaction-topics-to-add">
             {others.map((option) => (
               <li key={option.value} data-topic={option.value}>
-                <SecondaryButton label={`Add ${option.label}`} onClick={() => change(option.value, [...selected, option.value])} />
+                <SecondaryButton label={`+ ${option.label}`} name={`Add ${option.label}`} onClick={() => change(option.value, [...selected, option.value])} />
               </li>
             ))}
           </ul>

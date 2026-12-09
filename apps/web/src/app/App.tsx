@@ -2,6 +2,7 @@
 // from GET /api/me. Before that, and after any failure, only the sign-in page shows. Once signed in, the shell shows
 // (F-010 FR-001, FR-004).
 import { useCallback, useMemo } from "react";
+import { CaptureSignInProvider } from "../features/capture/capture-sign-in";
 import { HubUnavailable } from "../features/shell/components/HubUnavailable";
 import { Shell } from "../features/shell/components/Shell";
 import { StatusStrip } from "../features/shell/components/StatusStrip";
@@ -11,6 +12,7 @@ import { createInteractionClient } from "../features/interactions/interaction-cl
 import { InteractionSessionProvider } from "../features/interactions/interaction-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
+import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
@@ -76,13 +78,19 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     );
   }
   const status = <StatusStrip webMode={deps.settings.environmentMode} backendMode={session.environmentMode} />;
+  // F-018: only a user whose roles show the capture inbox gets capture's sign-in, so nobody else sends a capture request.
+  const captureSignIn = session.allowedItemKeys.includes("capture-inbox") ? riskSignIn : undefined;
   return (
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
         <TimelineSessionProvider client={timeline}>
           <InteractionSessionProvider client={interactions}>
             <RiskSessionProvider signIn={riskSignIn}>
-              <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+              <CaptureSignInProvider signIn={captureSignIn}>
+                <CommitmentSessionProvider signIn={riskSignIn}>
+                  <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                </CommitmentSessionProvider>
+              </CaptureSignInProvider>
             </RiskSessionProvider>
           </InteractionSessionProvider>
         </TimelineSessionProvider>

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import type { MockSeed } from "../shared/seed-loader";
 import type { RowAccess } from "./access-rules";
 import { idColumnOf, scopeKeyOf, sensitivityKeyOf } from "./columns";
+import { canberraDateOf } from "../../packages/commitment-rules/canberra-date";
 import { owningTeamOf } from "./owning-team";
 
 export type AuditAction = "create" | "change" | "archive" | "delete";
@@ -18,6 +19,11 @@ const ENTITY_SET_MARKER = "@srih.entitySet";
 /** F-016: the seed column that lists an interaction's topic ids, and the relationship the store attaches them on. */
 const TOPICS_MARKER = "@srih.topics";
 const TOPIC_NAVIGATION = "srih_interaction_topic";
+/** F-021: the seed columns that list a commitment's consulted and informed people (internal person ids), and their relationships. */
+const COMMITMENT_PEOPLE_MARKERS: ReadonlyArray<{ marker: string; navigation: string }> = [
+  { marker: "@srih.consulted", navigation: "srih_commitment_consulted" },
+  { marker: "@srih.informed", navigation: "srih_commitment_informed" },
+];
 const PACK_FILE = "data/synthetic/generated/pack.json";
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z)?$/;
@@ -113,7 +119,8 @@ function packAnchorMilliseconds(): number {
 }
 
 function daysFromPackAnchor(simulationNow: Date): number {
-  const simulationDay = Date.UTC(simulationNow.getUTCFullYear(), simulationNow.getUTCMonth(), simulationNow.getUTCDate());
+  // The Canberra day, as the doors use (canberraDateOf), so a due date agrees with "today" at every hour of the UTC day.
+  const simulationDay = Date.parse(canberraDateOf(simulationNow));
   return Math.round((simulationDay - packAnchorMilliseconds()) / MILLISECONDS_PER_DAY);
 }
 
@@ -122,9 +129,23 @@ function shiftDate(value: string, days: number): string {
   return value.length === "YYYY-MM-DD".length ? shifted.slice(0, "YYYY-MM-DD".length) : shifted;
 }
 
+/** F-018: a capture item keeps the times of its email or meeting inside one text column; they move with the rest. */
+function rebaseCaptureTimes(text: string, days: number): string {
+  const fields = JSON.parse(text) as Record<string, unknown>;
+  for (const name of ["occurredAt", "endsAt"]) {
+    const value = fields[name];
+    if (typeof value === "string") fields[name] = shiftDate(value, days);
+  }
+  return JSON.stringify(fields);
+}
+
 function rebaseDates(columns: ColumnValues, days: number): ColumnValues {
   const rebased: ColumnValues = {};
   for (const [name, value] of Object.entries(columns)) {
+    if (name === "srih_proposedsummaryandfields" && typeof value === "string") {
+      rebased[name] = rebaseCaptureTimes(value, days);
+      continue;
+    }
     rebased[name] = typeof value === "string" && DATE_VALUE.test(value) ? shiftDate(value, days) : value;
   }
   return rebased;
@@ -175,7 +196,8 @@ export class RecordStore {
         continue;
       }
       const entitySet = form[ENTITY_SET_MARKER] as string;
-      const columns = Object.fromEntries(Object.entries(form).filter(([name]) => name !== ENTITY_SET_MARKER && name !== TOPICS_MARKER));
+      const markers = [ENTITY_SET_MARKER, TOPICS_MARKER, ...COMMITMENT_PEOPLE_MARKERS.map((one) => one.marker)];
+      const columns = Object.fromEntries(Object.entries(form).filter(([name]) => !markers.includes(name)));
       // The store sets every record's owning team, seeded rows included (FR-009, record owner = owning team).
       const seeded = this.addRow(entitySet, {
         statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn,
@@ -185,6 +207,11 @@ export class RecordStore {
       // them in a marker column and the store attaches them here, as a write to the relationship would.
       const topicIds = Array.isArray(form[TOPICS_MARKER]) ? (form[TOPICS_MARKER] as string[]) : [];
       for (const topicId of topicIds) this.associate(seeded, TOPIC_NAVIGATION, `/srih_topics(${topicId})`);
+      // F-021: a commitment's consulted and informed people are many-to-many rows too, attached the same way.
+      for (const { marker, navigation } of COMMITMENT_PEOPLE_MARKERS) {
+        const personIds = Array.isArray(form[marker]) ? (form[marker] as string[]) : [];
+        for (const personId of personIds) this.associate(seeded, navigation, `/contacts(${personId})`);
+      }
     }
   }
 

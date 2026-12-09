@@ -18,6 +18,7 @@ import {
   openStakeholderPanel, openStakeholdersEmpty, openStakeholdersError, openStakeholdersLoading, openStakeholdersNoMatch,
   type DialogCase,
 } from "./design-screen-states";
+import { userOf } from "./capture-support";
 import { moveTo, signInAsSeeded } from "./framework-support";
 import { RISK_DIALOGS } from "./risk-screen-list";
 import { packRisk, riskPack } from "./risk-support";
@@ -38,7 +39,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-023" | "F-028" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-028" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */
@@ -84,17 +85,21 @@ const PERSON = openableRecord("person");
 const ORGANISATION = openableRecord("organisation");
 const ISSUE = { user: userWithMostRecords("issue").user, id: pageIds(userWithMostRecords("issue"), 1)[0] };
 
+// A picture is of the finished page, not a speed check (WVR-PERF-01): the local stakeholder list can take about 6 s
+// while its three filter-option reads run beside it, so the list helpers wait up to 15 s for the first record.
+const LIST_WAIT = { timeout: 15_000 };
+
 /** Opens the stakeholder list and returns when its records are showing. */
 async function openStakeholders(page: Page): Promise<void> {
   await moveTo(page, "/stakeholders");
   const list = page.getByTestId("stakeholder-list");
-  await expect(list.locator("[data-stakeholder-id]").first()).toBeVisible();
+  await expect(list.locator("[data-stakeholder-id]").first()).toBeVisible(LIST_WAIT);
 }
 
 const cardView = (path: string) => async (page: Page): Promise<void> => {
   await moveTo(page, path);
   await page.getByTestId("view-toggle").getByRole("button", { name: "Cards", exact: true }).click();
-  await expect(page.getByTestId("stakeholder-list").locator("[data-stakeholder-id]").first()).toBeVisible();
+  await expect(page.getByTestId("stakeholder-list").locator("[data-stakeholder-id]").first()).toBeVisible(LIST_WAIT);
 };
 
 async function openPersonPage(page: Page): Promise<void> {
@@ -143,7 +148,7 @@ const F050_ENTRIES: readonly DesignScreen[] = [
 /** One entry for each sign-in message; `duplicate` and `guest_account` show the same words as their neighbour. */
 const SIGN_IN_MESSAGES: ReadonlyArray<readonly [Situation, ...Situation[]]> = [
   ["cancelled"], ["not_signed_in"], ["not_allowed", "guest_account"], ["down"], ["identity_unavailable"], ["throttled"],
-  ["bad_data", "duplicate"], ["slow_notice"], ["time_limit"], ["session_timeout"],
+  ["bad_data", "duplicate"], ["slow_notice"], ["time_limit"], ["session_timeout"], ["teams_failed"],
 ];
 
 const SIGN_IN_ENTRIES: readonly DesignScreen[] = [
@@ -311,6 +316,23 @@ const RISK_ENTRIES: readonly DesignScreen[] = [
   riskScreen("risk-edit-form", "edit risk form", () => `/risks/${packRisk("RSK-READY").id}/edit`, "risk-form"),
 ];
 
+/** F-018's capture screens, in the same row: the inbox with a review open, and the user's profile page. */
+const captureScreen = (id: string, state: string, open: (page: Page) => Promise<void>): DesignScreen =>
+  ({ id, row: 27, states: [state], feature: "F-018", user: userOf("CAP-C35-se-lead-inbox-at-T"), open });
+
+const CAPTURE_ENTRIES: readonly DesignScreen[] = [
+  // Choosing an item selects it beside the list on a wide screen and opens its own page on a narrow one.
+  captureScreen("capture-inbox-review", "capture review", async (page) => {
+    await moveTo(page, "/capture-inbox");
+    await page.getByRole("option").first().click();
+    await expect(page.getByRole("region", { name: "Review record" })).toBeVisible();
+  }),
+  captureScreen("capture-profile", "profile", async (page) => {
+    await moveTo(page, "/profile");
+    await expect(page.getByRole("heading", { name: "Calendar matching" })).toBeVisible();
+  }),
+];
+
 /** Every risk dialog of F-023's own list, so one added there is themed, scanned and pictured here too. */
 const RISK_DIALOG_ENTRIES: readonly DesignScreen[] = RISK_DIALOGS.map((entry): DesignScreen => ({
   id: `risk-${entry.id}`, row: 27, states: [entry.id], feature: "F-023", user: riskPack().userIds.lead, userMenuCovered: true,
@@ -330,7 +352,7 @@ export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceF
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
   ...INTERACTION_ENTRIES, ...REGISTER_STATE_ENTRIES, ...INTERACTION_STATE_ENTRIES, ...RISK_ENTRIES,
-  ...RISK_DIALOG_ENTRIES,
+  ...RISK_DIALOG_ENTRIES, ...CAPTURE_ENTRIES,
 ];
 
 /**
