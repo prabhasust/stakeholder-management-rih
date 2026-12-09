@@ -826,3 +826,4 @@ Notes only. No source file differs from the previous run's commit.
 - **Observed:** base `3a13a75e` measures 172,326; this branch 174,097. The growth is MSAL nested app authentication (Teams single sign-on, FR-026) sharing a module with the sign-in every user loads (source maps of both builds).
 - **Observed:** `npm test -- tests/performance/bundle-size.test.ts` passes (2 of 2) with the new budget. T020, T084 and T086 can be ticked once the whole-suite result (9,824 of 9,852, the rest passing alone) stands with this file passing.
 - Follow-up **FU-F018-01**: trim the first load before F-036 G4.
+- **Observed (coordinator, after the second base merge `b56277fb`):** a batched re-run of 18 files had 4 files fail under load (`access-offline`, `records-offline`, `register-offline`, `identity-seed-review`, `records-mock-access-decision`); each passed when run on its own (16 tests, then 2, 3 and 1 offline tests with one worker). DEC-TEST-LOAD-01.
