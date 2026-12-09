@@ -162,6 +162,27 @@ positive.**
   `.local/sdd-cloud-t036.sh` on 9 Dec: a refusal's message now goes to the results file before
   the helper stops.
 
+**Finding 4 (9 Dec 2026): a revise round ran without the product's packages.**
+
+- **Observed (coordinator):**
+  - F-021's pr-gate revise round ran as execution `sdd-step-c8v82` (run
+    `F-021-20261209T112210-fa1b`, heavy, about 238 s) and made commit `af113fe56e`.
+  - Its log: `node_modules` was missing, `npm install` needed approval, and `npm test` stopped at
+    "vitest: not found". It changed one test line and stopped.
+- **Cause (Inferred):** only the build loop's test command (`npm ci ...`) installed the packages.
+  `workflows/sdd-revise.yml` has no step that runs it before its agent.
+- **Owner decision (9 Dec, about 22:35, via the coordinator):** "Fix sdd-cloud, then re-run".
+- **Fix (`9f128669` failing tests, `fca8b423` fix; suite 332 passed, 9 skipped):**
+  - Before every revise round and every heavy stage, the job runs `npm ci` in the feature's
+    worktree.
+  - If that fails, no stage runs, and the result is `failed at package set-up (npm ci exited N)`.
+  - It takes effect after the image is rebuilt and applied.
+  - Details are in `implementation-notes.md`, "T036 finding 4".
+- **Re-run (owner):** `prepare`, then send F-021's revise round again.
+- **Open, for a person:** `prompts/apply-feedback.md` asks for `npx vitest run --changed`, but
+  `npx` is not in the agent's allowed tools (Inferred from `agent.env` and
+  `.claude/settings.json`).
+
 ### Owner decision, 9 Dec 2026: progress tracking before more cloud builds
 
 The owner's words (coordinator session, about 18:00): "need to add this as a requirement to track
