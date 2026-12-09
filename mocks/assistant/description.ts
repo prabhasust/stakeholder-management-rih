@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { VENDOR_CONTRACT_PATH } from "../../connectors/assistant/mapping";
 
-export const MOCK_VERSION = "1.0.0";
+export const MOCK_VERSION = "1.1.0";
 
 export interface AssistantMockRule {
   ruleId: string;
@@ -35,6 +35,7 @@ const RULES: AssistantMockRule[] = [
   { ruleId: "AST-09", summary: "F-002 fault modes apply to the next calls: down 503, slow 10,000 ms, throttled 429 with Retry-After, bad_data a malformed stream, duplicate the message twice." },
   { ruleId: "AST-10", summary: "A seed built from another pack version is refused when a run is made." },
   { ruleId: "AST-11", summary: "A valid mock JWT whose scp lacks the agent-invoke permission gets 403, as the real service refuses such a user." },
+  { ruleId: "AST-12", summary: "A seed question of kind off-topic or opinion gives one srih.declined event and no message for any user with a valid token; it never echoes the question, a name or a topic, adds no delay, and comes after the run's fault." },
 ];
 
 // Copied from mock-specification.md "What it leaves out" (SIM-M365-05).
@@ -44,6 +45,7 @@ const LEFT_OUT: string[] = [
   "In-region processing.",
   "Conversation state beyond one question.",
   "Topics, knowledge configuration, authentication flows of the real service, and its usage metering.",
+  "The real agent's judgement of what is off-topic or an opinion about a person: the mock declines only the seed questions of those kinds.",
 ];
 
 const CHANGE_NOTIFICATIONS = "The mock sends no change notifications, as the real assistant sends none to the hub (SIM-M365-03).";

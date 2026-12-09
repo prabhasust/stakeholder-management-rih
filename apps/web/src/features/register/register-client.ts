@@ -5,8 +5,8 @@
 // - A failure becomes F-013's RecordsProblem, read from the problem's type, so every screen shows F-013's messages.
 // - A write carries the action's Idempotency-Key (one per user action, reused by its retries) and, for a change of a
 //   record already read, its version as If-Match.
-import { newRequestId } from "../../shared/request-id";
-import { problemFromReply, RecordsProblem, type WriteAction } from "../../shared/records/records-client";
+import { backendDoor, queryText, type BackendDoorOptions } from "../../shared/records/backend-door";
+import type { WriteAction } from "../../shared/records/records-client";
 import type { components } from "./register-types";
 
 type Schemas = components["schemas"];
@@ -30,9 +30,10 @@ export type DuplicateCheckRequest = Schemas["DuplicateCheckRequest"];
 export type DuplicateCheckResult = Schemas["DuplicateCheckResult"];
 export type DuplicateMatch = Schemas["DuplicateMatch"];
 export type ReferenceValue = Schemas["ReferenceValue"];
+export type OrganisationTypeCounts = Schemas["OrganisationTypeCounts"];
 
 /** The register's reference lists, as the contract names them in the address. */
-export type ReferenceList = "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+export type ReferenceList = "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
 
 /** The list door's filters and paging (listStakeholders). Only the ones given are sent. */
 export interface StakeholderQuery {
@@ -89,6 +90,8 @@ export interface RegisterClient {
   listOrganisationPeople: (id: string, query: PagingQuery) => Promise<CardPage>;
   listReferenceValues: (list: ReferenceList, query: ReferenceQuery) => Promise<ReferenceValuePage>;
   getOrganisationTree: (id: string) => Promise<TreeView>;
+  /** The counts behind Home's charts, over what the user may open (F-051 FR-041). */
+  countsByOrganisationType: () => Promise<OrganisationTypeCounts>;
   /** The likely duplicates the user may open, before a save (FR-008). Changes nothing, so it takes no key. */
   checkDuplicates: (request: DuplicateCheckRequest) => Promise<DuplicateCheckResult>;
   /** A new user action: every retry of it sends the same Idempotency-Key (F-013 FR-024). */
@@ -96,22 +99,9 @@ export interface RegisterClient {
   sendWrite: (action: WriteAction, write: RegisterWrite) => Promise<unknown>;
 }
 
-export interface RegisterClientOptions {
-  getToken: () => Promise<string>;
-  /** Called on a 401, so the app can clear its sign-in cache, as F-013's client does. */
-  onNotSignedIn?: () => void;
-  fetchImpl?: typeof fetch;
-}
+export type RegisterClientOptions = BackendDoorOptions;
 
 const BASE = "/api/v1/register";
-
-/** "?a=1&b=2" for the values given, or "" when none is given. A value never goes in the address unasked. */
-function queryText(values: Record<string, string | number | boolean | undefined>): string {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(values)) if (value !== undefined) params.set(name, String(value));
-  const text = params.toString();
-  return text === "" ? "" : `?${text}`;
-}
 
 /** The body with only the properties that have a value: the contract refuses undeclared or empty ones. */
 function withoutUndefined<T extends object>(body: T): Partial<T> {
@@ -119,29 +109,7 @@ function withoutUndefined<T extends object>(body: T): Partial<T> {
 }
 
 export function createRegisterClient(options: RegisterClientOptions): RegisterClient {
-  const doFetch = options.fetchImpl ?? fetch;
-
-  // Sends one request to the backend-for-frontend and returns the parsed body, or throws a RecordsProblem.
-  async function send(path: string, init: { method: string; headers?: Record<string, string>; body?: unknown }): Promise<unknown> {
-    const token = await options.getToken();
-    const headers: Record<string, string> = { ...init.headers, Authorization: `Bearer ${token}`, "X-Request-Id": newRequestId() };
-    if (init.body !== undefined) headers["Content-Type"] = "application/json";
-    let reply: Response;
-    try {
-      reply = await doFetch(`${BASE}${path}`, { method: init.method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
-    } catch {
-      throw new RecordsProblem("no_answer");
-    }
-    if (!reply.ok) {
-      const problem = await problemFromReply(reply);
-      if (problem.kind === "not_signed_in") options.onNotSignedIn?.();
-      throw problem;
-    }
-    return reply.json().catch(() => {
-      throw new RecordsProblem("unavailable");
-    });
-  }
-
+  const send = backendDoor(BASE, options);
   const get = (path: string) => send(path, { method: "GET" });
   const segment = encodeURIComponent;
 
@@ -155,6 +123,7 @@ export function createRegisterClient(options: RegisterClientOptions): RegisterCl
     listOrganisationPeople: async (id, query) => (await get(`/organisations/${segment(id)}/people${queryText({ ...query })}`)) as CardPage,
     listReferenceValues: async (list, query) => (await get(`/reference-values/${segment(list)}${queryText({ ...query })}`)) as ReferenceValuePage,
     getOrganisationTree: async (id) => (await get(`/organisations/${segment(id)}/tree`)) as TreeView,
+    countsByOrganisationType: async () => (await get("/summary/by-organisation-type")) as OrganisationTypeCounts,
     checkDuplicates: async (request) => (await send("/duplicate-check", { method: "POST", body: withoutUndefined(request) })) as DuplicateCheckResult,
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: (action, write) => {

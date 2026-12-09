@@ -41,5 +41,27 @@ const NEW_TOKEN_NAMES = [
   "density.row.comfortable", "density.row.compact", "density.control.comfortable", "density.control.compact", "size.target.min",
 ] as const;
 
-export const SEMANTIC_TOKEN_NAMES = [...TOKEN_NAMES, ...NEW_TOKEN_NAMES] as const;
+/** The semantic tokens F-051 adds: the theme (CR-F051-01; data-model.md 1). */
+const THEME_TOKEN_NAMES = [
+  "color.brand.light", "color.brand.line", "color.brand.accent", "color.canvas", "color.border.hairline",
+  "color.kind.interaction", "color.kind.commitment", "color.kind.issue", "color.kind.risk",
+  "color.tint.good.background", "color.tint.good.text", "color.tint.warn.background", "color.tint.warn.text",
+  "color.tint.bad.background", "color.tint.bad.text", "color.tint.neutral.background", "color.tint.neutral.text",
+  "font.weight.medium", "font.size.number", "space.xs", "space.sm",
+  "button.secondary.case", "tab.label.case", "menu.item.case",
+  // Theme version 2 (design-system.md sections 5 to 7).
+  "color.brand.onAccent", "color.brand.accentHover",
+  "color.sidebar.background", "color.sidebar.text", "color.sidebar.muted", "color.sidebar.hover", "color.sidebar.rule",
+  "color.sidebar.current.background", "color.sidebar.current.text",
+  "color.table.header", "color.tile.background", "color.tile.icon",
+  "font.family.display", "font.size.chip", "radius.tile", "density.list.comfortable", "density.list.compact",
+] as const;
+
+/** The semantic tokens F-052 adds: theme version 3 (CR-F052-01; data-model.md sections 1 and 1.6). */
+const VERSION_3_TOKEN_NAMES = [
+  "color.text.heading", "color.sidebar.current.bar", "color.progress.track", "color.band.ink", "color.band.ink.risk",
+  "font.size.input.touch",
+] as const;
+
+export const SEMANTIC_TOKEN_NAMES = [...TOKEN_NAMES, ...NEW_TOKEN_NAMES, ...THEME_TOKEN_NAMES, ...VERSION_3_TOKEN_NAMES] as const;
 export type SemanticTokenName = (typeof SEMANTIC_TOKEN_NAMES)[number];

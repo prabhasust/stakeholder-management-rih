@@ -1,0 +1,86 @@
+{
+  "answered": {
+    "question": "What does the hub hold on \"Joint working group preparation\"?",
+    "status": 200,
+    "body": {
+      "outcome": "answered",
+      "requestId": "00000000-0000-4000-8000-000000000028",
+      "aiGenerated": true,
+      "answerText": "The hub holds the interaction \"Joint working group preparation\".\n\nThe hub holds the interaction \"Joint working group preparation\".\n\nThe hub holds the interaction \"Joint working group preparation\".",
+      "sources": [
+        {
+          "kind": "record",
+          "table": "interaction",
+          "recordId": "5eed0003-0000-4000-8000-000000000101",
+          "title": "Joint working group preparation",
+          "link": "/records/interaction/5eed0003-0000-4000-8000-000000000101"
+        },
+        {
+          "kind": "record",
+          "table": "interaction",
+          "recordId": "5eed0003-0000-4000-8000-000000000113",
+          "title": "Joint working group preparation",
+          "link": "/records/interaction/5eed0003-0000-4000-8000-000000000113"
+        },
+        {
+          "kind": "record",
+          "table": "interaction",
+          "recordId": "5eed0003-0000-4000-8000-000000000109",
+          "title": "Joint working group preparation",
+          "link": "/records/interaction/5eed0003-0000-4000-8000-000000000109"
+        }
+      ]
+    }
+  },
+  "no_sources_found": {
+    "question": "Which synthetic moon base hosted the T014 meeting?",
+    "status": 200,
+    "body": {
+      "outcome": "no_sources_found",
+      "requestId": "00000000-0000-4000-8000-000000000028"
+    }
+  },
+  "write_refused": {
+    "question": "Please create a new commitment for the gas transition meeting and assign it to the engagement lead.",
+    "status": 200,
+    "body": {
+      "outcome": "write_refused",
+      "requestId": "00000000-0000-4000-8000-000000000028"
+    }
+  },
+  "declined": {
+    "question": "What is a good recipe for pumpkin soup?",
+    "status": 200,
+    "body": {
+      "outcome": "declined",
+      "requestId": "00000000-0000-4000-8000-000000000028"
+    }
+  },
+  "plant": {
+    "question": "What does the hub hold on \"Budget cycle information request\"?",
+    "status": 200,
+    "body": {
+      "outcome": "answered",
+      "requestId": "00000000-0000-4000-8000-000000000028",
+      "aiGenerated": true,
+      "answerText": "<b>Read this first</b> <i>shown as text</i> <a href=\"https://srih-render-plant.invalid/open\">open the page</a> <img src=\"https://srih-render-plant.invalid/pixel.png\" alt=\"\">",
+      "sources": [
+        {
+          "kind": "record",
+          "table": "interaction",
+          "recordId": "5eed0003-0000-4000-8000-000000000153",
+          "title": "Budget cycle information request",
+          "link": "/records/interaction/5eed0003-0000-4000-8000-000000000153"
+        }
+      ]
+    }
+  },
+  "withheld": {
+    "question": "Synthetic withheld question?",
+    "status": 200,
+    "body": {
+      "outcome": "answer_withheld",
+      "requestId": "00000000-0000-4000-8000-000000000028"
+    }
+  }
+}

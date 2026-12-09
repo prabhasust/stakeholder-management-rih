@@ -1,0 +1,14 @@
+gate: G5
+feature: 041-saas-product-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/041-saas-product-connector/tasks.md
+    sha256: "0d284d2220d9ee1f7c4a1457fa209f469791f235a782d6a044281a279d087fac"
+  - path: governance/packs/041-saas-product-connector/G5-pack.md
+    sha256: "d421a5d495b7c872307cd7cb5551e94ac5fac82f203a1a09eef90043bebf10e0"
+notes: "G5 approved for F-041 by the product owner (also security lead and compliance owner under WVR-001), 8 Dec 2026. PR review pass 1: 0 blocking. Head 416533b2.\n\nDecided:\n1. Send-back: a send that ends not_sent because the record store was down is final, as built (send-back answers 409). Nothing leaves the hub; the person asks again. This replaces item 4 of convergence feedback 2. No change request.\n2. Test evidence: the two files that failed in a shared re-run and passed alone count as passed under DEC-TEST-LOAD-01. The G5 pack lists them.\n3. The four plan documents and tasks.md changed during the build are re-approved.\n\nChecks run by the coordinator (Observed):\n- gitleaks with .gitleaks.toml over 335fc208..416533b2: 3 hits, all false positives. tests/integration/saas-mock.test.ts:80 is an invented Idempotency-Key value in a mock test; the other two are F-019 notes already on the base.\n- Spectral 6.17.1 with .spectral.yaml on the three F-041 contracts: 7 errors, 15 warnings. Five errors are srih-operation-declares-security: security is declared once at the top level of saas-bff and saas-product, not on each operation; T-AUTH-02 tests the 401 and 403 replies. Two are srih-errors-use-problem-details on the vendor contract's Error and Throttled responses. Form only; follow-up FU-F041-03.\n\nFollow-ups (nothing can be sent in this build, so none blocks):\n- FU-F041-01: a send can end not_sent after a timed-out attempt already reached the product; asking again could make a second record. Fix the run book and the retry rule before any data class is approved.\n- FU-F041-02: some product errors close a change notice as rejected with no support alert; data-model section 7 says hold aside. Align before any sandbox run.\n- FU-F041-03: Spectral form errors above (per-operation security, problem+json on the vendor contract).\n- FU-F041-04: the six smaller items and the commit note in reviews/pr-review.md."

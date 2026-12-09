@@ -18,9 +18,11 @@ import { parseScenarioText } from "../../mocks/scenario-engine/scenario-file";
 import { validateScenario } from "../../mocks/scenario-engine/scenario-validator";
 import { SeedReviewRefused } from "../../mocks/shared/seed-review-check";
 import { builtDirectoryPack, temporaryFolder } from "../helpers/directory-build";
+import { PACK_VERSION as PACK_VERSION_NOW } from "../helpers/pack-version";
 
-// F-014 raised the pack from 2.5.0 to 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14) and F-019 to 2.8.0 (CR-F019-06).
-const PACK_VERSION = "2.9.0"; // F-050 raised it from 2.8.0 at its rebase (mid-build decision 1)
+// F-014 raised the pack from 2.5.0 to 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14), F-019 to 2.8.0 (CR-F019-06),
+// F-050 to 2.9.0 and F-028 to the next minor version, 2.10.0 (DEC-F028-01), which tests/helpers/pack-version.ts works out.
+const PACK_VERSION = PACK_VERSION_NOW;
 const SEEDS = "data/synthetic/seeds";
 const CHANGES_PATH = `${SEEDS}/sys-001-changes.json`;
 const ANSWER_KEY_PATH = "data/synthetic/answer-key/access-change-answer-key.json";

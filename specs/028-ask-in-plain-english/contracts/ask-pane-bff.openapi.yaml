@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: SRIH backend-for-frontend - Ask pane suggested questions (F-028)
+  version: 1.0.0
+  x-data-class-rule: >
+    Every field, parameter and header carries x-data-class (API-09). The suggested questions are product wording
+    held in a hub setting and are general; identifiers and problem fields are general.
+  description: >
+    The one route F-028 adds. Source: F-028 FR-002 and Q5 (assumed - pending review); data-model sections 3 and 4.2;
+    ADR-F028-03. Asking itself is F-019's route (POST /api/v1/assistant/questions, assistant-bff.openapi.yaml, which
+    CR-F028-01 raises to 1.2.0 to add the declined outcome). Every request carries a bearer token from the hub's sign-in
+    (F-004) and an optional X-Request-Id (UUID v4); the reply echoes x-request-id. Request steps (token, per-client
+    rate limit, hub role), refusal logging and the problem format are the BFF's shared ones (F-006, F-013), exactly as
+    for GET /api/v1/ai/switch. The setting is read as the signed-in user. The route keeps nothing and gives no AI query
+    entry (no question is asked). No property outside a schema is accepted or returned. The route takes no query
+    string and no body; a request with either is answered 400.
+servers:
+  - url: https://127.0.0.1:4443
+    description: simulated mode, loopback (F-013 start command)
+security:
+  - hubBearer: []
+paths:
+  /api/v1/assistant/suggested-questions:
+    get:
+      operationId: readSuggestedQuestions
+      summary: Read the Ask pane's suggested questions (any signed-in user holding a hub role)
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      description: >
+        Reads the srih_setting row with key assistant.suggestedQuestions as the user. A missing, unparseable or
+        out-of-limit value is not an error for the caller: the reply is 200 with an empty list, and a payload-free
+        diagnostic suggested_questions_unreadable names the key and the reason, never the value (data-model section 3).
+        401 and 403 are the hub's own refusals and are logged by F-006 as refusal entries; the per-client 429 likewise.
+        503 means the setting store could not be read at all; nothing partial is returned.
+      responses:
+        '200':
+          description: >
+            The suggested questions, in stored order (1 to 5 when the setting is readable). An empty list means the
+            setting is unreadable (missing, not valid, or out of limits). It never means the setting was configured
+            empty: a stored value always holds 1 to 5 questions (data-model section 3). A client shows no suggestions
+            and still lets the person ask.
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuggestedQuestions' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    hubBearer:
+      type: http
+      scheme: bearer
+      description: Hub access token (F-004). Authorization header at most 8192 characters.
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema: { type: string, format: uuid, x-data-class: general }
+      description: UUID v4 from the web app; generated when missing; an invalid value is answered 400 (F-006 request steps).
+  headers:
+    RequestId:
+      schema: { type: string, format: uuid, x-data-class: general }
+    RetryAfter:
+      schema: { type: integer, minimum: 1, x-data-class: general }
+  schemas:
+    SuggestedQuestions:
+      type: object
+      additionalProperties: false
+      required: [questions]
+      properties:
+        questions:
+          type: array
+          minItems: 0
+          maxItems: 5
+          x-data-class: general
+          items:
+            type: string
+            minLength: 1
+            maxLength: 2000
+            x-data-class: general
+          description: >
+            Empty only when the setting is unreadable ("setting unreadable", not "configured empty"). Each is asked
+            exactly as if typed (FR-002). Plain text; the web app renders it as text. The 2,000-character
+            limit is the ask route's question limit (F-019 DEC-F019-06).
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, requestId]
+      description: The BFF's shared problem body (F-006, as assistant-bff.openapi.yaml 1.1.0); only the kinds this route can give are listed.
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:problem:bad_request
+            - urn:srih:problem:not_signed_in
+            - urn:srih:problem:token_predates_change
+            - urn:srih:problem:not_allowed
+            - urn:srih:problem:throttled
+            - urn:srih:problem:unavailable
+            - urn:srih:problem:log_unavailable
+            - urn:srih:problem:identity_unavailable
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, x-data-class: general }
+        detail: { type: string, maxLength: 500, x-data-class: general }
+        requestId: { type: string, format: uuid, x-data-class: general }
+        field: { type: string, maxLength: 64, x-data-class: general }
+  responses:
+    BadRequest:
+      description: A query string, a body or an invalid X-Request-Id was sent; `field` names it
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotSignedIn:
+      description: No valid hub token (WWW-Authenticate sent); or token_predates_change (the web app refreshes once)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotAllowed:
+      description: The caller holds no hub role; the refusal is logged by F-006
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Throttled:
+      description: The BFF's per-client rate limit (F-006); Retry-After in seconds
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unavailable:
+      description: The setting store, the identity check or the access log could not be reached; nothing partial is returned
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }

@@ -1,0 +1,473 @@
+/*
+ * The look of the themed building blocks (F-051 FR-049 to FR-052; design-system.md 5 to 8, version 2). Tokens only: a
+ * second brand changes them with no change here.
+ */
+.theme-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.page-description {
+  margin: calc(var(--space-1) * -1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-sub-heading);
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* White on the pale canvas with a thin border, a large radius and no shadow. */
+.theme-card {
+  min-width: 0;
+  padding: var(--density-pad);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+
+.section-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.section-title {
+  margin: 0;
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--component-type-heading-weight);
+  line-height: var(--line-box-heading);
+}
+
+.kind-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-sm);
+}
+
+.kind-chip {
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
+}
+
+.icon-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  color: var(--component-tile-icon);
+  background: var(--component-tile-background);
+  border-radius: var(--component-tile-radius);
+}
+
+.icon-tile .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+  margin: 0;
+}
+
+.list-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.list-row-title {
+  color: var(--component-title-text);
+  font-size: var(--component-type-row-title-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-sub-heading);
+}
+
+.list-row-secondary {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.list-row-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.filter-pills-label {
+  margin-right: var(--space-1);
+  color: var(--component-title-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.filter-pill {
+  min-height: var(--density-control);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-chip-radius);
+}
+
+.filter-pill[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.kpi-strip {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 0 var(--space-sm);
+  border-left: 1px solid var(--component-divider-border);
+}
+
+.kpi:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.kpi dt {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.kpi dd {
+  margin: 0;
+  color: var(--component-title-text);
+  font-family: var(--component-type-display-family);
+  font-size: var(--component-type-number-size);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: var(--component-type-number-variant);
+  line-height: var(--line-box-number);
+}
+
+.status-row {
+  display: grid;
+  /* The last column has one width in every row, so the bars of a list start and end in line. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) var(--size-status-count);
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-1) 0;
+  /* The words and counts of the bars are chart labels (F-052 FR-003). */
+  color: var(--color-text);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-body);
+}
+
+.status-row > strong {
+  font-weight: var(--font-weight-regular);
+  text-align: right;
+}
+
+.status-track {
+  display: block;
+  height: var(--space-1);
+  overflow: hidden;
+  background: var(--component-progress-track);
+  border-radius: var(--component-chip-radius);
+}
+
+.status-fill {
+  display: block;
+  width: calc(var(--size-share, 0) * 100%);
+  height: 100%;
+  background: var(--component-chip-border-status-good);
+}
+
+/* A long page name is cut with an ellipsis (the page title below says it in full), so the header stays one line. */
+.breadcrumb {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breadcrumb strong {
+  color: var(--color-text);
+  font-weight: var(--font-weight-regular);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.search-field {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+}
+
+.search-field .icon {
+  position: absolute;
+  left: var(--space-sm);
+  color: var(--color-text-muted);
+}
+
+.search-field input {
+  min-width: var(--size-search);
+  min-height: var(--density-control);
+  padding-left: calc(var(--size-icon) + var(--space-3));
+}
+
+.filter-select label {
+  display: block;
+  color: var(--component-title-text);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+  line-height: var(--line-box-chip);
+}
+
+.filter-select select {
+  width: 100%;
+  /* A select is as tall as its text needs; compact rows keep the height it had (F-052 FR-011). */
+  min-height: max(var(--density-control), var(--size-select-natural));
+  max-width: var(--size-search);
+  text-overflow: ellipsis;
+}
+
+.button-ghost {
+  min-height: var(--density-control);
+  color: var(--component-link-text);
+  background: transparent;
+  border-color: transparent;
+}
+
+.button-ghost:hover {
+  background: var(--component-nav-hover-background);
+}
+
+.button-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--density-control);
+  height: var(--density-control);
+  padding: 0;
+  color: var(--component-title-text);
+  background: transparent;
+  border-color: transparent;
+}
+
+.button-icon .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+  margin: 0;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: transparent;
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+  line-height: var(--line-box-chip);
+}
+
+.filter-chip .icon {
+  margin: 0;
+}
+
+/* Master and detail: beside the list on a wide screen. */
+.detail-panel {
+  box-sizing: border-box;
+  position: sticky;
+  top: var(--space-2);
+  min-width: 0;
+  max-height: calc(100vh - var(--space-4));
+  overflow-y: auto;
+  padding: var(--density-pad);
+  color: var(--color-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+
+/* Over the list on a narrower screen: from the right. */
+dialog.detail-panel-overlay {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: var(--size-panel);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  border-radius: var(--component-card-radius) 0 0 var(--component-card-radius);
+  box-shadow: var(--component-panel-elevation);
+}
+
+.detail-panel-close {
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border-color: transparent;
+}
+
+/* Beside the list the cross sits in the corner, level with the name; the content keeps clear of it. */
+aside.detail-panel .detail-panel-close {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+aside.detail-panel .panel-header {
+  padding-right: var(--space-4);
+}
+
+.detail-panel-overlay .detail-panel-close {
+  margin: 0 0 var(--space-sm);
+}
+
+/* Beside the list the cross is enough; the word is still read by a screen reader. */
+aside.detail-panel .detail-panel-close-words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A phone: the whole screen. */
+@media (max-width: 767px) {
+  dialog.detail-panel-overlay {
+    width: 100%;
+    border-radius: 0;
+  }
+
+  .button-icon {
+    width: var(--size-touch);
+    height: var(--size-touch);
+  }
+
+  .search-field,
+  .search-field input {
+    width: 100%;
+    min-height: var(--size-touch);
+  }
+
+  .button-ghost,
+  .filter-pill,
+  .filter-chip,
+  .filter-select select {
+    min-height: var(--size-touch);
+  }
+}
+
+/* A card with nothing yet (F-051 FR-055): a dashed box, an icon tile and one sentence. */
+.empty-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  border: 1px dashed var(--component-card-border);
+  border-radius: var(--component-tile-radius);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-body);
+}
+
+.empty-note p {
+  margin: 0;
+}
+
+.status-detail,
+.count-total {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.count-total {
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-body);
+}
+
+.status-row .status-detail {
+  color: var(--color-text);
+}
+
+/* A step over the page: a card in a native modal dialog. */
+.modal-card {
+  /* Near the top, not the middle: a name's preview card then has room under it. */
+  margin: var(--space-4) auto auto;
+  box-sizing: border-box;
+  width: min(calc(var(--space-unit) * 72), calc(100% - var(--space-3)));
+  max-height: calc(100% - var(--space-3));
+  padding: var(--density-pad);
+  color: var(--color-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  box-shadow: var(--component-dialog-elevation);
+  overflow-y: auto;
+}
+
+.modal-card[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.modal-card ul {
+  flex-shrink: 0;
+}
+
+/* The heading is focused so the dialog is read out from its name; it is not a control, so it gets no ring. */
+.modal-card [autofocus]:focus {
+  outline: none;
+}
+
+/* A dialog's heading is the same size as a card's title, never the browser's default. */
+.modal-card :is(h2, h3) {
+  margin: 0;
+  font-size: var(--component-type-heading-size);
+  line-height: var(--line-box-heading);
+}

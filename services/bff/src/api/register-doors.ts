@@ -20,6 +20,7 @@ import type { ConnectorFailureResult } from "../../../../connectors/shared/resul
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { searchRecords } from "../access/access-reads";
 import { lastContactOf, linkedListsOf } from "../register/linked-records";
+import { organisationTypeCountsOf } from "../register/organisation-type-counts";
 import { freshStates, mergedPage, statesOfText, statesText, type PageSource } from "../register/merged-pages";
 import { WHO_CAN_SEE_FALLBACK } from "../config/environment-profile";
 import { buildTrustFacts, type WhoCanSeeResolver } from "../records/trust-facts";
@@ -29,8 +30,9 @@ import { buildCardView, ownersSectionOf, organisationRecordViewOf, personNameOf,
 import { isReferenceList, referenceRefOf, tableOfList, valuesOfList, type ReferenceRow } from "../register/reference-values";
 import { peopleSeenInRole, rolesSeenOf, type RoleRow } from "../register/roles-seen";
 import {
-  cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, rollUpOf, visibleReferencesOf,
+  cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
+import { rollUpOf } from "../register/roll-up";
 import { organisationTreeOf, reattachBelowHiddenLevels } from "../register/organisation-tree";
 import { nearestVisible, requestedOrganisation, visibleAbove, type OrganisationRef } from "../register/visible-organisation";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor } from "./record-cursor";
@@ -72,6 +74,7 @@ const ROUTES: ReadonlyArray<{ method: string; pattern: RegExp; operation: Regist
   { method: "GET", pattern: new RegExp(`^/reference-values/${SEGMENT}$`), operation: "listReferenceValues", names: ["list"] },
   { method: "POST", pattern: new RegExp(`^/reference-values/${SEGMENT}$`), operation: "addReferenceValue", names: ["list"] },
   { method: "PATCH", pattern: new RegExp(`^/reference-values/${SEGMENT}/${SEGMENT}$`), operation: "changeReferenceValue", names: ["list", "id"] },
+  { method: "GET", pattern: /^\/summary\/by-organisation-type$/, operation: "countsByOrganisationType", names: [] },
 ];
 
 /** The register operation a request names, or undefined for any method and path the contract does not declare. */
@@ -644,13 +647,29 @@ export async function listReferenceValuesDoor(services: RegisterDoorServices, ca
     offset = Number(text);
   }
   const table = tableOfList(list);
-  const rows = await reader.listAll(table, { fields: table === "category" ? ["name", "parent", "active"] : ["name", "active"] });
+  const alsoRead = table === "category" ? ["parent"] : table === "role" ? ["side"] : [];
+  const rows = await reader.listAll(table, { fields: ["name", "active", ...alsoRead] });
   if (!rows.ok) return problemOf(reader, rows.failure, "many");
   const all = valuesOfList(list, rows.value.rows.map(referenceRowOf), includeRetired === true);
   const page = all.slice(offset, offset + pageSize);
   const nextOffset = offset + pageSize;
   const nextCursor = nextOffset < all.length ? issueCursor(services.cursorKey, String(nextOffset), bound) : undefined;
   return ok({ values: page, pageSize, ...(nextCursor === undefined ? {} : { nextCursor }) });
+}
+
+/**
+ * GET /api/v1/register/summary/by-organisation-type (F-051 FR-041, CR-F051-04): counts by organisation type of what the
+ * user may open, for Home's charts. It takes no parameter.
+ */
+export async function countByOrganisationTypeDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
+  const { refusal } = checkedQuery(call.query, []);
+  if (refusal) return refusal;
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const counts = await organisationTypeCountsOf(reader);
+  if (!counts.ok) return problemOf(reader, counts.failure, "many");
+  if (counts.value === "over_limit") return { kind: "problem", problem: { kind: "count_limit_reached" } };
+  return ok(counts.value);
 }
 
 /** The doors built so far. Every other operation of the route table answers 501 until its task. */
@@ -662,6 +681,7 @@ const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   getOrganisationTree: getOrganisationTreeDoor,
   listOrganisationPeople: listOrganisationPeopleDoor,
   listReferenceValues: listReferenceValuesDoor,
+  countsByOrganisationType: countByOrganisationTypeDoor,
   // The write doors answer with the record's page, read again after the change as the user (contract 200/201 body).
   checkDuplicates: checkDuplicatesDoor,
   createPerson: (services, call) => createPersonDoor(services, call, getPersonRecordDoor),

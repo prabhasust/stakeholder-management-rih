@@ -1,0 +1,100 @@
+/* The form parts of design-system.md 12.4 and 12.5. Tokens only, so a second brand and the three value sets reach them. */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.form-label {
+  color: var(--component-title-text);
+  font-weight: var(--component-type-label-weight);
+}
+
+.form-control {
+  width: 100%;
+  min-height: var(--size-touch);
+  padding: var(--space-1) var(--space-sm);
+  background: var(--component-card-background);
+}
+
+.form-text-area {
+  field-sizing: content;
+}
+
+.form-error,
+.form-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.form-error {
+  color: var(--color-status-risk);
+}
+
+.form-hint {
+  color: var(--component-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.form-section {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--component-card-border);
+}
+
+.form-section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.form-section-title {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--component-type-heading-size);
+  line-height: var(--line-box-section-heading);
+}
+
+.removable-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-left: var(--space-sm);
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
+}
+
+.removable-chip-button {
+  min-width: var(--size-touch);
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-2);
+  background: var(--component-table-header);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+
+.callout-amber {
+  border-color: var(--color-status-cooling);
+}
+
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--component-card-border);
+}

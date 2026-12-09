@@ -25,6 +25,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-017, plan stage):** F-017 adds the Outlook mail connector CON-02 and calendar connector CON-03 (`connectors/outlook-mail/`, `connectors/outlook-calendar/`), their Graph-copying mocks on loopback 3445 and 3446 in place of the generic `mock-SYS-002` and `mock-SYS-021` parts, two BFF gateways with no route, scenario-engine intakes for mail and calendar events, and five ring-fence probe sub-doors. Every call that reaches Outlook acts as the signed-in user on `/me` paths; no service identity, no store, no region and no direct call are added. See "11. F-017 Outlook mail and calendar connectors" below.
 
+**Proposal (F-028, plan stage):** F-028 adds the Ask pane to the web app (header, Teams bar and phone bottom bar), a non-modal side region whose questions and replies live only in browser memory; a `declined` outcome from the assistant's decline topics through CON-11, the ask route and the AI query entry; a read route for the suggested questions held in one setting row; and the assistant's configuration as a versioned file in `assistant/` that a person loads into the real agent in the sandbox. It adds no connector, mock, store, region, permission or direct call. See "13. F-028 Ask pane and assistant configuration" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -93,6 +95,10 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `services/bff/src/outlook` | As `services/bff` | F-017 proposal: mail and calendar gateways; no HTTP route (F-018) |
 | `mocks/outlook-mail`, `mocks/outlook-calendar` | Loopback HTTPS on workstation or CI runner, ports 3445 and 3446 | F-017 proposal; test-only; synthetic data; never deployed; replace the generic `mock-SYS-002` / `mock-SYS-021` parts |
 | SYS-002 Outlook mail, SYS-021 Outlook calendar | Microsoft; location to record (catalogue placeholder, OI-03) | Sandbox only, run by a person; never live in this build |
+| `apps/web/src/features/ask` (Ask pane) | The user's device; served as `apps/web` | F-028 proposal; questions and replies in browser memory only; nothing in browser storage |
+| `services/bff` suggested-questions route | As `services/bff` | F-028 proposal; reads one `general` setting row as the user |
+| `assistant/` (assistant configuration) | Repository only; read by tests | F-028 proposal; never read at run time; a person loads it into SYS-009 in the sandbox |
+| SYS-009 conversation transcripts (90 days) | **Not recorded** (the client's environment, to confirm; F-028 DEC-F028-09) | Sandbox and live only, by a person; nothing kept in simulated mode |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -3194,6 +3200,470 @@ Revert the F-017 merge commit; the generic `mock-SYS-002` and `mock-SYS-021` par
 | `specs/017-outlook-mail-and-calendar/plan.md` | G3 draft | see the G3 pack |
 | `docs/architecture/architecture.md` | before this change | `56910bbc11e4` |
 
+## 15. F-016 interaction history and the timeline building block (built; awaiting G5)
+
+**Source**: `specs/016-interaction-history/plan.md`, ADR-F016-01 to ADR-F016-09, CR-F016-01 to CR-F016-09.
+**Status**: built in simulated mode (T037, implement stage). The plan text below is kept as approved; section 15.8 says what the build changed and where each sequence is found in the code. Labels as in the plan, which calls this section §12 (it took the next free number when F-016 was rebased onto F-051).
+
+### 15.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                  |
+                                                  +--CON-02 as the user, own mailbox, one message--> SYS-002 Outlook mail (mail mock)
+                                                  +--CON-03 as the user, own calendar, one event---> SYS-021 Outlook calendar (calendar mock)
+                                                  +--CON-05 as the user, folders the user may open-> SYS-004 SharePoint (documents mock)
+```
+
+New for F-016: the timeline and interaction doors; the first HTTP routes over F-017's mail and calendar gateways and
+F-007's documents gateway. No new external system, no service identity, no direct call from the browser.
+
+### 15.2 Containers (delta)
+
+```text
+Web app
+  shared/timeline/* (Timeline, TimelineEntry, TimelineFilters, entry-kind-display, timeline-place)   <- shared block
+  features/interactions/* (record page, form, people grid, source chooser and panel, restore list)
+  features/register/PersonRecordPage, OrganisationRecordPage: + timeline column from the F-013 slot (CR-F016-03 A)
+Backend-for-frontend
+  api/interaction-doors.ts, api/interaction-write-doors.ts
+     --> timeline/entry-kinds.ts + timeline-merge.ts (shared registry, keyset merge)
+     --> interactions/* (entry kind, entry people, filter choices, writes, confirm rules, removal, types, source view)
+     --> F-006 access-reads / access-changes (+ draft rule, removal grants, owned-stakeholder grant: CR-F016-02)
+     --> register/roll-up.ts, register/visible-organisation.ts (F-014)
+     --> outlook/mail-gateway, outlook/calendar-gateway (F-017), documents/documents-gateway (F-007)
+Connectors
+  CON-08: + list options (linkedPersonIn, occurredBetween, textContains, relatedTo, after, two-field orderBy,
+            draftOwner, removal), restoreRecord (interaction only), listRelated, disassociate,
+            change sets of up to 60 writes with associate/disassociate (CR-F016-01)
+  CON-03: + readEventOpenedByUser (CR-F016-06, pending DEC-F016-09)
+Mocks
+  records mock: RS-05/RS-07 read interaction.types; RS-12 allows restore on srih_interaction only; RS-20 drafts owner-only
+  calendar mock: + own-calendar single-event path for readEventOpenedByUser
+packages/access-model: + draft rule, delete conditions soft-delete/archive, edit condition owned-stakeholder-link,
+                       setting interaction.types validator
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides). **B2** backend ↔ CON-08 as the
+signed-in user (store applies row and column security; mock applies its copy, RS-20 included). **B5** backend ↔
+CON-02, CON-03, CON-05 as the signed-in user (`/me` paths; folders by the gateway's `canSee`); header fields only cross
+back; nothing is kept.
+
+### 15.3 Data flows
+
+1. Timeline: user → B1 → `getTimeline` → subject read as the user → person ids (the person, or F-014's roll-up) →
+   per kind, keyset queries as the user (`draftOwner`, `linkedPersonIn`, filters) → links and people read as the user →
+   visible people only → merge, cut, cursor → entries.
+2. Interaction page: read as the user (404 for missing, hidden, removed, another's draft) → links, people, topics →
+   masked opinion fields → view.
+3. Writes: F-006 decide (facts read as the user) → change log → one change set as the user (`If-Match`,
+   `Idempotency-Key`).
+4. Removal and restore: F-006 `delete` with the kind's condition → `state`/`removal` update or `restoreRecord`.
+5. View source: interaction read as the user → gateway as the user → header → `SourceView`.
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — A person's timeline, first page**
+
+```text
+Web app -> Backend: POST /api/v1/timeline/query {recordType: person, recordId: P, pageSize: 25} (token, X-Request-Id)
+Backend -> F-006: decide view; read person P as the user (CON-08)
+Backend -> CON-08: interactions linkedPersonIn [P], draftOwner U, occurredAt > now, orderBy occurredAt asc, subject, id, pageSize 26 (as U)
+Backend -> CON-08: interactions linkedPersonIn [P], draftOwner U, occurredAt <= now, orderBy occurredAt desc, subject, id, after none (as U)  [only if the upcoming group is short]
+F-006: second check per row (draft rule, scope, level); access-log entry if restricted or ring-fenced
+Backend -> CON-08: links whereIn artefact [page ids] (as U); people whereIn id (as U); organisations via nearestVisible
+Backend -> Backend: visible people only; role chips per person; organisation name on the entry's date
+Backend --> Web app: 200 TimelinePage {entries (upcoming first, then history), nextCursor}
+
+Failure paths:
+P missing or not visible -> 404 not_found (one body) -> F-013's not-found page
+Store down / slow / bad data -> 503 unavailable -> M-02 "The hub is busy right now..." + Try again (no partial page)
+Store throttled after retries -> 429 throttled, Retry-After -> M-02
+Duplicate fault (a row twice) -> de-duplicated by (kind, id); nothing shown twice
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+```
+
+**S2 — An organisation's timeline with a hidden level**
+
+```text
+Web app -> Backend: POST /api/v1/timeline/query {recordType: organisation, recordId: O}
+Backend -> F-014 roll-up (as U): listUnder(O) -> visible units; people of O and units (<= 300, 3 pages of 100)
+loop each chunk of <= 100 people
+  Backend -> CON-08: interactions linkedPersonIn [chunk], draftOwner U, keyset, pageSize 26 (as U)
+end
+Backend -> Backend: merge chunks by sort key; de-duplicate by id (an interaction with two people of O shows once)
+Backend --> Web app: 200 TimelinePage {entries, nextCursor, rollUpComplete}
+
+Failure paths:
+O not visible -> 404 not_found
+Non-simulated mode before OI-F014-01 -> roll-up refused -> 503 standard body (F-014's one fallback); no partial page
+More than 300 visible people -> rollUpComplete false -> M-04 says the history covers the first 300 people
+A unit below a hidden organisation -> its people reached through the visible roll-up; no hidden id in any body
+```
+
+**S3 — Log an interaction and confirm it**
+
+```text
+Web app -> Backend: POST /api/v1/interactions {type, occurredAt, subject, fields, people[], topics[], source?, scope, sensitivity} (Idempotency-Key k1)
+Backend -> F-006: decide create on the proposed facts (scope held, level cleared)
+Backend -> CON-08: read each person and topic as U (hidden = unknown); read setting interaction.types
+Backend -> Gateway (if source): read the source once as U -> must open
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: applyChangeSet [create interaction (draft, owner U); create link x n; associate topic x m] (as U)
+Backend --> Web app: 201 WriteResult
+Web app -> Backend: POST /api/v1/interactions/{id}/confirm (If-Match v1, Idempotency-Key k2)
+Backend -> F-006: decide edit (owner only for a draft)
+Backend -> Backend: confirm rules (every link has a role; >= 1 internal; >= 1 external unless internal only)
+Backend -> CON-08: updateRecord status confirmed (If-Match v1) (as U); RS-05 checks the same in the mock
+Backend --> Web app: 200 WriteResult
+
+Failure paths:
+Role without create (Approver, Executive, Hub Administrator, Compliance Reviewer, Support Admin) -> 403 not_allowed -> M-08; nothing written
+Person hidden or unknown -> 400 field people (one body); nothing written
+Source cannot be opened now -> 400 field source -> M-15
+Retry with k1 -> the first reply; one interaction
+Confirm rule not met -> 400 field people with the rule -> M-05 / M-06 / M-07; still Draft
+Non-owner confirms a draft -> 404 (as missing)
+Store times out after the change set was sent -> 503 outcome_unknown -> "Open the interaction again to check."
+```
+
+**S4 — Two saves on the same interaction**
+
+```text
+Web app A -> Backend: PATCH /api/v1/interactions/{id} (If-Match v3, key kA)
+Web app B -> Backend: PATCH /api/v1/interactions/{id} (If-Match v3, key kB)
+Backend -> CON-08: applyChangeSet A (If-Match v3) -> applied (v4)
+Backend -> CON-08: applyChangeSet B (If-Match v3) -> 412; nothing of B written
+Backend --> A: 200; Backend --> B: 412 conflict -> M-09 "Someone changed this interaction first..." + Reload
+
+Failure paths:
+A confirmed interaction changed so FR-021 breaks -> 400 field people; unchanged
+User whose right does not cover it -> 403 not_allowed; unchanged
+```
+
+**S5 — Soft delete and restore**
+
+```text
+S&E Lead L -> Backend: POST /api/v1/interactions/{id}/removal {removal: soft-deleted} (If-Match, key)
+Backend -> F-006: decide delete with condition soft-delete on facts read as L (in scope; a draft only if L owns it)
+Backend -> F-006: change log; CON-08: update {state: archived, removal: soft-deleted} (as L)
+-> the interaction leaves every timeline, list, search, filter choice, total, last contact and Roles seen
+S&E Lead M (same scope) -> Backend: GET /api/v1/interactions/removed?removal=soft-deleted -> lists it
+M -> Backend: POST /api/v1/interactions/{id}/restore (If-Match, key)
+Backend -> F-006: decide delete with condition = removal (soft-delete) -> allowed for M
+Backend -> CON-08: restoreRecord (interaction only; RS-12 allows it) -> state active, removal null
+
+Failure paths:
+Data Steward restores a soft delete (or S&E Lead an archive) -> 403 not_allowed; not offered (M-18)
+L has since lost the S&E Lead role -> 403 not_allowed; any current S&E Lead in scope can restore
+Another user's draft -> 404 (as missing)
+Out of scope -> 404
+DELETE /api/v1/interactions/{id} -> 403 not_allowed (never_deleted), always
+Restore on any other table (mock) -> 400 RS-12, unchanged
+```
+
+**S6 — View source**
+
+```text
+Web app -> Backend: GET /api/v1/interactions/{id}/source
+Backend -> F-006: read interaction as U (404 if not openable)
+alt sourceType email
+  Backend -> Mail gateway -> CON-02: readSavedMessage(sourceLink) as U (GET /me/messages/{id})
+else calendar-event
+  Backend -> Calendar gateway -> CON-03: readEventOpenedByUser(sourceLink) as U   [until DEC-F016-09: no call; source_unavailable]
+else document
+  Backend -> Documents gateway: readDocumentDetails(ref) as U (folder canSee first)
+end
+Backend --> Web app: 200 SourceView {outcome: opened, title, date, fromName | organiserName | documentType, openUrl}
+
+Failure paths:
+U is not the owner and mail/calendar answers not_found -> source_not_yours (whether or not it exists) -> M-10 names the owner
+U is the owner and not_found -> source_gone -> M-11
+Document not_found (gone or not openable) -> one combined message -> M-13
+Connector down / slow (10 s) / throttled / bad data -> source_unavailable -> M-12; nothing else on the page changes
+No source -> no_source; the button is not shown
+No body, attachment or content in any reply or log
+```
+
+**S7 — A later feature adds an entry kind (Story 8; test-only commitment kind now)**
+
+```text
+Feature (F-021 later; test now) -> registerTimelineEntryKind({id: commitment, recordTypes: [person, organisation], page, choices})
+Feature -> registerEntryKindDisplay(commitment, {icon, overdueWord: "Overdue"})
+Web app -> Backend: POST /api/v1/timeline/query {person P}
+Backend -> each kind: page(after key, 26) as U  (interaction, commitment)
+Backend -> Backend: merge: overdue (oldest due first), upcoming (soonest first), history (newest first)
+Backend --> Web app: entries of both kinds, one cursor
+
+Failure paths:
+One kind fails -> 503 for the page (never a partial page as complete)
+A chosen filter the kind does not support -> that kind contributes no entries
+No change to shared/timeline or timeline/ files (test diff empty)
+```
+
+### 15.5 Processing locations added by F-016
+
+| Component | Data classes | Where | In Australia? |
+|---|---|---|---|
+| Timeline block, interaction screens | general, general-personal, sensitive, opinion (profile holders) | browser, loopback; hosted F-011 | Yes (local) |
+| Interaction and timeline doors | as above | loopback; hosted F-011 | Yes (local) |
+| CON-08 / records mock changes | as above | loopback; Dataverse per catalogue | Yes |
+| CON-02, CON-03 reads (header only) | general, general-personal, sensitive in transit | loopback; Outlook (REG-002 placeholder) | To confirm |
+| CON-05 reads (header only) | general, sensitive, restricted in transit | loopback; SharePoint per catalogue | Yes |
+
+### 15.6 Rollback (F-016)
+
+Revert the F-016 merge commits (CR-F016-01 to CR-F016-09 with them) and run `npm run generate` to rebuild pack 2.11.0.
+No data migration: `removal` is optional and the type pattern accepts every earlier value.
+
+### 15.8 As built (T037, implement stage)
+
+Each sequence, checked against the code (Observed: each file and function below was found by search in this session; the failure paths are exercised by the tests named in `specs/016-interaction-history/implementation-notes.md`).
+
+| Sequence | Where it is in the code |
+|---|---|
+| S1 person timeline | `getTimelineDoor` and `openSubject` (`services/bff/src/api/interaction-doors.ts`) -> `mergeTimeline` (`timeline/timeline-merge.ts`) -> `interactionEntryKind.page`, `readGroup`, `readChunk` (`interactions/interaction-entry-kind.ts`) -> `entryPeopleOf` (`interactions/entry-people.ts`) -> `visibleReferencesOf` (`register/stakeholder-cards.ts`) |
+| S2 organisation timeline | `openSubject` calls `rollUpOf` and `withArchivedPeople` (`register/roll-up.ts`); `readGroup` reads chunks of 20 people (`PEOPLE_PER_QUERY`, `interactions/filter-choices.ts`) and merges them |
+| S3 log and confirm | `createInteractionDoor`, `confirmInteractionDoor` (`api/interaction-write-doors.ts`); the confirm rules in `interactions/confirm-rules.ts`; the types setting in `interactions/interaction-types.ts`; the change log in `withChangeLogged` (`access/access-logging-steps.ts`) |
+| S4 two saves | `updateInteractionDoor` (`api/interaction-write-doors.ts`), `If-Match` on the stored version |
+| S5 soft delete and restore | `removeInteractionDoor`, `restoreInteractionDoor`, `refuseHardDeleteDoor` (`api/interaction-write-doors.ts`); `listRemovedInteractionsDoor` (`api/interaction-removed-door.ts`); the kind and its rights in `interactions/removal.ts`; `restoreRecord` through the gateway (`records/records-gateway.ts`, CON-08 `port.ts`) |
+| S6 view source | `getInteractionSourceDoor`, `listSourceDocumentsDoor` (`api/interaction-source-doors.ts`) -> `interactions/source-view.ts` (`readSavedMessage`, `readDocumentDetails`); the calendar read `readEventOpenedByUser` is not built (CR-F016-06 waits for DEC-F016-09), so a calendar event answers `source_unavailable` |
+| S7 a later feature adds a kind | `registerTimelineEntryKind` (`timeline/entry-kinds.ts`) and `registerEntryKindDisplay` (`apps/web/src/shared/timeline/entry-kind-display.ts`); `tests/unit/timeline-block-neutral.test.ts` holds that the shared block names no feature's kind |
+
+**Where the build differs from the plan text above**
+
+1. S5: the restore takes no `If-Match`; the door uses the stored version (the contract asks for none). Recorded for the code gate.
+2. S5: the restore list is at `/interactions/removed?removal=soft-deleted|archived`; the door requires `removal`.
+3. S3: `interaction.types` is changed through F-006's settings door (`api/access-settings-routes.ts`), not read through `GET /api/v1/access/settings` (the contract fixes that reply at seven settings). A code in the stored list can never be removed, only retired (coordinator decision, no service identity: P6).
+4. S1 and S2: one page of a seeded timeline is inside the plan's store calls (person 8 of 8, organisation 9 of 14). For an organisation with 300 visible people the first page made 41 calls, above the 14. See `implementation-notes.md` (closing run of 7 December; T053 to T057).
+5. S6: the calendar branch makes no call (as the plan says until DEC-F016-09).
+6. A thirteenth door, `listInteractionTypes` (`api/interaction-type-doors.ts`, ADR-F016-07, CR-F016-07), gives the form the active types, and gives a user who may change configuration the stored list and its version.
+7. S4: the confirm rule is checked again after a change (`changedLinkWrites`, `confirmRuleProblem`). A link the editor cannot read is not counted and its date is not moved (T045, open).
+8. F-013's generic record doors leave out removed interactions and give no source link (`api/record-doors.ts`).
+
+### 15.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/016-interaction-history/plan.md` | plan stage | see the G3 pack |
+| `docs/architecture/architecture.md` | before this change | `74297e6fb559` |
+
+## 14. F-028 Ask pane and assistant configuration (proposal, plan stage)
+
+**Source:** `specs/028-ask-in-plain-english/` (spec approved at G2, `bd225cda44ea`; plan, data model, contracts, ADR-F028-01 to ADR-F028-04, CR-F028-01 to CR-F028-08). **Status:** Checked against the code as built at implement (T035): containers, trust boundaries and the sequences below match it, with one as-built detail: on a narrow screen the pane's bottom edge follows the top of the sticky bottom bar (`useAboveBottomBar`), because on a short page that bar sits part-way up the screen. The pack version is 2.10.0 (taken at the rebase onto F-050's 2.9.0). This section was §13 before that rebase; F-050 holds §13 (see implementation-notes). Identifiers (outcomes, message ids, rules AST-12 and SB-06 to SB-08) are those of the F-028 data model; every F-019 identifier in section 12 is unchanged unless named here.
+
+### 14.1 Context (delta to 12.1)
+
+```text
+ Hub user (browser, or the hub's Teams tab: same web app with host=teams; no Teams library, no Teams token)
+    |  Ask control (header / Teams bar / phone bottom bar)
+    v
+ Web app: Ask pane (apps/web/src/features/ask), state in browser memory only (AskPaneProvider above the page area)
+    |  HTTPS, hub bearer, X-Request-Id
+    |  POST /api/v1/assistant/questions             (F-019 route; outcome gains "declined", CR-F028-01)
+    |  GET  /api/v1/assistant/suggested-questions   (new, ADR-F028-03)
+    v
+ Backend-for-frontend --as the user--> CON-11 (reply kind "declined" from event srih.declined, CR-F028-02)
+                                         --> assistant mock (AST-12) | SYS-009 (sandbox, a person)
+                      --as the user--> CON-08: setting assistant.suggestedQuestions ; source checks (F-019)
+                      --service writers (existing)--> access log, outbox -> SYS-011 (declined AI query entry)
+
+ Repository: assistant/hub-assistant.configuration.yaml (versioned; read by tests only)
+    ==a person, by hand, sandbox only==> Copilot Studio agent
+```
+
+No direct call is added (NFR-INT-06). No new connector, mock, store, region or permission.
+
+### 14.2 Containers and trust boundaries (delta)
+
+```text
++----------------------- Browser / Teams tab ------------------------+
+| Shell (F-010)                                                       |
+|  Header / Teams bar / BottomBar --Ask--> AskPaneProvider            |
+|    .shell-body: Navigation | PageArea | <aside id="ask-pane">       |
+|  AskPaneProvider: isOpen, paneSession, exchanges[], inFlight        |
+|    ask-client.ts -> createBffClient (bearer, X-Request-Id, signal)  |
++---------------------------------|-----------------------------------+
+                                  | B1 (unchanged)
++---------------------------------v-----------------------------------+
+| BFF: ask route (F-019, +declined) ; suggested-questions route (new) |
++------|--------------------------|-------------------|---------------+
+       | B2 (F-019)               | as the user       | service writers (existing)
+       v                          v                   v
+  CON-11 -> mock :3447 / SYS-009   CON-08 -> srih_setting   access log, outbox -> SYS-011
+
+ B5 (new): repository -> person -> Copilot Studio agent configuration (sandbox only; never by code)
+ B6 (new): Teams host frame around the same web app; no data passes through Teams (CON-04 platform only)
+```
+
+**Trust boundaries added:** B5, the person who translates the versioned configuration into the real agent (checked by T-HAND-07 before each sandbox run); B6, the Teams frame (same MSAL sign-in, same token, same code; the web app may be framed only by the Teams hosts, F-010's `frame-ancestors` control, checked in T-TEAMS-01; the pane sends nothing to the host). B1 and B2 are F-019's and unchanged.
+
+**Data flows added:**
+1. Opening the pane reads the suggested questions as the user (one GET; not cached).
+2. A question goes as `{question}` only, with the request id; the reply is held in memory in the pane and nowhere else.
+3. A decline goes from the agent's topic as event `srih.declined` → CON-11 `declined` → BFF `200 {outcome: declined, requestId}` and one AI query entry → the pane's fixed `MSG-DECLINED`.
+4. Sign-out, and closing the pane, abort any question in flight, clear the exchanges and drop a late reply.
+
+### 14.3 Processing locations
+
+Section 3 gains the rows for `apps/web/src/features/ask`, the suggested-questions route and the `assistant/` configuration folder. SYS-009 and its platform transcripts are **not recorded**; CON-11 still refuses sandbox and live until SYS-009 is recorded Australia (F-019 FR-015).
+
+### 14.4 Text sequences (each with its failure path)
+
+**S1 — open the pane and read the suggested questions**
+
+```text
+User -> Web app: press Ask (header, Teams bar or bottom bar)
+Web app -> Web app: AskPaneProvider isOpen=true; focus -> question box; openedBy remembered
+Web app -> BFF: GET /api/v1/assistant/suggested-questions (Bearer U, X-Request-Id R)
+BFF -> BFF: request id, rate limit, token, hub role (F-006 steps); no query string or body
+BFF -> CON-08 (as U): read srih_setting key assistant.suggestedQuestions      => JSON array of 3 strings
+BFF -> BFF: array of 1..5 strings, each 1..2000 characters                     => valid
+BFF --> Web app: 200 {questions: [3 items]}
+Web app -> User: three suggestion buttons
+
+Failure paths:
+No bearer -> 401 -> MSG-SIGNED-OUT; no hub role -> 403 -> MSG-NOT-ALLOWED; over the limit -> 429 -> no suggestions
+Row missing, not JSON, not strings, empty, more than 5 items or an item out of limits
+  -> 200 {questions: []}; diagnostic suggested_questions_unreadable (key and reason only); no suggestions; asking works
+Setting store down -> 503 unavailable -> no suggestions; asking works
+Esc or Close -> resetAskPane(): controller.abort() if a question is in flight; exchanges = []; isOpen=false; paneSession + 1;
+  focus -> openedBy. Opening the pane again starts empty (DEC-F028-05); a late reply is dropped (S4)
+```
+
+**S2 — ask from the pane and see the reply**
+
+```text
+User -> Web app: type or select a question; press Ask
+Web app -> Web app: trim; 1..2000 characters; no question in flight          => inFlight = {question, controller, paneSession}
+Web app -> BFF: POST /api/v1/assistant/questions {question} (Bearer U, X-Request-Id R, signal)
+BFF -> ... section 12.4 S1 and S2 (switch, CON-11, source check, one AI query entry)
+BFF --> Web app: 200 {outcome: answered, aiGenerated: true, answerText, sources[1..50]} (x-request-id R)
+Web app -> Web app: reply paneSession == current                               => append exchange; inFlight cleared
+Web app -> User: answer text as text only (no element made from it), "AI" label, source links (title, hub link)
+Web app -> live region: "Answer ready"
+
+Failure paths:
+Empty, or more than 2000 characters after trim -> MSG-QUESTION-EMPTY or MSG-QUESTION-LENGTH; nothing sent
+A question already in flight -> MSG-ONE-AT-A-TIME; nothing sent; the first reply still arrives
+200 no_sources_found -> MSG-NO-SOURCES ; 200 answer_withheld -> MSG-WITHHELD (no detail)
+200 write_refused -> MSG-WRITE-REFUSED ; 200 ai_switched_off -> MSG-AI-OFF ; 200 ai_unavailable -> MSG-AI-UNAVAILABLE
+429 throttled + Retry-After n -> MSG-BUSY ("Try again in n seconds") ; 504 timeout -> MSG-TIMED-OUT ; 502 bad_data -> MSG-BAD-DATA
+400 bad_request field=question -> MSG-QUESTION-LENGTH ; 503 -> MSG-HUB-UNAVAILABLE
+401 -> MSG-SIGNED-OUT (the question is not kept or re-sent) ; 403 -> MSG-NOT-ALLOWED ; network failure -> MSG-NO-ANSWER
+An outcome the pane does not know -> MSG-HUB-UNAVAILABLE, never shown as an answer (fail closed)
+Every message: no AI label, no source, no answer text; the rest of the hub keeps working
+User moves to another page while waiting -> the pane and its request survive; the reply appears on the new page
+```
+
+**S3 — declined (off-topic, or an opinion about a person)**
+
+```text
+Web app -> BFF: POST /api/v1/assistant/questions {question: "<seeded opinion prompt>"}
+BFF -> CON-11: askQuestion(question, token(U), R)
+CON-11 -> Assistant: new conversation; one message
+Assistant (mock AST-12, or the real agent's decline topic) --> CON-11: event {type: event, name: srih.declined}; no message
+CON-11 -> CON-11: reply-reader: srih.writeRefused? no; srih.declined? yes       => AssistantReply {kind: declined}
+CON-11 --> BFF: declined
+BFF -> Access log (service writer): ai-query, outcome refused, aiOutcome=declined, no recordIds, no text
+BFF -> Outbox: ai.query, result=denied, step=declined;door=assistant;requestId=R;rows=0
+BFF --> Web app: 200 {outcome: declined, requestId: R}
+Web app -> User: MSG-DECLINED (the same words for every decline, whoever is named)
+
+Failure paths:
+The stream also holds srih.writeRefused -> write_refused wins (A-04) -> MSG-WRITE-REFUSED; aiOutcome=refused
+The stream holds srih.declined and a message -> declined; the text is dropped, never shown or logged
+An event with any other name -> dropped; then message or no message as F-019
+Mock fault duplicate -> the event arrives twice; the reader returns one kind for the whole stream -> one declined reply,
+  one ai-query entry, one ai.query event (T-DECL-06). Other faults (down, throttled, bad_data, slow) are decided before the
+  reply kind, so they never give declined (order: token -> fault -> planted -> AST-12 -> AST-03, then duplicate)
+Alerting: the event is type ai.query, so F-008's repeated_denials (access.denied only) is not fed (T-DECL-07)
+Access log or outbox not writable -> 503 unavailable -> MSG-HUB-UNAVAILABLE; nothing else shown
+Probe: the assistant door counts declined as "nothing given" (CR-F028-05); an outcome it does not know fails the probe
+```
+
+**S4 — sign-out or close with a question in flight**
+
+```text
+User -> Web app: Ask (question in flight, inFlight.paneSession = 7)
+User -> Web app: Sign out (UserMenu), or Close / Esc on the pane (same resetAskPane())
+App.tsx sign-out wrapper (or the pane's close handler) -> resetAskPane(): controller.abort(); exchanges = []; isOpen=false; paneSession = 8
+App.tsx -> clearListViewStates(); useSignIn.signOut(): clearSessionMarks(); MSAL clearCache(); logoutRedirect
+(late) BFF --> Web app: reply -> request aborted, or reply paneSession 7 != 8 -> dropped; nothing shown, nothing kept
+Next sign-in, or the next time the pane is opened after a close -> the pane is empty
+
+Failure paths:
+The BFF had already finished the question -> its AI query entry stands (the question was asked); the reply is never shown
+Tab or window closed -> the page ends; memory is gone; nothing to clear
+Reload -> the pane is empty (nothing in sessionStorage, localStorage, IndexedDB, cookies or the URL)
+```
+
+**S5 — the Teams tab**
+
+```text
+Teams client -> Web app: open the hub address with host=teams&theme=<t> (teams-host.ts reads host and theme)
+Web app -> MSAL: the same sign-in as the browser (no Teams single sign-on, no Teams library)
+Web app -> User: slim Teams bar with Ask (768 px and wider) or bottom bar Ask (under 768 px)
+User -> Web app: Ask -> S1, S2, S3 exactly as in the browser; the same name, icon and messages
+
+Failure paths:
+Sign-in fails in the frame -> F-004's sign-in failure page (unchanged); no pane
+A real Teams client run is a person's (roadmap F-010 H9); the simulated suite runs the host=teams form in Playwright
+Publishing the agent as a separate Teams chat is not done (Q1); Microsoft 365 Copilot is F-029 (CON-18)
+```
+
+**S6 — changing the assistant configuration and loading it in the sandbox (a person)**
+
+```text
+Developer -> Repository: edit assistant/hub-assistant.configuration.yaml; raise version; add a CHANGELOG entry with the file's SHA-256
+CI -> Tests: T-CONF-01 (schema constants), T-CONF-02 (hidden columns excluded), T-CONF-03 (hash = newest entry), T-CONF-04, T-CONF-05
+Code owner -> Pull request: review and approve (G5)
+Release -> Release notes: the configuration version in use
+Person (sandbox, after F-019 OI-01, OI-02, OI-05 and the on-behalf-of token source) -> Copilot Studio: set each field;
+  record vendorSettings with evidence
+Person -> Hand-off: T-HAND-07 field-by-field comparison; then T-HAND-01 to T-HAND-06 and T-HAND-08
+
+Failure paths:
+Web search on, modelGeneralKnowledge true, a tool, action or connector added, a system topic not on the list or escalation on,
+  a non-Microsoft model, crossRegion true, retention not 90, a required instruction missing from the text -> T-CONF-01 fails; no merge
+A hidden column not excluded -> T-CONF-02 fails
+The file changed without a new CHANGELOG entry and hash -> T-CONF-03 fails
+The loaded agent differs from the file -> T-HAND-07 fails; the person stops the sandbox run and records the difference
+The platform cannot keep transcripts 90 days, limit reads to one role, or log reads -> stop for the compliance owner (DEC-F028-09)
+Code that reads assistant/ -> T-CONF-05 fails (nothing loads the file into a tenant)
+```
+
+**S7 — extending the pack**
+
+```text
+npm run generate -> generate-pack.ts -> assistant-question-set.ts:
+  read plants/assistant-prompts.json (templates) -> fill with pack people (name screening)
+  -> 5 off-topic, 6 opinion, 1 person-fact, 1 unverified-stakeholder, 1 rendering-plant
+  -> setting row assistant.suggestedQuestions (SIX_WEEK_QUESTION and 2 known questions)
+  -> SB-06 (no part from unverified, draft, unconfirmed or non-current) -> SB-07 (every hub trap cited) -> SB-08 (names, screening)
+  -> derive-seeds.ts: all 25 seed files at the new pack version (next free at rebase; 2.10.0 if F-050 has taken 2.9.0) -> assistant-answer-key.ts: entries for every new item and F-028 test
+npm run validate ; npm run reconcile ; npm run start:local (every mock ready within 300 s)
+
+Failure paths:
+A part drawn from an unverified contact -> SB-06 fails the build
+A trap in sys-006 or sys-004 cited by no question -> SB-07 fails the build
+A real name, or a name outside the pack other than the one not-in-pack item -> SB-08 or screening fails the build
+A seed at another pack version -> the mock refuses it at start (F-019 AST-10) -> start exits 1
+Another feature raised the pack first -> the version is assigned at merge (DEC-F028-01, DEC-F017-14)
+```
+
+### 14.5 Rollback (F-028)
+
+Revert the F-028 merge commit, then `npm run generate` to rebuild pack `2.8.0` and its seeds. The CR edits to F-019's contracts and code, the probe, the shell and the shared client revert with it; the shell's reserved `ask` places return. No data migration, cloud resource, tenant or schema change.
+
+### 14.6 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/028-ask-in-plain-english/plan.md` | G3 draft | see the G3 pack |
+| `specs/028-ask-in-plain-english/spec.md` | G2-approved | `bd225cda44ea` |
+| `docs/architecture/architecture.md` | before this change | `5cc65385e32f` |
+
 ## 13. F-050 design system and modern UI theme (built; awaiting G5)
 
 **Source**: `specs/050-design-system-and-modern/plan.md`, ADR-F050-01 to ADR-F050-05, CR-F050-01 to CR-F050-03.
@@ -3327,3 +3797,614 @@ migration.
 |---|---|---|
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 14. F-051 theme across every screen, shell and My work Home (built; awaiting G5)
+
+**Source**: `specs/051-design-system-families-for/plan.md`, ADR-F051-01 to ADR-F051-03, CR-F051-01 to CR-F051-04, `design/target.html`.
+**Status**: As built, awaiting G5. The look is theme version 2 (`design/design-system.md`, spec Amendment B). This section supersedes the line in §13.2 that says the work-record and social-feed families, the quick view and the pinned order "moved to F-051". After plan feedback 1 (7 Dec 2026) F-051 is the theme feature: the families moved on to F-021, F-022, F-023, F-035 and the feature the product owner names for record search (`specs/051-design-system-families-for/review/moved-out.md`).
+
+### 14.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+        |                                         (new: ONE read-only door, counts by organisation type, F-014 contract, CR-F051-04)
+        | shell: full-height brand sidebar (mark, app name, icons, groups), quiet header with breadcrumb,
+        |        search box -> the existing Ctrl-K palette, initials avatar menu, registered controls (Ask: F-028; capture count: F-018)
+        | every screen: Page of Cards on a warm off-white canvas
+        | Home: greeting, stat strip, tiles (registered pages), cards (registered Home cards -> each feature's own door),
+        |        two bar charts by organisation type (count door)
+```
+
+New for F-051: front-end theme tokens and components, two front-end registries, and one read-only count door. No new external system, service identity or direct call.
+
+### 14.2 Containers (delta)
+
+```text
+packages/design-tokens: token contract 2.1.0 (CR-F051-01): case tokens = none; type roles; brand accent, canvas, kind, strip, sidebar,
+                        header, card, badge tokens, each with dark and contrast values
+Web app
+  shared/theme-components/            Page, Card, SectionTitle, KpiStrip, CountBars, Toolbar, DetailPanel, ModalCard, form parts
+  shared/components/useModalDialog.ts one way to open a native modal dialog, for the shell and the register
+  shared/records/ViewToggle.tsx       existing table and cards toggle, restyled
+  shared/components/icon-paths.ts     22 outline icons as inline paths (extends Icon.tsx; no package)
+  shared/shell/header-controls.ts     registerHeaderControl({place: ask | capture-inbox}) - drawn only when registered
+  shared/records/home-card-registry.ts registerHomeCard({row, id, load}) - load = the registering feature's own door
+  features/shell/*                    Sidebar (Navigation), Header, UserMenu (avatar), ProductMark, HomePage (My work), every shell page
+  features/sign-in/*                  SignInPage as a centred card
+  features/register/*, framework-proving/*, style-guide/*   restyled through Page and Card; style guide gains "Use the theme"
+Backend-for-frontend: one new read (GET /api/v1/register/summary/by-organisation-type), a capped page walk; connector interface and mock unchanged
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides) is unchanged in kind; the count door is one more door on it, with the list door's access rule. Any Home card crosses B1 only through its own existing door. **B2** backend ↔ CON-08 as the signed-in user is unchanged. The registries live inside the browser. They hold functions from the bundle, not data, and add no boundary. The session mark `srih.navGroups` holds catalogue group keys only.
+
+### 14.3 Data flows
+
+1. Theme: tokens (build time) → CSS custom properties applied by `apply-tokens.ts` → every component reads them. The second-brand profile overrides semantic colours only.
+2. Search: the header search box (or Ctrl+K) opens F-010's palette exactly as before.
+3. Home: the shell draws the greeting (Canberra time, first name); the page draws tiles (allowed keys ∩ registered pages) and, in a chunk of their own, the cards. For each registered Home card, `load()` → that feature's own door as the user → items with the reply's trust facts (at most 5). With no registration the empty words are shown. The stat strip and the two bar charts share one read of the count door per visit.
+4. Header controls: a feature module registers Ask or the capture count at start → the header draws the place. Otherwise the place is absent.
+
+### 14.4 Text sequences (each with its failure path)
+
+**S1 — Show Home ("My work")**
+
+```text
+Web app: route "/" -> HomePage (a Page of Cards)
+Web app: title = greeting from now() in Australia/Sydney and the first word of displayName; no summary line (A-06)
+Web app: tiles = [interactions, briefings, my-commitments, stakeholders] where allowed AND featurePageOf(item) registered
+Web app: for each card (due-soon, recent-changes, to-confirm, needs-attention, open-risks): registrations = useHomeCards(row)
+  none -> designed empty words (no count, no record, no link)
+  some -> Skeleton; for each: load() -> the registering feature's own door as the user -> items + trust from the reply -> up to 5
+Web app -> Backend: GET /api/v1/register/summary/by-organisation-type (token, X-Request-Id) -> charts
+Web app: help line
+
+Failure paths:
+A registered load() is refused (403, 404) -> nothing drawn for it, no text; the row shows its empty state if nothing else is drawn
+A registered load() is unavailable (429, 503, network) -> F-013's general message in that row only; other cards, tiles and greeting stay
+A reply item has no trust facts -> that item is not drawn
+No display name -> title without a name ("Good morning")
+No tile allowed -> no tile and no empty box
+```
+
+**S2 — Count read for the stat strip and the two bar charts**
+
+```text
+Web app -> Backend: GET /api/v1/register/summary/by-organisation-type (no parameters)
+Backend -> F-006: decide that the user may open the register (else 403)
+Backend -> CON-08 (as the user): walk the list read in pages of 100, up to the cap; log as the list does
+Backend: count visible, non-archived people by their organisation's type, and organisations by their type
+Backend --> Web app: 200 { stakeholders: { total, groups[<=50] }, organisations: { total, groups[<=50] } }
+Web app: two bar charts, each row in words with count and percentage, and the total; more than 8 groups -> "Other types"
+
+Failure paths:
+Session expired -> 401 -> F-010 sign-in flow
+No register role -> 403 -> both charts show the empty sentence; no text that says why
+Throttled -> 429 Retry-After -> F-013's general message in those two cards; no automatic retry
+Store down, bad data, or access log not written -> 503 -> the same general message; no partial count is shown
+Counting cap reached -> 503 count_limit_reached -> "too many records to chart" with a link to the list; no number
+User may open no record -> 200 with totals 0 -> empty sentence "There are no records you can open to show here."
+```
+
+**S3 — Header controls appear only with their feature**
+
+```text
+App start: feature modules run their registrations (none in this build; F-028 Ask and F-018 capture count later)
+Web app: Header draws: search box (icon button under 768 px) | [ask if registered] | [capture-inbox if registered] | + | avatar menu
+Brand setting = second brand -> appName, mark letter, sidebar, buttons and tiles change (profile overrides), no code change
+
+Failure paths:
+Nothing registered -> places absent (not disabled); no notifications control at all
+A registered control throws while drawing -> PageErrorBoundary for the header place; the rest of the shell works
+Web settings missing appName -> F-010 loader refuses the profile at start (unchanged)
+```
+
+**S4 — Open a screen in the theme (every route)**
+
+```text
+User: opens an address -> the shell decides the route as before (F-010)
+Web app: draws the sidebar (current item pill and bar), the header with its breadcrumb, then the Page title and Cards
+Web app: the screen's own reads run as before, through the same doors
+
+Failure paths:
+Route not found / refused / not ready / hub unavailable -> the shell's own pages, themed, with their existing words
+A card's read fails -> that screen's existing error state inside its Card; the page keeps its frame
+```
+
+### 14.5 Processing locations added by F-051
+
+None new. All F-051 front-end code runs in the web app (F-011 hosting); the count door runs in the existing backend-for-frontend, in the same Australian region.
+
+### 14.6 Rollback (F-051)
+
+Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`, F-013 `building-blocks-ui.md` and the F-014 register contract, removes the count door, and the old look returns. Run `npm run generate` to rebuild the previous pack. No data migration.
+
+### 14.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/051-design-system-families-for/plan.md` | plan stage (revised) | see G3 pack |
+| `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
+| `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
+
+## 15. F-023 risk and escalation register (as built, simulated mode)
+
+**Source**: `specs/023-risk-and-escalation-register/plan.md`, ADR-F023-01 to ADR-F023-05, CR-F023-01 to CR-F023-06,
+contracts `risk-bff.openapi.yaml` (19 operations) and `escalation-event.md`. **Status**: Built for review at G5, in
+simulated mode only.
+
+### 15.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                                                           |
+                                         F-032 (later; reads escalation-event rows) <------+
+```
+
+New for F-023: the risk doors (6 read, 13 write), three new Dataverse tables, one F-006 grant. No new external system,
+no new service identity, no direct call from the browser. Teams and mail (SYS-003, SYS-002) are **not** reached by
+F-023; F-032 delivers escalation notices from the event rows.
+
+### 15.2 Containers (delta)
+
+```text
+Web app
+  features/risks/* (register table + matrix + matrix table twin, escalated list, risk page with highlights header,
+                    form, and the escalate, clear, owner, close, archive and link dialogs); band-colours.ts (the one
+                    band-colour mapping); screens composed from the shared parts of design/design-system.md
+  features/risks/risk-home-card.ts + use-open-risks-card.tsx: Home "Open risks" card, registered in F-051's
+                    open-risks row when Home's cards are drawn; reads getRiskMatrix?status=open and getRiskSettings
+                    as the user (CR-F023-06: a 5 x 5 count grid)
+  features/register/LinkedRecordsSection.tsx: + "Open risks only" (CR-F023-03)
+  navigation item "risks": built (CR-F023-04)
+Backend-for-frontend
+  api/risk-doors.ts, risk-write-doors.ts, risk-escalation-doors.ts, risk-link-doors.ts, risk-settings-doors.ts,
+    risk-door-registry.ts, risk-door-call.ts, risk-write-call.ts, risk-list-query.ts, risk-problems.ts
+    --> risks/* (rating-bands, risk-lists, risk-page, risk-owner, escalation, escalation-recipients, escalation-ids,
+                 risk-relations, risk-reference, risk-write-input) --> F-006 access-reads / access-changes --> CON-08
+  The sequences below are as built; the tests that walk them are tests/system/risk-*.
+  register/reference-values.ts: category list leaves out risk categories (CR-F023-05)
+Connectors
+  CON-08: risk escalatedTo becomes a level (elt | board), + escalatedBy; tables srih_riskescalation,
+          srih_escalationevent, srih_riskrelation (CR-F023-01)
+Mocks
+  records mock: + RS-20 (rating = likelihood x consequence, read-only), + RS-21 (history and event rows: create and
+                read only), the three tables
+packages/access-model: + approve grant "risk-escalation" for SRIH S&E Lead; table classes for the three tables
+                       (CR-F023-02)
+Settings rows: risks.matrix, risks.escalationContacts.elt, risks.escalationContacts.board
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08
+as the signed-in user (store row and column security; mock applies its copy), for every read and write including the
+escalation event. No new boundary. The event table is a hand-off inside SYS-006: F-032 crosses its own boundary later
+and re-decides recipients at delivery (`escalation-event.md`).
+
+### 15.3 Data flows
+
+1. Register and matrix: user → B1 → `listRisks` / `getRiskMatrix` → at most 1,000 risks read as the user (B2) → order,
+   filters, the title match and the 25 cell counts worked out over returned rows only; the role filter reads links as
+   the user for those risk ids, 100 a call; bands from `risks.matrix` (`rating-bands.ts`).
+2. Risk page: risk + links + relations + history as the user; each list filtered to records the user may open;
+   `counts` are list lengths; the clearing note is masked whenever the description is hidden.
+3. Writes: F-006 decide → change log → CON-08 as the user; rating worked out by the store (RS-20). Links and
+   relations are decided by `edit` on the risk alone.
+4. Escalate: one `applyChangeSet` (risk flag + history `set` row + event row) on the risk's version; recipients only
+   contacts who may open the risk (F-014 `accessOfNamedUser` + `mayOpen`). Clear: risk flag + history `clear` row.
+5. Settings: matrix and contacts written by the hub administrator only (F-006 `edit` on configuration).
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — Open the register (table view)**
+
+```text
+Web app -> Backend: GET /api/v1/risks?status=open (token, X-Request-Id)
+Backend -> F-006: decide view
+Backend -> CON-08: read setting risks.matrix (as the user)
+Backend -> CON-08: list risks (as the user; up to 10 pages, 1,000 rows)
+Backend: with q, keep the risks whose title holds every word (no search call)
+Backend -> CON-08: with role, list links (role, artefact in visible risk ids, 100 a call) as the user
+Backend -> CON-08: hub user names whereIn owners and flaggers of the page shown
+Backend: escalated first, then rating high to low, then title; total over returned rows
+Backend --> Web app: 200 RiskPage
+
+Failure paths:
+Matrix setting missing -> every row band=null -> "The risk matrix is not set up yet..." (M-20)
+More than 1,000 risks, or a role's link read cut off -> complete=false -> M-14
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Filter names a hidden or unknown id -> 200 with no rows (never a different status)
+```
+
+**S2 — Open the matrix**
+
+```text
+Web app -> Backend: GET /api/v1/risks/matrix?status=open
+Backend -> F-006: decide view; read risks.matrix and risks as the user (as S1)
+Backend: 25 cells, each count over returned rows only; band and colour level per cell
+Backend --> Web app: 200 RiskMatrixView (cells[25], complete)
+
+Failure paths:
+Matrix setting missing -> every cell band=null with its count -> M-20; one cell unset -> "No band set" (M-19)
+Store failure -> as S1 (503 / 429), matrix not drawn, table twin not drawn
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+```
+
+**S3 — Escalate a risk (two saves at once, or a retry)**
+
+```text
+Web app A -> Backend: PUT /api/v1/risks/{id}/escalation {level: board}, If-Match v4, Idempotency-Key kA
+Web app B -> Backend: PUT /api/v1/risks/{id}/escalation {level: board}, If-Match v4, Idempotency-Key kB
+Backend -> F-006: decide edit (as each caller); escalation.ts: owner, or approve "risk-escalation"
+Backend -> CON-08: read risk as the user (v4; open; not escalated)
+Backend -> CON-08: read risks.escalationContacts.board
+Backend: recipients = contacts for whom mayOpen(accessOfNamedUser(contact), risk); others counted
+Backend: event id = UUID v5 (risk id, v4)
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: applyChangeSet A [update risk escalated=true, escalatedTo=board, escalatedBy, escalatedOn If-Match v4;
+                                      create risk-escalation set row; create escalation-event row If-None-Match *]
+CON-08 --> Backend: applied (v5)
+Backend -> CON-08: applyChangeSet B [... If-Match v4 ...]
+CON-08 --> Backend: conflict (412); nothing of B written
+Backend --> Web app A: 200 EscalationResult (changed=true, notified n, notNotifiedCount m) -> M-07 / M-08 / M-09
+Backend --> Web app B: 412 conflict -> "Someone changed this first. Nothing was changed." + Reload
+Retry of A with kA -> F-006 decides again -> kept reply; no second event
+
+Failure paths:
+Caller neither owner nor S&E Lead -> 403 not_allowed (escalation_not_allowed) -> M-05
+Stale version -> 412 (checked before closed, archived or same level) -> M-16
+Risk closed or archived -> 400 field=level (closed_cannot_escalate) -> M-06
+Same level again, current version -> 200 changed=false, notified 0, notNotifiedCount 0, noContactsSet false -> M-10
+No contact set for the level -> 200 noContactsSet=true, recipients [] -> M-09
+Store times out after the change set was sent -> 503 outcome_unknown -> "The hub could not confirm the change." + "Open the record again..."
+Store down before sending -> 503 unavailable -> nothing written; input kept
+Any write in the set refused -> none applied (no flag without event, no event without flag)
+```
+
+**S4 — Clear an escalation, or close an escalated risk**
+
+```text
+Web app -> Backend: POST /api/v1/risks/{id}/escalation/clear {note}, If-Match v5, Idempotency-Key k
+Backend -> F-006: decide edit; escalation.ts: owner or approve "risk-escalation"
+Backend -> CON-08: read risk as the user (escalated)
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [update risk escalated=false, escalatedTo/By/On cleared If-Match v5;
+                                    create risk-escalation clear row with note]   (no event)
+Backend --> Web app: 200 RiskRecordView (history shows the clear)
+
+Failure paths:
+Empty note -> 400 field=note (note_required) -> M-11
+Not escalated -> 400 field=escalated (not_escalated)
+Close or archive while escalated -> 400 (escalated_cannot_close / escalated_cannot_archive) -> M-12
+Stale version -> 412 -> M-16
+Store failure -> 503 unavailable / outcome_unknown -> M-17, input kept
+```
+
+**S5 — Change the risk matrix (hub administrator)**
+
+```text
+Web app -> Backend: PUT /api/v1/risks/settings/matrix {bands, cells[25]}, If-Match (setting version or "new")
+Backend -> F-006: decide edit on the configuration row (hub administrator only)
+Backend: rating-bands.ts checks: every band has one of three colour levels; exactly 25 distinct cells; known bands
+Backend -> F-006: change log entry
+Backend -> CON-08: create or update setting risks.matrix (as the user)
+Backend --> Web app: 200 RiskSettingsView; every later read uses the new bands
+
+Failure paths:
+Not a hub administrator -> 403 not_allowed
+Band without a colour level, unknown band, not 25 cells -> 400 matrix_invalid, field named; earlier matrix kept
+Stale setting version -> 412 conflict
+Store failure -> 503; earlier matrix kept
+```
+
+**S6 — Add or end a person link or a relation**
+
+```text
+Web app -> Backend: POST /api/v1/risks/{id}/people {person, role}   (or /related {table, record}), Idempotency-Key k
+Backend -> CON-08: read risk as the user; F-006: decide edit on the risk (nothing else is asked)
+Backend -> CON-08: read the person, issue or interaction as the user
+Backend -> F-006: change log entry
+Backend -> CON-08: create the link or relation row (as the user)
+Backend --> Web app: 201 RiskRecordView
+
+Web app -> Backend: POST /api/v1/risks/{id}/people/{linkId}/end   (or /related/{relationId}/end), If-Match
+Backend -> CON-08: read risk as the user; F-006: decide edit on the risk
+Backend -> CON-08: read the link or relation as the user; its artefact (or risk) must be {id}
+Backend -> F-006: change log entry
+Backend -> CON-08: archive the row
+Backend --> Web app: 200 RiskRecordView
+
+Failure paths:
+No edit on the risk -> 403 not_allowed; risk hidden or missing -> 404
+Risk archived -> 400 risk_archived -> M-22
+Person or record hidden or unknown -> 400 record_not_found (one body) -> M-13
+Link or relation missing, hidden, already ended or on another record -> 404 (one body), nothing changed -> M-26
+Stale row version -> 412 -> M-16
+Store failure -> 503 unavailable / outcome_unknown -> M-17, input kept
+```
+
+### 15.5 Processing locations added by F-023
+
+None new. Risk screens are part of the web app and risk doors run in the backend-for-frontend (both hosted by F-011).
+The three tables are in SYS-006 (Dataverse, Australia per the catalogue). Locally everything runs on loopback.
+
+### 15.6 Rollback (F-023)
+
+Revert the F-023 merge commits (CR-F023-01 to CR-F023-05 with them); run `npm run generate` to rebuild the pack
+version that preceded F-023's. No data migration: the new tables hold only F-023 rows and no stored risk is escalated before F-023. If F-032 has merged,
+revert its event reader first.
+
+### 15.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/023-risk-and-escalation-register/plan.md` | plan stage | see G3 pack |
+| `specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml` | plan stage | see G3 pack |
+| `specs/023-risk-and-escalation-register/contracts/escalation-event.md` | plan stage | see G3 pack |
+
+## 16. F-041 SaaS product connector (built in simulated mode; awaiting G5)
+
+**Source:** F-041 spec (G2 approved 2026-12-05, `f7b43612dfbd`; G2 conditions applied, `4a54f5d4722f`) and plan (`specs/041-saas-product-connector/plan.md`), ADR-F041-01 to ADR-F041-04, CR-F041-01 to CR-F041-04. **Status:** G3 approved; checked against the code at F-041 T047. Labels as in the plan.
+
+### 16.1 Context (delta)
+
+```text
+ Hub administrator (browser) --HTTPS--> Backend-for-frontend (services/bff :4443)
+                                          /api/v1/saas/send-requests | /changes | /health   (hub administrator only)
+                                          /webhooks/saas  <-- signed deliveries -- SaaS product (SYS-017) / SaaS mock
+                                                |                                       ^
+                                   packages/saas-domain (send requests, inbox, outcomes; in memory in simulated mode)
+                                                |                                       |
+                          Background service (F-012): jobs saas-send, saas-webhook-readback
+                                                |  acting as the service (X-Api-Key)    |
+                                                v                                       |
+                                   CON-23 connectors/saas-product  --HTTPS-->  simulated: SaaS mock 127.0.0.1:3448
+                                                                               sandbox: none exists (SIM Q11)
+                                                                               live: refused
+ Refused deliveries --> F-008 security event path --> CON-13 --> SYS-011
+ Held-aside or not-sent item --> F-012 support alert (item ref, no content) --> CON-13 --> SYS-011
+ F-043 probe (--webhook-door plan) --unsigned delivery--> /webhooks/saas (webhook-entry-point door)
+                                   --counts before and after--> /api/test/saas/webhook-state (test harness only)
+```
+
+No direct call from the web app (NFR-INT-06, FR-018). With SYS-017's approved list empty, nothing is sent (Q1 option C).
+
+### 16.2 Containers of the started system (delta)
+
+`scripts/local-system/system-definition.ts`: `... outlook-calendar -> saas-product-mock -> {together: [...], mock-SYS-* without SYS-009 and SYS-017} -> backend -> background ...`. The started system creates one in-memory `saas-domain` store of each kind and passes it to both the backend and the background service. The probe takes the webhook door's address from its plan file (`--webhook-door`); the address in `mocks/simulation-settings/sim-local.json` stays empty, because F-043's guard accepts plain-HTTP loopback addresses only.
+
+### 16.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 SaaS product → BFF webhook | `eventId`, `recordId`, `changedAt`, `eventType`, `SRIH-Signature` | 60/min; content type; 4,096 bytes; HMAC over `t.body`; 300 s; contract; one `401`; every refusal logged and counted in a security event |
+| B2 Browser → BFF SaaS routes | `sourceItemRef`, `Idempotency-Key`, `changedSince`, `cursor`, `pageSize` | F-004 token; hub administrator; F-006 validation; no content returned |
+| B3 Background job → CON-23 → product | filtered `subject`, `occursOn`, `customFields`; `Idempotency-Key`; `X-Request-Id`; `X-Api-Key` | Empty list refuses all; source read again; hard deny; never-sent set; location; TLS ≥ 1.2 |
+| B4 Product → CON-23 (replies) | records (`id`, `subject`, `occursOn`, `contactRef`, `modifiedAt`) | Contract; text as data; ≤ 20 pages |
+| B5 Tests / engine → mock control | `deliver` requests | Loopback; mock-only secret |
+
+Flows: (S1) send refused; (S2) send held and delivered after recovery; (S3) change read; (S4) webhook accepted and read back; (S5) webhook refused; (S6) repeat and out-of-order. One request id travels BFF → domain → job → connector → mock log (IA-15).
+
+### 16.4 Text sequences (each with its failure path)
+
+**S1 — send refused (this build)**
+
+```text
+Hub administrator -> BFF: POST /api/v1/saas/send-requests {sourceItemRef}, Idempotency-Key
+BFF -> BFF: steps 1-5 (request id, rate limit, input, token, hub administrator)
+BFF -> saas-domain: requestSend(requestedBy=oid, requestIdentifier, sourceItemRef)
+saas-domain -> OutboundGate.checkTarget (CON-23): location, then approved list = [] -> refused no_class_approved
+saas-domain -> store: SendRequest{state: refused, refusalDetail: no_class_approved, requestedBy, requestIdentifier}
+BFF --> Hub administrator: 422 not_sent (reason in the log only)
+
+Failure paths:
+No or bad token -> 401 not_signed_in; not a hub administrator -> 403 not_allowed, access.denied
+Same Idempotency-Key again -> the first reply; with another body -> 409 conflict
+Send-request store failing -> 503; nothing recorded, nothing sent
+Location not Australia -> refused location_not_approved (checked before the list)
+```
+
+**S2 — send held and delivered after recovery (test-only approved list)**
+
+```text
+Test (named seeded user) -> saas-domain: requestSend(...) with the seed-backed SourceRecordReader
+saas-domain -> outbound filter: effective classes; keep title, date; drop linkedStakeholderRef (logged name+class)
+saas-domain -> store: SendRequest{state: pending, filteredFields}
+F-012 runner -> saas-send.collectItems: listPending -> item saas-send:<sendRequestId>
+saas-send.handleItem -> location + list (current settings) -> SourceRecordReader.read as requestedBy
+  -> filter again, reading access.ringFencedScopes from the record store as requestedBy (unreadable -> nothing sent)
+  -> CON-23.sendRecord(Idempotency-Key=sendRequestId, X-Request-Id=SendRequest.requestIdentifier)
+CON-23 -> Mock: POST /saas/records -> 201 {id}
+saas-send -> store: state delivered, productId
+
+Failure paths:
+Mock down -> unavailable, attempts < 2 -> ItemOutcome waiting -> pending; next run after recovery delivers once
+Breaker open -> job not called, no attempt counted
+429 Retry-After -> wait while it fits 9,000 ms, else throttled -> as unavailable
+Still failing at the retry limit -> holdAside + support alert with item ref -> held_aside
+Time-out after the mock stored it -> retry with the same Idempotency-Key -> 200, one record
+Source missing, hidden or changed, or filter/location no longer passes -> not_sent (final), alert with item ref
+401/403/400/404/409, a 5xx other than 502/503/504, or a reply off the contract
+  -> holdAside at once + alert with item ref -> held_aside
+No slot inside the hub's own rate limit -> throttled, no call; the breaker's count is not moved
+Support sends back -> pending (one more try); support discards -> discarded
+```
+
+**S3 — change read**
+
+```text
+Hub administrator -> BFF: GET /api/v1/saas/changes?changedSince=T1 (X-Request-Id R)
+BFF -> CON-23: readChangedRecords(T1), context R, acting as the service
+CON-23 -> Mock: GET /saas/records?changedSince=T1&pageSize=50 (X-Request-Id R) -> page 1 {nextCursor}
+CON-23 -> Mock: ... until nextCursor null (<= 20 pages)
+CON-23 -> CON-23: validate; map; one copy of each productId, the latest changedAt
+BFF --> Hub administrator: 200 {changes: [{productId, changedAt}], nextCursor}  (pageSize 1-100)
+
+Failure paths:
+Reply fails the contract -> bad_data -> 502; slow -> timeout -> 504; down -> unavailable -> 503
+Product throttling -> 429; key refused -> 503
+More than 20 product pages -> bad_data too_many_pages -> 502; unreadable cursor -> 400
+```
+
+**S4 — webhook accepted and read back**
+
+```text
+Mock (control deliver signed) -> BFF: POST /webhooks/saas, SRIH-Signature t,v1
+BFF -> BFF: rate limit, content type, size, signature header, |now - t| <= 300 s, HMAC (constant time), body contract
+BFF -> saas-domain inbox: putOnce(eventId) -> stored
+BFF --> Mock: 202 {status: accepted}
+F-012 runner -> saas-webhook-readback: item saas-webhook-readback:<eventId>
+job -> outcome store: latestFor(recordId), processed outcomes only -> none or older
+job -> CON-23: readChangedRecords(changedSince = changedAt) -> record found
+job -> outcome store: record {eventId, recordId, changedAt, result: processed}
+
+Failure paths:
+Record absent from the read-back -> result not found
+Read-back reply fails the contract -> result rejected
+Read-back unavailable / timeout / throttled -> no outcome; item waits up to the retry limit,
+  then held aside with a support alert (item ref); a discarded read-back records no outcome
+Other connector errors -> held aside at once, alert with item ref
+Inbox store failing -> 503, logged and sent as an event; the product sends again
+```
+
+**S5 — webhook refused**
+
+```text
+Sender -> BFF: POST /webhooks/saas (flood, wrong type, too large, bad signature or bad body)
+BFF -> BFF: checks in order: rate limit (429) -> content type (415) -> size (413) -> signature (401) -> body (400)
+BFF -> log: request.refused with request id and reason (no body)
+BFF -> F-008 security event path: access.denied (door=webhook-entry-point, request id, rows=n, no body) -> CON-13 -> SYS-011
+BFF --> Sender: problem urn:srih:problem:throttled | unsupported_media_type | payload_too_large |
+                not_signed_in (one body for every signature reason) | bad_request
+
+Failure paths:
+Security event path down -> F-008 outbox holds the event (unchanged F-008 behaviour); the reply is unchanged
+Many 429s from one address -> first sent at once, the rest counted into one event at the window's end or at stop
+Webhook secret unreadable while running -> 503, logged as webhook_secret_unavailable; nothing accepted
+```
+
+**S6 — repeat and out of order**
+
+```text
+Mock -> BFF: same signed eventId again -> signature checked again -> putOnce -> already_stored -> 202, nothing else
+Mock -> BFF: newer event E2 (changedAt t2) then older E1 (t1 < t2), both signed -> both 202
+Job: E2 -> processed (read back once); E1 -> latestFor(record) = t2 >= t1 -> superseded, no read-back
+
+Failure paths:
+Repeat signed with a replaced secret -> 401 and logged like a first call
+Equal changedAt to a processed change, different eventId -> the later one superseded (DEC-F041-08)
+E2 ended not found or rejected -> it supersedes nothing; E1 is read back
+```
+
+### 16.5 Processing locations added by F-041
+
+CON-23, the BFF routes, `saas-domain` and the jobs run where the BFF and background service run (workstation/CI; UST Azure Australian region when hosted). SYS-017's location is not recorded (OI-02): sandbox and live are refused. The SaaS mock runs on loopback.
+
+### 16.6 Rollback (F-041)
+
+Revert the F-041 merge; the generic `mock-SYS-017` part returns; the earlier pack version and its seeds return in the same revert; the additive F-012 members and `job-events.schema.json` 1.1.0 go with it; in-memory stores vanish on stop. No data migration.
+
+### 16.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/041-saas-product-connector/plan.md` | plan stage | see G3 pack |
+| `specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
+
+## 17. F-052 theme version 3, light slate theme on every screen (built; awaiting G5)
+
+**Source**: `specs/052-theme-version-3-light/plan.md`, ADR-F052-01, ADR-F052-02, CR-F052-01, CR-F052-02, `design/target.html`.
+**Status**: Built; awaiting G5. This section supersedes the **look** described in §13 and §14 (serif titles, deep green
+sidebar, amber primary button, mint selection, warm canvas). Their components, flows, doors and boundaries are unchanged.
+It also covers the look of the F-023 risk screens and Home's risk matrix (§15); F-041 (§16) has no screen.
+
+### 17.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --> (unchanged doors and connectors)
+        | every screen: theme version 3 - slate text roles (18/13/12/11/20 px, 400 and 500), no serif,
+        |               pale sidebar #F1F6FB with #E3ECF7 current item and a warm bar, navy primary buttons, #F2F6FC canvas
+        | layout, words, doors and access: unchanged
+```
+
+No new external system, door, service identity, direct call or data flow.
+
+### 17.2 Containers (delta)
+
+```text
+packages/design-tokens: token contract 2.2.0 (CR-F052-01): version 3 values in light and dark; contrast-set colours unchanged;
+                        new roles color.text.heading, color.sidebar.current.bar, color.progress.track, color.band.ink,
+                        color.band.ink.risk (the two band inks are in the contract but no screen draws them: the risk
+                        matrix is tinted and uses the tint text colours), font.size.input.touch;
+                        resolveColour (the bar takes a profile's accent by default);
+                        contrast report 1.2.0 (7:1 in the contrast set; notChecked list)
+Profile schema:         tokenOverrides without font.size.body (a profile cannot set text size, ADR-F052-02); five new colours
+Web app
+  shared/theme/layout.css  --line-box-* and --size-current-bar (structure; not overridable)
+  shared/shell/*           current item: aria-current, weight 500, warm bar; bottom bar Home item current on Home
+  shared/* CSS             every text mapped to the five roles; each size paired with its line box
+  shared/theme/apply-tokens.ts  the product name takes the heading colour on the package sidebar, and the sidebar's own
+                           text colour when a profile sets color.sidebar.background (phase 1 review, 8 Dec 2026)
+Build checks
+  scripts/check-token-use.ts   also refuses a font weight or family literal
+  scripts/compare-layout.ts    evidence: sizes, line boxes, words and order before and after
+  scripts/check-evidence-names.ts  evidence: every name in a screenshot is from the synthetic cast
+```
+
+**Trust boundaries**: unchanged. **B1** browser ↔ backend and **B2** backend ↔ connectors carry nothing new. The profile is
+still validated at load, and the apply step still sets only hex colours and allowed tokens (T-08).
+
+### 17.3 Data flows
+
+1. Theme (build): token package → token document 2.2.0 and contrast report 1.2.0; the build fails on any failing pair.
+2. Theme (start): profile → loader (schema validation) → `apply-tokens.ts` with `resolveColour` → CSS custom properties → every
+   component. Unchanged in shape from §13 and §14; values and one resolver change.
+
+### 17.4 Text sequences (each with its failure path)
+
+**S1: Apply the theme at start**
+
+```text
+Web app start: read the profile's shell.theme (light | dark | contrast overrides)
+Loader: validate the profile against environment-profile.schema.json (tokenOverrides without font.size.body)
+apply-tokens: for each semantic token: resolveColour(set, name, overrides) -> style.setProperty(--name, value)
+  color.sidebar.current.bar: bar override, else the profile's accent if set, else the package value
+apply-tokens: for each component token: the value of its semantic token
+Screens draw with the properties (no value of their own)
+
+Failure paths:
+Profile sets font.size.body -> schema validation refuses the profile at load (as any non-overridable token); the app does not start with it
+Profile colour is not #RRGGBB (for example url(...)) -> refused at load; the apply step would also skip it (isSafeTokenValue)
+Profile overrides a surface but not the text on it -> its contrast report fails and names the pair (build or profile check), before use
+```
+
+**S2: Prove the theme in the build**
+
+```text
+CI: npm test -> version-2-values.test.ts (no version 2 value in any set), token value tests, contract tests
+CI: npm run tokens:contrast [--profile <file>] -> every pair in 3 sets x 2 densities through resolveColour
+CI: npm run test:e2e -> V3 look checks on every route (title, sidebar, current item, primary button, no serif, simulated
+                       pill, no quiet or error text on a tint, 16 px fields on a phone)
+
+Failure paths:
+A pair under its threshold (4.5 text, 3 parts, 7 text in contrast) -> report allPass false -> the build fails, naming set, pair and ratio
+A version 2 value planted back -> the value check fails, naming the role and the set
+A route draws a serif title, a wrong sidebar or a dark label on the primary button -> the V3 check fails and names the route
+```
+
+### 17.5 Processing locations added by F-052
+
+None. Front-end values only, in the web app (F-011 hosting).
+
+### 17.6 Rollback (F-052)
+
+Revert the F-052 merge: token contract 2.1.0, the profile's `font.size.body` override, contrast report 1.1.0, the version 2
+values and the UI contract texts return. No data migration and no pack change.
+
+### 17.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/052-theme-version-3-light/plan.md` | plan stage | see G3 pack |
+| `specs/052-theme-version-3-light/design/target.html` | version 3 target | see G3 pack |
+| `design/design-system.md` | version 3 section 0 | `55dee2c4789c` |

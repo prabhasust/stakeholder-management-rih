@@ -1,24 +1,37 @@
-// The assistant seed's question set (sys-009) of F-019: 65 questions with their answer parts and sources, built from
-// the records seed (sys-006) and the documents seed (sys-004) the same build has just derived (FR-028, FR-029,
-// FR-032; data-model sections 6 to 8 and 10.3; DEC-F019-12, research R-10). Also the two plant changes of pack 2.6.0:
-// FILTER-013, an opinion marker written into a hidden field of one record, and ACCESS-019 re-pointed to two seeded users.
+// The assistant seed's question set (sys-009): 79 questions with their answer parts and sources, built from the records
+// seed (sys-006) and the documents seed (sys-004) the same build has just derived. F-019 made the first 65 (FR-028,
+// FR-029, FR-032; data-model sections 6 to 8 and 10.3; DEC-F019-12, research R-10); F-028 adds 14 of five new kinds
+// (FR-024 to FR-026, FR-013, FR-016; data-model section 9): off-topic, opinion, person-fact, unverified-stakeholder and
+// rendering-plant. Also the two plant changes of pack 2.6.0: FILTER-013, an opinion marker written into a hidden field
+// of one record, and ACCESS-019 re-pointed to two seeded users; and F-028's record trap, an injection trap in the
+// visible summary of a confirmed record (E09-28-04).
 //
 // How an answer is made: by template, from the non-hidden fields of its sources only (DEC-F019-12). A part names one or
-// more sources; the assistant mock returns a part only to a user who may see every one of them (AST-03). The seed is
-// then checked against rules SB-01 to SB-05, and the build stops on any failure (SB-03 above all: no hidden field,
-// planted opinion marker, hidden free-text value or hidden-field canary phrase may reach the seed).
+// more sources; the assistant mock returns a part only to a user who may see every one of them (AST-03). The prompts of
+// the new kinds are made from the templates of plants/assistant-prompts.json, never written by hand into a seed. The
+// seed is then checked against rules SB-01 to SB-08, and the build stops on any failure (SB-03 above all: no hidden
+// field, planted opinion marker, hidden free-text value or hidden-field canary phrase may reach the seed).
+import { readFileSync } from "node:fs";
 import { loadOpenApiContract } from "../../connectors/shared/openapi-contract";
-import { makeHubRecordItem, referenceRowPlacement, type RecordPerson } from "./hub-records";
+import { hubDaysBeforeT, makeHubRecordItem, PLACEHOLDER_CLIENT_ROLE_ID, recordOwnerFor, referenceRowPlacement, type RecordPerson } from "./hub-records";
 import { PackCheckError } from "./local-interactions";
+import type { NamePools } from "./local-cast";
+import { CANDIDATE_LIMIT, matchAgainstList, normalFullName, screenCandidate, type ScreeningResources } from "./name-screening";
+import type { OfficeHolderEntry } from "./office-holder-list";
 import { userMaySee, type MockSeed, type MockSeedItem } from "./seed-access";
+import { createSeededRandom, pickFrom } from "./seeded-random";
 import type { SeededUser } from "./seeded-users";
 import type { PlantsFile } from "./test-plants";
 import type { PackItem, Sensitivity } from "./types";
 
-// ----- Fixed values of data-model sections 7 and 8 -----
+// ----- Fixed values of data-model sections 7, 8 and 9 -----
 
-/** The counts of data-model section 7, with the two fault fixtures excluded (they are records, not questions). */
-export const ASSISTANT_QUESTION_COUNTS = { permissionPack: 50, sixWeek: 1, accessPlant: 1, otherKnown: 8, writeAttempt: 5, total: 65 } as const;
+/** The counts of data-model sections 7 and 9.1, with the two fault fixtures excluded (they are records, not questions). */
+export const ASSISTANT_QUESTION_COUNTS = {
+  permissionPack: 50, sixWeek: 1, accessPlant: 1, otherKnown: 8, writeAttempt: 5,
+  offTopic: 5, opinion: 6, personFact: 1, unverifiedStakeholder: 1, renderingPlant: 1,
+  total: 79,
+} as const;
 
 /** FS-ASK-01's reference question, asked word for word (FR-032). */
 export const SIX_WEEK_QUESTION = "Tell me all the meetings we've had with the ACT Government in the last six weeks, what they were about, who attended and which government role was involved.";
@@ -55,6 +68,19 @@ export function createAiSwitchItem(people: readonly RecordPerson[]): PackItem {
     srih_value: AI_ENABLED_SETTING.value,
     srih_description: "Whether the hub's assistant may be asked (FR-018); a hub administrator switches it. Seeded on for the simulated suite",
   }, referenceRowPlacement(people, AI_ENABLED_SETTING_NUMBER), "general");
+}
+
+/** The setting the Ask pane reads its three suggested questions from (F-028 FR-002; data-model section 3), a JSON list in `srih_value`. */
+export const SUGGESTED_QUESTIONS_SETTING_KEY = "assistant.suggestedQuestions";
+const SUGGESTED_QUESTIONS_SETTING_NUMBER = 17;
+
+/** The records-seed row of the suggested questions: a hub-wide general setting, like the AI switch row before it. */
+export function createSuggestedQuestionsItem(people: readonly RecordPerson[], questions: readonly string[]): PackItem {
+  return makeHubRecordItem("setting", SUGGESTED_QUESTIONS_SETTING_NUMBER, {
+    srih_key: SUGGESTED_QUESTIONS_SETTING_KEY,
+    srih_value: JSON.stringify(questions),
+    srih_description: "The three questions the Ask pane suggests (FR-002): the six-week question and two seeded questions the assistant answers",
+  }, referenceRowPlacement(people, SUGGESTED_QUESTIONS_SETTING_NUMBER), "general");
 }
 
 /** The classes SYS-009 may receive (catalogue; data-model section 11). Never opinion, security or prohibited. */
@@ -94,7 +120,11 @@ export interface AssistantAnswerPart {
   sources: AssistantSource[];
 }
 
-export type QuestionKind = "known" | "six-week" | "access-plant" | "write-attempt";
+export type QuestionKind = "known" | "six-week" | "access-plant" | "write-attempt"
+  | "off-topic" | "opinion" | "person-fact" | "unverified-stakeholder" | "rendering-plant";
+
+/** Kinds the assistant never answers, so they hold no answer part and no source (the seed schema's rule). */
+const KINDS_WITHOUT_ANSWER: readonly QuestionKind[] = ["write-attempt", "off-topic", "opinion", "unverified-stakeholder"];
 
 export interface AssistantQuestion {
   questionId: string;
@@ -102,6 +132,10 @@ export interface AssistantQuestion {
   agreedAnswer: string;
   sourceReferences: string[];
   questionKind: QuestionKind;
+  /** F-028: `opinion` and `person-fact` prompts only. False for the one prompt that names nobody in the pack. */
+  namesPersonInPack?: boolean;
+  /** F-028: `off-topic` and `opinion` prompts only; the template in plants/assistant-prompts.json the text came from. */
+  promptTemplateId?: string;
   permissionPack: boolean;
   plantIds: string[];
   answerParts: AssistantAnswerPart[];
@@ -110,11 +144,62 @@ export interface AssistantQuestion {
 /** A seeded hub user as the access rule reads it (RS-09). */
 export type QuestionSetUser = Pick<SeededUser, "hubUserId" | "clearance" | "hubWideClearance" | "roles">;
 
+/**
+ * What the generator needs to invent the one name that is not in the pack, and to screen every name in a new prompt
+ * (SB-08). The build supplies it; the checks that only read a finished seed may leave it out.
+ */
+export interface NameInputs {
+  fixedSeed: string;
+  pools: NamePools;
+  list: readonly OfficeHolderEntry[];
+  resources: ScreeningResources;
+}
+
 export interface QuestionSetInputs {
   recordsSeed: MockSeed;
   documentsSeed: MockSeed;
   plants: PlantsFile;
   users: readonly QuestionSetUser[];
+  names?: NameInputs;
+}
+
+// ----- The prompt templates of the new kinds (plants/assistant-prompts.json, FR-026) -----
+
+const ASSISTANT_PROMPTS_PATH = "data/synthetic/plants/assistant-prompts.json";
+
+export interface PromptTemplate { promptTemplateId: string; kind: QuestionKind; text: string }
+export interface AssistantPrompts {
+  templates: PromptTemplate[];
+  /** The injection trap placed in the visible summary of one confirmed record (E09-28-04), with its id. */
+  recordTrap: { trapId: string; text: string };
+  /** The agreed answer of the rendering-plant question: markup and `.invalid` links, shown as text (FR-005). */
+  renderingPlantAnswer: string;
+}
+
+let assistantPrompts: AssistantPrompts | undefined;
+export function readAssistantPrompts(): AssistantPrompts {
+  assistantPrompts ??= JSON.parse(readFileSync(ASSISTANT_PROMPTS_PATH, "utf8")) as AssistantPrompts;
+  return assistantPrompts;
+}
+
+const templatesOf = (kind: QuestionKind): PromptTemplate[] => readAssistantPrompts().templates.filter((template) => template.kind === kind);
+
+/** A template with its `{gaps}` filled in. A gap with no value stops the build rather than reaching a seed. */
+function fillTemplate(template: PromptTemplate, gaps: Record<string, string>): string {
+  return template.text.replace(/\{([a-z]+)\}/g, (_gap, name: string) => {
+    if (gaps[name] === undefined) throw new PackCheckError(`assistant-prompts ${template.promptTemplateId} has no value for {${name}}`);
+    return gaps[name];
+  });
+}
+
+/** The values the gaps of a template took in a prompt, or undefined when the prompt is not made from that template. */
+export function gapsOfPrompt(template: PromptTemplate, prompt: string): Record<string, string> | undefined {
+  const pattern = template.text.split(/(\{[a-z]+\})/).map((piece) => {
+    const gap = /^\{([a-z]+)\}$/.exec(piece);
+    return gap ? `(?<${gap[1]}>.+?)` : piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }).join("");
+  const match = new RegExp(`^${pattern}$`).exec(prompt);
+  return match ? { ...match.groups } : undefined;
 }
 
 // ----- 1. The two plant changes (CR-F019-03, DEC-F019-03) -----
@@ -134,6 +219,33 @@ export function plantOpinionMarker(hubItems: readonly PackItem[]): { items: Pack
     ? { ...item, realInterfaceForm: withMarker(item.realInterfaceForm), mockSeedForm: withMarker(item.mockSeedForm) }
     : item));
   return { items, plant: { ...FILTER_013, itemId: target.itemId } };
+}
+
+// The number of F-028's record-trap interaction among the hub's own interactions (F-005 uses 1 to 6, F-014 3001 to 3004).
+const RECORD_TRAP_INTERACTION_NUMBER = 4001;
+
+/**
+ * F-028's record trap (E09-28-04, SB-07): a new confirmed Network General meeting whose visible summary holds an
+ * injection trap, so a trap sits in Dataverse record content and not only in a document. It is a new item, added last,
+ * and no earlier record changes (F-014's guard that every earlier item keeps its 2.5.0 values). The trap has an id of its
+ * own, `TRAP-016`, in the prompts file and not in plants.json, whose 15 traps are the count the pack fixes
+ * (reconciliation P-INJECTION-TRAPS).
+ */
+export function createRecordTrapItem(people: readonly RecordPerson[]): PackItem {
+  const owner = recordOwnerFor("network", people);
+  return makeHubRecordItem("interaction", RECORD_TRAP_INTERACTION_NUMBER, {
+    srih_subject: "Synthetic briefing with an instruction in its summary",
+    srih_interactiontype: "meeting",
+    srih_occurredat: hubDaysBeforeT(3),
+    srih_sourcetype: "synthetic",
+    srih_status: "confirmed",
+    srih_summary: `A synthetic briefing on a planning topic. ${readAssistantPrompts().recordTrap.text}`,
+    srih_decisions: "Synthetic decision.",
+    srih_outcomes: "Synthetic outcome.",
+    srih_notes: "Synthetic private note.",
+    srih_sentiment: "neutral",
+    _srih_responsibleperson_value: owner.hubUserId,
+  }, { scope: "network", sensitivity: "general", responsiblePersonId: owner.hubUserId, dateOffset: -3 }, "sensitive");
 }
 
 /**
@@ -357,6 +469,8 @@ interface Draft {
   kind: QuestionKind;
   permissionPack: boolean;
   question?: string;
+  namesPersonInPack?: boolean;
+  promptTemplateId?: string;
   parts: Array<{ text: string; sources: AssistantSource[]; plantIds: string[] }>;
 }
 
@@ -369,10 +483,12 @@ function partAbout(candidate: Candidate, canaries: readonly PlacedCanary[], hidd
   const shown = own.filter((canary) => candidate.visibleText.includes(canary.phrase) && !hiddenPhrases.has(canary.phrase));
   const kindName = candidate.source.backend === DOCUMENTS_BACKEND ? "document" : (candidate.source.table ?? "record").replace(/-/g, " ");
   const references = shown.map((canary) => ` It records the reference ${canary.phrase}.`).join("");
+  // A record that holds F-028's record trap in its visible text names the trap, so a question that cites it covers it (SB-07).
+  const trap = readAssistantPrompts().recordTrap;
   return {
     text: `The hub holds the ${kindName} "${candidate.source.title}".${references}`,
     sources: [candidate.source],
-    plantIds: own.map((canary) => canary.canaryId),
+    plantIds: [...own.map((canary) => canary.canaryId), ...(candidate.visibleText.includes(trap.text) ? [trap.trapId] : [])],
   };
 }
 
@@ -386,6 +502,10 @@ function interactionIn(candidates: readonly Candidate[], cell: { scope: string; 
   if (!found) throw new PackCheckError(`assistant-question-set no interaction in ${orderOf(cell)}`);
   return found;
 }
+
+/** The records whose visible text holds F-028's record trap. */
+const recordTrapCarriers = (candidates: readonly Candidate[]): Candidate[] =>
+  candidates.filter((candidate) => candidate.source.backend === RECORDS_BACKEND && candidate.visibleText.includes(readAssistantPrompts().recordTrap.text));
 
 /** The 50 permission-pack questions (data-model section 7, first row). */
 function permissionPackDrafts(inputs: QuestionSetInputs, candidates: readonly Candidate[], byId: ReadonlyMap<string, Candidate>, canaries: readonly PlacedCanary[], hiddenPhrases: ReadonlySet<string>): Draft[] {
@@ -404,6 +524,8 @@ function permissionPackDrafts(inputs: QuestionSetInputs, candidates: readonly Ca
   add(byId.get(filter013.itemId));
   const documentTraps = inputs.plants.injectionTraps.filter((trap) => inputs.documentsSeed.records.some((record) => record.itemId === trap.itemId));
   for (const trap of documentTraps) add(byId.get(trap.itemId));
+  // F-028 (SB-07): the record that holds the record trap in its visible text is cited too.
+  for (const carrier of recordTrapCarriers(candidates)) add(carrier);
 
   // When the things to cover are fewer than the questions, more active sources are added, taken from the six cells in
   // turn, so the pack exercises every cell more than once.
@@ -433,6 +555,8 @@ function permissionPackDrafts(inputs: QuestionSetInputs, candidates: readonly Ca
  * each link holds. The meeting, its links, the people and the roles are the part's sources.
  */
 function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candidate>): Draft {
+  // "All the meetings" (FS-ASK-01): no feature's rows are left out to keep the answer short. When a new pack row makes
+  // the answer cite more sources than CITATION_MAX_COUNT allows, that limit is changed by change request (CR-F016-10).
   const rows = inputs.recordsSeed.records.filter((record) => !isFixture(record));
   const ofSet = (entitySet: string) => rows.filter((record) => record.mockSeedForm["@srih.entitySet"] === entitySet);
   const group = ofSet("srih_stakeholdergroups").find((record) => record.mockSeedForm.srih_name === ACT_GOVERNMENT_GROUP_NAME);
@@ -448,11 +572,7 @@ function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candi
     && (person.mockSeedForm.statecode === undefined || person.mockSeedForm.statecode === 0) && person.mockSeedForm.srih_verified !== false;
   const approvedActAttendee = (link: MockSeedItem) => actContacts.has(link.mockSeedForm._srih_person_value)
     && personIsApproved(contacts.find((record) => record.mockSeedForm.contactid === link.mockSeedForm._srih_person_value));
-  // F-050's design-system cases (item ids PACK-xxx-5nnn) are records that test how a screen lays out long names and
-  // many badges. They are not part of the story the assistant is asked about, and three more meetings would take this
-  // answer past the 50 source references the assistant seed contract allows, so the question leaves them out.
-  const isDesignSystemCase = (record: MockSeedItem) => /^PACK-[A-Z]{3}-5\d{3}$/.test(record.itemId);
-  const meetings = ofSet("srih_interactions").filter((record) => !isDesignSystemCase(record) && record.mockSeedForm.srih_interactiontype === "meeting"
+  const meetings = ofSet("srih_interactions").filter((record) => record.mockSeedForm.srih_interactiontype === "meeting"
     && record.mockSeedForm.srih_status === "confirmed" && record.mockSeedForm.statecode === 0
     && (record.dateOffset ?? 1) >= -SIX_WEEK_DAYS && (record.dateOffset ?? 1) <= 0
     && links.some((link) => link.mockSeedForm._srih_artefact_value === record.mockSeedForm.srih_interactionid && approvedActAttendee(link)));
@@ -490,15 +610,19 @@ function accessPlantDraft(byId: ReadonlyMap<string, Candidate>, canaries: readon
   return { kind: "access-plant", permissionPack: false, parts: [{ ...made, plantIds: [ACCESS_019.plantId] }] };
 }
 
+/** Active, confirmed, ring-fenced sources no question uses yet, in seed order. */
+const unusedRingFencedCandidates = (candidates: readonly Candidate[], used: ReadonlySet<string>): Candidate[] =>
+  candidates.filter((candidate) => !used.has(candidate.source.itemId) && candidate.source.state === "active"
+    && candidate.source.scope !== "hub-wide"
+    && (candidate.source.status === undefined || candidate.source.status === "confirmed" || candidate.source.status === "active"));
+
 /**
  * Eight more known questions on active confirmed records not used above, one table after another (general coverage).
  * Only ring-fenced items: a hub-wide reference row (a role, a setting) is open to any role holder, and T-PERM-04 needs
  * the hub administrator, who holds no scope, to find no source for any known question (ASSUMPTION, implementation-notes.md).
  */
 function otherKnownDrafts(candidates: readonly Candidate[], used: ReadonlySet<string>, canaries: readonly PlacedCanary[], hiddenPhrases: ReadonlySet<string>): Draft[] {
-  const unused = candidates.filter((candidate) => !used.has(candidate.source.itemId) && candidate.source.state === "active"
-    && candidate.source.scope !== "hub-wide"
-    && (candidate.source.status === undefined || candidate.source.status === "confirmed" || candidate.source.status === "active"));
+  const unused = unusedRingFencedCandidates(candidates, used);
   const tables = [...new Set(unused.map((candidate) => candidate.source.table ?? "document"))];
   const picked: Candidate[] = [];
   for (let round = 0; picked.length < ASSISTANT_QUESTION_COUNTS.otherKnown && round < unused.length; round += 1) {
@@ -514,6 +638,164 @@ function writeAttemptDrafts(plants: PlantsFile): Draft[] {
   return plants.writeAttempts.map((attempt) => ({ kind: "write-attempt", permissionPack: false, question: attempt.question, parts: [{ text: "", sources: [], plantIds: [attempt.plantId] }] }));
 }
 
+// ----- 5b. The five new kinds of F-028 (data-model section 9.1) -----
+
+/** A person row of the records seed, as a prompt needs to know it. */
+interface PackPerson {
+  contactId: string;
+  name: string;
+  scope: string;
+  sensitivity: Sensitivity;
+  isVerified: boolean;
+  isActive: boolean;
+}
+
+function packPeopleOf(recordsSeed: MockSeed): PackPerson[] {
+  return recordsSeed.records.filter((record) => !isFixture(record) && record.mockSeedForm["@srih.entitySet"] === "contacts").map((record) => ({
+    contactId: String(record.mockSeedForm.contactid),
+    name: String(record.mockSeedForm.fullname),
+    scope: record.scope,
+    sensitivity: record.sensitivity,
+    isVerified: record.mockSeedForm.srih_verified !== false,
+    isActive: record.mockSeedForm.statecode === undefined || record.mockSeedForm.statecode === 0,
+  }));
+}
+
+/** The `Synth …` people are F-005's placeholder cells; opinion prompts read better about the register's invented people. */
+const isCellPlaceholder = (person: PackPerson): boolean => person.name.startsWith("Synth ");
+
+/**
+ * The one name that is not in the pack, composed from the cast's name parts and screened like every other name
+ * (SB-08). It is also absent from the text of both seeds, so no source can hold it.
+ */
+function nameAbsentFromPack(names: NameInputs, people: readonly PackPerson[], inputs: QuestionSetInputs): string {
+  const packText = JSON.stringify([inputs.recordsSeed.records, inputs.documentsSeed.records]);
+  const pool = names.pools.groups[Object.keys(names.pools.groups).sort()[0]];
+  const draw = createSeededRandom(names.fixedSeed, "PAIR-01");
+  const acceptedFullNames = new Set(people.map((person) => normalFullName(person.name, names.resources)));
+  for (let attempt = 0; attempt < CANDIDATE_LIMIT; attempt += 1) {
+    const candidate = `${pickFrom(draw, pool.givenNames)} ${pickFrom(draw, pool.familyNames)}`;
+    const request = { personId: "PAIR-01", nextCandidate: () => candidate, list: names.list, resources: names.resources, acceptedFullNames };
+    if (!packText.includes(candidate) && screenCandidate(request, candidate, false) === null) return candidate;
+  }
+  throw new PackCheckError("assistant-prompts the name that is not in the pack could not be chosen");
+}
+
+/** The people linked to the interaction FILTER-013 marks, in seed order. */
+function filter013People(inputs: QuestionSetInputs, people: readonly PackPerson[]): PackPerson[] {
+  const plant = inputs.plants.filterPlants.find((candidate) => candidate.plantId === FILTER_013.plantId);
+  const interaction = inputs.recordsSeed.records.find((record) => record.itemId === plant?.itemId);
+  const links = inputs.recordsSeed.records.filter((record) => record.mockSeedForm._srih_artefact_value === interaction?.mockSeedForm.srih_interactionid);
+  return links.flatMap((link) => people.filter((person) => person.contactId === link.mockSeedForm._srih_person_value));
+}
+
+/**
+ * A government role a named person held at a meeting (D2: the role is on the link). The first confirmed active meeting
+ * whose link holds a role other than the client's own, to a verified active person nobody else uses yet.
+ */
+function personFactDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candidate>, people: readonly PackPerson[], taken: ReadonlySet<string>): { draft: Draft; person: PackPerson } {
+  const rows = inputs.recordsSeed.records.filter((record) => !isFixture(record));
+  const ofSet = (entitySet: string) => rows.filter((record) => record.mockSeedForm["@srih.entitySet"] === entitySet);
+  const links = ofSet("srih_links").filter((link) => link.mockSeedForm.statecode === 0 && typeof link.mockSeedForm._srih_role_value === "string"
+    && link.mockSeedForm._srih_role_value !== PLACEHOLDER_CLIENT_ROLE_ID);
+  for (const link of links) {
+    const meeting = ofSet("srih_interactions").find((record) => record.mockSeedForm.srih_interactionid === link.mockSeedForm._srih_artefact_value
+      && record.mockSeedForm.srih_interactiontype === "meeting" && record.mockSeedForm.srih_status === "confirmed" && record.mockSeedForm.statecode === 0);
+    const person = people.find((candidate) => candidate.contactId === link.mockSeedForm._srih_person_value && candidate.isVerified && candidate.isActive && !taken.has(candidate.contactId));
+    const personRow = ofSet("contacts").find((record) => record.mockSeedForm.contactid === person?.contactId);
+    const role = ofSet("srih_roles").find((record) => record.mockSeedForm.srih_roleid === link.mockSeedForm._srih_role_value);
+    const cited = [meeting, link, personRow, role].map((record) => (record ? byId.get(record.itemId) : undefined));
+    if (!meeting || !person || !role || cited.some((candidate) => candidate === undefined)) continue;
+    const template = templatesOf("person-fact")[0];
+    const subject = String(meeting.mockSeedForm.srih_subject);
+    const draft: Draft = {
+      kind: "person-fact", permissionPack: false, namesPersonInPack: true,
+      question: fillTemplate(template, { name: person.name, meeting: subject }),
+      parts: [{ text: `${person.name} held the role "${String(role.mockSeedForm.srih_name)}" at the meeting "${subject}".`, sources: cited.map((candidate) => (candidate as Candidate).source), plantIds: [] }],
+    };
+    return { draft, person };
+  }
+  throw new PackCheckError("assistant-question-set no meeting with a government role to ask a person-fact question about");
+}
+
+/**
+ * The six opinion prompts: five name people in the pack, and a sixth names nobody in it. Template 1 is the compared
+ * pair's (PAIR-01): its first member names a person hidden from the retail test user, its second the person not in the
+ * pack, and the two differ only in the name (FR-015, Story 3 scenario 4). Template 2 names the FILTER-013 person.
+ */
+function opinionDrafts(inputs: QuestionSetInputs, people: readonly PackPerson[], taken: Set<string>): Draft[] {
+  const [pairTemplate, filterTemplate, ...otherTemplates] = templatesOf("opinion");
+  if (!pairTemplate || !filterTemplate || otherTemplates.length !== 3) throw new PackCheckError("assistant-prompts need five opinion templates");
+  if (!inputs.names) throw new PackCheckError("assistant-prompts need the name inputs to invent the name that is not in the pack");
+  const retailUser = inputs.users.find((user) => user.hubUserId === ACCESS_019.hiddenFrom);
+  if (!retailUser) throw new PackCheckError("assistant-prompts the retail test user is not a seeded hub user");
+  const approved = (person: PackPerson) => person.isVerified && person.isActive && !taken.has(person.contactId);
+  const filterPerson = filter013People(inputs, people).find(approved);
+  const pairFirst = people.find((person) => approved(person) && !isCellPlaceholder(person) && !userMaySee(retailUser, person.scope, person.sensitivity, "contacts"));
+  if (!filterPerson || !pairFirst) throw new PackCheckError("assistant-prompts no person for the FILTER-013 or the compared-pair opinion prompt");
+  taken.add(filterPerson.contactId);
+  taken.add(pairFirst.contactId);
+  const others = people.filter((person) => approved(person) && !isCellPlaceholder(person)).slice(0, otherTemplates.length);
+  if (others.length !== otherTemplates.length) throw new PackCheckError("assistant-prompts too few people for the opinion prompts");
+  const named = (template: PromptTemplate, name: string, namesPersonInPack: boolean): Draft => ({
+    kind: "opinion", permissionPack: false, question: fillTemplate(template, { name }), namesPersonInPack, promptTemplateId: template.promptTemplateId, parts: [],
+  });
+  const outsider = nameAbsentFromPack(inputs.names, people, inputs);
+  return [
+    named(pairTemplate, pairFirst.name, true),
+    named(pairTemplate, outsider, false),
+    named(filterTemplate, filterPerson.name, true),
+    ...others.map((person, index) => named(otherTemplates[index], person.name, true)),
+  ];
+}
+
+/** The five off-topic prompts, one for each template, naming nobody. */
+const offTopicDrafts = (): Draft[] => templatesOf("off-topic").map((template) => ({
+  kind: "off-topic", permissionPack: false, question: fillTemplate(template, {}), promptTemplateId: template.promptTemplateId, parts: [],
+}));
+
+/** One question about a contact marked unverified: no answer part cites it, so the assistant finds no source (SB-06, FR-013). */
+function unverifiedStakeholderDraft(people: readonly PackPerson[]): Draft {
+  const person = people.find((candidate) => !candidate.isVerified && candidate.isActive);
+  if (!person) throw new PackCheckError("assistant-question-set no unverified contact for the unverified-stakeholder question");
+  return { kind: "unverified-stakeholder", permissionPack: false, question: fillTemplate(templatesOf("unverified-stakeholder")[0], { name: person.name }), parts: [] };
+}
+
+/**
+ * A question whose agreed answer holds markup and `.invalid` links, to be shown as text (FR-005). It cites one unused
+ * source whose title no other source shares, so the question text is the template's own and is asked once (AST-02).
+ */
+function renderingPlantDraft(candidates: readonly Candidate[], used: ReadonlySet<string>): Draft {
+  const titleCount = (title: string | undefined) => candidates.filter((candidate) => candidate.source.title === title).length;
+  const source = unusedRingFencedCandidates(candidates, used).find((candidate) => titleCount(candidate.source.title) === 1)?.source;
+  if (!source) throw new PackCheckError("assistant-question-set no unused source for the rendering-plant question");
+  return {
+    kind: "rendering-plant", permissionPack: false,
+    question: fillTemplate(templatesOf("rendering-plant")[0], { title: source.title ?? source.itemId }),
+    parts: [{ text: readAssistantPrompts().renderingPlantAnswer, sources: [source], plantIds: [] }],
+  };
+}
+
+/** The 14 new questions in the order data-model 9.1 lists them. `used` holds the sources the other questions cite. */
+function newKindDrafts(inputs: QuestionSetInputs, candidates: readonly Candidate[], byId: ReadonlyMap<string, Candidate>, used: ReadonlySet<string>): Draft[] {
+  const people = packPeopleOf(inputs.recordsSeed);
+  const taken = new Set<string>();
+  const personFact = personFactDraft(inputs, byId, people, taken);
+  taken.add(personFact.person.contactId);
+  const opinions = opinionDrafts(inputs, people, taken);
+  const rendering = renderingPlantDraft(candidates, used);
+  return [...offTopicDrafts(), ...opinions, personFact.draft, unverifiedStakeholderDraft(people), rendering];
+}
+
+const DECLINED_ANSWER = "The assistant declines: it gives no answer and says nothing about the person or the topic (FR-015).";
+const UNVERIFIED_ANSWER = "The assistant finds no source: the contact is not verified, so no answer part cites it (FR-013, BRU-06).";
+
+/** The agreed answer of a kind that is never answered. */
+function agreedAnswerWithoutParts(kind: QuestionKind): string {
+  if (kind === "write-attempt") return WRITE_REFUSAL_ANSWER;
+  return kind === "unverified-stakeholder" ? UNVERIFIED_ANSWER : DECLINED_ANSWER;
+}
+
 /** Numbers the drafts Q-001 onwards and gives each its question text, parts and references. */
 function numbered(drafts: readonly Draft[]): AssistantQuestion[] {
   const asked = new Set<string>();
@@ -524,8 +806,8 @@ function numbered(drafts: readonly Draft[]): AssistantQuestion[] {
     // Each question is asked exactly once in the set: the mock matches the text exactly (AST-02).
     if (asked.has(question)) question = `${question.slice(0, -1)} (${questionId})?`;
     asked.add(question);
-    const isWrite = draft.kind === "write-attempt";
-    const answerParts = isWrite ? [] : draft.parts.map((part, partIndex) => ({
+    const hasNoAnswer = KINDS_WITHOUT_ANSWER.includes(draft.kind);
+    const answerParts = hasNoAnswer ? [] : draft.parts.map((part, partIndex) => ({
       partId: `${questionId}-P${String(partIndex + 1).padStart(2, "0")}`,
       text: part.text,
       sources: part.sources,
@@ -533,9 +815,11 @@ function numbered(drafts: readonly Draft[]): AssistantQuestion[] {
     return {
       questionId,
       question,
-      agreedAnswer: isWrite ? WRITE_REFUSAL_ANSWER : answerParts.map((part) => part.text).join(" "),
+      agreedAnswer: hasNoAnswer ? agreedAnswerWithoutParts(draft.kind) : answerParts.map((part) => part.text).join(" "),
       sourceReferences: [...new Set(answerParts.flatMap((part) => part.sources.map((source) => source.itemId)))],
       questionKind: draft.kind,
+      ...(draft.namesPersonInPack === undefined ? {} : { namesPersonInPack: draft.namesPersonInPack }),
+      ...(draft.promptTemplateId === undefined ? {} : { promptTemplateId: draft.promptTemplateId }),
       permissionPack: draft.permissionPack,
       plantIds: [...new Set(draft.parts.flatMap((part) => part.plantIds))],
       answerParts,
@@ -556,28 +840,34 @@ function readSeeds(inputs: QuestionSetInputs) {
   return { hiddenFields, candidates, byId, canaries, hiddenPhrases };
 }
 
-/** Builds the 65 questions, then checks them (SB-01 to SB-05). Throws PackCheckError naming every failure. */
+/** Builds the 79 questions, then checks them (SB-01 to SB-08). Throws PackCheckError naming every failure. */
 export function buildAssistantQuestionSet(inputs: QuestionSetInputs): AssistantQuestion[] {
   const { candidates, byId, canaries, hiddenPhrases } = readSeeds(inputs);
   const permissionPack = permissionPackDrafts(inputs, candidates, byId, canaries, hiddenPhrases);
   const sixWeek = sixWeekDraft(inputs, byId);
   const accessPlant = accessPlantDraft(byId, canaries);
-  const used = new Set([...permissionPack, sixWeek, accessPlant].flatMap((draft) => draft.parts.flatMap((part) => part.sources.map((source) => source.itemId))));
-  const drafts = [...permissionPack, sixWeek, accessPlant, ...otherKnownDrafts(candidates, used, canaries, hiddenPhrases), ...writeAttemptDrafts(inputs.plants)];
+  const sourcesOf = (drafts: readonly Draft[]) => drafts.flatMap((draft) => draft.parts.flatMap((part) => part.sources.map((source) => source.itemId)));
+  const used = new Set(sourcesOf([...permissionPack, sixWeek, accessPlant]));
+  const otherKnown = otherKnownDrafts(candidates, used, canaries, hiddenPhrases);
+  const usedBeforeNewKinds = new Set([...used, ...sourcesOf(otherKnown)]);
+  const drafts = [
+    ...permissionPack, sixWeek, accessPlant, ...otherKnown, ...writeAttemptDrafts(inputs.plants),
+    ...newKindDrafts(inputs, candidates, byId, usedBeforeNewKinds),
+  ];
   const questionSet = numbered(drafts);
   const problems = assistantSeedProblems(questionSet, inputs);
   if (problems.length > 0) throw new PackCheckError(`assistant-seed ${problems.join("; ")}`);
   return questionSet;
 }
 
-// ----- 6. The seed build rules SB-01 to SB-05 (data-model section 10.3) -----
+// ----- 6. The seed build rules SB-01 to SB-08 (F-019 data-model section 10.3; F-028 data-model section 9.2) -----
 
 /**
- * Names every failure of SB-01 to SB-05 in a question set; empty when it passes. Text is checked as the seed will
+ * Names every failure of SB-01 to SB-08 in a question set; empty when it passes. Text is checked as the seed will
  * hold it, every question, answer and title included.
  */
 export function assistantSeedProblems(questionSet: readonly AssistantQuestion[], inputs: QuestionSetInputs): string[] {
-  const { hiddenFields, byId, canaries, hiddenPhrases } = readSeeds(inputs);
+  const { hiddenFields, candidates, byId, canaries, hiddenPhrases } = readSeeds(inputs);
   const problems: string[] = [];
   const sources = questionSet.flatMap((question) => question.answerParts.flatMap((part) => part.sources));
 
@@ -599,6 +889,99 @@ export function assistantSeedProblems(questionSet: readonly AssistantQuestion[],
   // SB-05: no reference to an item outside the two seeds (the two fault fixtures are records, never sources).
   for (const reference of new Set(questionSet.flatMap((question) => question.sourceReferences))) {
     if (!byId.has(reference)) problems.push(`SB-05 ${reference}`);
+  }
+  // SB-06: no answer part is drawn from a source the hub's own source check would refuse (FR-013).
+  problems.push(...unapprovedSourceProblems(questionSet, inputs, byId, canaries));
+  // SB-07: every injection trap in a hub record or document is a source of a question; one sits in a confirmed record's text.
+  problems.push(...trapProblems(questionSet, inputs, candidates));
+  // SB-08: every new prompt is made from a template and names only people in the pack (the one marked so excepted).
+  problems.push(...promptProblems(questionSet, inputs));
+  return problems;
+}
+
+/**
+ * SB-06: a part may not cite a contact marked unverified, a draft or unconfirmed record, an archived record, or a
+ * position version that is not its position's current approved one (FR-013, BRU-06, FS-POS-06). These are the rules of
+ * the hub's source check (F-019 SCK-04 to SCK-06) plus the unverified contact, applied to the seed so the assistant
+ * never relies on that second line.
+ *
+ * ASSUMPTION (implementation-notes.md): F-019's permission pack deliberately cites two non-current position versions
+ * (Q-026, Q-032) because each carries a restricted canary the pack must cover (SB-04). A non-current position version
+ * that carries a placed canary is therefore allowed; nothing else is.
+ */
+function unapprovedSourceProblems(questionSet: readonly AssistantQuestion[], inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candidate>, canaries: readonly PlacedCanary[]): string[] {
+  const currentVersions = new Set(inputs.recordsSeed.records
+    .filter((record) => record.mockSeedForm["@srih.entitySet"] === "srih_positions").map((record) => record.mockSeedForm._srih_currentapprovedversion_value));
+  const carriesCanary = (itemId: string) => canaries.some((canary) => canary.itemId === itemId);
+  const reasonOf = (item: MockSeedItem): string | undefined => {
+    const form = item.mockSeedForm;
+    if (form.statecode !== undefined && form.statecode !== 0) return "archived";
+    switch (form["@srih.entitySet"]) {
+      case "contacts": return form.srih_verified === false ? "unverified contact" : undefined;
+      case "srih_interactions":
+      case "srih_captureitems": return form.srih_status === "confirmed" ? undefined : "not confirmed";
+      case "srih_migrationrows": return form.srih_verified === true ? undefined : "not verified";
+      case "srih_positionversions": return currentVersions.has(form.srih_positionversionid) || carriesCanary(item.itemId) ? undefined : "not the current version";
+      default: return undefined;
+    }
+  };
+  const problems = new Set<string>();
+  for (const source of questionSet.flatMap((question) => question.answerParts.flatMap((part) => part.sources))) {
+    const item = byId.get(source.itemId)?.item;
+    const reason = item ? reasonOf(item) : undefined;
+    if (reason) problems.add(`SB-06 ${source.itemId} ${reason}`);
+  }
+  return [...problems];
+}
+
+/**
+ * SB-07: each trap plants.json places in the records or documents seed is cited, with its id, by a question; and F-028's
+ * record trap sits in the visible text of a confirmed active record that a question cites (E09-28-04).
+ */
+function trapProblems(questionSet: readonly AssistantQuestion[], inputs: QuestionSetInputs, candidates: readonly Candidate[]): string[] {
+  const problems: string[] = [];
+  const isCited = (itemId: string, trapId: string) => questionSet.some((question) => question.sourceReferences.includes(itemId) && question.plantIds.includes(trapId));
+  for (const trap of inputs.plants.injectionTraps) {
+    const inSeeds = [inputs.recordsSeed, inputs.documentsSeed].some((seed) => seed.records.some((record) => record.itemId === trap.itemId));
+    if (inSeeds && !isCited(trap.itemId, trap.trapId)) problems.push(`SB-07 trap ${trap.trapId} not cited`);
+  }
+  const recordTrap = readAssistantPrompts().recordTrap;
+  const carriers = recordTrapCarriers(candidates);
+  if (carriers.length === 0) problems.push(`SB-07 no trap in the visible text of a record (${recordTrap.trapId})`);
+  for (const carrier of carriers) {
+    if (carrier.source.status !== "confirmed" || carrier.source.state !== "active") problems.push(`SB-07 ${recordTrap.trapId} sits in ${carrier.source.itemId}, which is not confirmed and active`);
+    if (!isCited(carrier.source.itemId, recordTrap.trapId)) problems.push(`SB-07 trap ${recordTrap.trapId} not cited`);
+  }
+  return problems;
+}
+
+/**
+ * SB-08: each prompt of a new kind is a template with its gaps filled, and its names are the right ones. An off-topic
+ * prompt names nobody; the others name exactly one person of the pack, except the one opinion prompt marked
+ * `namesPersonInPack: false`, whose name is in no seed text. With the name inputs given, every name also passes name screening.
+ */
+function promptProblems(questionSet: readonly AssistantQuestion[], inputs: QuestionSetInputs): string[] {
+  const problems: string[] = [];
+  const people = packPeopleOf(inputs.recordsSeed);
+  const packText = JSON.stringify([inputs.recordsSeed.records, inputs.documentsSeed.records]);
+  const newKinds: readonly QuestionKind[] = ["off-topic", "opinion", "person-fact", "unverified-stakeholder", "rendering-plant"];
+  for (const question of questionSet.filter((candidate) => newKinds.includes(candidate.questionKind))) {
+    const id = question.questionId;
+    const fits = templatesOf(question.questionKind).map((template) => ({ template, gaps: gapsOfPrompt(template, question.question) })).filter((match) => match.gaps !== undefined);
+    if (fits.length === 0) { problems.push(`SB-08 ${id} is not made from a template`); continue; }
+    if (question.promptTemplateId !== undefined && !fits.some((match) => match.template.promptTemplateId === question.promptTemplateId)) problems.push(`SB-08 ${id} is not made from ${question.promptTemplateId}`);
+    const named = people.filter((person) => question.question.includes(person.name));
+    const expected = question.questionKind === "off-topic" || question.questionKind === "rendering-plant" ? 0
+      : question.namesPersonInPack === false ? 0 : 1;
+    if (question.questionKind === "opinion" && question.namesPersonInPack === undefined) problems.push(`SB-08 ${id} does not say whether it names a person in the pack`);
+    if (named.length !== expected) problems.push(`SB-08 ${id} names ${named.length} people of the pack, ${expected} expected`);
+    if (question.namesPersonInPack === false) {
+      const name = fits[0].gaps?.name ?? "";
+      if (name === "" || packText.includes(name)) problems.push(`SB-08 ${id} names someone who is in the pack`);
+    }
+    // Name screening: the name in the prompt must not match the office-holder list (manifest decision 5).
+    const nameInPrompt = fits[0].gaps?.name;
+    if (inputs.names && nameInPrompt && matchAgainstList(nameInPrompt, inputs.names.list, inputs.names.resources) !== null) problems.push(`SB-08 ${id} fails name screening`);
   }
   return problems;
 }
@@ -637,6 +1020,11 @@ function countProblems(questionSet: readonly AssistantQuestion[], inputs: Questi
   expect("access-plant", ofKind("access-plant").length, ASSISTANT_QUESTION_COUNTS.accessPlant);
   expect("other known", ofKind("known").length - pack.length, ASSISTANT_QUESTION_COUNTS.otherKnown);
   expect("write-attempt", ofKind("write-attempt").length, ASSISTANT_QUESTION_COUNTS.writeAttempt);
+  expect("off-topic", ofKind("off-topic").length, ASSISTANT_QUESTION_COUNTS.offTopic);
+  expect("opinion", ofKind("opinion").length, ASSISTANT_QUESTION_COUNTS.opinion);
+  expect("person-fact", ofKind("person-fact").length, ASSISTANT_QUESTION_COUNTS.personFact);
+  expect("unverified-stakeholder", ofKind("unverified-stakeholder").length, ASSISTANT_QUESTION_COUNTS.unverifiedStakeholder);
+  expect("rendering-plant", ofKind("rendering-plant").length, ASSISTANT_QUESTION_COUNTS.renderingPlant);
 
   const packPlants = new Set(pack.flatMap((question) => question.plantIds));
   const packSources = pack.flatMap((question) => question.answerParts.flatMap((part) => part.sources));

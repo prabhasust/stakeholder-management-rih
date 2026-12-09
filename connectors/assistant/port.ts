@@ -1,4 +1,4 @@
-// The port of the assistant connector, CON-11 (contracts/assistant-port.md 1.1.0; data-model §2).
+// The port of the assistant connector, CON-11 (contracts/assistant-port.md 1.2.0; data-model §2).
 // It is the only way hub code reaches the assistant (FR-001, FR-002). The connector maps the vendor's reply shape
 // only: it never decides "no sources found"; the BFF's answer-view.ts does (plan feedback 2 item 10).
 import type { RequestContext } from "../shared/request-context";
@@ -9,8 +9,11 @@ import type { ConnectorMode } from "../shared/types";
 export const QUESTION_MAX_CHARACTERS = 2000;
 /** The longest answer text the connector passes on. */
 export const ANSWER_MAX_CHARACTERS = 20_000;
-/** The most citations one answer may carry. */
-export const CITATION_MAX_COUNT = 50;
+/**
+ * The most citations one answer may carry. 167 is the six-week reference answer (FS-ASK-01: 157 sources in pack 2.12.0)
+ * and a margin of 10 (CR-F016-10). It is raised only by change request: each source is read again as the asking user.
+ */
+export const CITATION_MAX_COUNT = 167;
 
 /** One question. No other field may be sent: nothing from a hub record goes with it (FR-015). */
 export interface AskQuestion {
@@ -26,13 +29,15 @@ export type AssistantCitation =
   | { kind: "unknown" };
 
 /**
- * The reply in the vendor's terms: a message with its text and citations, no message at all, or the write refusal
- * event. A message may have empty text or no citation; what that means is the BFF's to decide.
+ * The reply in the vendor's terms: a message with its text and citations, no message at all, the write refusal
+ * event, or the decline event (`srih.declined`, CR-F028-02: the assistant will not answer an off-topic question or an
+ * opinion about a person; it carries no text). A message may have empty text or no citation; what that means is the BFF's to decide.
  */
 export type AssistantReply =
   | { kind: "message"; answerText: string; citations: AssistantCitation[] }
   | { kind: "no_message" }
-  | { kind: "write_refused" };
+  | { kind: "write_refused" }
+  | { kind: "declined" };
 
 /** The failure categories the port may return (a subset of F-002's shared categories). */
 export type AssistantFailureCategory = "throttled" | "timeout" | "bad_data" | "unavailable" | "unauthorised" | "forbidden";

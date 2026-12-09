@@ -12,6 +12,7 @@ import { buildLocalPack } from "../../data/synthetic/generate-pack";
 import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { compileJsonSchema } from "../helpers/contract-validator";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { PACK_VERSION } from "../helpers/pack-version";
 
 const KEY_FILE = "data/synthetic/answer-key/framework-answer-key.json";
 const PACK_CONFIG = "data/synthetic/config/pack.json";
@@ -91,8 +92,8 @@ describe("TS-33 the framework answer key's shape and sources (FR-040)", () => {
   it("fr_040 holds the two proving lists, each naming the tests that read it, for the five alias users with business view", () => {
     const key = committedKey();
     expect(key.pageSize).toBe(PAGE_SIZE);
-    // F-014 raised the pack to 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14) and F-019 to 2.8.0 (CR-F019-06).
-    expect(key.packVersion).toBe("2.9.0");
+    // F-014 raised the pack to 2.6.0 (DEC-F014-06), F-017 to 2.7.0 (DEC-F017-14), F-019 to 2.8.0 (CR-F019-06), F-050 to 2.9.0 and F-028 to the next minor, 2.10.0 (DEC-F028-01).
+    expect(key.packVersion).toBe(PACK_VERSION);
     expect(key.lists.map((list) => [list.listId, list.table, list.defaultSort])).toEqual([
       ["LIST-issues", "issue", { field: "title", order: "asc" }],
       ["LIST-commitments", "commitment", { field: "dueDate", order: "asc" }],

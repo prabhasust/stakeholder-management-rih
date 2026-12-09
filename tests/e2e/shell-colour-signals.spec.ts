@@ -30,7 +30,8 @@ async function expectNonColourSignals(page: Page): Promise<void> {
   // The mark is painted: in forced colours its background is a system colour, never transparent.
   const markBackground = await mark.evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(markBackground).not.toBe("rgba(0, 0, 0, 0)");
-  await expect(current).toHaveCSS("font-weight", "700");
+  // F-052: version 3 uses medium weight; the aria-current mark and the bar above are the other two signals.
+  await expect(current).toHaveCSS("font-weight", "500");
   await expect(page.getByTestId("simulated-data-marker")).toContainText("SIMULATED DATA");
   await expect(page.getByTestId("status-mode")).toHaveText(/^Mode: /);
 }
@@ -67,7 +68,8 @@ test.describe("the brand comes from the profile", () => {
     await signInAsEngager(page);
     await expect(page.locator("body")).toHaveCSS("font-size", expected("font.size.body"));
     const unit = Number.parseInt(expected("space.unit"), 10);
-    await expect(page.getByTestId("page-area")).toHaveCSS("padding-top", `${unit * 2}px`);
+    // F-051 theme version 2: the page has the wider gutter of four space units (design-system.md 4).
+    await expect(page.getByTestId("page-area")).toHaveCSS("padding-top", `${unit * 4}px`);
   });
 
   test("the contrast report can be written for this profile's overrides", () => {

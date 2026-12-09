@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import {
-  accessOf, ACCESS_SETTING_KEYS, decideSettingsChange, kindClassOf, previewSettingsImpact, refusal,
+  accessOf, ACCESS_SETTING_KEYS, decideSettingsChange, INTERACTION_TYPES_KEY, kindClassOf, previewSettingsImpact, refusal,
   SENSITIVITY_LEVELS, type Decision, type Scope, type SettingsRead,
 } from "../../../../packages/access-model";
 import { TABLE_NAMES, type TableName } from "../../../../packages/canonical-model/types";
@@ -46,20 +46,49 @@ function tokenGroupsOf(claims: VerifiedClaims): readonly string[] {
   return claims.groups ?? [];
 }
 
+/** The settings this door changes: the seven access settings, and F-016's list of interaction types (CR-F016-02 E). */
+const CHANGEABLE_KEYS: readonly string[] = [...ACCESS_SETTING_KEYS, INTERACTION_TYPES_KEY];
+
 /** What one request needs: the rows as the caller may read them, the checked settings and the caller's access. */
 interface CallerView {
   rows: AccessSettingRow[];
+  /** The row of `interaction.types`, which is not an access setting and so is kept out of `rows` and the checks on them. */
+  typesRow?: AccessSettingRow;
   read: SettingsRead;
   user: ReturnType<typeof accessOf>;
+}
+
+type CallerStore = ReturnType<BackendAccessServices["gateway"]["forUser"]>;
+
+/** The row of the interaction types, or undefined when there is none or the store could not be read. */
+async function readTypesRow(store: CallerStore): Promise<AccessSettingRow | undefined> {
+  const listed = await store.listRecords("setting", { where: { key: INTERACTION_TYPES_KEY }, fields: ["key", "value"], pageSize: 2 });
+  if (listed.status === "failure") return undefined;
+  const record = listed.value.records[0];
+  return record === undefined ? undefined : { id: record.id, version: record.version, key: INTERACTION_TYPES_KEY, valueText: record.value };
 }
 
 async function readAsCaller(services: BackendAccessServices, claims: VerifiedClaims, requestId: string): Promise<CallerView | undefined> {
   const token = services.storeTokenFor(claims);
   if (token === undefined) return undefined;
-  const rows = await readAccessSettingRows(services.gateway.forUser({ reference: claims.oid, token }, requestId));
+  const store = services.gateway.forUser({ reference: claims.oid, token }, requestId);
+  const rows = await readAccessSettingRows(store);
   if (rows === undefined) return undefined;
   const read = settingsReadOfRows(rows);
-  return { rows, read, user: accessOf(claims.groups, read, claims.oid) };
+  return { rows, typesRow: await readTypesRow(store), read, user: accessOf(claims.groups, read, claims.oid) };
+}
+
+/**
+ * The codes of the stored types list, none of which a new list may drop (FR-026: types retire, they are never deleted).
+ * Counting every stored code as "in use" needs no read of interactions, so no service identity (plan principle P6), and
+ * it fails closed: a code can only be retired. Empty when there is no stored list yet; undefined when the stored value
+ * cannot be read as a list, so a list is never accepted on a guess.
+ */
+function storedTypeCodes(typesRow: AccessSettingRow | undefined): string[] | undefined {
+  if (typesRow === undefined) return [];
+  const stored = parsedValue(typesRow.valueText);
+  if (!Array.isArray(stored)) return undefined;
+  return stored.flatMap((type) => (typeof type === "object" && type !== null && typeof (type as { code?: unknown }).code === "string" ? [(type as { code: string }).code] : []));
 }
 
 /** Logs the refusal and gives the problem to send: 403, or 503 when the refusal itself could not be logged. */
@@ -88,6 +117,7 @@ export async function getAccessSettings(
 
   const settings: Record<string, unknown> = {};
   const versions: Record<string, string> = {};
+  // `interaction.types` is not in this reply: the contract's reply is the seven access settings and no more.
   for (const row of view.rows) {
     const value = parsedValue(row.valueText);
     // A value that is not JSON is never echoed back; the problems list names its key instead.
@@ -106,7 +136,7 @@ interface CheckedChange {
 }
 
 function checkedChange(key: string, ifMatch: string | undefined, body: unknown): CheckedChange | RouteOutcome {
-  if (!(ACCESS_SETTING_KEYS as readonly string[]).includes(key)) return problem("bad_request", "key");
+  if (!CHANGEABLE_KEYS.includes(key)) return problem("bad_request", "key");
   if (ifMatch === undefined || ifMatch === "" || ifMatch.length > 100) return problem("bad_request", "If-Match");
   if (!hasOnlyProperties(body, ["value"])) return problem("bad_request", "value");
   return { key, ifMatch, value: body.value };
@@ -124,7 +154,12 @@ async function decideChange(
   const mode = view.read.kind === "complete" ? "normal" : "repair";
   // The last valid version of the rows is not readable: the change history holds no values. A restore is therefore
   // refused until F-049 builds it (CR-F006-04); only the mapping repair works.
-  const decision = decideSettingsChange(view.user, tokenGroupsOf(claims), view.read, change.key, change.value, mode, undefined, repairGroupId);
+  // The stored codes matter only to a change of the types: none may be dropped, only retired.
+  const codesInUse = change.key === INTERACTION_TYPES_KEY ? storedTypeCodes(view.typesRow) : [];
+  if (codesInUse === undefined) return problem("unavailable");
+  const decision = decideSettingsChange(view.user, tokenGroupsOf(claims), view.read, change.key, change.value, mode, undefined, repairGroupId, codesInUse);
+  // A list of types that breaks a rule is a bad request about the value; the 422 is for access settings that would leave the hub unusable.
+  if (!decision.allowed && decision.reason === "incomplete" && change.key === INTERACTION_TYPES_KEY) return problem("bad_request", "value");
   if (!decision.allowed && decision.reason === "incomplete") return problem("incomplete_settings", decision.field);
   if (!decision.allowed) return refused(services, claims, requestId, "settings-change", decision.receipt);
   return { view, mode };
@@ -176,7 +211,7 @@ export async function changeAccessSetting(
   const { view, mode } = decided;
   const { value } = change;
 
-  const row = view.rows.find((candidate) => candidate.key === key);
+  const row = key === INTERACTION_TYPES_KEY ? view.typesRow : view.rows.find((candidate) => candidate.key === key);
   // A missing row cannot be updated, so no change is attempted. The version sent goes to the store as it was sent:
   // the store decides whether it is current (F-005 FR-043), and a stale one fails the save and is logged as failed.
   if (row === undefined) return problem("conflict");
@@ -260,7 +295,7 @@ async function saveRow(
 
 /** Sends a route's JSON reply. Settings and totals change with every saved change, so nothing may keep them. */
 // F-014: `status` 201 is the register's create doors' reply (contracts/register-bff.openapi.yaml); every other route 200.
-export function sendJson(response: ServerResponse, body: unknown, requestId: string, status: 200 | 201 = 200): void {
+export function sendJson(response: ServerResponse, body: unknown, requestId: string, status: 200 | 201 | 202 = 200): void {
   response.statusCode = status;
   response.setHeader("content-type", "application/json");
   response.setHeader("x-request-id", requestId);

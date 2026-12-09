@@ -54,7 +54,9 @@ const CELLS: Array<[RoleId, Action, RecordFacts | null, RecordFacts]> = [
   ["se_lead", "edit", colleagues, topic],
   ["se_lead", "approve", null, versionByColleague],
   ["se_lead", "export", colleagues, logEntry],
-  ["se_lead", "delete", colleagues, topic],
+  // F-016 CR-F016-02 B: a delete of an interaction now names its kind (access-removal-rights.test.ts), so the cell
+  // is shown on an organisation, where the grant is unchanged.
+  ["se_lead", "delete", colleaguesOrganisation, topic],
   ["approver", "view", colleagues, logEntry],
   ["approver", "create", null, colleagues],
   ["approver", "edit", positionInReview, positionDraft],
@@ -66,7 +68,7 @@ const CELLS: Array<[RoleId, Action, RecordFacts | null, RecordFacts]> = [
   ["data_steward", "edit", colleagues, topic],
   ["data_steward", "approve", null, versionByColleague],
   ["data_steward", "export", colleagues, logEntry],
-  ["data_steward", "delete", colleagues, topic],
+  ["data_steward", "delete", colleaguesOrganisation, topic],
   ["executive", "view", colleagues, logEntry],
   ["executive", "create", null, colleagues],
   ["executive", "edit", null, colleagues],
@@ -125,7 +127,7 @@ describe("only the actions a role is given (FR-003)", () => {
   });
 
   it("bru_10 delete is archive: granted to the S&E lead on a business record", () => {
-    expect(decideAction(holding("se_lead"), "delete", colleagues).allowed).toBe(true);
+    expect(decideAction(holding("se_lead"), "delete", colleaguesOrganisation).allowed).toBe(true);
   });
 });
 

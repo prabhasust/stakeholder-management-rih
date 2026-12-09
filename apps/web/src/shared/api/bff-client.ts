@@ -3,6 +3,7 @@
 // situation, so the screen can show the right message and never a signed-in state.
 import { newRequestId } from "../request-id";
 import type { Situation } from "../situation";
+import type { BffReply, BffRequest } from "./bff-send";
 import type { SignedInUser } from "../signed-in-user";
 
 export type { SignedInUser };
@@ -16,8 +17,18 @@ export class BffError extends Error {
   }
 }
 
+// The request and reply shapes live with the send code (bff-send.ts), which has no import back to this file.
+export type { BffReply, BffRequest };
+
 export interface BffClient {
-  getSignedInUser: () => Promise<SignedInUser>;
+  getSignedInUser: (options?: { signal?: AbortSignal }) => Promise<SignedInUser>;
+  /**
+   * Sends one request with the user's token. A 401 clears the sign-in cache. A network failure is a `BffError("down")`;
+   * an aborted request throws the browser's own `AbortError`, so the caller can tell a cancel from a failure.
+   * Optional so a test's fake of the sign-in call alone still fits; `createBffClient` always provides it, and the
+   * app shows no Ask pane for a client without it.
+   */
+  send?: (request: BffRequest) => Promise<BffReply>;
 }
 
 export interface BffClientOptions {
@@ -46,24 +57,37 @@ function predatesChange(reply: Response): boolean {
   return reply.status === 401 && (reply.headers.get("WWW-Authenticate") ?? "").includes(TOKEN_PREDATES_CHANGE);
 }
 
-export function createBffClient(options: BffClientOptions): BffClient {
+// A cancel is not a failure: the browser's AbortError goes to the caller as it is.
+const isAbort = (error: unknown): boolean => (error as Error | undefined)?.name === "AbortError";
+
+export function createBffClient(options: BffClientOptions): BffClient & Required<Pick<BffClient, "send">> {
   const baseUrl = options.baseUrl ?? "";
   const doFetch = options.fetchImpl ?? fetch;
 
-  async function sendMe(token: string): Promise<Response> {
+  // `callOptions` is spread, so with none given no `signal` key reaches fetch and the call is exactly as before F-028.
+  async function sendMe(token: string, callOptions?: { signal?: AbortSignal }): Promise<Response> {
     try {
       return await doFetch(`${baseUrl}/api/me`, {
         headers: { Authorization: `Bearer ${token}`, "X-Request-Id": newRequestId() },
+        ...callOptions,
       });
-    } catch {
+    } catch (error) {
+      if (isAbort(error)) throw error;
       throw new BffError("down");
     }
   }
 
-  async function getSignedInUser(): Promise<SignedInUser> {
-    let reply = await sendMe(await options.getToken());
+  // The code for the Ask pane's calls is fetched on first use, so it is not in the first page load (bff-send.ts).
+  const send = async (request: BffRequest): Promise<BffReply> =>
+    (await import("./bff-send.js")).sendBffRequest(
+      { baseUrl, doFetch, getToken: () => options.getToken(), onRefused: options.onRefused, down: () => new BffError("down"), newRequestId },
+      request,
+    );
+
+  async function getSignedInUser(callOptions?: { signal?: AbortSignal }): Promise<SignedInUser> {
+    let reply = await sendMe(await options.getToken(), callOptions);
     // A joiner's token predates the group: one new token, one more try. A second such reply is a plain 401 (T-06).
-    if (predatesChange(reply)) reply = await sendMe(await options.getToken({ forceRefresh: true }));
+    if (predatesChange(reply)) reply = await sendMe(await options.getToken({ forceRefresh: true }), callOptions);
     if (reply.status === 401) { options.onRefused(); throw new BffError("not_signed_in"); }
     if (reply.status === 403) { options.onRefused(); throw new BffError("not_allowed"); }
     if (reply.status === 429) throw new BffError("throttled", Number(reply.headers.get("Retry-After")) || undefined);
@@ -74,5 +98,5 @@ export function createBffClient(options: BffClientOptions): BffClient {
     return body;
   }
 
-  return { getSignedInUser };
+  return { getSignedInUser, send };
 }

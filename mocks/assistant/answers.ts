@@ -1,7 +1,8 @@
 // Turns the assistant mock's answer into the reply stream the vendor contract describes (ActivityStream, Activity,
 // CitationEntity): server-sent events, one `event: activity` per activity, then `event: end`.
 // One message activity per answer part, each citing that part's sources. A write attempt is the `srih.writeRefused`
-// event with no text and no citation (AST-05). Nothing left, or an unknown question, is a stream with no activity.
+// event with no text and no citation (AST-05); a decline is the `srih.declined` event, also with none (AST-12).
+// Nothing left, or an unknown question, is a stream with no activity.
 import type { AssistantAnswerPart, AssistantSource } from "../../data/synthetic/assistant-question-set";
 
 /** Where the mock says each kind of source lives; the connector's simulated settings name the same addresses. */
@@ -57,6 +58,14 @@ export function answerActivities(conversationId: string, parts: readonly Assista
 /** AST-05: the write refusal, as an event activity with no text and no citation (ADR-F019-05). */
 export function writeRefusedActivity(conversationId: string): Activity {
   return { id: `${conversationId}-write-refused`, type: "event", name: "srih.writeRefused" };
+}
+
+/**
+ * AST-12: the decline, as an event activity with no text, no citation and no value (CR-F028-03). It never repeats the
+ * question, a name or a topic: the hub, not the assistant, words what the person is told.
+ */
+export function declinedActivity(conversationId: string): Activity {
+  return { id: `${conversationId}-declined`, type: "event", name: "srih.declined" };
 }
 
 /** The activities as a server-sent event stream that ends with `event: end`. */

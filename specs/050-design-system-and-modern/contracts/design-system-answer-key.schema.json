@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["packVersion", "simulated", "entries"],
   "properties": {
-    "packVersion": {"type": "string", "pattern": "^2\\.[7-9]\\.[0-9]+$"},
+    "packVersion": {"type": "string", "pattern": "^2\\.([7-9]|[1-9][0-9])\\.[0-9]+$"},
     "simulated": {"const": true},
     "entries": {"type": "array", "minItems": 1, "maxItems": 2000, "items": {"$ref": "#/$defs/entry"}}
   },

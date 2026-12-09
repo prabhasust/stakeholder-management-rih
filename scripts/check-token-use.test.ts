@@ -49,6 +49,27 @@ describe("findTokenUseProblems", () => {
     expect(findTokenUseProblems([join(bad, "web")]).map((problem) => problem.line)).toEqual([1, 2]);
   });
 
+  // F-052 T023 (TS-13; FR-014): weight and font family are theme values too.
+  it("finds a planted font weight number, a bold keyword and a font family name, with file and line", () => {
+    const root = planted({ "web/Bad.css": ".a { font-weight: 600; }\n.b {\n  font-weight: bold;\n}\n.c { font-family: Georgia; }\n" });
+    const found = findTokenUseProblems([join(root, "web")]);
+    expect(found.map(({ line, kind }) => ({ line, kind }))).toEqual([{ line: 1, kind: "font" }, { line: 3, kind: "font" }, { line: 5, kind: "font" }]);
+    expect(found[0].file).toContain("Bad.css");
+  });
+
+  it("finds a literal in the font shorthand and in a TSX style prop", () => {
+    const root = planted({
+      "web/Short.css": ".a { font: bold var(--font-size-body) var(--font-family); }\n",
+      "web/Bad.tsx": 'export const Bad = () => <p style={{ fontWeight: 700, fontFamily: "Georgia" }}>x</p>;\n',
+    });
+    expect(findTokenUseProblems([join(root, "web")]).filter((problem) => problem.kind === "font")).toHaveLength(2);
+  });
+
+  it("accepts a weight or family token and the word inherit", () => {
+    const root = planted({ "web/Good.css": ".a { font-weight: var(--font-weight-medium); font-family: var(--font-family); }\n.b { font: inherit; font-weight: inherit; }\n" });
+    expect(findTokenUseProblems([join(root, "web")])).toEqual([]);
+  });
+
   it("skips the theme folder and the token package, which are allowed to hold values", () => {
     const root = planted({ "apps/web/src/shared/theme/base.css": "body { margin: 8px; color: #123456; }\n", "packages/design-tokens/x.css": "a { color: #123456; }\n" });
     expect(findTokenUseProblems([root])).toEqual([]);

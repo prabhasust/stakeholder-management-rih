@@ -4,6 +4,7 @@ import type { FaultMode } from "../shared/fault-modes";
 import type { SeededHubUser } from "../shared/persona";
 import { canSeeRow } from "./access-rules";
 import type { Sensitivity } from "./columns";
+import { isAnotherUsersDraft } from "./draft-rule";
 import { accessOf, type RecordStore, type StoredRow } from "./store";
 
 export const API_BASE = "/api/data/v9.2";
@@ -41,6 +42,8 @@ export function etagOf(row: StoredRow): string {
  */
 export function canSeeStoredRow(context: Pick<OperationContext, "store" | "user">, row: StoredRow): boolean {
   if (!canSeeRow(context.user, accessOf(row))) return false;
+  // RS-20 (F-016): another user's draft interaction, and a link to it, are not seen at all.
+  if (isAnotherUsersDraft(context.store, context.user, row)) return false;
   const heldMove = context.store.heldMoveOf(row.id);
   if (!heldMove) return true;
   // A held move keeps the scope and level keys themselves (`retail-facing`, `sensitive`), not option numbers.

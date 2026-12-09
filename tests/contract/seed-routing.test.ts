@@ -6,6 +6,7 @@ import { builtLocalPack } from "../helpers/built-local-pack";
 import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
+import { saasSeedForms } from "../../data/synthetic/saas-items";
 
 const MAIL_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/mail-seed.schema.json";
 const CALENDAR_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/calendar-seed.schema.json";
@@ -77,9 +78,10 @@ describe("FR-007 each seed holds the items routed to it", () => {
   });
 
   // F-019 CR-F019-03: the assistant's question set has 65 questions (data-model section 7), five of them write attempts.
-  it("keeps the SYS-009 question set (65 questions) and gives SYS-018 the five write attempts", () => {
+  // F-028 CR-F028-03 adds 14 (data-model section 9.1), so 79 in all.
+  it("keeps the SYS-009 question set (79 questions) and gives SYS-018 the five write attempts", () => {
     const assistant = seeds.find((seed) => seed.targetSysId === "SYS-009");
-    expect(assistant?.questionSet).toHaveLength(65);
+    expect(assistant?.questionSet).toHaveLength(79);
     expect((assistant?.questionSet?.[0] as { questionId: string }).questionId).toBe("Q-001");
     const writer = seeds.find((seed) => seed.targetSysId === "SYS-018");
     expect(writer?.questionSet).toHaveLength(5);
@@ -113,7 +115,9 @@ describe("FR-007 each seed holds the items routed to it", () => {
       for (const record of seed.records.filter((candidate) => !isFixture(candidate))) {
         const item = byId.get(record.itemId);
         expect([record.scope, record.sensitivity, record.permittedViewers]).toEqual([item?.scope, item?.sensitivity, item?.permittedViewers]);
-        expect(record.realInterfaceForm).toEqual(item?.realInterfaceForm);
+        // F-041: the SaaS seed holds each item in the product's own field names (saas-items.ts).
+        const expectedForm = seed.targetSysId === "SYS-017" ? saasSeedForms(item!, pack.items).realInterfaceForm : item?.realInterfaceForm;
+        expect(record.realInterfaceForm).toEqual(expectedForm);
       }
     }
   });

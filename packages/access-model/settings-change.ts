@@ -5,6 +5,7 @@
 // hub_administrator. Nothing else.
 import { isDeepStrictEqual } from "node:util";
 import { refusal, type Decision } from "./decide-action";
+import { checkInteractionTypes, INTERACTION_TYPES_KEY } from "./interaction-types";
 import { ACCESS_SETTING_KEYS, checkSettings, type SettingsRead } from "./settings";
 import { accessOf, type UserAccess } from "./user-access";
 import { isAtLeast, type TeamScope } from "./vocabulary";
@@ -21,6 +22,7 @@ export function decideSettingsChange(
   mode: "normal" | "repair",
   lastValidVersions?: Record<string, unknown>,
   repairGroupId?: string,
+  interactionTypeCodesInUse: readonly string[] = [],
 ): SettingsChangeDecision {
   if (mode === "repair") return decideRepair(adminTokenGroups, current, key, value, lastValidVersions, repairGroupId);
 
@@ -28,6 +30,12 @@ export function decideSettingsChange(
   if (current.kind !== "complete") return refusal("settings_unusable");
   if (admin.roles.length === 0) return refusal("no_role");
   if (!admin.roles.includes("hub_administrator")) return refusal("action_not_allowed");
+  // F-016 CR-F016-02 E: the list of interaction types is not an access setting, so it has its own check. It gives no
+  // one a role, scope or level, so the self-grant check below has nothing to look at.
+  if (key === INTERACTION_TYPES_KEY) {
+    return checkInteractionTypes(value, interactionTypeCodesInUse).kind === "complete"
+      ? { allowed: true, receipt: "action" } : { allowed: false, reason: "incomplete", field: key };
+  }
   if (!(ACCESS_SETTING_KEYS as readonly string[]).includes(key)) return { allowed: false, reason: "incomplete", field: key };
 
   const proposed = checkSettings({ ...current.settings, [key]: value });

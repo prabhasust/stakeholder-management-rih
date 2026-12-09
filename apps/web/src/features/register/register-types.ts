@@ -333,6 +333,26 @@ export interface paths {
         patch: operations["changeReferenceValue"];
         trace?: never;
     };
+    "/api/v1/register/summary/by-organisation-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of stakeholders and organisations by organisation type, for Home's charts (F-051 FR-041, CR-F051-04)
+         * @description Counted as the signed-in user over the same read as listStakeholders, so only records the user may open are counted; archived records are left out. A person with no organisation the user may open is counted under a null type. The walk is capped (setting register.countRecordCap, 1 to 5,000 rows of a kind, default 5,000); over it the reply is 503 count_limit_reached and holds no count. It takes no query parameter and names no record.
+         */
+        get: operations["countsByOrganisationType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -345,7 +365,7 @@ export interface components {
         Cursor: string;
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached";
             title: string;
             status: number;
             detail?: string;
@@ -375,6 +395,23 @@ export interface components {
         } | null;
         /** @enum {string} */
         PersonStatus: "active" | "moved" | "left";
+        OrganisationTypeCounts: {
+            stakeholders: components["schemas"]["CountBlock"];
+            organisations: components["schemas"]["CountBlock"];
+        };
+        CountBlock: {
+            total: number;
+            groups: components["schemas"]["CountGroup"][];
+        };
+        CountGroup: {
+            /** @description null means no type set. */
+            organisationType: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            count: number;
+        };
         StakeholderCard: {
             trust: components["schemas"]["TrustFacts"];
             /** Format: uuid */
@@ -691,10 +728,15 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            list: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+            list: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
             name: string;
             active: boolean;
             version: string;
+            /**
+             * @description The role list only (F-005 role.side; F-016 CR-F016-07).
+             * @enum {string}
+             */
+            side?: "stakeholder" | "client";
         };
         ReferenceValuePage: {
             values: components["schemas"]["ReferenceValue"][];
@@ -858,7 +900,7 @@ export interface components {
         Kind: "people" | "organisations";
         /** @description person or organisation; absent, both. */
         KindFilter: "person" | "organisation";
-        List: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+        List: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
         /** @description People of this type only (implies kind person; with kind organisation it is 400 naming personType). The owner picker (register-screens-ui.md UI-05) uses internal: every internal person is hub-wide and general, so every role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user needs. */
         PersonTypeFilter: "external" | "internal";
         IncludeArchived: boolean;
@@ -1596,6 +1638,35 @@ export interface operations {
             412: components["responses"]["Conflict"];
             429: components["responses"]["Throttled"];
             503: components["responses"]["WriteUnavailable"];
+        };
+    };
+    countsByOrganisationType: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two count blocks. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganisationTypeCounts"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotAllowed"];
+            429: components["responses"]["Throttled"];
+            503: components["responses"]["Unavailable"];
         };
     };
 }

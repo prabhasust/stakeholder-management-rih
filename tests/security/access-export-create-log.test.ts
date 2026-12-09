@@ -18,7 +18,8 @@ beforeEach(() => { world = new AccessWorld(); });
 
 const interaction = (owner: SeededHubUserEntry) => world.store.put("interaction", {
   scope: "network", sensitivity: "general", responsiblePerson: owner.hubUserId, subject: "Synthetic meeting", interactionType: "meeting",
-  occurredAt: "2026-01-05T00:00:00.000Z", status: "draft",
+  // F-016 CR-F016-02 A: confirmed, because another user's draft is missing to the exporter and so is not "refused".
+  occurredAt: "2026-01-05T00:00:00.000Z", status: "confirmed",
 });
 const detailKeys = (detail: string | undefined) => String(detail ?? "").split(";").filter(Boolean).map((pair) => pair.split("=")[0]);
 

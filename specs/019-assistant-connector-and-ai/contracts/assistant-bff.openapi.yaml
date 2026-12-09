@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SRIH backend-for-frontend - assistant and AI controls (F-019)
-  version: 1.1.0
+  version: 1.2.0
   x-data-class-rule: >
     Every field, parameter and header carries x-data-class (API-09, plan feedback 2 item 1). question, answerText and
     a source's title and link are restricted (A-05); identifiers, enums, flags, dates and problem fields are general;
@@ -12,7 +12,7 @@ info:
     Every request carries a bearer token from the hub's sign-in (F-004) and an X-Request-Id (UUID v4); the reply
     echoes x-request-id. Request steps, rate limit and problem format are the BFF's shared ones (F-006, F-013).
     Problem types `timeout`, `bad_data` and `auto_not_available` are added by CR-F019-04. No property outside a
-    schema is accepted or returned.
+    schema is accepted or returned. F-028 adds the declined outcome (CR-F028-01, ADR-F028-01).
 servers:
   - url: https://127.0.0.1:4443
     description: simulated mode, loopback (F-013 start command)
@@ -232,11 +232,16 @@ components:
       properties:
         outcome:
           type: string
-          enum: [answered, no_sources_found, answer_withheld, write_refused, ai_switched_off, ai_unavailable]
+          enum: [answered, no_sources_found, answer_withheld, write_refused, declined, ai_switched_off, ai_unavailable]
           x-data-class: general
           description: >
             Decided by services/bff/src/assistant/answer-view.ts. A connector message with no text or no citation is
-            no_sources_found here, not in the connector (plan feedback 2 item 10).
+            no_sources_found here, not in the connector (plan feedback 2 item 10). declined: the assistant declined an
+            off-topic question or an opinion about a person; the body holds only outcome and requestId, the same for
+            every question declined, whoever is named (F-028 FR-015). Adding declined is non-breaking under API-10,
+            because a client must treat an outcome it does not know as a non-answer: it shows a fixed message and never
+            shows the outcome as an answer (ADR-F028-01). This binds every client of the route, including F-020, F-030
+            and F-034.
         requestId: { type: string, format: uuid, x-data-class: general }
         aiGenerated:
           const: true
@@ -253,7 +258,7 @@ components:
         sources:
           type: array
           minItems: 1
-          maxItems: 50
+          maxItems: 167
           items: { $ref: '#/components/schemas/AnswerSource' }
           description: Present only when outcome is answered.
       allOf:

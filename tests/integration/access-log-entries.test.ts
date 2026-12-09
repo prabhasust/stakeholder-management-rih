@@ -90,8 +90,11 @@ describe("T-LOG-01 one entry for each change, export and refusal (FR-015)", () =
     expect(changed.map((entry) => entry.srih_action)).toEqual(["edit"]);
     expectWhoWhenWhatOutcome(changed[0], lead.hubUserId, "edit", "allowed");
 
-    const latest = ok(await world.recordsFor(lead).read("interaction", id, ["subject"])).version;
-    const archived = await entriesOf(lead, (records) => records.archive("interaction", id, latest));
+    // F-016 CR-F016-02 B: the hub's archive of an interaction is the Data Steward's alone, so the lead archives a
+    // commitment made for this step. The entry's shape is what this test holds.
+    const commitment = ok(await world.recordsFor(lead).create("commitment", sample.commitment({ responsiblePerson: lead.hubUserId })));
+    const latest = ok(await world.recordsFor(lead).read("commitment", commitment.id, ["title"])).version;
+    const archived = await entriesOf(lead, (records) => records.archive("commitment", commitment.id, latest));
     expect(archived.map((entry) => entry.srih_action)).toEqual(["archive"]);
     expectWhoWhenWhatOutcome(archived[0], lead.hubUserId, "archive", "allowed");
 
@@ -126,7 +129,8 @@ describe("T-LOG-02 a logged read writes one entry per request; a general read wr
 
   it("fr_016 an opened opinion field is one entry naming the field, never its value", async () => {
     const { connector, context } = maker();
-    const made = ok(await connector.createRecord(context(), "interaction", sample.interaction({ notes: OPINION_VALUE })));
+    const made = ok(await connector.createRecord(context(), "interaction", sample.interaction({ notes: OPINION_VALUE, responsiblePerson: networkEngager.hubUserId })));
+    // Owned by the reader on purpose: another user's draft is missing to them (F-016 CR-F016-02 A), and this test is about the field.
     const written = await entriesOf(networkEngager, (records) => records.read("interaction", made.id));
     expect(written).toHaveLength(1);
     expect(written[0]).toMatchObject({ srih_receipt: "field", srih_recordids: made.id, srih_recordcount: 1 });

@@ -5,7 +5,6 @@ import { RecordList, type ListColumn, type ListFilter } from "../../shared/recor
 import { provingRecordPath, type ProvingListTable } from "./proving-routes";
 
 interface ProvingList {
-  title: string;
   heading: string;
   columns: ListColumn[];
   defaultSort: { field: string; order: "asc" | "desc" };
@@ -28,9 +27,8 @@ const COMMITMENT_STATUSES = [
 ];
 
 /** The proving lists. Default orders match the read doors' (record-door-fields.ts) and the framework answer key. */
-export const PROVING_LISTS: Record<ProvingListTable, ProvingList> = {
+const PROVING_LISTS: Record<ProvingListTable, ProvingList> = {
   issue: {
-    title: "Framework proving: issues",
     heading: "Issues",
     columns: [
       { field: "title", label: "Title", sortable: true },
@@ -45,7 +43,6 @@ export const PROVING_LISTS: Record<ProvingListTable, ProvingList> = {
     searchLabel: "Search issues",
   },
   commitment: {
-    title: "Framework proving: commitments",
     heading: "Commitments",
     columns: [
       { field: "title", label: "Title", sortable: true },

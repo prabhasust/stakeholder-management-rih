@@ -27,7 +27,7 @@ describe("T019 T-PERF-01 the 65 questions at normal speed (NFR-001)", () => {
 
   it("nfr_001 at least 90% of the 65 questions are answered within 30 s", async () => {
     const questions = assistantSeedQuestions();
-    expect(questions).toHaveLength(65);
+    expect(questions).toHaveLength(79); // 65 of F-019 and 14 of F-028 (CR-F028-03)
     const tokens = new Map<string, string>();
     const durations: number[] = [];
     for (const question of questions) {

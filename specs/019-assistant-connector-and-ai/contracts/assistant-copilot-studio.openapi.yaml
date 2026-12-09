@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Copilot Studio agent conversation interface - slice used by CON-11 (F-019)
-  version: 1.1.0
+  version: 1.2.0
   x-copies-interface: Power Platform API, Copilot Studio published-agent conversations, api-version 2022-03-01-preview [Confirm]
   description: >
     The part of the real assistant's interface the hub uses (ADR-F019-01, research R-01). Read by the connector
@@ -19,6 +19,8 @@ info:
     connectors/record-store/mapping.ts does, so the class of a field is written in one place only.
     Version 1.1.0 (plan feedback 2): x-data-class added; Activity.type is an open string; Retry-After accepts
     seconds or an HTTP date; the mock run header is declared; 502 and 504 declared; retry rule stated.
+    Version 1.2.0 (F-028, CR-F028-02): the event srih.declined is named beside srih.writeRefused (ADR-F028-01); no
+    new field.
 servers:
   - url: https://127.0.0.1:3447
     description: assistant mock (simulated mode)
@@ -176,10 +178,11 @@ components:
       description: >
         Bot Framework activity [Confirm]. Only the fields below are read; any other field is ignored and never acted
         on. A message activity is passed to the BFF as a message (its text and mapped citations); what a message
-        with no citation means is decided by the BFF, not here (plan feedback 2 item 10). The event named
-        srih.writeRefused is the write refusal (ADR-F019-05). type is an open string (plan feedback 2 item 4): the
-        vendor may add types, so the schema lists none. connectors/assistant/reply-reader.ts keeps only message and
-        the srih.writeRefused event and drops every other type (typing, invoke, handoff, endOfConversation, other
+        with no citation means is decided by the BFF, not here (plan feedback 2 item 10). The event activities the hub
+        reads are srih.writeRefused (the change-request topic, the write refusal, ADR-F019-05) and srih.declined (the
+        decline topics, ADR-F028-01). Any other event name is dropped. type is an open string (plan feedback 2 item 4):
+        the vendor may add types, so the schema lists none. connectors/assistant/reply-reader.ts keeps only message and
+        the srih.writeRefused and srih.declined events and drops every other type (typing, invoke, handoff, endOfConversation, other
         events, and any type not named here), counting each in the payload-free diagnostic.
       properties:
         id: { type: string, maxLength: 200, x-data-class: general }
@@ -193,7 +196,10 @@ components:
         textFormat: { type: string, maxLength: 50, x-data-class: general }
         entities:
           type: array
-          maxItems: 100
+          maxItems: 167
+          description: >
+            Not below the source limit, or one message could not carry the longest agreed answer (CR-F016-10; was 100).
+            [Confirm] in sandbox that the real agent can cite this many.
           items: { $ref: '#/components/schemas/CitationEntity' }
         suggestedActions: { type: object, description: 'Dropped, never acted on', x-data-class: restricted }
         attachments: { type: array, description: 'Dropped, never acted on', x-data-class: restricted }

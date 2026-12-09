@@ -1,8 +1,9 @@
-# Constitution Amendment Notes: F-050 Replanning (Design system and modern UI theme)
+# Constitution Amendment Notes: F-052 Replanning (Theme version 3, light slate theme on every screen)
 
-**Ready for review.** **Decision: no change. The constitution stays at 1.4.0.**
+**Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
-(both SHA-256 `973481983343…`, **Observed**).
+(both SHA-256 `b181f3125d7d…`, **Observed**). The F-041 amendment (1.5.0 → 1.6.0, P10
+answer-key rule) is already in both files; this round adds nothing to it.
 
 ## Test applied
 
@@ -10,63 +11,69 @@
 prevent, (b) a decision every later feature must follow, or (c) a principle that proved wrong or
 unworkable. The default is no change, and a MUST is never loosened.
 
-## Evidence reviewed
+## Evidence reviewed (Observed by reading the files)
 
-- `tasks.md`: **one Convergence phase**, Phase 11 (T041 to T045; Observed by reading the file).
-  T041: `record-doors` `fs_acc_01` got 429 and `records-offline` hit its 600 s limit. T042: e2e
-  order dependence (`register-confirm` after `register-archive`). T043: two assertions loosened
-  for pack growth, restored to exact counts. T044: BRU-012 and BRU-014 routed to the spec owner.
-  T045: final check run.
-- `implementation-notes.md` (T036 finding list F-1 to F-7, convergence, PR feedback rounds 1 and
-  2), `review/midbuild-decisions.md`, `review/pr-feedback-1.md`, `review/pr-feedback-2.md`,
-  `reviews/pr-review.md` (0 blocking), and `analysis.md` "Constitution alignment" (no conflict).
+- `tasks.md`: **no Convergence phase.** Build phase 1 (T001 to T018) and build phase 2 (T019 to
+  T033), all ticked. Phase 2 was planned at G4 and started after the dated phase-1 review.
+- `review/convergence-feedback-1.md` (build phase 2 as approved) and `-2.md` (base merge of F-023
+  and F-041; T029 ticked on the coordinator's layout decision; merge fallout on the risk matrix).
+- `reviews/pr-review.md` (pass 1, 3 blocking) and `review/pr-feedback-1.md` (one fix round).
+- `implementation-notes.md` (failing runs seen first, changed look assertions, decisions, checks)
+  and `analysis.md` "Constitution alignment" (no MUST conflict; P10 and P21 checked).
+- Earlier replanning notes for F-023 (`69cd7d77`) and F-016 (`bd5e26dc`), to count earlier
+  instances of each lesson.
 
-## Why the convergence tasks were needed, and lessons looked at
+## Lessons looked at
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| Growth of the synthetic pack broke tests owned by other features: count assertions (F-1, F-2), the `record-doors` rate-limit budget (T041 cause 1), and the assistant's 50-source limit after the rebase (PR feedback 2) | T041, T043; notes "T041 causes", "PR gate feedback #2" | P10 already says "do not weaken or remove a test to get a pass". The two loosened assertions were reported as findings (F-1, F-2) and restored in T043, so the rule worked. The limiter and the 50-source contract were not loosened. This is the first feature where pack growth hit three other features' tests at once, so it is not yet recurring. **PROPOSAL** for the synthetic-data owner and tech lead: tests read counts from the pack's answer key (as T043 now does for `access-log-entries`), not from literals |
-| Edits outside F-050's folder (F-013 `record-doors` set-up, F-014 e2e and accessibility tests, `vitest.offline.config.ts` split, F-006 and F-009 contract version consts) | Notes "Plan documents updated (convergence)", T036 lists 1 to 3, PR feedback 2 | Covered by P3 1.4.0 and Article 8 rule 2, and each file was listed for G5 by class. This is the **fifth feature running** (F-009, F-013, F-014, F-019, F-050); the F-014 and F-019 replannings already found the gap is a missing control, not missing wording. **PROPOSAL (repeated from F-013, F-014 and F-019):** a person adds a CI or E06 check that lists every changed file outside the feature's own paths and fails unless a CR or G5 list row names it |
-| Pack-version collision: built on 2.7.0, renumbered to 2.9.0 at rebase, new seed reviews GEN-015 and GEN-009-R5 needed before any started-system test could pass | Mid-build decision 1; PR feedback 2; PR review "no whole-repository green run" | Merge order decides the version (rule D4, DEC-F017-14). **Fourth feature running** (F-014, F-017, F-019, F-050). Still a process cost, not a product principle. **PROPOSAL (repeated from F-017 and F-019):** one coordinator step assigns the pack version at merge, and a version-only seed change reuses its earlier review |
-| Offline wrapper close to the 600 s limit | T041 cause 2 | Same fix as F-019 (split into a wrapper of its own); no limit raised. Test-harness sizing. P10 held |
-| e2e order dependence through a shared started system | T042 | Test isolation defect, fixed with a reset; no spec skipped or retried. One instance |
-| Visual defects (overflow, sensitivity shown twice, two titles) that the tests did not catch, found from the after-screenshots | PR feedback 1 | First UI-theme feature, one instance. Each fix went test-first, and P13 (WCAG 2.1 AA) and FR-017 already required the outcome. Screenshot review at the code gate is a review practice, not a principle |
-| Port 3000 held by another session's process | Notes T045, continuation run | Environment, not a rule gap |
+| Secondary lines left at 12 px, not the owner's 11 px meta role; pictures recorded as "met" | pr-review blocking 1; pr-feedback-1 item 1 | P21 (1.5.0) caught it: the reviewer compared pictures with `design/target.html` and found the gap after tests passed, which is the case P21 names. Fixed test first. **The rule worked** |
+| Phone text area 12 px (`font: inherit` beat the 16 px rule) | pr-review blocking 2 | Feature correctness against FR-026. One instance; read from the CSS cascade, now checked |
+| F-023 screens that reached the base after the spec were not all on the screen list; pictures predated the merge | pr-review blocking 3; pr-feedback-1 item 3 | FR-013 and the spec's edge case already required it, and P21 requires pictures of the started system for every changed screen. Second instance of out-of-date pictures (F-023 T096, T098 was the first); both times P21 was applied at the code gate and the pictures were retaken before merge. Not a failure the principles **did not prevent**. **PROPOSAL** (for a person, not constitution text): a cross-cutting feature's tasks include "retake all pictures after the last base merge" |
+| A check's viewport changed from 1280 × 800 to 1440 × 900 and 390 × 844 | notes, "Changed look assertions" (T019) | Not a move to make a check pass: the sizes are the ones `contracts/theme-v3-ui.md` §6 names, recorded under FR-017. P21's last sentence holds |
+| 230 layout differences accepted against SC-002's 0 px | `evidence/layout/coordinator-decision.md` | A recorded decision with reasons, which P21 allows ("fixed or recorded as a decision"). Feature scope, decided under DLG-001 |
+| One commit per task not kept (`git commit` refused in a round; snapshot job commits) | notes "Not done, and why"; pr-review "Worth fixing" | AGENTS.md process rule and the run harness, as in F-041 (R-09). Not constitution text |
+| Commits after the last secret scan not scanned | pr-review "Worth fixing" | Process at the code gate; Article 8.2 already ties approval to exact versions. Same as F-023 B2 |
+| Whole browser run: 94 failures under load, passed alone | notes T031 | Covered by WVR-E2E-01 and DEC-TEST-LOAD-01. Environment, not a rule gap |
+| Test first | notes "Failing runs seen before the code" | P10 1.1.1 kept: each task's first failing run is recorded with command and failure. **The rule worked** |
 
 ## Decisions every later feature must follow
 
-F-050 adds shared pieces: the design tokens and component tokens (`packages/design-tokens`), the
-token-use check in fail mode (`scripts/check-token-use.ts`, run by `npm run lint`), the trust
-strip (one sensitivity element per record page, FR-017), the record-page patterns (title row,
-band, chips, quick links, count tiles), the people directory family, `PreviewLink` (one request
-per opening), the style guide (simulated and sandbox only), and the brand-by-settings rule. P3
-1.4.0 already makes later plans reuse them and name them in their Constitution Check. P13 and
-P16 already cover accessibility and brand as settings, and the token-use lint now fails a build
-on a literal, which is a technical control. They are feature artifacts and standards material
-(`governance/standards/`, for its owner), not constitution text.
+F-052 makes `design/design-system.md` version 3 the design reference (light slate theme, 12 px
+body, 11 px meta role, interface family for titles, navy button), removes the profile's body text
+size override, and extends the token-use check to font weights and families. P21 already names
+`design/design-system.md` as the reference without a version, so later screens follow version 3
+through P21 and P3 (reuse tokens and shared components). P16 already keeps client looks as
+profile settings. These are design-reference and contract facts (CR-F052-01, CR-F052-02), not
+constitution text.
 
 ## Outcome
 
 - No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md`
-  is left as it is, as in the no-change F-007, F-009, F-010, F-013, F-014, F-017 and F-019
-  replannings.
+  is left as it is, as in the earlier no-change replannings (F-007 to F-028, F-050).
+- Follow-ups for a person, not this file: the phone command palette off the right edge at 390 px
+  (older than F-052, an exception to FR-019); the six out-of-date `shell-not-ready-risks-*`
+  pictures, if any are still present; OI-F052-01 (baseline change note, G7).
 - Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
-  checkout", but it is there (a patch-level fix, for a person). The tasks template still says tests
-  are "optional".
+  checkout", but it is there (a patch-level fix, for a person). The "Sources used" table of the
+  constitution cites `design/design-system.md` version 2 as the source of P21; that is provenance
+  of when P21 was written and stays correct.
 
 ## Sources used
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
-| `.specify/memory/constitution.md` | 1.4.0 (current) | `973481983343` |
-| `governance/packs/constitution/constitution.draft.md` | 1.4.0 (unchanged) | `973481983343` |
+| `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
+| `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/050-design-system-and-modern/plan.md` | As merged (`a227fd7`) | `70e7e881c8bd` |
-| `specs/050-design-system-and-modern/tasks.md` | As merged | `2dbfabcd5b40` |
-| `specs/050-design-system-and-modern/analysis.md` | As merged | `ea7de2fc1710` |
-| `specs/050-design-system-and-modern/implementation-notes.md` | As merged | `a5f6748041ee` |
-| `specs/050-design-system-and-modern/review/midbuild-decisions.md` | As merged | `a8f47300c8ef` |
-| `specs/050-design-system-and-modern/review/pr-feedback-1.md` | As merged | `dfa029d5c6a0` |
-| `specs/050-design-system-and-modern/review/pr-feedback-2.md` | As merged | `4729586b0722` |
-| `specs/050-design-system-and-modern/reviews/pr-review.md` | As merged | `745b714b96ed` |
-| `governance/packs/constitution/amendment-notes.md` (F-019 replanning, `eb13ced`) | As committed | see git `eb13ced` |
+| `specs/052-theme-version-3-light/spec.md` | As merged (`144e7658`) | `fef2170da7a6` |
+| `specs/052-theme-version-3-light/plan.md` | As merged | `da6822c0957f` |
+| `specs/052-theme-version-3-light/tasks.md` | As merged | `045842b83c73` |
+| `specs/052-theme-version-3-light/analysis.md` | As merged | `d7d79480f05a` |
+| `specs/052-theme-version-3-light/implementation-notes.md` | As merged | `e61513cadcfe` |
+| `specs/052-theme-version-3-light/review/convergence-feedback-1.md` | As merged | `cc05ea6ddd0b` |
+| `specs/052-theme-version-3-light/review/convergence-feedback-2.md` | As merged | `383c2bb1a4b5` |
+| `specs/052-theme-version-3-light/review/pr-feedback-1.md` | As merged | `85e281f8ddec` |
+| `specs/052-theme-version-3-light/reviews/pr-review.md` | Pass 1, as merged | `4c3395621e7f` |
+| `specs/052-theme-version-3-light/evidence/layout/coordinator-decision.md` | As merged | `0f64e58bb595` |
+| `governance/packs/constitution/amendment-notes.md` (F-023 `69cd7d77`, F-016 `bd5e26dc`, F-028 `c5b2c440`) | As committed | see git |

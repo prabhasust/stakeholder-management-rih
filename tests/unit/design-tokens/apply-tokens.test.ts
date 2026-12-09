@@ -56,8 +56,8 @@ describe("applyTokens", () => {
     expect(value("--color-invented")).toBe("");
   });
 
-  it("never applies a font size outside 14 to 16 pixels or a space unit other than 8px", () => {
-    applyTokens("light", { light: { "font.size.body": "40px", "space.unit": "20px" } }, probe());
+  it("never applies a text size (F-052 FR-027) or a space unit other than 8px", () => {
+    applyTokens("light", { light: { "font.size.body": "14px", "space.unit": "20px" } }, probe());
     expect(value("--font-size-body")).toBe(DESIGN_TOKENS.sets.light["font.size.body"].value);
     expect(value("--space-unit")).toBe("8px");
   });

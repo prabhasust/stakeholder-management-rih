@@ -1,0 +1,181 @@
+/*
+ * The Ask pane (F-028 FR-001, FR-028; ask-pane-ui.md §3; F-051 FR-056). Design tokens only: no colour of its own.
+ *   1200 px and wider   a third column of the shell, beside the page; both scroll on their own
+ *   768 to 1199 px      over the right side of the page, not modal; the page underneath still scrolls and takes input
+ *   under 768 px        full width above the bottom bar
+ * The look is the theme's: the warm canvas, white cards, a serif title and chips for sources.
+ */
+.ask-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-2);
+  color: var(--color-text);
+  background: var(--component-canvas-background);
+  border-left: 1px solid var(--component-card-border);
+}
+
+/* Cards keep their height when the pane is short; the pane scrolls instead. */
+.ask-pane > * {
+  flex: none;
+}
+
+.ask-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.ask-pane h2 {
+  margin: 0;
+  color: var(--component-title-text);
+  font-family: var(--component-type-display-family);
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--component-type-heading-weight);
+  line-height: var(--line-box-heading);
+}
+
+.ask-suggestions,
+.ask-exchanges,
+.ask-sources {
+  margin: 0;
+  list-style: none;
+}
+
+.ask-exchanges,
+.ask-sources {
+  padding: 0;
+}
+
+.ask-suggestions li + li,
+.ask-exchanges li + li {
+  margin-top: var(--space-sm);
+}
+
+.ask-suggestions button {
+  width: 100%;
+  text-align: left;
+}
+
+.ask-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.ask-pane textarea {
+  width: 100%;
+  min-height: calc(var(--space-unit) * 12);
+  padding: var(--space-1);
+}
+
+/* The person's own question heads its card. */
+.ask-exchanges [data-testid="ask-exchange-question"] {
+  margin: 0 0 var(--space-sm);
+  color: var(--component-title-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.ask-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-sm);
+}
+
+/* A source is a link, so its chip is never smaller than the minimum target, in either density. */
+.ask-source-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target-min);
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
+  overflow-wrap: anywhere;
+}
+
+.ask-pane button:focus-visible,
+.ask-pane textarea:focus-visible,
+.ask-pane a:focus-visible {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}
+
+.ask-answer-text {
+  margin: 0 0 var(--space-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ask-message,
+.ask-input-message,
+.ask-working {
+  margin: 0;
+}
+
+.ask-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 1200px) {
+  .shell:has(> .ask-pane) {
+    grid-template-areas: "side head head" "side main ask" "side foot ask";
+    grid-template-columns: var(--size-sidebar) minmax(0, 1fr) calc(var(--space-unit) * 48);
+  }
+
+  .shell:has(.sidebar-collapsed):has(> .ask-pane) {
+    grid-template-columns: var(--size-rail) minmax(0, 1fr) calc(var(--space-unit) * 48);
+  }
+
+  .shell > .ask-pane {
+    grid-area: ask;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    /* The pane starts under the top bar (its height, its padding and its 1px rule), so a full window height would hide
+       the pane's end. */
+    height: calc(100vh - var(--size-header) - var(--space-1) * 2 - 1px);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .ask-pane {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    width: calc(var(--space-unit) * 44);
+    box-shadow: var(--component-preview-elevation);
+  }
+}
+
+@media (max-width: 767px) {
+  .ask-pane {
+    position: fixed;
+    inset: 0 0 calc(var(--space-unit) * 7) 0;
+    z-index: 5;
+    width: auto;
+    border-left: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .ask-pane {
+    border-left: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,12 @@
+gate: G4
+feature: 016-interaction-history
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/016-interaction-history/tasks.md
+    sha256: "a731b5745ebc0126356310277921f0adfb119a5c17ebe9a9828c7a941ba0da9d"
+notes: "Updated during implementation; re-approved at the code gate."
