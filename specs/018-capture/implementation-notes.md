@@ -521,3 +521,11 @@ Decisions taken by default (T067 to T069), **ASSUMPTION** each:
 - When no meeting was matched, the card shows only "No matched meetings in this period.", with no zeros.
 - `KpiStrip` (shared) now also takes a figure with its unit ("60%") and an optional test id.
 - The access-log test reads the rate as the CAP-C34 user: the CAP-C31 owners have no rate rows, so there was nothing to log.
+
+Checks after T069, 9 Dec (**Observed**, simulated):
+
+- `npm test -- capture --maxWorkers=3`: 629 passed, 2 failed, both expected: "every seed records the new pack version" (label held, T020) and "listed as served" (T078).
+- `npm test -- apps/web tests/unit tests/contract packages --maxWorkers=3`: 527 files passed, 1 failed (the same pack label test). Size budget: 2 passed.
+- Browser: the capture specs with the sign-in, shell, register, form and style-guide specs 121 passed, 3 skipped; `test:e2e:capture-matching` 44 passed, 1 skipped.
+- lint, type-check, build, `package:teams-app`, residency and Graph scope checks passed. Lint first found a `45vh` height in `capture.css` (now a spacing token; the dialog was not re-photographed), and type-check an extension missing on the Teams `import()`; both fixed.
+- gitleaks not run (needs a person).
