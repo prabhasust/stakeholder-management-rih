@@ -227,6 +227,22 @@ def test_nfr14_the_check_refuses_uncommitted_changes_it_could_not_put_back(tmp_p
     assert not (tmp_path / "npm.log").exists()
 
 
+def test_t036_a_folder_that_is_no_longer_a_worktree_is_refused_and_nothing_runs(tmp_path):
+    # T036 finding 5: after F-021 was merged, its folder was left without its own git worktree, so
+    # git fell through to the main checkout around it and the clean-up failed on "pathspec '.'".
+    home, worktree = feature_with_cloud_pictures(tmp_path)
+    git(home, "worktree", "remove", "--force", str(worktree))
+    (worktree / "test-results").mkdir(parents=True)          # what an ignored folder leaves behind
+    (worktree / "test-results" / "last-run.json").write_text("{}\n")
+    main_before = git(home, "status", "--porcelain", "--untracked-files=all", "--ignored")
+
+    with pytest.raises(PicturesRefused, match="no longer a git worktree"):
+        check_pictures(home, FEATURE_ID, CONFIG, environ=laptop_run(tmp_path))
+
+    assert not (tmp_path / "npm.log").exists()
+    assert git(home, "status", "--porcelain", "--untracked-files=all", "--ignored") == main_before
+
+
 def test_nfr14_a_feature_that_changes_no_picture_has_nothing_to_check(tmp_path):
     home, worktree = feature_at_approved_spec(tmp_path / "laptop")
     git(worktree, "add", "-A")
