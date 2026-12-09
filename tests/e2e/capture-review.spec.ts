@@ -90,11 +90,47 @@ test("TS-07 an unknown address offers Add person only to a role that may add peo
   await expect(page.getByRole("button", { name: /^Add person/ })).toHaveCount(0);
 });
 
-test("CAP-16 an automatic reply is marked and offers Dismiss first", async ({ page }) => {
+/** On a marked item dismissing leads: "Discard" stands first and is the one primary button (contract section 3). */
+async function expectDiscardLeads(page: Page): Promise<void> {
+  const buttons = page.getByTestId("capture-action-bar").getByRole("button");
+  await expect(buttons).toHaveText(["Discard", "Review source", "Confirm and save"]);
+  await expect(buttons.first()).toHaveAttribute("data-button", "primary");
+  await expect(buttons.last()).toHaveAttribute("data-button", "secondary");
+}
+
+test("CAP-16 an automatic reply is marked and dismissing it leads", async ({ page }) => {
   await openSaved(page, "CAP-C05-automatic-reply");
 
   await expect(page.getByTestId("capture-review")).toContainText("Automatic reply");
-  await expect(page.getByTestId("capture-action-bar").getByRole("button").first()).toHaveText("Dismiss");
+  await expectDiscardLeads(page);
+});
+
+test("CAP-16 an email with no known stakeholder is marked and dismissing it leads", async ({ page }) => {
+  await openSaved(page, "CAP-C06-non-stakeholder-email");
+
+  await expect(page.getByTestId("capture-review")).toContainText("No known stakeholder");
+  await expectDiscardLeads(page);
+});
+
+test("CAP-17 a cancelled meeting is marked and dismissing it leads", async ({ page }) => {
+  await page.route("**/api/v1/capture/items/*/review", async (route) => {
+    const reply = await route.fetch();
+    const review = await reply.json() as { marks: string[] };
+    await route.fulfill({ response: reply, json: { ...review, marks: [...review.marks, "meeting_cancelled"] } });
+  });
+  await openSaved(page, LETTER);
+
+  await expect(page.getByTestId("capture-review")).toContainText("Meeting cancelled");
+  await expectDiscardLeads(page);
+});
+
+test("FR-017 an email that has left the mailbox offers no confirm and does not speak of confirming", async ({ page }) => {
+  await page.route("**/api/v1/capture/items/*/source", (route) => route.fulfill({ json: { outcome: "source_gone" } }));
+  await openSaved(page, LETTER);
+
+  const bar = page.getByTestId("capture-action-bar");
+  await expect(bar.getByRole("button")).toHaveText(["Review source", "Discard"]);
+  await expect(bar).not.toContainText("Nothing is saved until you confirm");
 });
 
 test("T003 a meeting's original is not opened while matching is off for the user", async ({ page }) => {

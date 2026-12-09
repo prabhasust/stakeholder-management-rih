@@ -30,7 +30,7 @@ test("TS-27 the dialog counts as the user types and refuses more than 4,000 char
   await expect(dialog.getByRole("button", { name: "Add to capture inbox" })).toBeDisabled();
 });
 
-test("TS-27 added notes open for review: the text is the original and starts the Notes box", async ({ page }) => {
+test("TS-27 added notes open for review: the text is shown once, in the Notes box", async ({ page }) => {
   const dialog = await openDialog(page);
   await dialog.getByLabel("Notes").fill(NOTE);
   await dialog.getByRole("button", { name: "Add to capture inbox" }).click();
@@ -39,7 +39,9 @@ test("TS-27 added notes open for review: the text is the original and starts the
   const review = page.getByTestId("capture-review");
   await expect(review.getByRole("heading", { level: 2, name: "Pasted notes" })).toBeVisible();
   await expect(review.getByText(/^Notes added \d{1,2} [A-Z][a-z]{2} 2026$/)).toBeVisible();
-  await expect(review.getByRole("region", { name: "Your notes" })).toContainText("They will send the load profile");
+  const original = review.getByRole("region", { name: "Your notes" });
+  await expect(original).toContainText("Your notes are in the Notes box of the record, where you can change them.");
+  await expect(original).not.toContainText("They will send the load profile");
   const form = review.getByRole("region", { name: "Review record" });
   await expect(form.getByLabel("Title (Required)")).toHaveValue("");
   await expect(form.getByLabel("Type (Required)")).toHaveValue("");
@@ -74,4 +76,5 @@ test("TS-27 a masked note says why and offers no confirm", async ({ page }) => {
   await expect(review.getByRole("region", { name: "Your notes" })).toContainText("Notes hidden");
   await expect(review.getByRole("button", { name: "Confirm and save" })).toHaveCount(0);
   await expect(review.getByRole("button", { name: "Discard" })).toBeVisible();
+  await expect(review.getByTestId("capture-action-bar")).not.toContainText("Nothing is saved until you confirm");
 });

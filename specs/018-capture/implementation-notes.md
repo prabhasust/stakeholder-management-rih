@@ -562,3 +562,12 @@ Progress, 9 Dec (**Observed**, simulated):
 - **The pictures are in the previous theme.** F-052 (theme version 3 in code) is on the base branch, not in this one. Take and look at the pictures again after the merge. Expect to merge by hand in `shell.css`, `interactions.css`, `SecondaryButton.tsx`, `PeopleGrid.tsx` or `TopicChooser.tsx` if F-052 touched them.
 - Edits to other features' files, for what the pictures showed: `PeopleGrid.tsx` and `TopicChooser.tsx` (short button words, full accessible names, side-by-side layout), `interactions.css`, `SecondaryButton.tsx` (optional `name`), `shell.css` (no "Ctrl K" mark below 1600 px while the header shows a count), `global-setup.ts` and `started-system.ts` (test helpers only).
 - An item that can only be dismissed now shows no form. The calendar matching card no longer repeats "Off" under the switch.
+
+## Screen and test fixes before T077 (9 Dec)
+
+- Test first (**Observed**): `npm run test:e2e -- capture-review.spec.ts capture-notes.spec.ts capture-already-recorded.spec.ts` — 7 failed, 9 passed; after the changes `npm run test:e2e -- capture-` — 51 passed, 41 skipped (picture and switch-on cases). `npm test -- tests/security/foundation-scan.test.ts tests/security/capture-note-text.test.ts` — 10 passed. `npm run test:e2e:shots-capture` — 40 passed, then 2 passed.
+- **ASSUMPTION** (CAP-16, CAP-17): one label, "Discard" (contract §2, and the question it asks), on every item; the word "Dismiss" of §3 names the same action. On a marked item "Discard" is first and primary, "Confirm and save" secondary. The `REVIEW_WORDS.dismiss` entry is removed. **For the product owner.**
+- **ASSUMPTION** (long note): shown once, in the editable Notes box (FR-015, FR-042); the "Your notes" card says where it is. This differs from contract §2 point 3 ("A note shows its text"). **For the code gate.**
+- `MaskedValue`: F-013 gives it no options; it is the value of a labelled field. The review now lays it out as F-013's other forms do (`span.form-label`). The word and sentence still share a line, as on every record page: the shared component, not changed.
+- Existing assertions changed because the behaviour asked for changed (**a reviewer should check**): CAP-16 expected "Dismiss" first, now "Discard" first and primary; the note review expected the text in the "Your notes" card, now expects it only in the Notes box.
+- `capture-note-text.test.ts`: the constant `SECRET` is now `NOTE_MARKER_SENTENCE`; the foundation scan is unchanged and passes.

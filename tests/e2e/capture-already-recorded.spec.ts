@@ -40,4 +40,5 @@ test("CAP-11b an item whose meeting is recorded without someone says who to ask 
   await expect(review.getByText(/^Already recorded by .+\. Ask them to add you\. You can dismiss this item\.$/)).toBeVisible();
   await expect(review.getByRole("button", { name: "Confirm and save" })).toHaveCount(0);
   await expect(review.getByRole("button", { name: /^(Discard|Dismiss)$/ })).toBeVisible();
+  await expect(review.getByTestId("capture-action-bar")).not.toContainText("Nothing is saved until you confirm");
 });

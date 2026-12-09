@@ -71,7 +71,7 @@ export function ReviewForm({ review, values, setValues, types, files, filesNotLi
         />
         {types.hiddenFields !== undefined && TEXT_ORDER.map((name) => (types.hiddenFields?.some((hidden) => hidden === name) ? (
           <div key={name} className="form-field">
-            <p className="form-label">{TEXT_LABELS[name]}</p>
+            <span className="form-label">{TEXT_LABELS[name]}</span>
             <MaskedValue />
           </div>
         ) : (

@@ -6,7 +6,7 @@ import { captureUserOn } from "../support/capture-calls";
 import { addNote, noteWriter, withoutColumnProfile } from "../support/capture-notes";
 
 /** Words nothing else in the pack holds, so finding any of them anywhere means the note leaked. */
-const SECRET = "Zanzibar quokka remarked that the pelican timetable is optimistic.";
+const NOTE_MARKER_SENTENCE = "Zanzibar quokka remarked that the pelican timetable is optimistic.";
 const logLines: string[] = [];
 
 let system: StartedSystem;
@@ -18,7 +18,7 @@ const entriesOf = (requestId: string) => system.records.accessLogRows().filter((
 
 async function writtenNote() {
   const user = await captureUserOn(system, noteWriter());
-  const added = await addNote(user, SECRET);
+  const added = await addNote(user, NOTE_MARKER_SENTENCE);
   expect(added.status, added.text).toBe(201);
   return { user, added, itemId: added.body.itemId as string };
 }
@@ -47,7 +47,7 @@ describe("TS-26 every reply that holds the text is logged first", () => {
   it("fr_042 one review writes one access-log entry naming the item", async () => {
     const { user, itemId } = await writtenNote();
     const review = await user.open(itemId);
-    expect(review.body.noteText).toBe(SECRET);
+    expect(review.body.noteText).toBe(NOTE_MARKER_SENTENCE);
     const entries = entriesOf(review.requestId);
     expect(entries).toHaveLength(1);
     expect(String(entries[0].srih_recordids)).toContain(itemId);

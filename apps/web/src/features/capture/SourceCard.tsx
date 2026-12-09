@@ -11,6 +11,8 @@ interface SourceCardProps {
   /** Undefined while the original is being opened. */
   source: CaptureSourceView | undefined;
   matchingSwitchedOn: boolean;
+  /** True when the review offers its form: a note's text is then in the Notes box, and is not shown a second time. */
+  formIsShown: boolean;
 }
 
 /** Only an https address is ever offered as a link. */
@@ -64,12 +66,19 @@ function OpenedOriginal({ source }: { source: CaptureSourceView }) {
   );
 }
 
-export function SourceCard({ review, source, matchingSwitchedOn }: SourceCardProps) {
+/** A pasted note's own card. The note is shown once: here, unless the form already holds it. */
+function NoteOriginal({ noteText, formIsShown }: { noteText: string | null | undefined; formIsShown: boolean }) {
+  if (noteText === null || noteText === undefined) return <div className="capture-body">{REVIEW_WORDS.notesHidden}</div>;
+  if (formIsShown) return <p className="capture-note">{REVIEW_WORDS.notesAreInTheForm}</p>;
+  return <div className="capture-body">{noteText}</div>;
+}
+
+export function SourceCard({ review, source, matchingSwitchedOn, formIsShown }: SourceCardProps) {
   const chip = <span className="kind-chip">{REVIEW_WORDS.sourceChip}</span>;
   if (review.sourceType === "note") {
     return (
       <Card title={SOURCE_WORDS.note} aside={chip}>
-        <div className="capture-body">{review.noteText ?? REVIEW_WORDS.notesHidden}</div>
+        <NoteOriginal noteText={review.noteText} formIsShown={formIsShown} />
       </Card>
     );
   }

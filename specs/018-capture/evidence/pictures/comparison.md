@@ -27,6 +27,16 @@ should take the new theme. That is an inference, not something seen.
 | Empty gap above the steps of a saved item on a phone | CAP-11 at 390 | The empty marks box takes no room |
 | The profile picture showed matching "On" where the state wanted is "off"; the sticky bar was drawn across the middle of whole-page pictures | CAP-15, whole pages | Fault in the picture script, not in the product |
 
+Fixed in a second pass (9 Dec). The pictures were retaken with `npm run test:e2e:shots-capture` (40 and 2 passed), and
+CAP-05, 08, 11b, 14, 16, 16b and 17 were opened and looked at:
+
+| What looked wrong | Seen in | Fix |
+|---|---|---|
+| On a marked item "Confirm and save" was still the main button | CAP-16, 16b, 17 | "Discard" is first and is the main button; "Confirm and save" is a plain button |
+| The bar said "Nothing is saved until you confirm" where nothing can be confirmed | CAP-11b, 14 | The line shows only when confirm is offered |
+| A long note showed twice | CAP-05 | The text is in the Notes box only; the "Your notes" card says where it is |
+| The two masked fields sat in tall gaps under their labels | CAP-08 | Label and value as F-013's other forms lay them out |
+
 Three of these fixes are in files other features own (`PeopleGrid`, `TopicChooser`, their styles, `shell.css`,
 `SecondaryButton`), so the interaction form and the header look different there too.
 
@@ -39,7 +49,7 @@ Three of these fixes are in files other features own (`PeopleGrid`, `TopicChoose
 | CAP-inbox | List with icon, title, kind and date | 8, 9 |
 | CAP-03 email (also dark, contrast) | Headline, subtitle, "Not saved", stepper, "Original email" with Source chip, attachments, linked line, form, action bar | 1, 2, 3, 4, 5, 7, 10, 11 |
 | CAP-04 meeting (also dark, contrast) | As CAP-03 with "Original meeting"; unknown attendee with "Add person" | 2, 4, 7, 11 |
-| CAP-05 note | "Your notes"; type starts empty | 2, 9, 12 |
+| CAP-05 note | "Your notes" card pointing to the Notes box; type starts empty | 2, 9, 12 |
 | CAP-06 add notes | Dialog with count, Cancel and "Add to capture inbox" | 13 |
 | CAP-07 role missing | Message under the people, names given; typing kept | none |
 | CAP-08 masked | "Hidden" in notes and stakeholder views | 14 |
@@ -51,8 +61,8 @@ Three of these fixes are in files other features own (`PeopleGrid`, `TopicChoose
 | CAP-13 add notes refused | The exact words in the dialog; text kept | none |
 | CAP-14 dismiss only | The exact words; "Notes hidden"; no confirm | 18 |
 | CAP-15 profile (also dark, contrast) | Matching card off with the notice; rate card with three figures | 4, 11 |
-| CAP-16, 16b marked | Chip and "Dismiss" first | 8, 20 |
-| CAP-17 cancelled | Chip and "Dismiss" first | none |
+| CAP-16, 16b marked | Chip; the dismiss action ("Discard") first and the main button | 8, 20 |
+| CAP-17 cancelled | Chip; the dismiss action ("Discard") first and the main button | 20 |
 | CAP-18 not switched on | The exact words, no switch | none |
 
 ## Differences left, with the reason
@@ -68,15 +78,19 @@ Three of these fixes are in files other features own (`PeopleGrid`, `TopicChoose
 9. A note's list title is "Notes added 9 Dec 2026" and its headline is "Pasted notes".
 10. Two serif headings stack: the page title and the item title.
 11. In dark and contrast themes the date box's calendar icon can hardly be seen, or not at all. App-wide, not capture's.
-12. A long note fills the form's "Notes" box and the source card, so the same text shows twice.
+12. Contract section 2 says the "Your notes" card shows the note's text. While the form is offered the text is shown in
+    the editable "Notes" box instead, so it appears once. The card still shows it, or "Notes hidden", when there is no form.
 13. On a phone the dialog opens scrolled to the end of a long note.
-14. "Hidden You don't have access to this field." reads as one run-on line: the shared masked-value component.
+14. "Hidden You don't have access to this field." still reads as one line. Capture uses F-013's `MaskedValue` as it is
+    meant to be used (the value of a labelled field, no options); the component itself puts only a space between the word
+    and the sentence, on every record page. Changing it is a change to F-013's shared component, not made here.
 15. "Review source" is offered although the original cannot open; it moves to the card that says so.
 16. (not used)
 17. A reopened, already recorded item can show the saved interaction's time (11:00 am) where the first view showed the meeting's (9:00 pm).
-18. The bar still reads "Nothing is saved until you confirm" where nothing can be confirmed, and its button says "Discard" while the message says "dismiss".
+18. The button says "Discard" (contract section 2) while the contract's own messages say "dismiss". One label is used
+    on every item; for the product owner.
 19. This state is answered for the page by the picture script, so its source ("Calendar event") and its file list do not belong together.
-20. An automatic reply still shows the full form with "Confirm and save" as the main button.
+20. A marked item still shows the full form, because it may still be confirmed.
 
 States answered for the page by the script, not produced by a real fault: CAP-01, 08, 09, 12, 13, 14, 15 (the "off"
 switch) and 17. The faults themselves are proved in `tests/integration/capture-faults.test.ts`.

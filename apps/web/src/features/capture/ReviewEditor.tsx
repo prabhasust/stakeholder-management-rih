@@ -112,7 +112,7 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
       {sourceGone && <Callout tone="amber"><span role="status">{REVIEW_WORDS.sourceGone}</span></Callout>}
       <div className="capture-cards">
         <div ref={original} tabIndex={-1} className="capture-original">
-          <SourceCard review={review} source={source} matchingSwitchedOn={matchingSwitchedOn} />
+          <SourceCard review={review} source={source} matchingSwitchedOn={matchingSwitchedOn} formIsShown={canSave} />
         </div>
         {canSave && (
           <ReviewForm
