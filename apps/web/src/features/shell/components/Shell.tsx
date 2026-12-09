@@ -14,6 +14,7 @@ import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
 import { registerInteractionPages } from "../../interactions/interaction-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
+import { registerRelationshipPages } from "../../relationships/relationship-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
@@ -125,6 +126,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-023 (CR-F023-04): the risk pages, registered the same way.
   useState(registerRiskPages);
   useEffect(() => registerRiskPages(), []);
+  // F-025 (CR-F025-03, CR-F025-05): the Priority map pages and the relationship parts of a person's and an organisation's page.
+  useState(registerRelationshipPages);
+  useEffect(() => registerRelationshipPages(), []);
   // F-018 (CR-F018-05): the capture inbox's page, registered the same way.
   useState(registerCapturePages);
   useEffect(() => registerCapturePages(), []);

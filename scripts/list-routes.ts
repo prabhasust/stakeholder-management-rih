@@ -13,7 +13,7 @@ import { NAVIGATION_CATALOGUE } from "../packages/navigation-catalogue";
 export interface AppRoute { path: string; row: number | undefined }
 
 /** The row of each built navigation item. A built item missing here has no row, which fails the check. */
-const ROW_OF_BUILT_ITEM: Record<string, number> = { home: 3, stakeholders: 12, organisations: 13, interactions: 26, risks: 27, "capture-inbox": 27 };
+const ROW_OF_BUILT_ITEM: Record<string, number> = { home: 3, stakeholders: 12, organisations: 13, "priority-map": 27, interactions: 26, risks: 27, "capture-inbox": 27 };
 const ROW_NOT_READY_YET = 6;
 
 /** The feature folders whose pages the rows below cover. A page from a new folder needs a row first. */

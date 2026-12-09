@@ -222,3 +222,20 @@ No code or test was changed. Each failure needs a decision from a person. Source
 | `tests/integration/records-offline.test.ts` "passes" (31 s) | The log shows CON-08 `listRecords` timing out (25.7 s, 2 retries) and an `appendAccessLogEntry` timeout of 8 s. Not diagnosed; probably load or timing, and the seed-review refusal may also play a part. Inferred. | Re-run after the GEN-012 record exists; if it still fails, investigate separately. |
 
 See `governance/stops/2026-12-05-014-seed-review.md` for the options.
+
+## Verify failure (fix-failures round)
+
+Not fixed: this needs a person.
+
+- Root cause: the synthetic seed changed in this feature, and the seed `GEN-022` has no review record. The
+  start-up check (`startSystem`, `tests/helpers/started-system.ts:401`) refuses with: "A person must review it and
+  write the record at governance/approvals/004-sign-in-with-entra/directory-review-GEN-022.yaml".
+  That path is human-owned, so I did not write it.
+- Effect: every suite that starts the local system fails at set-up and its tests are skipped
+  (risk-ring-fence, local-start*, access-started-backend, started-system-helper, register-pack-internal-people and others).
+- Second effect, same change: committed generated files differ from what the generator builds
+  (`tests/unit/f009-pack.test.ts`, `every-change-kind.yaml`). Regenerating them will change seed hashes, so do it
+  after the GEN-022 review decides what the seed should be.
+- Not checked: `use-shell-session.test.tsx` (1 failure) and `framework-pack-items.test.ts` (1 failure); I did not
+  find their causes. They may be separate.
+- Next: a person reviews GEN-022 and writes the record, then regenerate the synthetic pack and re-run verify.

@@ -83,6 +83,9 @@ export const RECORD_DOORS = [
   // F-023 T032: the six risk read doors.
   // Not "risk-contacts": restricted person items hold the store name "contacts", so the report guard would refuse it.
   "risk-list", "risk-matrix", "risk-escalated", "risk-settings", "risk-contact-list", "risk-page",
+  // F-025 T037: the seven relationship read doors (the three settings changes are writes, which the probe does not make).
+  "relationship-assessments", "relationship-priority", "relationship-map", "relationship-heat-map", "relationship-heat-cell",
+  "relationship-needs-attention", "relationship-settings",
   // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
   // when its handler is built (T017 `getTimeline`, T022 `getInteraction`, and the later tasks the rest).
   "getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource",
@@ -154,6 +157,14 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "risk-settings") return send("GET", "/api/v1/risks/settings", token);
   if (door === "risk-contact-list") return send("GET", "/api/v1/risks/settings/escalation-contacts/elt", token);
   if (door === "risk-page") return send("GET", `/api/v1/risks/${id}`, token);
+  // F-025's read doors. The page door is asked for the target's own kind; a hidden or wrong-kind id answers 404, a refusal.
+  if (door === "relationship-assessments") return send("GET", `/api/v1/relationships/${target.table === "organisation" ? "organisations" : "people"}/${id}/assessments`, token);
+  if (door === "relationship-priority") return send("GET", "/api/v1/relationships/priority?pageSize=100", token);
+  if (door === "relationship-map") return send("GET", "/api/v1/relationships/priority/map", token);
+  if (door === "relationship-heat-map") return send("GET", "/api/v1/relationships/heat-map", token);
+  if (door === "relationship-heat-cell") return send("GET", `/api/v1/relationships/heat-map/cell?organisation=${id}&column=not-assessed&pageSize=100`, token);
+  if (door === "relationship-needs-attention") return send("GET", "/api/v1/relationships/needs-attention?pageSize=100", token);
+  if (door === "relationship-settings") return send("GET", "/api/v1/relationships/settings", token);
   // F-016's six read doors, at the paths of the interaction contract. Until a door's handler is built the path is not
   // routed and the reply is 404, a refusal; the door is then reported with no data behind it, as the register doors were.
   const recordType = target.table === "organisation" ? "organisation" : "person";

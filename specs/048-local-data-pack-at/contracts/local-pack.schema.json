@@ -12,7 +12,7 @@
     "packVersion": {"type": "string", "pattern": "^2\\.[0-9]+\\.[0-9]+$"},
     "fixedSeed": {"type": "string", "minLength": 1, "maxLength": 64},
     "calendarAnchorT": {"type": "string", "format": "date"},
-    "items": {"type": "array", "maxItems": 2000, "items": {"$ref": "#/$defs/packItem"}},
+    "items": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/packItem"}},
     "worldFacts": {"type": "array", "items": {"$ref": "#/$defs/worldFact"}},
     "organisations": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/organisation"}},
     "syntheticPersons": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/syntheticPerson"}},

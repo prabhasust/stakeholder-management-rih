@@ -38,6 +38,11 @@ describe("T-MCK-01 the records mock describes F-006's rules (FR-026)", () => {
     expect(description.leftOut.join(" ")).not.toMatch(/rating/);
   });
 
+  it("fr_004 describes F-025's rule RS-22: assessments are created and read only", () => {
+    expect(ruleText("RS-22")).toMatch(/srih_assessments are created and read only/);
+    expect(ruleText("RS-22")).toMatch(/403/);
+  });
+
   it("no longer lists the role and action model as left out, and names the role-rights copy as sandbox evidence", () => {
     const leftOut = description.leftOut.join(" ");
     expect(leftOut).not.toMatch(/role and action model/);

@@ -151,7 +151,9 @@ describe("TS-37 the current pack holds every FR-030 case (FR-030)", () => {
       try { return !holds(); } catch { return true; }
     }).map(([kind]) => kind);
     expect(missing).toEqual([]);
-  });
+    // F-025 (pack 2.16.0) adds some 700 rows to the seed these checks read, so the default five seconds is not enough;
+    // the checks are unchanged, only the time they are given.
+  }, 60_000);
 });
 
 describe("TS-37 the register's people and organisations come from the reference file and the cast (FR-029, DEC-F014-15)", () => {

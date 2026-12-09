@@ -48,6 +48,8 @@ const RULES: MockRule[] = [
   // F-023 CR-F023-01. RS-15 to RS-19 are recorded in SPEC.md only (CR-F006-02 is open), so the list jumps to RS-20.
   { ruleId: "RS-20", summary: "A risk's rating is likelihood times consequence, worked out on every save that sets either; a written rating is refused by RS-08." },
   { ruleId: "RS-21", summary: "Rows of srih_riskescalations and srih_escalationevents are created and read only: every change, archive and delete is refused with 403, for every user." },
+  // F-025 CR-F025-02: the next free id after RS-21 (SPEC.md uses RS-20 and RS-21 twice; F-025 does not renumber them).
+  { ruleId: "RS-22", summary: "Rows of srih_assessments are created and read only: every change, archive and delete is refused with 403, for every user; a create with an id that exists is refused with 412." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

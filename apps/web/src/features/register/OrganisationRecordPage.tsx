@@ -10,6 +10,7 @@ import { daysSince, formatDate } from "../../shared/format/date-time";
 import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { TitleRow } from "../../shared/records/RecordHeader";
+import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import { RecordTabs, type RecordTab } from "../../shared/records/RecordPage";
 import { LogInteractionButton } from "./LogInteractionButton";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
@@ -87,6 +88,7 @@ function countTilesOf(organisation: OrganisationRecordView): CountTile[] {
 export function OrganisationRecordContent({ organisation, onChanged }: { organisation: OrganisationRecordView; onChanged?: () => void }) {
   const { details } = organisation;
   const name = organisation.displayName ?? "";
+  const slots = recordPageSlotsOf("organisation");
   const summary = (
     <>
       <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
@@ -104,6 +106,8 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
       {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
       <LinkedRecordsSection linked={organisation.linked} />
       <OrganisationPeople organisationId={organisation.id} />
+      {/* F-025: the latest assessment, its trend and history, and the action to record one. */}
+      {slots.summarySections?.(organisation)}
     </>
   );
   const tabs: RecordTab[] = [{ id: "summary", label: "Summary", content: summary }, ...interactionTabsOf("organisation", organisation)];
@@ -119,6 +123,8 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
         {details.earlierName !== null && details.nameChangedOn !== null && (
           <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
         )}
+        {/* F-025: the relationship status is a header fact next to the relationship owner. */}
+        {slots.headerMark !== undefined && <p data-testid="organisation-relationship-status">Relationship status: {slots.headerMark(organisation)}</p>}
       </RecordPageHeader>
       <div className="register-columns">
         <div className="register-column-main">

@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { useCaptureHomeCard } from "../../../capture/use-capture-home-card";
 import { useOptionalRegisterClient } from "../../../register/register-session";
+import { useNeedsAttentionRow } from "../../../relationships/use-needs-attention-row";
 import { useOpenRisksCard } from "../../../risks/use-open-risks-card";
 import { Card } from "../../../../shared/theme-components/Card";
 import { EmptyNote } from "../../../../shared/theme-components/EmptyNote";
@@ -14,6 +15,7 @@ import { HomeRiskCard, HomeRowCard, HomeWaitingCard } from "./HomeRowCards";
 export default function HomeBoard({ children }: { children: ReactNode }) {
   const counts = useOrganisationTypeCounts(useOptionalRegisterClient());
   useOpenRisksCard();
+  useNeedsAttentionRow();
   const waiting = useCaptureHomeCard();
   return (
     <>

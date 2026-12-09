@@ -100,6 +100,7 @@ paths:
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/KeyReused'}
         '413': {$ref: '#/components/responses/TooLarge'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/WriteUnavailable'}
@@ -114,6 +115,7 @@ paths:
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Kind'
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/AssessmentId'
@@ -130,6 +132,7 @@ paths:
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Kind'
         - $ref: '#/components/parameters/Id'
         - $ref: '#/components/parameters/AssessmentId'
@@ -529,6 +532,13 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    KeyReused:
+      description: The same Idempotency-Key was sent with a different body (urn:srih:problem:conflict, field Idempotency-Key). The first assessment is unchanged and nothing new is saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     TooLarge:
       description: Request body over the backend's body limit (urn:srih:problem:payload_too_large). Nothing saved.
       headers:
@@ -757,13 +767,22 @@ components:
         complete: {type: boolean, x-data-class: general}
         nextCursor: {$ref: '#/components/schemas/Cursor'}
     AttentionReason:
-      type: object
-      additionalProperties: false
-      required: [kind]
-      properties:
-        kind: {type: string, enum: [status, no-contact], x-data-class: general}
-        relationshipStatus: {$ref: '#/components/schemas/AssessedStatus'}
-        days: {type: integer, minimum: 2, maximum: 100000, description: With kind no-contact - whole Canberra days since the last confirmed interaction., x-data-class: general-personal}
+      description: >
+        One reason a stakeholder needs attention. A status reason carries relationshipStatus and no days; a no-contact
+        reason carries days and no relationshipStatus (T001 fix a).
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [kind, relationshipStatus]
+          properties:
+            kind: {type: string, const: status, x-data-class: general}
+            relationshipStatus: {$ref: '#/components/schemas/AssessedStatus'}
+        - type: object
+          additionalProperties: false
+          required: [kind, days]
+          properties:
+            kind: {type: string, const: no-contact, x-data-class: general}
+            days: {type: integer, minimum: 2, maximum: 100000, description: Whole Canberra days since the last confirmed interaction., x-data-class: general-personal}
     AttentionItem:
       type: object
       additionalProperties: false

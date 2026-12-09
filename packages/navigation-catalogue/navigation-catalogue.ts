@@ -79,7 +79,7 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "my-work", itemKey: "my-commitments", title: "My commitments", path: "/my-commitments", built: false },
   { groupKey: "relationships", itemKey: "stakeholders", title: "Stakeholders", path: "/stakeholders", built: true },
   { groupKey: "relationships", itemKey: "organisations", title: "Organisations", path: "/organisations", built: true },
-  { groupKey: "relationships", itemKey: "priority-map", title: "Priority map", path: "/priority-map", built: false },
+  { groupKey: "relationships", itemKey: "priority-map", title: "Priority map", path: "/priority-map", built: true },
   { groupKey: "engagement", itemKey: "interactions", title: "Interactions", path: "/interactions", built: true },
   { groupKey: "engagement", itemKey: "issues", title: "Issues", path: "/issues", built: false },
   { groupKey: "engagement", itemKey: "positions", title: "Positions", path: "/positions", built: false },

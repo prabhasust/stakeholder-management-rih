@@ -33,6 +33,8 @@ import {
   cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
 import { rollUpOf } from "../register/roll-up";
+import { mayReadAssessments } from "../relationships/relationship-reads";
+import { stakeholderIdsWithStatus, type RelationshipStatus } from "../relationships/relationship-status";
 import { organisationTreeOf, reattachBelowHiddenLevels } from "../register/organisation-tree";
 import { nearestVisible, requestedOrganisation, visibleAbove, type OrganisationRef } from "../register/visible-organisation";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor } from "./record-cursor";
@@ -188,14 +190,16 @@ async function cardPage(
   return ok({ cards: cards.value, pageSize, ...(next === undefined ? {} : { nextCursor: next }) });
 }
 
-const LIST_PARAMETERS = ["kind", "organisation", "owner", "roleSeen", "status", "personType", "includeArchived", "pageSize", "cursor"];
+const LIST_PARAMETERS = ["kind", "organisation", "owner", "roleSeen", "status", "personType", "relationshipStatus", "includeArchived", "pageSize", "cursor"];
+const RELATIONSHIP_STATUS_VALUES = ["strong", "steady", "cooling", "at-risk", "not-assessed"];
 
 /** GET /api/v1/register/stakeholders: one page of the people and organisations the user may open. */
 export async function listStakeholdersDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
   const { values, refusal } = checkedQuery(call.query, LIST_PARAMETERS);
   if (refusal) return refusal;
-  const { kind, organisation, owner, roleSeen, status, personType } = values;
+  const { kind, organisation, owner, roleSeen, status, personType, relationshipStatus } = values;
   if (kind !== undefined && kind !== "person" && kind !== "organisation") return refused("kind");
+  if (relationshipStatus !== undefined && !RELATIONSHIP_STATUS_VALUES.includes(relationshipStatus)) return refused("relationshipStatus");
   if (organisation !== undefined && !UUID.test(organisation)) return refused("organisation");
   if (owner !== undefined && !UUID.test(owner)) return refused("owner");
   if (roleSeen !== undefined && (!UUID.test(roleSeen) || kind === "organisation")) return refused("roleSeen");
@@ -211,11 +215,13 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
   // The units below an organisation come from the hierarchy query. Where it is not available, the filter answers 503
   // whatever the id, before the id is read, so the reply never tells a hidden id from a visible one (CR-F014-01).
   if (organisation !== undefined && !await reader.hierarchyAvailable()) return unavailable;
+  // The filter reads assessments, so only a caller who may see them can use it (FR-007).
+  if (relationshipStatus !== undefined && !(await mayReadAssessments(reader))) return refused("relationshipStatus");
 
   const pageSize = askedSize ?? await reader.defaultPageSize();
   const tables: TableName[] = kind === "person" || personType !== undefined || roleSeen !== undefined ? ["person"]
     : kind === "organisation" ? ["organisation"] : ["person", "organisation"];
-  const bound = { door: "register-list", kind, organisation, owner, roleSeen, status, personType, includeArchived: includeArchived === true, pageSize };
+  const bound = { door: "register-list", kind, organisation, owner, roleSeen, status, personType, relationshipStatus, includeArchived: includeArchived === true, pageSize };
 
   // Each filter narrows the ids each table may show; undefined means "no id filter on this table".
   const idsByTable = new Map<TableName, string[] | undefined>(tables.map((table) => [table, undefined]));
@@ -255,6 +261,13 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
     if (!interactions.ok) return problemOf(reader, interactions.failure, "many");
     const interactionRows = interactions.value.map((row) => ({ id: row.id, status: typeof row.status === "string" ? row.status : null }));
     narrow("person", peopleSeenInRole(linkRows, interactionRows, roleSeen));
+  }
+
+  if (relationshipStatus !== undefined) {
+    // CR-F025-03 part A: the ids whose latest assessment has this status. Refused above for a caller without the profile.
+    const withStatus = await stakeholderIdsWithStatus(reader, relationshipStatus as RelationshipStatus);
+    if (!withStatus.ok) return problemOf(reader, withStatus.failure, "many");
+    for (const table of tables) narrow(table, withStatus.value);
   }
 
   const sources: PageSource[] = [];

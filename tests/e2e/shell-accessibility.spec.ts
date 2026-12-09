@@ -29,8 +29,8 @@ async function signInAsEngager(page: Page): Promise<void> {
 
 const PAGES = [
   ["home", "/", "Home"],
-  // F-014 built Stakeholders (CR-F014-03); Priority map is still not built and has the same roles.
-  ["not-ready-yet", "/priority-map", "Priority map"],
+  // F-014 built Stakeholders (CR-F014-03) and F-025 builds Priority map (CR-F025-05); Issues is still not built and has the same roles.
+  ["not-ready-yet", "/issues", "Issues"],
   ["refused", "/admin", "Admin"],
   ["not-found", "/no-such-page", "Page not found"],
 ] as const;
