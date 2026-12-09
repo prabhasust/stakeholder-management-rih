@@ -39,7 +39,8 @@ describe("FR-002 / FR-022 access plants", () => {
   });
 
   // F-019 re-points its own CON-11 plant, ACCESS-019 (DEC-F019-03); tests/unit/assistant-seed.test.ts checks it.
-  const isAssistantPlant = (plant: { targetConId: string }) => plant.targetConId === "CON-11";
+  // F-027 re-points the reports plant, ACCESS-018 (CON-10), to two seeded users the same way (tests/integration/reports-plants.test.ts).
+  const isAssistantPlant = (plant: { targetConId: string }) => plant.targetConId === "CON-11" || plant.targetConId === "CON-10";
 
   it("keeps the two mock personas for the plants of the other connectors (their features re-point them)", () => {
     for (const plant of plants.accessPlants.filter((candidate) => !isRecordsPlant(candidate) && !isAssistantPlant(candidate))) {

@@ -173,7 +173,7 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
   const captureRecords = () => ["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates"].flatMap((entitySet) => recordsOf(entitySet));
 
   it("fr_034 every seed records the new pack version", () => {
-    expect(PACK_VERSION).toBe("2.15.0");
+    expect(PACK_VERSION).toBe("2.16.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }
@@ -245,7 +245,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     const comparable = (record: OutlookRecord | undefined) => {
       if (!record) return "missing";
       const { iCalUId: _added, ...realInterfaceForm } = record.realInterfaceForm ?? {};
-      return canonicalJson([withoutCaptureNoteField(record.mockSeedForm), withoutCaptureNoteField(realInterfaceForm)]);
+      // F-027's own addition: the FILTER-014 marker, appended to one interaction's private note (DEC-F027-01).
+      return canonicalJson([withoutCaptureNoteField(record.mockSeedForm), withoutCaptureNoteField(realInterfaceForm)]).replaceAll(" OPINION-MARKER-CON10-014", "");
     };
     expect(earlier.records.filter((record) => comparable(now.get(record.itemId)) !== comparable(record)).map((record) => record.itemId)).toEqual([]);
   });

@@ -13,6 +13,14 @@ One line per task: the task id, the time, the test command with its result.
 - T005 06:38 `npm test -- tests/unit/reports-settings.test.ts tests/unit/reports-mapping.test.ts tests/unit/reports-port-identity.test.ts tests/unit/reports-port-operations.test.ts tests/security/reports-data-class.test.ts` seen failing (5 suites could not load), then passing after T007 (95 passed).
 - T006 06:39 same files as T004 plus `tests/contract/access-contract-files.test.ts`, `tests/contract/assistant-change-requests.test.ts`, `tests/unit/access-logged-read.test.ts`, `tests/unit/access-canonical-tables.test.ts`: 71 passed.
 - T007 06:38 same files as T005: 95 passed; `npm run type-check` see "Phase 1 and 2 checks".
+- T008 07:05 `npm test -- --maxWorkers=3 tests/integration/reports-seed.test.ts tests/integration/reports-seed-counts.test.ts` seen failing (2 of 2 files), then passing after T010, T011 and T013's generate. The started-mock part of T-SEED-03 waits for T021 (see "Phase 3 and 4: seed and key").
+- T009 07:05 `npm test -- --maxWorkers=3 tests/integration/reports-plants.test.ts tests/integration/reports-seed-forms.test.ts tests/integration/reports-seeds-rederived.test.ts` seen failing (3 of 3 files), then passing after T012 and T013's generate.
+- T010 07:03 `npm test -- --maxWorkers=3 tests/integration/reports-seed.test.ts tests/contract/local-pack.test.ts tests/unit/mock-seed.test.ts tests/unit/test-plants.test.ts tests/unit/access-plants.test.ts` passed (the F-003 and F-048 schema parts).
+- T011 07:05 same as T008: passed.
+- T012 07:05 same as T009: passed.
+- T014 07:06 `npm test -- --maxWorkers=3 tests/integration/reports-answer-key.test.ts tests/security/reports-answer-key-not-loaded.test.ts` 11 passed. Not seen failing first: the key was written by T015's generator before these tests (see "First failing run").
+- T015 07:05 `npm run generate` exit 0 (writes `data/synthetic/answer-key/reports-answer-key.json`); T014 files pass; T-KEY-01 figures are counted by F-006's rule, never from the seed rows.
+- T013 07:06 `npm run generate`, `npm run validate`, `npm run reconcile` exit 0 at 2.16.0. **Not ticked**: every test that starts the identity mock fails with "The seed GEN-022 has no review record yet" (a person writes the review records, see "Human-owned files that name 2.15.0 or need a person").
 
 ## Contract parse and lint (T001)
 
@@ -62,10 +70,14 @@ Baseline commands (**Observed**, 2026-12-10):
 | T004 | `tests/contract/reports-change-requests.test.ts` | 1 of 3 failed (nine keys refused by the pattern) | Pattern lacked the nine keys. |
 | T004 | `tests/unit/reports-always-logged.test.ts` | 1 of 2 failed (0 entries written for an empty read) | `alwaysLogged` did not exist. |
 | T005 | `tests/unit/reports-settings.test.ts`, `reports-mapping.test.ts`, `reports-port-identity.test.ts`, `reports-port-operations.test.ts`, `tests/security/reports-data-class.test.ts` | 5 of 5 suites failed to load | `connectors/reports/` did not exist. |
+| T008 | `tests/integration/reports-seed.test.ts`, `reports-seed-counts.test.ts` | 2 of 2 files failed (committed `sys-008.json` at 2.15.0, with no report rows) | The generator did not exist yet. **Disclosure:** I drafted `data/synthetic/reports-seed.ts` before the tests' first run, so the first run was against a committed 2.15.0 seed, not against a missing generator. The tests were run and seen failing before `npm run generate` was run. |
+| T009 | `tests/integration/reports-plants.test.ts`, `reports-seed-forms.test.ts`, `reports-seeds-rederived.test.ts` | 3 of 3 files failed (same reason) | No plants, no 2.16.0 seeds. |
+| T014 | `tests/integration/reports-answer-key.test.ts`, `tests/security/reports-answer-key-not-loaded.test.ts` | Not seen failing first | The key already existed from T015's generator when the tests were written. The key test can fail (its first run found 13 entries for left-out interactions that my first draft of the test had not allowed for). The "not named by any product source" test has a self-check case. A gap for the code gate. |
 
 ## P10 gaps for the code gate
 
 - T001: the contract-parse test checks files that already exist, so it cannot have failed first. It is a gap, not a pass. The broken-copy case shows the check can fail.
+- T014: the answer-key tests were not seen failing first (above).
 
 ## Plan documents updated
 
@@ -79,6 +91,23 @@ For re-approval at the code gate.
 | `specs/006-access-model/contracts/access-bff.openapi.yaml` | pattern takes the nine keys; version 1.1.0 → 1.2.0 | T006 |
 | `specs/006-access-model/contracts/record-store-access.openapi.yaml` | version 1.1.0 → 1.2.0 and a note. The file sets no pattern on `srih_detail`, so there is no pattern to copy. | T006 |
 | `services/bff/src/access/access-logging-steps.ts` | `ReturnedRows.alwaysLogged?: boolean` (code, not a plan document) | T006 |
+| `specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json` | CR-F027-08 A, additive: optional top-level `report` and `rowRules`; `permittedViewers` may be empty only for a `RESTRICTED-ROW` plant; `ruleId` pattern takes `RR-NONE`. The file has no version field. | T010 |
+| `specs/048-local-data-pack-at/contracts/plants.schema.json` | CR-F027-08 B and C: `targetConId` takes `CON-10`; the ACCESS plants of CON-10 name seeded users (the same `if` as CON-08 and CON-11) | T010, T013 |
+| `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`, `…/directory-change-records.schema.json` | `packVersion` const 2.15.0 → 2.16.0 (DEC-F027-01), as at the 2.15.0 bump | T013 |
+| `data/synthetic/config/directory-changes.json` | `reviewRecordId` GEN-009-R11 → GEN-009-R12 (the pin a fresh build uses; not a human-owned file) | T013 |
+
+Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
+
+## Human-owned files that name 2.15.0 or need a person
+
+- `governance/approvals/004-sign-in-with-entra/directory-review-GEN-021.yaml` and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R11.yaml` name pack 2.15.0. They are a person's; they are history and stay.
+- **Blocking T013's last check.** Regenerating at 2.16.0 gives `sys-001.json` the id `GEN-022` and `sys-001-changes.json` the id `GEN-009-R12`. The identity mock refuses a seed with no review record. A person must compare each with its predecessor (version-only change, as for 2.15.0) and write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-022.yaml` (seedSha256 `5db2fb1be87e771c77e6c14ca919ee4114ac42d23e3e80812fb48257f96291d5`) and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R12.yaml` (seedSha256 `32e3e8a19e44ccad597ad08cb994af6ed9ad7df3f614dfb2ba1d8f8ad631df26`). Until then these fail on the missing record, nothing else: `tests/integration/records-seed-version.test.ts` ("starts a run from each seed"), `tests/integration/f009-every-change-kind.test.ts`, `tests/integration/ask-permission-pack.test.ts`, `tests/integration/assistant-permission-pack.test.ts`, `tests/security/assistant-answer-key-isolation.test.ts`, and every started-system test (the `tests/system/` files).
+
+## Phase 3 and 4: seed and key
+
+- The reports seed is built by script from the records seed, not from routed pack items. The pack's item counts, answer keys and volumes are unchanged; `reconcileSeedWithPack` and `reconcile-seeds.ts` special-case SYS-008.
+- T-SEED-03's started-mock part (the reports mock starts from `sys-008.json`) waits for T021 and is not written yet; the same for the run-time half of T-KEY-02 (no read of the key while the mock answers).
+- FILTER-014's marker is `OPINION-MARKER-CON10-014`, appended to the hidden `srih_notes` of PACK-INT-002 (a Network Sensitive confirmed interaction): the hub items hold one Network General confirmed interaction only, and it holds FILTER-013.
 
 ## New test ids
 
@@ -88,7 +117,27 @@ For re-approval at the code gate.
 
 - ASSUMPTION (T007): data-model §11 says the workspace, report and dataset ids default to "the seed's ids", but the seed does not exist until T011. `connectors/reports/settings.ts` exports fixed synthetic ids (`SIMULATED_WORKSPACE_ID`, `SIMULATED_REPORT_ID`, `SIMULATED_DATASET_ID`, `0e5a1000-0000-5000-8000-0000000f0271` to `…0273`) as the simulated defaults. T011 writes these into the seed's `report` part. The most restrictive reading is not available (a seed id cannot be read before the seed exists), and the ids are synthetic.
 - ASSUMPTION (T007): `port.ts` holds executable parts that the tests of T005 (d) need before the connector class exists in T023: the `REPORTS_OPERATIONS` list, `reportsCapabilities()` and `refusalForCaller()`. T023's connector uses them.
+- ASSUMPTION (T011): a commitment is linked (`ArtefactLinks`) to the stakeholders on its source interaction; the records seed holds no direct commitment-to-stakeholder link.
+- ASSUMPTION (T011): a risk's `escalatingRole` is `risk-owner` when the escalator is the responsible person, otherwise `se-lead`; `raisedOn` is the item's `dateOffset` in days times 1440 (minutes from T).
+- ASSUMPTION (T011): a link row, which has no owner of its own, takes the responsible person of the record it came from.
+- ASSUMPTION (T015): a filter case that sets no `owner` takes the view's default (the engager view: `me`); zero-count band, state and month figures are listed in the key; the key's relationship list holds only organisations with at least one counted interaction or commitment.
+- ASSUMPTION (T015): the key holds an entry (kind `report-row`, statement `counted-for-no-viewer`) for each draft, archived or removed interaction, though such an interaction has no row in the seed (T-REM-01).
+- ASSUMPTION (T012): FILTER-014 is on a Network Sensitive interaction (above); the data class of a row is `sensitive` when its sensitivity is, otherwise `general`.
+- ASSUMPTION (T009): `tests/integration/reports-seeds-rederived.test.ts` leaves the identity seed's `generationId` out of the byte comparison. A fresh in-memory build has an empty log and says GEN-001; the file on disk says GEN-022 from the on-disk log.
 - ASSUMPTION (T006): `ReturnedRows` gains only `alwaysLogged`, as CR-F027-03 says. It does not carry the nine detail keys; T036 (`report-log.ts`) needs a way to add them to an entry's `detail`. That is T036's to solve; if it needs a second additive field on `ReturnedRows`, record it then.
+
+## STOP NOTE (G01): Needs input, two human-owned seed review records
+
+**Needs input.** Stopped after T015. T013 is open.
+
+- **Observed:** at pack 2.16.0 the directory seed is `GEN-022` and the change-records seed is `GEN-009-R12`. The identity mock and the joiners-movers mock refuse a seed with no review record, so `startSystem()` and every test that starts it fail.
+- **Why I stop:** both records sit under `governance/approvals/`, which is human-owned. Each states that a named reviewer compared the seed with its predecessor (see `governance/approvals/004-sign-in-with-entra/directory-review-GEN-021.yaml`). An agent writing one would forge that attestation. Every option changes who approved what, so none is a default I may take.
+- **A person writes** (compare each seed with its predecessor first; the GEN-021 and R11 records stay as history):
+  - `governance/approvals/004-sign-in-with-entra/directory-review-GEN-022.yaml`, `seedSha256: 5db2fb1be87e771c77e6c14ca919ee4114ac42d23e3e80812fb48257f96291d5`
+  - `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R12.yaml`, `seedSha256: 32e3e8a19e44ccad597ad08cb994af6ed9ad7df3f614dfb2ba1d8f8ad631df26`
+- **Then re-run** `npm test -- --maxWorkers=3 tests/integration/records-seed-version.test.ts tests/integration/f009-every-change-kind.test.ts tests/integration/ask-permission-pack.test.ts tests/integration/assistant-permission-pack.test.ts tests/security/assistant-answer-key-isolation.test.ts`, tick T013, and restart implement at T016 (Phase 5).
+- **Also open:** T002's full-suite baseline count (`npm test -- --maxWorkers=3`) is deferred to the G5-pack round (WVR-E2E-01). T002 stays unticked.
+- **Not started:** T016 to T021 and everything after. They prove behaviour through `startSystem()`, so they cannot be seen failing or passing until the records exist.
 
 ## How to read this change
 

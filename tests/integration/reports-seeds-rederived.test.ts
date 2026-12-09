@@ -22,9 +22,13 @@ describe("T-SEED-06: every seed carries the new version and is what a fresh buil
     for (const name of files) expect(JSON.parse(readFileSync(`${FOLDER}/${name}`, "utf8")).packVersion, name).toBe(packConfig().packVersion);
   });
 
+  // The identity seed's generationId comes from the on-disk generation log (GEN-022 after this feature's regeneration);
+  // a fresh in-memory build has no log and says GEN-001. It is not seed content, so it is left out of the comparison.
+  const withoutGenerationId = (seed: MockSeed) => canonicalJson({ ...seed, generationId: undefined });
+
   it("equals a fresh derivation, byte for byte once canonical", () => {
-    const fresh = new Map(builtLocalPack().seeds.map((seed: MockSeed) => [`${seed.seedName}.json`, canonicalJson(seed)]));
+    const fresh = new Map(builtLocalPack().seeds.map((seed: MockSeed) => [`${seed.seedName}.json`, withoutGenerationId(seed)]));
     expect(files.length).toBe(fresh.size);
-    for (const name of files) expect(canonicalJson(JSON.parse(readFileSync(`${FOLDER}/${name}`, "utf8"))), name).toBe(fresh.get(name));
+    for (const name of files) expect(withoutGenerationId(JSON.parse(readFileSync(`${FOLDER}/${name}`, "utf8"))), name).toBe(fresh.get(name));
   });
 });

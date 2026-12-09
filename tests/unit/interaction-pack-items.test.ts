@@ -326,7 +326,7 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record.mockSeedForm]));
     // F-028 plants an opinion marker in the hidden notes of one hub interaction (FILTER-013); that one change is its own.
     // F-018 adds one hidden field to one setting (capture-pack-change.ts); that one change is its own too.
-    const withoutPlant = (form: Record<string, unknown> | undefined) => JSON.stringify(withoutCaptureNoteField(form)).replace(" OPINION-MARKER-CON11-013", "");
+    const withoutPlant = (form: Record<string, unknown> | undefined) => JSON.stringify(withoutCaptureNoteField(form)).replace(" OPINION-MARKER-CON11-013", "").replace(" OPINION-MARKER-CON10-014", "");
     const changed = earlier.records.filter((record) => withoutPlant(now.get(record.itemId)) !== withoutPlant(record.mockSeedForm)).map((record) => record.itemId);
     expect(changed).toEqual([]);
   });

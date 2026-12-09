@@ -68,7 +68,9 @@ describe("T-SEED-04 canaries: every canary of a source record is in its row's te
     const rows = ordinaryRows(reportsSeed());
     let ran = 0;
     for (const canary of canaries) {
-      const source = recordsSeed().records.find((record) => record.itemId === canary.itemId)!;
+      const source = recordsSeed().records.find((record) => record.itemId === canary.itemId);
+      // A canary on a mail, document or other item is not in the records seed, so no report row can carry it.
+      if (!source) continue;
       const live = source.mockSeedForm.statecode === 0 && source.mockSeedForm.srih_status === "confirmed" && source.sensitivity !== "restricted";
       const matching = rows.filter((row) => JSON.stringify(row).includes(canary.phrase));
       if (!live) { expect(matching, canary.canaryId).toEqual([]); continue; }

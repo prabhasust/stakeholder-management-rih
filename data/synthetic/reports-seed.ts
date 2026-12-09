@@ -188,10 +188,10 @@ export function deriveReportsSeed(inputs: ReportsSeedInputs): MockSeed {
  * that carries a canary phrase: the phrase is added to the row's subject, as it is in the source's summary.
  */
 function placePlants(drafts: RowDraft[], inputs: ReportsSeedInputs, interactions: Source[]): { drafts: RowDraft[] } {
-  const access = interactions.find((source) => source.item.scope === "network" && source.item.sensitivity === "sensitive");
-  if (!access) throw new Error("reports-seed: no Network Sensitive confirmed interaction for ACCESS-018");
   const marked = interactions.find((source) => String(source.form.srih_notes ?? "").includes(FILTER_014.marker));
-  if (!marked) throw new Error("reports-seed: no interaction carries the FILTER-014 marker");
+  if (!marked) throw new Error("reports-seed: no live interaction carries the FILTER-014 marker");
+  const access = interactions.find((source) => source !== marked && source.item.scope === "network" && source.item.sensitivity === "sensitive");
+  if (!access) throw new Error("reports-seed: no Network Sensitive confirmed interaction for ACCESS-018");
   const canaryOf = new Map(inputs.canaries.map((canary) => [canary.itemId, canary]));
   return {
     drafts: drafts.map((draft) => {
@@ -256,7 +256,8 @@ function recordOf(
     itemId,
     scope: String(columns.scope),
     sensitivity,
-    responsiblePersonId: String(source.form._srih_responsibleperson_value ?? ""),
+    // A link has no owner of its own: it takes the owner of the record it came from.
+    responsiblePersonId: String(source.form._srih_responsibleperson_value ?? source.item.responsiblePersonId),
     permittedViewers: extra.permittedViewers ?? [],
     dateOffset: dateColumn ? Math.floor(Number(columns[dateColumn]) / MINUTES_PER_DAY) : 0,
     realInterfaceForm,
@@ -408,6 +409,8 @@ function spreadProblems(rows: MockSeedItem[]): string[] {
 
   const perMonth = new Map<string, number>();
   for (const row of interactions) {
+    // A date that is not an offset from T is SB-RPT-06's finding; skip it here rather than crash.
+    if (typeof columnsOf(row).occurredOn !== "number") continue;
     const month = new Date(Date.parse("2026-12-01T00:00:00Z") + Number(columnsOf(row).occurredOn) * 60000).toISOString().slice(0, 7);
     perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
   }

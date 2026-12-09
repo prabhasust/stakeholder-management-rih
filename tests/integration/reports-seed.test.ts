@@ -15,7 +15,7 @@ const SCHEMA_PATH = "specs/027-dashboards-and-role-based/contracts/reports-seed.
 const NEW_PACK_VERSION = "2.16.0";
 
 function seedValidator() {
-  const ajv = new Ajv2020({ strict: true, allErrors: true });
+  const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: true });
   ajv.addKeyword({ keyword: "x-data-class", schemaType: "string" });
   addFormats(ajv);
   return ajv.compile(JSON.parse(readFileSync(SCHEMA_PATH, "utf8")));
