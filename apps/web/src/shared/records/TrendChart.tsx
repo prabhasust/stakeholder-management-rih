@@ -51,10 +51,9 @@ export function TrendChart({ label, points, onSelect }: TrendChartProps) {
         <ol className="trend-points">
           {points.map((point, index) => (
             <li key={point.period}>
-              <button type="button" className="trend-point" aria-label={point.selectName} onClick={() => onSelect(index)}>
-                <strong>{point.count}</strong>
-                <span>{point.shortPeriod ?? point.period}</span>
-              </button>
+              {/* The period is outside the button: its name says the period in full, so the button shows only the number. */}
+              <button type="button" className="trend-point" aria-label={point.selectName} onClick={() => onSelect(index)}>{point.count}</button>
+              <span>{point.shortPeriod ?? point.period}</span>
             </li>
           ))}
         </ol>

@@ -63,7 +63,16 @@ export async function signInWhoever(page: Page, viewer: ViewerKey): Promise<void
   if (await notice.isVisible()) await notice.click();
 }
 
-export const areaCard = (page: Page, name: string): Locator => page.getByRole("region", { name, exact: true });
+/** Does `act` on the filters; on a phone they are in the "Filters" sheet, which is opened first and closed after. */
+export async function inFilters(page: Page, act: () => Promise<unknown>): Promise<void> {
+  const open = page.getByRole("button", { name: "Filters", exact: true });
+  const inSheet = await open.isVisible();
+  if (inSheet) await open.click();
+  await act();
+  if (inSheet) await page.getByRole("button", { name: "Back to the dashboard" }).click();
+}
+
+export const areaCard =(page: Page, name: string): Locator => page.getByRole("region", { name, exact: true });
 
 export function figuresOf(reply: ViewReply, area: string): Figure[] {
   return reply.areas.find((candidate) => candidate.area === area)?.figures ?? [];

@@ -9,6 +9,12 @@
   border-radius: var(--component-card-radius);
 }
 .dashboard-toolbar .form-field { margin: 0; }
+/* The three lists keep one width, whether or not their choices have arrived. */
+.dashboard-toolbar .filter-select { min-width: calc(var(--space-unit) * 20); }
+/* In the phone's sheet each list takes the whole width, so their edges line up. */
+.dashboard-sheet .form-field { margin: 0; }
+.dashboard-sheet .filter-select { width: 100%; }
+.dashboard-sheet .filter-select select { max-width: none; }
 
 .dashboard-statement { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
 .dashboard-statement p, .dashboard-note { margin: 0; }

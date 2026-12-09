@@ -237,6 +237,18 @@
   background: var(--component-chip-border-status-good);
 }
 
+.status-fill-warning {
+  background: var(--component-chip-border-status-cooling);
+}
+
+.status-fill-risk {
+  background: var(--component-chip-border-status-risk);
+}
+
+.status-fill-neutral {
+  background: var(--component-chip-border-status-steady);
+}
+
 /* A long page name is cut with an ellipsis (the page title below says it in full), so the header stays one line. */
 .breadcrumb {
   flex: 0 1 auto;

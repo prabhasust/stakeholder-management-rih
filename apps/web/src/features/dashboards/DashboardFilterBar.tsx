@@ -1,5 +1,9 @@
 // F-027 T042 (FR-004, FR-005): role, topic, organisation, owner and period. The choices come from the hub's reply, so
 // none of them names a record the viewer may not see.
+import { useEffect, useState, type ReactNode } from "react";
+import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { DetailPanel } from "../../shared/theme-components/DetailPanel";
+import { useMediaQuery } from "../../shared/theme-components/useMediaQuery";
 import { DateField } from "../../shared/theme-components/form-fields";
 import { FilterPills } from "../../shared/theme-components/FilterPills";
 import { FilterSelect } from "../../shared/theme-components/FilterSelect";
@@ -21,7 +25,9 @@ const LISTS = [
   { key: "organisation", label: "Organisation", from: "organisations" },
 ] as const;
 
-const OWNERS = [{ value: "me", label: "Me" }, { value: "any", label: "Everyone" }];
+const PHONE = "(max-width: 767px)";
+
+const OWNERS =[{ value: "me", label: "Me" }, { value: "any", label: "Everyone" }];
 
 const PERIODS = [
   { value: "this-quarter", label: "This quarter" },
@@ -29,27 +35,53 @@ const PERIODS = [
   { value: "custom", label: "Custom" },
 ];
 
-export function DashboardFilterBar({ view, choice, choices, onChange }: DashboardFilterBarProps) {
+function FilterFields({ view, choice, choices, onChange }: DashboardFilterBarProps) {
   // The view's own start is sent as no choice, so "Clear filters" appears only for a real change.
   const chooseOwner = (value: string) => onChange({ ...choice, owner: value === defaultOwnerOf(view) ? undefined : (value as "me" | "any") });
   return (
-    <div className="dashboard-toolbar">
-      <Toolbar>
-        {LISTS.map(({ key, label, from }) => (
-          <FilterSelect key={key} label={label} value={choice[key]}
-            options={(choices?.[from] ?? []).map(({ id, name }) => ({ value: id, label: name }))}
-            onChange={(value) => onChange({ ...choice, [key]: value })} />
-        ))}
-        <FilterPills label="Owner" value={choice.owner ?? defaultOwnerOf(view)} options={OWNERS} onChange={chooseOwner} />
-        <FilterSelect label="Period" anyLabel="Last 12 months" value={choice.period} options={PERIODS}
-          onChange={(value) => onChange({ ...choice, period: value as Period | undefined })} />
-        {choice.period === "custom" && (
-          <>
-            <DateField label="From" value={choice.from ?? ""} onChange={(from) => onChange({ ...choice, from })} />
-            <DateField label="To" value={choice.to ?? ""} onChange={(to) => onChange({ ...choice, to })} />
-          </>
-        )}
-      </Toolbar>
+    <Toolbar>
+      {LISTS.map(({ key, label, from }) => (
+        <FilterSelect key={key} label={label} value={choice[key]}
+          options={(choices?.[from] ?? []).map(({ id, name }) => ({ value: id, label: name }))}
+          onChange={(value) => onChange({ ...choice, [key]: value })} />
+      ))}
+      <FilterPills label="Owner" value={choice.owner ?? defaultOwnerOf(view)} options={OWNERS} onChange={chooseOwner} />
+      <FilterSelect label="Period" anyLabel="Last 12 months" value={choice.period} options={PERIODS}
+        onChange={(value) => onChange({ ...choice, period: value as Period | undefined })} />
+      {choice.period === "custom" && (
+        <>
+          <DateField label="From" value={choice.from ?? ""} onChange={(from) => onChange({ ...choice, from })} />
+          <DateField label="To" value={choice.to ?? ""} onChange={(to) => onChange({ ...choice, to })} />
+        </>
+      )}
+    </Toolbar>
+  );
+}
+
+/** The phone's full-screen home for the filters (contracts/dashboards-ui.md section 6). */
+function FiltersSheet({ opener, onClose, children }: { opener: HTMLElement; onClose: () => void; children: ReactNode }) {
+  // Runs as the sheet leaves the page: only then can the button under it take the focus.
+  useEffect(() => () => opener.focus(), [opener]);
+  return (
+    <DetailPanel label="Filters" overlay backWords="Back to the dashboard" onClose={onClose}>
+      <h2 className="dashboard-panel-title">Filters</h2>
+      <div className="dashboard-sheet">{children}</div>
+    </DetailPanel>
+  );
+}
+
+export function DashboardFilterBar(props: DashboardFilterBarProps) {
+  const onPhone = useMediaQuery(PHONE);
+  const [opener, setOpener] = useState<HTMLElement>();
+  if (!onPhone) return <div className="dashboard-toolbar"><FilterFields {...props} /></div>;
+  return (
+    <div>
+      <SecondaryButton label="Filters" onClick={() => setOpener(document.activeElement as HTMLElement)} />
+      {opener && (
+        <FiltersSheet opener={opener} onClose={() => setOpener(undefined)}>
+          <FilterFields {...props} />
+        </FiltersSheet>
+      )}
     </div>
   );
 }

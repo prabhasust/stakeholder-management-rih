@@ -5,11 +5,15 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { FIXED_VIEWERS } from "../../data/synthetic/reports-answer-key";
 import { moveTo, signInAsSeeded } from "./framework-support";
-import { areaCard, openDashboards, type ViewReply } from "./dashboards-support";
+import { areaCard, figuresOf, inFilters, nextView, openDashboards, type ViewReply } from "./dashboards-support";
 
 const WIDTHS = [[1440, 900], [1024, 768], [390, 844]] as const;
 const VIEW_ADDRESS = /\/api\/v1\/dashboards\/(executive|board|engager)(\?|$)/;
-const CHART_CARDS = ["Current risks", "Engagement activity", "Outstanding commitments"];
+const CHART_CARDS = [
+  { name: "Current risks", area: "current-risks" },
+  { name: "Engagement activity", area: "engagement-activity" },
+  { name: "Outstanding commitments", area: "outstanding-commitments" },
+];
 
 async function expectNoViolations(page: Page, label: string): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -45,12 +49,22 @@ for (const [width, height] of WIDTHS) {
 
     for (const viewer of ["V4-EXEC-RES", "V1-NET-ENG-GEN"] as const) {
       test(`nfr_ux_01 the view of ${viewer} has no accessibility violations and no sideways scroll`, async ({ page }) => {
-        await openDashboards(page, viewer);
+        let reply = await openDashboards(page, viewer);
         await expect(areaCard(page, "Key relationships")).toBeVisible();
+        // An engager starts on their own records, which may be none: that state is checked too, then everyone's.
+        if (reply.view === "engager") {
+          await expectNoViolations(page, "own records");
+          await inFilters(page, async () => {
+            reply = await nextView(page, () => page.getByRole("button", { name: "Everyone" }).click());
+          });
+        }
         await expectNoViolations(page, "with data");
         await expectNoSidewaysScroll(page, "with data");
-        for (const name of CHART_CARDS) await areaCard(page, name).getByRole("button", { name: "Show as table" }).click();
-        for (const name of CHART_CARDS) await expect(areaCard(page, name).getByRole("table"), name).toBeVisible();
+        // An area with nothing to count shows its empty state, not a chart.
+        const charts = CHART_CARDS.filter((card) => figuresOf(reply, card.area).length > 0);
+        expect(charts.length).toBeGreaterThan(0);
+        for (const { name } of charts) await areaCard(page, name).getByRole("button", { name: "Show as table" }).click();
+        for (const { name } of charts) await expect(areaCard(page, name).getByRole("table"), name).toBeVisible();
         await expectNoViolations(page, "table twins");
         await expectNoSidewaysScroll(page, "table twins");
       });
@@ -97,6 +111,8 @@ test("fr_008 a failed refresh is called out above the figures", async ({ page })
   await expect(page.getByRole("note").filter({ hasText: "Figures may be out of date: the last refresh failed." })).toBeVisible();
   await expect(areaCard(page, "Current risks")).toBeVisible();
   await expectNoViolations(page, "refresh failed");
+  // The dev server's React asks twice; the second reply may still be on its way when the test ends.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 const ERRORS = [

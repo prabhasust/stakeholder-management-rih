@@ -49,6 +49,24 @@ test("fr_004 an engager starts on their own records and can ask for everyone's",
   await expectTotals(page, everyone);
 });
 
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("fr_025 the filters are in a Filters sheet, and closing it gives the focus back", async ({ page }) => {
+    await openDashboards(page, "V4-EXEC-RES");
+    await expect(page.getByLabel("Period")).toHaveCount(0);
+    const open = page.getByRole("button", { name: "Filters", exact: true });
+    await open.click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    const filtered = await nextView(page, () => sheet.getByLabel("Role", { exact: true }).selectOption(keyCase("FC-ROLE").role!));
+    expect(filtered.url.searchParams.get("role")).toBe(keyCase("FC-ROLE").role);
+    await sheet.getByRole("button", { name: "Back to the dashboard" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await expectTotals(page, filtered);
+  });
+});
+
 test("fr_005 a named period and a custom period are asked for by their days", async ({ page }) => {
   await openDashboards(page, "V4-EXEC-RES");
   const quarter = await nextView(page, () => page.getByLabel("Period").selectOption({ label: "This quarter" }));

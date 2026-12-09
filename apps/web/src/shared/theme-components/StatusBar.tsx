@@ -9,18 +9,22 @@ interface StatusBarProps {
   count: number;
   total: number;
   detail?: string;
+  /** The fill's colour (design-system.md 6); without one it is the "good" green. The word beside it says the state. */
+  tone?: "good" | "warning" | "risk" | "neutral";
   onSelect?: () => void;
   /** The button's accessible name; used with `onSelect`. */
   selectName?: string;
 }
 
-export function StatusBar({ label, count, total, detail, onSelect, selectName }: StatusBarProps) {
+export function StatusBar({ label, count, total, detail, tone = "good", onSelect, selectName }: StatusBarProps) {
   const share = total > 0 ? Math.min(count / total, 1) : 0;
   const parts = (
     <>
       <span>{label}</span>
+      {/* In a button the space keeps the words and the number apart in its text, so they match its name. */}
+      {onSelect !== undefined && " "}
       <span className="status-track" aria-hidden="true">
-        <span className="status-fill" style={{ "--size-share": share } as CSSProperties} />
+        <span className={`status-fill status-fill-${tone}`} style={{ "--size-share": share } as CSSProperties} />
       </span>
       <strong>{count}{detail !== undefined && <span className="status-detail"> {detail}</span>}</strong>
     </>
