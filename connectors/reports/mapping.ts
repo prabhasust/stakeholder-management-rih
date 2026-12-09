@@ -33,6 +33,8 @@ export interface ReportsMapping {
   outgoingDataClasses: Readonly<Record<string, string>>;
   /** The hub's column names of one table, including the four every row has. */
   columnsOf(table: ReportTable): readonly string[];
+  /** The rows of an executeQueries reply, each still to be mapped by `mapRow`. */
+  mapQueryReply(vendorReply: unknown): MapOutcome<unknown[]>;
   mapRow(table: ReportTable, vendorRow: unknown): MapOutcome<ReportRow>;
   mapReport(vendorReport: unknown): MapOutcome<{ reportId: string; name: string; datasetId: string }>;
   mapRefreshStatus(vendorHistory: unknown): MapOutcome<{ lastRefreshAt: string | null; lastRefreshFailed: boolean }>;
@@ -64,13 +66,19 @@ export function createReportsMapping(document: Json): ReportsMapping {
   const rowChecks = new Map(REPORT_TABLES.map((table) => [table, ajv.getSchema(`contract#/components/x-dataset/${table}`)]));
   const checkReport = ajv.getSchema("contract#/components/schemas/Report");
   const checkRefresh = ajv.getSchema("contract#/components/schemas/RefreshHistory");
-  if (!checkReport || !checkRefresh || [...rowChecks.values()].some((check) => check === undefined)) {
+  const checkQueryReply = ajv.getSchema("contract#/components/schemas/ExecuteQueriesResponse");
+  if (!checkReport || !checkRefresh || !checkQueryReply ||[...rowChecks.values()].some((check) => check === undefined)) {
     throw new Error("The reports contract does not describe every table, the report and the refresh history.");
   }
 
   return {
     outgoingDataClasses: outgoingDataClassesOf(document),
     columnsOf: (table) => [...columnsByTable.get(table)!.values()].map((column) => column.name),
+
+    mapQueryReply(vendorReply) {
+      if (!checkQueryReply(vendorReply)) return { status: "bad_data", fieldName: firstProblemField(checkQueryReply.errors, "ExecuteQueriesResponse") };
+      return { status: "ok", value: (vendorReply as { results: Array<{ tables: Array<{ rows: unknown[] }> }> }).results[0].tables[0].rows };
+    },
 
     mapRow(table, vendorRow) {
       if (vendorRow === null || typeof vendorRow !== "object" || Array.isArray(vendorRow)) return { status: "bad_data", fieldName: table };

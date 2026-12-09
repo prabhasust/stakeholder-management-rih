@@ -26,6 +26,9 @@ One line per task: the task id, the time, the test command with its result.
 - T021 08:54 `npm test -- --maxWorkers=3 tests/system/reports- tests/security/reports-mock-tokens.test.ts tests/integration/local-start-simulation.test.ts`: 34 passed, 4 failed (fault and refresh cases only, which wait for T020).
 - T020 08:55 `npm test -- --maxWorkers=3 tests/system/reports- tests/security/reports-mock-tokens.test.ts tests/contract/reports-mock-contract.test.ts tests/unit/reports-mock-description.test.ts`: 73 passed (10 files).
 - Deferred parts of T-SEED-03 and T-KEY-02 08:55 `npm test -- --maxWorkers=3 tests/integration/reports-seed.test.ts tests/security/reports-answer-key-not-loaded.test.ts`: 22 passed.
+- T022 08:57 `npm test -- --maxWorkers=3 tests/system/reports-viewer-identity.test.ts tests/system/reports-request-id.test.ts tests/unit/reports-connector-spec.test.ts` seen failing (3 of 3 files could not load).
+- T023 08:58 the same three files and the five T005 files: 122 passed, 3 failed (two T024 cases, and one case whose stub row used a column the table does not have; the test's data was corrected).
+- T024 09:00 `npm test -- --maxWorkers=3 tests/system/reports- tests/security/reports- tests/contract/reports- tests/unit/reports- tests/integration/reports- tests/integration/local-start-simulation.test.ts tests/integration/mock-conformance.test.ts tests/security/mock-boundary.test.ts`: 285 passed (31 files). `npm run type-check` and `npm run lint` clean. Full suite, build, security scan, residency and Graph-scope checks not run in this round.
 
 ## Contract parse and lint (T001)
 
@@ -82,6 +85,7 @@ Baseline commands (**Observed**, 2026-12-10):
 | T017 | `tests/security/reports-mock-tokens.test.ts`, `tests/system/reports-mock-inventory.test.ts` | Tokens file could not load; inventory 1 failed, 5 passed | No mock yet. The five inventory cases that passed state that something is absent (a gap, next section). |
 | T018 | `tests/system/reports-start.test.ts` | Failed | No `reports-mock` part. |
 | T-SEED-03 (started mock), T-KEY-02 (run time) | `tests/integration/reports-seed.test.ts`, `tests/security/reports-answer-key-not-loaded.test.ts` | Passed on the first run | The mock already existed. With re-basing broken on purpose, the T-SEED-03 case failed (0 rows, 24 expected); the code was then restored. The T-KEY-02 trace has a positive control (it must see `sys-008.json` being read). |
+| T022 | `tests/system/reports-viewer-identity.test.ts`, `tests/system/reports-request-id.test.ts`, `tests/unit/reports-connector-spec.test.ts` | 3 of 3 files failed (could not load) | The connector did not exist. The two T024 cases on `SPEC.md` still failed after T023, until T024. |
 
 ## P10 gaps for the code gate
 
@@ -150,6 +154,9 @@ Differences between the mock and what the specifications say:
 - ASSUMPTION (T019): T is the run's day at midnight UTC, as the records mock shifts its dates.
 - ASSUMPTION (T016): a report reply carries `webUrl` and `embedUrl` (mock specification "Routes"), so the contract check allows these two on `Report` and nothing else.
 - ASSUMPTION (T019): `/_srih/status` needs the run credential; `/_srih/health` and `/_srih/description` do not.
+
+- ASSUMPTION (T023): a status the error table does not name is `bad_data` and is not retried (fail closed). A field the data-class filter would drop stops the whole call (`forbidden`), as F-019 does.
+- ASSUMPTION (T023): until T060 there is no retry, breaker, request limit, view budget or reply size limit; `vendor-errors.ts` already says which failures may be retried and gives the Retry-After text.
 
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
 

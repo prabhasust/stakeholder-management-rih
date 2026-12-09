@@ -38,8 +38,17 @@ export interface CallOptions {
   body?: unknown;
 }
 
+/** The parts of a reply body the tests read; which of them are there depends on the route. */
+export interface ReportsReplyBody {
+  results: Array<{ tables: Array<{ rows: Array<Record<string, string | number | null>> }> }>;
+  value: Array<{ status: string; endTime: string }>;
+  requests: unknown[];
+  rowRules: unknown[];
+  [field: string]: unknown;
+}
+
 export interface ReportsReply extends MockReply {
-  json: any;
+  json: ReportsReplyBody;
 }
 
 export async function callReports(target: ReportsTarget, method: string, path: string, options: CallOptions = {}): Promise<ReportsReply> {
@@ -57,7 +66,7 @@ export async function callReports(target: ReportsTarget, method: string, path: s
   } catch {
     json = undefined;
   }
-  return { ...reply, json };
+  return { ...reply, json: json as ReportsReplyBody };
 }
 
 export const queryBody = (table: string) => ({ queries: [{ query: `EVALUATE '${table}'` }], serializerSettings: { includeNulls: true } });
