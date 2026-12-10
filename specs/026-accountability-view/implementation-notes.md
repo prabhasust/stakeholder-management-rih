@@ -2,20 +2,56 @@
 
 ## How to read this change
 
-Work is in the order of `tasks.md`. Read each task's commit-sized change in this order: the test first, then the code it
-drives. So far (Phase 1) the change is:
+F-026 adds a read-only view of open issues, commitments and risks, grouped by owner, with a board. It stores nothing and
+changes no record. Commits follow `tasks.md`, one task each (`T0NN [FR-0NN] ...`); in each, read the test first, then the
+code it drives. Read the parts in this order:
 
-- `tests/contract/accountability-bff-contract.test.ts` — T001: the contract files parse, every `$ref` resolves, every object
-  refuses undeclared properties, and each operation lists 401, 403, 429 and 503.
-- `tests/helpers/accountability-reply-validator.ts` — `validateAccountabilityReply(door, status, body)`; T063 and the door
-  tests call it.
-- `tests/contract/record-door-conventions.test.ts` — the F-026 contract is added to the list that RDC-01 to RDC-12 check.
-- `package.json`, `tests/performance/playwright.accountability.config.ts`, `apps/web/src/features/accountability/accountability-types.ts`
-  — T003: the `test:perf:accountability` script and the generated types.
+1. **The contract** (Phase 1): `contracts/accountability-bff.openapi.yaml` (three GET doors), checked by
+   `tests/contract/accountability-bff-contract.test.ts` and `tests/helpers/accountability-reply-validator.ts`; the web types
+   `apps/web/src/features/accountability/accountability-types.ts` are generated from it (`package.json` `generate:api-types`).
+2. **The synthetic pack** (Phase 2, CR-F026-05): `data/synthetic/accountability-layout.ts` (the 22 cases),
+   `accountability-answer-key.ts` (written first, from the plan, never from the hub's code), `accountability-items.ts`, and
+   their wiring in `generate-pack.ts`; plan file `config/accountability-plan.json`; pack 2.17.0 in `config/pack.json`.
+   The earlier features' key builders (`commitment-`, `interaction-`, `register-`, `risk-answer-key.ts`) now take
+   F-026's rows into account, so their tests read the answer from their key. `access-settings-seed.ts` exports
+   `RING_FENCED_SCOPES` for the key's `logged` list (decision 18).
+3. **The rules** (Phase 3): `services/bff/src/accountability/accountability-rules.ts` (open, due state and column per
+   type, reusing F-021's commitment rules) and `issue-state.ts` (the issue rule F-022 replaces), tested by
+   `tests/unit/accountability-rules.test.ts`.
+4. **The doors** (Phases 3 to 6): `services/bff/src/api/accountability-query.ts` (parameters and the bound cursor),
+   `accountability-doors.ts`, `accountability-door-call.ts` (what a door is given and gives back) and
+   `accountability-door-registry.ts` (one log line per call),
+   registered in `server.ts`; behind them `accountability/accountability-reads.ts` (every read as the user through F-006),
+   `accountability-filters.ts`, `accountability-order.ts`, `accountability-board.ts` and `owner-choices.ts`. The system
+   tests `tests/system/accountability-*.test.ts` drive them against the answer key.
+5. **The screens** (Phases 4 to 6): `apps/web/src/features/accountability/` — `AccountabilityPage.tsx` (list, board and
+   board table by address), `AccountabilityFilterBar.tsx`, `AccountabilityOwnerList.tsx`, `AccountabilityRow.tsx`,
+   `AccountabilityCard.tsx`, `AccountabilityBoardView.tsx`, `AccountabilityBoardTable.tsx`, the words in
+   `accountability-messages.ts` and the addresses in `accountability-paths.ts`. Registered in `App.tsx`, `Shell.tsx` and
+   `packages/navigation-catalogue/navigation-catalogue.ts` (CR-F026-02); `scripts/list-routes.ts` maps the page to F-051 row 27.
+6. **Shared parts changed** (each keeps its earlier behaviour when the new option is left out): `shared/records/PinnedGroups.tsx`
+   (`showCount`, CR-F026-01), `shared/records/Board.tsx` (`headingOf`, `emptyOf`), `shared/theme-components/Card.tsx`
+   (exports `KindLabel`), `theme-components.css` (`.kind-chip` does not wrap) and `features/risks/risks.css` (a search
+   field in a toolbar lines up with the pickers).
+7. **Access evidence** (Phase 7): `tests/security/accountability-ring-fence.test.ts`, `tests/system/access-probe-accountability.test.ts`,
+   `tests/integration/accountability-logging.test.ts`; the probe and surface registries (CR-F026-04)
+   `mocks/ring-fence-probe/door-registry.ts`, `tests/security/ring-fencing-surfaces.ts`, `scripts/local-system/served-contracts.ts`.
+8. **The mock fix** (coordinator decision, decision 1): `mocks/record-store/faults.ts`, used by `operations.ts` and
+   `reminder-read.ts`.
+9. **Closing** (Phase 8): browser checks `tests/e2e/accountability-*.spec.ts`, pictures `evidence/screens/` with
+   `evidence/defects.md`, speed `tests/performance/accountability-pages.perf.ts`, offline `tests/system/accountability-offline.test.ts`
+   with `vitest.accountability-offline.config.ts`, `sandbox-handoff.md`, and the documents `docs/architecture/architecture.md`
+   section 20, `docs/runbook-f026.md`, `docs/release-notes/F-026.md`.
+
+Also changed outside F-026's own files, each for the 2.17.0 pack: one line each in earlier tests (PR-feedback round 4),
+the pack-version constant in `specs/006-access-model/contracts/access-answer-key.schema.json` and two F-009 schemas
+(round 1), and `data/synthetic/config/directory-changes.json` (review `GEN-009-R13`). A person should note the three
+earlier contract files at the code gate.
 
 ## Plan documents updated
 
-None so far.
+None. No task changed `plan.md`, `data-model.md`, `research.md` or the contracts after approval. The architecture
+document's section 20 was brought to the built state (T062).
 
 ## Progress
 
@@ -271,3 +307,5 @@ Each is the most cautious reading where the spec, plan or key did not settle it.
   | P-06 | TS-16 | passed |
 
   No threat is left without a run test. A simulated run is early warning, not proof: the access-rule evidence is the sandbox run (`sandbox-handoff.md`).
+- T060 — 10 Dec — `sandbox-handoff.md` written for a person; its steps follow `quickstart.md` section 4 (contract and fault tests with equal results, scenarios 1, 3, 4 and 8 to 11 as the matching users, OI-F026-04). The case and view ids it names were checked against the answer key. Nothing in it was run: no tenant.
+- T061 — 10 Dec — "How to read this change" rewritten for the whole diff against the branch base 667727dca (254 files, most of them generated pack files and pictures), and "Plan documents updated" filled (none).
