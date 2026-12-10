@@ -38,7 +38,7 @@ paths:
         arrange=owner (default) the rows are in list order - owner groups by owner name, the No owner group last; in a
         group overdue, then due soon, then the rest by due date, then items with no due date by title (data-model.md
         section 6). With arrange=column the rows are in board order and a Cancelled commitment is never listed; column
-        then limits the rows to one board column and status is not applied. Removed items are never listed. At most
+        then limits the rows to one board column; status is replaced by column only when it is all-open, and applies as well in every other case. Removed items are never listed. At most
         1,000 rows per table are read as the user; complete is false when a table, link or roll-up read was cut off,
         and the screen says so. A filter value naming a person, organisation, hub user or role that the user may not
         open, or that does not exist, is dropped and counted in droppedFilters; the reply is the same for both.
@@ -173,7 +173,7 @@ components:
       description: >
         all-open (default) = every open item; open, in-progress, overdue = the items of that board column; due-soon =
         open commitments due today to 7 days after; closed = every closed item, Cancelled included; all = open and closed
-        (data-model.md section 5). Not applied when column is given.
+        (data-model.md section 5). When column is given, column replaces status only if status is all-open (or absent); with any other status both apply.
       schema: {$ref: '#/components/schemas/AccountabilityStatusFilter'}
     Arrange:
       name: arrange
@@ -187,11 +187,15 @@ components:
       required: false
       description: >
         One board column, as the "Show all <n> in the table" link opens it (FR-009). Only with arrange=column; otherwise
-        the request is 400 naming column. With column, status is not applied.
+        the request is 400 naming column. Column replaces status only when status is all-open (or absent); with any other
+        status both apply, so the rows equal the n the board showed for that column and status.
       schema: {$ref: '#/components/schemas/AccountabilityColumn'}
   responses:
     BadRequest:
-      description: A parameter outside the contract's limits, or a parameter given without its partner; field names it.
+      description: >
+        A parameter outside the contract's limits, a parameter given without its partner, an unknown parameter, a
+        parameter given more than once, or a cursor that is another user's, edited, or used with a different query; field
+        names it. No store call is made (threat model T-16, T-17).
       headers:
         X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
       content:

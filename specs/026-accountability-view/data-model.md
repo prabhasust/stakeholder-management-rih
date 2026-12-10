@@ -69,11 +69,20 @@ Worked out by `accountabilityColumnOf(item, today)`: for a commitment it calls F
 | Parameter | Values | Rule |
 |---|---|---|
 | `status` | `all-open` (default), `open`, `in-progress`, `overdue`, `due-soon`, `closed`, `all` | `all-open`: `open` is true. `open` / `in-progress` / `overdue`: `boardColumn` equals the value. `due-soon`: `dueState` is `due-soon`. `closed`: `open` is false (Cancelled included). `all`: every item |
-| `column` | an `AccountabilityColumn` | only with `arrange=column`; `boardColumn` equals the value, and `status` is not applied |
+| `column` | an `AccountabilityColumn` | only with `arrange=column`; `boardColumn` equals the value. With `status=all-open` (the default, or absent) `column` replaces `status`; with any other `status` both apply, so the rows are the column's items that also meet `status` |
 | `owner` | hub user id | `responsiblePerson` equals it. Dropped when it is not one of the owner choices (§7) |
 | `stakeholder` + `stakeholderKind` | uuid + `person` \| `organisation` | person: items with a link to that person; organisation: items with a link to any person of F-014's roll-up, each item once. Dropped when the stakeholder is hidden or unknown |
 | `role` | role id | an item with at least one link in that role, read as the user (F-023 `withRole`). Dropped when the id is not a role |
 | `arrange` | `owner` (default) \| `column` | `owner`: §6 list order; `column`: §6 board order, Cancelled left out |
+
+**Show all n.** A board column's total under `status` S is the number of that column's items that meet S. The link
+"Show all <n> in the table" sends the same S and `column`. For S other than `all-open` both apply, which is the same
+set. For `all-open`, `column` replaces S, and the Open, In progress and Overdue columns hold only open items, so the
+set is the same. The Closed column is empty under `all-open` and has no link. So the n shown always equals the rows the
+link opens (FR-009, Story 3 sc. 3).
+
+**Address to contract.** `view=list` is `arrange=owner`; `view=board` calls the board door; `view=table&column=<c>` is
+`arrange=column&column=<c>` (UI contract UI-02).
 
 An item is listed only if it meets every filter that was applied. `droppedFilters` (0 to 3) is how many of `owner`,
 `stakeholder` and `role` were dropped; a hidden value and an unknown value are dropped the same way and give the same

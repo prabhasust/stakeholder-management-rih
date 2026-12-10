@@ -45,6 +45,8 @@ No new shared part.
 - `/accountability`: S-1 with the default filters.
 - Filters are kept in the address so a link can be saved and shared (FR-006): `owner`, `stakeholder`,
   `stakeholderKind`, `role`, `status` and `view` (`list` default, `board`, `table`), and `column` with `view=table`.
+  Mapping to the contract: `view=list` is `arrange=owner`; `view=board` calls the board door; `view=table` is
+  `arrange=column`, and `column` is the same `column`.
   Only ids and fixed words go in the address; no typed keyword and no name.
 - A commitment row or card opens `/my-commitments/{id}` (F-021); a risk opens `/risks/{id}` (F-023).
 
@@ -75,7 +77,7 @@ No new shared part.
 - No drag handle, no "Move to…" menu, no editable field (FR-008). Choosing a commitment or risk card opens its page; an
   issue card is not a link until F-022.
 - A column with more than 25 shows 25 and then the button "Show all <n> in the table", which opens S-3 for that column
-  (FR-009).
+  with the board's current `status`, so the n shown equals the rows opened (FR-009).
 - Under the default filter, the Closed column holds the sentence "Closed items are not included." and the action
   "Include closed items", which sets the status to "Open and closed items" (DEC-F026-01).
 - Under the board, one line: "Cancelled commitments are not on the board. Include closed items and use the list to see

@@ -14,7 +14,9 @@ first, and the pack version recorded.
   hash, as F-021 does.
 - The generated pack gains `accountability: { answerKey; generationLog }` beside `commitments` and `risks`.
 - `config/pack.json` `packVersion`: 2.16.0 → 2.17.0 (the next free minor at merge, recorded in
-  `implementation-notes.md` if another feature took it).
+  `implementation-notes.md` if another feature took it). F-025 and F-027 also plan 2.17.0; the version is settled at merge
+  time in merge order. It is a single value: set only in `config/pack.json`; the generator, the answer key and every F-026
+  test read it from there and none types it, so changing it is one edit.
 - No change to `reconcile-local-pack.ts` or `local-required-values.json`: the new items are named test cases, as F-021's
   are, and the Local pack counts (10 organisations, 40 people, 150 interactions) do not change. `npm run reconcile`
   must still pass (TS-16).

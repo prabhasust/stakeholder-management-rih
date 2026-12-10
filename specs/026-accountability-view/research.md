@@ -57,11 +57,13 @@ The G2 record asks the plan to state one rule for each point. **Decision** (DEC-
 4. **The board under each filter**: the board applies the same filter as the list (Story 3 sc. 3). Under the default
    `all-open`, the Closed column is shown with no cards and the sentence "Closed items are not included." with the
    action "Include closed items" (sets `all`). Its heading says "0 items". With `all` or `closed` it is filled.
-5. **"Show all <n> in the table"** opens the board's table (`arrange=column`) for that column. `column` overrides
-   `status`, as on F-021's commitment list, so the link for the Closed column shows the closed items without the user
-   also choosing "Include closed items" (G2 "worth fixing" 4). The status filter is shown in words as "Closed column".
-- **Why**: one parameter, one rule per value, each value a set the answer key can list. Reuses F-021's "with column,
-  status is ignored" convention (P3).
+5. **"Show all <n> in the table"** opens the board's table (`arrange=column`) for that column. `column` replaces
+   `status` only when `status` is `all-open`; with any other `status` both apply. The link sends the board's `status`
+   and the column, so the n shown always equals the rows opened (FR-009, Story 3 sc. 3). The Closed column under
+   `all-open` is empty and has no link; after "Include closed items" the link carries `status=all`. (G2 "worth fixing"
+   4; G3 review blocking point.)
+- **Why**: one parameter, one rule per value, each value a set the answer key can list. Reuses F-021's `column` parameter (P3); unlike F-021 it keeps
+  `status` unless `status` is the default.
 - **Alternatives**: a separate `includeClosed` switch beside `status` (two parameters that can contradict each other:
   rejected); a Closed column filled by default (the board would then not apply the list's default filter, against
   Story 3 sc. 3: rejected).
@@ -72,7 +74,8 @@ The G2 record asks the plan to state one rule for each point. **Decision** (DEC-
   (`arrange=column`) lists the board's cards in board order: column by column (Open, In progress, Overdue, Closed), each
   in column order, under one heading per column. "Show as table" on the board opens `arrange=column` with the same
   filters, so it shows "the same items in the same order" (Story 3 sc. 3, FR-007). FR-009's link opens
-  `arrange=column&column=<id>`.
+  `arrange=column&column=<id>` with the board's `status`. UI addresses map to the contract: `view=list` is
+  `arrange=owner`, `view=board` calls the board door, `view=table&column=<id>` is `arrange=column&column=<id>`.
 - **Why**: the list must be grouped by owner (FR-004) and the board's table must keep the board's order (FR-007). One
   door with an `arrange` parameter serves both and keeps one filter rule.
 - **Alternatives**: "Show as table" opens the owner list: the order would differ from the board (rejected).
@@ -186,7 +189,8 @@ The G2 record asks the plan to state one rule for each point. **Decision** (DEC-
   - Roles: stakeholder roles `Regulator` and `Policy setter`, client role `Distributor`, retired role `Former Liaison`
     (`PACK-ROL-3001`, `active: false`, **Observed**).
   - Pack version 2.16.0 → **2.17.0** (next minor). If another feature takes 2.17.0 first, the next free minor is used
-    at merge and recorded in `implementation-notes.md`.
+    at merge and recorded in `implementation-notes.md`. F-025 and F-027 also plan 2.17.0; the version is settled at merge
+    time in merge order, and is one value in `config/pack.json` that tests read rather than type.
 - **Reconciliation**: the shares of SYN 9.3 are not taken over the whole records seed (the seed's Done share is
   13 of 98, against a 55% target, and `npm run reconcile` passes today; **Inferred**). Named test cases are outside
   the reconciled population, as F-021's are. The 22 new items are added the same way, and `npm run reconcile` is a

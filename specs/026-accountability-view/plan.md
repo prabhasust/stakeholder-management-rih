@@ -78,7 +78,7 @@ Five change requests on merged features:
 | Project type | Web screens, backend read doors, a generator extension; no connector or mock change |
 | Performance goals | List and board ≤ 3 s, filtered view ≤ 5 s at the 95th percentile (NFR-PERF-02, -03; NFR-001). Quick checks here (WVR-PERF-01, approved) |
 | Constraints | Simulated only; read only; no secret in code; no direct call; WCAG 2.1 AA; no colour, size or spacing literal; no per-owner number |
-| Scale and scope | 3 doors, 3 screens (list, board, board's table). Records seed after this feature: 138 issues, 108 commitments, 65 risks (**Observed** 132, 98, 59 in pack 2.16.0, plus 6, 10, 6). 43 seeded users (F-021 plan, **Observed** there) |
+| Scale and scope | 3 doors, 3 screens (list, board, board's table). Records seed after this feature: 138 issues, 108 commitments, 65 risks (**Observed** 132, 98, 59 in pack 2.16.0, plus 6, 10, 6). 43 seeded users (F-021 plan, **Observed** there). All counts are distinct items, each item counted once |
 
 Reused (P3):
 
@@ -147,7 +147,7 @@ and the evidence. "Open" means a named decision closes it; it is not marked as p
 **P3 reuse.** Reused, not redefined:
 - F-021's overdue, due-soon and board-column rules (`packages/commitment-rules`), its `DueState` schema, `Board` and
   `PinnedGroups`;
-- F-021's "with column, status is ignored" convention;
+- F-021's `column` parameter (F-026 keeps `status` unless it is `all-open`, ADR-F026-03 decision 5);
 - F-023's `withRole`, `RoleRef`, `RecordSearch` and `RiskStatus`;
 - F-014's `rollUpOf` (organisation rule), `hubUserNamesOf`, `HubUserRef`, `Date`, `searchStakeholders` and role list;
 - F-006's read sequence, `Problem` kinds (none added), the role step and the business area;
@@ -262,6 +262,7 @@ apps/web/src/features/accountability/
 └── AccountabilityRow.tsx  AccountabilityCard.tsx
 apps/web/src/shared/records/PinnedGroups.tsx   # showCount (CR-F026-01)
 packages/navigation-catalogue/navigation-catalogue.ts   # built: true (CR-F026-02)
+package.json                                            # new script test:perf:accountability; generate:api-types extended
 
 data/synthetic/
 ├── accountability-layout.ts  accountability-items.ts  accountability-answer-key.ts
@@ -362,7 +363,10 @@ checkout). Detail: `contracts/accountability-screens-ui.md`.
 - a hidden person, organisation, owner or role named or answering differently from an unknown one (T-02, T-03; TS-08);
 - a hidden link matching the role filter, or a hidden unit widening the organisation filter (T-04, T-05; TS-07);
 - a move or change through this feature's paths (T-08, T-09; TS-10, TS-18);
-- a per-owner number that turns the view into a measure of a person (P-02; TS-14, TS-23).
+- a per-owner number that turns the view into a measure of a person (P-02; TS-14, TS-23);
+- a cursor replayed by another user or edited, and an unknown, repeated or oversized query parameter (T-16, T-17; TS-25);
+- mock confusion (T-18): F-026 adds no mock, mock tokens work only on mocks, and the records mock is never deployed to a
+  client.
 
 Residual risks for the security lead: the mock's copy of the access rules is early warning only until sandbox; the
 organisation filter is simulated only until F-014's sandbox hierarchy (OI-F026-04).
@@ -406,7 +410,7 @@ organisation filter is simulated only until F-014's sandbox hierarchy (OI-F026-0
 | ADR-F026-01 | Three read doors, worked out per request, never stored | architect | Proposed |
 | ADR-F026-02 | One item rule per type, reusing F-021's rules; issue rule kept apart for F-022 | architect | Proposed |
 | ADR-F026-03 | One status filter, two layouts, the board's rules for closed and cancelled items | architect; product owner | Proposed |
-| **DEC-F026-01** | The four G2 points (research R-03, R-04; ADR-F026-03): `status` values and their sets; the Closed column empty with "Include closed items" under the default; Cancelled only in the owner list with closed items; "Show as table" and "Show all" open `arrange=column`, where `column` overrides `status` | product owner | **Open**, at G3 |
+| **DEC-F026-01** | The four G2 points (research R-03, R-04; ADR-F026-03): `status` values and their sets; the Closed column empty with "Include closed items" under the default; Cancelled only in the owner list with closed items; "Show as table" and "Show all" open `arrange=column`, where `column` replaces `status` only under `all-open` and otherwise both apply, so the n shown equals the rows opened | product owner | **Open**, at G3 |
 | DEC-F026-02 | Approve CR-F026-01 (F-021 `PinnedGroups` `showCount`), CR-F026-02 (navigation built), CR-F026-03 (route kind), CR-F026-04 (probe, surfaces, served contract) | product owner as owner of the merged features; security lead for CR-F026-04; architect for CR-F026-03 | **Open**, at G3 |
 | DEC-F026-03 | Pack 2.17.0 (CR-F026-05): S1 `PACK-PER-3008`, S2 `PACK-PER-3007`, S3 `PACK-PER-3040`; owners and testers from F-021's profiles; the 22 case names as FR-018; roles Regulator, Policy setter, Distributor, Former Liaison; statuses and due offsets in data-model §11 | synthetic-data owner (product owner role) | **Open**, at G3 |
 | DEC-F026-04 | Order detail (P-01): owner names by `en-AU` case-insensitive order, then id; "No owner" group last; within a group overdue, due soon, by due date, then no due date by title; board columns by due date then title (the Closed column too) | product owner | **Open**, at G3 |
@@ -435,7 +439,7 @@ organisation filter is simulated only until F-014's sandbox hierarchy (OI-F026-0
 | `droppedFilters` | FR-006 | An error for a hidden value: would differ from unknown and block the other filters |
 | `PinnedGroups` `showCount` (CR) | FR-004, Q3 | A local copy of the part: a second definition (P3) |
 | `accountability-*` generator files | FR-018 to FR-020 | Hand fixtures: forbidden by the brief |
-| `test:perf:accountability` script | NFR-001 | Run by hand: not repeatable |
+| `test:perf:accountability` script and the extended `generate:api-types` script (both in `package.json`) | NFR-001; FR-017 | Run by hand: not repeatable; hand-written web types: drift from the contract |
 
 Nothing in this plan lacks a requirement.
 

@@ -30,7 +30,7 @@ Expected: `data/synthetic/generated/accountability-generation-log.json` lists `a
 | 3 | Role filter "Regulator", then "Former Liaison" | Only items with a link in that role; `ACV-RETIRED-ROLE` for the retired role | TS-07 |
 | 4 | Switch to **Board** | Columns Open, In progress, Overdue, Closed; Closed shows "Closed items are not included."; `ACV-COM-OVD` in Overdue | TS-09 |
 | 5 | "Include closed items" | Closed column holds `ACV-ISS-CLOSED`, `ACV-COM-DONE`, `ACV-RSK-CLOSED`; `ACV-COM-CANC` on no column but in the list | TS-09 |
-| 6 | Clear the stakeholder; board shows "Show all <n> in the table" on Open (the `COM-PAGE-*` items) | 25 cards, then the button; it opens the board's table for the Open column | TS-09 |
+| 6 | Clear the stakeholder; board shows "Show all <n> in the table" on Open (the `COM-PAGE-*` items) | 25 cards, then the button; it opens the board's table for the Open column with the same status; the rows opened equal the n shown | TS-09 |
 | 7 | Try to drag a card; send `PUT /api/v1/accountability/board` | No drag handle; 404 and nothing changed | TS-10 |
 | 8 | Sign in as `retailEngager`; open a saved link with `stakeholder=<S1>&stakeholderKind=person` | "One filter could not be applied, so it was left out."; `ACV-CANARY` listed; S1 never named | TS-08 |
 | 9 | As `engagerGeneral`, look for `ACV-CANARY`, `ACV-RESTRICTED`, `ACV-HIDDEN-ONLY`; choose S3 | Absent everywhere; S3 gives the empty state with no number | TS-04 |

@@ -5074,7 +5074,8 @@ Backend -> F-006: role step; read the three tables as A1 (no stakeholder: up to 
 Backend: boardColumn per row (commitment: F-021 boardColumn, done shown as closed; cancelled on none)
 Backend: 4 columns open, in-progress, overdue, closed; first 25 each in board order; total per column; closed empty under all-open
 Backend --> Web app: 200 AccountabilityBoard
-User: "Show all 31 in the table" (Open) -> GET /api/v1/accountability?arrange=column&column=open&pageSize=25
+User: "Show all 31 in the table" (Open) -> GET /api/v1/accountability?arrange=column&column=open&status=all-open&pageSize=25
+     (the board's status is sent; under any status other than all-open both apply, so the rows opened equal the n shown)
 Backend --> Web app: 200 AccountabilityPage (board order, column open only)
 
 Failure paths:

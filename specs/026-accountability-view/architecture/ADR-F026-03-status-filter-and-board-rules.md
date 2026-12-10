@@ -17,14 +17,18 @@ the board columns; whether the Closed column is filled by default; the two meani
    the board or in the board's table, and the board says so in one line.
 4. Two layouts from one door: `arrange=owner` (FR-004 order) and `arrange=column` (board order). "Show as table" opens
    `arrange=column`, so it shows the board's items in the board's order (FR-007).
-5. `column` is accepted only with `arrange=column`; with it, `status` is not applied, so "Show all <n> in the table" on
-   the Closed column shows the closed items (as F-021: "with column, status is ignored").
+5. `column` is accepted only with `arrange=column`. It replaces `status` only when `status` is `all-open` (the
+   default); with any other `status` both apply. The link "Show all <n> in the table" sends the board's `status` and
+   the column, so the rows it opens are the n the board showed. A Closed column under `all-open` is empty and has no
+   link. This differs from F-021, where `column` ignores `status`, because F-021's board has no status filter.
 
 ## Consequences
 - Every filter value is a set the answer key can list (TS-07, TS-09).
 - The board and the owner list differ in one stated way (Cancelled), shown to the user in words.
 
 ## Alternatives considered
+0. `column` always replaces `status` (first draft): the Open column link under `due-soon` opened the whole Open column,
+   a different set from the n shown (rejected at the G3 review).
 1. A separate `includeClosed` switch: two parameters that can contradict each other (rejected).
 2. A Closed column filled by default: the board would not apply the list's default filter, against Story 3 sc. 3
    (rejected).

@@ -10,6 +10,10 @@
 | (FR-016) | NFR-UX-10 | Busy or unavailable store → plain words and a retry | Five fault modes per door | TS-15 | — |
 | (FR-010) | NFR-RF-01 | Ring fence on the new view, every filter and column | Ring-fence test, canary sweep, access probe | TS-03, TS-04 | Re-run at every release: F-036 |
 
+Sandbox timing of the up to 31 sequential store pages a door reads (1 settings call and 30 table pages, data-model §8) is
+a person's run (`quickstart.md` §4), not an agent's. If it is slow, the option is to read the three tables in parallel;
+that is a change to the plan and is decided then.
+
 Evidence goes in the G5 pack as **Observed** runs (command, result). A check not run is reported `not run`, never as a
 pass.
 

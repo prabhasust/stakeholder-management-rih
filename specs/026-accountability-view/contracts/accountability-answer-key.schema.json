@@ -100,7 +100,7 @@
               "role": { "type": "string", "maxLength": 60 },
               "status": { "enum": ["all-open", "open", "in-progress", "overdue", "due-soon", "closed", "all"] },
               "arrange": { "enum": ["owner", "column"] },
-              "column": { "enum": ["open", "in-progress", "overdue", "closed"] }
+              "column": { "enum": ["open", "in-progress", "overdue", "closed"], "description": "Replaces status only when status is all-open or absent; with any other status both apply (data-model section 5)." }
             }
           },
           "expected": {
