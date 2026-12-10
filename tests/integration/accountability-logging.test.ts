@@ -1,12 +1,13 @@
 // F-026 T051 (TS-12; FR-012, FS-ACC-08, SC-005): every restricted row the store returned is logged, also when it is not on
-// the page shown (research R-11). For each tester, one list request of page size 1 is made: the access log entries of that
-// request name exactly the cases that must be logged (`expectedLoggedOf`), not only the row in the reply.
+// the page shown (research R-11). F-006 also logs each row read in a ring-fenced scope, and the key's `logged` lists both
+// (coordinator decision, 10 Dec). For each tester, one list request of page size 1 is made: the access log entries of that
+// request name exactly the key's `logged` cases, not only the row in the reply.
 // The restricted case's row says `sensitivity: restricted`. When the log cannot be written the door answers 503
 // `log_unavailable` and no row.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { accountabilityKey, callDoor, caseItemId, caseIds, testerId, viewById } from "../support/accountability-doors";
+import { accountabilityKey, callDoor, caseItemId, caseIds, testerId } from "../support/accountability-doors";
 import { sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
@@ -21,25 +22,13 @@ function loggedCasesOf(requestId: string): string[] {
   return [...caseIds()].filter(([itemId]) => entries.some((entry) => entry.includes(itemId))).map(([, caseId]) => caseId).sort();
 }
 
-/**
- * The cases a read by this tester must log. F-006 logs a read of a restricted record and of a record in a ring-fenced
- * scope; the seeded access settings fence `retail-facing`. The key's `logged` lists the restricted cases only, so the
- * visible Retail-facing cases are added here (recorded in implementation-notes.md for a person). A case the tester may
- * not open is never expected, and must never be logged as read.
- */
-function expectedLoggedOf(tester: LoggedTester): string[] {
-  const absent = new Set(viewById(`ACV-VIEW-${tester.toUpperCase()}-STATUS-ALL`).expected.absentCaseIds as string[]);
-  const fenced = accountabilityKey().items.filter((item) => item.scope === "retail-facing" && item.removed === null && !absent.has(item.caseId));
-  return [...new Set([...accountabilityKey().logged[tester], ...fenced.map((item) => item.caseId)])].sort();
-}
-
 describe("TS-12 restricted reads are logged (FR-012)", () => {
-  it.each(Object.keys(accountabilityKey().logged) as LoggedTester[])("fs_acc_08 %s: the log names exactly the key's restricted cases", async (tester) => {
+  it.each(Object.keys(accountabilityKey().logged) as LoggedTester[])("fs_acc_08 %s: the log names exactly the key's logged cases", async (tester) => {
     const requestId = randomUUID();
     const reply = await callDoor(system, await system.tokenFor(testerId(tester)), "listAccountabilityItems", { status: "all", pageSize: "1" }, requestId);
     expect(reply.status, reply.text).toBe(200);
     expect((reply.body.rows as unknown[]).length).toBe(1);
-    expect(loggedCasesOf(requestId)).toEqual(expectedLoggedOf(tester));
+    expect(loggedCasesOf(requestId)).toEqual([...accountabilityKey().logged[tester]].sort());
   }, 120_000);
 
   it("fr_012 the restricted case's row says it is restricted", async () => {

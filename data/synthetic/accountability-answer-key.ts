@@ -5,6 +5,7 @@
 // commitment and risk in the seed, not only the new cases (FR-018 item 8). Written before the accountability items.
 // Test-only: never loaded by the hub or a mock (tests/security/accountability-answer-key-isolation.test.ts).
 import { userSeesRecord } from "./access-answer-key";
+import { RING_FENCED_SCOPES } from "./access-settings-seed";
 import type { AccountabilityLayout, Tester } from "./accountability-layout";
 import { hubRowId } from "./hub-records";
 import type { SeededHubUserEntry } from "./seeded-users";
@@ -257,9 +258,12 @@ export function createAccountabilityAnswerKey(inputs: AccountabilityAnswerKeyInp
   const ownerChoices = Object.fromEntries((["engagerGeneral", "engagerOwner", "retailEngager", "execFull"] as const)
     .map((tester) => [tester, ownerChoicesOf(allItems.filter((item) => sees(tester, entitySetOf(item.type), item.scope, item.sensitivity)))])) as AccountabilityAnswerKey["ownerChoices"];
 
-  // Every restricted row the store returned for the request is written to the access log, including rows off the page (R-11).
+  // F-006 writes an access-log entry for every row the store returned that is restricted or in a ring-fenced scope,
+  // including rows off the page (R-11). The key lists both kinds (coordinator decision, 10 Dec).
+  const fencedScopes: readonly string[] = RING_FENCED_SCOPES;
+  const isLoggedRead = (one: AccountabilityLayout["cases"][number]): boolean => one.sensitivity === "restricted" || fencedScopes.includes(one.scope);
   const logged = Object.fromEntries((["engagerGeneral", "engagerOwner", "retailEngager", "execFull"] as const).map((tester) => [tester,
-    layout.cases.filter((one) => one.sensitivity === "restricted" && one.removal === null && sees(tester, entitySetOf(one.type), one.scope, one.sensitivity)).map((one) => one.caseId)])) as AccountabilityAnswerKey["logged"];
+    layout.cases.filter((one) => isLoggedRead(one) && one.removal === null && sees(tester, entitySetOf(one.type), one.scope, one.sensitivity)).map((one) => one.caseId)])) as AccountabilityAnswerKey["logged"];
 
   const paths = ["/api/v1/accountability", "/api/v1/accountability/board", "/api/v1/accountability/owners"];
   const refusals: AccountabilityAnswerKey["refusals"] = [];
