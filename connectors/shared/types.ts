@@ -94,7 +94,8 @@ export class TargetRateLimiter {
   private requestCount = 0;
   private windowStartedAt = 0;
 
-  public constructor(private readonly limits: Pick<TargetLimits, "rateLimit">) {}
+  // Only `rateLimit` is read. Full limits (F-041) and a bare rate limit (F-040 createRequestRateLimiter) are both accepted.
+  public constructor(private readonly limits: TargetLimits | Pick<TargetLimits, "rateLimit">) {}
 
   public tryAcquire(nowMilliseconds = Date.now(), unitMilliseconds = this.unitMilliseconds): boolean {
     if (nowMilliseconds - this.windowStartedAt >= unitMilliseconds) {

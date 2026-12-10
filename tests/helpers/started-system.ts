@@ -42,7 +42,6 @@ import { MESSAGING_CREDENTIAL_NAME, type StartedMessagingMock } from "../../scri
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
-import type { SecretStore } from "../../connectors/shared/secret-store";
 import type { SaasProductMock } from "../../mocks/saas-product/server";
 
 /** The fixture profile whose hub groups are F-004's small test seed's (`writeMiniIdentitySeed`). */
