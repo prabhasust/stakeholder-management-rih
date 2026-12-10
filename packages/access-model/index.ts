@@ -15,7 +15,7 @@ export {
 } from "./interaction-types";
 export { JOB_ACTION_TARGET } from "./job-action-target";
 export {
-  grantHeld, ROLE_RIGHTS, setRelationshipOwnerInteractionRule, type Grant, type GrantCondition, type RelationshipOwnerInteractionRule,
+  grantCoversTable, grantHeld, PERSONAL_VIEW_TABLE, ROLE_RIGHTS, setRelationshipOwnerInteractionRule, type Grant, type GrantCondition, type RelationshipOwnerInteractionRule,
 } from "./role-rights";
 export { areasFor, BUSINESS_AREAS, type AllowedAreas } from "./areas";
 export { loggedReadOf, type LoggedRead, type ReturnedRow } from "./logged-read";

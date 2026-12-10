@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolveSeededUserId, seededUsers } from "../../data/synthetic/seeded-users";
-import { ROLE_RIGHTS, type RoleId } from "../../packages/access-model";
+import { grantCoversTable, ROLE_RIGHTS, type RoleId } from "../../packages/access-model";
 import { frameworkKey } from "../helpers/framework-key";
 import { callBackend, listDoor, recordDoor, type DoorReply, type RecordView } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -56,7 +56,7 @@ async function editorAndIssue(on: StartedSystem): Promise<{ user: string; token:
 async function viewOnlyUserAndIssue(on: StartedSystem): Promise<{ token: string; record: RecordView }> {
   const viewOnly = seededUsers().find((user) =>
     user.roles.some((role) => BUSINESS_VIEW_ROLES.includes(role))
-    && !user.roles.some((role) => ROLE_RIGHTS[role as RoleId].edit.some((grant) => grant.kindClass === "business")));
+    && !user.roles.some((role) => ROLE_RIGHTS[role as RoleId].edit.some((grant) => grant.kindClass === "business" && grantCoversTable(grant, undefined))));
   if (!viewOnly) throw new Error("No seeded user is view-only on business records.");
   const token = await on.tokenFor(viewOnly.hubUserId);
   const page = await listDoor(on, token, "issue", { fields: ["title"], pageSize: 1 });

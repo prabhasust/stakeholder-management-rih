@@ -10,7 +10,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
-import { ROLE_RIGHTS } from "../../packages/access-model";
+import { grantCoversTable, ROLE_RIGHTS } from "../../packages/access-model";
 import { allowedQuickCreates, useQuickCreateEntries } from "../../apps/web/src/shared/records/quick-create-registry";
 import { allListPages, callBackend, listDoor } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -103,7 +103,7 @@ describe("FR-025 the quick create lists Log an interaction only for a role that 
 
   it("fr_025 for each seeded user, the entry is listed exactly when their roles hold create on the business class", async () => {
     for (const user of seededUsers()) {
-      const mayCreate = user.roles.some((role) => ROLE_RIGHTS[role as keyof typeof ROLE_RIGHTS].create.some((grant) => grant.kindClass === "business"));
+      const mayCreate = user.roles.some((role) => ROLE_RIGHTS[role as keyof typeof ROLE_RIGHTS].create.some((grant) => grant.kindClass === "business" && grantCoversTable(grant, undefined)));
       const token = await system.tokenFor(user.hubUserId);
       const access = await callBackend(system, token, "GET", "/api/v1/me/access");
       // A role the hub gives no access to at all (a board report reader, say) is refused 403 by `/me/access`: it has no

@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.4.0
+  version: 1.5.0
   description: |
+    F-027 (CR-F027-01, version 1.5.0): the new owner-only table `srih_personalviews` (a user's saved list filters).
     F-016 (CR-F016-01, version 1.4.0 as the change request says): the interaction type is a code checked against the setting `interaction.types` (an
     enum becomes a pattern, `x-default-types` holds the six defaults used while the setting is absent); the optional
     `srih_removal` column; a restore of a removed interaction (a `statecode` 0 change that also clears
@@ -451,7 +452,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_personalviews]
     RecordId:
       name: id
       in: path
@@ -647,6 +648,7 @@ components:
         - $ref: "#/components/schemas/CalendarReadPoint"
         - $ref: "#/components/schemas/CaptureRate"
         - $ref: "#/components/schemas/WaitingAttachment"
+        - $ref: "#/components/schemas/PersonalView"
       x-schema-by-entity-set:
         srih_stakeholdergroups: StakeholderGroup
         accounts: Organisation
@@ -684,6 +686,7 @@ components:
         srih_calendarreadpoints: CalendarReadPoint
         srih_capturerates: CaptureRate
         srih_waitingattachments: WaitingAttachment
+        srih_personalviews: PersonalView
     RecordPage:
       type: object
       additionalProperties: false
@@ -1192,6 +1195,20 @@ components:
         srih_optin: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: optIn}
         srih_readupto: {type: [string, "null"], format: date-time, x-data-class: general, x-canonical: readUpTo}
         srih_failedruns: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general, x-canonical: failedRuns}
+    PersonalView:
+      description: F-027 CR-F027-01. One user's saved filters of one list screen; only its owner may see it.
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      x-required-on-create: ["srih_responsibleperson@odata.bind", srih_listid, srih_name, srih_filters, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      x-owner-column: _srih_responsibleperson_value
+      properties:
+        srih_personalviewid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_listid: {type: string, maxLength: 50, pattern: "^[a-z][a-z0-9-]{0,49}$", x-data-class: general, x-canonical: listId}
+        srih_name: {type: string, minLength: 1, maxLength: 80, x-data-class: general, x-canonical: name}
+        srih_filters: {type: string, maxLength: 4000, x-data-class: general, x-canonical: filters}
+        srih_chartcolumn: {type: [string, "null"], maxLength: 50, x-data-class: general, x-canonical: chartColumn}
     CaptureRate:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]

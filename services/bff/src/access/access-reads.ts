@@ -93,7 +93,7 @@ async function beforeManyRows(
 ): Promise<UserAccess | ConnectorFailureResult> {
   const user = await userAccess(request);
   const storeTable = storeTableOf(table);
-  const early = roleStep(user, action, kindClassOf(storeTable));
+  const early = roleStep(user, action, kindClassOf(storeTable), storeTable);
   if (early) return refuse(request, operation, action, storeTable, early);
   const hiddenField = hiddenFilterOf(user, table, query);
   return hiddenField === undefined ? user : failure(operation, "bad_data", hiddenField);
@@ -103,7 +103,7 @@ async function beforeManyRows(
 export async function readOne(request: AccessRequest, table: TableName, id: string, fields?: string[]): Promise<ConnectorResult<StoredRecord>> {
   const user = await userAccess(request);
   const storeTable = storeTableOf(table);
-  const early = roleStep(user, "view", kindClassOf(storeTable));
+  const early = roleStep(user, "view", kindClassOf(storeTable), storeTable);
   if (early) return refuse(request, "read", "view", storeTable, early, id);
   const result = await request.store.readRecord(table, id, withFactFields(table, fields));
   // The store answers a record the user may not see as missing (RS-09). Both are refusals with receipt `scope`,

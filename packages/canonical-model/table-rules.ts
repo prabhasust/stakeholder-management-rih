@@ -66,4 +66,6 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "calendar-read-point": { kind: "no-parent" },
   "capture-rate": { kind: "no-parent" },
   "waiting-attachment": { kind: "no-parent" },
+  // F-027: hub-wide and general; the owner-only rule narrows it to one user.
+  "personal-view": { kind: "no-parent" },
 };
