@@ -118,6 +118,22 @@ Checked on the base without merging (**Observed**): pack version 2.11.0 (T015 ta
 
 `contracts/admin-answer-key.schema.json` and `data-model.md` §11 gain `retiredRoleFilter` (T014, B3). They are listed in `implementation-notes.md` and re-approved at G5.
 
+# Impact of tasks feedback 2 — F-034 Administration
+
+**Ready for review.** Feedback: `review/tasks-feedback-2.md` (2026-12-08). The base merge of the note above is done (`df36bd5`). `spec.md`, `plan.md` and the contracts are not changed. No code exists yet.
+
+## Artefacts changed
+
+`tasks.md`, `architecture/change-requests.md` (CR-16, CR-17; not a file G3 hashes), `analysis.md`, `traceability.md`, `governance/packs/034-administration/G4-pack.md` and `analysis-report.md`.
+
+## Files the tasks now tell the implementer to update
+
+| File | Task | Re-approval |
+|---|---|---|
+| `plan.md`: Constitution Check for 1.5.0 and P21, CR-16 and CR-17 | T006 | G5 |
+| `specs/051-design-system-families-for/plan.md` (Screens table), `scripts/list-routes.ts`, `tests/e2e/design-screens.ts` (CR-16) | T017, T037, T039 | F-051's owner, at G5. F-051's plan approval will read as stale (**Inferred**) |
+| `tests/unit/design-banned-patterns.test.ts` (CR-17) | T020 | The G4 approver accepts CR-17 first |
+
 # Impact of spec feedback 3 — F-034 Administration
 
 Feedback: `review/spec-feedback-3.md` (2026-12-05; headed "Spec feedback 2" in its own text). It decides

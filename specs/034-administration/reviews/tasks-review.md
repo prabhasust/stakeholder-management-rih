@@ -1,67 +1,51 @@
 # Independent review: tasks gate
 
-Blocking findings: 2
+Blocking findings: 1
 
-Pass: 2. Reviewed `tasks.md` (`0635325dc9e9`), `analysis.md` and `review/tasks-feedback-1.md`. The G3 gate check passed (**Observed**). No tests were run. Base branch facts were read from `chore/sdd-factory-setup` without merging.
+Pass: 3. Reviewed `tasks.md` (`a1914a8307e3`), `analysis.md`, `architecture/change-requests.md` (`e8e4b4a2d9c9`) and `review/tasks-feedback-2.md`, against the merged base (`df36bd5`). The G3 gate check and the tasks traceability check passed (**Observed**). No test suites were run.
 
-The three pass 1 blocking findings are fixed in the task text. The two below were missed in pass 1. Both come from F-051, which is on the base that `tasks.md` now requires.
+B4 and B5 are fixed. The B5 fix brings one new conflict (B6), which a one-line edit to T039 removes.
 
-## Pass 1 findings
+## Earlier findings
 
 | Finding | State |
 |---|---|
-| B1 test rules | **Fixed in the text.** The base merge is **not done** (see "Worth fixing") |
-| B2 planted delay and store-call budgets | Fixed: T039, T025, T030, T033 |
-| B3 hidden-link retired role | Fixed: T014, T015, T025 |
-| Order of Phase 2 and Phase 3 | Fixed: T009, T010, T015 |
-| F-051 families and design system | Fixed in T017, T024, T029, T032, T035, T037. The consequences are B4 and B5 |
-| Connector request identifier; log values and later-entry failure | Fixed: T011 |
-| Manual-result refusals; empty set never "Met" | Fixed: T033 |
-| Live and sandbox target refused | Fixed: T021 |
-| Administrator with a business role | Fixed another way: T018 (Reviewer note 1). Acceptable |
-| Failed reference read; T-AUX-03 moved earlier | Fixed: T025, T023 |
-| Waiver records, trace tags, "in part", critical count | Fixed |
+| B4 F-051 screen list | **Fixed:** CR-16; T017 and T037 name the three files; the screen-list test stays unchanged |
+| B5 constitution P21 | **Fixed:** T039 lists screens, states, sizes, themes and the comparison table; T006 updates the plan. See B6 |
+| Base merge | **Fixed** (`df36bd5`) |
+| Ring-fence filter | **Fixed:** `ring-fenc` |
+| Pass 1 B1 to B3 and its "worth fixing" items | Still fixed |
 
 ## Blocking
 
-- **B4. `tasks.md` T017 and T037: F-051's screen-list check will fail, and no task is allowed to fix it.**
-  - **Wrong:** on the base, `tests/unit/design-screen-list.test.ts` ("has a table row for every route of the web app") calls `routesWithoutRow()` in `scripts/list-routes.ts` (**Observed**). It reports:
-    - a built navigation item with no entry in `ROW_OF_BUILT_ITEM` (only `home`, `stakeholders`, `organisations`);
-    - a `registerFeaturePage` key with no entry there;
-    - a feature folder imported by `Shell.tsx` that is not in `FEATURES_WITH_ROWS`.
-  - T017 and T037 do all three (`admin`, `access-report`, `features/admin`, `features/access-report`).
-  - A fix needs new rows in the "Screens" table of F-051's `plan.md`, plus edits to `scripts/list-routes.ts` and `tests/e2e/design-screens.ts`. No task or CR names F-051 (**Observed**), and `tasks.md` "Other features' files" forbids the edit without a CR.
-  - **Effect:** the implementer must stop, or leave a red test. The failure is **Inferred** from the code; it was not run.
-  - **Fix:** add a CR on F-051 to `architecture/change-requests.md`, and name the three files in T017 (Admin and access report). Add the new screens and their states to `design-screens.ts`, so the theme checks cover them.
-
-- **B5. `tasks.md` T039: the screen evidence does not meet constitution P21.**
-  - **Wrong:** the base holds constitution 1.5.0, approved at G1 on 8 Dec (`governance/approvals/project/G1.yaml`; the hash matches, **Observed**). P21 applies to every later feature that adds or changes a screen. It asks for pictures from the started system at the listed viewports, themes and **named states** (loading, empty, error, masked and so on). Each picture is compared with `design/design-system.md`, and each difference is fixed or **recorded with its reason**.
-  - T039 takes each section at two sizes. It names no state and no theme, leaves out the changed existing screens (`contracts/admin-area-ui.md` §6a), and records no difference.
-  - F-034's plan and its Constitution Check were written against 1.4.0, so no approved file lists the screens and states.
-  - **Effect:** F-034's screens would not count as built at G5. The implementer may only tick boxes.
-  - **Fix:** in T039, list the screens (four sections, the access report, the §6a changes) and their states (for example loading, empty, error, refused, "cannot be read", retired value, masked field) and the themes. Require a short comparison table in `implementation-notes.md` with each difference fixed or recorded.
+- **B6. `tasks.md` T039, "Complete or failing": adding the loading states to `design-screens.ts` makes F-051's theme check fail.**
+  - **Wrong:** T039 says to add the states of rows 1 to 6 to `tests/e2e/design-screens.ts`. Rows 1 to 5 each include "loading".
+  - `tests/e2e/design-theme-checks.spec.ts:95` calls `waitUntilLoaded` on every entry. That waits until no element with `data-testid="skeleton"` is left (`design-screens.ts:234`). `LoadingState` is that skeleton (**Observed**).
+  - A held-reply loading entry therefore times out (**Inferred**; not run). T039 requires the same theme check to pass.
+  - **Effect:** the implementer must stop, or change F-051's check. CR-16 covers only entries and the `feature` type, so neither `design-theme-checks.spec.ts` nor the wait may be changed.
+  - **Fix (recommended):** in T039, add every state of rows 1 to 6 **except loading** to `design-screens.ts`. Say that `admin-screenshots.spec.ts` still pictures the loading states in light, dark and contrast, so P21 is still met.
+  - **Other choice:** widen CR-16 so that an entry marked as loading skips only that wait.
 
 ## Worth fixing
 
-- **The base merge (analysis M1)** is still open, and your feedback asked for it first. The plan-stage files are staged, not committed. `tasks.md` "Before T001" makes the implementer stop without it, so nothing wrong gets built. Merge before approving, so the B4 and B5 edits are written against what is on the base.
-- **`tasks.md` "Running tests" item 4:** the filter `ring-fence` does not match `tests/integration/seed-ring-fencing.test.ts` (**Observed** file name). Use `ring-fenc`. WVR-E2E-01 says ring-fence tests are never left out.
+- **`tasks.md` T039, `ADMIN_SHOTS=1 npm run test:e2e -- admin-screenshots`:** `scripts/run-e2e-with-profile.ts` records that setting a variable by hand on the command line is refused by the agent permission policy (**Observed** comment; the refusal was not tried). The existing picture runs are npm scripts. Add a script such as `test:e2e:shots-admin`, and name `package.json` in T039.
+- **`tasks.md` T023 and CR-17, the label "Status scale":** the approved term is "Status rating scale" (FS §5.4; `spec.md` Story 1 scenario 9, FR-001). The new label exists only to pass F-051's word scan. Approving as written accepts a screen name that differs from the baseline. F-025 will have to show "status rating" (FS-PRI-01), so the scan will meet this word again. Either confirm the label in the G4 note, or widen CR-17 to let the exact words "Status rating scale" through.
 
-Assumed defaults and acceptances for the approver:
+Assumed defaults and decisions for the approver:
 
-| Item | What is assumed | Note |
+| Item | What approving accepts | Note |
 |---|---|---|
-| Analysis I1 | Admin doors refuse while access settings are unusable; the spec says read-only | More restrictive; in the G3 "Not met" list |
-| Analysis I2 | A refused access-report call writes no F-006 entry | US9 scenario 4 met in part |
-| Analysis V1 | F-051's Home chart need not mark a retired organisation type | A count is not a record or link |
-| Reviewer note 1 | No seeded administrator with a business role; T018 grants it for one run | Sound |
-| Reviewer note 2 | Out-of-scope ids stay named in T024 and T040 | They are not claimed |
-| WVR-PERF-01 | The record applies although its text still opens "Needs input" | Confirm it is final |
+| CR-17 | F-051's scan lets through the exact string `"status-rating"` | Narrow, with planted cases that must still be found. Sound |
+| Status scale | The list's screen name | See "Worth fixing" |
+| Analysis U2 | G3 accepted the ADRs | Say so in the G4 note |
+| Reviewer note 3 | The G5 pack step copies T039's table; browser tests start the system from the `start:local` definition | Sound |
+| I1, I2, V1, notes 1 and 2, WVR-PERF-01 | Already accepted in tasks feedback 2 | No change |
 
 ## Checked and found sound
 
-- The test rules match WVR-E2E-01 on the base, including the full browser suite in the G5 round.
-- The store-call limits match `plan.md`: 12 counts per page and three reference reads per record request.
-- The hidden-link case has a refusal and a grant on the same person, both taken from the answer key.
-- The F-051 component families named in the tasks exist on the base.
-- `spec.md`, `plan.md` and `data-model.md` hashes equal those listed in `tasks.md` and `analysis.md`.
-- The pass 1 items under "Checked and found sound" still hold: G3 conditions first, every FR and SC has a task, and failing tests come before code.
+- CR-16's delta satisfies what `scripts/list-routes.ts` and `design-screen-list.test.ts` check: built items, registered pages, rows 28 and 29, and F-050's first 12 entries.
+- CR-17 is needed: the scan's `rating` pattern matches `status-rating`. The admin contract adds no other use of the word.
+- T039 covers every state the feedback names, and every change in `contracts/admin-area-ui.md` §6a. Sizes and themes match the feedback.
+- "Running tests" item 5 names filters that each match a test file.
+- `spec.md` and `plan.md` are unchanged. The hashes in the G4 pack equal the files.
+- The analysis report has one critical count (0). The traceability check reports no gap.

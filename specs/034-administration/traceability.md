@@ -10,7 +10,7 @@
 | FR-002 | T008, T019, T020, T023, T024 | n/a |
 | FR-003 | T002, T006, T007, T020, T023, T024, T025, T026, T040 | n/a |
 | FR-004 | T019, T020, T023, T024 | n/a |
-| FR-005 | T002, T006, T019, T020, T025, T026, T040 | n/a |
+| FR-005 | T002, T006, T019, T020, T025, T026, T039, T040 | n/a |
 | FR-006 | T009, T010, T019, T020 | n/a |
 | FR-007 | T019, T020 | n/a |
 | FR-008 | T001, T014, T019, T020, T025, T026 | n/a |
@@ -34,14 +34,14 @@
 | FR-026 | T033, T034, T035 | n/a |
 | FR-027 | T008, T009, T010, T033, T034, T035 | n/a |
 | FR-028 | T013, T018, T033, T034 | n/a |
-| FR-029 | T016, T017 | n/a |
-| FR-030 | T023, T024, T039 | n/a |
+| FR-029 | T006, T016, T017, T039 | n/a |
+| FR-030 | T006, T023, T024, T039 | n/a |
 | FR-031 | T016, T017, T040 | n/a |
 | FR-032 | T001, T007, T018, T034, T038 | n/a |
 | FR-033 | T014, T015 | n/a |
 | FR-034 | T009, T010, T014, T015 | n/a |
-| FR-035 | T036, T037 | n/a |
-| FR-036 | T016, T017, T036, T037, T039 | n/a |
+| FR-035 | T036, T037, T039 | n/a |
+| FR-036 | T006, T016, T017, T036, T037, T039 | n/a |
 | FR-038 | T024 | n/a |
 | FR-039 | T024 | n/a |
 | FR-044 | T040 | n/a |
@@ -117,3 +117,5 @@
 Requirements without tasks: none
 Tasks without trace IDs: none
 IDs in tasks not in spec: none
+
+TRACEABILITY PASSED

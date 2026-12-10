@@ -9,6 +9,7 @@
 **How they are made:**
 - Ids CR-01, CR-02 and CR-03 are the spec's own (FR-017, FR-020, FR-001). CR-04 to CR-15 continue the same series. All are F-034's.
 - CR-13, CR-14 and CR-15 were added by plan feedback 1.
+- CR-16 and CR-17 were raised at the tasks stage (tasks feedback 2, 8 Dec 2026), after the base brought F-051. Their exact deltas are under the table, not in `contracts/cross-feature-deltas.md`.
 - Exact deltas: `contracts/cross-feature-deltas.md` (D-nn matches CR-nn).
 - Each change is made at implement, in the task that needs it, after a test that fails against the current artefact, with the owning file's version raised where it has one.
 
@@ -34,6 +35,20 @@
 | CR-13 | F-014 `register-bff.openapi.yaml` (1.2.0), `register-doors.ts`, `roles-seen.ts`, `StakeholderListPage.tsx`. **F-014's code owner reviews it** | `includeRetired=true` is the hub administrator's only; the list reply gains `retiredRolesSeen` for the filter | FR-008; G02 option B | **Yes**: other users now get 403 | No | ADR-F034-01 |
 | CR-14 | F-005 records mock `store.ts`, `SPEC.md`; new `packages/canonical-model/weeks.ts` | Usage seed moves by whole weeks; seeded `createdon` and `modifiedon` are kept | FR-034, SC-005 | No for existing rows (none carries those columns) | No | ADR-F034-04 |
 | CR-15 | F-013 `records-bff.openapi.yaml`, `record-doors.ts`, `FieldValue.tsx`, `ProvingRecordPage.tsx` | Record views carry the current name and "Retired" for `interactionType`, `sentiment`, `category` | FR-003, FR-005 | No: an optional property | No | ADR-F034-02 |
+| CR-16 | F-051 `plan.md` "Screens" table; `scripts/list-routes.ts`; `tests/e2e/design-screens.ts` | Screen-list rows and theme checks for the admin area and the access report | FR-029, FR-036; constitution P21 | No: rows and entries are added | No | — |
+| CR-17 | F-051 `tests/unit/design-banned-patterns.test.ts` | The scan lets through the exact quoted list key `"status-rating"`, and nothing else | FR-001, FR-002 | No | No | — |
+
+**CR-16 delta. Accepted** by the product owner, owner of F-051 (tasks feedback 2).
+1. `specs/051-design-system-families-for/plan.md`, "Screens (FR-056)": add row 28 (admin area: Reference lists, Settings, Usage, Success measures) and row 29 (Access report). Take `admin` out of the list in row 6, because it is built.
+2. `scripts/list-routes.ts`: `ROW_OF_BUILT_ITEM` gains `admin: 28` and `"access-report": 29`; `FEATURES_WITH_ROWS` gains `"admin"` and `"access-report"`.
+3. `tests/e2e/design-screens.ts`: entries for the new screens and their states, and `"F-034"` in the `feature` type. F-050's first 12 entries keep their places.
+4. `tests/unit/design-screen-list.test.ts` does not change.
+
+**CR-17 delta. Proposed:** tasks feedback 2 did not cover it; approving G4 accepts it.
+- **Why:** the scan fails on the word "rating" anywhere in the web app's code. CR-06 puts the list key `"status-rating"` into the generated `register-types.ts`, and the admin screen sends it. **Inferred** from the test's pattern; not run.
+- **Change:** before matching, the scan blanks the exact quoted string `"status-rating"`. Planted cases show that `Status rating`, `"relationship-rating"` and `Relationship score` are still found.
+- **Screen words:** the list is labelled "Status scale", so no visible text uses the banned word.
+- **If refused:** the list key must be renamed in the F-014 contract, `data-model.md` and the answer-key schema, which needs G3 again.
 
 **Not changed:**
 - F-008's event list (`admin.action` exists) and F-008's access-report door and contract.
