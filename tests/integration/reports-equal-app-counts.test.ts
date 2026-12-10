@@ -56,6 +56,8 @@ interface Counts { interactions: number; commitments: number; risks: number }
 function matching(app: Awaited<ReturnType<typeof appRecords>>, query: Query) {
   const from = query.from ?? `${Number(anchor.slice(0, 4)) - 1}-${anchor.slice(5, 7)}-01`;
   const to = query.to ?? anchor;
+  // With no `to` date a commitment due later and an open risk of any age count too (FR-003, FR-004).
+  const noEndDate = query.to === undefined;
   const inPeriod = (day: string) => day >= from && day <= to;
   const peopleOf = (artefactId: string) => links.filter((link) => link._srih_artefact_value === artefactId)
     .map((link) => String(link._srih_person_value)).filter((person) => app.people.has(person));
@@ -67,12 +69,14 @@ function matching(app: Awaited<ReturnType<typeof appRecords>>, query: Query) {
   const interactions = app.interactions.filter((row) => inPeriod(canberraDay(row.fields.occurredAt!)) && ofOrganisation(row.id));
   const commitments = app.commitments.filter((row) => {
     const due = row.fields.dueDate;
-    if (row.fields.status === "done" || (due !== null && !inPeriod(due.slice(0, 10)))) return false;
+    const day = due?.slice(0, 10);
+    if (row.fields.status === "done" || (day !== undefined && (day < from || (!noEndDate && day > to)))) return false;
     return query.organisation === undefined || (visibleSources.has(sourceOf(row.id)) && ofOrganisation(sourceOf(row.id)));
   });
   const risks = app.risks.filter((row) => {
     const record = seeded.get(row.id)!;
-    return record.form.srih_status === "open" && inPeriod(dayFromAnchor(dateOffsets.get(record.itemId)!)) && ofOrganisation(row.id);
+    return record.form.srih_status === "open" && (noEndDate || inPeriod(dayFromAnchor(dateOffsets.get(record.itemId)!)))
+      && ofOrganisation(row.id);
   });
 
   const split = (wanted: boolean): Counts => {

@@ -1,11 +1,11 @@
 # G5 pack — F-027 dashboards and role-based views — prepared by agent for human review
 
-**Ready for review.** All tasks are ticked. The feature passes its own tests. The whole-product suites still have
-failures that are not from this feature (section 5), mostly browser checks left behind by earlier screen changes.
+**Ready for review.** Second round, after PR feedback 1: convergence tasks T073 to T079 are built (section 1a). All
+tasks are ticked. Browser checks left behind by earlier screen changes still fail (section 5).
 
 Before you decide:
 
-1. **Commit the working-tree changes** (the builder does not commit).
+1. **Commit the working-tree changes** (the commit command was refused to the builder, so "one task per commit" is not met).
 2. **Run the secret scan** (`gitleaks detect --source . --config .gitleaks.toml --no-banner`); the builder may not.
 3. **Run the Spectral lint** on the three contracts (DEC-F027-11); it is not installed here, so P5 is not marked passed.
 
@@ -17,14 +17,32 @@ The files of `sdd/F-027` with the working-tree changes committed. `S/` is `specs
 |---|---|
 | `S/spec.md` | `ca88d6843ace` |
 | `S/plan.md` | `1072cebf59e4` |
-| `S/tasks.md` | `0171eb7b292c` |
-| `S/implementation-notes.md` | `738af212d259` |
+| `S/tasks.md` | `9d9a58e67331` |
+| `S/implementation-notes.md` | `2819e0b050e2` |
 | `S/data-model.md` | `f256ae58079e` |
 | `S/quickstart.md` | `b30a27090166` |
 | `S/contracts/reports-bff.openapi.yaml` | `8a893a86ac3e` |
 | `S/contracts/reports-powerbi.openapi.yaml` | `d14129ae9337` |
 | `S/sandbox-handoff.md` | `028f39147fee` |
-| `data/synthetic/answer-key/reports-answer-key.json` | `d168048d96d4` |
+| `data/synthetic/answer-key/reports-answer-key.json` | `3a21f7757a7a` |
+
+## 1a. What changed after PR feedback 1
+
+| Change | Task |
+|---|---|
+| Export, board pack and personal views decide access again before answering a repeated request | T073 |
+| With no `to` date, later commitments and open and escalated risks of any age count (departs from `data-model.md` §2.2, §2.3, §4.6) | T074 |
+| A list's saved view keeps the record table of a filter value | T075 |
+| Default period and drill page size are settings rows | T076 |
+| `npm run probe -- --reports-door <plan>` tests the reports door | T077 |
+| "SIMULATED DATA" footer follows the connector mode | T078 |
+| Exports hold the four headline totals; a long table goes on over further slides (departs from `data-model.md` §7) | T079, review |
+
+**Not changed:** the shared circuit breaker. One viewer's failing view can still open it for everyone for 30 s; changing
+it would change DEC-F027-06, the port contract and two approved fault tests. A proposal for the architect is in the notes.
+
+**Decision for code owners and the security lead:** other features' write routes still answer a repeated key before
+deciding access again (the shared `once()` helper).
 
 ## 2. Summary
 
@@ -50,14 +68,27 @@ and "P10 gaps for the code gate".
 | T039, T051 | keyboard, no-match and failed-export browser cases | added after the screen |
 | T058, T062 | some fault cases; AI-off | the behaviour was already there; AI-off fails against a temporary broken route |
 | T071, T072 | probe, idempotency, export sweeps | sweeps have broken-content cases that fail |
+| T073, T076, T078, long table | repeated delete; out-of-range setting; live-mode footer; empty table | they state behaviour that already held; the other cases of each failed first |
 
 ## 4. Trace coverage
 
 `check_traceability.py --stage implement`: **passed** (every requirement has a task and a test).
 
-## 5. Check results (Observed, 10 Dec, simulated mode)
+## 5. Check results (Observed, 10 and 11 Dec, simulated mode)
 
 No independent E-review was run by the builder (A1 rule 11).
+
+**This round (after PR feedback 1):**
+
+| Check | Result |
+|---|---|
+| Build; type check; lint (`token-use: 0 findings`) | pass |
+| Tests affected since `main` (914 files) | 913 passed; 1 failed (`reports-equal-app-counts` still had the old period rule), updated, passes |
+| `foundation-scan`; `bundle-size` | pass |
+| Dashboards and smoke browser specs | 123 passed, 71 skipped |
+| Residency; Graph scopes; traceability scripts | **not run** this round (the builder may not run them); no region or Graph scope changed |
+
+**First round (before T073), for the checks not repeated:**
 
 | Check | Result |
 |---|---|
@@ -92,7 +123,10 @@ No independent E-review was run by the builder (A1 rule 11).
 | OI-F027-01 to -05 (label on files, D14, REG-004, pack text) | their owners |
 | An engager with no records of their own sees zeros under "Me"; should the seed give V1 some? | product owner |
 | `access.mismatch` is logged on ordinary report reads (link rows), so an F-011 alert on it would be noisy | architect |
-| `npm run probe` reports the reports door `not-tested`; `tests/system/access-probe-reports.test.ts` covers it | F-043's owner |
+| `npm run probe` alone reports the reports door `not-tested`; no npm script writes the plan `--reports-door` takes | F-043's owner |
+| Breaker counts every failed read of a view (section 1a) | architect (DEC-F027-06) |
+| `once()` replays before deciding access on other features' write routes | code owners; security lead |
+| Personal views on the risk register are not built (FR-021 covers framework lists only) | product owner |
 | `plan.md` names SCH-01 to SCH-05 (SCH-06 exists); `traceability.md` predates the task list | a person |
 | Every `ASSUMPTION:` in the notes | their owners |
 

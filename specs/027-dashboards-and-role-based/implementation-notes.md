@@ -570,6 +570,9 @@ working tree, uncommitted (the driver's snapshot commits may hold parts of them)
 | T079 | `system/reports-export` (headline totals, slide count) | 4 failed |
 | Review: long table | `unit/reports-pptx` | 1 failed; the empty-table case passed at once (P10 gap) |
 
+`integration/reports-equal-app-counts` (T-AREA-03) works out the period itself and still had the old rule: 6 cases
+failed after T074. Its rule for a request with no `to` date was changed to FR-003 and FR-004 as above.
+
 ### For re-approval at the code gate (departures from plan documents, none of them edited)
 
 - `data-model.md` §2.2 and §2.3, and §4.6 (left out): with no `to` date, commitments due at any later date count, and open
