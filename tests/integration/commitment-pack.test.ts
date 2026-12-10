@@ -11,6 +11,7 @@ import { layoutCommitments, type LaidCommitment } from "../../data/synthetic/com
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -191,7 +192,8 @@ describe("TS-38 the earlier commitments are as they were, except the stored word
     for (const record of recordsSeed().records) {
       const was = before.get(record.itemId);
       // F-018 (merged first) adds one hidden field to one setting; that change is its own (capture-pack.test.ts).
-      if (was && canonicalJson(withoutCaptureNoteField(was.mockSeedForm)) !== canonicalJson(withoutCaptureNoteField(record.mockSeedForm))) changed.push(record.itemId);
+      // F-033 (pack 2.18.0) changes two values and nothing else (tests/support/f033-earlier-rows.ts); both sides leave them out.
+      if (was && canonicalJson(withoutCaptureNoteField(withoutF033Changes(was.mockSeedForm, was.mockSeedForm))) !== canonicalJson(withoutCaptureNoteField(withoutF033Changes(record.mockSeedForm, was.mockSeedForm)))) changed.push(record.itemId);
     }
     // The setting `commitment.reminders` held a sentence, not a schedule the reminder rule can read (FR-013, ADR-F021-07):
     // F-021 gives it the default schedule as JSON, which is the one change beyond the three stored words.

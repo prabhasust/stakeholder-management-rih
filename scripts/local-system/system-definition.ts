@@ -24,6 +24,8 @@ import { DEFAULT_ASSISTANT_MOCK_PORT } from "../../mocks/assistant/server";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
+import { createExcelWorkbooksMock, DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT } from "../../mocks/excel-workbooks/server";
+import { createOnenoteNotesMock, DEFAULT_ONENOTE_NOTES_MOCK_PORT } from "../../mocks/onenote-notes/server";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
 import { createIdentityMockServer, type IdentityMockServer } from "../../mocks/identity/identity-mock-server";
@@ -49,7 +51,7 @@ import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
 import { createSimulatedReminderReads } from "../simulated-reminder-reads";
-import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedNotesWorkbooksMocks, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
@@ -77,6 +79,9 @@ export interface PortPlan {
   /** F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
+  /** F-033: the notes mock (SYS-005, 3449) and the workbooks mock (SYS-022, 3450), after the calendar mock. */
+  onenoteNotes: number;
+  excelWorkbooks: number;
   /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */
   saas: number;
   proxy: number;
@@ -128,6 +133,8 @@ export interface SystemContext {
   labelsRun?: StartedLabelsRun;
   /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
   outlook?: Partial<StartedOutlookMocks>;
+  /** F-033: the notes and workbooks mocks, their runs and per-user tokens. */
+  notesWorkbooks?: Partial<StartedNotesWorkbooksMocks>;
   /** F-041: the SaaS mock, its run and address. */
   saasMock?: { mock: SaasProductMock; runId: string; url: string; certificatePem: string };
   /** F-041: the connector and stores the backend and the background service share. */
@@ -190,8 +197,10 @@ function seedNames(): string[] {
 /**
  * F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`.
  * F-041: the SaaS seed likewise, by `saas-product-mock`.
+ * F-033 (ADR-F033-07): the notes seed by `onenote-notes` and the workbooks seed by `excel-workbooks`, so no generic
+ * `mock-SYS-005` or `mock-SYS-022` part is made.
  */
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-009", "sys-017"]);
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-009", "sys-017", "sys-005", "sys-022"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -360,6 +369,36 @@ const outlookCalendar: SystemPart = {
     return {
       name: "outlook-calendar", url: listening.url, stop: listening.close,
       ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The calendar mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-033's notes mock (SYS-005), on the same run manager. Making its run loads and checks the seed. */
+const onenoteNotes: SystemPart = {
+  name: "onenote-notes",
+  async start(context) {
+    const mock = createOnenoteNotesMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun();
+    const listening = await mock.listen(context.ports.onenoteNotes);
+    context.notesWorkbooks = { ...context.notesWorkbooks, notes: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
+    return {
+      name: "onenote-notes", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The notes mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-033's workbooks mock (SYS-022), on the same run manager. */
+const excelWorkbooks: SystemPart = {
+  name: "excel-workbooks",
+  async start(context) {
+    const mock = createExcelWorkbooksMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun();
+    const listening = await mock.listen(context.ports.excelWorkbooks);
+    context.notesWorkbooks = { ...context.notesWorkbooks, workbooks: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
+    return {
+      name: "excel-workbooks", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The workbooks mock has no seed loaded."); },
     };
   },
 };
@@ -623,6 +662,8 @@ export function systemDefinition(): SystemStep[] {
     assistantMock,
     outlookMail,
     outlookCalendar,
+    onenoteNotes,
+    excelWorkbooks,
     saasProductMock,
     {
       together: [
@@ -668,6 +709,8 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     assistant: Number(env.ASSISTANT_MOCK_PORT ?? DEFAULT_ASSISTANT_MOCK_PORT),
     outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
     outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
+    onenoteNotes: Number(env.ONENOTE_NOTES_MOCK_PORT ?? DEFAULT_ONENOTE_NOTES_MOCK_PORT),
+    excelWorkbooks: Number(env.EXCEL_WORKBOOKS_MOCK_PORT ?? DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT),
     saas: Number(env.SAAS_MOCK_PORT ?? DEFAULT_SAAS_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,

@@ -10,6 +10,8 @@ import { saasSeedForms } from "../../data/synthetic/saas-items";
 
 const MAIL_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/mail-seed.schema.json";
 const CALENDAR_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/calendar-seed.schema.json";
+const NOTES_SEED_SCHEMA_PATH = "specs/033-migration-import-and-knowledge/contracts/notes-seed.schema.json";
+const WORKBOOKS_SEED_SCHEMA_PATH = "specs/033-migration-import-and-knowledge/contracts/workbooks-seed.schema.json";
 
 const seedSchema = JSON.parse(readFileSync("specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json", "utf8")) as Record<string, unknown>;
 // The flows seed (SYS-007) adds the flows list and the flow-run fields, so its contract extends F-003's (F-012).
@@ -31,6 +33,9 @@ function schemaCheckFor(targetSysId: string): (written: unknown) => unknown[] {
   // F-017: the mail and calendar seeds have their own profiles of the F-003 contract (data-model §8).
   if (targetSysId === "SYS-002") return schemaProblems(MAIL_SEED_SCHEMA_PATH);
   if (targetSysId === "SYS-021") return schemaProblems(CALENDAR_SEED_SCHEMA_PATH);
+  // F-033: the notes seed (SYS-005) and the workbooks seed (SYS-022) have their own profiles of the F-003 contract.
+  if (targetSysId === "SYS-005") return schemaProblems(NOTES_SEED_SCHEMA_PATH);
+  if (targetSysId === "SYS-022") return schemaProblems(WORKBOOKS_SEED_SCHEMA_PATH);
   return (written) => checkStructure(seedSchema, written);
 }
 

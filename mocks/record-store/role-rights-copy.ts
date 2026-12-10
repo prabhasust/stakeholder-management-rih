@@ -30,6 +30,11 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_riskrelations: "business",
   // F-021: likewise for a commitment's history rows.
   srih_commitmenthistories: "business",
+  // F-033: the migration batch and rows, the knowledge session and its proposals are business records too.
+  srih_migrationbatches: "business",
+  srih_migrationrows: "business",
+  srih_knowledgesessions: "business",
+  srih_sessionproposals: "business",
   srih_documents: "business",
   // F-025 CR-F025-01 part C: the mock judges `view` only, so the owner rule for creating an assessment and the refusal of
   // edit and delete are not copied here; the refusal of a change at the store is RS-24 (table-privileges.ts).

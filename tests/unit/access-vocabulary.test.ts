@@ -16,6 +16,8 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
   "migration-row": "business",
+  // F-033 CR-F033-01 part D: a session's proposals are of the class `business`.
+  "session-proposal": "business",
   "stakeholder-group": "configuration", role: "configuration", topic: "configuration", category: "configuration",
   setting: "configuration", "ai-field-mode": "configuration",
 };

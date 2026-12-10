@@ -9,6 +9,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { createRelationshipItems, isRelationshipRow } from "../../data/synthetic/relationship-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -228,7 +229,16 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
   it("fr_027 every earlier row of the records seed is unchanged", () => {
     const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${PATHS.recordsSeed}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as ReturnType<typeof recordsSeed>;
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
-    for (const record of before.records) expect(now.get(record.itemId), record.itemId).toEqual(record);
+    // F-033 (pack 2.18.0) changes two values in earlier rows, and only these are left out of both sides
+    // (tests/support/f033-earlier-rows.ts): `srih_source` of the unverified person and organisation, and F-033's one field in
+    // the setting `access.hiddenFields`. Every other value of every earlier row is still compared.
+    type SeedRow = (typeof before.records)[number];
+    const comparable = (row: SeedRow | undefined, earlierRow: SeedRow): unknown => (row === undefined ? undefined : {
+      ...row,
+      mockSeedForm: withoutF033Changes(row.mockSeedForm, earlierRow.mockSeedForm),
+      ...(row.realInterfaceForm === undefined ? {} : { realInterfaceForm: withoutF033Changes(row.realInterfaceForm, earlierRow.mockSeedForm) }),
+    });
+    for (const record of before.records) expect(comparable(now.get(record.itemId), record), record.itemId).toEqual(comparable(record, record));
   });
 
   it("fr_027 the earlier features' answer keys are unchanged but for the pack version and the hashes of the seed files", () => {

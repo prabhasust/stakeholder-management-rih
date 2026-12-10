@@ -94,7 +94,15 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
     // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
     // owner assignments and the interactions its stale cases need, last again (F-021 merged first).
-    const allPackItems = builtLocalPack().pack.items;
+    // F-033 (pack 2.18.0) appends its notes pages and workbooks after F-025's items, last again (CR-F033-06); they are
+    // taken off the end first, and every item before them keeps the position it had.
+    const everyPackItem = builtLocalPack().pack.items;
+    // (The two access plants of CON-06 and CON-07 are the same kinds but sit with the other plants, earlier in the list.)
+    const isMigrationItem = (item: { kind: string }) => item.kind === "notes-page" || item.kind === "workbook";
+    let withoutMigration = everyPackItem.length;
+    while (withoutMigration > 0 && isMigrationItem(everyPackItem[withoutMigration - 1])) withoutMigration -= 1;
+    expect(withoutMigration).toBeLessThan(everyPackItem.length);
+    const allPackItems = everyPackItem.slice(0, withoutMigration);
     const relationshipIds = createRelationshipItems().map((item) => item.itemId);
     expect(allPackItems.slice(-relationshipIds.length).map((item) => item.itemId)).toEqual(relationshipIds);
     const packItems = allPackItems.slice(0, -relationshipIds.length);

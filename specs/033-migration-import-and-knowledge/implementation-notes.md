@@ -147,3 +147,75 @@ Also unresolved and already listed above: the 7 contract gaps (missing 403 and 4
 - **Note for T025:** `V-NOTES-PAGES`, `V-WORKBOOKS`, `V-ARIA-FILES`, `V-SESSION-TRANSCRIPTS` and `V-UNVERIFIED-AT-T` are the value ids T019 expects in `local-required-values.json`. Raising the pack version also requires updating the 2.17.0 literals in earlier tests (e.g. `all-seeds-pack-version.test.ts`); list them when T025 runs.
 - Round 4 checks (Observed 2026-12-10): `npm run type-check` and `npm run lint` pass; `check_residency.py` (12 unrecorded locations, 0 problems) and `check_graph_scopes.py` pass. Not run: full `npm test`, browser specs, smoke set, gitleaks, Spectral.
 - **Round 4 stop point:** 16 of 107 tasks ticked now (T016 to T020 added). Next unticked and not blocked: T021 to T025 (answer key, items, seeds, pack 2.18.0), then Phase 4 (mocks, T026 onward). Read the five new tests first: `tests/unit/migration-answer-key.test.ts`, `notes-workbooks-seeds.test.ts`, `migration-pack-safety.test.ts`, `migration-pack-counts.test.ts`, `tests/system/pack-version-migration.test.ts`. T021 to T025 were not started: they wire a new path through `generate-pack.ts` and re-derive every seed, and the full suite needed to prove the earlier features still pass does not finish inside the run limit here.
+
+## Round 6 (pr feedback 1): pack raise, earlier-row exemptions, T005 T009 T010 T021 to T024 ticked
+
+**Decisions (pr feedback 1), applied this round:**
+- Decision 1 (CR-F033-01 part F): the F-005 contract file `record-store-webapi.openapi.yaml` holds the batch, row, session and `srih_sessionproposal` columns with `x-canonical` mappings (built earlier in this round's working tree; `tests/contract/migration-record-tables.test.ts` 37 passed, Observed).
+- Decision 2 (CR-F033-06): the F-003 schemas `local-pack.schema.json` and `plants.schema.json` list `notes-page`, `workbook`, `aria-row`, `session-transcript` and nothing else.
+- Decision 3 (pack raise): `data/synthetic/config/pack.json` is 2.18.0 (next minor after 2.17.0 on this branch); the F-006 and F-009 schema pins (`access-answer-key`, `access-change-answer-key`, `directory-change-records`), `tests/helpers/pack-version.ts` (`BASE_PACK_VERSION` 2.17.0) and the capture-pack literal follow. `npm run generate`, `validate` and `reconcile` pass (Observed). **ASSUMPTION:** the number is final only when the base is merged; F-026 holds 2.18.0 on its own branch, so a person renumbers at the code gate.
+- Decision 4 (earlier-row checks): `tests/support/f033-earlier-rows.ts` leaves out exactly two values (`srih_source` of the one unverified person and organisation; `sessionProposal.proposedValues` in the setting `access.hiddenFields`) on both sides. Used in capture-pack (earlier), commitment-pack fr_032 and interaction-pack-items fr_030 (this round); all pass (Observed). The canonical-model table count is now 30 (`tests/unit/canonical-model.test.ts`; additive, CR-F033-01 D).
+- Decisions 5 to 7 are not built this round (see below).
+
+**Needs a person (blocks every test that starts the system):** the pack raise makes the directory step log GEN-024 (and GEN-009-R14), and the started system refuses a seed with no review record: `The seed GEN-024 has no review record yet` at `governance/approvals/004-sign-in-with-entra/directory-review-GEN-024.yaml`. Those records are human-owned (F-025 and F-026 had the product owner write theirs). Seen failing for this reason (Observed): `tests/system/migration-switches.test.ts` (9), `ask-permission-pack`, `assistant-permission-pack`, `earlier-features-on-pack-2-8`, `records-offline`, `f009-pack` byte-identical cases, `assistant-answer-key-isolation`. Until the records exist, door and mock tasks cannot be proven against a started system, so I did not build them.
+
+**Ticked (Observed 2026-12-10, `npm test -- <files>`):** T005 (37 passed), T009 and T010 (same file; canonical-model 76 passed; records-mock suites passed), T021 to T024 (T016 to T020 files: 55 passed; seed-routing, local-pack, capture-pack, framework-pack-items, register-pack-items, relationship-pack passed).
+**Not ticked:** T003 (`npm ci` needs approval), T025 (its "every mock's start-up test" and `npm test` need the review records above), T026 onward (not started; see above). T013's door-id part stays open.
+**Checks (Observed):** `npm run type-check`, `npm run lint`, `npm run build` pass. Not run: `check_residency.py`, `check_graph_scopes.py`, `check_gate.py` (each needed approval), gitleaks, full `npm test`, browser specs, smoke set.
+**Not mine, as in earlier rounds:** `tests/system/access-probe-records.test.ts` 600 s timeout (decision 8, left alone).
+
+### How to read this change (round 6)
+Start with `tests/support/f033-earlier-rows.ts`, then the three earlier tests that call it. Then `data/synthetic/config/pack.json` and the four schema pins. Generated files under `data/synthetic/` are output of `npm run generate`.
+
+## Round 7 (this run): Phase 4, the two mocks
+
+Gate check at start (Observed): G3 STALE only for `data-model.md`, `plan.md`, `research.md`, `threat-model.md` and `contracts/notes-workbooks-ports.md`, the five files T002 was told to update. Expected; a person re-approves at G5.
+
+**Progress**
+- T026 — `npm test -- tests/integration/notes-mock.test.ts`: failed first (module `mocks/onenote-notes/server` did not exist); 18 passed after T030.
+- T027 — `npm test -- tests/integration/workbooks-mock.test.ts`: failed first (module did not exist); 21 passed after T031.
+- T028 — `npm test -- tests/integration/notes-workbooks-mock-state.test.ts tests/security/notes-workbooks-mock-boundary.test.ts`: failed first (modules did not exist); 9 + 4 passed after T030 and T031.
+- T030 — notes mock built in `mocks/onenote-notes/` (`server.ts`, `notebook-store.ts`, `access-rules.ts`, `faults.ts`, `self-throttle.ts`, `description.ts`, `SPEC.md`). T026 and the notes parts of T028 pass.
+- T031 — workbooks mock built in `mocks/excel-workbooks/` (`server.ts`, `drive-store.ts`, `access-rules.ts`, `faults.ts`, `self-throttle.ts`, `description.ts`, `SPEC.md`). T027 and the workbooks parts of T028 pass.
+- Checks after these (Observed): `npm run type-check` and `npm run lint` pass; `tests/contract/seed-routing.test.ts` and `served-contracts.test.ts` pass.
+
+- T033 — `npm test -- tests/unit/migration-csv-reader.test.ts tests/unit/migration-templates.test.ts`: 14 + 25 passed. The failing-first run is Inferred (the modules did not exist; I did not run it separately).
+- T034 — `npm test -- tests/contract/workbooks-connector-read.test.ts`: 17 passed.
+- T038 — workbooks connector read path built in `connectors/excel-workbooks/`; T034 passes. `writeListTable` and `health` are stubs (A-T1, A-T2).
+- T039 — `npm test -- tests/unit/workbooks-gateway.test.ts`: failed first (module did not exist), 2 passed after `services/bff/src/exports/workbooks-gateway.ts`. Wired into `scripts/simulated-access-services.ts` (`workbooksFor`; `notesFor` still refuses until T062). The T035 read parts need a started system and are not proven (GEN-024).
+- T040 — ticked in an earlier step of this round; see tasks.md.
+
+**Assumptions for T033/T034/T038:** a header-only file is refused `empty`; a row whose key is over 100 characters is refused `bad_row` with its row number and no value; a table wider than 60 columns fails the contract check and is reported `bad_data` with rule `too_large` (hook in `get()`). A `duplicate`-mode page of exactly 500 rows becomes 501 and is refused `bad_data`.
+
+**Not ticked, and why**
+- T029 (and so T032): `npm test -- tests/system/notes-workbooks-started.test.ts` fails before any F-033 part starts: `The seed GEN-024 has no review record yet` at `governance/approvals/004-sign-in-with-entra/directory-review-GEN-024.yaml`. That file is human-owned (the same blocker as round 6). T029 is written and fails for that reason only; **T032's code is written** (`scripts/local-system/system-definition.ts`: ports 3449 and 3450, parts `onenote-notes` and `excel-workbooks` after `outlookCalendar`, `sys-005` and `sys-022` added to `SEEDS_WITH_THEIR_OWN_PART`; `scripts/local-system/start-system.ts`: free-port plan; `scripts/simulated-access-services.ts`: `StartedNotesWorkbooksMocks` and a gateway placeholder that throws until T039 and T062; `tests/helpers/started-system.ts`: `notesWorkbooks`). It type-checks but is **not proven** by a started system, so the box stays open. `served-contracts.ts` already held the F-033 entries from T015. T032 names `scripts/start-local.ts`; the parts and ports live in `scripts/local-system/`, so I edited those.
+
+### Decisions taken by default (round 7)
+- ASSUMPTION: "the mock key" in T030 and T031 is the run-bound token each mock run issues per seeded hub user (rules ON-03 and XW-03), as in the Outlook mocks. No other key exists for them. A token from a real identity service gets 401.
+- ASSUMPTION: the blank-workbook bytes are built by T073, after this mock. The workbooks mock takes the expected SHA-256 as the option `blankWorkbookSha256` (the test passes its own bytes' hash); with none given it accepts a ZIP-signed upload of at most 65,536 bytes. T073 or T032's start must pass the real hash so "any other bytes → 400" holds in the started system. This is a gap against the mock specification until then.
+- ASSUMPTION: a table is a named range; clearing a range that wholly holds a table removes it, and a new table over an existing table's range is refused 400 (Excel itself would also refuse). Not in the specification; needed so clear-then-write-then-add-table reads back the new content.
+- ASSUMPTION: `duplicate` mode on the notes mock repeats the first item of every list route (the specification names pages); `bad_data` replaces the reply of every read route with the seed's malformed fixture; on the workbooks mock `bad_data` replaces the three read routes only.
+
+### How to read this change (round 7)
+Start with `mocks/onenote-notes/notebook-store.ts` and `mocks/excel-workbooks/drive-store.ts` (the state and the access rule each applies), then the two `server.ts` files (route table, then one call's order of checks), then the four test files: `tests/integration/notes-mock.test.ts`, `workbooks-mock.test.ts`, `notes-workbooks-mock-state.test.ts` and `tests/security/notes-workbooks-mock-boundary.test.ts`. The T032 edits are small and in `scripts/local-system/`.
+
+## Round 8 (this run): stopped, no code change
+
+Gate check at start (Observed): `check_gate.py --feature 033 --gate G4` reports G3 STALE only for the five plan documents T002 updated; expected.
+
+Stopped before any edit. The review records for seeds GEN-024 and GEN-009-R14 (pack 2.18.0) are missing and are human-owned, so no started-system test can run. Details, options and the recommended action: `governance/stops/2026-12-10-F-033-seed-review-records.md`. No task ticked this round. T003 remains open (`npm ci` refused; the full suite does not finish in the run limit).
+
+Untracked `scratch-summ.mjs` in the repository root is a leftover test-report helper from an earlier round and is not part of the change; a person should delete it before the PR.
+
+## Fix round (verification failed)
+
+- Root cause of ~430 of the failures: seed GEN-024 (and GEN-009-R14, pack 2.18.0) has no review record under `governance/approvals/`, which is human-owned. Every started-system test fails on it. Not fixable here; see `governance/stops/2026-12-10-F-033-seed-review-records.md`.
+- Fixed two stale tests: `tests/unit/record-store-mapping.test.ts` (30 tables, F-033 adds session proposals) and `tests/unit/records-mock-rules.test.ts` (RS-25 added). Not re-run: the test command needed approval and was refused.
+- Timeouts (5000 ms) in CLI-spawning tests are load effects of the full run; not changed.
+
+## Round 9 (this run): stopped, no code change
+
+Gate check at start (Observed): `check_gate.py --feature F-033 --gate G4` reports G3 STALE only for the five plan documents T002 updated (data-model, plan, research, threat-model, notes-workbooks-ports); expected, a person re-approves at G5.
+
+Still true (Observed): `governance/approvals/004-sign-in-with-entra/directory-review-GEN-024.yaml` does not exist, so every started-system test fails before F-033 starts. The two review records are human-owned and are the control for T-30, so none was written. Details and options: `governance/stops/2026-12-10-F-033-seed-review-records.md`.
+Also (Observed): `npx vitest run <file>` is refused for approval in this session, so no test could be run and no task could be seen failing then passing. Every remaining task (T035 onward) has a started-system test, so nothing was built unproven. No task ticked; 33 of 107 are ticked. No file other than this one was changed.

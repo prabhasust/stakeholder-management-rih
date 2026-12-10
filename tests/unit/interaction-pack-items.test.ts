@@ -12,6 +12,7 @@ import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/n
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { ROLE_IDS } from "../../packages/access-model/vocabulary";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
 import {
   dayT, hubUsers, idOfInteraction, interactionPlan, interactionRows, linkRows, maySee, organisationTree, PACK_2_7_0_COMMIT, PACK_VERSION,
   PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, seededTypes, sensitivityOf, sourceIds, textOf, type Row,
@@ -329,7 +330,10 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record.mockSeedForm]));
     // F-028 plants an opinion marker in the hidden notes of one hub interaction (FILTER-013); that one change is its own.
     // F-018 adds one hidden field to one setting (capture-pack-change.ts); that one change is its own too.
-    const withoutPlant = (form: Record<string, unknown> | undefined) => JSON.stringify(withoutCaptureNoteField(form)).replace(" OPINION-MARKER-CON11-013", "");
+    // F-033 (pack 2.18.0) changes two values and nothing else: see tests/support/f033-earlier-rows.ts. They are left out
+    // on both sides, judged by what the earlier row held.
+    const withoutPlant = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>) =>
+      JSON.stringify(withoutCaptureNoteField(withoutF033Changes(form, earlierForm))).replace(" OPINION-MARKER-CON11-013", "");
     // F-021 (CR-F021-10, FR-013) changes two kinds of item, each by one value: the three commitments stored "overdue" are
     // Open or In progress with the same due date, and the setting `commitment.reminders` holds the default schedule as JSON.
     const storedOverdue = earlier.records.filter((record) => record.mockSeedForm.srih_status === "overdue");
@@ -338,7 +342,7 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
     for (const record of storedOverdue) expect({ ...now.get(record.itemId), srih_status: "overdue" }, record.itemId).toEqual(record.mockSeedForm);
     for (const record of reminderSetting) expect({ ...now.get(record.itemId), srih_value: record.mockSeedForm.srih_value }, record.itemId).toEqual(record.mockSeedForm);
     const byF021 = new Set([...storedOverdue, ...reminderSetting].map((record) => record.itemId));
-    const changed = earlier.records.filter((record) => !byF021.has(record.itemId) && withoutPlant(now.get(record.itemId)) !== withoutPlant(record.mockSeedForm)).map((record) => record.itemId);
+    const changed = earlier.records.filter((record) => !byF021.has(record.itemId) && withoutPlant(now.get(record.itemId), record.mockSeedForm) !== withoutPlant(record.mockSeedForm, record.mockSeedForm)).map((record) => record.itemId);
     expect(changed).toEqual([]);
   });
 

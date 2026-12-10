@@ -13,6 +13,7 @@ import { compileJsonSchema, loadJsonSchema } from "../helpers/contract-validator
 import { PACK_VERSION } from "../helpers/pack-version";
 import { CASE_CHECKS } from "../support/capture-pack-cases";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { isF033SourceChange, withoutF033Changes } from "../support/f033-earlier-rows";
 import {
   captureItems, DAY, eventsOf, fieldsOf, key, KEY_PATH, messagesOf, notes, optedIn, outlookRecords, packFile, PLAN_PATH,
   seedFile, T, userOf, type Address, type CalendarEvent, type Message, type OutlookRecord,
@@ -173,8 +174,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
   const captureRecords = () => ["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates"].flatMap((entitySet) => recordsOf(entitySet));
 
   it("fr_034 every seed records the new pack version", () => {
-    // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-025 merged after F-021 and took 2.17.0 (pack-version.ts).
-    expect(PACK_VERSION).toBe("2.17.0");
+    // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-025 merged after F-021 and took 2.17.0; F-033 takes 2.18.0 (pack-version.ts).
+    expect(PACK_VERSION).toBe("2.18.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }
@@ -246,9 +247,10 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // F-021 (merged after F-018) changes one value in four records, checked exactly in commitment-pack.test.ts (TS-38):
     // the three commitments stored "overdue" and the `commitment.reminders` setting. Only that one value is left out.
     const withoutF021Value = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>) => {
-      // F-033 (CR-F033-06 E, pack 2.18.0): the one unverified person and the one unverified organisation now say
-      // `source: "aria-extract"`, the source of a migrated record. Only that one value is left out (tests/unit/migration-pack-counts.test.ts).
-      if (earlierForm.srih_verified === false && earlierForm.srih_source === "synthetic pack") { const { srih_source: _source, ...rest } = form ?? {}; return rest; }
+      // F-033 (CR-F033-06 E, pack 2.18.0): two values are left out and nothing else (tests/support/f033-earlier-rows.ts):
+      // `srih_source` of the one unverified person and organisation, and F-033's one field in the setting `access.hiddenFields`.
+      form = withoutF033Changes(form, earlierForm);
+      if (isF033SourceChange(earlierForm)) return form;
       if (earlierForm.srih_status === "overdue") { const { srih_status: _status, ...rest } = form ?? {}; return rest; }
       if (earlierForm.srih_key === "commitment.reminders") { const { srih_value: _value, ...rest } = form ?? {}; return rest; }
       return form;

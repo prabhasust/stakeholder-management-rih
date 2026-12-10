@@ -52,6 +52,8 @@ const RULES: MockRule[] = [
   { ruleId: "RS-22", summary: "Rows of srih_commitmenthistories are created and read only: every change, archive and delete is refused with 403, for every user. The closure note reads as null for a user without the column profile." },
   // F-021 CR-F021-01 part F (DEC-F021-01, narrowed).
   { ruleId: "RS-23", summary: "The reminder check persona reads only the listed commitment facts, the informed people, the commitment.reminders setting and, for a general commitment only, the title; any other column, table or write is refused with 403." },
+  // F-033 CR-F033-01 part E: the next free id after RS-24.
+  { ruleId: "RS-25", summary: "A change to a row of srih_sessionproposals (the decision) is refused with 403 unless the caller is the participant the proposal's session names, whatever their role; a proposal takes its session's scope and level." },
   // F-025 CR-F025-02: the next free id after F-021's RS-22 and RS-23 (F-021 merged first, so F-025's rule moved from RS-22).
   { ruleId: "RS-24", summary: "Rows of srih_assessments are created and read only: every change, archive and delete is refused with 403, for every user; a create with an id that exists is refused with 412." },
 ];

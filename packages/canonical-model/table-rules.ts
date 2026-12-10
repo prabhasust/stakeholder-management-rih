@@ -48,6 +48,7 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   // The target of a suggestion can be a record of any table, so the parent field names it.
   "ai-suggestion": { kind: "child-of", parentField: "targetRecord", parentTables: [] },
   "knowledge-session": { kind: "no-parent" },
+  "session-proposal": { kind: "child-of", parentField: "knowledgeSession", parentTables: ["knowledge-session"] },
   "migration-batch": { kind: "no-parent" },
   "migration-row": { kind: "child-of", parentField: "migrationBatch", parentTables: ["migration-batch"] },
   topic: { kind: "reference" },

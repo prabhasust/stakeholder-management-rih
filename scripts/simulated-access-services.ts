@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { AUDIT_LABELS_LIMITS, AuditLabelsConnector } from "../connectors/audit-labels";
 import { createDocumentStoreConnector, type DocumentLabelsPort } from "../connectors/document-store";
 import { createOutlookCalendarConnector } from "../connectors/outlook-calendar";
+import { createExcelWorkbooksConnector } from "../connectors/excel-workbooks";
 import { createOutlookMailConnector } from "../connectors/outlook-mail";
 import { createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
@@ -16,6 +17,8 @@ import { seededUsers } from "../data/synthetic/seeded-users";
 import type { StartedDocumentsMock } from "./simulated-assistant-services";
 import type { OutlookCalendarMock } from "../mocks/outlook-calendar/server";
 import type { OutlookMailMock } from "../mocks/outlook-mail/server";
+import type { ExcelWorkbooksMock } from "../mocks/excel-workbooks/server";
+import type { OnenoteNotesMock } from "../mocks/onenote-notes/server";
 import type { RecordStoreRun } from "../mocks/record-store/server";
 import { loadSimulationLabelSettings } from "../mocks/sys-010-audit-labels";
 import { createAccessLog } from "../services/bff/src/access/access-log";
@@ -26,6 +29,7 @@ import type { EnvironmentProfile } from "../services/bff/src/config/environment-
 import { createDocumentsGateway } from "../services/bff/src/documents/documents-gateway";
 import type { SourceGateways } from "../services/bff/src/interactions/source-gateways";
 import { createCalendarGateway } from "../services/bff/src/outlook/calendar-gateway";
+import { createWorkbooksGateway, type UserWorkbooks } from "../services/bff/src/exports/workbooks-gateway";
 import { createMailGateway } from "../services/bff/src/outlook/mail-gateway";
 import { createRecordsGateway } from "../services/bff/src/records/records-gateway";
 import { createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
@@ -60,6 +64,35 @@ export interface StartedOutlookMock<Mock> {
 export interface StartedOutlookMocks {
   mail: StartedOutlookMock<OutlookMailMock>;
   calendar: StartedOutlookMock<OutlookCalendarMock>;
+}
+
+/** What the start knows about the notes mock (SYS-005) and the workbooks mock (SYS-022) it started (F-033 T032). */
+export interface StartedNotesWorkbooksMocks {
+  notes: StartedOutlookMock<OnenoteNotesMock>;
+  workbooks: StartedOutlookMock<ExcelWorkbooksMock>;
+}
+
+/**
+ * F-033: the notes and workbooks gateways on the two mocks. The workbooks gateway (T039) reads as the signed-in user,
+ * with that user's own run token on the workbooks mock. The notes gateway is T062; until it exists the backend holds
+ * none and the answer is a refusal, never an empty success (fail closed).
+ */
+export const NOTES_GATEWAY_NOT_BUILT = "The notes gateway is not built yet (F-033 T062).";
+export function createSimulatedNotesWorkbooksGateways(mocks: StartedNotesWorkbooksMocks): {
+  workbooksFor: (claims: { oid: string }, requestId: string) => UserWorkbooks;
+  notesFor: () => never;
+} {
+  const workbooks = createWorkbooksGateway(
+    createExcelWorkbooksConnector({
+      environment: "developer", mode: "simulated", simulatedUrl: mocks.workbooks.baseUrl, processingLocation: "Australia",
+      caCertificatePem: mocks.workbooks.certificatePem,
+    }),
+    (claims) => (Object.hasOwn(mocks.workbooks.tokens, claims.oid) ? mocks.workbooks.tokens[claims.oid] : undefined),
+  );
+  return {
+    workbooksFor: (claims, requestId) => workbooks.forUser({ reference: claims.oid, token: "" }, requestId),
+    notesFor: () => { throw new Error(NOTES_GATEWAY_NOT_BUILT); },
+  };
 }
 
 /** The mocks "View source" reads through; both are needed or the source doors answer 503. */

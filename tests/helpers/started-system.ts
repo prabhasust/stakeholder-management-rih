@@ -22,7 +22,7 @@ import type { SendRequest, WebhookOutcome } from "../../packages/saas-domain/typ
 import type { SupportAlert } from "../../services/background/src/domain/ports/support-alert-sink";
 import type { WebhookDoorPlan } from "../../mocks/ring-fence-probe/webhook-door-run";
 import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
-import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedNotesWorkbooksMocks, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
 import type { SecurityEventOutbox } from "../../packages/security-domain/src/ports";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
@@ -95,6 +95,8 @@ export interface StartedSystem {
   records: RecordsMockControls;
   /** F-017: the mail and calendar mocks, their runs and one delegated token per seeded hub user. */
   outlook: StartedOutlookMocks;
+  /** F-033: the notes and workbooks mocks, their runs and one delegated token per seeded hub user. */
+  notesWorkbooks: StartedNotesWorkbooksMocks;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
@@ -441,6 +443,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
     outlook: context.outlook as StartedOutlookMocks,
+    notesWorkbooks: context.notesWorkbooks as StartedNotesWorkbooksMocks,
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
