@@ -6,6 +6,7 @@
 // - A file the store no longer has: the page says M-22 in one line, and nothing else on it changes.
 // - A document being moved shows only M-19 and a way back (FR-020).
 // - T082: "Change details" (UI-04) opens over the page for a user who may change the document.
+// - T086: "Edit in Microsoft 365" opens the edit address in a new tab, only when the backend gives one.
 // Open and Download fetch the bytes as the user through the hub's content door, which sends them with the safe headers; the
 // hub keeps no copy. A title or file name is always text, never markup (FR-006).
 import { useEffect, useState } from "react";
@@ -167,6 +168,11 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
     <>
       {view.actions.open && <PrimaryButton label="Open" onClick={() => void fetchFile("inline")} />}
       {view.actions.download && <SecondaryButton label="Download" onClick={() => void fetchFile("attachment")} />}
+      {view.actions.editInMicrosoft365 && view.editAddress !== null && (
+        // A plain navigation to the file in its own folder, in a new tab: the hub makes no copy and sets no lock, and
+        // the address is used exactly as the backend gave it (FR-016, DEC-F024-08).
+        <a href={view.editAddress} target="_blank" rel="noopener noreferrer" className="button-secondary">Edit in Microsoft 365</a>
+      )}
       {view.actions.change && <SecondaryButton label="Change details" onClick={() => setDialog("change")} />}
       {view.actions.link && <SecondaryButton label="Link a record" onClick={() => setDialog("record")} />}
       {view.actions.link && <SecondaryButton label="Link a person" onClick={() => setDialog("person")} />}
