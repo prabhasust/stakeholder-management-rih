@@ -27,7 +27,7 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from sdd_cloud.actions import ActionRefused, choose_action, row_for
+from sdd_cloud.actions import ActionRefused, choose_action, ready_features, row_for
 from sdd_cloud.agent_context import delegation_refusal, in_agent_session
 from sdd_cloud.audit_trail import AuditReadError, merged_audit
 from sdd_cloud.backends import open_runner, open_store
@@ -182,6 +182,29 @@ def send(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, 
     if runner is None:
         lines.append("No Cloud Run here, so the run stays queued until the scheduled dispatcher starts it.")
     else:
+        lines.append(dispatch_queue(store, runner, config.slots).text())
+    return "\n".join(lines)
+
+
+def run_ready(repo: Path, config: CloudConfig, store, driver: Path, runner) -> str:
+    """Spec FR-56: queue every feature `sdd status` shows as ready and that is not on hold, with
+    `run`'s own checks for each; then one dispatcher pass. A feature a check refuses is skipped
+    with the reason, and the others are still queued. Returns what was queued and skipped."""
+    lines, queued = [], 0
+    for feature_id in ready_features(driver_status(repo, config, driver)):
+        if on_hold(store, feature_id):   # spec FR-52
+            lines.append(f"{feature_id}: skipped: on hold (allow it with: sdd-cloud release {feature_id})")
+            continue
+        try:
+            run_id = run(repo, feature_id, config, store, driver)
+        except (CliRefusal, ActionRefused, LeaseError, GitRefusal) as refusal:
+            lines.append(f"{feature_id}: skipped: {refusal}")
+            continue
+        lines.append(f"{feature_id}: queued as run {run_id}")
+        queued += 1
+    if not lines:
+        return "nothing is ready to queue: sdd status shows no ready feature."
+    if queued and runner is not None:
         lines.append(dispatch_queue(store, runner, config.slots).text())
     return "\n".join(lines)
 
@@ -399,7 +422,13 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     store, driver = open_store(), repo / config.driver
     name, email = git_identity(repo)
     who = f"{name} <{email}>"   # logged by the lease commands (FR-26: who broke a lease)
+    if args.command == "run" and args.ready:
+        if args.feature_id:
+            raise CliRefusal("run takes a feature or --ready, not both.")
+        return run_ready(repo, config, store, driver, open_runner(config.region))
     if args.command == "run":
+        if not args.feature_id:
+            raise CliRefusal("run needs a feature (run F-NNN), or --ready for every ready feature.")
         return send(repo, args.feature_id, config, store, driver, open_runner(config.region),
                     merge_refs=args.merge_refs, on_conflict=args.on_conflict, priority=args.priority)
     if args.command == "pull":
@@ -434,7 +463,9 @@ def command_line() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sdd-cloud", description="Run SDD feature stages as cloud jobs.")
     commands = parser.add_subparsers(dest="command", required=True)
     run_command = commands.add_parser("run", help="send the feature's next stage to the cloud")
-    run_command.add_argument("feature_id")
+    run_command.add_argument("feature_id", nargs="?")
+    run_command.add_argument("--ready", action="store_true",
+                             help="queue every feature sdd status shows as ready and not on hold")
     run_command.add_argument("--merge", action="append", default=[], metavar="BRANCH", dest="merge_refs",
                              help="merge this branch into the feature branch before the stage (repeatable)")
     run_command.add_argument("--on-conflict", choices=MERGE_MODES, default="stop",

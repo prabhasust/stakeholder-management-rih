@@ -59,6 +59,17 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   `run --retry-failed` (plan 5.2, failed to queued) is in no phase 3 task: a failed lease is given
   back with `lease break`.
 
+### T059, T060: `run --ready`
+
+- **What it queues:** `sdd status`'s `ready` rows, in its order. `blocked` is not `ready`, so the
+  driver alone judges dependencies (`unmet_before_start`), as spec FR-56 says.
+- **A held feature** is skipped with the `release` command.
+- **Each feature goes through `run` itself,** so every check of `run` applies. A refusal is
+  printed as that feature's reason, and the loop goes on.
+- **After the loop,** one dispatcher pass starts what fits.
+- **A second call queues nothing new,** because a feature with a lease shows as `cloud` in
+  `sdd status`, not `ready`.
+
 ## Phase 3, pulled ahead: progress tracking (owner decision, 9 Dec 2026)
 
 - **The owner's words** (coordinator session, 9 Dec about 18:00): "need to add this as a

@@ -50,6 +50,12 @@ class Choice:
     stage_class: str
 
 
+def ready_features(rows: list[dict]) -> list[str]:
+    """Spec FR-56: the features `sdd status` shows as `ready`, in its order. A `blocked` feature is
+    not ready: whether its dependencies are merged is the driver's to judge, not the cloud's."""
+    return [row["id"] for row in rows if row["status"] == "ready"]
+
+
 def row_for(rows: list[dict], feature_id: str) -> dict:
     """The row of `sdd status --json` for one feature."""
     for row in rows:
