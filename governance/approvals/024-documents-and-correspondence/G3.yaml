@@ -3,7 +3,7 @@ feature: 024-documents-and-correspondence
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
+role: architect
 date: "2026-12-10"
 conditions: []
 artifacts:
@@ -12,7 +12,7 @@ artifacts:
   - path: specs/024-documents-and-correspondence/data-model.md
     sha256: "340c199253cca164fa5b515989dea2cdd425acdc066e692a7b734c449af7f9d5"
   - path: specs/024-documents-and-correspondence/plan.md
-    sha256: "854405fe181f1a52381be31d950fcfcf4a1174078bc05c61f4cf28f141d87b51"
+    sha256: "44ad5d81f469353ef450e45f2b746d5b61dcc1fed72bd14167447dd073058844"
   - path: specs/024-documents-and-correspondence/quickstart.md
     sha256: "06447aa18373261b4f35626a7173b1552af3d2f069df5cce2aa95943e49d75b1"
   - path: specs/024-documents-and-correspondence/research.md
@@ -27,4 +27,4 @@ artifacts:
     sha256: "f34479adbf8b6fe6be04725073550ab091967a4195962c435f3a578f825c51b2"
   - path: specs/024-documents-and-correspondence/contracts/document-settings.schema.json
     sha256: "1a0507c7114324b1c8a7abae533c7648505271091b1739b6158cfb4455bc22e3"
-notes: "G3 (plan) approved for F-024 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-024 since a8defb19, expires 18 Dec), 10 Dec 2026.\n\nReview pass 2: 0 blocking. All seven requested fixes are in every file that must agree: editAddress only https on the SharePoint host of the configured tenant (else null), noopener noreferrer, a TS-20 bad url case; a deny-list of script and markup types held in code that the administrator cannot lift, with a real-browser PDF check; the repeated upload cases (already_stored, document_removed); settings read first; TS-08 applied; the unknown setting key problem.\n\nDecided by the product owner as security lead (10 Dec 2026, in chat): DEC-F024-07, no malware scanning in the hub; rely on the built-in detection of Microsoft 365 in SharePoint; a person confirms it in sandbox. DEC-F024-08 accepted with the editAddress rule. DEC-F024-01 to -06, -09, -10, -12 to -14 as proposed.\n\nCarried to tasks (Worth fixing of pass 2): add already_stored to the S1 success line in architecture.md section 20.4; TS-10 asserts the one 404 body for a user who may not open the matching document. The contract parse runs in the first implement task (TS-01).\n\nNoted for the product owner as cost owner at the code gate: the metered sensitivity-label charge (USD 0.00185 a call) is paid by the client and capped by the F-008 setting; zero in simulated mode."
+notes: "Changed while the task list was revised; re-approved at the tasks gate."

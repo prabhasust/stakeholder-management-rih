@@ -1,0 +1,12 @@
+gate: G4
+feature: 024-documents-and-correspondence
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/024-documents-and-correspondence/tasks.md
+    sha256: "6247570ebf5aff905922b1f8e9b0d7c3a4cbeac824bc3642e2fa111193009c2c"
+notes: "G4 (tasks) approved for F-024 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-024 since a8defb19, expires 18 Dec), 10 Dec 2026.\n\nReview pass 2: 0 blocking. The pass 1 blocking point is fixed: T097 takes the tablet pictures at 1024 x 768. Pack cases replace hand-written data (DOC-EDIT-BAD-URL cases, DOC-CAP-501); the task references, the topics-list 403 for every non-administrator persona, the G3 acceptance in the header, the reading-level check and the NFR-AVL-11 in part note are in. 106 tasks accepted (as F-023).\n\nCarried to the build (Worth fixing of pass 2): renumber the glossary item in checklists/open-items.md to OI-F024-12 to match plan.md; record the data-model section 11 pack additions in implementation-notes.md so the G5 pack shows them.\n\nThe base is merged into sdd/F-024 before the build, so the full suite has the F-021 pack test fix (667727dc)."
