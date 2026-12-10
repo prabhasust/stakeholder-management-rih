@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/capture-rate",
+  "title": "Capture rate record (one matched meeting, counted once)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_capturerate",
+  "x-scope-rule": "no-parent",
+  "x-owner-column": "user",
+  "x-includes": ["common"],
+  "x-required-on-create": ["captureItem", "countedOn", "confirmed", "scope", "sensitivity"],
+  "properties": {
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "captureItem": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "countedOn": { "type": "string", "format": "date", "x-data-class": "general-personal" },
+    "confirmed": { "type": "boolean", "x-data-class": "general-personal" }
+  }
+}

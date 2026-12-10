@@ -1,0 +1,12 @@
+gate: G2
+feature: 018-capture
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/018-capture/spec.md
+    sha256: "b7c5075083562b57fd5e4dbfd36116d37f9b740df4e7a0a19982af5735d910c3"
+notes: "G2 (spec) approved for F-018 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 8 Dec 2026, 14:22.\n\nReview pass 3: 1 blocking finding (R1), accepted with a binding condition. All pass 1 and pass 2 findings are fixed.\n\n**Binding condition R1 (decided now, the restrictive rule).** The plan must design and test it, and record it in plan.md as an amendment to FR-006, FR-007 and FR-041:\n- The newest opt-in decision wins. An older \"on\" record never turns matching back on.\n- When a request from a capture user finds no opt-in record the user can read, the hub records \"off\" under the user's current access. This newer record still wins after the old access returns.\n- Add one scenario and test: the user loses a scope; then opts out or does nothing; then regains the scope. No calendar read happens.\n\n**Carried to the plan (review \"Worth fixing\"):**\n- A file already stored with \"label not applied\", whose waiting reference becomes unreadable, is covered too. UST support is alerted (no content) at the first \"label not applied\" result, not only when retries run out (FS-ACC-07, F-007 FR-035).\n- Key Entities wording: the sentence about the four per-user records moves to the end of the \"Capture item\" bullet. Note it in plan.md; spec.md is not edited after G2.\n\n**Decided by the coordinator in spec feedback 1 and 2:** Q1 A, Q2 A, Q3 C with the interim behaviour, Q4 A, Q5 A; N1 (b); N2; N3.\n\n**Open items for the owner (not blocking G2):**\n- Q2 option B: a stored delegated calendar grant (security lead).\n- The Q3 option B baseline change request (IT-06).\n- B8: capture-rate figures for S&E leads (D12 and F-031).\n- CR-F016-06: \"View source\" for meetings (product owner and security lead).\n- OI-09: a single meeting save reads one event without opt-in (security lead, at G3)."

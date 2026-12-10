@@ -7,6 +7,7 @@
 // is renamed here. A copy of the store's rule: early warning only, the real store is the evidence (NFR-INT-11).
 import { randomUUID } from "node:crypto";
 import { canUserSee } from "./access-rules";
+import { isOwnerOnlyTable } from "./capture-owner-rule";
 import { scopeOptionOf, scopeRuleOf, sensitivityOptionOf, type Sensitivity } from "./columns";
 import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
 import {
@@ -61,6 +62,8 @@ export function changeScopeAndSensitivity(context: OperationContext, entitySet: 
   // A record the caller may not see gets the same 404 as a missing one (RS-09), before any other rule is read.
   const record = findVisibleRow(context, entitySet, id);
   if (!record) return notFoundReply();
+  // RS-21 (F-018): a capture row keeps the scope and level it was made with, even for its owner.
+  if (isOwnerOnlyTable(entitySet)) return ruleRefusal("RS-21", "srih_scope", "The scope of this row does not change.");
   const refusal = refuseByLeadRule(context, target) ?? checkVersion(context, record);
   if (refusal) return refusal;
 

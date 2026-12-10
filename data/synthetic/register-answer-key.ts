@@ -27,16 +27,20 @@ export interface RegisterAnswerKeyInputs {
   recordsSeedSha256: string;
   identitySeedSha256: string;
   users: readonly SeededHubUserEntry[];
-  registerItems: readonly PackItem[];
+  /** The register's items, and (F-016) the records seed's interaction and link rows, which Roles seen and last contact count. */
+  registerItems: readonly ItemRow[];
   /**
    * Every organisation item of the pack, earlier features' included (F-005, F-013). The register lists every
    * organisation the user may open, so "the organisations a user sees" is worked out over all of them.
    */
-  allOrganisationItems: readonly PackItem[];
+  allOrganisationItems: readonly ItemRow[];
   register: RegisterInputs;
   /** F-009's membership record: the active hub user accounts, which each get one internal person (DEC-F014-15). */
   hubAccounts: readonly HubAccount[];
 }
+
+/** What the key reads of an item: its row and where it is held. */
+type ItemRow = Pick<PackItem, "mockSeedForm" | "scope" | "sensitivity">;
 
 interface Held { id: string; row: Row; scope: string; sensitivity: Sensitivity; entitySet: string }
 
@@ -46,8 +50,8 @@ const RECORDS_BACKEND = { system: "SYS-006", connector: "CON-08", connectorTests
 const DIRECTORY_BACKEND = { system: "SYS-001", connector: "CON-01", connectorTests: [{ test: "listUsers with workContact through CON-01", expected: "pass" }] };
 
 /** The register's rows by table, with their placement, from the register items. */
-function indexOf(items: readonly PackItem[]) {
-  const held = (item: PackItem): Held => {
+function indexOf(items: readonly ItemRow[]) {
+  const held = (item: ItemRow): Held => {
     const row = item.mockSeedForm;
     const entitySet = String(row["@srih.entitySet"]);
     const idColumn = Object.keys(row).find((column) => column.endsWith("id") && !column.startsWith("_") && typeof row[column] === "string" && /^5eed/.test(String(row[column]))) ?? "";
@@ -60,6 +64,8 @@ function indexOf(items: readonly PackItem[]) {
     people: new Map(of("contacts").map((entry) => [entry.id, entry])),
     interactions: new Map(of("srih_interactions").map((entry) => [entry.id, entry])),
     links: of("srih_links"),
+    /** The commitments, issues and risks the pages list as linked (F-026 added them to this key). */
+    artefacts: all.filter((entry) => ["srih_commitments", "srih_issues", "srih_risks"].includes(entry.entitySet)),
     assignments: of("srih_relationshipassignments"),
   };
 }
@@ -112,6 +118,11 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
   const tree = (user: SeededHubUserEntry, focus: string) => ({
     focus, ancestors: [...visibleAncestors(user, focus)].reverse(), descendants: sees(user, index.organisations.get(focus)) ? descendants(user, focus) : {}, truncated: false,
   });
+  /** The ids of the records of one table that the user may open and that a link the user may see joins to one of these people. Every status counts (Q2). */
+  const linkedIds = (user: SeededHubUserEntry, entitySet: string, personIds: readonly string[]) => index.artefacts
+    .filter((artefact) => artefact.entitySet === entitySet && artefact.row.statecode !== ARCHIVED && sees(user, artefact)
+      && index.links.some((link) => link.row._srih_artefact_value === artefact.id && personIds.includes(String(link.row._srih_person_value)) && sees(user, link)))
+    .map((artefact) => artefact.id).sort();
   const record = (user: SeededHubUserEntry, held: Held) => {
     const isOrganisation = held.entitySet === "accounts";
     const peopleIds = isOrganisation
@@ -121,7 +132,7 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
     const nearestVisible = unit === undefined ? undefined : sees(user, index.organisations.get(unit)) ? unit : visibleAncestors(user, unit)[0] ?? null;
     return {
       id: held.id, found: sees(user, held), lastContact: sees(user, held) ? lastDateOf(confirmedLinksOf(user, peopleIds)) : null,
-      commitments: [], issues: [], risks: [], documents: [],
+      commitments: linkedIds(user, "srih_commitments", peopleIds), issues: linkedIds(user, "srih_issues", peopleIds), risks: linkedIds(user, "srih_risks", peopleIds), documents: [],
       ...(isOrganisation
         ? { earlierName: (held.row.srih_earliername as string | undefined) ?? null, nameChangedOffsetDays: held.row.srih_namechangedon ? -plan.rename.daysBeforeT : null, rollUpComplete: true }
         : { visibleOrganisation: nearestVisible ?? null }),
@@ -129,7 +140,9 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
   };
   const rolesSeen = (user: SeededHubUserEntry, person: Held) => {
     const byRole = new Map<string, Held[]>();
-    for (const link of confirmedLinksOf(user, [person.id])) byRole.set(String(link.row._srih_role_value), [...(byRole.get(String(link.row._srih_role_value)) ?? []), link]);
+    // A person the user may not open shows no role at all (FR-002), however many visible links name them.
+    const linksOfPerson = sees(user, person) ? confirmedLinksOf(user, [person.id]) : [];
+    for (const link of linksOfPerson) byRole.set(String(link.row._srih_role_value), [...(byRole.get(String(link.row._srih_role_value)) ?? []), link]);
     return {
       person: person.id,
       roles: [...byRole.entries()].sort(([first], [second]) => first.localeCompare(second))

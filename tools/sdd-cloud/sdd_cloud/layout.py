@@ -1,0 +1,117 @@
+"""Where things live: object keys in the bucket (plan section 5.1) and sdd-cloud's files on the laptop.
+
+One place for every name, so the laptop and the job never disagree about a path.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def run_folder(feature_id: str, run_id: str) -> str:
+    return f"features/{feature_id}/runs/{run_id}"
+
+
+def input_folder(feature_id: str, run_id: str) -> str:
+    """Written by `sdd-cloud run`: the bundle, the state archive and their manifest."""
+    return f"{run_folder(feature_id, run_id)}/input"
+
+
+def attempt_folder(feature_id: str, run_id: str, attempt: int) -> str:
+    """Written by one job attempt: its bundle, state archive, log, audit events and outcome."""
+    return f"{run_folder(feature_id, run_id)}/attempt-{attempt}"
+
+
+def progress_key(feature_id: str, run_id: str, attempt: int) -> str:
+    """Rewritten by the job while the stage runs: step, tasks ticked, last change (spec FR-35)."""
+    return f"{attempt_folder(feature_id, run_id, attempt)}/progress.json"
+
+
+def checkpoint_key(feature_id: str, run_id: str, attempt: int) -> str:
+    """Rewritten by the job while the stage runs: the worktree as it is, for `peek` (spec FR-45)."""
+    return f"{attempt_folder(feature_id, run_id, attempt)}/checkpoint.bundle"
+
+
+def peek_ref(feature_id: str) -> str:
+    """Where `peek` puts the newest checkpoint on the laptop: a ref that is not a branch, so nothing
+    can be committed onto it by accident (spec FR-45)."""
+    return f"refs/sdd-cloud/peek/{feature_id}"
+
+
+def result_key(feature_id: str, run_id: str) -> str:
+    """Create-only marker naming the attempt whose outputs are the run's result."""
+    return f"{run_folder(feature_id, run_id)}/result.json"
+
+
+def queue_key(priority: int, queued_at: str, run_id: str) -> str:
+    """A run waiting for a slot (written by `run`, removed by the dispatcher when it starts it).
+    `queued_at` is compact UTC, for example 20261210T104200."""
+    return f"queue/{priority:03d}-{queued_at}-{run_id}.json"
+
+
+def dispatch_settings_key() -> str:
+    """The slot limits from sdd-cloud.yaml, written by `run` for the dispatch job, which has no
+    checkout to read them from."""
+    return "settings/dispatch.json"
+
+
+# The newest base `sync-base` uploaded: its commit and branch (spec FR-40).
+BASE_LATEST_KEY = "base/latest.json"
+
+
+def base_bundle_key(commit: str) -> str:
+    """The base branch at `commit`, for the nightly suite."""
+    return f"base/{commit}.bundle"
+
+
+def nightly_folder(commit: str) -> str:
+    """The nightly suite's result.json, log.txt and report.tar.gz for one base commit."""
+    return f"nightly/{commit}"
+
+
+def drafts_prefix(feature_id: str) -> str:
+    """The coordinator's drafts for one feature (spec FR-49)."""
+    return f"features/{feature_id}/drafts/"
+
+
+def draft_key(feature_id: str, run_id: str, gate: str) -> str:
+    """The draft for the gate run `run_id` stopped at."""
+    return f"{drafts_prefix(feature_id)}{run_id}-{gate}.md"
+
+
+def draft_request_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Written once when the dispatcher queues that draft, so it is queued only once."""
+    return f"{drafts_prefix(feature_id)}{run_id}-{gate}.requested.json"
+
+
+def decisions_prefix(feature_id: str) -> str:
+    """The coordinator job's delegated decisions for one feature (spec FR-50)."""
+    return f"features/{feature_id}/decisions/"
+
+
+def decision_key(feature_id: str, run_id: str, gate: str) -> str:
+    """The log entry for the gate run `run_id` stopped at, approved in the cloud."""
+    return f"{decisions_prefix(feature_id)}{run_id}-{gate}.md"
+
+
+def decision_audit_key(feature_id: str, run_id: str, gate: str) -> str:
+    """The driver's audit events from that approval, which `pull` keeps in `.sdd/audit.d/`."""
+    return f"{decisions_prefix(feature_id)}{run_id}-{gate}.audit.jsonl"
+
+
+def hold_key(feature_id: str) -> str:
+    """Present while the owner has put the feature on hold: no automatic next run (spec FR-52)."""
+    return f"features/{feature_id}/hold.json"
+
+
+def quarantine_folder(run_id: str, attempt: int) -> str:
+    """Where one attempt's outputs go instead when the secret scan finds something (spec FR-34)."""
+    return f"quarantine/{run_id}/attempt-{attempt}"
+
+
+def feature_branch(feature_id: str) -> str:
+    return f"sdd/{feature_id}"
+
+
+def local_lease_copy(root: Path, feature_id: str) -> Path:
+    """The laptop's copy of the lease. The driver reads it to show the feature as `cloud` (adapter A3)."""
+    return Path(root) / ".sdd" / "cloud" / "leases" / f"{feature_id}.json"

@@ -4,17 +4,19 @@
    register draws itself. */
 
 .register-panel-title, .register-line { margin: 0; }
+/* A dialog's title takes the heading size (F-052 FR-003). A confirm question written as a paragraph is body text. */
+h4.register-panel-title { font-size: var(--component-type-heading-size); }
 .register-buttons { display: flex; gap: var(--space-1); flex-wrap: wrap; }
 
-/* A list of choices inside a panel. The selected choice is bold as well as marked, so it is not shown by colour alone. */
+/* A list of choices inside a panel. The selected choice is heavier as well as marked, so it is not shown by colour alone. */
 .register-listbox { list-style: none; margin: 0; padding: 0; max-height: calc(var(--space-unit) * 64); overflow-y: auto; }
 .register-option { padding: var(--space-1); cursor: pointer; }
-.register-option-selected { font-weight: bold; }
+.register-option-selected { font-weight: var(--font-weight-medium); }
 .register-option-unavailable { cursor: not-allowed; }
 
 /* Create forms: their layout. The fields themselves are the shared form parts. */
 .register-form { display: flex; flex-direction: column; gap: var(--space-2); }
-.register-strong { font-weight: bold; }
+.register-strong { font-weight: var(--font-weight-medium); }
 .register-field-grid { display: grid; gap: var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .register-field-grid.is-narrow { grid-template-columns: 1fr; }
 
@@ -49,14 +51,16 @@
 .register-toolbar .list-filter { order: 1; flex: 1 1 100%; }
 .register-toolbar .list-filter-row > div { max-width: none; }
 .register-toolbar .register-list-controls { margin-left: auto; min-height: var(--density-control); }
-.register-count { margin: 0 0 var(--space-1); color: var(--component-text-muted); }
+.register-count { margin: 0 0 var(--space-1); color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 /* "No stakeholders yet" and "No stakeholders match" sit in the middle of a card, like the error message. */
 [data-testid="stakeholder-list"] .empty-state { padding: var(--space-4) var(--space-2); text-align: center; background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); }
-[data-testid="stakeholder-list"] .empty-state p { margin: 0 0 var(--space-sm); font-size: var(--component-type-heading-size); }
+[data-testid="stakeholder-list"] .empty-state p { margin: 0 0 var(--space-sm); font-size: var(--component-type-heading-size); line-height: var(--line-box-section-heading); }
 
 /* About 60 to 40 when the panel is open beside the list; below 1280px the panel is a dialog over the list instead. */
 .register-results-split { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 .register-results-list { min-width: 0; }
+/* While the list is on its way its loading bars sit on a card, as the list will (F-052 FR-013). No size changes. */
+.register-toolbar ~ .skeleton { background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 /* Beside the panel there is room for who, where and status only; the panel shows the title, last contact and owner.
    Columns are named, not counted, because a list of organisations has no title column. */
 .register-results-split .register-table :is([data-column="title"], [data-column="last-contact"], [data-column="primary-owner"]) { display: none; }
@@ -64,25 +68,29 @@
 .register-table thead th:first-child { min-width: calc(var(--space-unit) * 28); }
 
 .register-name { display: inline-flex; gap: var(--space-sm); align-items: center; }
-.register-name a { color: var(--color-text); font-weight: var(--font-weight-strong); }
+.register-name a { color: var(--component-title-text); font-weight: var(--font-weight-medium); }
 .register-table tbody th, .register-table tbody td { height: var(--density-list); }
 .register-table tbody tr { cursor: pointer; }
 .register-table tbody tr:hover { background: var(--component-table-header); }
 .register-table tbody tr:focus-visible, .people-grid-card:focus-visible { outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--component-focus-offset); }
 /* The table's card scrolls and so clips; this leaves room for a row's ring outside the row. */
 .list-table-wrap:has(.register-table) { padding: var(--space-xs); }
-/* The chosen row: mint with a deep green bar on its left edge, and aria-selected says the same. */
+/* The chosen row: the pale brand tint with a brand bar on its left edge, and aria-selected says the same. */
 .register-table tbody tr[data-selected], .people-grid-card[data-selected] { background: var(--component-toggle-selected-background); }
 .register-table tbody tr[data-selected] > th, .people-grid-card[data-selected] { box-shadow: inset var(--size-accent-line) 0 0 var(--component-toggle-selected-text); }
+/* Forced colours drop fills and shadows, so there the same bar is drawn as a border (F-052 FR-019). */
+@media (forced-colors: active) {
+  .register-table tbody tr[data-selected] > th, .people-grid-card[data-selected] { border-left: var(--size-accent-line) solid CanvasText; }
+}
 
 .panel-body { display: flex; flex-direction: column; gap: var(--space-2); }
 .panel-header { display: flex; gap: var(--space-sm); align-items: center; }
-.panel-name { margin: 0; font-size: var(--component-type-heading-size); line-height: var(--line-height-title); overflow-wrap: anywhere; }
+.panel-name { margin: 0; font-size: var(--component-type-row-title-size); font-weight: var(--font-weight-medium); line-height: var(--line-box-heading); overflow-wrap: anywhere; }
 .panel-marks, .panel-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: 0; }
 .panel-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm) var(--space-2); margin: 0; }
-.panel-facts dt { color: var(--component-text-muted); font-size: var(--component-type-label-size); }
+.panel-facts dt { color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-small); }
 .panel-facts dd { margin: 0; overflow-wrap: anywhere; }
-.panel-chip { padding: var(--space-xs) var(--space-sm); color: var(--component-toggle-selected-text); background: var(--component-toggle-selected-background); border-radius: var(--component-chip-radius); font-size: var(--component-type-chip-size); }
+.panel-chip { padding: var(--space-xs) var(--space-sm); color: var(--component-toggle-selected-text); background: var(--component-toggle-selected-background); border-radius: var(--component-chip-radius); font-size: var(--component-type-chip-size); font-weight: var(--font-weight-medium); line-height: var(--line-box-chip); }
 .panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
 /* Below a very wide window the headings wrap and the cells sit closer, so every column fits a laptop without scrolling
@@ -125,7 +133,7 @@
   border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
 }
-.record-page-header > .avatar { width: var(--size-avatar-large); height: var(--size-avatar-large); font-size: var(--component-type-number-size); }
+.record-page-header > .avatar { width: var(--size-avatar-large); height: var(--size-avatar-large); font-size: var(--component-type-number-size); line-height: var(--line-box-avatar-large); }
 /* An organisation's type icon, large enough to fill the circle as initials do. */
 .record-page-header > .avatar .icon { width: calc(var(--size-icon-large) * 2); height: calc(var(--size-icon-large) * 2); margin: 0; }
 .record-page-who { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
@@ -133,10 +141,10 @@
 .record-page-title .register-badges { margin: 0; }
 .record-page-name {
   margin: 0;
-  color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--font-size-title-1);
-  font-weight: var(--font-weight-strong); line-height: var(--line-height-title); overflow-wrap: anywhere;
+  color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--component-type-page-title-size);
+  font-weight: var(--component-type-page-title-weight); line-height: var(--line-box-record-name); overflow-wrap: anywhere;
 }
-.record-page-line, .record-page-owner { margin: 0; color: var(--component-text-muted); }
+.record-page-line, .record-page-owner { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 /* The dot between two facts, drawn only between facts on the same line (as the cards do, defect 4):
    - every fact starts with a dot one step wide, and is pulled left by that step, so on a line the dot fills the gap
      after the fact before it;
@@ -158,17 +166,19 @@
 .record-page-roles { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-sm); }
 .record-page-roles p { margin: 0; }
 
-/* A phone: a smaller circle and name, and the actions on their own line under them. After the rules above, so it wins. */
+/* A phone: a smaller circle and name line, and the actions on their own line under them. After the rules above, so it wins. */
 @media (max-width: 767px) {
   .record-page-header { grid-template-columns: auto minmax(0, 1fr); }
-  .record-page-header > .avatar { width: var(--size-tile); height: var(--size-tile); font-size: var(--component-type-heading-size); }
-  .record-page-name { font-size: var(--component-type-number-size); }
+  .record-page-header > .avatar { width: var(--size-tile); height: var(--size-tile); font-size: var(--component-type-meta-size); line-height: var(--line-box-section-heading); }
+  .record-page-name { line-height: var(--line-box-page-title); }
   .record-page-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 .register-roles-line { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-sm); align-items: center; }
 .register-roles-line p { margin: 0; }
+/* F-025: the relationship status pill takes the far right of the roles line (design-system.md 12.1). */
+.register-roles-status { margin-left: auto; }
 /* The explanation takes its own line under the roles. */
-.register-roles-line .register-roles-about { order: 1; flex-basis: 100%; color: var(--color-text-muted); }
+.register-roles-line .register-roles-about { order: 1; flex-basis: 100%; color: var(--color-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 
 .register-columns { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; margin-top: var(--space-2); }
 .register-column-main, .register-column-side { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
@@ -186,7 +196,7 @@
 .register-columns section + section { margin-top: var(--space-2); }
 /* The page heading above already says "Person" or "Organisation". */
 .register-record [data-testid="record-type"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.register-columns h3 { margin: 0 0 var(--space-sm); font-size: var(--component-type-heading-size); }
+.register-columns h3 { margin: 0 0 var(--space-sm); font-size: var(--component-type-heading-size); line-height: var(--line-box-section-heading); }
 .register-column-main .record-tabs { margin-top: 0; }
 /* Each tile is as wide as its label, so "Commitments" fits; the tiles share any room left, and wrap when there is none. */
 .register-column-side .count-tiles { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin: 0; }
@@ -194,6 +204,16 @@
 /* The column's own gap spaces its cards; the margin for sections that follow each other is not needed here. */
 .register-column-side > section + section { margin-top: 0; }
 .register-key-facts { margin: 0 0 var(--space-sm); }
+/* A tab's cards are spaced as the column's are; its buttons keep their own width. */
+.register-column-main [role="tabpanel"]:not([hidden]) { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.register-column-main [role="tabpanel"] > button { align-self: flex-start; }
+.register-column-main [role="tabpanel"] > section + section { margin-top: 0; }
+/*
+ * On Interactions the two columns are the history and the chosen interaction (design-system.md 12.1), so the page's own
+ * side column gives way to the second of them.
+ */
+.register-columns:has([data-tab="interactions"]:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+.register-columns:has([data-tab="interactions"]:not([hidden])) > .register-column-side { display: none; }
 
 @media (max-width: 1023px) {
   .register-columns { grid-template-columns: minmax(0, 1fr); }

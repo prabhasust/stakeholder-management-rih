@@ -728,3 +728,28 @@ features:
       Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand.
     out_of_scope: Anything F-050 delivers; business behaviour of the screens that adopt the families.
     tech_approach: Follow F-050's approved plan, ADRs ADR-F050-01 to 05 and governance/baseline/design-reference.md. No new dependency.
+
+  # ------------------------------------------------------------------ added 8 Dec 2026: theme version 3 (product owner)
+  - id: F-052
+    title: Theme version 3, light slate theme on every screen
+    wave: W2
+    risk: medium
+    depends_on: [F-051]
+    description: |
+      Apply the product owner's theme version 3 (design/design-system.md section 0, 8 Dec 2026) to every screen:
+      the shell, Home and the screens of every merged feature.
+        - A typography-only refinement. Page title 18px/500, section headings 13px/500, body, navigation
+          and tables 12px/400, metadata 11px/400, KPI numbers 20px/500. Headings #465469, body #596779,
+          secondary #667085. Page titles and KPI numbers use the interface (sans-serif) face.
+        - Sidebar #F1F6FB with the selected item on #E3ECF7. Primary buttons are navy with white labels.
+        - Keep card dimensions, column widths, sidebar width, row heights, padding, margins, button sizes
+          and icon sizes. Do not shrink containers, tighten spacing or scale the interface.
+        - Values the owner did not give (navy, canvas, borders, dark and contrast sets) are sampled from
+          the owner's reference and shown to the owner in the spec. All are proved by the contrast report.
+        - Change the design tokens (packages/design-tokens) and the shell. Screens compose the shared
+          components and are not restyled one by one. Redraw the design target for version 3.
+      The proof is screenshots of every merged screen in light, dark and contrast, at 1440 and 390, beside
+      the version 3 target, plus the contrast and accessibility checks. No speed test is run in this feature
+      (owner, 8 Dec 2026; WVR-PERF-01). Features that merge later inherit the theme through the tokens.
+    out_of_scope: Layout, spacing or size changes; new business behaviour; any client's or other product's brand.
+    tech_approach: Follow design/design-system.md section 0, F-050's ADRs ADR-F050-01 to 05 and governance/baseline/design-reference.md. No new dependency.

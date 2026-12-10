@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SRIH stakeholder register doors (backend-for-frontend)
-  version: 1.1.0
+  version: 1.2.0
   description: >
     F-050 CR-F050-03: every PersonRecordView, OrganisationRecordView and StakeholderCard carries `trust`, and the
     two record doors take `view=card`; the ring fence is turned into words on the server and never returned.
@@ -63,6 +63,7 @@ paths:
           description: A person status (active, moved, left) or an organisation status reference value id (A-03).
           schema: {type: string, minLength: 1, maxLength: 36, pattern: '^[a-z0-9-]+$', x-data-class: general}
         - $ref: '#/components/parameters/PersonTypeFilter'
+        - $ref: '#/components/parameters/RelationshipStatusFilter'
         - $ref: '#/components/parameters/IncludeArchived'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Cursor'
@@ -726,7 +727,7 @@ components:
       name: list
       in: path
       required: true
-      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status], x-data-class: general}
+      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic], x-data-class: general}
     PersonTypeFilter:
       name: personType
       in: query
@@ -737,6 +738,14 @@ components:
         role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user
         needs.
       schema: {type: string, enum: [external, internal], x-data-class: general}
+    RelationshipStatusFilter:
+      name: relationshipStatus
+      in: query
+      required: false
+      description: >
+        F-025 CR-F025-03 part A. Stakeholders whose latest assessment has this status; not-assessed keeps those with no
+        assessment. A caller without the assessment column profile gets 400 naming relationshipStatus (FR-007).
+      schema: {type: string, enum: [strong, steady, cooling, at-risk, not-assessed], x-data-class: general}
     IncludeArchived:
       name: includeArchived
       in: query
@@ -828,8 +837,18 @@ components:
     StakeholderCard:
       type: object
       additionalProperties: false
-      required: [id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified, trust]
+      required: [id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified, trust, relationshipStatus, maskedFields]
       properties:
+        relationshipStatus:
+          description: F-025. The status of the latest assessment (not-assessed when none); null when the caller may not see assessments.
+          oneOf:
+            - {type: string, enum: [strong, steady, cooling, at-risk, not-assessed], x-data-class: general}
+            - {type: 'null'}
+        maskedFields:
+          description: F-025. Names relationshipStatus when it is null because it is masked.
+          type: array
+          maxItems: 1
+          items: {type: string, enum: [relationshipStatus], x-data-class: general}
         trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
         id: {type: string, format: uuid, x-data-class: general}
         kind: {type: string, enum: [person, organisation], x-data-class: general}
@@ -1142,10 +1161,11 @@ components:
       required: [id, list, name, active, version]
       properties:
         id: {type: string, format: uuid, x-data-class: general}
-        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status], x-data-class: general}
+        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic], x-data-class: general}
         name: {type: string, maxLength: 200, x-data-class: general}
         active: {type: boolean, x-data-class: general}
         version: {type: string, maxLength: 100, x-data-class: general}
+        side: {type: string, enum: [stakeholder, client], description: The role list only (F-005 role.side; F-016 CR-F016-07)., x-data-class: general}
     ReferenceValuePage:
       type: object
       additionalProperties: false

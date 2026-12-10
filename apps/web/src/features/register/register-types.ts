@@ -365,7 +365,7 @@ export interface components {
         Cursor: string;
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type";
             title: string;
             status: number;
             detail?: string;
@@ -413,6 +413,10 @@ export interface components {
             count: number;
         };
         StakeholderCard: {
+            /** @description F-025. The status of the latest assessment (not-assessed when none); null when the caller may not see assessments. */
+            relationshipStatus: ("strong" | "steady" | "cooling" | "at-risk" | "not-assessed") | null;
+            /** @description F-025. Names relationshipStatus when it is null because it is masked. */
+            maskedFields: "relationshipStatus"[];
             trust: components["schemas"]["TrustFacts"];
             /** Format: uuid */
             id: string;
@@ -728,10 +732,15 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            list: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+            list: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
             name: string;
             active: boolean;
             version: string;
+            /**
+             * @description The role list only (F-005 role.side; F-016 CR-F016-07).
+             * @enum {string}
+             */
+            side?: "stakeholder" | "client";
         };
         ReferenceValuePage: {
             values: components["schemas"]["ReferenceValue"][];
@@ -895,9 +904,11 @@ export interface components {
         Kind: "people" | "organisations";
         /** @description person or organisation; absent, both. */
         KindFilter: "person" | "organisation";
-        List: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+        List: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
         /** @description People of this type only (implies kind person; with kind organisation it is 400 naming personType). The owner picker (register-screens-ui.md UI-05) uses internal: every internal person is hub-wide and general, so every role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user needs. */
         PersonTypeFilter: "external" | "internal";
+        /** @description F-025 CR-F025-03 part A. Stakeholders whose latest assessment has this status; not-assessed keeps those with no assessment. A caller without the assessment column profile gets 400 naming relationshipStatus (FR-007). */
+        RelationshipStatusFilter: "strong" | "steady" | "cooling" | "at-risk" | "not-assessed";
         IncludeArchived: boolean;
         /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
         PageSize: number;
@@ -935,6 +946,8 @@ export interface operations {
                 status?: string;
                 /** @description People of this type only (implies kind person; with kind organisation it is 400 naming personType). The owner picker (register-screens-ui.md UI-05) uses internal: every internal person is hub-wide and general, so every role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user needs. */
                 personType?: components["parameters"]["PersonTypeFilter"];
+                /** @description F-025 CR-F025-03 part A. Stakeholders whose latest assessment has this status; not-assessed keeps those with no assessment. A caller without the assessment column profile gets 400 naming relationshipStatus (FR-007). */
+                relationshipStatus?: components["parameters"]["RelationshipStatusFilter"];
                 includeArchived?: components["parameters"]["IncludeArchived"];
                 /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
                 pageSize?: components["parameters"]["PageSize"];

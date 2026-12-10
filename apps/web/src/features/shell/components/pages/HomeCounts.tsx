@@ -34,8 +34,9 @@ export function HomeStats({ state }: { state: CountsState }) {
   const { stakeholders, organisations } = state.counts;
   if (stakeholders.total + organisations.total === 0) return null;
   // The card is drawn here, not in KpiStrip: the stakeholder panel shows a strip inside its own card.
+  // On Home the card is the navy summary strip (owner palette, FU-F052-06); only its colours differ.
   return (
-    <div className="theme-card">
+    <div className="theme-card theme-card-summary">
       <KpiStrip figures={[{ label: "Stakeholders", number: stakeholders.total }, { label: "Organisations", number: organisations.total }]} />
     </div>
   );

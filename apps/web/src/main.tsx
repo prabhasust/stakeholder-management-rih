@@ -2,9 +2,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
+import { createHubSignInClient } from "./features/sign-in/sign-in-deps";
 import { createBffClient } from "./shared/api/bff-client";
 import { readWebSettings } from "./shared/config/web-settings";
-import { createSignInClient } from "./shared/direct/msal-client";
 import { readDensity } from "./shared/shell/browser-marks";
 import { readTeamsHost, type ShellTheme } from "./shared/shell/teams-host";
 import { applyTokens } from "./shared/theme/apply-tokens";
@@ -25,7 +25,7 @@ async function start(): Promise<void> {
   applyTokens(TOKEN_SET_FOR_THEME[theme], settings.shell.theme);
   // The session's spacing choice applies from the first render, also on screens with no user menu (the privacy notice).
   document.documentElement.setAttribute("data-density", readDensity());
-  const client = await createSignInClient(settings);
+  const client = await createHubSignInClient(settings);
   const bff = createBffClient({ getToken: client.getToken, onRefused: client.clearCache });
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

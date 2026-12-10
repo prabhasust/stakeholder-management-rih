@@ -24,26 +24,27 @@ describe("contrastRatio (WCAG 2.1 relative luminance)", () => {
 });
 
 describe("the nine token pairs of data-model.md 2.3", () => {
-  // F-050 (CR-F050-01 B) keeps F-010's nine pairs first and adds more after them.
-  it("still lists the nine F-010 pairs first, seven as text and two as interface", () => {
-    const first = TOKEN_PAIRS.slice(0, 9);
-    expect(first.filter((pair) => pair.kind === "text")).toHaveLength(7);
+  // F-050 (CR-F050-01 B) keeps F-010's pairs first. F-052 removes one: secondary text is no longer drawn on a tint.
+  it("still lists the eight F-010 pairs that are drawn first, six as text and two as interface", () => {
+    const first = TOKEN_PAIRS.slice(0, 8);
+    expect(first.filter((pair) => pair.kind === "text")).toHaveLength(6);
     expect(first.filter((pair) => pair.kind === "large-text-or-interface")).toHaveLength(2);
-    expect(TOKEN_PAIRS.length).toBeGreaterThan(9);
+    expect(TOKEN_PAIRS.length).toBeGreaterThan(8);
   });
 
   it("passes every pair in every value set with the package values", () => {
     const report = buildContrastReport({ profileId: null });
-    // One row per pair per set per density (F-010 had 9 x 3 = 27 rows; CR-F050-01 B adds density and more pairs).
-    expect(report.rows).toHaveLength(TOKEN_PAIRS.length * 3 * 2);
+    // One row per pair per set per density; F-052 checks one pair in light and dark only.
+    const sets = TOKEN_PAIRS.reduce((total, pair) => total + (pair.sets?.length ?? 3), 0);
+    expect(report.rows).toHaveLength(sets * 2);
     const failing = report.rows.filter((row) => !row.passes);
     expect(failing, JSON.stringify(failing)).toEqual([]);
     expect(report.allPass).toBe(true);
   });
 
-  it("requires 4.5:1 for text and 3:1 for large text and interface parts", () => {
+  it("requires 4.5:1 for text (7:1 in the contrast set) and 3:1 for large text and interface parts", () => {
     const report = buildContrastReport({ profileId: null });
-    for (const row of report.rows) expect(row.required).toBe(row.kind === "text" ? 4.5 : 3);
+    for (const row of report.rows) expect(row.required).toBe(row.kind !== "text" ? 3 : row.set === "contrast" ? 7 : 4.5);
   });
 });
 

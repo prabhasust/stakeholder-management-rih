@@ -1,0 +1,20 @@
+# IT-07 (F-018 FR-007 to FR-009): after a meeting ends, the session tick of an opted-in engager puts it in their inbox;
+# the tick of an engager who has not opted in reads nothing. Played by tests/integration/capture-it07.test.ts against the
+# started system, which maps sim.engager01 to the pack's engager01 and sim.engager02 to its engager07 (not opted in).
+scenario: IT-07 meeting ends for an opted-in engager and one not opted in
+mode: step
+steps:
+  - id: tick-opted-in
+    at: Mon 10:10
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+  - id: tick-not-opted-in
+    at: Mon 10:11
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager02@evo-sim.example
+expect:
+  - capture_item_for: sim.engager01@evo-sim.example
+  - no_capture_item_for: sim.engager02@evo-sim.example
+trace: [FR-007, FR-008, FR-009, NFR-PERF-07]

@@ -2,7 +2,7 @@
 // (T-KEY-01; FR-040, SYN-KEY-06, SC-007). The key is read from the generated file, never from what the mock returns.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isFaultFixture, loadRecordsSeed, expectedViewers, recordsAccessPlants } from "../support/records-fixtures";
+import { isFaultFixture, loadRecordsSeed, expectedViewers, recordsAccessPlants, ROW_ITS_OWNER_LOST_ACCESS_TO } from "../support/records-fixtures";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 
 type Expected = "returned" | "not-returned" | "field-empty" | "refused-bad-data" | "listed-once" | "bad-data-reported";
@@ -101,6 +101,11 @@ describe("T-KEY-01 access plants, opinion fields, canaries and fault fixtures", 
   it("says a later change of scope or sensitivity is refused as bad data, for each item a user may see", () => {
     for (const record of seed.records.filter((candidate) => !isFaultFixture(candidate))) {
       const refused = (entryOf(record.itemId)?.connectorTests ?? []).filter((test) => test.testId === "T-SCP-07");
+      // F-018: there is no user who could try the change on this row (see the constant).
+      if (record.itemId === ROW_ITS_OWNER_LOST_ACCESS_TO) {
+        expect([expectedViewers(record), refused], record.itemId).toEqual([[], []]);
+        continue;
+      }
       expect(refused.length, record.itemId).toBe(1);
       expect(refused[0].expected).toBe("refused-bad-data");
       expect(expectedViewers(record), record.itemId).toContain(refused[0].personaId);

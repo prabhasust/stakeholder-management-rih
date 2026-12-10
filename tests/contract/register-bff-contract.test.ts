@@ -194,6 +194,8 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
     const valid = {
       id: "00000000-0000-4000-8000-000000000001", kind: "person", displayName: "Example Person", organisation: null,
       lastContact: null, primaryOwner: null, sensitivity: "general", archived: false, unverified: false,
+      // CR-F025-03 part A (register contract 1.2.0): every card carries relationshipStatus and maskedFields.
+      relationshipStatus: "steady", maskedFields: [],
       // CR-F050-03: every card carries trust.
       trust: { whoCanSee: "Only people with access to these records can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] },
     };

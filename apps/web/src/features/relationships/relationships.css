@@ -1,0 +1,71 @@
+/* The relationship screens' own layout (F-025 FR-024). Only spacing and arrangement, from the design tokens: shared parts keep
+   their own look and are never restyled here. Colour of a status is the shared status-pill classes (RELATIONSHIP_STATUS_TONES). */
+.relationship-tabs { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; margin: 0 0 var(--space-2); }
+.relationship-tabs a, .relationship-tabs span[aria-current] {
+  display: inline-flex; align-items: center; min-height: var(--density-control); padding: 0 var(--space-2);
+  border: 1px solid var(--component-card-border); border-radius: var(--radius-small);
+}
+.relationship-tabs [aria-current="page"] { font-weight: var(--font-weight-strong); background: var(--component-card-background); }
+
+.relationship-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin: 0 0 var(--space-2); padding: var(--space-2); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--radius-small); }
+.relationship-filter-words { margin: 0 0 var(--space-2); color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+
+.relationship-rows { margin: 0; padding: 0; list-style: none; }
+.relationship-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding: var(--space-sm) 0; border-bottom: 1px solid var(--component-card-border); }
+.relationship-position { min-width: calc(var(--space-unit) * 4); color: var(--component-text-muted); }
+.relationship-name { display: inline-flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.relationship-aside { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-left: auto; }
+.relationship-owned { font-weight: var(--font-weight-medium); }
+
+/* The scatter: a square plot with the points as round buttons, five sizes by urgency. A spot is placed by its power
+   (up) and interest (across), each 1 to 5, in fifths of the plot; the button and its status marker sit in the spot. */
+.priority-map { position: relative; width: 100%; max-width: calc(var(--space-unit) * 80); aspect-ratio: 1 / 1; margin: 0 0 var(--space-2); border-left: var(--size-accent-line) solid var(--component-card-border); border-bottom: var(--size-accent-line) solid var(--component-card-border); }
+.priority-map-spot { position: absolute; transform: translate(-50%, 50%); display: flex; flex-direction: column; align-items: center; }
+.priority-map-spot[data-interest="1"] { left: 10%; } .priority-map-spot[data-interest="2"] { left: 30%; } .priority-map-spot[data-interest="3"] { left: 50%; }
+.priority-map-spot[data-interest="4"] { left: 70%; } .priority-map-spot[data-interest="5"] { left: 90%; }
+.priority-map-spot[data-power="1"] { bottom: 10%; } .priority-map-spot[data-power="2"] { bottom: 30%; } .priority-map-spot[data-power="3"] { bottom: 50%; }
+.priority-map-spot[data-power="4"] { bottom: 70%; } .priority-map-spot[data-power="5"] { bottom: 90%; }
+.priority-map-marker { display: inline-flex; gap: var(--space-xs); align-items: center; font-size: var(--component-type-meta-size); white-space: nowrap; }
+.priority-map-legend li { display: inline-flex; gap: var(--space-sm); align-items: center; }
+.priority-map-point {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--component-card-border); border-radius: 50%; padding: 0; cursor: pointer;
+  background: var(--component-chart-category-1); color: var(--component-card-background); font: inherit; font-weight: var(--font-weight-strong);
+}
+.priority-map-point:focus-visible { outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--space-xs); }
+.priority-map-point[data-step="1"] { width: calc(var(--space-unit) * 3); height: calc(var(--space-unit) * 3); }
+.priority-map-point[data-step="2"] { width: calc(var(--space-unit) * 4); height: calc(var(--space-unit) * 4); }
+.priority-map-point[data-step="3"] { width: calc(var(--space-unit) * 5); height: calc(var(--space-unit) * 5); }
+.priority-map-point[data-step="4"] { width: calc(var(--space-unit) * 6); height: calc(var(--space-unit) * 6); }
+.priority-map-point[data-step="5"] { width: calc(var(--space-unit) * 7); height: calc(var(--space-unit) * 7); }
+.priority-map-axis { display: flex; justify-content: space-between; max-width: calc(var(--space-unit) * 80); color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.priority-map-legend { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+
+/* The count grid: one row per organisation, five status columns. */
+.heat-grid { display: flex; flex-direction: column; gap: var(--space-xs); margin: 0 0 var(--space-2); }
+.heat-grid-row { display: grid; grid-template-columns: minmax(calc(var(--space-unit) * 14), 1.5fr) repeat(5, minmax(0, 1fr)); gap: var(--space-xs); align-items: stretch; }
+.heat-grid-head { color: var(--component-text-muted); font-size: var(--component-type-meta-size); display: inline-flex; gap: var(--space-xs); align-items: center; }
+.heat-grid-organisation { align-self: center; overflow-wrap: anywhere; }
+.heat-cell {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-xs);
+  min-height: calc(var(--space-unit) * 9); padding: var(--space-sm);
+  border: 1px solid var(--component-card-border); border-radius: var(--radius-small);
+  font: inherit; cursor: pointer; overflow-wrap: anywhere;
+}
+/* The plain card colour is the default only: `:where` gives it no weight, so a column's status-pill class (UI-04) is what colours a cell with people. */
+:where(.heat-cell) { background: var(--component-card-background); color: inherit; }
+.heat-cell:focus-visible { outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--space-xs); }
+.heat-cell-count { font-weight: var(--font-weight-medium); }
+
+/* The assessment form: one column, the choices wrapping, so under 768 px nothing sits side by side. */
+.assessment-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.assessment-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.assessment-choices > legend { color: var(--component-title-text); font-weight: var(--component-type-label-weight); margin-bottom: var(--space-sm); }
+.assessment-choice { display: inline-flex; gap: var(--space-sm); align-items: center; min-height: var(--density-control); }
+.assessment-choice-error { color: var(--component-text-muted); margin: 0; }
+.assessment-history-scroll { max-width: 100%; overflow-x: auto; }
+.assessment-comment textarea { width: 100%; box-sizing: border-box; }
+.assessment-counter { color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.assessment-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-sm) var(--space-2); margin: 0; }
+.assessment-facts dt { color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.assessment-facts dd { margin: 0; overflow-wrap: anywhere; }

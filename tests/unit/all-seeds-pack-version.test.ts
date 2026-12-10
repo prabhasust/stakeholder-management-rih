@@ -27,8 +27,8 @@ describe("pack version of every seed", () => {
   // F-007 raised 2.3.0 to 2.4.0 (rule D4, DEC-F007-02); F-009 and F-013 each raise it one more minor version to the
   // same 2.5.0 (F-009 plan.md; F-013 GEN-010, CR-F013-03), so after their merge it is one shared 2.5.0.
   // F-014 raises it to 2.6.0 (DEC-F014-06), F-017 by one more minor version to 2.7.0 (DEC-F017-14; code gate
-  // decision 1 item 1), and F-019 to 2.8.0 (code gate decision 1 item 3; CR-F019-06).
-  it("is the pack version after F-050's, the next minor of the base (rule D4, CR-F019-06, DEC-F028-01)", () => {
+  // decision 1 item 1), and F-019 to 2.8.0 (code gate decision 1 item 3; CR-F019-06). F-016 takes the next minor after F-051's.
+  it("is the next minor version of the base (rule D4, CR-F019-06, DEC-F028-01)", () => {
     expect(currentPackVersion()).toBe(EXPECTED_PACK_VERSION);
   });
 

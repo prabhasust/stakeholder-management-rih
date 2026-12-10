@@ -1,0 +1,30 @@
+gate: G3
+feature: 025-priority-relationship-status-and
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/025-priority-relationship-status-and/cost-model.md
+    sha256: "c01a76a79b20e34af931923dba65de3f73033ee93f9a28e09d41366ffe810db2"
+  - path: specs/025-priority-relationship-status-and/data-model.md
+    sha256: "80ba2beb35b12a477a899b09abc16c6bf5d34c17dd9419e7dc047912726e9f6f"
+  - path: specs/025-priority-relationship-status-and/plan.md
+    sha256: "e983596a04c1fe3af5539759847c23f91134fc3acfe0611f235c938f3e701eda"
+  - path: specs/025-priority-relationship-status-and/quickstart.md
+    sha256: "371f548b3783d8b6343cbd8030f0b02eefeddc25c54d55ed679c7ea8bab2b44d"
+  - path: specs/025-priority-relationship-status-and/research.md
+    sha256: "35326336b120ce7d2522ab4aa063bb8d947f86b9396f032fa09ce721189e8db6"
+  - path: specs/025-priority-relationship-status-and/threat-model.md
+    sha256: "057c2a29cf7a2d19462551ad0b4541d8d316013198424c9a563146ac4f38370e"
+  - path: specs/025-priority-relationship-status-and/contracts/relationship-answer-key.schema.json
+    sha256: "ffed85e3fda91a9317dcd509ba62b6923081ed6a078e9d5437ee6ef5930e1246"
+  - path: specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml
+    sha256: "d877794805468d442768b3720984171f252530864a9ee4e42872d2d0d27d93d2"
+  - path: specs/025-priority-relationship-status-and/contracts/relationship-screens-ui.md
+    sha256: "de4e0349482e01d279f785a18e411ece9b083ebfea24080b30bb4bfe3b175d39"
+  - path: specs/025-priority-relationship-status-and/contracts/relationship-settings.schema.json
+    sha256: "44069e61ea6e8cc06c8afaf0f32c2d4f03848f4c20618e383f508a579739dddd"
+notes: "Updated during implementation; re-approved at the code gate."

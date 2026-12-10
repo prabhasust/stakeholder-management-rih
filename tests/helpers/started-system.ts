@@ -8,13 +8,26 @@ import { join } from "node:path";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import type { AssistantDoorPlan, RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
 import { seededUsersPerScope } from "../security/ring-fencing-surfaces";
+import { seededUsersWithGroups } from "../support/seeded-access-settings";
 import { frameworkKey } from "./framework-key";
+import { hiddenInteractionTargets } from "../support/hidden-interaction-targets";
 import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
-import type { PortPlan } from "../../scripts/local-system/system-definition";
-import type { StartedOutlookMocks, StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { PortPlan, SystemContext } from "../../scripts/local-system/system-definition";
+import type { SaasHarnessOptions } from "../../scripts/simulated-saas-services";
+import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
+import type { RunHistoryEntry } from "../../services/background/src/domain/run-history";
+import type { SendRequest, WebhookOutcome } from "../../packages/saas-domain/types";
+import type { SupportAlert } from "../../services/background/src/domain/ports/support-alert-sink";
+import type { WebhookDoorPlan } from "../../mocks/ring-fence-probe/webhook-door-run";
+import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
+import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
+import type { SecurityEventOutbox } from "../../packages/security-domain/src/ports";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
+import type { GraphMessage, MailboxStore } from "../../mocks/outlook-mail/mailbox-store";
+import type { CalendarStore, GraphEvent } from "../../mocks/outlook-calendar/calendar-store";
 import type { RecordStoreMock, UserAccessChanges } from "../../mocks/record-store/server";
 import { ACCESS_LOG_ENTITY_SET, type ColumnValues } from "../../mocks/record-store/store";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
@@ -26,6 +39,8 @@ import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } fro
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
+import type { SecretStore } from "../../connectors/shared/secret-store";
+import type { SaasProductMock } from "../../mocks/saas-product/server";
 
 /** The fixture profile whose hub groups are F-004's small test seed's (`writeMiniIdentitySeed`). */
 const TEST_SEED_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
@@ -46,8 +61,23 @@ export interface SystemOptions {
    * backend's `testRoutes`. Off by default; the backend accepts it only in simulated mode under the test harness.
    */
   provingWriteDoor?: boolean;
+  /**
+   * F-018 (data-model §3.1): switches calendar matching on. Off by default, as shipped; the backend accepts it only in
+   * simulated mode under the test harness.
+   */
+  calendarMatchingTestSwitch?: boolean;
   /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
   assistantHarness?: AssistantHarness;
+  /**
+   * F-041 (data-model §7.1): a test-only approved list, location and source reader. Giving it also stops the
+   * background scheduler, so a test alone decides when the SaaS jobs run.
+   */
+  saas?: SaasHarnessOptions & {
+    /** Mounts the test-only webhook state route (data-model §7.2): `true` for the hub's own counts, or a stand-in. */
+    stateDoor?: true | (() => Promise<{ accepted: number; outcomes: number }>);
+  };
+  /** F-041: variables added to the start's environment, as an operator would set them. */
+  env?: Record<string, string>;
 }
 
 export interface StartedSystem {
@@ -69,8 +99,20 @@ export interface StartedSystem {
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
   assistant: AssistantMockControls;
-  /** F-019: the documents mock's run, and a delete as one of its users (T-SCK-06). */
+  /** F-041: the SaaS mock, its run and the stand-in vault that holds its made-up credentials. */
+  saas: SaasControls;
+  /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
   documents: DocumentsMockControls;
+  /**
+   * F-018: the labels mock's run: its id (for a fault), the labels on a stored file, and the request ids of the latest
+   * label assignments (the mock keeps only its latest requests).
+   */
+  labels: { runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; assignments(): string[] };
+  /**
+   * F-018: the access services and security-event outbox of a second backend over the same mocks, for a test that
+   * calls a door below HTTP with its own clock. Its connectors are new, so no circuit breaker is carried over.
+   */
+  backendParts(): { access: BackendAccessServices; securityEvents: SecurityEventOutbox };
   /** The local certificate every HTTPS part uses. */
   certificate: Buffer;
   /** F-019: every event in the hub's F-008 security-event outbox that has not been delivered yet, oldest first. */
@@ -89,6 +131,8 @@ export interface StartedSystem {
    * `retail-facing`). Mode 0600: it holds bearer tokens. Returns the file's path.
    */
   writeAssistantDoorPlan(): Promise<string>;
+  /** F-041 T033: writes the plan `npm run probe -- --webhook-door <plan>` runs the webhook entry point from (mode 0600). */
+  writeWebhookDoorPlan(): Promise<string>;
   /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
   resetMocks(): Promise<void>;
   /**
@@ -96,10 +140,29 @@ export interface StartedSystem {
    * this are the same sync; this one waits for the run and shows its result.
    */
   runInternalPeopleSync(): Promise<SyncRunResult>;
+  /**
+   * Stops the scheduled directory pick-up. It reads on clock slots (each quarter hour) and each read starts the
+   * internal-people sync, so a test that compares internal people with the seed alone must stop it.
+   */
+  stopScheduledPickup(): void;
   /** F-014 (T030): sets a hub user's job title in the identity mock's default run, as a directory change. `resetMocks()` undoes it. */
   changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
   setMockFault(runId: string, mode: FaultMode): void;
+  /** F-018 (TS-45): one run's mock-control credential, so a browser spec can set that run's fault itself. */
+  mockRunCredential(runId: string): string;
+  /**
+   * F-016 (DEC-F016-10): puts a copy of one message, under the same id, in another seeded user's mailbox on the mail
+   * mock. Real mailboxes give each copy its own id, so this builds the one case where a user who is not an interaction's
+   * owner holds the message the interaction names. `resetMocks()` undoes it.
+   */
+  copyMailMessage(fromUserId: string, toUserId: string, messageId: string): void;
+  /** F-018 (TS-15): changes one event in a user's calendar on the calendar mock, as its owner would in Outlook. */
+  changeCalendarEvent(userId: string, eventId: string, change: (event: GraphEvent) => void): void;
+  /** F-018 (TS-21): changes one message in a user's mailbox on the mail mock. `resetMocks()` undoes it. */
+  changeMailMessage(userId: string, messageId: string, change: (message: GraphMessage) => void): void;
+  /** F-018 (TS-33): deletes one message from a user's mailbox. Returns the way to put it back. */
+  removeMailMessage(userId: string, messageId: string): () => void;
   readySeconds: number;
   stop(): Promise<void>;
 }
@@ -122,8 +185,12 @@ export interface RecordsMockControls {
   requestLog(): MockRequestLogEntry[];
   /** One row as stored, bypassing access rules. */
   readRow(entitySet: string, id: string): ColumnValues | undefined;
-  /** F-019: every row of one entity set as stored, bypassing access rules (to show an ask changed no record). */
+  /** The version one row is at, as `If-Match` text. */
+  readVersion(entitySet: string, id: string): string | undefined;
+  /** Every row of one entity set as stored, bypassing access rules (F-016: an interaction's links; F-019: no change). */
   readRows(entitySet: string): ColumnValues[];
+  /** F-023: removes one stored row, to show a store without it; `reset()` puts it back. */
+  removeRow(entitySet: string, id: string): void;
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -155,8 +222,53 @@ export interface AssistantMockControls {
 export interface DocumentsMockControls {
   url: string;
   runId: string;
+  /** The run's request log: what was asked of it, under which request id. */
+  requestLog(): ReturnType<StartedDocumentsMock["mock"]["requestLog"]>;
   /** Sends `DELETE /v1.0/drives/{driveId}/items/{itemId}` with the user's run token; returns the status. */
   deleteItem(hubUserId: string, driveId: string, itemId: string): Promise<number>;
+}
+
+/** What a test may do with the SaaS mock's run (F-041). */
+export interface SaasControls {
+  url: string;
+  runId: string;
+  mock: SaasProductMock;
+  secrets: SecretStore;
+  /** Every send request the hub holds, refused ones included. */
+  requests(): Promise<SendRequest[]>;
+  /** Runs one SaaS job now, as the test runner, and resolves with its run history entry. */
+  runJob(jobId: string): Promise<RunHistoryEntry>;
+  /** The access decisions the backend has sent security events for. */
+  accessEvents(): AccessEventFacts[];
+  /** How many deliveries the inbox has ever stored, and how many outcomes are recorded. */
+  webhookCounts(): Promise<{ accepted: number; outcomes: number }>;
+  webhookOutcomes(): WebhookOutcome[];
+  /** Sets an F-002 fault mode on the SaaS mock's run; "none" ends it. */
+  setFault(mode: Parameters<MockRunManager["setFault"]>[1]): void;
+  /** The support alerts the background service has raised. */
+  supportAlerts(): SupportAlert[];
+}
+
+function saasControls(context: SystemContext): SaasControls {
+  const { mock, runId, url } = context.saasMock as NonNullable<SystemContext["saasMock"]>;
+  const { service, supportAlerts } = context.background as SimulatedBackground;
+  const manager = context.manager as MockRunManager;
+  return {
+    mock, runId, url,
+    webhookOutcomes: () => context.saas?.allWebhookOutcomes() ?? [],
+    setFault: (mode) => { manager.setFault(runId, mode); },
+    supportAlerts: () => structuredClone([...supportAlerts]),
+    secrets: context.secrets as SecretStore,
+    requests: async () => (await context.saas?.allSendRequests()) ?? [],
+    async runJob(jobId) {
+      const job = service.runner.getJob(jobId);
+      if (!job) throw new Error(`The background service has no job ${jobId}.`);
+      const started = await service.runner.start(job, { startedBy: "manual" });
+      return started.done;
+    },
+    accessEvents: () => [...(context.accessEventFacts ?? [])],
+    webhookCounts: async () => ({ accepted: (await context.saas?.inbox.count()) ?? 0, outcomes: (await context.saas?.outcomes.count()) ?? 0 }),
+  };
 }
 
 /** The thrown error of a start that did not succeed: the reason, and the part when one failed. */
@@ -186,7 +298,9 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
+    readVersion: (entitySet, id) => mock.readVersion(runId, entitySet, id),
     readRows: (entitySet) => mock.readRows(runId, entitySet),
+    removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
@@ -216,6 +330,7 @@ function documentsControls(started: StartedDocumentsMock): DocumentsMockControls
   return {
     url: started.url,
     runId: started.run.runId,
+    requestLog: () => started.mock.requestLog(started.run.runId),
     async deleteItem(hubUserId, driveId, itemId) {
       const token = started.run.tokens[hubUserId];
       if (token === undefined) throw new Error(`The documents run has no token for ${hubUserId}.`);
@@ -224,6 +339,23 @@ function documentsControls(started: StartedDocumentsMock): DocumentsMockControls
       });
       return reply.status;
     },
+  };
+}
+
+function labelsControls(manager: MockRunManager, run: StartedLabelsRun): StartedSystem["labels"] {
+  return {
+    runId: run.runId,
+    async labelsOf(driveId, itemId) {
+      const path = `/v1.0/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}/extractSensitivityLabels`;
+      const reply = await fetch(`${run.address}${path}`, {
+        method: "POST", headers: { authorization: `Bearer ${run.bearer}`, "x-mock-token-kind": "delegated" },
+      });
+      if (reply.status !== 200) throw new Error(`The labels mock answered ${reply.status}.`);
+      const body = (await reply.json()) as { labels: Array<{ sensitivityLabelId: string }> };
+      return body.labels.map((label) => label.sensitivityLabelId);
+    },
+    assignments: () => (manager.status(run.runId)?.requestLog ?? [])
+      .filter((entry) => entry.outcome === "label_assigned").map((entry) => entry.requestIdentifier),
   };
 }
 
@@ -236,11 +368,28 @@ function profileForSeed(identitySeedPath: string | undefined): string | undefine
   return identitySeedPath === undefined ? undefined : TEST_SEED_PROFILE;
 }
 
+/**
+ * The start picks free ports by opening and closing a probe, so two test workers starting at once can be given the same
+ * port. The loser answers "already in use"; it is started again (up to three tries) instead of failing the test. Any other
+ * refusal is returned at once.
+ */
+async function startWhenPortsAreFree(startOptions: StartOptions): Promise<Awaited<ReturnType<typeof startLocalSystem>>> {
+  let result = await startLocalSystem(startOptions);
+  for (let retry = 0; retry < 2 && !result.ok && /already in use/i.test(result.reason); retry += 1) {
+    result = await startLocalSystem(startOptions);
+  }
+  return result;
+}
+
 /** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
 export async function startSystem(options: SystemOptions = {}): Promise<StartedSystem> {
   // The backend runs in this process and checks the harness marker in this process's environment before it mounts a
-  // test route (LS-08). Only this test helper sets it, and only for the proving door.
-  if (options.provingWriteDoor === true) process.env.SRIH_TEST_HARNESS = "1";
+  // test route (LS-08). Only this test helper sets it, and only for its two test doors and F-018's test switch.
+  const stateDoor = options.saas?.stateDoor;
+  const needsHarnessMarker = options.provingWriteDoor === true || stateDoor !== undefined || options.calendarMatchingTestSwitch === true;
+  if (needsHarnessMarker) process.env.SRIH_TEST_HARNESS = "1";
+  // F-041: the webhook state door reads the stores, which exist only once the system has started.
+  let hubCounts: () => Promise<{ accepted: number; outcomes: number }> = async () => ({ accepted: 0, outcomes: 0 });
   const startOptions: StartOptions = {
     ports: options.ports ?? "free",
     portOverrides: options.portOverrides,
@@ -248,17 +397,25 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     profilePath: options.profilePath ?? profileForSeed(options.identitySeedPath),
     identitySeedPath: options.identitySeedPath,
     outputFolder: options.outputFolder,
-    backendExtras: options.provingWriteDoor === true
-      ? { ...options.backendExtras, testRoutes: createFrameworkWriteDoor() }
-      : options.backendExtras,
+    backendExtras: {
+      ...options.backendExtras,
+      ...(options.provingWriteDoor === true ? { testRoutes: createFrameworkWriteDoor() } : {}),
+      ...(stateDoor !== undefined
+        ? { testRoutes: createWebhookStateDoor(typeof stateDoor === "function" ? stateDoor : () => hubCounts()) }
+        : {}),
+      ...(options.calendarMatchingTestSwitch === true ? { calendarMatchingTestSwitch: true } : {}),
+    },
     assistantHarness: options.assistantHarness,
+    saas: options.saas,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
-    env: { ...process.env, SRIH_TEST_HARNESS: "1" },
+    env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
   };
-  const result = await startLocalSystem(startOptions);
+  const result = await startWhenPortsAreFree(startOptions);
   if (!result.ok) throw new SystemStartFailed(result.reason, result.failedPart);
 
   const { context } = result.system;
+  if (options.saas !== undefined) context.background?.service.scheduler.stopTimer();
+  hubCounts = async () => ({ accepted: (await context.saas?.inbox.count()) ?? 0, outcomes: (await context.saas?.outcomes.count()) ?? 0 });
   const manager = context.manager as NonNullable<typeof context.manager>;
   const identitySeedPath = options.identitySeedPath ?? "data/synthetic/seeds/sys-001.json";
   const controlCredential = manager.getRun("default")?.credential.credential ?? "";
@@ -287,6 +444,16 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
+    saas: saasControls(context),
+    labels: labelsControls(manager, context.labelsRun as StartedLabelsRun),
+    backendParts() {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const access = createSimulatedAccessServices("simulated", context.recordsMock as StartedRecordsMock, undefined, {
+        outlook, documents: context.documentsMock as StartedDocumentsMock, labels: context.labelsRun,
+      });
+      if (access === undefined || context.hub === undefined) throw new Error("The system started no backend.");
+      return { access, securityEvents: context.hub.securityEvents };
+    },
     certificate: context.tls.cert,
     async hubSecurityEvents() {
       // Pending entries due by the end of time: every event not yet delivered (local delivery runs only on a tick).
@@ -296,6 +463,32 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     readySeconds: result.system.readySeconds,
     stop: result.system.stop,
     setMockFault: (runId, mode) => { manager.setFault(runId, mode); },
+    mockRunCredential: (runId) => manager.getRun(runId)?.credential.credential ?? "",
+    copyMailMessage(fromUserId, toUserId, messageId) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const store = manager.getBackendState<MailboxStore>(outlook.mail.runId);
+      const message = store?.find(fromUserId, messageId);
+      if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${fromUserId}.`);
+      store.add(toUserId, structuredClone(message), "scenario-engine");
+    },
+    changeMailMessage(userId, messageId, change) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const message = manager.getBackendState<MailboxStore>(outlook.mail.runId)?.find(userId, messageId);
+      if (message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${userId}.`);
+      change(message);
+    },
+    removeMailMessage(userId, messageId) {
+      const store = manager.getBackendState<MailboxStore>((context.outlook as StartedOutlookMocks).mail.runId);
+      const message = store?.find(userId, messageId);
+      if (store === undefined || message === undefined) throw new Error(`The mail mock holds no message ${messageId} for ${userId}.`);
+      store.remove(userId, messageId);
+      return () => store.add(userId, message, "seed");
+    },
+    changeCalendarEvent(userId, eventId, change) {
+      const outlook = context.outlook as StartedOutlookMocks;
+      const store = manager.getBackendState<CalendarStore>(outlook.calendar.runId);
+      if (!store?.changeEvent(userId, eventId, change)) throw new Error(`The calendar mock holds no event ${eventId} for ${userId}.`);
+    },
 
     tokenFor,
 
@@ -303,6 +496,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const sync = context.hub?.internalPeopleSync;
       if (sync === undefined) throw new Error("The system started no internal-people sync.");
       return sync.runNow();
+    },
+    stopScheduledPickup() {
+      const pickup = context.hub?.directoryPickup;
+      if (pickup === undefined) throw new Error("The system started no directory pick-up.");
+      pickup.stop();
     },
     changeDirectoryJobTitle(hubUserId, jobTitle) {
       const user = context.hub?.identityRun().findUserById(hubUserId);
@@ -318,10 +516,22 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
           const title = String(recordStore.mock.readRow(recordStore.runId, "srih_issues", id)?.srih_title ?? "");
           return { table: "issue", id, phrases: [id, title], searchTerm: title.slice(0, 40), nameField: "title" };
         });
-        users.push({ user: entry.user, token: await tokenFor(entry.user), targets });
+        // F-016 T050: hidden interactions too, which the two doors by interaction id are asked for.
+        users.push({ user: entry.user, token: await tokenFor(entry.user), targets: [...targets, ...hiddenInteractionTargets(entry.user)] });
       }
       const plan: RecordDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
       const path = join(mkdtempSync(join(tmpdir(), "srih-record-door-plan-")), "record-door-plan.json");
+      writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
+      return path;
+    },
+
+    async writeWebhookDoorPlan() {
+      const administrator = seededUsersWithGroups().find((user) => user.roles.includes("hub_administrator"))!;
+      const plan: WebhookDoorPlan = {
+        backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath,
+        webhookUrl: `${context.addresses.backend}/webhooks/saas`, token: await tokenFor(administrator.hubUserId),
+      };
+      const path = join(mkdtempSync(join(tmpdir(), "srih-webhook-door-plan-")), "webhook-door-plan.json");
       writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
       return path;
     },

@@ -7,7 +7,7 @@
   "sensitivity": {"general": 120, "sensitive": 24, "restricted": 6},
   "scope": {"network": 128, "retail-facing": 22},
   "linkRole": {"policy-setter": 175, "customer-developer": 150, "owner": 75, "regulator": 100},
-  "commitmentStatus": {"done": 11, "open": 4, "in-progress": 2, "overdue": 3},
+  "commitmentStatus": {"done": 11, "open": 4, "in-progress": 2, "open-past-due": 2, "in-progress-past-due": 1},
   "commitmentMadeBy": {"evoenergy": 14, "stakeholder": 6},
   "sourceItems": {"email": 53, "meeting": 66, "document": 9},
   "engagerInteractions": [42, 33, 26, 20, 14, 10, 3, 2],
