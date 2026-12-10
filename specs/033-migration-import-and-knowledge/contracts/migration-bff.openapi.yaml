@@ -1,0 +1,1212 @@
+openapi: 3.1.0
+info:
+  title: SRIH migration, OneNote import, knowledge session and Excel export doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-033 FR-001 to FR-034. Served by services/bff (ADR-F033-01). Every door follows F-013's record-door conventions
+    RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not copied.
+    Every request is decided by F-006's access decision against the current settings, including a repeat with the
+    same Idempotency-Key (constitution P7 kept-reply rule), with the grant conditions of CR-F033-02 (migration,
+    knowledge-session, session-participant, spot-check; engager export only from an own saved view). Reads run F-006's
+    read sequence and writes F-006's change sequence (decide, log, store call as the signed-in user), failing closed
+    with log_unavailable. Every store and connector call acts as the signed-in user; no service identity is used. A
+    record the user may not open is 404, the same as a missing one (FS-ACC-04), and is never named, linked or counted
+    in any match, conflict line, proposal or count (FR-005). Opinion fields are null for a user without the column
+    profile. Identity and roles come only from the validated token. Problem replies, the request identifier, the
+    idempotency key, Scope, Sensitivity and the security scheme are F-006's; If-Match, HubUserRef and WriteResult are
+    F-014's; PageSize and Cursor are F-013's (constitution P3). F-033 adds the problem kinds listed under
+    components.responses (409 kinds). Words and field names: data-model.md. Every object refuses undeclared
+    properties (additionalProperties false).
+  x-srih-feature: F-033
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. The step doors (check,
+  load, OneNote import) are also limited by the size of each step (data-model; research R-13).
+paths:
+  /api/v1/migration/templates:
+    get:
+      operationId: listMappingTemplates
+      summary: The mapping templates a steward may start a batch with (FR-001; A-02)
+      description: Read from the setting migration.mappingTemplates. Data stewards only (CR-F033-02 grant condition migration); every other role 403, logged.
+      x-srih-door-kind: read
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The templates.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [templates]
+                properties:
+                  templates: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/MappingTemplate'}}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/migration/batches:
+    get:
+      operationId: listMigrationBatches
+      summary: The steward's migration batches in their scopes (Story 2 sc. 1)
+      description: Batches in scopes the user holds only; none other is shown or counted. Newest first.
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of batches.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [batches]
+                properties:
+                  batches: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/MigrationBatch'}}
+                  nextCursor: {type: string, maxLength: 512}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: startMigrationBatch
+      summary: Stage one ARIA CSV file, or read the S&E master spreadsheet through CON-07, as one batch (FR-001 to FR-003, FR-008)
+      description: >
+        For source aria-extract the body carries the CSV text (at most 2,000,000 characters, 1,000 data rows and 60
+        columns; CR-F033-05 raises the body limit for this door only). For se-master-spreadsheet it names a workbook
+        path in the steward's own drive and a table; the backend reads it through CON-07 as the steward (FR-002,
+        DEC-F033-04). Only mapped columns are stored; every other column is named in discardedColumns and discarded
+        (FR-003). The file or table is not kept. A file not in the template's shape (a required column missing,
+        empty, or unreadable) creates no batch: 400 naming file with the expected columns (edge case). Decided as
+        F-006 create with the grant condition migration on the proposed scope and sensitivity. A repeat with the same
+        Idempotency-Key returns the first reply and stages nothing more.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BatchStart'}
+      responses:
+        '201':
+          description: Staged.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MigrationBatch'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/migration/batches/{batchId}:
+    get:
+      operationId: getMigrationBatch
+      summary: One batch with its counts by outcome and discarded column names (Story 2 sc. 1)
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: The batch.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MigrationBatch'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/migration/batches/{batchId}/rows:
+    get:
+      operationId: listMigrationRows
+      summary: Rows of a batch, optionally only exceptions or one outcome (Story 2 sc. 2)
+      description: >
+        Each row shows its mapped data, the check that failed, the proposed match (only a record the steward may open)
+        and the actions open to it. Opinion fields in rowData are null without the column profile.
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/BatchId'
+        - name: view
+          in: query
+          schema: {type: string, enum: [all, exceptions, loaded, merged, rejected], default: all}
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of rows.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [rows]
+                properties:
+                  rows: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/MigrationRow'}}
+                  nextCursor: {type: string, maxLength: 512}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/migration/batches/{batchId}/check:
+    post:
+      operationId: checkMigrationBatch
+      summary: Check the next rows of a batch (at most 50 per call) (FR-004 to FR-009)
+      description: >
+        Required fields, a duplicate match (F-014 likelyDuplicates as the steward), an organisation match (exact,
+        normalised, over organisations the steward may open), leavers and scope. Results are written on each row, so
+        the call is resumable; a repeated call never re-checks a checked row. The web app calls it until remaining is
+        0. Allowed in staged and checking only.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Progress after this step.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StepProgress'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/migration/batches/{batchId}/rows/{rowId}/action:
+    post:
+      operationId: actOnMigrationRow
+      summary: Accept, merge or reject one exception, with a reason (FR-011; Story 2 sc. 2)
+      description: >
+        Allowed only in checked, only on a row with an exceptionReason. accept on organisation-not-matched needs
+        chosenOrganisation; merge needs mergeTarget; both are read as the steward first (hidden and missing give one
+        400 body naming the field). Records who, when and the note.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/RowId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RowAction'}
+      responses:
+        '200':
+          description: Recorded.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/migration/batches/{batchId}/load:
+    post:
+      operationId: loadMigrationBatch
+      summary: Load the next rows of a checked batch (at most 25 per call) (FR-012, FR-013)
+      description: >
+        Loads rows that passed or were accepted or merged; rejected rows are not loaded. Each row is one change set
+        (record, owner assignment or links) as the steward; a person or organisation gets source from the batch and
+        verified false unless a steward acted on the row; a merge fills only empty fields and leaves verified as it
+        is. Resumable: a failure stops the step, loaded rows stay loaded, the next call finishes the rest with no
+        duplicate (edge case). Refused 409 exceptions_open while an exception has no action, spreadsheet_first for an
+        aria-extract people batch before the scope's contacts batch is loaded, batch_closed after sign-off.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Progress after this step.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StepProgress'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/migration/batches/{batchId}/conflicts:
+    get:
+      operationId: getConflictReport
+      summary: Every difference between the spreadsheet, ARIA and the hub for this batch (FR-007)
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of conflict lines.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [lines]
+                properties:
+                  lines: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ConflictLine'}}
+                  nextCursor: {type: string, maxLength: 512}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/migration/batches/{batchId}/reconciliation:
+    get:
+      operationId: getReconciliationReport
+      summary: Counts by table for a loaded batch (FR-014)
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: The reconciliation report.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReconciliationReport'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/migration/batches/{batchId}/sign-off:
+    post:
+      operationId: signOffMigrationBatch
+      summary: Sign off a loaded, balanced batch; it is then closed (FR-015)
+      description: Needs status loaded and a balanced reconciliation (else 409 not_balanced). Writes signedOffBy, signedOffAt and the report snapshot.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Signed off.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/onenote/notebooks:
+    get:
+      operationId: listOwnNotebooks
+      summary: The signed-in user's own notebooks and their sections, through CON-06 as that user (FR-017; A-04)
+      description: Notebooks shared with the user are not offered. A user who may not create capture items (F-018) is 403.
+      x-srih-door-kind: read
+      x-srih-access-probe: connector-endpoints
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The notebooks.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [notebooks]
+                properties:
+                  notebooks: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/NotebookChoice'}}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/onenote/imports:
+    post:
+      operationId: importOneNotePages
+      summary: Import the next pages of the chosen notebooks or sections as capture items (at most 20 per call) (FR-017, FR-018, FR-021)
+      description: >
+        Each page becomes one capture item (sourceType onenote-page) in the user's inbox holding the page reference,
+        title and last-changed time only; no page text is stored (ADR-F033-05). A page already held as a capture item of
+        the user (new, confirmed or dismissed) is skipped and reported (A-03). A page that cannot be read is reported
+        not imported with its reason and creates nothing; the step goes on with the next page. A notebook or section
+        the user does not own is 404, the same as a missing one. The web app calls again with next until it is null.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OneNoteImportStep'}
+      responses:
+        '200':
+          description: What this step did.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OneNoteImportResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/knowledge-sessions:
+    get:
+      operationId: listKnowledgeSessions
+      summary: Sessions the user may open (facilitator, participant, stewards and S&E leads in scope) (FR-027)
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of sessions.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [sessions]
+                properties:
+                  sessions: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/KnowledgeSession'}}
+                  nextCursor: {type: string, maxLength: 512}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: createKnowledgeSession
+      summary: Plan a session (status planned); no invitation, no calendar change (FR-027 to FR-029)
+      description: Data stewards and S&E leads only (grant condition knowledge-session). The participant is read as the facilitator first (one 400 body for hidden and unknown). Scope and sensitivity are ones the facilitator holds.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionCreate'}
+      responses:
+        '201':
+          description: Planned.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/knowledge-sessions/{sessionId}:
+    get:
+      operationId: getKnowledgeSession
+      summary: One session with its counts and the actions open to the user
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: The session.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeSession'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/knowledge-sessions/{sessionId}/step:
+    post:
+      operationId: changeSessionStep
+      summary: Move a session on - held, spot-check recorded, closed (FR-028, FR-029)
+      description: >
+        held (facilitator; heldOn not after today), spot-check (a data steward; status confirmed, or held with no
+        proposal), close (facilitator or a data steward; status confirmed with a spot-check, or held with no proposal
+        and a spot-check). Anything else is 409 with the reason (proposals_open, spot_check_missing, wrong_status).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionStep'}
+      responses:
+        '200':
+          description: Moved on.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/knowledge-sessions/{sessionId}/document:
+    post:
+      operationId: attachSessionDocument
+      summary: Store the session's transcript or notes in the folder for its scope and sensitivity and link it (FR-027)
+      description: Facilitator only; status held. Plain text of at most 200,000 characters (CR-F033-05). Stored through F-007's documents gateway with the session as parent; a repeat is safe.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionDocument'}
+      responses:
+        '200':
+          description: Stored and linked.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/WriteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/knowledge-sessions/{sessionId}/proposals:
+    get:
+      operationId: listSessionProposals
+      summary: The session's proposals, each marked AI suggested with its source passage (FR-023)
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+        - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of proposals.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [proposals]
+                properties:
+                  proposals: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SessionProposal'}}
+                  nextCursor: {type: string, maxLength: 512}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: requestSessionProposals
+      summary: Ask for AI proposals from the session document (FR-023, FR-026; DEC-F033-01)
+      description: >
+        Facilitator or participant; status held with a document. Through ProposalSource (F-020's proposal path when
+        merged). Until then, and whenever the AI is unavailable or capped, 503 ai_unavailable: nothing changes, the
+        session stays held with its document and records can be entered by hand. On success the proposals are
+        written (at most 200), recordsProposed is set and the status becomes proposed. Document text is untrusted: a
+        hidden instruction changes nothing (FR-025). A proposed person matching a person the participant may open is
+        linked (linkTo), never proposed new.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Proposals written.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StepProgress'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/knowledge-sessions/{sessionId}/proposals/{proposalId}/decision:
+    post:
+      operationId: decideSessionProposal
+      summary: The participant accepts, edits or rejects one proposal (FR-024, FR-029)
+      description: >
+        Participant only (grant condition session-participant); anyone else 403, logged. accept or edit creates or
+        changes exactly one record through its owning feature's write path as the participant (person F-014,
+        interaction F-016; issue and state-of-play F-022 when merged, else 409 not_available_yet, DEC-F033-02); an
+        opinion value goes only into a column-secured field. reject creates nothing. The outcome is logged. The last
+        decision moves the session to confirmed.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ProposalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProposalDecision'}
+      responses:
+        '200':
+          description: Decided.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalDecisionResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/exports/lists:
+    get:
+      operationId: listExportableLists
+      summary: The lists the user may export now (drives whether "Export to Excel" is shown) (FR-030, FR-031)
+      x-srih-door-kind: read
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The list ids (empty for a role without export rights).
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [lists]
+                properties:
+                  lists: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/ListId'}}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/exports:
+    post:
+      operationId: exportListToExcel
+      summary: Write the rows of a list the user sees now into their own workbook for that list (FR-030 to FR-032)
+      description: >
+        Rows through F-006 exportRows as the user (decided per row, masked, logged) with the list's filters and sort;
+        then only general and general-personal columns, and rows of sensitivity general outside ring-fenced scopes
+        (Q5 interim A, owner to decide A or B); written through CON-07 as the user to
+        /me/drive/root:/<exports.workbookFolder>/<listId>.xlsx with tables SRIHList and SRIHAbout (left-out note,
+        simulated-data note). An existing workbook for the list is replaced only after confirmReplace true (409
+        refresh_overwrites otherwise). Logged with user, time, list and record ids; record.export event with rows;
+        more than 500 rows raises the mass-export alert (F-008). More than 10,000 rows: 409 too_many_rows. No
+        workbook reference is ever accepted from the caller.
+      x-srih-door-kind: write
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportRequest'}
+      responses:
+        '200':
+          description: Written.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/exports/refresh:
+    post:
+      operationId: refreshListWorkbook
+      summary: Rewrite the user's own workbook for a list with what they may see now (FR-033)
+      description: >
+        Started only by the user, on their own workbook for the list (path as exportListToExcel, under /me only). The
+        filters and sort are read back from SRIHAbout through CON-07 and validated like a new request (untrusted).
+        Missing workbook or table: 404. Same rules, logging and alert as an export; refreshed true. Needs
+        confirmReplace true (the warning that hand edits to the list are lost, P-07).
+      x-srih-door-kind: write
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RefreshRequest'}
+      responses:
+        '200':
+          description: Rewritten.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    BatchId:
+      name: batchId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    RowId:
+      name: rowId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    ProposalId:
+      name: proposalId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Scope:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Scope'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    RecordId: {type: string, format: uuid, x-data-class: general}
+    ListId: {type: string, pattern: '^[a-z][a-z0-9-]{0,49}$', x-data-class: general}
+    MappingTemplate:
+      type: object
+      additionalProperties: false
+      required: [code, source, fileKind, columns]
+      properties:
+        code: {type: string, pattern: '^[a-z][a-z0-9-]{0,49}$'}
+        source: {$ref: '#/components/schemas/BatchSource'}
+        fileKind: {type: string, enum: [organisations, people, history, contacts]}
+        columns:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            additionalProperties: false
+            required: [sourceColumn, hubField, required]
+            properties:
+              sourceColumn: {type: string, minLength: 1, maxLength: 100}
+              hubField: {type: string, minLength: 1, maxLength: 100}
+              required: {type: boolean}
+    BatchSource: {type: string, enum: [aria-extract, se-master-spreadsheet]}
+    BatchStatus: {type: string, enum: [staged, checking, checked, loading, loaded, signed-off]}
+    BatchStart:
+      type: object
+      additionalProperties: false
+      required: [templateCode, scope, sensitivity]
+      description: Exactly one of csv (aria-extract templates) or workbook (se-master-spreadsheet templates).
+      properties:
+        templateCode: {type: string, pattern: '^[a-z][a-z0-9-]{0,49}$'}
+        scope: {$ref: '#/components/schemas/Scope'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        csv:
+          type: object
+          additionalProperties: false
+          required: [fileName, text]
+          properties:
+            fileName: {type: string, minLength: 1, maxLength: 200, pattern: '^[^/\\]+\.csv$'}
+            text: {type: string, minLength: 1, maxLength: 2000000}
+        workbook:
+          type: object
+          additionalProperties: false
+          required: [path, table]
+          properties:
+            path: {type: string, minLength: 1, maxLength: 400, pattern: '^[^\\:*?"<>|]+\.xlsx$', description: Relative to the steward's own drive root; no "..".}
+            table: {type: string, minLength: 1, maxLength: 100, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,99}$'}
+      oneOf:
+        - required: [csv]
+        - required: [workbook]
+    MigrationBatch:
+      type: object
+      additionalProperties: false
+      required: [id, version, source, templateCode, fileKind, sourceName, status, startedBy, rowCount, counts, discardedColumns, sensitivity]
+      properties:
+        id: {$ref: '#/components/schemas/RecordId'}
+        version: {type: string, maxLength: 100}
+        source: {$ref: '#/components/schemas/BatchSource'}
+        templateCode: {type: string, maxLength: 50}
+        fileKind: {type: string, enum: [organisations, people, history, contacts]}
+        sourceName: {type: string, maxLength: 400}
+        status: {$ref: '#/components/schemas/BatchStatus'}
+        startedBy: {$ref: '#/components/schemas/HubUserRef'}
+        rowCount: {type: integer, minimum: 0, maximum: 2000}
+        counts:
+          type: object
+          additionalProperties: false
+          required: [unchecked, exceptions, loaded, merged, rejected, pending]
+          properties:
+            unchecked: {type: integer, minimum: 0}
+            exceptions: {type: integer, minimum: 0}
+            loaded: {type: integer, minimum: 0}
+            merged: {type: integer, minimum: 0}
+            rejected: {type: integer, minimum: 0}
+            pending: {type: integer, minimum: 0}
+        discardedColumns: {type: array, maxItems: 60, items: {type: string, maxLength: 100}}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        signedOffBy: {$ref: '#/components/schemas/HubUserRef'}
+        signedOffAt: {type: string, format: date-time}
+    MigrationRow:
+      type: object
+      additionalProperties: false
+      required: [id, version, rowNumber, rowData, checkResult, maskedFields, actions]
+      properties:
+        id: {$ref: '#/components/schemas/RecordId'}
+        version: {type: string, maxLength: 100}
+        rowNumber: {type: integer, minimum: 1, maximum: 2000}
+        rowData:
+          type: object
+          description: Mapped hub fields only (data-model §1.3); opinion fields null without the column profile.
+          maxProperties: 60
+          additionalProperties: {type: ['string', 'null'], maxLength: 4000}
+        checkResult: {type: string, enum: [unchecked, passed, exception]}
+        exceptionReason: {type: ['string', 'null'], enum: [organisation-not-matched, duplicate-ambiguous, null]}
+        matchResult: {$ref: '#/components/schemas/MatchResult'}
+        outcome: {type: ['string', 'null'], enum: [loaded, merged, rejected, null]}
+        reason: {$ref: '#/components/schemas/RowReason'}
+        stewardAction: {type: ['string', 'null'], enum: [accept, merge, reject, null]}
+        stewardActionBy: {$ref: '#/components/schemas/HubUserRef'}
+        stewardActionAt: {type: string, format: date-time}
+        stewardNote: {type: string, maxLength: 500}
+        loadedRecord: {$ref: '#/components/schemas/RecordId'}
+        verified: {type: boolean}
+        maskedFields: {type: array, maxItems: 60, items: {type: string, maxLength: 100}}
+        actions: {type: array, maxItems: 3, items: {type: string, enum: [accept, merge, reject]}}
+    RowReason:
+      type: ['string', 'null']
+      enum: [person-has-left, outside-your-scope, required-field-missing, organisation-not-matched, duplicate-ambiguous, interaction-incomplete, rejected-by-steward, null]
+    MatchResult:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [new, matches-record, matches-row]}
+        target: {$ref: '#/components/schemas/RecordId'}
+        targetName: {type: string, maxLength: 200, description: Display name of a record the steward may open; never for any other.}
+        reason: {type: string, enum: [same-work-email, same-name-and-organisation, same-organisation-name]}
+    RowAction:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {type: string, enum: [accept, merge, reject]}
+        chosenOrganisation: {$ref: '#/components/schemas/RecordId'}
+        mergeTarget: {$ref: '#/components/schemas/RecordId'}
+        note: {type: string, maxLength: 500}
+    StepProgress:
+      type: object
+      additionalProperties: false
+      required: [status, done, remaining]
+      properties:
+        status: {type: string, maxLength: 50}
+        done: {type: integer, minimum: 0}
+        remaining: {type: integer, minimum: 0}
+        failedRows: {type: integer, minimum: 0, description: Rows this step could not finish; they stay as they were for the next call.}
+    ConflictLine:
+      type: object
+      additionalProperties: false
+      required: [recordKind, field, kept, row]
+      properties:
+        recordKind: {type: string, enum: [person, organisation]}
+        record: {$ref: '#/components/schemas/RecordId'}
+        recordName: {type: string, maxLength: 200}
+        row: {$ref: '#/components/schemas/RecordId'}
+        field: {type: string, maxLength: 100}
+        spreadsheetValue: {type: ['string', 'null'], maxLength: 4000}
+        ariaValue: {type: ['string', 'null'], maxLength: 4000}
+        hubValue: {type: ['string', 'null'], maxLength: 4000}
+        masked: {type: boolean, description: True when the field is column-secured and the user lacks the profile; the values are then null.}
+        kept: {type: string, enum: [spreadsheet, hub]}
+    ReconciliationReport:
+      type: object
+      additionalProperties: false
+      required: [batch, tables, balanced]
+      properties:
+        batch: {$ref: '#/components/schemas/RecordId'}
+        balanced: {type: boolean}
+        tables:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [table, sourceRows, loaded, merged, rejected, recordsCreated]
+            properties:
+              table: {type: string, enum: [contact, account, srih_interaction, srih_link]}
+              sourceRows: {type: integer, minimum: 0}
+              loaded: {type: integer, minimum: 0}
+              merged: {type: integer, minimum: 0}
+              rejected: {type: integer, minimum: 0}
+              recordsCreated: {type: integer, minimum: 0}
+    NotebookChoice:
+      type: object
+      additionalProperties: false
+      required: [notebookRef, name, sections]
+      properties:
+        notebookRef: {type: string, minLength: 1, maxLength: 512}
+        name: {type: string, maxLength: 200}
+        sections:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [sectionRef, name]
+            properties:
+              sectionRef: {type: string, minLength: 1, maxLength: 512}
+              name: {type: string, maxLength: 200}
+    OneNoteImportStep:
+      type: object
+      additionalProperties: false
+      properties:
+        notebooks: {type: array, maxItems: 50, items: {type: string, minLength: 1, maxLength: 512}}
+        sections: {type: array, maxItems: 200, items: {type: string, minLength: 1, maxLength: 512}}
+        cursor: {type: string, maxLength: 512}
+      anyOf:
+        - required: [notebooks]
+        - required: [sections]
+        - required: [cursor]
+    OneNoteImportResult:
+      type: object
+      additionalProperties: false
+      required: [created, skipped, notImported]
+      properties:
+        created: {type: integer, minimum: 0, maximum: 20}
+        skipped:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [pageRef, reason]
+            properties:
+              pageRef: {type: string, maxLength: 512}
+              reason: {type: string, enum: [already-imported]}
+        notImported:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [pageRef, reason]
+            properties:
+              pageRef: {type: string, maxLength: 512}
+              reason: {type: string, enum: [bad_data, too_large]}
+        next: {type: ['string', 'null'], maxLength: 512}
+    SessionStatus: {type: string, enum: [planned, held, proposed, confirmed, closed]}
+    SessionCreate:
+      type: object
+      additionalProperties: false
+      required: [title, participant, date, scope, sensitivity]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200}
+        participant: {$ref: '#/components/schemas/RecordId'}
+        date: {type: string, format: date}
+        scope: {$ref: '#/components/schemas/Scope'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    KnowledgeSession:
+      type: object
+      additionalProperties: false
+      required: [id, version, title, participant, facilitator, date, status, recordsProposed, recordsConfirmed, sensitivity, actions]
+      properties:
+        id: {$ref: '#/components/schemas/RecordId'}
+        version: {type: string, maxLength: 100}
+        title: {type: string, maxLength: 200}
+        participant: {$ref: '#/components/schemas/HubUserRef'}
+        facilitator: {$ref: '#/components/schemas/HubUserRef'}
+        date: {type: string, format: date}
+        heldOn: {type: string, format: date}
+        status: {$ref: '#/components/schemas/SessionStatus'}
+        hasDocument: {type: boolean}
+        recordsProposed: {type: integer, minimum: 0}
+        recordsConfirmed: {type: integer, minimum: 0}
+        spotCheckBy: {$ref: '#/components/schemas/HubUserRef'}
+        spotCheckAt: {type: string, format: date-time}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        actions: {type: array, maxItems: 6, items: {type: string, enum: [held, attach-document, ask-proposals, decide-proposals, spot-check, close]}}
+    SessionStep:
+      type: object
+      additionalProperties: false
+      required: [step]
+      properties:
+        step: {type: string, enum: [held, spot-check, close]}
+        heldOn: {type: string, format: date}
+        note: {type: string, maxLength: 500}
+    SessionDocument:
+      type: object
+      additionalProperties: false
+      required: [fileName, text]
+      properties:
+        fileName: {type: string, minLength: 1, maxLength: 200, pattern: '^[^/\\]+\.txt$'}
+        text: {type: string, minLength: 1, maxLength: 200000}
+    SessionProposal:
+      type: object
+      additionalProperties: false
+      required: [id, version, proposalKind, proposedValues, sourcePassage, status, aiSuggested, maskedFields]
+      properties:
+        id: {$ref: '#/components/schemas/RecordId'}
+        version: {type: string, maxLength: 100}
+        proposalKind: {type: string, enum: [person, interaction, issue, state-of-play]}
+        proposedValues:
+          type: object
+          maxProperties: 40
+          additionalProperties: {type: ['string', 'number', 'boolean', 'null', 'array'], maxLength: 4000}
+        sourcePassage: {type: string, maxLength: 1000}
+        linkTo: {$ref: '#/components/schemas/RecordId'}
+        linkToName: {type: string, maxLength: 200}
+        status: {type: string, enum: [open, accepted, edited, rejected]}
+        aiSuggested: {type: boolean, const: true}
+        maskedFields: {type: array, maxItems: 40, items: {type: string, maxLength: 100}}
+    ProposalDecision:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision: {type: string, enum: [accept, edit, reject]}
+        editedValues:
+          type: object
+          maxProperties: 40
+          additionalProperties: {type: ['string', 'number', 'boolean', 'null', 'array'], maxLength: 4000}
+    ProposalDecisionResult:
+      type: object
+      additionalProperties: false
+      required: [status, sessionStatus]
+      properties:
+        status: {type: string, enum: [accepted, edited, rejected]}
+        createdRecord: {$ref: '#/components/schemas/RecordId'}
+        sessionStatus: {$ref: '#/components/schemas/SessionStatus'}
+    ListQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        filters:
+          type: object
+          maxProperties: 10
+          additionalProperties: {type: string, maxLength: 200}
+        search: {type: string, minLength: 1, maxLength: 100}
+        sort: {type: string, maxLength: 50}
+    ExportRequest:
+      type: object
+      additionalProperties: false
+      required: [listId]
+      properties:
+        listId: {$ref: '#/components/schemas/ListId'}
+        query: {$ref: '#/components/schemas/ListQuery'}
+        confirmReplace: {type: boolean, default: false}
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [listId, confirmReplace]
+      properties:
+        listId: {$ref: '#/components/schemas/ListId'}
+        confirmReplace: {type: boolean}
+    ExportResult:
+      type: object
+      additionalProperties: false
+      required: [listId, workbookName, rowCount, leftOutColumns, leftOutRowCount, refreshed]
+      properties:
+        listId: {$ref: '#/components/schemas/ListId'}
+        workbookName: {type: string, maxLength: 200}
+        openUrl: {type: ['string', 'null'], maxLength: 2000, pattern: '^https://'}
+        rowCount: {type: integer, minimum: 0, maximum: 10000}
+        leftOutColumns: {type: array, maxItems: 60, items: {type: string, maxLength: 100}}
+        leftOutRowCount: {type: integer, minimum: 0}
+        refreshed: {type: boolean}
+  responses:
+    BadRequest:
+      description: >
+        Input outside its limits, an unknown field, a required field empty (required), a value outside its list
+        (not_on_list), a file not in the template's shape (file, with the expected column names), a record id unknown
+        or not openable (one body naming the field), an action not open to the row (action_not_open). field names the
+        field, never its value. Type urn:srih:problem:bad_request.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No token, or one that fails F-004's checks. Type urn:srih:problem:not_signed_in.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >
+        F-006 refused the role or action (for example a non-steward starting an import, a non-participant deciding a
+        proposal, an engager or hub administrator exporting). Logged like every refusal (AM-13). A record the user may
+        not open is never 403: it is 404. Type urn:srih:problem:not_allowed.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: One body for a missing record, one the user may not open, a notebook or section the user does not own, and a missing own workbook (FS-ACC-04). Type urn:srih:problem:not_found.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    StateConflict:
+      description: >
+        The record is not in a state that allows this (409, type urn:srih:problem:conflict with detail code one of
+        spreadsheet_first, exceptions_open, batch_closed, not_balanced, wrong_status, proposals_open,
+        spot_check_missing, not_available_yet, refresh_overwrites, too_many_rows). Nothing was changed. Words:
+        data-model §8.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: The record changed since it was read (If-Match stale). Nothing was written. Type urn:srih:problem:conflict (sent as 412).
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PayloadTooLarge:
+      description: Body above this door's limit (CR-F033-05). Nothing stored. Type urn:srih:problem:payload_too_large.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: The backend's limit, or CON-06, CON-07 or the store throttled and the retries ran out. Type urn:srih:problem:throttled.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {schema: {type: integer, minimum: 1, maximum: 60}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: urn:srih:problem:unavailable (store, CON-06 or CON-07 down, timed out or bad data), log_unavailable, or identity_unavailable. Nothing partial is returned as complete.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: >
+        As Unavailable, plus ai_unavailable (requestSessionProposals: the AI path is not available or capped; nothing
+        changed) and outcome_unknown when a store or workbook write timed out after it was sent (the user opens the
+        batch, session or workbook again). A step stopped part way keeps what it finished; the next call does the rest.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
