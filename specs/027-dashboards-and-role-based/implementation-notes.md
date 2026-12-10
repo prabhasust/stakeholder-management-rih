@@ -498,6 +498,16 @@ Checks run, all **Observed**:
 `.sdd-tmp/` (copies of tracked result files and temporary logs) was committed by a driver snapshot; it is deleted in the
 working tree and the deletion goes in the next commit.
 
+## Verification failure, 2026-12-10: load timeouts, no code change
+
+**Observed.** The driver's verification run (`.sdd-verify/verify.log`, started 20:19, 65 minutes, default worker count)
+had 49 failed tests in 28 files: 10,426 passed. The failures were time limits exceeded, or child test runs stopped or
+timing out, apart from one assertion in `risk-lifecycle`. Only those 28 files were run again, with
+`npm test -- --maxWorkers=3 <files>` (DEC-TEST-LOAD-01): 28 files and 186 tests passed.
+
+**Inferred:** the cause was load on the machine, not the code. Nothing was changed. The full suite was not run again.
+Verification stopped at the test step; `lint` and `type-check` before it passed.
+
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
 
 **Resolved** 2026-12-10 08:42: the product owner wrote both records (commit `8c2b91f90`). Kept as history.
