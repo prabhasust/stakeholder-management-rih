@@ -503,6 +503,10 @@ export interface components {
             documentType?: string | null;
             /** Format: date */
             documentDate?: string | null;
+            /** @description Documents only (F-024 CR-F024-06): with driveItemId, the address of the document page /documents/{driveId}/{driveItemId}. */
+            driveId?: string | null;
+            /** @description Documents only (F-024 CR-F024-06). */
+            driveItemId?: string | null;
             /** Format: date */
             date: string | null;
         };

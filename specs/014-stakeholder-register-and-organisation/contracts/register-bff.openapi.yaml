@@ -920,6 +920,8 @@ components:
         status: {type: [string, 'null'], maxLength: 100, description: Stored status, commitments, issues and risks only; no "open" filter (Q2)., x-data-class: general}
         documentType: {type: [string, 'null'], maxLength: 100, x-data-class: general}
         documentDate: {type: [string, 'null'], format: date, x-data-class: general}
+        driveId: {type: [string, 'null'], maxLength: 128, description: 'Documents only (F-024 CR-F024-06): with driveItemId, the address of the document page /documents/{driveId}/{driveItemId}.', x-data-class: general}
+        driveItemId: {type: [string, 'null'], maxLength: 128, description: Documents only (F-024 CR-F024-06)., x-data-class: general}
         date: {type: [string, 'null'], format: date, x-data-class: general}
     LinkedLists:
       type: object
