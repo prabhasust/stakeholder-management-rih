@@ -190,7 +190,7 @@ export async function getDocumentDoor(services: DocumentDoorServices, call: Docu
   if (!files) return unavailable;
   const details = await files.readDocumentDetails({ driveId, itemId });
   if (details.status === "failure" && details.error.category !== "not_found") return problemOfRead(reader, details, "one");
-  const view = await documentViewOf(reader, document.value, details.status === "success");
+  const view = await documentViewOf(reader, document.value, details.status === "success", services.access.sharePointTenantHost);
   return view.ok ? ok(view.value) : problemOfRead(reader, view.failure, "one");
 }
 

@@ -114,8 +114,8 @@ async function documentWithId(reader: RegisterReader, id: string) {
 }
 
 /** The reply to an upload: the outcome and the document's page as the user now sees it. */
-async function uploadReply(reader: RegisterReader, document: StoredRecord, outcome: string): Promise<DocumentDoorOutcome> {
-  const view = await documentViewOf(reader, document, true);
+async function uploadReply(services: DocumentDoorServices, reader: RegisterReader, document: StoredRecord, outcome: string): Promise<DocumentDoorOutcome> {
+  const view = await documentViewOf(reader, document, true, services.access.sharePointTenantHost);
   // The document exists, but its page could not be read back: the user is told the outcome is not known, never "not saved".
   if (!view.ok) return problem("outcome_unknown");
   return { kind: "ok", status: 201, body: { outcome, document: view.value } };
@@ -165,7 +165,7 @@ async function storeUpload(
     // The same upload was made before. A removed document is not brought back and not stored again (M-27).
     const removal = earlier.value.removal;
     if (removal === "soft-deleted" || removal === "archived") return refusedFor("document_removed_upload");
-    return uploadReply(reader, earlier.value, "already_stored");
+    return uploadReply(services, reader, earlier.value, "already_stored");
   }
 
   const files = services.access.documentStoreFor?.(call.claims, call.requestId);
@@ -195,7 +195,7 @@ async function storeUpload(
   }
   const recorded = await documentWithId(reader, id);
   if (!recorded.ok || recorded.value === undefined) return problem("outcome_unknown");
-  return uploadReply(reader, recorded.value, file.labelled ? "stored" : "stored_label_not_applied");
+  return uploadReply(services, reader, recorded.value, file.labelled ? "stored" : "stored_label_not_applied");
 }
 
 export async function uploadDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {

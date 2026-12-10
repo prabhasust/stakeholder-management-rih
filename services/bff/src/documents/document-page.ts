@@ -18,6 +18,7 @@ import { rolesOf, type RoleRef } from "../risks/risk-reference";
 import { kindWordOfTable, type RecordKindWord } from "./document-kinds";
 import { readDocumentSettings } from "./document-settings";
 import { mayRemoveDocument } from "./removal-rights";
+import { editAddressOf } from "./edit-address";
 import { typeValuesOf, type TypeValue } from "./record-documents";
 
 export const PAGE_DOCUMENT_FIELDS = [
@@ -90,8 +91,9 @@ async function linkedPeopleOf(reader: RegisterReader, documentId: string) {
 }
 
 /**
- * What the user may do on this document, from F-006's decisions (T043; Edit in Microsoft 365 waits for T084). Open and
- * Download are offered only when the document store still holds the file (`fileFound`).
+ * What the user may do on this document, from F-006's decisions (T043). Open and Download are offered only when the
+ * document store still holds the file (`fileFound`). Edit in Microsoft 365 is set by the page view, which alone knows
+ * the edit address (T084).
  */
 export function documentActionsOf(user: UserAccess, document: StoredRecord, fileFound: boolean): DocumentActions {
   const facts = factsOf("document", document);
@@ -113,8 +115,14 @@ function typeOf(code: string, types: ReadonlyMap<string, TypeValue>): TypeValue 
   return types.get(code) ?? { code, name: code, retired: false };
 }
 
-/** The page view of a document the user may open (DocumentPageView). */
-export async function documentViewOf(reader: RegisterReader, document: StoredRecord, fileFound: boolean) {
+/** The extension of a file name, lower case; empty when it has none. */
+const extensionOf = (fileName: string) => (fileName.includes(".") ? fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase() : "");
+
+/**
+ * The page view of a document the user may open (DocumentPageView).
+ * @param tenantHost the client tenant's SharePoint host, a setting; none in simulated mode, so no edit address (T084)
+ */
+export async function documentViewOf(reader: RegisterReader, document: StoredRecord, fileFound: boolean, tenantHost?: string) {
   const settings = await readDocumentSettings(reader);
   if (!settings.ok) return settings;
   const types = typeValuesOf(settings.value);
@@ -131,6 +139,13 @@ export async function documentViewOf(reader: RegisterReader, document: StoredRec
   const applied = document.labelState === "applied";
   const topics = (Array.isArray(document.topics) ? document.topics as StoredRecord[] : [])
     .map((topic) => ({ id: topic.id, name: textOf(topic.name), retired: topic.active === false }));
+  const actions = documentActionsOf(await reader.user(), document, fileFound);
+  const fileType = settings.value?.fileTypes.find((candidate) => candidate.extension === extensionOf(textOf(document.fileName)));
+  // FR-016: only for a user who may change the document (the same F-006 decision as "change"), and never a fallback.
+  const editAddress = editAddressOf({
+    storedAddress: textOf(document.url), editableFileType: fileType?.editInMicrosoft365 === true,
+    mayEdit: actions.change, removed: stateOf(document) !== "active",
+  }, tenantHost);
   return {
     ok: true as const,
     value: {
@@ -149,8 +164,8 @@ export async function documentViewOf(reader: RegisterReader, document: StoredRec
       },
       linkedRecords: records.value.entries, linkedRecordsCount: records.value.entries.length,
       linkedPeople: people.value, linkedPeopleCount: people.value.length,
-      actions: documentActionsOf(await reader.user(), document, fileFound),
-      editAddress: null,
+      actions: { ...actions, editInMicrosoft365: editAddress !== null },
+      editAddress,
     },
   };
 }
