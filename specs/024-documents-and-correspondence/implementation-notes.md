@@ -75,6 +75,7 @@ The repository root also holds an `implementation-notes.md` that belongs to F-04
 
 ## Progress
 
+- T104 — 2026-12-10 — Security scan and threat-model check per D04: the table "Security scan and threat-model check (T104)" below. One fix, test first: a test token value tripped the foundation scan.
 - T103 — 2026-12-10 — NFR verification per D05: the table "NFR verification (T103)" below. The 95% speed measure is deferred (WVR-PERF-01), not passed. The reading level needs a named reviewer (RC-F024-RL); the builder recorded the grade of each message as an aid and changed no words.
 - T102 — 2026-12-10 — As built: `docs/architecture/architecture.md` §20 (status now "Built in simulated mode"; new §20.7 "As built" lists the nine places where the code differs from the plan text and who decided each; Sources move to §20.8), `quickstart.md` (the picture command, the review checks, pack 2.17.0, no edit link in simulated mode), `test-strategy.md` ("As built": where each TS row lives, TS-24 in part, the TS-30 counting rule, TS-33 runs), `connector-impact.md` ("As built": RS ids at the base merge, no held-move read, the T048 pacing). The UI contract is not changed beyond T097's viewport line: the T098 fixes bring the screens to the contract, not the contract to the screens. `spec.md`, ADR and decision statuses are not touched. **Quickstart scenarios 1 to 9 (Observed, simulated mode, through the browser specs and system suites that act them out, this session):** 1 upload and both labels: `document-upload.test.ts` (in the targeted run below) and `document-upload.spec.ts` M-01; 2 over 4 MB: `document-upload.spec.ts` M-04; 3 documents mock down: `document-upload.spec.ts` M-23 and `document-upload-faults.test.ts` (15 passed); 4 labels mock down, M-02, "Try the label again": `document-upload.spec.ts` M-02, `document-labels.test.ts` (7 passed) and `document-screen-review.spec.ts` D5; 5 M-13: `document-links.spec.ts`; 6 role filter: `document-role-filter.test.ts`; 7 Executive, no edit link: `document-page.spec.ts` fr_016; 8 the one not-found page: `document-page.spec.ts` incoming links; 9 retiring a type: `document-settings.test.ts`. The browser specs ran in this session (182 passed, 2 passed on re-run, T098). The system files are recorded under T106.
 - T098 — 2026-12-10 — Picture review against `design/design-system.md` theme v3 and `contracts/document-screens-ui.md`; the full list, which pictures were opened, and what was left is in `evidence/defects.md`. Ten defects fixed (D1 to D10): `web/DocumentPage.tsx` (changes in an action bar under the header, as UI-02 says; page messages in the shared `Callout`), `web/DocumentLabels.tsx` ("Try the label again", built at last: the door was done at T066, the button never added), `web/DocumentsTab.tsx` (list row title over its second line, date filter labels above their box, `EmptyNote`), `web/LinkDialogs.tsx` (`SectionTitle` and `ActionBar`), `web/documents.css` (action bar, two-column facts, phone rows), `document-client.ts` (`LabelRetryResult` type). **Observed fail first:** `npx playwright test --config tests/e2e/playwright.config.ts tests/e2e/document-screen-review.spec.ts` first failed 7 of 8 (D1 to D4, D5 first case, D6, D7; the D5 reader case is a guard and passed), then D8 and D9 failed (title 50 px of a 308 px row; End link 46 px against 45), then D1 spacing (gap 0 against 15) and D10 (no callout found). After the fixes: 11 passed. Kept green (T035, T049, T051, T094 and the specs that open the changed dialogs): `document-tab`, `-page`, `-links`, `-keep-current`, `-edit`, `-accessibility`, `-upload`, `-tags`, `-text`: 182 passed, 2 failed on a page that did not load in 5 s while the machine load was about 85 (the interaction page itself showed the records error); both passed when run again (2 passed). After D10: `document-screen-review`, `document-page`, `document-keep-current` and the two upload arrivals, 54 passed with D10 then fixed in its test (it signed in twice). `tests/unit/document-design-foundation.test.ts` (T035) first failed on two document rules naming shared classes (`.chip`, `.list-row-text`); now F-024 classes, 5 passed. Pictures retaken: `npm run test:e2e:shots-documents` 118 passed (8.5 min), 117 pictures after every fix.
@@ -203,6 +204,52 @@ The repository root also holds an `implementation-notes.md` that belongs to F-04
 - **Not changed by the builder:** the words are the product owner's proposals (DEC-F024-06), shown unchanged by the screens
   and asserted by the tests.
 - **Result (reviewer fills at G5):** reviewer name: ______  date: ______  result: pass / messages to change: ______
+
+## Security scan and threat-model check (T104, D04; 10 Dec 2026)
+
+Each threat of `threat-model.md` with the TS rows it names, the file of each row (`test-strategy.md` "As built"), and the
+result of the targeted F-024 run of this session (**Observed**: system 27 files 277 passed 2 todo; security 8 files 57 tests, all passed after the fix below; unit 19 files 201 passed; pack, answer key and store contracts 5 files 74 passed; browser specs as T098). A residual is named where a test cannot prove the threat.
+
+| Threat | Tests (file) | Result | Residual |
+|---|---|---|---|
+| T-01 disclosure in tab, total, filters, search | TS-03 `access-probe-documents`, TS-04 `document-ring-fence`, `document-store-canary-injection`, TS-16 `document-tab`, `document-lists` | passed | mock is early warning (NFR-003); real access rules proven in sandbox |
+| T-02 hidden person or record named or counted | TS-15 `document-role-filter`, TS-18 `document-page`, TS-23 `document-history` | passed | — |
+| T-03 existence oracle | TS-04, TS-07 `document-upload-access` (system and security), TS-13 `document-record-links`, TS-19 `document-content` (system and security) | passed | — |
+| T-04 bytes before the decision | TS-19, TS-03 | passed | — |
+| T-05 restricted read not logged | TS-19 | passed | — |
+| T-06 content runs in the hub origin | TS-11 `document-no-parser`, `document-text.spec`, TS-12, TS-19 | passed | SharePoint malware detection: a person, TS-35 (OI-F024-09) |
+| T-07 markup or instruction in a title | TS-11 | passed | — |
+| T-08 Approver or Executive uploads | TS-07 | passed | — |
+| T-09 folder wider than the parent | TS-05 `document-upload` | passed | real folder permissions: sandbox (OI-F024-03) |
+| T-10 large bodies | TS-06 `document-upload-refusals` | passed | — |
+| T-11 second file or record on retry | TS-09 `document-upload-faults`, TS-10 `document-upload-repeat` | passed | — |
+| T-12 content kept by the backend | TS-05, TS-09 | passed | memory dump not testable; no log, temp file or queue (code review) |
+| T-13 link across scope or level | TS-13, TS-14 `document-person-links` | passed | — |
+| T-14 ending another document's link | TS-13 | passed | — |
+| T-15 hand over to hide | TS-21 `document-hand-over`, `document-change` | passed | — |
+| T-16 change with no history | TS-23 | passed | — |
+| T-17 hard delete | TS-22 `document-removal`, TS-02 `document-door-inventory` | passed | — |
+| T-18 non-administrator changes settings | TS-12 `document-settings` | passed | — |
+| T-19 retention mapping to a bad label | TS-12, TS-27 `record-store-f024.contract`, `document-store-f024.contract` | passed | — |
+| T-20 cascade moves on a linked person | TS-24 `record-store-f024-cascade`, `document-cascade` | passed | — |
+| T-21 old-folder data during a move | TS-24 in part | **Residual**: `state: moving` not built (owner decision 10 Dec, T090 open). Access follows the parent's current level, so a user the new level excludes never sees the document (`document-cascade` "access follows the store"); a user who may see both levels still sees it listed during the move |
+| T-22 Edit in Microsoft 365 without rights | TS-20 `document-edit-address` (system and security) | passed | SharePoint's own permission check: sandbox (TS-34, `sandbox-handoff.md`) |
+| T-35 bad stored url as the link | TS-20 | passed | — |
+| T-23 service identity for a user action | TS-27 | passed | real connector identity: sandbox |
+| T-24 real data in generated files | TS-31 `document-pack` | passed | E09 writing audit: OI-F024-05, reviewer at G5 |
+| T-25 search matches hidden content | TS-16 | passed | — |
+
+**Privacy flows:** F1 TS-05, F2 TS-14 and TS-18, F3 TS-23, F4 TS-19, F5 TS-27: passed (the same runs).
+
+**Scans:**
+- `npx vitest run tests/security/foundation-scan.test.ts` **first failed** (Observed): "contains no secret assignment" matched `userToken: "t"` in `tests/contract/document-store-f024.contract.test.ts` (an F-024 test written at T012; `--changed` runs miss the foundation scan). The value is now `test-only-user-token`, as other tests write it; the scan and that contract test pass (2 files).
+- `npm test -- tests/security/document-`: the seven `tests/security/document-*.test.ts` files passed with the foundation scan in one run.
+- gitleaks: **coordinator at G5** (a person runs it; not run here).
+- `python3 governance/scripts/check_residency.py`: exit 0, 0 region problems (12 unrecorded locations, none of them F-024's; no new component or region).
+- `python3 governance/scripts/check_graph_scopes.py`: exit 0, 0 problems (no Graph scope added).
+- Direct calls: none; the web app calls only `/api/v1` through the document client (`document-client.ts`); "Edit in Microsoft 365" is a navigation (ADR-F024-07).
+- Infrastructure: none added (`cost-model.md`: no new resource).
+- `npm run probe`: `result=incomplete` with `documentDoors=pass` (pack 2.17.0); the incomplete part is F-043's doors `not-tested`, as on the base (recorded by earlier features).
 
 ## Verification failure review (fix-failures round)
 

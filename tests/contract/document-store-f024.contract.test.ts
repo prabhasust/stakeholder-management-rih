@@ -38,7 +38,7 @@ describe("TS-27 CON-05 store with a retention label (CR-F024-03 A)", () => {
     const applied = harness.labels.applyCalls();
     expect(applied).toHaveLength(1);
     expect(applied[0]).toMatchObject({ labelId: LABEL_OF.sensitive, retentionLabelName: RETENTION });
-    const read = await harness.labels.readLabels(outcome.pointer.ref, { userToken: "t" } as never);
+    const read = await harness.labels.readLabels(outcome.pointer.ref, { userToken: "test-only-user-token" } as never);
     expect(read).toMatchObject({ sensitivityLabelId: LABEL_OF.sensitive, retentionLabelName: RETENTION });
   });
 
