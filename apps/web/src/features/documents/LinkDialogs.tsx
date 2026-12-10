@@ -8,15 +8,14 @@
 // - C "Link a person" (document page): F-021's person and role picker, so only roles of the person's side are offered.
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
-import { problemMessage } from "../../shared/records/problem-messages";
 import { useRecordsSession } from "../../shared/records/records-context";
-import { RecordsProblem } from "../../shared/records/records-client";
 import { ModalCard } from "../../shared/theme-components/ModalCard";
 import { PersonRolePicker } from "../commitments/PersonRolePicker";
 import { useRegisterClient } from "../register/register-session";
 import { RecordSearch, type FoundRecord } from "../risks/RecordSearch";
 import type { DocumentPageView, DocumentRow, DocumentWrite, RecordKind } from "./document-client";
 import { useDocumentClient } from "./document-session";
+import { writeProblemWords } from "./document-write-words";
 import "../register/register.css";
 import "./documents.css";
 
@@ -32,11 +31,6 @@ const FURTHER_KINDS: ReadonlyArray<{ kind: Exclude<RecordKind, "person">; word: 
 
 const documentPath = (driveId: string, itemId: string) => `/documents/${encodeURIComponent(driveId)}/${encodeURIComponent(itemId)}`;
 
-/** The words of a refusal: the backend's own message for a document reason, or F-013's for any other problem. */
-function wordsOf(problem: unknown): string {
-  const found = problem instanceof RecordsProblem ? problem : new RecordsProblem("unavailable");
-  return found.detail ?? problemMessage(found.kind, "save").lines.join(" ");
-}
 
 /** Sends one change and says what went wrong, if anything; true when the change was made. */
 function useDocumentChange() {
@@ -50,7 +44,7 @@ function useDocumentChange() {
       await client.sendWrite(crypto.randomUUID(), write);
       return true;
     } catch (problem) {
-      setRefusal(wordsOf(problem));
+      setRefusal(writeProblemWords(problem));
       return false;
     } finally {
       setSending(false);
