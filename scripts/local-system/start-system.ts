@@ -150,7 +150,7 @@ async function createContext(options: StartOptions, env: Record<string, string |
   if (options.ports === "free") {
     ports = {
       mockControl: 0, identity: await freePort(), records: 0, documents: 0, assistant: 0, outlookMail: 0, outlookCalendar: 0,
-      saas: 0, proxy: 0, engine: 0, backend: 0, flows: 0, background: await freePort(), web: await freePort(),
+      publicFeeds: 0, consultationPortal: 0, saas: 0, proxy: 0, engine: 0, backend: 0, flows: 0, background: await freePort(), web: await freePort(),
     };
     profilePath = profileForFreePorts(chosenProfile, ports);
   }

@@ -23,11 +23,14 @@ const readyLine = (part: string) => new RegExp(`^local-start: part=${part}( url=
 // F-041: the SaaS seed sys-017 likewise, by `saas-product-mock`.
 const OUTLOOK_PART_FOR_SEED: Record<string, string> = {
   "sys-002": "outlook-mail", "sys-021": "outlook-calendar", "sys-009": "assistant-mock", "sys-017": "saas-product-mock",
+  // F-037 (CR-F037-04): the feeds and portal seeds are served by their own parts.
+  "sys-013": "public-feeds-mock", "sys-023": "consultation-portal-mock",
 };
 const partForSeed = (seed: string) => OUTLOOK_PART_FOR_SEED[seed] ?? `mock-${seed.toUpperCase()}`;
 const start = (lines: string[] = []) => startSystem({ write: (line) => lines.push(line), outputFolder: mkdtempSync(join(tmpdir(), "f043-start-")) });
 
-describe("F-043 local start", () => {
+// F-037: starting every part, the two public-source mocks included, takes longer than the 5 s default (as in the sibling start tests).
+describe("F-043 local start", { timeout: 300_000 }, () => {
   it("FR-030 prints a ready line for each part with every non-loopback connection refused, then the elapsed seconds, and succeeds", async () => {
     const attempted: string[] = [];
     const connect = net.Socket.prototype.connect;

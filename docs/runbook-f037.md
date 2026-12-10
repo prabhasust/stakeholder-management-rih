@@ -12,14 +12,14 @@
 
 | Step | Command or file | Result |
 |---|---|---|
-| Start every mock with one command | `npm run start:local` | **Not built yet**: the two start parts (`public-feeds-mock` on port 3448, `consultation-portal-mock` on port 3449) are T027, which waits for the review records of the identity seed (H1 in `tasks.md`) |
+| Start every mock with one command | `npm run start:local` | The two start parts `public-feeds-mock` (port 3448) and `consultation-portal-mock` (port 3449) are ready with every other part. **Run** through `startSystem` in `tests/integration/public-sources-start.test.ts` (ready, loopback, seeds loaded, no `mock-SYS-013` or `mock-SYS-023` part) and `tests/security/public-sources-access.test.ts`. `npm run start:local` itself was not run in this session |
 | Start only the two mocks, in a test, on free ports | `startPublicSources()` in `tests/helpers/public-sources-harness.ts` (port 0 each) | **Run** through `tests/integration/public-feeds-mock.test.ts` and `consultation-portal-mock.test.ts` |
 | Play a scenario into the two mocks and read it with a connector | `startEngineSources()` in `tests/helpers/public-sources-engine.ts` | **Run** through `tests/integration/public-feeds-engine.test.ts` and `consultation-portal-engine.test.ts` |
 
 | Setting | Where | Value in simulation |
 |---|---|---|
 | Mode, approved sources, base addresses, processing location | `infra/profiles/proposed/public-sources.simulation.json` | `simulated`; `http://127.0.0.1:3448` (feeds) and `http://127.0.0.1:3449` (portal); `Australia` |
-| Mock ports | `PUBLIC_FEEDS_MOCK_PORT`, `CONSULTATION_PORTAL_MOCK_PORT` | 3448, 3449 (0 in tests). **Not built yet** (T027) |
+| Mock ports | `PUBLIC_FEEDS_MOCK_PORT`, `CONSULTATION_PORTAL_MOCK_PORT` | 3448, 3449 (0 in tests). **Run** through the start test above |
 
 Only `simulated` is valid. `live` is refused in a simulation environment and `sandbox` is refused with the SIM-SBX-03 reason, each as `not_allowed` with rule `connector_disabled` on every read (**Run**: `tests/unit/public-sources-settings.test.ts`). A base address that is not on the approved list, or is a host the rules do not accept, is refused before any request or credential (`source_not_approved` or `connector_disabled`).
 
@@ -72,7 +72,7 @@ The scenario engine can play a directory change, a consultation or a lodging int
 | Step | Command or file | Result |
 |---|---|---|
 | Play a role change, a consultation and a lodging | the six files in `tests/fixtures/public-sources/scenarios/` | **Run** through `public-feeds-engine.test.ts`, `public-feeds-engine-policy.test.ts`, `consultation-portal-engine.test.ts` |
-| Play the three F-043 samples against the two mocks | `npm run scenario:samples` | **Not run**: the samples still name the older item ids (T063) and the mocks are not yet made on the started environment (T026) |
+| Play the three F-043 samples against the two mocks | `npm run scenario:samples` | **Run** (2026-12-10): `samples/directory-change`, `samples/policy-publish` and `samples/user-action` give `result=pass`, so no step is "target not present". The command plays all 14 samples; the others are other features' targets and are `incomplete` or `fail` here because it starts only the simulation environment. Also **Run** through `tests/integration/public-sources-engine-samples.test.ts` |
 
 A step is refused (`target-refused`) and nothing is added when the person is not in the intake's table (`official.004` for the feeds mock, `sim.engager01` for the portal mock), when an item's person or kind does not fit, or when the run's persona is not the person's own. A mock that is not running gives `target-error`.
 

@@ -117,7 +117,9 @@ describe("FR-021 a step outside the explicit mapping is target-refused and adds 
 describe("FR-021 a mock that is not there is target-error with nothing half-applied (T-ENG-01 down variant)", () => {
   it("fr_021 with no feeds mock on the run manager the step is target-error and the run holds no change", async () => {
     // A simulation on which nobody has started the feeds mock: the run exists, its state does not.
+    // Since T026 the environment makes the feeds mock itself, so "not running" is made by taking back how its state is built.
     const bare = await startSimulation({ scenarioRoot: SCENARIO_FOLDER });
+    bare.env.manager.registerStateFactory("sys-013", () => undefined);
     try {
       const { run } = await playScenarioById(bare.env, "directory-role-change-then-departure", {
         targetProfile: "local", timingMode: "step", clock: instantClock(), today: TODAY, scenarioRoot: SCENARIO_FOLDER,

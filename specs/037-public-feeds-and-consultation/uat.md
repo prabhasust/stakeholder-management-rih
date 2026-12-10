@@ -3,7 +3,7 @@
 
 Drafted by the agent from the acceptance scenarios in `spec.md`. People run them and record the results. Only the business owner signs. Mode for every scenario: **simulated** (mocks, no tenant). The hub has no screen in this feature (P21 not applicable), so the persona is a developer or tester reading connector output. Test data is generated only (pack 2.19.0 seeds `sys-013`, `sys-023`).
 
-**Scenarios 1 to 4 and 7 to 9 cannot be run until H1 is done** (two review records for the identity seed; see `implementation-notes.md`, "Failures left for a person"), because they need the whole system started.
+H1 is cleared (review records `GEN-025` and `GEN-009-R15` exist), so every scenario can now be run. Scenarios that read through the connectors under throttling (limiter) should wait for task T077.
 
 ## Scenarios
 | UAT ID | AC / FR IDs | Persona | Steps | Expected result | Test data (generated only) |
