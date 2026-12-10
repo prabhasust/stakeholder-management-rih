@@ -6,7 +6,69 @@ The repository root also holds an `implementation-notes.md` that belongs to F-04
 
 ## How to read this change
 
-(Written at T105. Until then the Progress list below is the record.)
+**Ready for review.** One pull request for F-024, branch `sdd/F-024`: the build commits after the base merge `9ba060ea24`
+(one task a commit, `T0NN [FR-0NN] …`; `git log 9ba060ea24..HEAD`). Read it in this order; each step is small enough to read alone.
+
+1. **Contracts and the store (T001 to T014).** `specs/024-…/contracts/` (15 operations: 5 read, 10 write), then the records
+   store changes of CR-F024-01 and CR-F024-02: `mocks/record-store/` (columns, `srih_documentlinks`,
+   `srih_documenthistories`, `documentTopics`, rules RS-24 to RS-26, cascade by parent), `connectors/record-store/`, and the
+   documents connector of CR-F024-03 (`connectors/document-store/`: retention label in the store step, `relabelDocument`,
+   port 1.1.0). `packages/access-model/` gains the two tables and `DOCUMENT_SURFACES`.
+2. **The pack and the answer key (T015 to T020).** `data/synthetic/` makes the document cases, the generated upload files and
+   `answer-key/document-answer-key.json`; the pack moves to 2.17.0. Most of the line count is generated data.
+3. **The backend doors (T036 to T093).** `services/bff/src/api/document-*.ts` are the doors; each calls one plain function in
+   `services/bff/src/documents/` (one file per job: `upload-checks`, `upload-id`, `record-documents`, `document-page`,
+   `document-change`, `document-links`, `document-history`, `responsible-person`, `removal-rights`, `edit-address`,
+   `content-reply`). Every door reads as the signed-in user and asks F-006 first.
+4. **The screens (T050 to T095, T098).** `apps/web/src/features/documents/`: `DocumentsTab`, `DocumentPage`,
+   `DocumentLabels`, `UploadForm` and the dialogs, from the shared design parts only (tokens, no literals).
+5. **Tests.** Each test file names its TS id in its first comment; `test-strategy.md` "As built" says where each lives.
+   System tests start the whole system on loopback against the mocks; nothing reaches a tenant.
+6. **Pictures.** `evidence/screens/` (117) and `evidence/defects.md` (what the review found, fixed and left).
+
+**Decisions taken for this change (read before reviewing the code they touch):**
+
+| Decision | By | Where it shows |
+|---|---|---|
+| FR-020 held moves: the hub does not read held moves; access always follows the parent's current level; `state: moving` not built; post-pilot change request; T090 left open | **Product owner**, 10 Dec (relayed by the coordinator) | `record-documents.ts`, `document-page.ts`; `document-cascade.test.ts` todo cases |
+| T048: capture paces its label calls (wait 1 s and store once more on a throttled label reply); the label connector limit and F-018's expectation unchanged | Coordinator under DLG-001, 10 Dec | `services/bff/src/documents/label-pacing.ts` |
+| T083, T084: the edit address keeps the approved https and SharePoint-host rule; null in simulated mode; the real link is a sandbox step | Coordinator under DLG-001, 10 Dec | `edit-address.ts`; `sandbox-handoff.md` |
+| UI-05 B: no document search door; "Link a document" finds the document through its record | Coordinator under DLG-001, 10 Dec (follow-up for the code gate) | `LinkDialogs.tsx` |
+| DOCM-001 labels-mock row not added (it would change F-008's connector answer key) | Coordinator under DLG-001, 10 Dec | a label retry on that file answers `label_not_applied` in simulation |
+| T091, T031: one change set is one store call; access-log writes counted on their own line; no budget changed | Coordinator under DLG-001, 10 Dec | `document-store-calls.test.ts` |
+| `DOC-CAP-501` keeps the contract's maximum of 500 (`complete: false`) | Builder, conservative reading (pr-gate review item 4) | the `tasks.md` minimum table still says "total 501"; a person may correct it |
+| Soft delete or archive told apart in F-024 (`removal-rights.ts`), F-006 unchanged | Builder (T008, T014); a person may move it into F-006 | `removal-rights.ts` |
+
+The earlier "Needs a person" and "Stopped" entries under Decisions are kept as history; each is superseded by the decision
+above it.
+
+## Items for the G5 pack (T105)
+
+- **Screens:** 117 pictures in `evidence/screens/` (light at 1440, 1024 and 390; UI-01 and UI-02 also dark and contrast),
+  taken after the T098 fixes; `evidence/defects.md` lists the ten defects fixed, which pictures were opened and what was
+  left. The coordinator compares them with the target; the product owner judges the screens (design-system §11, §13 rule 4).
+- **E09 writing-audit check (OI-F024-05):** the pack content F-024 adds (document titles, the generated file text, the
+  injection-trap title kept as data) is for the reviewer to check against the writing audit at G5. Evidence the builder has:
+  `document-pack.test.ts` (TS-31, screening and the simulated-data footer) passed in this session; the audit itself is not
+  the builder's.
+- **Open items (OI-F024-01 to -12; owners as `plan.md`):** 01 FS-ACC-03 and -04 (compliance owner, security lead; before G7);
+  02 data classes and retention-mapping owner (compliance owner; before G5); 03 and 04 sandbox labels, folders, columns,
+  cascade and store roles (a person; before the first sandbox run; `sandbox-handoff.md`); 05 E09 (reviewer; G5, above);
+  06 a file stored whose record was never saved (F-033); 07 an address made before a cross-scope move answers 404 after it
+  (F-049, F-016); 08 IT-122 "queued" wording (product owner; before G7); 09 SharePoint malware detection on (a person;
+  sandbox); 10 the client's type list, file types and retention mapping (product owner; before F-036); 11 F-007 in
+  `depends_on` (product owner; replanning); 12 proposed glossary terms (glossary owner; G7 batch).
+- **Decided at G3, reported as decided:** DEC-F024-01 to DEC-F024-14.
+- **Metered label cost, for the product owner as cost owner (`cost-model.md`):** USD 0.00185 per sensitivity-label call to
+  SYS-010, paid by the client in sandbox and live; one call per upload and one per label retry; capped by F-008's monthly
+  setting (default 1,000 calls: at most USD 1.85 a month, USD 66.60 over three years at the cap). Zero in simulated mode.
+- **PDF in the browser (T052):** **Observed** in this session (`tests/e2e/document-text.spec.ts`, Chrome in the e2e run): "Open" on the synthetic PDF (`UPL-PDF-OK`) opened a new tab (a viewer or a blank frame; the test cannot tell which), and the content reply carried `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. Chrome may show a sandboxed PDF as a blank frame; a person checks in a real browser whether the viewer shows, and Download is the fallback.
+- **Plan documents updated** (re-approve at G5, AGENTS.md stale-approval rule): see "Plan documents updated" above; G3 shows
+  STALE for `contracts/document-bff.openapi.yaml` and `contracts/document-answer-key.schema.json` (T001), and will for
+  `contracts/document-screens-ui.md` (T097) and, after T107, `contracts/document-bff.openapi.yaml` again.
+- **For a person at G5:** the full `npm test` and gitleaks (coordinator at G5); RC-F024-RL reading level (named reviewer);
+  the `tasks.md` minimum-table line "total 501" (DOC-CAP-501 keeps 500); T090 and FR-020 (owner decision, waits for F-049);
+  T002 (coordinator); the rule ids RS-24 to RS-26 at the base merge.
 
 ## Plan documents updated
 
@@ -75,6 +137,7 @@ The repository root also holds an `implementation-notes.md` that belongs to F-04
 
 ## Progress
 
+- T105 — 2026-12-10 — "How to read this change" and the items for the G5 pack, at the top of this file. The PDF-in-browser result was observed again for it (1 passed).
 - T104 — 2026-12-10 — Security scan and threat-model check per D04: the table "Security scan and threat-model check (T104)" below. One fix, test first: a test token value tripped the foundation scan.
 - T103 — 2026-12-10 — NFR verification per D05: the table "NFR verification (T103)" below. The 95% speed measure is deferred (WVR-PERF-01), not passed. The reading level needs a named reviewer (RC-F024-RL); the builder recorded the grade of each message as an aid and changed no words.
 - T102 — 2026-12-10 — As built: `docs/architecture/architecture.md` §20 (status now "Built in simulated mode"; new §20.7 "As built" lists the nine places where the code differs from the plan text and who decided each; Sources move to §20.8), `quickstart.md` (the picture command, the review checks, pack 2.17.0, no edit link in simulated mode), `test-strategy.md` ("As built": where each TS row lives, TS-24 in part, the TS-30 counting rule, TS-33 runs), `connector-impact.md` ("As built": RS ids at the base merge, no held-move read, the T048 pacing). The UI contract is not changed beyond T097's viewport line: the T098 fixes bring the screens to the contract, not the contract to the screens. `spec.md`, ADR and decision statuses are not touched. **Quickstart scenarios 1 to 9 (Observed, simulated mode, through the browser specs and system suites that act them out, this session):** 1 upload and both labels: `document-upload.test.ts` (in the targeted run below) and `document-upload.spec.ts` M-01; 2 over 4 MB: `document-upload.spec.ts` M-04; 3 documents mock down: `document-upload.spec.ts` M-23 and `document-upload-faults.test.ts` (15 passed); 4 labels mock down, M-02, "Try the label again": `document-upload.spec.ts` M-02, `document-labels.test.ts` (7 passed) and `document-screen-review.spec.ts` D5; 5 M-13: `document-links.spec.ts`; 6 role filter: `document-role-filter.test.ts`; 7 Executive, no edit link: `document-page.spec.ts` fr_016; 8 the one not-found page: `document-page.spec.ts` incoming links; 9 retiring a type: `document-settings.test.ts`. The browser specs ran in this session (182 passed, 2 passed on re-run, T098). The system files are recorded under T106.
