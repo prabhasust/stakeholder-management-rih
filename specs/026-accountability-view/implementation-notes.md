@@ -38,6 +38,25 @@ test to compare with the merge parent, and it is merged into this branch. Not re
 
 Phase 2 onward is not started in this session (see the status block). `tasks.md` has T001 to T003 ticked and nothing else changed.
 
+### PR-feedback round 1, 2026-12-10 (stopped at T010; Phase 2 not closed)
+
+- **Built, in this session, no subagent:** T004 to T009 (tests, plan, layout, answer key, items) and the wiring of T010
+  (`generate-pack.ts`, pack 2.17.0 in `config/pack.json`, `BASE_PACK_VERSION` 2.16.0). `npm run generate` and `npm run reconcile` pass.
+  **Observed:** `accountability-pack`, `accountability-answer-key` and the isolation test passed after generation (28 of 29, then the one
+  failure, `dateOffsetDays`, was fixed; not re-run).
+- **Observed blocker:** the full `npm test` after the bump gave 266 failed files of 1098. The first cause in the log is
+  "The seed GEN-023 has no review record yet. A person must review it and write
+  `governance/approvals/004-sign-in-with-entra/directory-review-GEN-023.yaml`". F-021's bump needed the same kind of file
+  (GEN-022 and `change-records-review-GEN-009-R12.yaml`). Those paths are human-owned, so I did not write them. One other failure,
+  `mock fields ... PACK-CHI-8001`, may be a separate cause; not investigated.
+- T010 and T064 are therefore **not ticked**. A person must write the review records (or decide the pack stays 2.16.0), then the full run is repeated.
+- I also changed the pack-version constant in three earlier schemas (F-006 access key; F-009 change-records and access-change keys). Not changed, and may fail:
+  `tests/scenarios/f009/every-change-kind.yaml`, `tests/unit/capture-pack.test.ts` line 177.
+- ACV-CANARY reuses the phrase `plum lighthouse register 0141` (as F-021 and F-023 did) so the canary pool and earlier placements do not move.
+- The seed already holds two `support_admin` users, so T007 adds no seeded user (this differs from analysis C1).
+- **Not built:** T011 and T012 to T063. `git commit` was denied in this environment, so nothing is committed; one-task commits must be made by a person.
+- The first baseline `npm test` was stopped: it ran while files were being edited, so it is not a valid baseline.
+
 ### Continuation run, 2026-12-10 (stopped, no task built)
 
 - **Observed:** G4 check passed (`check_gate.py --feature 026 --gate G4`). No checklist item is open.
@@ -50,3 +69,17 @@ Phase 2 onward is not started in this session (see the status block). `tasks.md`
   - `tests/helpers/pack-version.ts` has `BASE_PACK_VERSION = "2.15.0"`. Taking 2.17.0 means setting it to `2.16.0` there and `packVersion` in `config/pack.json`, which T010's "set the pack version in `config/pack.json` only" does not mention. Decide at T010 and record it.
   - Adding the `ACV-CANARY` phrase to `plants/canary-phrases.json` (41 phrases today, last `0141`) may change tests that count them.
 - **Needs a person:** the build is about 59 tasks across the pack, rules, three BFF doors, the web page, the board, access evidence and closing documents. Run it in several sessions with Bash allowed for any subagent, or without a subagent.
+
+### PR-feedback round 2, 2026-12-10 (stopped at T010; no new task built)
+
+- **Observed:** the blocker from round 1 is unchanged. `governance/approvals/004-sign-in-with-entra/` holds review records up to
+  `directory-review-GEN-022.yaml`; there is none for GEN-023, the generation that pack 2.17.0 produces. `mocks/shared/seed-review-check.ts:40`
+  refuses the seed without it. The record carries a reviewer name and the seed's SHA-256, and the folder is human-owned, so I did not write it.
+- **Why nothing later was built:** T011 onward start the mocks and the system from the new seed. Every one of them would fail on the same refusal,
+  so a test could not be shown failing for the right reason and then passing.
+- **Needs a person, one of:**
+  1. Review the 2.17.0 seed and write `directory-review-GEN-023.yaml` (as GEN-022 was written for 2.16.0). I can then run the full `npm test`
+     as the base line, tick T010 and T064, and continue from T011.
+  2. Decide the pack stays at 2.16.0 (revert `config/pack.json` and `BASE_PACK_VERSION`; then the F-006 and F-009 schema constants I changed in round 1 go back too).
+- `tasks.md` carries a T064 line appended by an earlier run; it is not a tick. A person should accept or remove it at the code gate.
+- Round 1's files are still uncommitted in this worktree (commits were denied then; not retried here).
