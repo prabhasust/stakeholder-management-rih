@@ -6,9 +6,11 @@
 import { canberraDateOf } from "../../../../packages/commitment-rules";
 import { filteredItems, meetsStatus } from "../accountability/accountability-filters";
 import { inListOrder } from "../accountability/accountability-order";
+import { ownerNamesOf, readVisibleItems } from "../accountability/accountability-reads";
+import { ownerChoicesOf } from "../accountability/owner-choices";
 import type { AccountabilityItem } from "../accountability/accountability-rules";
 import type { HubUserRef } from "../register/register-views";
-import { ok, problemOfRead, unavailable } from "./commitment-door-call";
+import { checkedQuery, ok, problemOfRead, unavailable } from "./commitment-door-call";
 import {
   readerOf, type AccountabilityDoorCall, type AccountabilityDoorOutcome, type AccountabilityDoorServices, type AccountabilityRoute,
 } from "./accountability-door-call";
@@ -78,4 +80,20 @@ export async function listAccountabilityItemsDoor(services: AccountabilityDoorSe
     arrange: query.arrange,
     ...(nextCursor === undefined ? {} : { nextCursor }),
   });
+}
+
+/**
+ * GET /api/v1/accountability/owners: the owner choices of the filter bar (data-model section 7). It takes no parameter.
+ * The items are read as for the list with no filter, so the choices are always the owners of what the user may see.
+ */
+export async function listAccountabilityOwnersDoor(services: AccountabilityDoorServices, call: AccountabilityDoorCall): Promise<AccountabilityDoorOutcome> {
+  const { refusal } = checkedQuery(call.query, []);
+  if (refusal) return refusal;
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const read = await readVisibleItems(reader, todayOf(services));
+  if (!read.ok) return problemOfRead(reader, read.failure, "many");
+  const names = await ownerNamesOf(reader, read.value.items);
+  if (!names.ok) return problemOfRead(reader, names.failure, "many");
+  return ok({ owners: ownerChoicesOf(read.value.items, names.value), complete: read.value.complete });
 }
