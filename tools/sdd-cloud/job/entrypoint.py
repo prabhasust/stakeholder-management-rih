@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
 put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30). With SDD_JOB_KIND set to
-`dispatch` it is the `sdd-dispatch` job instead, which starts queued runs (dispatch.py; FR-37), and
-with `nightly` the `sdd-nightly` job, which runs the nightly suite (nightly.py; FR-40).
+`dispatch` it is the `sdd-dispatch` job instead, which starts queued runs (dispatch.py; FR-37), with
+`nightly` the `sdd-nightly` job, which runs the nightly suite (nightly.py; FR-40), and with
+`coordinate` the `sdd-coordinate` job, which drafts a gate's decision (coordinate.py; FR-49).
 
 It has steps 1 to 15 of plan section 6. Step 6 watches the stage while it runs: it copies the
 stage log to Cloud Logging and writes a progress record and checkpoints (progress.py, FR-35,
@@ -33,6 +34,7 @@ from sdd_cloud.backends.base import AlreadyExists, NotFound                     
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
                                        trust_repository)
 from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
+from sdd_cloud.coordinate import write_draft                                       # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
@@ -88,7 +90,20 @@ def main() -> int:
         return dispatch_job()
     if kind == "nightly":
         return nightly_job()
+    if kind == "coordinate":
+        return coordinate_job()
     return step_job()
+
+
+def coordinate_job() -> int:
+    """The `sdd-coordinate` job, which the dispatcher starts for a gate waiting in the cloud (spec
+    FR-49). It writes a draft and nothing else. A fault of the job itself exits 1, for Cloud Run's
+    one retry; that retry keeps any draft the first attempt wrote."""
+    run_id, feature_id, gate = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"], os.environ["SDD_GATE"]
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
+    print(f"sdd-cloud coordinate: {write_draft(open_store(), feature_id, run_id, gate, work, dict(os.environ), execution)}")
+    return 0
 
 
 def nightly_job() -> int:
@@ -110,12 +125,14 @@ def dispatch_job() -> int:
 
 
 def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
-    """One dispatcher pass with the slot limits `run` recorded (the plan's defaults before any run)."""
+    """One dispatcher pass with the slot limits and the features open to coordination that `run`
+    recorded (the plan's defaults, and no drafts, before any run)."""
     try:
         settings = json.loads(store.read(dispatch_settings_key())[0])
     except NotFound:
         settings = {}
-    report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now).text()
+    report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now,
+                      coordinate_features=settings.get("coordinate") or []).text()
     print("sdd-cloud dispatch:")
     print(report)
     return report

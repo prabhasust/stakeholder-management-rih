@@ -16,7 +16,8 @@ import time
 from sdd_cloud.backends.base import NotFound
 from sdd_cloud.dispatch import STEP_JOBS, count_running, queue_entries
 from sdd_cloud.events import read_events
-from sdd_cloud.layout import input_folder, progress_key, result_key
+from sdd_cloud.layout import draft_key, draft_request_key, input_folder, progress_key, result_key
+from sdd_cloud.coordinate import decide_command, draft_decision
 from sdd_cloud.lease import read_lease
 from sdd_cloud.nightly import latest_nightly, result_word
 
@@ -89,9 +90,25 @@ def held_row(store, feature: str, run_id: str) -> dict:
         return {"rank": RANK["secret found"], "needs_action": True, "last_outcome": "secret-found",
                 "next_command": f"read {result['outputs']}/manifest.json (it names the finding), then: "
                                 f"sdd-cloud lease break {feature}"}
-    outcome = read_field(store, f"{result['outputs']}/manifest.json", "result_text") or result["result"]
+    manifest = read_json(store, f"{result['outputs']}/manifest.json") or {}
+    outcome = manifest.get("result_text") or result["result"]
     rank = RANK["problem"] if result["result"] in PROBLEM_RESULTS else RANK["gate or done"]
-    return {"rank": rank, "needs_action": True, "last_outcome": outcome, "next_command": f"sdd-cloud pull {feature}"}
+    row = {"rank": rank, "needs_action": True, "last_outcome": outcome, "next_command": f"sdd-cloud pull {feature}"}
+    if result["result"] == "awaiting":
+        row.update(gate_row(store, feature, run_id, manifest.get("detail") or outcome.removeprefix("awaiting ")))
+    return row
+
+
+def gate_row(store, feature: str, run_id: str, gate: str) -> dict:
+    """A gate with a coordinator draft gives the draft's decide command (spec FR-50)."""
+    key = draft_key(feature, run_id, gate)
+    try:
+        text = store.read(key)[0].decode()
+    except NotFound:
+        if store.list(draft_request_key(feature, run_id, gate)):
+            return {"note": "a coordinator draft is being written (sdd-cloud watch)"}
+        return {}
+    return {"next_command": decide_command(feature, gate, draft_decision(text)), "note": f"draft: {key}"}
 
 
 def slots_in_use(runner, leases: list, slots: dict, jobs: dict) -> dict:
@@ -149,6 +166,8 @@ def watch(store, out=print, sleep=time.sleep, polls: int | None = None) -> None:
 def event_line(event: dict) -> str:
     details = event.get("details") or {}
     said = details.get("result_text") or details.get("reason") or details.get("error") or details.get("stage") or ""
+    if event["kind"] == "draft":
+        said = f"{details.get('decision')} at {details.get('gate')}"
     what = f"{event['kind']} ({said})" if said else event["kind"]
     return f"{event['at']} {event['feature']} {what}. Next: {next_command(event)}"
 
@@ -170,6 +189,9 @@ def next_command(event: dict) -> str:
         return "sdd-cloud pull --nightly, then read the log in .sdd/coordinator/nightly/"
     if kind == "nightly-passed":
         return "none"
+    if kind == "draft":
+        details = event.get("details") or {}
+        return decide_command(feature, details.get("gate"), details.get("decision"))
     return f"sdd-cloud pull {feature}"   # a gate reached, done, failed, stopped or a merge conflict
 
 

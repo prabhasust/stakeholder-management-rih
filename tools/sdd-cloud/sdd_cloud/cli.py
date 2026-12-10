@@ -33,6 +33,7 @@ from sdd_cloud.audit_trail import AuditReadError, merged_audit
 from sdd_cloud.backends import open_runner, open_store
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
+from sdd_cloud.coordinate import coordination_features, draft_feedback, newest_draft
 from sdd_cloud.dispatch import STEP_JOBS, dispatch as dispatch_queue, enqueue
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
@@ -164,8 +165,10 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
     sync_base(repo, config, store)   # the nightly suite's base, once per base commit (spec FR-40)
     lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=priority, started_by=started_by)
     enqueue(store, lease.data)
-    # The dispatch job has no checkout, so it reads the slot limits from here (spec FR-36, FR-37).
-    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS}).encode())
+    # The dispatch job has no checkout, so it reads the slot limits and the features open to
+    # coordination from here (spec FR-36, FR-37, FR-49).
+    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
+                                                         "coordinate": coordination_features(repo, config)}).encode())
     copy = local_lease_copy(repo, feature_id)
     copy.parent.mkdir(parents=True, exist_ok=True)
     copy.write_text(json.dumps(lease.data, indent=2))
@@ -185,8 +188,19 @@ def send(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, 
     if runner is None:
         lines.append("No Cloud Run here, so the run stays queued until the scheduled dispatcher starts it.")
     else:
-        lines.append(dispatch_queue(store, runner, config.slots).text())
+        lines.append(dispatch_queue(store, runner, config.slots,
+                                    coordinate_features=coordination_features(repo, config)).text())
     return "\n".join(lines)
+
+
+def draft(feature_id: str, gate: str, store, feedback: bool = False) -> str:
+    """The coordinator's newest draft for the feature's gate, or only its feedback, which
+    `decide ... reject -m` passes to the builder (spec FR-50)."""
+    found = newest_draft(store, feature_id, gate)
+    if found is None:
+        raise CliRefusal(f"no draft for {feature_id} at the {gate} gate. Drafts come only for features open to "
+                         "coordination, once their gate waits in the cloud (sdd-cloud status).")
+    return draft_feedback(found[1]) if feedback else found[1]
 
 
 def run_ready(repo: Path, config: CloudConfig, store, driver: Path, runner) -> str:
@@ -208,7 +222,8 @@ def run_ready(repo: Path, config: CloudConfig, store, driver: Path, runner) -> s
     if not lines:
         return "nothing is ready to queue: sdd status shows no ready feature."
     if queued and runner is not None:
-        lines.append(dispatch_queue(store, runner, config.slots).text())
+        lines.append(dispatch_queue(store, runner, config.slots,
+                                    coordinate_features=coordination_features(repo, config)).text())
     return "\n".join(lines)
 
 
@@ -442,6 +457,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return pull(repo, args.feature_id, config, store, driver)
     if args.command == "sync-base":
         return sync_base(repo, config, store)
+    if args.command == "draft":
+        return draft(args.feature_id, args.gate, store, feedback=args.feedback)
     if args.command == "peek":
         return peek(repo, args.feature_id, store)
     if args.command == "logs":
@@ -494,6 +511,11 @@ def command_line() -> argparse.ArgumentParser:
     pull_command.add_argument("--nightly", action="store_true",
                               help="copy the nightly results to .sdd/coordinator/nightly/ instead")
     commands.add_parser("sync-base", help="upload the base branch for the nightly suite")
+    draft_command = commands.add_parser("draft", help="the coordinator's draft decision for a gate")
+    draft_command.add_argument("feature_id")
+    draft_command.add_argument("gate")
+    draft_command.add_argument("--feedback", action="store_true",
+                               help="only the feedback, for: decide F-NNN reject <gate> -m \"$(...)\"")
     commands.add_parser("peek", help="how far the cloud's stage has got: its progress record, and its newest "
                                      "checkpoint in a ref that is not a branch").add_argument("feature_id")
     logs_command = commands.add_parser("logs", help="the stage's log: Cloud Logging while it runs, the bucket after")

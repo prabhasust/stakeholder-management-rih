@@ -68,6 +68,21 @@ def nightly_folder(commit: str) -> str:
     return f"nightly/{commit}"
 
 
+def drafts_prefix(feature_id: str) -> str:
+    """The coordinator's drafts for one feature (spec FR-49)."""
+    return f"features/{feature_id}/drafts/"
+
+
+def draft_key(feature_id: str, run_id: str, gate: str) -> str:
+    """The draft for the gate run `run_id` stopped at."""
+    return f"{drafts_prefix(feature_id)}{run_id}-{gate}.md"
+
+
+def draft_request_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Written once when the dispatcher queues that draft, so it is queued only once."""
+    return f"{drafts_prefix(feature_id)}{run_id}-{gate}.requested.json"
+
+
 def hold_key(feature_id: str) -> str:
     """Present while the owner has put the feature on hold: no automatic next run (spec FR-52)."""
     return f"features/{feature_id}/hold.json"

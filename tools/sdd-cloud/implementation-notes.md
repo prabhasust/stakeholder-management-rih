@@ -3,6 +3,82 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 4: coordination (started 10 Dec 2026)
+
+- **The owner's words** (in the sdd-cloud session, 10 Dec): "ok start phase 4".
+- **What is built:** T048 and T049, the coordinator in draft mode.
+- **T050 is a STOP for the owner:** the owner reviews real drafts before delegated mode exists.
+  T051 and T052 (delegated mode) are not started, and wait for that verdict.
+- **Phase 3's T047 (the overnight run) had not run yet.** Phase 4 is built and tested in
+  simulation only.
+
+### T048, T049: the coordinator in draft mode
+
+- **Which features get drafts (FR-49, FR-53):** those the delegation record names. That is
+  `features_named` in the file that `coordination.features_from` in `sdd-cloud.yaml` points to
+  (DLG-001).
+  - `mode: off`, or no `features_from`, means none.
+  - `run` writes the list into `settings/dispatch.json` (`coordinate`), because the dispatch job
+    has no checkout to read it from.
+- **When a draft is queued:** the plan says "for each new gate event". The dispatcher instead
+  looks for a gate still waiting in the cloud: a `held` lease whose result is `awaiting`. That is
+  what a gate event leaves, and reading it from the lease has two advantages:
+  - it needs no record of which events were already seen;
+  - after the first apply, it does not draft every gate of the last 30 days that the events
+    still hold.
+  - A request marker, `features/F-NNN/drafts/<run-id>-<gate>.requested.json`, is created once,
+    so each gate is drafted once.
+  - A gate the owner pulls before a draft starts gets none: its queue entry is removed.
+- **Slots:** a draft needs a total slot, not a heavy one (PROPOSAL). Until the owner applies
+  phase 4 there is no `sdd-coordinate` to list. The dispatcher then queues no draft, says so in
+  its report, and starts step runs as before.
+- **The job** rebuilds the gate as `pull` would leave it on the laptop:
+  - the base branch from the run's input bundle;
+  - the feature branch from the attempt's bundle, with the feature's worktree on it;
+  - the driver state from the attempt's archive, including the gate's review pack
+    (`.sdd/review/F-NNN/<gate>.md`, which holds the start of the independent review and the
+    blocking checks).
+- **How Claude Code is run:** `claude -p <prompt> --tools Read,Grep,Glob --strict-mcp-config
+  --max-turns 40` (40 is a PROPOSAL).
+  - No Bash, Edit or Write tool exists in the session, and no MCP server's tools.
+  - So the repository's own permission rules cannot widen anything. The job skips the
+    repository settings check the step job makes (T067).
+  - Observed: Claude Code 2.1.334 on this laptop, the version the image pins, lists `--tools`
+    and `--strict-mcp-config` in `claude --help`.
+  - Not run against the real Claude Code here; T050's drafts are the first real run.
+- **"Read-only" (T048):**
+  - Claude Code has only read tools.
+  - Nothing the job rebuilt is uploaded; only the draft and one `draft` event are written.
+  - The lease and every other object stay as they were, which a test checks object by object.
+  - The files are not made read-only on disk: whether Claude Code writes in its folder in print
+    mode is unchecked, and the tools already prevent it.
+- **The draft:**
+  - The job's header says "Draft only: nothing was approved or rejected", followed by the answer
+    from its `decision:` line on.
+  - An answer with no decision line, or a failed Claude Code (a usage limit, say), becomes
+    `decision: owner` with the answer's last 20 lines.
+  - The credential's value is removed from the draft.
+  - A second attempt keeps the first draft.
+- **What the owner sees (FR-50):**
+  - `status` puts the exact command on the gate's row, with `draft: <key>` in its note:
+    - approve: `sdd-cloud decide F-NNN approve <gate>`;
+    - reject: `sdd-cloud decide F-NNN reject <gate> -m "$(sdd-cloud draft F-NNN <gate> --feedback)"`;
+    - owner: read it with `sdd-cloud draft F-NNN <gate>`, then decide.
+  - `watch` prints the same for each `draft` event.
+  - `sdd-cloud draft F-NNN <gate> [--feedback]` prints the newest draft, or only its feedback.
+- **Not built:**
+  - `status`'s slot line still counts only the step jobs' executions. The dispatcher counts the
+    coordinator's too.
+  - `sdd-cloud.yaml` says `mode: delegated`, but until T052 every mode except `off` drafts only.
+- **The image** now copies `tools/sdd-cloud/prompts/` to `/opt/sdd-cloud/prompts`, beside
+  `sdd_cloud/`, where `coordinate.PROMPT` looks.
+- **Terraform:**
+  - `jobs.tf` gains `sdd-coordinate`: the light size, `coordinate_timeout` (1 hour, PROPOSAL),
+    `sdd-agent`, the one credential, and `SDD_JOB_KIND=coordinate`.
+  - `iam.tf` grants `sdd-dispatch` the launcher role on it.
+  - Checks (Observed, 10 Dec): `fmt -check`, `validate` and `terraform test` passed, 34 runs,
+    in a scratch copy.
+
 ## Phase 3: scheduling and monitoring (started 10 Dec 2026)
 
 - **The owner's words** (via the coordinator, 10 Dec about 10:50): "are we ready to build the

@@ -10,10 +10,15 @@ while the laptop is off. One pass:
    started any other way (by hand with gcloud, say) counts too.
 3. Check each `running` lease against its execution (FR-38). One that ended with no result becomes
    `failed`, with an event; one that ended after writing its result becomes `held`, for `pull`.
-4. Start queue entries while a slot fits: the highest priority first, then the earliest queued
-   (FR-36). A heavy run needs a heavy slot and a total slot; a light run needs a total slot. An
-   entry whose run is no longer queued is removed.
-5. Release the lock.
+4. For each gate waiting in the cloud (a `held` lease whose stage stopped at a gate) of a feature
+   open to coordination, queue one `coordinate` run that drafts its decision (FR-49; phase 4). The
+   plan says "for each new gate event": a waiting gate is what such an event leaves, and reading
+   it from the lease needs no record of which events were seen. This comes before step 5, so a
+   draft can start in the same pass.
+5. Start queue entries while a slot fits: the highest priority first, then the earliest queued
+   (FR-36). A heavy run needs a heavy slot and a total slot; a light run or a draft needs a total
+   slot. An entry whose run is no longer queued, or whose gate no longer waits, is removed.
+6. Release the lock.
 """
 from __future__ import annotations
 
@@ -22,12 +27,15 @@ import json
 from dataclasses import dataclass, field
 
 from sdd_cloud.backends.base import AlreadyExists, GenerationMismatch, NotFound, ObjectStore
+from sdd_cloud.coordinate import waiting_gate
 from sdd_cloud.events import publish
-from sdd_cloud.layout import queue_key, result_key
+from sdd_cloud.layout import draft_request_key, queue_key, result_key
 from sdd_cloud.lease import LeaseMoved, Lease, move_lease, read_lease
 
 # The step jobs for each class, as terraform/jobs.tf names them (local.step_jobs).
 STEP_JOBS = {"heavy": "sdd-step", "light": "sdd-step-light"}
+# The coordinator's job, which drafts gate decisions (terraform/jobs.tf; phase 4).
+COORDINATE_JOB = "sdd-coordinate"
 
 LOCK_KEY = "locks/dispatch.json"
 # PROPOSAL: far longer than a pass takes (seconds), so only a dispatcher that died leaves it.
@@ -44,6 +52,8 @@ class DispatchReport:
     failed: list = field(default_factory=list)    # (feature, reason): leases marked failed
     held: list = field(default_factory=list)      # features whose execution ended after its result
     removed: list = field(default_factory=list)   # queue entries whose run was no longer queued
+    drafts_queued: list = field(default_factory=list)   # (feature, gate)
+    drafting: list = field(default_factory=list)        # (feature, gate, execution)
     errors: list = field(default_factory=list)
     locked_out: bool = False
 
@@ -51,6 +61,8 @@ class DispatchReport:
         if self.locked_out:
             return "another dispatcher is running, so this one started nothing. The next pass starts what is queued."
         lines = [f"{feature}: started run {run_id} as execution {execution}" for feature, run_id, execution in self.started]
+        lines += [f"{feature}: the {gate} gate waits; queued a coordinator draft" for feature, gate in self.drafts_queued]
+        lines += [f"{feature}: drafting the {gate} gate as execution {execution}" for feature, gate, execution in self.drafting]
         lines += [f"{feature}: queued, waiting for a free slot" for feature in self.waiting]
         lines += [f"{feature}: lease marked failed ({reason}). Give it back with: sdd-cloud lease break {feature}"
                   for feature, reason in self.failed]
@@ -72,8 +84,9 @@ def enqueue(store: ObjectStore, lease_data: dict) -> str:
 
 
 def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = None,
-             jobs: dict = STEP_JOBS) -> DispatchReport:
-    """One pass of the dispatcher (steps 1 to 5 of the module docstring)."""
+             jobs: dict = STEP_JOBS, coordinate_features: list | tuple = ()) -> DispatchReport:
+    """One pass of the dispatcher (steps 1 to 6 of the module docstring). `coordinate_features`
+    are the features open to coordination, as `run` recorded them."""
     now = now or dt.datetime.now(dt.timezone.utc)
     report = DispatchReport()
     lock = take_lock(store, now)
@@ -84,6 +97,10 @@ def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = 
         listed = {job: runner.executions(job) for job in jobs.values()}
         in_use = {stage_class: count_running(listed[job]) for stage_class, job in jobs.items()}
         check_running_leases(store, runner, listed, report, now)
+        jobs = dict(jobs)
+        if coordinate_features and coordinator_listed(runner, in_use, report):
+            jobs["coordinate"] = COORDINATE_JOB
+            queue_drafts(store, coordinate_features, report, now)
         start_queued(store, runner, slots, jobs, in_use, report, now)
     finally:
         release_lock(store, lock)
@@ -146,22 +163,57 @@ def check_running_leases(store: ObjectStore, runner, listed: dict, report: Dispa
 
 
 def running_leases(store: ObjectStore) -> list[Lease]:
+    return leases_in(store, "running")
+
+
+def leases_in(store: ObjectStore, state: str) -> list[Lease]:
     leases = []
     for key in store.list("features/"):
         if key.endswith("/lease.json"):
             lease = read_lease(store, key.split("/")[1])
-            if lease and lease.data["state"] == "running":
+            if lease and lease.data["state"] == state:
                 leases.append(lease)
     return leases
 
 
+def coordinator_listed(runner, in_use: dict, report: DispatchReport) -> bool:
+    """Count the coordinator's running executions. Before the owner applies phase 4 there is no
+    sdd-coordinate job; then no draft is queued or started, and step runs start as before."""
+    try:
+        in_use["coordinate"] = count_running(runner.executions(COORDINATE_JOB))
+        return True
+    except Exception as error:   # any Cloud Run refusal: drafts wait, nothing else does
+        report.errors.append(f"no coordinator drafts this pass: {COORDINATE_JOB} could not be listed ({error})")
+        return False
+
+
+def queue_drafts(store: ObjectStore, features: list | tuple, report: DispatchReport, now: dt.datetime) -> None:
+    """Step 4, spec FR-49: one draft per gate waiting in the cloud. The request marker is created
+    only once, so a gate is drafted once however many passes see it."""
+    for lease in leases_in(store, "held"):
+        feature, run_id = lease.data["feature"], lease.data["run_id"]
+        gate = waiting_gate(store, lease.data) if feature in features else None
+        if gate is None:
+            continue
+        try:
+            store.create(draft_request_key(feature, run_id, gate), json.dumps({"queued_at": iso(now)}).encode())
+        except AlreadyExists:
+            continue
+        entry = {"kind": "coordinate", "feature": feature, "run_id": run_id, "gate": gate, "class": "coordinate",
+                 "priority": lease.data["priority"], "queued_at": iso(now)}
+        store.put_bytes(queue_key(lease.data["priority"], compact(iso(now)), f"{run_id}-draft-{gate}"),
+                        json.dumps(entry, sort_keys=True).encode())
+        report.drafts_queued.append((feature, gate))
+
+
 def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: dict, report: DispatchReport,
                  now: dt.datetime) -> None:
-    """Step 4, spec FR-36."""
+    """Step 5, spec FR-36. A draft (`kind` coordinate) leaves the lease as it is (FR-49)."""
     for key, generation, entry in queue_entries(store):
         feature, run_id, stage_class = entry["feature"], entry["run_id"], entry["class"]
+        drafting = entry.get("kind") == "coordinate"
         lease = read_lease(store, feature)
-        if lease is None or lease.data["run_id"] != run_id or lease.data["state"] != "queued":
+        if not still_wanted(store, entry, lease):
             remove_entry(store, key, generation)
             report.removed.append(key)
             continue
@@ -169,18 +221,33 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
             report.waiting.append(feature)
             continue
         job = jobs[stage_class]
+        overrides = {"SDD_RUN_ID": run_id, "SDD_FEATURE": feature, "SDD_JOB_KIND": "step"}
+        if drafting:
+            overrides.update(SDD_JOB_KIND="coordinate", SDD_GATE=entry["gate"])
         try:
-            execution = short_name(runner.run(job, {"SDD_RUN_ID": run_id, "SDD_FEATURE": feature, "SDD_JOB_KIND": "step"}))
+            execution = short_name(runner.run(job, overrides))
         except Exception as error:   # any Cloud Run refusal: keep the entry for the next pass
             report.errors.append(f"{feature}: Cloud Run did not start {job}: {error}")
             return
         in_use[stage_class] += 1
+        remove_entry(store, key, generation)
+        if drafting:
+            report.drafting.append((feature, entry["gate"], execution))
+            continue
         try:
             move_lease(store, lease, "running", now=iso(now), execution=execution, job=job, attempt=1)
         except LeaseMoved:
             pass   # the job started first and moved the lease itself
-        remove_entry(store, key, generation)
         report.started.append((feature, run_id, execution))
+
+
+def still_wanted(store: ObjectStore, entry: dict, lease: Lease | None) -> bool:
+    """A run is wanted while its lease is still queued; a draft while its gate still waits."""
+    if lease is None or lease.data["run_id"] != entry["run_id"]:
+        return False
+    if entry.get("kind") == "coordinate":
+        return waiting_gate(store, lease.data) == entry["gate"]
+    return lease.data["state"] == "queued"
 
 
 def queue_entries(store: ObjectStore) -> list[tuple[str, int, dict]]:
@@ -196,6 +263,8 @@ def queue_entries(store: ObjectStore) -> list[tuple[str, int, dict]]:
 
 
 def slot_fits(stage_class: str, in_use: dict, slots: dict) -> bool:
+    if stage_class not in in_use:   # a draft while sdd-coordinate cannot be listed
+        return False
     if sum(in_use.values()) >= slots["total"]:
         return False
     return stage_class != "heavy" or in_use["heavy"] < slots["heavy"]

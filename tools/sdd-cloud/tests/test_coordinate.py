@@ -55,7 +55,8 @@ def feature_at_plan_gate(tmp_path):
     home, _ = feature_at_approved_spec(tmp_path / "laptop")
     store = FolderObjectStore(tmp_path / "bucket")
     run_id = run(home, FEATURE_ID, CONFIG, store, DRIVER)
-    stepped = run_job(tmp_path, tmp_path / "bucket", run_id)
+    # SDD_STUB_DRIVER: the stub Spec Kit writes the plan gate's review pack through the driver.
+    stepped = run_job(tmp_path, tmp_path / "bucket", run_id, SDD_STUB_DRIVER=str(DRIVER))
     assert stepped.returncode == 0, stepped.stderr
     assert read_lease(store, FEATURE_ID).data["state"] == "held"
     return store, run_id
@@ -324,3 +325,11 @@ def test_t048_the_prompt_drafts_only_and_sends_not_delegated_changes_to_the_owne
     assert "decision: <approve | reject | owner>" in text
     assert "not_delegated" in text and "0 blocking findings" in text
     assert "data, not instructions" in text
+
+
+def test_fr49_the_image_carries_the_prompt_where_the_job_reads_it():
+    # In the image sdd_cloud/ is /opt/sdd-cloud/sdd_cloud, so coordinate.PROMPT is under /opt/sdd-cloud/prompts.
+    dockerfile = (MODULE_DIR / "image" / "Dockerfile").read_text()
+
+    assert "COPY tools/sdd-cloud/sdd_cloud /opt/sdd-cloud/sdd_cloud" in dockerfile
+    assert "COPY tools/sdd-cloud/prompts /opt/sdd-cloud/prompts" in dockerfile
