@@ -1,12 +1,13 @@
 // F-027 T072 (T-HID-01 for the files; FR-019, NFR-PRV-04, FS-INT-06): no export or board pack holds a hidden field's
 // value, an opinion marker or a person's name, in any part.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { brokenWords, exportsOf, foundIn, mayExport, SWEEP_CASES, type ExportedFile } from "../helpers/reports-export-sweep";
+import { brokenWords } from "../helpers/reports-broken-export-content";
+import { exportsOf,foundIn, mayExport, SWEEP_CASES, type ExportedFile } from "../helpers/reports-export-sweep";
 import { BUSINESS_VIEWERS, startReportsSystem, type ReportsSystem } from "../helpers/reports-system";
 import { packPlants, recordsSeed } from "../support/reports-pack-files";
 
 vi.mock("../../services/bff/src/reports/export-content", async (importOriginal) =>
-  (await import("../helpers/reports-export-sweep.js")).breakableExportContent(await importOriginal()));
+  (await import("../helpers/reports-broken-export-content.js")).breakableExportContent(await importOriginal()));
 
 // The columns of the records seed no report may carry (data-model section 3).
 const HIDDEN_COLUMNS = [

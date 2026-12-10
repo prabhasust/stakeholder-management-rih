@@ -282,7 +282,7 @@ before 11:00 Canberra time (a date worked out in two time zones), in register co
 - An escalated risk's level reads "Executive leadership team" or "Board" in a file; the screen's pill says "ELT".
 - An area with nothing to count is a heading row and no rows.
 - T-RF-02: `leftOut` is a bare number, which cannot be searched for in a file. The sweep shows that no file or header names it and that the logged value is the answer key's.
-- T-CAN-01: the pack's canaries sit in interaction text, which no file shows. The positive control writes canaries into two organisation names and one escalated risk's title.
+- T-CAN-01: the pack's canaries sit in interaction text, which no file shows. The positive control writes canaries into two organisation names, which a file reads from the records store as the viewer. An escalated risk's title comes from the reporting service's row, so a rename in the store does not change it until that service refreshes; the row is still dropped at once if the viewer may no longer open the risk.
 - T-RF-01 to T-CAN-01: for the key's filter cases other than `FC-00`, one file type per case is asked of the hub (a different one each time) and the other two are written by the hub's own writers from that request's content. `FC-00`, the widest period and every board pack are asked of the hub.
 
 Files beyond the task list: `export-routes.ts`, `ooxml/office-package.ts`, `ooxml/pptx-template.ts`, `useReportDownload.ts`.

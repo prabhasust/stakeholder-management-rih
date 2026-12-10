@@ -1,36 +1,15 @@
-// F-027 T072: every export and board pack the six business viewers can ask for, for the four sweeps over the files; and
-// a switch that breaks the file's content on purpose, so each sweep is seen to find what it looks for.
+// F-027 T072: every export and board pack the six business viewers can ask for, for the four sweeps over the files. Each
+// sweep mocks export-content with `reports-broken-export-content.ts`, which also records what a file was written from.
 import { randomUUID } from "node:crypto";
 import type { ViewerKey, ViewId } from "../../data/synthetic/reports-answer-key";
-import type * as ExportContentModule from "../../services/bff/src/reports/export-content";
 import { docxOf } from "../../services/bff/src/reports/ooxml/docx";
 import { pptxOf } from "../../services/bff/src/reports/ooxml/pptx";
 import { xlsxOf } from "../../services/bff/src/reports/ooxml/xlsx";
 import { recordsSeed, reportsKey } from "../support/reports-pack-files";
 import { partsOf, type OfficeFormat } from "./ooxml-package";
+import { written } from "./reports-broken-export-content";
 import { boardPack, EXPORT_FORMATS, exportView } from "./reports-export";
 import { queryOf, viewsOf, WIDEST_QUERY, type Query, type ReportsSystem } from "./reports-system";
-
-// ----- the broken copy of export-content.ts ---------------------------------------------------------------------------------
-
-/** Words the broken copy adds to every file. Empty, as it starts, the real content is written. */
-export const brokenWords: string[] = [];
-
-/** What the hub last wrote a file from, so the other file types of the same request can be written from it. */
-let lastContent: ExportContentModule.ExportContent | undefined;
-
-/** For `vi.mock` of export-content: the real module, which adds a table of `brokenWords` while there are any. */
-export function breakableExportContent(real: typeof ExportContentModule): typeof ExportContentModule {
-  return {
-    ...real,
-    exportContentOf: (shown, facts) => {
-      const content = real.exportContentOf(shown, facts);
-      const broken = { title: "Broken", columns: ["Words"], rows: brokenWords.map((word) => [word]) };
-      lastContent = brokenWords.length === 0 ? content : { ...content, tables: [...content.tables, broken] };
-      return lastContent;
-    },
-  };
-}
 
 // ----- the files ------------------------------------------------------------------------------------------------------------
 
@@ -92,7 +71,7 @@ async function filesOfCase(hub: ReportsSystem, viewer: ViewerKey, view: ViewId, 
   }
   for (const format of EXPORT_FORMATS.filter((candidate) => !asked.includes(candidate))) {
     const name = `${viewer} ${view} ${caseId} ${format} (written from the ${asked[0]} request)`;
-    files.push({ ...files[0], name, text: textOfFile(WRITERS[format](lastContent!)) });
+    files.push({ ...files[0], name, text: textOfFile(WRITERS[format](written.content!)) });
   }
   return { files, refused: 0 };
 }

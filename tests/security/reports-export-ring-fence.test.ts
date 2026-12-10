@@ -2,14 +2,13 @@
 // is one the viewer may open, and no word of a record they may not open is in any part of the file. The answer key is the
 // only source of verdicts.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  brokenWords, exportsOf, foundIn, mayExport, SWEEP_CASES, wordsOnlyOf, type ExportedFile,
-} from "../helpers/reports-export-sweep";
+import { brokenWords } from "../helpers/reports-broken-export-content";
+import { exportsOf, foundIn, mayExport, SWEEP_CASES, wordsOnlyOf, type ExportedFile } from "../helpers/reports-export-sweep";
 import { BUSINESS_VIEWERS, startReportsSystem, type ReportsSystem } from "../helpers/reports-system";
 import { rowVerdicts } from "../support/reports-key-records";
 
 vi.mock("../../services/bff/src/reports/export-content", async (importOriginal) =>
-  (await import("../helpers/reports-export-sweep.js")).breakableExportContent(await importOriginal()));
+  (await import("../helpers/reports-broken-export-content.js")).breakableExportContent(await importOriginal()));
 
 const verdicts = rowVerdicts();
 let hub: ReportsSystem;
@@ -28,7 +27,9 @@ function outsideTheFence(file: ExportedFile, hiddenWords: readonly string[]): st
   return [...notReturned, ...foundIn(file, hiddenWords)].map((found) => `${file.name}: ${found}`);
 }
 
-const hiddenWordsFrom = (viewer: (typeof BUSINESS_VIEWERS)[number]) => wordsOnlyOf((record) => verdicts.get(record.id)?.[viewer] === "not-returned");
+// A restricted record is in no report, even of a viewer who may open it, so V4 and V6 have hidden words too.
+const hiddenWordsFrom = (viewer: (typeof BUSINESS_VIEWERS)[number]) =>
+  wordsOnlyOf((record) => record.sensitivity === "restricted" || verdicts.get(record.id)?.[viewer] === "not-returned");
 
 describe("T-RF-01 every record behind a file is one the viewer may open", () => {
   it.each(BUSINESS_VIEWERS)("%s", async (viewer) => {

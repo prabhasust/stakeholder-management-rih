@@ -2,12 +2,13 @@
 // record, each says that restricted records are left out, and how many were left out goes to the access log only, never
 // into a file or its headers.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { brokenWords, exportsOf, foundIn, mayExport, SWEEP_CASES, wordsOnlyOf, type ExportedFile } from "../helpers/reports-export-sweep";
+import { brokenWords } from "../helpers/reports-broken-export-content";
+import { exportsOf,foundIn, mayExport, SWEEP_CASES, wordsOnlyOf, type ExportedFile } from "../helpers/reports-export-sweep";
 import { BUSINESS_VIEWERS, keyFigures, startReportsSystem, type ReportsSystem } from "../helpers/reports-system";
 import { columnsOf, reportsSeed } from "../support/reports-pack-files";
 
 vi.mock("../../services/bff/src/reports/export-content", async (importOriginal) =>
-  (await import("../helpers/reports-export-sweep.js")).breakableExportContent(await importOriginal()));
+  (await import("../helpers/reports-broken-export-content.js")).breakableExportContent(await importOriginal()));
 
 const NOTE = "Restricted records are not included in reports";
 const LEFT_OUT_WORDS = ["leftOut", "left out", "left-out"];
