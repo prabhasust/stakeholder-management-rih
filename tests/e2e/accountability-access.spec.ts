@@ -37,7 +37,8 @@ test("sc_006 the three refused roles have no item, and a direct visit is refused
       await signInAsSeeded(page, userWithOnly(role));
       await expect(page.getByRole("navigation").getByRole("link", { name: "Accountability" }), role).toHaveCount(0);
       await moveTo(page, "/accountability");
-      await expect(page.getByText("You do not have access to this page."), role).toBeVisible();
+      // The shell refusal (F-010), which names the roles that may open the page.
+      await expect(page.getByRole("main").getByText(/open this page with your current access/), role).toBeVisible();
       ran += 1;
     } finally {
       await context.close();
