@@ -6,7 +6,7 @@
 // ORDER NOTE (implementation-notes.md): the job (T052) was written before this file, so the alert part was not seen failing first.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { dueRemindersOn } from "../../packages/commitment-rules";
+import { canberraDateOf, dueRemindersOn } from "../../packages/commitment-rules";
 import { createCommitmentReminderReader } from "../../services/background/src/adapters/commitment-reminder-reader";
 import { COMMITMENT_REMINDERS_CHECK_JOB_ID, createCommitmentRemindersCheckJob } from "../../services/background/src/jobs/commitment-reminders-check";
 import { createSimulatedReminderReads } from "../../scripts/simulated-reminder-reads";
@@ -14,7 +14,6 @@ import { sendRequest } from "../helpers/identity-mock-harness";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { commitmentLayout, laidCommitment } from "../support/commitment-doors";
-import { dateInDays } from "../support/commitment-writes";
 import { seededSettingsStore } from "../support/seeded-access-settings";
 import { sweepProfilePath } from "../support/register-doors";
 
@@ -31,7 +30,8 @@ const openSource = () => createCommitmentReminderReader({ ...createSimulatedRemi
 const answerOn = async (day: string) => dueRemindersOn(day, await openSource());
 /** A commitment due `inDays` from today in the run's own terms: COM-DUE-P8 is due T+8, so its D-7 is T+1. */
 const dueP8 = () => laidCommitment("COM-DUE-P8");
-const todayInStore = () => dateInDays(0);
+// The store moves the pack to the Canberra day (canberraDateOf), a day ahead of the UTC day for part of each day.
+const todayInStore = () => canberraDateOf(new Date());
 
 async function putSetting(as: string, value: unknown) {
   // The settings door's reply lists the versions of the seven access settings only, so the schedule row's version is read
