@@ -1,5 +1,6 @@
 // F-024 (FR-001 to FR-005, FR-021, FR-024; contracts/document-bff.openapi.yaml): the document doors that change things.
-//   POST /api/v1/documents    uploadDocument (T065)
+//   POST /api/v1/documents                                     uploadDocument (T065)
+//   POST /api/v1/documents/{driveId}/{itemId}/label-retry      retryDocumentLabel (T066)
 //
 // An upload takes these steps, in the contract's order:
 //   1 the body's shape, then size, file name and required fields: before the store is asked anything;
@@ -19,19 +20,19 @@ import { decideAction } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { factsOf } from "../access/record-facts";
 import { withChangeLogged } from "../access/access-logging-steps";
-import { uuidVersion5 } from "../assistant/document-log-id";
-import { RECORD_KIND_WORDS, tableOfKindWord, type RecordKindWord } from "../documents/document-kinds";
+import { kindWordOfTable, RECORD_KIND_WORDS, tableOfKindWord, type RecordKindWord } from "../documents/document-kinds";
+import { historyWrite } from "../documents/document-history";
 import { documentViewOf, PAGE_DOCUMENT_FIELDS } from "../documents/document-page";
 import { readDocumentSettings } from "../documents/document-settings";
 import { storeWithLabelPacing } from "../documents/label-pacing";
 import { checkLimitsAndRequired, checkUpload, type UploadCheck, type UploadRequest } from "../documents/upload-checks";
-import { UPLOAD_ID_NAMESPACE, uploadIdOf } from "../documents/upload-id";
+import { uploadIdOf } from "../documents/upload-id";
 import type { RegisterReader } from "../register/register-reads";
 import {
   notFound, problemOfRead, refusedField, refusedFor, unavailable, UUID, type DocumentDoorCall, type DocumentDoorOutcome,
   type DocumentDoorServices,
 } from "./document-door-call";
-import type { RegisterDoorOutcome } from "./register-door-call";
+import { changeStoredDocument, EDIT_RULE, keptReplyOf, replyWithPage, writeDocumentChange } from "./document-write-call";
 import { keyOf, once, problem, readyReader, refusedAndLogged } from "./register-write-doors";
 
 // ---- POST /api/v1/documents: upload ----------------------------------------------------------------------------------
@@ -137,14 +138,7 @@ function uploadWrites(upload: UploadBody, id: string, parent: StoredRecord, stor
       },
     },
     ...upload.topicIds.map((topicId): ChangeSetWrite => ({ action: "associate", table: "document", id, relationship: "documentTopics", targetId: topicId })),
-    {
-      // The history row's id comes from the upload id, so a retry of the same upload writes the same row.
-      action: "create", table: "document-history", id: uuidVersion5(UPLOAD_ID_NAMESPACE, `${id}|uploaded`),
-      fields: {
-        document: id, action: "uploaded", field: null, fromValue: null, toValue: null, linkedTable: null, linkedRecord: null,
-        actedBy, actedOn: now.toISOString(),
-      },
-    },
+    historyWrite(id, "new", { action: "uploaded" }, actedBy, now),
     // F-016's and F-018's own readers find an interaction's files through this link.
     ...(upload.parentKind === "interaction"
       ? [{ action: "associate", table: "interaction", id: upload.parentId, relationship: "documents", targetId: id } as ChangeSetWrite]
@@ -202,13 +196,6 @@ async function storeUpload(
   return uploadReply(reader, recorded.value, file.labelled ? "stored" : "stored_label_not_applied");
 }
 
-/** The kept replies hold register outcomes. A changing door never answers with a file, so its outcome is one of them. */
-async function keptReplyOf(outcome: Promise<DocumentDoorOutcome>): Promise<RegisterDoorOutcome> {
-  const reply = await outcome;
-  if (reply.kind === "file") throw new Error("A changing document door never answers with a file.");
-  return reply;
-}
-
 export async function uploadDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
   for (const parameter of call.query.keys()) return refusedField(parameter.slice(0, 60));
   const idempotency = keyOf(call);
@@ -242,3 +229,43 @@ export async function uploadDocumentDoor(services: DocumentDoorServices, call: D
   return once(services, call, idempotency.key, () => keptReplyOf(storeUpload(services, call, reader, upload, parentRecord, checked.retentionLabelName)));
 }
 
+
+// ---- POST /api/v1/documents/{driveId}/{itemId}/label-retry: try the labels again (T066) ----------------------------
+
+/** The retention label of the document's parent kind, from the settings read as the user; or the refusal to send. */
+async function retentionLabelOf(reader: RegisterReader, row: StoredRecord): Promise<{ label: string } | { refusal: DocumentDoorOutcome }> {
+  const settings = await readDocumentSettings(reader);
+  if (!settings.ok) return { refusal: problemOfRead(reader, settings.failure, "one") };
+  if (settings.value === null) return { refusal: refusedFor("no_document_settings") };
+  const kind = kindWordOfTable(String(row.parentTable ?? ""));
+  const mapping = settings.value.mappings.find((candidate) => candidate.parentTable === kind);
+  return mapping ? { label: mapping.retentionLabelName } : { refusal: refusedFor("no_retention_label") };
+}
+
+/**
+ * F-006 `edit` on the document, only while its labels are not applied. F-007 applies both labels again as the user
+ * (CR-F024-03); F-024 makes no label call of its own. When they are applied, the record takes the label state, the
+ * sensitivity label the store now reports and the retention label, with a `label-retried` history row, in one change
+ * set. When they are not, nothing is written and the reply says `label_not_applied` (the web app shows M-25).
+ */
+export async function retryDocumentLabelDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  return changeStoredDocument(services, call, EDIT_RULE, async ({ reader, row, address }) => {
+    if (row.labelState === "applied") return refusedFor("label_already_applied");
+    const retention = await retentionLabelOf(reader, row);
+    if ("refusal" in retention) return retention.refusal;
+    const files = services.access.documentStoreFor?.(call.claims, call.requestId);
+    if (!files) return unavailable;
+    const relabelled = await files.relabel(address, retention.label);
+    if (relabelled.status === "failure") return relabelled.error.category === "not_found" ? notFound : refusedFor("store_unavailable");
+    if (relabelled.value.outcome !== "labelled") return replyWithPage(services, call, address, { outcome: "label_not_applied" });
+
+    const details = await files.readDocumentDetails(address);
+    const sensitivityLabel = details.status === "success" ? details.value.sensitivityLabelId ?? "" : "";
+    const user = await reader.user();
+    const failed = await writeDocumentChange(reader, call.route.operation, row.id, [
+      { action: "update", table: "document", id: row.id, version: String(row.version), changes: { labelState: "applied", sensitivityLabel, retentionLabel: retention.label } },
+      historyWrite(row.id, String(row.version), { action: "label-retried" }, user.hubUserId, new Date()),
+    ]);
+    return failed ?? replyWithPage(services, call, address, { outcome: "labelled" });
+  });
+}

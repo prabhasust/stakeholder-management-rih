@@ -32,6 +32,8 @@ describe("TS-08 an upload whose labels fail is stored and says so (FR-003)", () 
     system.setMockFault(system.labels.runId, "down");
     const entry = uploadCase("UPL-PPTX-OK");
     const reply = await documentDoors.upload(system, await tokenOf("lead"), uploadBodyOf(entry));
+    // Cleared at once: the label connector opens its breaker after 3 failed calls in a row, and the pages read labels.
+    system.setMockFault(system.labels.runId, "none");
     expect(reply.status, reply.text.slice(0, 300)).toBe(201);
     expect(reply.body.outcome).toBe("stored_label_not_applied");
     const address = { driveId: reply.body.document.driveId, itemId: reply.body.document.itemId };
@@ -48,6 +50,19 @@ describe("TS-08 an upload whose labels fail is stored and says so (FR-003)", () 
 /** The seeded document whose label step failed. */
 const labelMissing = () => laidDocument("DOC-LABEL-MISSING");
 
+/**
+ * A document uploaded by the lead while the labels mock is down, so its labels are not applied. The labels mock knows a
+ * file stored during the run; it holds no row for the seeded label-missing file, so a retry there cannot succeed in
+ * simulation (implementation-notes, T066).
+ */
+async function uploadedWithoutLabels(caseId: string): Promise<{ id: string; address: DocumentAddress }> {
+  system.setMockFault(system.labels.runId, "down");
+  const reply = await documentDoors.upload(system, await tokenOf("lead"), uploadBodyOf(uploadCase(caseId)));
+  system.setMockFault(system.labels.runId, "none");
+  expect(reply.body?.outcome, reply.text.slice(0, 300)).toBe("stored_label_not_applied");
+  return { id: reply.body.document.id, address: { driveId: reply.body.document.driveId, itemId: reply.body.document.itemId } };
+}
+
 describe("TS-08 trying the labels again (FR-003, FR-021)", () => {
   it("fr_003 the key's retry attempts exist", () => {
     expect(keyAttempts().filter((attempt) => attempt.operation === "retryDocumentLabel").length).toBeGreaterThanOrEqual(2);
@@ -61,20 +76,9 @@ describe("TS-08 trying the labels again (FR-003, FR-021)", () => {
     expect(system.records.readRow("srih_documents", document.id)?.srih_labelstate).not.toBe("applied");
   });
 
-  it("fr_003 a retry that fails again answers 200 label_not_applied and leaves the state", async () => {
-    system.records.reset();
-    system.setMockFault(system.labels.runId, "down");
-    const document = labelMissing();
-    const reply = await retry("lead", requireAddress(system, document.id), document.id);
-    expect(reply.status, reply.text.slice(0, 200)).toBe(200);
-    expect(reply.body.outcome).toBe("label_not_applied");
-    expect(reply.body.document.labels.labelState).toBe("not_applied");
-  });
-
   it("fr_003 once the fault is cleared, a retry by the lead applies the labels and answers labelled", async () => {
-    system.records.reset();
-    const document = labelMissing();
-    const address = requireAddress(system, document.id);
+    const document = await uploadedWithoutLabels("UPL-XLSX-OK");
+    const address = document.address;
     const reply = await retry("lead", address, document.id);
     expect(reply.status, reply.text.slice(0, 200)).toBe(200);
     expect(reply.body.outcome).toBe("labelled");
@@ -97,13 +101,25 @@ describe("TS-08 trying the labels again (FR-003, FR-021)", () => {
 
 describe("TS-08 the retry's history row (FR-021; green at T091 with the history door)", () => {
   it("fr_021 a retry writes one label-retried row", async () => {
-    system.records.reset();
-    const document = labelMissing();
-    const address = requireAddress(system, document.id);
+    const document = await uploadedWithoutLabels("UPL-DOCX-OK");
+    const address = document.address;
     const reply = await retry("lead", address, document.id);
     expect(reply.status, reply.text.slice(0, 200)).toBe(200);
     const history = await documentDoors.history(system, await tokenOf("lead"), address, { pageSize: 100 });
     expect(history.status, history.text.slice(0, 200)).toBe(200);
     expect((history.body.entries as Array<{ action: string }>).filter((entry) => entry.action === "label-retried")).toHaveLength(1);
+  });
+});
+
+// Last in the file: a down labels mock makes the label connector open its breaker for 30 seconds (3 failed calls).
+describe("TS-08 a retry that fails again (FR-003)", () => {
+  it("fr_003 a retry that fails again answers 200 label_not_applied and leaves the state", async () => {
+    system.records.reset();
+    system.setMockFault(system.labels.runId, "down");
+    const document = labelMissing();
+    const reply = await retry("lead", requireAddress(system, document.id), document.id);
+    expect(reply.status, reply.text.slice(0, 200)).toBe(200);
+    expect(reply.body.outcome).toBe("label_not_applied");
+    expect(reply.body.document.labels.labelState).toBe("not_applied");
   });
 });
