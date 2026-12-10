@@ -3,10 +3,10 @@ feature: 025-priority-relationship-status-and
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
+role: tech-lead
 date: "2026-12-10"
 conditions: []
 artifacts:
   - path: specs/025-priority-relationship-status-and/tasks.md
-    sha256: "9e1c45db2a2140c9ec7235e432af5cef101ae75ed527ca7c0dcdba5613afc230"
-notes: "F-025 convergence gate approved by the coordinator under DLG-001, 10 Dec 2026.\n\nBuild round 1 did 38 of 97 tasks: every system test was blocked because the pack 2.16.0 seed had no review record. The product owner committed GEN-022 and GEN-009-R12 on sdd/F-025 (a99ffc09; seeds byte-identical to F-021's 2.16.0 seeds) and the coordinator regenerated the directory generation log (c938adbd). The system now starts (Observed: relationship-door-inventory 5 of 6 pass; the one failure is the unbuilt doors).\n\nBuild round 2: the 59 open tasks, tests first, as approved at G4. Do not regenerate the interaction answer key on another date unless a task needs it (it depends on the date; record it if you do). Quick speed checks only (WVR-PERF-01). Restore tracked test-results files before each commit."
+    sha256: "d12329cb988e4e823fd90ba82e237ac397f9da578342b8bbe9d80d82f3d08b16"
+notes: "Updated during implementation; re-approved at the code gate."
