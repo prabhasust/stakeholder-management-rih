@@ -187,6 +187,8 @@ For re-approval at the code gate.
 | `services/bff/src/access/access-logging-steps.ts` | F-006 code, additive: `ReturnedRows.outcome: "failed"` (the entry says nothing was given; no event is sent) | T061 |
 | `apps/web/src/shared/components/ErrorState.tsx`, `shared/records/records-client.ts` | Additive: `tryAgainDisabled`; `RecordsProblem.typeName` | T061 |
 
+| `docs/architecture/architecture.md` | New §19.8 "As built": sandbox sign-in not built, personal-view routes, file limit and repeat, `resilience.ts`, link rows | T066 |
+
 Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
 
 ## Human-owned files that name 2.15.0 or need a person
@@ -330,6 +332,34 @@ to `package.json`, as the other picture runs have). A normal browser run only ch
   so "Outstanding commitments" is off screen until scrolled), and long names in the view chart wrap onto several lines.
   The fixed bottom bar crosses the middle of a full-page phone picture; it is at the bottom on a phone.
 - First-load size: 174,349 bytes gzip of the 180,000 budget.
+
+## Phase 12: documents against the code and the quickstart (T066)
+
+- `docs/architecture/architecture.md` §19: differences from the code added as §19.8 (see "Plan documents updated").
+- `connectors/reports/SPEC.md` still said the retry, breaker, limit and reply size limit were not built; corrected, and
+  `resilience.ts` listed. `mocks/reports/SPEC.md` agrees with its specification.
+
+`S/quickstart.md`, step by step (**Observed**, 2026-12-10). Not every step was done by hand; this says how each was seen.
+
+| Step | How it was observed |
+|---|---|
+| 1, 2 | `npm run generate` (no file changed), `npm run validate`, `npm run reconcile`: pass |
+| 3 | Every browser run starts the same parts; `reports-mock` reports ready |
+| 4 to 9 | The browser specs `dashboards-views`, `-filters`, `-drill`, and the server tests against the answer key |
+| 10, 11 | `dashboards-board-pack` in the browser; `reports-export*`, `reports-board-pack`, `reports-export-refused` |
+| 12 | `dashboards-personal-views` in the browser; `reports-personal-view*` |
+| 13, 14 | The `reports-fault-*` and `reports-refresh` tests, which set the mock's fault directly, not through `npm run scenario` |
+| 15 | `unit/reports-settings` only: the unattended run may not set a variable in front of a command |
+| 16 | The offline run (T064) |
+| 17 | **Differs:** `npm run probe` reports the reports door `not-tested`; it is probed by `system/access-probe-reports` |
+| 18 | `npm run test:perf:dashboards`: 3 passed. The planted-delay case passes by finding the view late |
+
+## Phase 12: the offline run (T064)
+
+**Observed**: `npm test -- --config vitest.reports-offline.config.ts --maxWorkers=3`, about 17 minutes with every outside
+connection blocked: 85 files, 622 tests passed, 1 failed. The failure was `security/reports-live-recheck`'s first case
+passing its 120 s limit under load (80 s alone); its limit is now 300 s, no assertion changed, and the file passes alone
+in the offline config (3 of 3). A first run was stopped by the 10-minute limit of a background command.
 
 ## Phase 12: quick speed checks (T063)
 

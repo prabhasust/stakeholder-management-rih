@@ -53,7 +53,8 @@ describe("T-RF-03 a record closed to the viewer after the refresh is gone from t
     const afterOwn = await interactionRows("V1-NET-ENG-GEN");
     expect(afterOwn.interactions.length).toBeLessThan(before.interactions.length);
     records.reset();
-  }, 120_000);
+    // Why 300 s: it reads every drill-through page of the view twice, about 80 s alone and over 120 s beside other tests.
+  }, 300_000);
 
   // T046: the export and board-pack parts. A file holds figures and escalated titles, so the proof is both: the raised
   // record's title is gone, and the counts are those of the view after the change, not before it.
