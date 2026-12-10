@@ -76,8 +76,9 @@ function entriesOf(source: Key, caseId: string, part: Part): unknown[] {
     case "tabsWithRemoved": return byCase(source.tabs).filter((tab) => tab.filter.includeRemoved === true);
     case "pagesWithHistory": return byCase(source.pages).filter((page) => (page.expected.historyActions?.length ?? 0) > 0);
     case "pagesWithoutEditAddress": return byCase(source.pages).filter((page) => page.expected.status === 200 && page.expected.editAddressShown === false && !page.expected.actions?.includes("editInMicrosoft365"));
-    // FR-027 DOC-CAP-501: the tab holds 501 documents and shows 500, and says it is not complete.
-    case "capTab": return byCase(source.tabs).filter((tab) => tab.expected.total === 501 && tab.expected.complete === false && tab.expected.documentIds?.length === 500);
+    // FR-027 DOC-CAP-501: the tab holds 501 documents and shows 500, and says it is not complete. The total stays at the
+    // contract maximum of 500; `complete: false` is what tells the user there are more.
+    case "capTab": return byCase(source.tabs).filter((tab) => tab.expected.total === 500 && tab.expected.complete === false && tab.expected.documentIds?.length === 500);
     case "seededBackends": return byCase(source.seededBackends).filter((entry) => entry.backends.length > 0 && entry.expectedConnectorResults.length > 0);
     default: return byCase(source[part] as Array<{ caseId: string }>);
   }
@@ -107,11 +108,15 @@ describe("T016 the document answer key (FR-028)", () => {
     expect(key().packVersion).toBe(PACK_VERSION);
   });
 
-  it("fr_028 every case has the parts its type needs, none of them empty, and the check ran over more than 150 of them", () => {
-    // The table above asks for 186 case-and-part pairs (14 earlier files, not 16: the two canaries are named cases). The first
-    // draft of this test said 200 from a miscount; the table is what tasks.md lists, so the bar is set below its real size.
+  it("fr_028 every case has the parts its type needs, none of them empty, and the check ran over every pair of the table", () => {
+    // The table above names 186 case-and-part pairs: 172 for the named cases and one "tabs" and one "pages" pair for each of
+    // the 14 earlier files that are not canaries (the 16 earlier files less the two canaries, which are named cases). The
+    // count is compared exactly, so a table that comes out short (for example an empty list of earlier files) fails here.
+    const pairsInTable = MINIMUM.reduce((sum, [caseIds, parts]) => sum + caseIds.length * parts.length, 0);
+    expect(EXISTING).toHaveLength(14);
+    expect(pairsInTable).toBe(186);
     const { gaps, checked } = gapsOf(key());
-    expect(checked).toBeGreaterThan(150);
+    expect(checked).toBe(pairsInTable);
     expect(gaps).toEqual([]);
   });
 

@@ -89,10 +89,12 @@ export function createDocumentAnswerKey(inputs: DocumentAnswerKeyInputs): Docume
       .filter((document) => filter.role === undefined || document.personLinks.some((link) => link.personId === record.id && link.roleId === filter.role))
       .filter((document) => mayOpen(persona, "srih_documents", document.scope, document.sensitivity))
       .sort(byDateThenTitleThenId);
+    // A tab shows at most 500 documents and counts only those (the contract's maximum); `complete` says whether more exist.
+    const shown = members.slice(0, TAB_LIMIT);
     return {
       caseId, persona, record: { table: record.kind, recordId: record.id }, filter,
       expected: {
-        status: 200, documentIds: members.slice(0, TAB_LIMIT).map((document) => document.id), total: members.length, complete: members.length <= TAB_LIMIT,
+        status: 200, documentIds: shown.map((document) => document.id), total: shown.length, complete: members.length <= TAB_LIMIT,
         actions: { upload: userMayAct(user, "create", "srih_documents", true), link: userMayAct(user, "edit", "srih_documents", true) },
       },
     };
