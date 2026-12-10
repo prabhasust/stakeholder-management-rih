@@ -4,7 +4,7 @@ decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
 role: architect
-date: "2026-12-10"
+date: "2026-12-11"
 conditions: []
 artifacts:
   - path: specs/024-documents-and-correspondence/cost-model.md
@@ -14,17 +14,17 @@ artifacts:
   - path: specs/024-documents-and-correspondence/plan.md
     sha256: "44ad5d81f469353ef450e45f2b746d5b61dcc1fed72bd14167447dd073058844"
   - path: specs/024-documents-and-correspondence/quickstart.md
-    sha256: "06447aa18373261b4f35626a7173b1552af3d2f069df5cce2aa95943e49d75b1"
+    sha256: "4026b9c9032d4aaefb069697ad47dd6ad487b245e13ed5bb4c451c92a2fa7cce"
   - path: specs/024-documents-and-correspondence/research.md
     sha256: "952087e56e9177a0d94c4e0c66daf5782167c23d438d70a02b94b594439824f8"
   - path: specs/024-documents-and-correspondence/threat-model.md
     sha256: "3afd14c2c701b00f3161207d2f6c93cc7a7fcc46fcab0b12a748e6d33a169aaf"
   - path: specs/024-documents-and-correspondence/contracts/document-answer-key.schema.json
-    sha256: "b6cf3365b2d45aca151ff58aae81238bbd4d20c2ee4d0dd7dde1adf5880ab06a"
+    sha256: "3a60fa8788f2596542b37a8ead35ef9be23fe76b970b8b103a5f8dabae53f45e"
   - path: specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml
-    sha256: "7bf566ff0508678e05f34795790503255a4ae07d5dea2bdc9b921cdb27e24fe7"
+    sha256: "f68d68208141a96f8af2bea089f430696f9d484bf7e6c07bac127a85ff0d6484"
   - path: specs/024-documents-and-correspondence/contracts/document-screens-ui.md
-    sha256: "f34479adbf8b6fe6be04725073550ab091967a4195962c435f3a578f825c51b2"
+    sha256: "ed50d64530544c36997917ca1cfccd0e794df481be4b158f97a28e01d2167375"
   - path: specs/024-documents-and-correspondence/contracts/document-settings.schema.json
     sha256: "1a0507c7114324b1c8a7abae533c7648505271091b1739b6158cfb4455bc22e3"
-notes: "Changed while the task list was revised; re-approved at the tasks gate."
+notes: "Updated during implementation; re-approved at the code gate."
