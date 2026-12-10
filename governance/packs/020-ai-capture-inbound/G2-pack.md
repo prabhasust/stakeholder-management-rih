@@ -1,21 +1,16 @@
-Needs input
+Ready for review
 
 # G2 pack — F-020 AI capture (inbound) — prepared by agent for human review
 
-This pack is for the product owner (also acting as security lead and architect under waiver WVR-001). You need to decide two open questions before planning can start:
-
-- **Q1**, a conflict between the constitution and the baseline. Decide it with the constitution owner.
-- **Q2**, an approval only the compliance owner can give.
-
-Three more questions have defaults applied. You confirm or change each one.
+This pack is for the product owner (also acting as security lead and architect under waiver WVR-001). The first G2 review returned the spec only to record two decisions the product owner made on 10 Dec 2026 (feedback 1): **Q1 option A** and **Q2 option C** (no pasted note text sent). Both are now applied and their markers removed. Three questions (Q3 to Q5) have assumed defaults; you confirm or change each one.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
-| `specs/020-ai-capture-inbound/spec.md` | `21949d85704a53b1ef10cc4761d35b2da2cab74b3608a74c9850e7f228a2917a` |
-| `specs/020-ai-capture-inbound/checklists/requirements.md` | `fd4cc38ac812967b76ea7d6f48ea605959150cb0b5e79d15c70679d6cee796ba` |
-| `specs/020-ai-capture-inbound/clarifications-pending.md` | `d4417562f7b23383ac9753ca62e3081422907d0f2681587eeb1d01623e1362c3` |
+| `specs/020-ai-capture-inbound/spec.md` | `de765e2b253db3fdb7fb31e0bcc9ac8be6da06bc4a37dd98d0cbd8764e4cb8b8` |
+| `specs/020-ai-capture-inbound/checklists/requirements.md` | `2c8f69c3745dff004a183288d194130fb75511f78d9d6d91063849791510fd45` |
+| `specs/020-ai-capture-inbound/clarifications-pending.md` | `80bdf9a85315805bef1d0582a0c8d7987c1017ee5ecfca730da8ac626b202f26` |
 | `.specify/feature.json` | `67522dd9cb7f046b44c285e9c0499e285e2fafb0658afd48ac71a17ca5d414cb` |
 
 These hashes come from `check_gate.py --hash`, run after the last edit to each file.
@@ -42,24 +37,24 @@ These hashes come from `check_gate.py --hash`, run after the last edit to each f
 | Status | IDs |
 |---|---|
 | Covered | FS-AIC-02, 03, 04, 05; FS-ROL-02, 03; FS 8.1 steps 3, 5, 7; FS-CAP-04, 06 (AI parts); FS 5.2, 5.4; FS 9.2, 9.4 S2, 9.5, 9.7; FS-AIG-01, 02, 03, 05, 06; O21; BRU-02, 12, 13, 14; D6, D7, D12, D14, D19, D20; FS-ACC-03 to 06, 08; FS-DM-01; FS-ADM-02; FS-INT-03; FS-COM-01; FS 2.2; BI-16 to 19; NFR-AI-01, 05, 06, 08, 10, 13; NFR-PRV-03, 04; NFR-AVL-10; NFR-INT-02, 03, 06, 09, 13; NFR-SEC-A11, D03, D07; NFR-ARC-01, 02; NFR-RF-01; NFR-UX-01, 04, 05, 06, 09; IT-11, 30, 37, 75, 115, 123, 127; SIM §8 step 3, §13; SIM-CON-08; SIM-MCK-05, 09 to 12, 14; SIM-DAT-01 to 03, 06, 07, 09, 10; SYN-KEY-01, 02, 04, 06; SYN-SEED-01 to 06; SYN-TIM-01; SYN-PRN-09; SYN 9.1, 9.4, 9.6, 10.3, 12.1 row 3, 12.2; SYN-MSY-01, 02, 03, 06, 09, 12, 13, 14; SYN-SAF-01, 02, 08, 09; DC-01, 02, 05, 08, 09, 12, 13, 15; MS-12; P11, P19, P21; manifest decisions 1, 4, 5 |
-| Partial | FS-AIC-01 (blocked on Q1; notes on Q2); FS-CAP-07 (Q2); FS-AIG-04 (reporting: F-034); FS-ACC-09 (F-009); FS 11 "AI trust" (F-036); NFR-AI-02, 03 (terms: F-036); NFR-AI-09 (cap: F-034); NFR-PRV-06, DC-11 (notice text in the plan); NFR-PERF-02 (F-036); SYN 9.3 (Pilot pack) |
-| Open (source conflict) | BRU-06, NFR-AI-04, P8 against FS-AIC-01 (Q1) |
+| Partial | FS-AIC-01 (pasted note source not proposed, Q2 option C); FS-CAP-07 (AI part, Q2 option C); FS-AIG-04 (reporting: F-034); FS-ACC-09 (F-009); FS 11 "AI trust" (F-036); NFR-AI-02, 03 (terms: F-036); NFR-AI-09 (cap: F-034); NFR-PRV-06, DC-11 (notice text in the plan); NFR-PERF-02 (F-036); SYN 9.3 (Pilot pack) |
+| Covered by decision | BRU-06, NFR-AI-04, P8 read as knowledge rules (Q1, option A, product owner, 10 Dec 2026) |
 | Out of scope | FS-R2-12 (R2); FS-KCS-02, FS-MIG-05 (F-033); FS-ADM-03 (F-034); FS-NOT-06 (F-032); O10, NFR-INT-11 (sandbox, F-036); NFR-AI-07, NFR-PERF-05 (F-028); NFR-AI-11, 12 (approvals); NFR-PRV-01 (review; D12 before G3); IT-76 (F-034); SYN-KEY-03, 05 |
 
 ## 4. Review results
 
-- **Observed**: the requirements checklist passes 15 of 16 items after two iterations. The open item is "No [NEEDS CLARIFICATION] markers remain": 2 markers are left on purpose (Q1, Q2). Iteration 1 fixes are listed in the checklist's Notes.
-- **Observed** (grep): `spec.md` has 2 `[NEEDS CLARIFICATION]` markers, in FR-001 and FR-004. `clarifications-pending.md` ends with `assumed=3 open=2`.
+- **Observed**: the requirements checklist now passes 16 of 16 items; the marker item is ticked because Q1 and Q2 are decided.
+- **Observed** (grep): `spec.md` has 0 `[NEEDS CLARIFICATION]` markers. `clarifications-pending.md` ends with `assumed=3 open=0 decided=2`.
 - **Not run**: no independent review (E-review) yet, and no traceability script.
 
 ## 5. Assumptions and open questions
 
-**Open questions, with no default applied:**
+**Decided by the product owner on 10 Dec 2026 (G2 feedback 1):**
 
-| Question | Why there is no default | Recommended answer | Decides |
-|---|---|---|---|
-| Q1. Do P8 (constitution 1.6.0), BRU-06 and NFR-AI-04 forbid AI proposing from an unconfirmed email, meeting or note, which FS-AIC-01 requires? | Two approved sources conflict (A4 rule 4; **G02**). The constitution ranks above the baseline. | A: the grounding rules govern what AI draws on as knowledge. The capture source is the user's chosen input, and every proposed value is checked against confirmed records the user may open (FR-005). Record the reading as a note to P8 by the constitution owner. | Product owner with the constitution owner |
-| Q2. May pasted note text (`opinion`, column-secured) be sent to SYS-009? | Needs the compliance owner's approval of the target (DC handling table). It would also change SYS-009's approved classes and F-019 FR-015. | A: approve SYS-009 as a target for capture note text only. Until then, no note text is sent and notes get no proposal. | Compliance owner |
+| Question | Decision | Effect in `spec.md` |
+|---|---|---|
+| Q1. Do P8, BRU-06 and NFR-AI-04 forbid AI proposing from an unconfirmed email, meeting or note? | Option A: they govern what AI draws on as knowledge; the capture item is the user's input; every proposed value is checked against confirmed records the user may open (FR-005). The constitution is not edited; the product owner may add a note to P8. | FR-001 marker removed; FS-AIC-01 built as written |
+| Q2. May pasted note text (`opinion`) be sent to SYS-009? | Option C for this build (not now), decided as compliance owner. Catalogue and F-019 unchanged. | FR-004: no note text sent; the screen says so in plain words. FS-AIC-01 (note source) and the AI part of FS-CAP-07 stay Partial |
 
 **Assumed defaults, pending review** (nobody has decided them):
 
@@ -101,7 +96,11 @@ These hashes come from `check_gate.py --hash`, run after the last edit to each f
 
 ## 6. Changes since last approval
 
-None. This is the first G2 pack for F-020.
+Feedback 1 applied (see `specs/020-ai-capture-inbound/review/spec-feedback-1.md`):
+
+- Q1 and Q2 recorded as decided; both markers removed.
+- Worth-fixing points of the review, wording only: FR-037 item 3 labels the 20-each split a **Proposal** (baseline gives only 80); Story 8 sc. 4 says F-018 decides whether an item is raised and this feature scores only that no people are proposed; Story 8 sc. 6 restates the 5% Local-pack target as [Proposed]; Q4 and Story 5 sc. 1 name the override of F-019 FR-019's default (sentiment only) for the plan.
+- Q3 to Q5 defaults unchanged.
 
 ## 7. Agent self-check
 
@@ -109,17 +108,14 @@ None. This is the first G2 pack for F-020.
 - The Spec Kit script `create-new-feature.sh` was not run: permission was refused in this session. Its three steps were done by hand with the same result: the folder, the spec from the core template, and `.specify/feature.json`. No branch was created; the run is on `sdd/F-020`.
 - The specify list of `prompts/author-self-check.md` was applied, and the findings were fixed (see the checklist Notes).
 - No agent context file was updated (AGENTS.md and CLAUDE.md are human-owned), and no human-owned file was edited.
-- Stop events: none. Q1 is a source conflict, raised here as G02 rather than decided.
+- Stop events: none. The Q1 source conflict (G02) was resolved by the product owner's decision.
 - **INJECTION-SUSPECT**: none.
 
 ## 8. Recommendation
 
 **This is the agent's recommendation, not a decision.**
 
-- Decide Q1 first. Option A keeps FS-AIC-01 as written and adds a check, but it needs the constitution owner to record how P8 is read.
-- Have the compliance owner decide Q2.
-- Confirm or change the Q3 to Q5 defaults and the Proposals.
-- Then approve G2, or run `/speckit.clarify` to record the answers.
-- Do not start planning while Q1 is open.
+- Confirm or change the Q3 to Q5 defaults and the Proposals, then approve G2.
+- Optional: add a note to P8 recording the Q1 reading (human-owned; not done here).
 
 Waiting for human decision on G2.

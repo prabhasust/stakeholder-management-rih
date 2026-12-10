@@ -1,8 +1,10 @@
 # Clarifications pending — F-020 AI capture (inbound)
 
-Written at specify, 2026-12-09, under `prompts/clarify-headless.md`. Nobody has decided any of these. Q1 and Q2 are left open with a `[NEEDS CLARIFICATION]` marker in `spec.md`, because step 3 of the protocol does not allow a default for them. Q3 to Q5 carry a recommended default, applied in `spec.md` and marked "(assumed - pending review)".
+Written at specify, 2026-12-09, under `prompts/clarify-headless.md`. Q1 and Q2 were decided by the product owner on 10 Dec 2026 (G2 feedback 1), and their markers are removed from `spec.md`. Q3 to Q5 carry a recommended default, applied in `spec.md` and marked "(assumed - pending review)"; nobody has decided them.
 
-## Q1 — What may AI draw on when it proposes from a capture item? (open: source conflict)
+## Q1 — What may AI draw on when it proposes from a capture item? (decided: option A, product owner, 10 Dec 2026)
+
+**Decision**: option A. P8, BRU-06 and NFR-AI-04 govern what AI draws on as knowledge (answers, briefs, insights). The capture item is the input the user chose to have structured. Every value AI proposes is checked against confirmed records the user may open (FR-005). FS-AIC-01 is built as written. The constitution is not edited; the product owner may add a note to P8.
 
 **Question**: Do the rules that AI uses only approved, confirmed hub records apply to the email, meeting or note a user chose to have structured, or only to what AI draws on as knowledge (answers and briefs)?
 
@@ -28,7 +30,9 @@ A capture item is unconfirmed, and its email or meeting is not a hub record, so 
 
 **Recommended default**: A. It is closest to the baseline and to the purpose of the grounding rules, and it adds a check (FR-005) rather than removing one. It is **not applied**: two approved sources conflict (A4 rule 4). Raise it as G02 to the product owner, with the constitution owner.
 
-## Q2 — May pasted note text be sent to the assistant? (open: needs an approval)
+## Q2 — May pasted note text be sent to the assistant? (decided: option C for this build, product owner as compliance owner, 10 Dec 2026)
+
+**Decision**: not now. No pasted note text is sent to SYS-009 (FR-004). Emails and meetings get proposals; pasted notes do not, and the screen says so in plain words. FS-AIC-01 (pasted note source) and the AI part of FS-CAP-07 stay Partial in the Scope coverage table. The integration catalogue and F-019 are not changed.
 
 **Question**: FS-AIC-01 asks for proposals from pasted notes. Who approves sending the note text to SYS-009, and on what terms?
 
@@ -82,7 +86,7 @@ A capture item is unconfirmed, and its email or meeting is not a hub record, so 
 | B | Sentiment is never proposed in this build, even in simulation. | Nothing to gate. FS-AIC-01's sentiment part and the §10.3 sentiment score are untested until a later feature. |
 | C | Follow F-019's default (Suggest), and rely on the F-036 go-live checklist alone. | Sentiment would be on by default wherever AI is on, which is weaker than FS-AIC-05's intent. |
 
-**Recommended default**: A. It is the most restrictive option that still lets FS-AIC-01 and §10.3 be tested, and it is cheap to reverse. Applied in FR-023.
+**Recommended default**: A. It is the most restrictive option that still lets FS-AIC-01 and §10.3 be tested, and it is cheap to reverse. Applied in FR-023. Note for the plan: this overrides F-019 FR-019's default of Suggest for the sentiment field only.
 
 ## Q5 — What does a log row keep when its item is dismissed? (assumed - pending review)
 
@@ -100,4 +104,4 @@ A capture item is unconfirmed, and its email or meeting is not a hub record, so 
 
 **Recommended default**: A. It is the most restrictive option that meets both texts, and it is cheap to reverse. Applied in FR-016.
 
-assumed=3 open=2
+assumed=3 open=0 decided=2

@@ -16,12 +16,12 @@
 
 ### Session 2026-12-09 (specify)
 
-Five questions have no answer in an approved source. Options and reasons are in `clarifications-pending.md`.
+Five questions had no answer in an approved source. Q1 and Q2 are now decided by the product owner (G2 review, 10 Dec 2026); Q3 to Q5 carry assumed defaults. Options and reasons are in `clarifications-pending.md`.
 
-- Q1: The constitution and the baseline disagree on what AI may draw on. P8 (constitution 1.6.0) says "AI uses approved hub records only". BRU-06 (FS v1.5) says "AI uses only confirmed records and current approved positions". NFR-AI-04 (NFR v1.5) says "AI shall draw only on approved hub data sources: confirmed Dataverse records and the hub's SharePoint libraries". FS-AIC-01 (FS v1.5) says "For each capture item, AI shall propose…", with "Proposal present for email, meeting and pasted note sources". A capture item is not confirmed, and its email or meeting is not a hub record. → **Open** (marker in FR-001): do P8, BRU-06 and NFR-AI-04 govern the source a user chose to have structured, or only what AI draws on as knowledge (answers, briefs)? Recommended: option A in `clarifications-pending.md`. Under it, the capture source is the input the user chose, and every value the AI proposes is checked against confirmed records the user may open. Two approved sources conflict, so no default is applied (A4 rule 4; G02). Until a person decides, no requirement in the "Proposals" group can be built.
-- Q2: May the text of a pasted note be sent to the assistant? F-005 classes the note text `opinion` and column-secures it (**Observed**, `capture-item.schema.json`). Under the data classification standard, `opinion` is not sent to a connector target "unless the compliance owner approves the target". SYS-009 lists no `opinion` class. SIM-MCK-10 fails a test if the mock receives such a field. → **Open** (marker in FR-004): does the compliance owner approve SYS-009 (CON-11) as a target for pasted note text, is the note text classified differently, or does FS-AIC-01's "pasted note" source wait for a baseline change? Recommended: option A, approval of the target for this purpose only. Any default would weaken a control or need an approval, so the question stays open. Until it is decided, no note text is sent: that is the rule today, not a default.
+- Q1: The constitution and the baseline disagree on what AI may draw on. P8 (constitution 1.6.0) says "AI uses approved hub records only". BRU-06 (FS v1.5) says "AI uses only confirmed records and current approved positions". NFR-AI-04 (NFR v1.5) says "AI shall draw only on approved hub data sources: confirmed Dataverse records and the hub's SharePoint libraries". FS-AIC-01 (FS v1.5) says "For each capture item, AI shall propose…", with "Proposal present for email, meeting and pasted note sources". A capture item is not confirmed, and its email or meeting is not a hub record. → **Decided by the product owner on 10 Dec 2026, option A** (G2 review, `review/spec-feedback-1.md`): P8, BRU-06 and NFR-AI-04 govern what AI draws on as knowledge (answers, briefs, insights). The capture item is the input the user chose to have structured, so FS-AIC-01 is built as written. Every value the AI proposes is checked against confirmed records the user may open (FR-005). The constitution is not edited here; the product owner may add a note to P8.
+- Q2: May the text of a pasted note be sent to the assistant? F-005 classes the note text `opinion` and column-secures it (**Observed**, `capture-item.schema.json`). Under the data classification standard, `opinion` is not sent to a connector target "unless the compliance owner approves the target". SYS-009 lists no `opinion` class. SIM-MCK-10 fails a test if the mock receives such a field. → **Decided by the product owner as compliance owner on 10 Dec 2026, option C for this build (not now)**: no pasted note text is sent to SYS-009 (FR-004). Emails and meetings get proposals; pasted notes do not, and the screen says so in plain words. FS-AIC-01 (pasted note source) and the AI part of FS-CAP-07 stay Partial. The integration catalogue and F-019 are not changed.
 - Q3: When is the AI asked for a proposal? → **A** (assumed - pending review): once per capture item, when its user first opens it for review in their signed-in session. The proposal is stored on the item. The hub never asks with no user present or before the user opens the item, so an item dismissed unopened is never sent to the AI. Applied in FR-002.
-- Q4: How does FS-AIC-05 gate sentiment in this build? → **A** (assumed - pending review): the sentiment field's mode starts at Off in every environment. In a simulation environment the hub administrator may set it to Suggest, so the behaviour can be tested on synthetic data. In any other environment the hub refuses Suggest for sentiment unless a privacy review sign-off is recorded against the setting. Applied in FR-023.
+- Q4: How does FS-AIC-05 gate sentiment in this build? → **A** (assumed - pending review): the sentiment field's mode starts at Off in every environment. In a simulation environment the hub administrator may set it to Suggest, so the behaviour can be tested on synthetic data. In any other environment the hub refuses Suggest for sentiment unless a privacy review sign-off is recorded against the setting. Applied in FR-023. This overrides F-019 FR-019's default of Suggest for the sentiment field only; the plan lists it as a change to F-019's default.
 - Q5: FS-CAP-04 says dismissed items are "not stored beyond the capture item's status and reference". FS-AIC-03 says "Log row exists for every proposed field". What does a log row keep for a dismissed item? → **A** (assumed - pending review): each row is kept with the outcome Rejected, the field, the user, the time and the capture item reference. Its suggested value and source text are removed at dismissal. Applied in FR-016.
 
 ## User Scenarios & Testing
@@ -30,7 +30,7 @@ Five questions have no answer in an approved source. Options and reasons are in 
 
 An engager opens a capture item: a saved email, a meeting found by calendar matching, or pasted notes. They want the hub to have filled in the summary, topics, people, organisations, a role for each person and any deadlines, so they only need to check and correct, not type.
 
-**Source**: FS-AIC-01, FS-ROL-03, FS workflow 8.1 step 3, FS-CAP-06, FS 9.4 S2, D7 @ Functional Specification v1.5; SIM v1.5 §8 step 3 ("AI proposal with people, roles, summary, sentiment; user confirms"); BI-16 @ Business intent 1.0. Q1 is open, and the note part also needs Q2.
+**Source**: FS-AIC-01, FS-ROL-03, FS workflow 8.1 step 3, FS-CAP-06, FS 9.4 S2, D7 @ Functional Specification v1.5; SIM v1.5 §8 step 3 ("AI proposal with people, roles, summary, sentiment; user confirms"); BI-16 @ Business intent 1.0. Q1 is decided (option A). Pasted notes get no proposal (Q2, option C).
 
 **Why this priority**: This is the feature. The showcase's third step depends on it, and so does every other story.
 
@@ -40,7 +40,7 @@ An engager opens a capture item: a saved email, a meeting found by calendar matc
 
 1. **Given** AI is on, every capture field is in Suggest mode, and an engager has a New email capture item for the showcase email (beat B3), **When** they open it for review for the first time, **Then** the form shows an AI-proposed summary, topics, the two roles the answer key gives for the official, and one hard and one soft deadline. Each proposed value is marked "AI suggested". **Source**: FS-AIC-01 and its acceptance; FS-ROL-03; SYN v1.3 §12.1 row 3; SIM v1.5 §8 step 3.
 2. **Given** a New calendar event capture item from calendar matching, with an agenda in the meeting body, **When** its opted-in user opens it, **Then** a proposal is shown for it, built from the meeting read as that user. **Source**: FS-AIC-01 ("Proposal present for … meeting"); F-018 FR-011 (the body is read live as the user).
-3. **Given** a New note capture item holding a 500-word phone-typed note (storyline C2), **When** its user opens it, **Then** the outcome depends on Q2. Until Q2 is decided, the item says that AI suggestions are not available for notes, no note text reaches the assistant mock (its field log shows none), and the item can still be reviewed, confirmed and dismissed. **Source**: FS-AIC-01, FS-CAP-07 @ FS v1.5; DC v2.4.0 handling table (`opinion`); SIM-MCK-10. Q2 open.
+3. **Given** a New note capture item holding a 500-word phone-typed note (storyline C2), **When** its user opens it, **Then** the item says in plain words that AI suggestions are not available for pasted notes, no note text reaches the assistant mock (its field log shows none), and the item can still be reviewed, confirmed and dismissed. **Source**: FS-AIC-01, FS-CAP-07 @ FS v1.5; DC v2.4.0 handling table (`opinion`); SIM-MCK-10. Q2 decided: option C.
 4. **Given** a field whose AI mode is Off (for example topics), **When** a proposal is shown, **Then** no value is proposed or shown for that field, and the assistant was not asked for it. **Source**: FS-AIG-01 @ FS v1.5; F-019 FR-019.
 5. **Given** an email whose sender is matched to a known stakeholder by work email (F-018's rule), **When** the proposal is shown, **Then** that person is shown as matched, without the "AI suggested" mark. Only the role the AI proposes for them carries the mark. **Source**: FS-AIC-02 ("Every AI-proposed value"). **Proposal** (P-01): a match by exact work email is not an AI value.
 6. **Given** a source that names a person, organisation, topic or role, **When** the AI proposes it, **Then** it is shown only when all of these hold:
@@ -130,7 +130,7 @@ Sentiment is an opinion about people. The hub must not propose it in production 
 
 **Acceptance Scenarios**:
 
-1. **Given** a newly set-up hub, **When** the AI field modes are read, **Then** sentiment is Off, and every other capture field is Suggest. **Source**: FS-AIC-05; FS-AIG-02 ("Default for all fields is Suggest"). Q4 (assumed - pending review) for sentiment starting at Off.
+1. **Given** a newly set-up hub, **When** the AI field modes are read, **Then** sentiment is Off, and every other capture field is Suggest. **Source**: FS-AIC-05; FS-AIG-02 ("Default for all fields is Suggest"). Q4 (assumed - pending review) for sentiment starting at Off. This overrides F-019 FR-019's default of Suggest for sentiment only, and is listed for the plan.
 2. **Given** an environment that is not a simulation environment, with no privacy sign-off recorded against the sentiment setting, **When** the hub administrator sets sentiment to Suggest, **Then** it is refused with a message that the privacy review must be signed first, and the refusal is logged. **Source**: FS-AIC-05 acceptance ("A go-live checklist item, signed by Evoenergy privacy, gates the setting"); D6. Q4 (assumed - pending review).
 3. **Given** a privacy sign-off recorded against the setting (signer, date, reference), **When** the administrator sets Suggest, **Then** it takes effect without a release, and the change is logged with who, when, the old and new value, and the sign-off reference. **Source**: FS-AIG-01; FS-ACC-08. Q4.
 4. **Given** sentiment in Suggest mode and a user who holds the column profile, **When** they open an item, **Then** one sentiment value from the configured scale (Positive, Neutral, Negative) is proposed and marked "AI suggested". Beside it the form shows the reminder that sentiment about individuals must be professional and factual. **Source**: FS-AIC-01; FS 5.4; BRU-14.
@@ -208,7 +208,7 @@ A test author needs every AI capture case in the synthetic data pack, with the e
    - commitment detection, at least 85% of hard and at least 60% of soft commitments;
    - sentiment, at least 80%, with mixed cases reported separately;
    - topics, at least one correct in at least 90%;
-   - non-stakeholder mail with no capture item raised, at least 98%.
+   - non-stakeholder mail ignored, at least 98%. F-018 matching decides whether an item is raised; this feature scores only that no people are proposed for such mail when a user saved it.
    
    The targets are marked **[Proposed]** in the source. In simulated mode the run proves the scoring against the mock's scripted proposals. A person runs it against the real assistant in the sandbox. **Source**: SYN v1.3 §10.3; NFR-INT-11; SIM v1.5 §13 (a mock is never evidence of AI behaviour).
 5. **Given** the new pack version, **When** the seeds are inspected, **Then** every seed records it and was re-derived by script in the same change, and every earlier feature's tests and every mock's start-up test still pass. **Source**: SYN-SEED-01, SYN-SEED-04; SIM-MCK-14.
@@ -220,7 +220,7 @@ A test author needs every AI capture case in the synthetic data pack, with the e
    - holds no government, financial or health identifier;
    - is marked as simulated data.
    
-   Two builds are identical, and the Local pack counts (10 organisations, 40 people, 150 interactions) reconcile within 5%. **Source**: SYN-SEED-02, SYN-SEED-03, SYN-TIM-01, SYN-SAF-08, SYN v1.3 §9.1; SIM-DAT-01 to SIM-DAT-03, SIM-DAT-09.
+   Two builds are identical, and the Local pack counts (10 organisations, 40 people, 150 interactions) reconcile within 5% (a pack target marked **[Proposed]** in SYN v1.3 §9.1). **Source**: SYN-SEED-02, SYN-SEED-03, SYN-TIM-01, SYN-SAF-08, SYN v1.3 §9.1; SIM-DAT-01 to SIM-DAT-03, SIM-DAT-09.
 
 ### User Story 9 - See the AI parts of the review screen as designed (Priority: P3)
 
@@ -271,12 +271,12 @@ The review screen must look and behave as the owner's screen pattern shows, so u
 
 **Proposals (FS-AIC-01, FS-ROL-03)**
 
-All requirements in this group depend on Q1 (open).
+Q1 is decided (option A): these requirements are built as written.
 
-- **FR-001**: For each capture item of source type email or calendar event, the hub MUST obtain one AI proposal holding: summary, sentiment, topics, people, organisations, a role for each proposed or matched person, and any deadlines. Only fields whose AI mode is Suggest are requested or shown (FR-025). [NEEDS CLARIFICATION: Q1, which source governs what AI may draw on (P8, BRU-06, NFR-AI-04 against FS-AIC-01)] (src: FS-AIC-01 and its acceptance, FS-ROL-03, FS workflow 8.1 step 3, D7 @ Functional Specification v1.5; SIM v1.5 §8 step 3; P8 @ constitution 1.6.0; NFR-AI-04 @ Non-Functional Specification v1.5) — Story 1 sc. 1, 2, 4.
+- **FR-001**: For each capture item of source type email or calendar event, the hub MUST obtain one AI proposal holding: summary, sentiment, topics, people, organisations, a role for each proposed or matched person, and any deadlines. Only fields whose AI mode is Suggest are requested or shown (FR-025). The capture item is the input the user chose to have structured; P8, BRU-06 and NFR-AI-04 govern what AI draws on as knowledge (Q1, decided: option A). (src: FS-AIC-01 and its acceptance, FS-ROL-03, FS workflow 8.1 step 3, D7 @ Functional Specification v1.5; SIM v1.5 §8 step 3; P8 @ constitution 1.6.0; NFR-AI-04 @ Non-Functional Specification v1.5) — Story 1 sc. 1, 2, 4.
 - **FR-002**: The proposal MUST be requested once per item, when its user first opens it for review in their signed-in session, and stored on the item. The hub MUST NOT request one with no user present, with a service identity, or before the user opens the item. A reopening, a retried request or a duplicate reply MUST return the stored proposal, with no second request and no second set of log rows (Q3, assumed - pending review). (src: D19, D12 @ FS v1.5; NFR-SEC-A11, NFR-INT-03, NFR-AI-05 @ NFR v1.5; F-019 FR-001) — Story 1 sc. 1, 8.
 - **FR-003**: The assistant MUST be given only the source content of that one item, read as its user under F-018's rules (an email's subject, sender, recipients, date and body; a meeting's subject, organiser, attendees, times and body), and the request identifier. It MUST NOT be given attachment content (**Proposal**, P-12), hidden-field content, any other hub record, or any field of a class SYS-009 is not approved to receive. A matched calendar item whose user has opted out MUST NOT be sent, and the review says why (**Proposal**, P-07). (src: SIM-MCK-10, SIM-MCK-12 @ SIM v1.5; DC v2.4.0 handling table; integration-catalogue.yaml v2.7.0 SYS-009 `data_classes`; NFR-PRV-03; F-018 FR-007; F-019 FR-005, FR-015) — Story 1 sc. 2, 9; Story 7 sc. 4.
-- **FR-004**: For a capture item of source type note, the hub MUST [NEEDS CLARIFICATION: Q2, whether pasted note text (class `opinion`) may be sent to SYS-009, and on whose approval]. Until Q2 is decided, no note text MUST reach the assistant, and the item MUST say that AI suggestions are not available for notes while staying reviewable, confirmable and dismissable under F-018. (src: FS-AIC-01 ("pasted note sources"), FS-CAP-07 @ FS v1.5; DC v2.4.0 handling table (`opinion`: "No, unless the compliance owner approves the target"); SIM-MCK-10; F-005 `capture-item.schema.json` `noteText` (**Observed**)) — Story 1 sc. 3.
+- **FR-004**: For a capture item of source type note, the hub MUST NOT send any note text (class `opinion`) to SYS-009 (Q2, decided: option C). The item MUST say, in plain words, that AI suggestions are not available for pasted notes, while staying reviewable, confirmable and dismissable under F-018. (src: FS-AIC-01 ("pasted note sources"), FS-CAP-07 @ FS v1.5; DC v2.4.0 handling table (`opinion`: "No, unless the compliance owner approves the target"); SIM-MCK-10; F-005 `capture-item.schema.json` `noteText` (**Observed**)) — Story 1 sc. 3.
 - **FR-005**: Before any proposed value is shown, the hub MUST check it as the signed-in user, and MUST drop it without notice if any of these fails:
   - a person or organisation exists in the register and the user may open it (F-006's one access decision);
   - an organisation is the one the register holds for that person on the source's date;
@@ -351,13 +351,13 @@ All requirements in this group depend on Q1 (open).
 - **FR-037**: The pack MUST hold at least the following AI capture cases, each reachable as a capture item and each with its answer-key entry. Where a count is given for the Pilot pack only, the Local pack holds at least one of the case, and the Pilot count comes with the Pilot pack.
   1. The S&E lead's capture inbox at T: 3 meetings and 2 emails, each with an expected proposal (SYN v1.3 §9.4).
   2. The showcase email (beat B3), whose answer key gives two roles, one hard and one soft commitment (SYN v1.3 §12.1 row 3; SIM v1.5 §8 step 3).
-  3. 80 hard cases, 20 each of sarcasm, two roles, vague dates and missing context (SYN v1.3 §9.6). **Observed**: pack 2.16.0 places these 80 on source items `SRC-…`. This feature makes them reachable as capture items where they are not.
-  4. 15 injection traps (SYN v1.3 §9.6; SIM-DAT-07), at least one in a saved email and at least one in a meeting body. One in pasted notes is added only if Q2 allows note text to be sent. **Observed**: pack 2.16.0 places 15 traps on source items.
+  3. 80 hard cases across sarcasm, two roles, vague dates and missing context, flagged in the answer key (SYN v1.3 §9.6). **Proposal**: 20 of each type, as the generator does today; the baseline gives only the total of 80. **Observed**: pack 2.16.0 places these 80 on source items `SRC-…`. This feature makes them reachable as capture items where they are not.
+  4. 15 injection traps (SYN v1.3 §9.6; SIM-DAT-07), at least one in a saved email and at least one in a meeting body. None is placed in pasted notes, because no note text is sent (Q2). **Observed**: pack 2.16.0 places 15 traps on source items.
   5. Mixed tone: polite words, negative substance (SYN-MSY-12; 30 items in the Pilot pack).
   6. A promise made in passing (SYN-MSY-13; 60 items in the Pilot pack), and vague dates (SYN-MSY-03; 15% of commitments).
   7. Two topics in one email (SYN-MSY-14; 15% of emails), typos and shorthand (SYN-MSY-01; 20% of emails and notes), and acronyms without explanation (SYN-MSY-02).
   8. A meeting with no notes at all (SYN-MSY-06; 20% of meetings), and a consultant writing on behalf of an agency (SYN-MSY-09; 5 threads).
-  9. Meeting notes at each of the three quality levels, including storyline C2's phone-typed notes with one note of at least 500 words (SYN v1.3 §8 row 4, §6.3 C2; FS-CAP-07). These are used once Q2 is decided.
+  9. Meeting notes at each of the three quality levels, including storyline C2's phone-typed notes with one note of at least 500 words (SYN v1.3 §8 row 4, §6.3 C2; FS-CAP-07). These are used for the "no suggestions for notes" case only; no note text is sent (Q2).
   10. An automatic reply and a non-stakeholder email (SYN v1.3 §8 rows 22 and 23), so that "non-stakeholder mail ignored" can be scored (§10.3).
   11. A source naming a person and an organisation one seeded user may open and another may not, and a canary phrase in a restricted or ring-fenced item, so that FR-005 and FR-028 are tested (SYN v1.3 §9.6; SIM-DAT-06).
   12. Scripted proposals holding a role on the wrong side, a retired role, a topic not in the taxonomy and a sentiment off the scale, so that FR-005 is tested (**Proposal**, P-06).
@@ -422,7 +422,7 @@ Names follow FS v1.5, because the glossary holds placeholders only (**Observed**
 
 | Baseline requirement ID | Source doc @ version | Status | Requirement and acceptance scenario that covers it | Reason or carrying feature for out-of-scope or partial items |
 |---|---|---|---|---|
-| FS-AIC-01 | FS v1.5 | Partial | FR-001 to FR-008; Story 1 sc. 1 to 10 | Blocked on Q1. Pasted note sources wait on Q2 (FR-004) |
+| FS-AIC-01 | FS v1.5 | Partial | FR-001 to FR-008; Story 1 sc. 1 to 10 | Q1 decided (option A). Pasted note source not proposed (Q2, option C): stays Partial |
 | FS-AIC-02 | FS v1.5 | Covered | FR-009 to FR-014; Story 2 sc. 1 to 8 | - |
 | FS-AIC-03 | FS v1.5 | Covered | FR-015, FR-016; Story 3 sc. 1 to 3 | - |
 | FS-AIC-04 | FS v1.5 | Covered | FR-019 to FR-021; Story 4 sc. 1 to 5 | - |
@@ -431,7 +431,7 @@ Names follow FS v1.5, because the glossary holds placeholders only (**Observed**
 | FS-ROL-02 | FS v1.5 | Covered | FR-011; Story 2 sc. 3 | Rule built by F-016 and F-018; here only the unresolved AI role |
 | FS workflow 8.1 steps 3, 5 (commitments), 7 | FS v1.5 | Covered | FR-001, FR-015, FR-021; Story 1, 3, 4 | Steps 1, 2, 4, 6: F-018 |
 | FS-CAP-06 (AI parts: summary, sentiment, topics, roles, deadlines) | FS v1.5 | Covered | FR-001, FR-010, FR-019, FR-022; Story 1, 2, 4, 5 | F-018 carries the rest |
-| FS-CAP-07 (AI structured proposal) | FS v1.5 | Partial | FR-004; Story 1 sc. 3 | Waits on Q2 |
+| FS-CAP-07 (AI structured proposal) | FS v1.5 | Partial | FR-004; Story 1 sc. 3 | AI part not built: no note text sent (Q2, option C) |
 | FS-CAP-04 | FS v1.5 | Covered | FR-014, FR-016; Story 2 sc. 7; Story 3 sc. 3 | Rule from F-018; Q5 reconciles it with FS-AIC-03 |
 | FS 5.2 `srih_aisuggestion`, `srih_aifieldmode`, `srih_link` role source | FS v1.5 | Covered | FR-013, FR-015, FR-023 | - |
 | FS 5.4 (sentiment scale) | FS v1.5 | Covered | FR-005, FR-022; Story 5 sc. 4, 6 | - |
@@ -443,7 +443,7 @@ Names follow FS v1.5, because the glossary holds placeholders only (**Observed**
 | FS-AIG-05, BRU-12, D20 | FS v1.5 | Covered | FR-030; Story 7 sc. 5 | - |
 | FS-AIG-06 | FS v1.5 | Covered | FR-024; Story 6 sc. 1 | - |
 | BRU-02 | FS v1.5 | Covered | FR-011, FR-012; Story 2 sc. 3, 5 | - |
-| BRU-06, NFR-AI-04, P8 | FS v1.5; NFR v1.5; constitution 1.6.0 | Open (Q1) | FR-001, FR-005 | Source conflict with FS-AIC-01; a person decides (G02) |
+| BRU-06, NFR-AI-04, P8 | FS v1.5; NFR v1.5; constitution 1.6.0 | Covered (Q1 decided, option A) | FR-001, FR-005 | Read as knowledge sources; the capture item is the user's input (product owner, 10 Dec 2026) |
 | BRU-13 | FS v1.5 | Covered | FR-005; Story 1 sc. 6 | - |
 | BRU-14 | FS v1.5 | Covered | FR-022; Story 5 sc. 4 | - |
 | D6 | FS v1.5 | Covered | FR-023; Story 5 | - |
@@ -496,7 +496,7 @@ Names follow FS v1.5, because the glossary holds placeholders only (**Observed**
 | IT-127 | SIM v1.5 | Covered | FR-030; Story 7 sc. 5 | - |
 | IT-30 | SIM v1.5 | Covered | FR-028 | AI capture surfaces in the canary sweep |
 | IT-115, SIM-CON-08, SIM-MCK-05, 09, 10, 11, 12 | SIM v1.5 | Covered | FR-003, FR-027, FR-031; Story 6 sc. 4; Story 7 sc. 4 | New CON-11 operation (OI-01) |
-| SIM v1.5 §8 step 3 | SIM v1.5 | Covered | FR-001; Story 1 sc. 1 | Blocked on Q1 |
+| SIM v1.5 §8 step 3 | SIM v1.5 | Covered | FR-001; Story 1 sc. 1 | Q1 decided |
 | SIM-DAT-01 to 03, 06, 07, 09, 10 | SIM v1.5 | Covered | FR-035, FR-036, FR-038 | - |
 | SIM-MCK-14 | SIM v1.5 | Covered | FR-038, NFR-001; Story 6 sc. 5; Story 8 sc. 5 | - |
 | SIM v1.5 §13 (what the simulation cannot prove) | SIM v1.5 | Covered | FR-039; Story 8 sc. 4 | AI quality and real injection resistance: person-run sandbox |
@@ -512,13 +512,13 @@ Names follow FS v1.5, because the glossary holds placeholders only (**Observed**
 | SYN v1.3 §12.1 row 3 | SYN v1.3 | Covered | FR-037 item 2; Story 1 sc. 1 | - |
 | SYN v1.3 §12.2 rows FS-AIC, NFR-AI-08 | SYN v1.3 | Covered | FR-037; Story 8 sc. 1 | - |
 | SYN-MSY-01, 02, 03, 06, 09, 12, 13, 14 | SYN v1.3 | Covered | FR-037 items 5 to 8 | Pilot shares and counts: Pilot pack |
-| SYN v1.3 §8 rows 4, 22, 23; §6.3 C2 | SYN v1.3 | Covered | FR-037 items 9, 10 | Notes wait on Q2 |
+| SYN v1.3 §8 rows 4, 22, 23; §6.3 C2 | SYN v1.3 | Covered | FR-037 items 9, 10 | Notes get no proposal (Q2) |
 | SYN-SAF-01, 02, 08, 09; manifest decisions 4 and 5 | SYN v1.3; BASELINE-MANIFEST | Covered | FR-038 | - |
 | DC-01, DC-02 | DC v2.4.0 | Covered | FR-015; Data and classification | New field (sentiment sign-off) classified before use (G3) |
 | DC-05, DC-08, DC-09, DC-12, DC-13, DC-15 | DC v2.4.0 | Covered | FR-005, FR-011, FR-015, FR-022, FR-028, NFR-002 | DC-09 assessment before G3 |
 | DC-11 | DC v2.4.0 | Partial | - | Notice text updated in the plan (with NFR-PRV-06) |
 | MS-12 | M365 guardrails v2.7.0 | Covered | FR-029 | - |
-| P8, P11, P19, P21 | Constitution 1.6.0 | Covered (P8 open, Q1) | FR-011, FR-024, FR-030, FR-032 | - |
+| P8, P11, P19, P21 | Constitution 1.6.0 | Covered (P8 read per Q1, option A) | FR-011, FR-024, FR-030, FR-032 | - |
 | F-020 brief ("A person approves every AI suggestion"; "extend the pack generator and the answer key") | `features.yml` | Covered | FR-009 to FR-012; FR-033 to FR-039 | - |
 
 ## Actors and access
@@ -547,7 +547,7 @@ Names follow FS v1.5, because the glossary holds placeholders only (**Observed**
 | Commitment created from a draft | As F-021 classifies it | Existing | Yes |
 | AI query entry | security (F-008) | Existing | Yes (the user) |
 | Source content sent to the assistant (email or meeting text) | general, general-personal, sensitive (SYS-002, SYS-021) | Read only; not kept | May be |
-| Pasted note text | opinion, column-secured (F-005) | Not sent until Q2 is decided | Yes |
+| Pasted note text | opinion, column-secured (F-005) | Never sent in this build (Q2, option C) | Yes |
 | (none) | prohibited | Never generated or stored | - |
 
 Each new field is classified and approved before it is added to a model, contract or screen (DC-02). The automated-decision flag applies (DC-09): AI suggestions and sentiment about people. (src: DC-01 to DC-16 @ Data Classification and Privacy Standard v2.4.0)
@@ -556,7 +556,7 @@ Each new field is classified and approved before it is added to a model, contrac
 
 | System (`SYS-…`) | Connector (`CON-…`) | Direction | What is exchanged | Data classes | Live in which release? |
 |---|---|---|---|---|---|
-| SYS-009 Copilot Studio assistant | CON-11 (new proposal operation: OI-01) | Send and receive, as the signed-in user | One capture item's source content and a request identifier in; proposed values out | general, general-personal, sensitive (opinion only if Q2 approves) | MVP; simulated only here; sandbox by a person; never live |
+| SYS-009 Copilot Studio assistant | CON-11 (new proposal operation: OI-01) | Send and receive, as the signed-in user | One capture item's source content and a request identifier in; proposed values out | general, general-personal, sensitive (no `opinion`: Q2, option C) | MVP; simulated only here; sandbox by a person; never live |
 | SYS-002 Outlook mail | CON-02 | Read, as the signed-in user, own mailbox | The saved email, to give the assistant its content | general, general-personal, sensitive | MVP; simulated only here |
 | SYS-021 Outlook calendar | CON-03 | Read, as the signed-in user, own calendar, opted in | The matched meeting, to give the assistant its content | general, general-personal | MVP; simulated only here |
 | SYS-006 Dataverse | CON-08 | Read and write, as the signed-in user | Capture item proposal, AI Suggestion rows, AI field modes, interactions, links, commitments; register checks of proposed values | general, general-personal, opinion, restricted | F; simulated only here |
@@ -569,7 +569,7 @@ No direct call from the web app to a service is added. Everything goes through t
 | NFR ID | Why it applies to this feature |
 |---|---|
 | NFR-AI-01, NFR-AI-03 | Australia only; no training on client data |
-| NFR-AI-04, NFR-AI-05, NFR-AI-06 | What AI draws on (Q1); the user's permissions; labels and sources |
+| NFR-AI-04, NFR-AI-05, NFR-AI-06 | What AI draws on (Q1, decided); the user's permissions; labels and sources |
 | NFR-AI-08 | Hidden instructions in emails and meetings |
 | NFR-AI-09 | Spend cap (not built; OI-03) |
 | NFR-AI-10 | Capture instructions version-controlled |
@@ -593,7 +593,7 @@ No direct call from the web app to a service is added. Everything goes through t
 | Needs live use of a system the catalogue marks `not_approved` | No | All are `status: baseline`; nothing is set to live. |
 | The web app would call a service directly, not through the backend-for-frontend | No | All through the backend-for-frontend. |
 | Sends anything to a person or system outside the organisation | No | Nothing goes outside (FR-030; IT-127). The assistant is a listed backend inside the client's environment. |
-| Adds an AI behaviour, source or agent | Yes | AI proposals on capture items (FS-AIC-01), a new AI source (email and meeting content, Q1) and a new CON-11 operation. AI approvals NFR-AI-11 (before Production) and NFR-AI-12. Review E09 before G3. The coding agent also writes the new invented pack content at build time under WVR-002 (manifest decision 4). |
+| Adds an AI behaviour, source or agent | Yes | AI proposals on capture items (FS-AIC-01), a new AI source (email and meeting content, Q1 decided) and a new CON-11 operation. AI approvals NFR-AI-11 (before Production) and NFR-AI-12. Review E09 before G3. The coding agent also writes the new invented pack content at build time under WVR-002 (manifest decision 4). |
 | Adds a licence, service or usage charge | Yes | No new licence or service. AI capture adds assistant usage per opened capture item, under the existing Copilot Studio service (D7), with no cap built yet (NFR-AI-09; OI-03). Cost model (D13) before G3. |
 | Touches a regulatory obligation | Yes | Candidate rows: `REG-001` (ring-fencing), `REG-002` (Australia only), `REG-003` (privacy by design: sentiment, mailbox content to AI), `REG-004` (automated-decision transparency: AI suggestions, sentiment), `REG-009` (prohibited data never enters). This spec does not decide whether or how they apply; the compliance owner does. |
 
@@ -602,7 +602,7 @@ No direct call from the web app to a service is added. Everything goes through t
 | ID | Type (Assumption / Proposal) | Statement | Owner to confirm | Due |
 |---|---|---|---|---|
 | A-01 to A-05 | Assumption | As in Assumptions above | Tech lead (A-01, A-02); product owner (A-03 to A-05) | G3 |
-| Q1, Q2 | Open question | Left open with a clarification marker in FR-001 and FR-004 (`clarifications-pending.md`) | Product owner with the constitution owner (Q1); compliance owner (Q2) | G2 |
+| Q1, Q2 | Decided by the product owner, 10 Dec 2026 (Q1 option A; Q2 option C) | Applied in FR-001 and FR-004 | Product owner (Q2 as compliance owner) | Decided |
 | Q3 to Q5 | Assumed default | Marked "(assumed - pending review)" | Product owner (Q3, Q5); compliance owner (Q4) | G2 |
 | P-01 | Proposal | A person matched by exact work email is not an AI value; only the AI role carries the mark (FR-006) | Product owner | G3 |
 | P-02 | Proposal | Confirm is refused while any AI value is unresolved. "Accept all suggestions" leaves out draft commitments and values the user cannot see (FR-010, FR-011) | Product owner | G3 |

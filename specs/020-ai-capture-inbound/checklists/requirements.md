@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,11 +31,9 @@
 
 ## Notes
 
-- **Result**: 15 of 16 items pass. The one open item is two `[NEEDS CLARIFICATION]` markers, left on purpose under `prompts/clarify-headless.md` step 3:
-  - **Q1** (FR-001): a source conflict between P8 @ constitution 1.6.0, BRU-06 and NFR-AI-04, and FS-AIC-01. A4 rule 4 forbids choosing, so it is raised as G02.
-  - **Q2** (FR-004): sending `opinion`-class note text to SYS-009 needs the compliance owner's approval of the target.
-  
-  Both are within the limit of three markers. Run `/speckit.clarify`, or decide them at G2, before `/speckit.plan`.
+- **Result**: 16 of 16 items pass. The two markers left at specify (Q1, Q2) were removed after the product owner decided them on 10 Dec 2026 (G2 feedback 1):
+  - **Q1** (FR-001): option A. P8, BRU-06 and NFR-AI-04 govern what AI draws on as knowledge; the capture item is the user's input.
+  - **Q2** (FR-004): option C for this build. No pasted note text is sent to SYS-009; notes get no proposal.
 - **Iteration 1** found these, all fixed in iteration 2:
   - two NFRs (NFR-001, NFR-004) had no acceptance scenario; added Story 6 sc. 5 and Story 7 sc. 7;
   - two scenarios cited FS-BRF-04 and FS-ASK-06 "by analogy" without a coverage row; the citations were removed;
