@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-026" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -165,6 +165,26 @@ export const COMMITMENT_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Recipients are only users who may open the commitment; ids only; kind, days, title and due date only for a general commitment; returned by no backend-for-frontend door" },
   { id: "commitment-reminder-schedule", builtBy: "F-021", checkedBy: "tests/system/commitment-reminder-schedule.test.ts",
     roleRule: "A configuration setting: only the hub administrator changes it" },
+];
+
+/**
+ * F-026's accountability surfaces (FR-010, FR-012, NFR-RF-01; ring-fencing-residency.md "Surfaces where a record can be
+ * seen"; CR-F026-04). Every number on them counts returned rows only, and a hidden filter value is dropped as an unknown
+ * one is, never named.
+ */
+export const ACCOUNTABILITY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "accountability-list", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "Issues, commitments and risks read as the user, each judged again with view; removed ones left out; the total counts the rows returned" },
+  { id: "accountability-board", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "As the list: four columns of at most 25 visible items, each column total counts visible items only" },
+  { id: "accountability-board-table", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "As the list, for one column, in board order" },
+  { id: "accountability-owner-choices", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "Hub users who own an item the user may open; no count" },
+  { id: "accountability-stakeholder-filter", builtBy: "F-026", checkedBy: "tests/system/accountability-dropped-filters.test.ts",
+    roleRule: "The person or organisation is read as the user; a hidden one is dropped as an unknown one is, never named" },
+  { id: "accountability-role-filter", builtBy: "F-026", checkedBy: "tests/system/accountability-filters.test.ts",
+    roleRule: "Links are read as the user; a link the user may not open never makes a match" },
 ];
 
 /**
