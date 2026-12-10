@@ -193,7 +193,7 @@ export function classifyRecordReply(reply: DoorReply | "timeout", target: Record
  */
 const THROTTLE_TRIES = 14;
 const THROTTLE_WAIT_MILLISECONDS = 5000;
-async function askPaced(ask: () => Promise<DoorReply>): Promise<DoorReply> {
+async function askPaced<Reply extends { status: number }>(ask: () => Promise<Reply>): Promise<Reply> {
   let reply = await ask();
   for (let attempt = 1; attempt < THROTTLE_TRIES && reply.status === 429; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, THROTTLE_WAIT_MILLISECONDS));

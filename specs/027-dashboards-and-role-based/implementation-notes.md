@@ -46,6 +46,12 @@ One line per task: the task id, the time, the test command with its result.
 - T044 passed (5 tests).
 - End of phase 8, about 11:15: `npm run test:e2e -- dashboards` 52 passed; web, shell and theme unit tests 693 passed (88 files); bundle-size 2 passed; `npm run type-check`, `npm run lint`, `npm run build` clean. The smoke set (`sign-in`, `shell-frame`, `shell-navigation`, `route-guard`, `register-list-and-pages`, `framework-form`, `style-guide-access`) and `design-shell-theme`, run before the last dashboard-only changes: 5 failures outside the dashboard specs, none in files this phase changed (**Inferred**, not re-run on an unchanged base): four in `design-shell-theme.spec.ts` (it expects the product mark and sidebar focus ring in the colours from before the navy sidebar, and a phone bottom bar without "Capture") and `register-list-and-pages.spec.ts` UI-03 (the earlier-name date is one day out between the test and the screen, run before 11:00 Canberra time). Full suite, security scan, residency and Graph-scope checks not run.
 
+- T046, T070 about 11:20, export and board-pack tests seen failing before the code, then passing after T048 to T050 (10 files, `npm test -- --maxWorkers=3 <the files>`: 57 passed; see "Phase 9").
+- T047 `tests/integration/reports-nothing-sent.test.ts` passed after T050; its browser part passed with T051.
+- T048, T049, T050 about 11:25, same 10 files: 57 passed; `npm run type-check` clean.
+- T071 about 11:35, `npm test -- tests/system/access-probe-reports.test.ts tests/system/reports-idempotency.test.ts tests/system/reports-export-log.test.ts`: 22 passed. `npm run probe`: see "Phase 9".
+- T051 about 11:50, `npm run test:e2e -- dashboards`: 60 passed; bundle-size 2 passed; `npm run lint` `token-use: 0 findings`.
+
 ## Contract parse and lint (T001)
 
 **Observed**, 2026-12-10:
