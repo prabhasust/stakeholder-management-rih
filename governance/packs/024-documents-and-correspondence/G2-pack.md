@@ -4,15 +4,15 @@ Needs input
 
 Addressed to the product owner (also security lead and architect under waiver WVR-001). The compliance owner is asked about Q4.
 
-**Needs input** because five questions carry an assumed default that no person has decided yet (section 5). The spec is otherwise ready for review.
+**Needs input** because five questions (Q1 to Q5) carry an assumed default that no person has decided yet (section 5). The spec is otherwise ready for review.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
-| `specs/024-documents-and-correspondence/spec.md` | `1f4f0ff0c324b88b6c73ef4696ff8c16e438c715a166ef6100aba6c778d25ec7` |
+| `specs/024-documents-and-correspondence/spec.md` | `45fc96181b301e677c66b532e9fc83452270019d93ff79281869ddfc2ccb2d25` |
 | `specs/024-documents-and-correspondence/checklists/requirements.md` | `0efc8048295d5e64f539141be6f92968d3bb46d522afcd6a33476c740b40e083` |
-| `specs/024-documents-and-correspondence/clarifications-pending.md` | `0dc633600a19180b39ed11dee9554de03aa7cb0816b339916edf40fce8d57b46` |
+| `specs/024-documents-and-correspondence/clarifications-pending.md` | `dfb052484d1807f0bf8929817cd346d65f690ec1d3ff8660f9bbd7c08a2efd5e` |
 | `.specify/feature.json` | `7be0610be1b2fcdf925fba569ff180c05916d2283f5a2012322da8ebf7b43a73` |
 
 These hashes come from `check_gate.py --hash`, run after the last edit to each file.
@@ -44,7 +44,7 @@ These hashes come from `check_gate.py --hash`, run after the last edit to each f
 ## 4. Review results
 
 - **Observed**: in the requirements checklist, 16 of 16 items are ticked after two iterations. The iteration 1 findings and fixes are in its Notes.
-- **Observed** (grep): `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 18 lines tagged "assumed - pending review". `clarifications-pending.md` ends `assumed=5 open=0`.
+- **Observed** (grep): `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 18 lines tagged "assumed - pending review". `clarifications-pending.md` ends `assumed=5 decided=1 open=0`.
 - **Not run**: no independent review of this spec has run yet. No traceability script runs at the specify stage.
 
 ## 5. Assumptions and open questions
@@ -59,7 +59,7 @@ These hashes come from `check_gate.py --hash`, run after the last edit to each f
 | Q4 Which retention label matches the parent? | A: a setting maps each parent record kind to a retention label; no mapping means the upload is refused; the client supplies values (N9) | Literal reading of FS-DOC-04; fails closed | B: one label for all; C: by sensitivity level |
 | Q5 Maximum file size | A: 1 to 4,194,304 bytes (F-007 DEC-F007-07); larger refused | No connector change; already approved | B: upload sessions, a CON-05 and mock change with an ADR at G3 |
 
-**Please confirm explicitly: IT-122 against D12.** IT-122 says a document is "queued and stored after recovery". D12 and F-007 Q3 (confirmed at F-007 G2) say the hub keeps no copy. For a user's upload, the spec follows F-007 Q3: when the store is down, nothing is saved, no copy is kept, and the user is told to try again (FR-005, Story 1 sc. 7). IT-122 is marked covered in part. F-007 OI-04 (b) asks this plan to carry an end-to-end IT-122 test; it will test this refusal path. If you want uploads held and stored later, a place to hold the file must be decided, and that conflicts with D12.
+**Q6, IT-122 against D12: decided.** IT-122 (with NFR-INT-03 and NFR-AVL-11) says a document is "queued and stored after recovery". D12 and F-007 Q3 say the hub keeps no copy. The product owner decided on 10 Dec 2026: option A, nothing is saved or queued, no file is held outside the store, and the user is told to try again (FR-005, Story 1 sc. 7). Options B (hold and store later) and C (save the record with a file pending state) were not chosen. IT-122 is marked covered in part and needs a baseline change request, which the product owner raises. F-007 OI-04 (b) asks this plan to carry an end-to-end IT-122 test; it will test this refusal path. If you want uploads held and stored later, a place to hold the file must be decided, and that conflicts with D12.
 
 **Proposals, not decided by anyone** (each fills a gap no source settles; approving G2 accepts them):
 
@@ -107,6 +107,6 @@ None. This is the first G2 pack for F-024.
 
 ## 8. Recommendation
 
-**Agent's recommendation, not a decision**: decide Q1 to Q5 and the IT-122 point, then approve G2 if the Proposals in section 5 are acceptable. Running `/speckit.clarify` first is optional: there are no open markers, only assumed defaults to confirm.
+**Agent's recommendation, not a decision**: confirm Q1 to Q5 (Q6 is decided), then approve G2 if the Proposals in section 5 are acceptable. Running `/speckit.clarify` first is optional: there are no open markers, only assumed defaults to confirm.
 
 Waiting for human decision on G2.

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Draft for gate G2. Five questions have a default applied and marked `(assumed - pending review)`; nobody has decided them yet.
+**Status**: Draft for gate G2. Q1 to Q5 have a default applied and marked `(assumed - pending review)`; nobody has decided them yet. Q6 was decided by the product owner on 10 Dec 2026.
 
 **Input**: User description: "Feature F-024 - Documents and correspondence. Create the feature with --number 24 --short-name documents-and-correspondence. Describe WHAT is wanted and why, never how it is built. Brief: FS section 6.9. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand. Out of scope: nothing stated Before you finish, run the specify list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds."
 
@@ -12,13 +12,14 @@
 
 ### Session 2026-12-09 (specify, no person available)
 
-Five questions were raised (`clarifications-pending.md`). Each has a recommended default, applied below under `prompts/clarify-headless.md` step 3. None is a person's decision. The reviewer confirms or changes each one at G2.
+Six questions were raised (`clarifications-pending.md`). Q1 to Q5 each have a recommended default, applied below under `prompts/clarify-headless.md` step 3. None of those is a person's decision. The reviewer confirms or changes each one at G2. Q6 was decided by a person.
 
 - Q1: FS 9.4 has no Documents screen and FS 9.3 no Documents menu item. Where do users work with documents? → **Default A (assumed - pending review)**: on the records they belong to. Each record page gets a Documents tab, which the F-050 "Documents" quick link opens (F-050 FR-055, UI-27). Each document also gets its own document page. No hub-wide documents list and no new menu item are added. Applied in FR-013, FR-014, Story 2.
 - Q2: What does "tag" in FS-DOC-02 mean? → **Default A (assumed - pending review)**: a document is tagged with one document type from a configurable list and any number of topics from the hub's topic list (FS 5.2 `srih_topic`). Free-text tags are not allowed. Applied in FR-007, FR-008, Story 4.
 - Q3: A document can link to several records (FS-DOC-02). What may it be linked to? This settles F-007's open proposal P-02. → **Default A (assumed - pending review)**: a document stays in its parent's folder. It may be linked only to further records that have the same scope and the same sensitivity as the document. Any other link is refused with a plain-English reason. Applied in FR-009, FR-012, Story 3.
 - Q4: What is the "retention label matching the parent record" (FS-DOC-04)? → **Default A (assumed - pending review)**: a setting maps each kind of parent record to one retention label from F-008's retention label list. The label is applied on upload, in the same store step that applies the sensitivity label. If the parent's kind has no mapping, the upload is refused. The client's records management supplies the real mapping (NFR open item N9); this build tests with the pack's synthetic mapping. Applied in FR-003, FR-008, Story 1.
 - Q5: How large may an uploaded file be? → **Default A (assumed - pending review)**: 1 to 4,194,304 bytes (4 MB), the limit F-007 already set (DEC-F007-07). A larger file is refused with a message that states the limit. Larger files (upload sessions) are not built in this feature. Applied in FR-004, Story 1.
+- Q6: When the document store is down, is an upload saved, queued or refused? The texts conflict: IT-122, NFR-INT-03 and NFR-AVL-11 (work is not lost) against FS D12 and F-007 Q3 (the hub keeps no copy of a file). Options: A no queue, the user retries; B hold the upload and store it after recovery; C save the record with a file pending state and hold no file. → **Decided by the product owner on 10 Dec 2026: option A.** Nothing is saved or queued, no file is held outside the store, and the user is told to try again, as F-007 builds it. IT-122 needs a baseline change request, which the product owner raises. Applied in FR-005, Story 1 scenario 7.
 
 ## User Scenarios & Testing
 
@@ -78,7 +79,7 @@ An engager has a letter, a briefing note or a schedule that belongs to a stakeho
    - the user is told in plain English that the document was not stored and to try again later;
    - no Document record is saved and nothing about the upload is visible to anyone;
    - the hub keeps no copy of the file.
-   **Source**: F-007 Q3 (connector keeps no queue or copy; confirmed at F-007 G2); FS D12 @ Functional Specification v1.5; NFR-AVL-12, NFR-UX-10 @ Non-Functional Specification v1.5; IT-122 @ Integration Simulation Specification v1.5 (covered in part, see Scope coverage).
+   **Source**: F-007 Q3 (connector keeps no queue or copy); Q6 (decided by the product owner, 10 Dec 2026, option A); FS D12 @ Functional Specification v1.5; NFR-AVL-12, NFR-UX-10 @ Non-Functional Specification v1.5; IT-122 @ Integration Simulation Specification v1.5 (covered in part, see Scope coverage).
 8. **Given** an upload that the hub receives twice (a retry), **When** both arrive, **Then** exactly one file and one Document record exist. **Source**: SIM-MCK-05 ("duplicate"), SIM-CON-04 @ Integration Simulation Specification v1.5.
 9. **Given** an upload whose title or file name holds markup or an instruction (a pack injection trap), **When** the document is listed or opened, **Then**:
    - the title is shown as plain text;
@@ -292,7 +293,7 @@ Every scenario above runs on data the pack generator produces, with a known righ
   - its file name breaks the store's naming rules.
 
   Each refusal MUST name the problem in plain English. A size refusal MUST state the limit as "4 MB". Larger files are not supported in this feature (Q5). (src: DEC-F007-07 (F-007 plan); NFR-DAT-06, NFR-UX-10 @ Non-Functional Specification v1.5)
-- **FR-005**: If the document store, the record store or the labels service is down, slow, throttled or returns bad data during an upload, the user MUST be told in plain English what did and did not happen and what to do next. No custom component MUST keep a copy of the file (F-007 Q3, confirmed at F-007 G2). No document MUST be listed without both its file and its record. An upload that the hub receives more than once MUST result in one file and one Document record. (src: FS D12 @ Functional Specification v1.5; NFR-AVL-12, NFR-UX-10, NFR-INT-03 @ Non-Functional Specification v1.5; SIM-MCK-05, SIM-CON-04, IT-122 @ Integration Simulation Specification v1.5)
+- **FR-005**: If the document store, the record store or the labels service is down, slow, throttled or returns bad data during an upload, the user MUST be told in plain English what did and did not happen and what to do next. No custom component MUST keep a copy of the file (F-007 Q3; Q6, decided by the product owner on 10 Dec 2026, option A). When the document store is down, nothing MUST be saved or queued and the user MUST be told to try again. No document MUST be listed without both its file and its record. Two uploads are the same upload when they come from the same signed-in user for the same parent record with the same title and the same file content. An upload that the hub receives more than once MUST result in one file and one Document record. (src: FS D12 @ Functional Specification v1.5; NFR-AVL-12, NFR-UX-10, NFR-INT-03 @ Non-Functional Specification v1.5; SIM-MCK-05, SIM-CON-04, IT-122 @ Integration Simulation Specification v1.5)
 - **FR-006**: The hub MUST NOT open, run or interpret a file's content to build any screen or answer in this feature. A document's title and file name MUST be shown as plain text. (src: NFR-SEC-D08, NFR-AI-08 @ Non-Functional Specification v1.5; SIM-DAT-07 @ Integration Simulation Specification v1.5)
 
 **Tagging**
@@ -302,18 +303,19 @@ Every scenario above runs on data the pack generator produces, with a known righ
   - Retired values MUST still show on documents that hold them and MUST NOT be offered for a new choice.
 
   (src: FS-DOC-02, FS 5.2, FS-ADM-02, BRU-09 @ Functional Specification v1.5; NFR-DAT-06 @ Non-Functional Specification v1.5)
-- **FR-008**: Four lists MUST be settings that only the hub administrator may change, with no code release: the document type list, the allowed file-type list, the retention mapping (parent kind of record to retention label, chosen from F-008's retention list) and the topic list. A change MUST apply to the next upload or tag. Any other user MUST be refused. No real values are defined by this spec: the client supplies them (P-01), and this build tests with the pack's synthetic values. The admin screens for these settings are F-034. (src: FS-REG-08, FS-ADM-01, FS-ADM-02, FS-DM-06 @ Functional Specification v1.5; NFR-DAT-03 @ Non-Functional Specification v1.5; F-006 FR-006; F-008 FR-018)
+- **FR-008**: Four lists MUST be settings that only the hub administrator may change, with no code release: the document type list, the allowed file-type list, the retention mapping (parent kind of record to retention label, chosen from F-008's retention list) and the topic list. A change MUST apply to the next upload or tag. Any other user MUST be refused. No real values are defined by this spec: the client supplies them (P-01), and this build tests with the pack's synthetic values. Until F-034 builds the admin screens, the hub administrator changes the four lists through an administrator-only settings route of the backend-for-frontend (the pattern of F-006's settings route and F-048's administrator-only check); any other user is refused. That route is the action tested in Story 4 scenario 4 and SC-006. The plan names the route (**Proposal**). (src: FS-REG-08, FS-ADM-01, FS-ADM-02, FS-DM-06 @ Functional Specification v1.5; NFR-DAT-03 @ Non-Functional Specification v1.5; F-006 FR-006; F-008 FR-018)
 
 **Linking**
 
 - **FR-009**: Users who may update a document MUST be able to link it to further records they may open of the kinds in FR-001. A further record MUST have the same scope and the same sensitivity as the document (Q3).
+  - A person is not a further record. A link to a person follows FR-010 (a role) and also this rule: the person MUST have the same scope and the same sensitivity as the document, or the link is refused. A restricted document therefore cannot be linked to a general person, and cannot reach a general record through a person.
   - Any other link MUST be refused with a plain-English reason that does not use the word "scope".
   - A link to a record the user may not open MUST be refused with the same message as a record that does not exist.
   - The document MUST stay in its parent's folder; linking never moves or copies the file.
   - Links other than the parent link MAY be ended by a user who may update the document. The parent link MUST NOT be ended.
 
   (src: FS-DOC-02 and its acceptance, BRU-11, FS-ACC-07, FS 9.6 @ Functional Specification v1.5; F-007 Q5, P-02, FR-003)
-- **FR-010**: Users who may update a document MUST be able to link it to people they may open, each link with exactly one role whose side matches the person's type, and MUST be able to end such a link. A role of the wrong side, or a retired role, MUST NOT be accepted for a new link. A retired role on an existing link MUST still show. (src: FS-DM-01, FS-DM-04, FS-ADM-02, BRU-09 @ Functional Specification v1.5)
+- **FR-010**: Users who may update a document MUST be able to link it to people they may open, each link with exactly one role whose side matches the person's type, and MUST be able to end such a link. A role of the wrong side, or a retired role, MUST NOT be accepted for a new link. A retired role on an existing link MUST still show. A person MUST also pass the scope and sensitivity rule of FR-009 before the link is accepted. (src: FS-DM-01, FS-DM-04, FS-ADM-02, BRU-09 @ Functional Specification v1.5)
 - **FR-011**: Every list of documents this feature shows MUST offer the role filter of FS-DM-05: a document "has role X" when any of its person links has role X. This applies to every stakeholder role and client role, and is worked out only over links the user may open. (src: FS-ROL-01, FS-DM-05 @ Functional Specification v1.5; F-006 FR-029)
 - **FR-012**: A link MUST NOT grant access. A document MUST be shown only to users who may open it, and a linked record or person only to users who may open that record or person. (src: FS-ACC-03, FS-ACC-04 @ Functional Specification v1.5; F-007 Q5)
 
@@ -325,7 +327,7 @@ Every scenario above runs on data the pack generator produces, with a known righ
   - MUST offer "Upload" and "Link a document" to users who may do so;
   - MUST NOT offer an "open" filter, because documents have no status (F-014 Q2).
 
-  For an organisation, the list MUST include documents linked to the organisation and those listed through its people and the units below it (F-014 FR-004). The issue and position pages place the same tab when F-022 builds them. No hub-wide documents list or new menu item is added (Q1). (src: FS-REG-09, FS 9.3, FS 9.4 S4, S5, FS-INT-04, FS-ROL-01 @ Functional Specification v1.5; F-050 FR-055, UI-27; F-014 Q2, FR-003, FR-004)
+  For an organisation, the list MUST include documents linked to the organisation and those listed through its people and the units below it (F-014 FR-004). The issue and position pages place the same tab when F-022 builds them. Until then, upload and linking to an issue or a position are tested through backend-for-frontend route tests with the pack's issue and position records; no page is needed, and F-022 adds the tab and its browser tests. No hub-wide documents list or new menu item is added (Q1). (src: FS-REG-09, FS 9.3, FS 9.4 S4, S5, FS-INT-04, FS-ROL-01 @ Functional Specification v1.5; F-050 FR-055, UI-27; F-014 Q2, FR-003, FR-004)
 - **FR-014**: Each document MUST have a document page.
   - The header MUST be the work-record highlights panel with at most four facts: document type, document date, parent record ("Stored with") and responsible person (**Proposal**). It MUST have one primary action, "Open", and the sensitivity badge on a restricted document.
   - The sections MUST be: details (title, type, date, topics, file name, size), labels (the two labels, or "Label not applied"), linked records with the parent marked, linked people with roles, and history.
@@ -399,13 +401,13 @@ Every scenario above runs on data the pack generator produces, with a known righ
   10. **`DOC-ARCHIVED`** and **`DOC-SOFTDEL`**: each with links and history.
   11. **`DOC-HANDED-OVER`**: a document whose responsible person changed, with the history.
   12. **Upload inputs** (files the generator writes, each with the SIMULATED DATA footer, and letters with the watermark):
-      - one file of each allowed type;
+      - one file of each allowed type, including a Word (.docx), an Excel (.xlsx) and a PowerPoint (.pptx) file, so "Edit in Microsoft 365" (FR-016) can be tested;
       - a file of exactly 4,194,304 bytes (accepted) and one of 4,194,305 bytes (refused);
       - an empty file;
       - a file of a type not on the allowed list;
       - a file name the store refuses;
       - an upload with an injection trap in its title.
-  13. **Settings**: a synthetic document type list, a synthetic allowed file-type list and a synthetic retention mapping covering every parent kind, all marked as test data. As test configurations: one parent kind with no retention mapping, and one document type retired.
+  13. **Settings**: a synthetic document type list, a synthetic allowed file-type list (with Word, Excel and PowerPoint types) and a synthetic retention mapping covering every parent kind, all marked as test data. As test configurations: one parent kind with no retention mapping, and one document type retired.
   14. **Canaries**: the pack's existing document canaries (at least one per scope at Ministerial – restricted) stay and are swept on every surface this feature adds.
 
   The 17 existing files, the existing Document record, and every item that earlier features' tests rely on MUST NOT be changed or removed. (src: F-024 brief; SYN 12.2 (FS-DOC row: "Letters, papers, schedules; restricted letters; missing attachments"), SYN 6.2, SYN 8.4 (Documents row: content types 7, 8, 9, 11, 13, 14, 15 "each in the folder for its scope and sensitivity"; Audit and labels row), SYN 9.6, SYN-SAF-10 @ Synthetic Data Specification v1.3; SIM-DAT-06, SIM-DAT-07, SIM-DAT-08, SIM-DAT-09 @ Integration Simulation Specification v1.5; F-007 Q6)
@@ -577,7 +579,7 @@ Every baseline id this spec cites has a row.
 | SIM-CON-04, SIM-CON-08, SIM-MCK-05, SIM-MCK-15, SIM-MCK-16 | Integration Simulation Specification v1.5 | Covered | FR-005, FR-025 | - |
 | SIM-DAT-01 to 03, SIM-DAT-06 to 10 | Integration Simulation Specification v1.5 | Covered | FR-027, FR-030; Story 7 | - |
 | IT-30, IT-31, IT-109, IT-115, IT-121 | Integration Simulation Specification v1.5 | Covered | FR-022, FR-024, FR-025; SC-004, SC-011 | Sandbox runs: a person |
-| IT-122 | Integration Simulation Specification v1.5 | Covered in part | FR-005; Story 1 sc. 7 | A user's upload is not queued, because the hub keeps no copy (F-007 Q3, confirmed at F-007 G2). Job-stored documents and their storing after recovery: F-018. IT-122 and D12 pull apart; the reviewer is asked to confirm (pack section 5) |
+| IT-122 | Integration Simulation Specification v1.5 | Covered in part | FR-005; Story 1 sc. 7 | A user's upload is not queued, because the hub keeps no copy (F-007 Q3; Q6, decided by the product owner on 10 Dec 2026, option A). Job-stored documents and their storing after recovery: F-018. IT-122 needs a baseline change request, raised by the product owner |
 | IT-25 | Integration Simulation Specification v1.5 | Out of scope | - | Retention and hold run: the feature of F-008 D-Q5, F-036 |
 | SYN 12.2 (FS-DOC row), SYN 6.2, SYN 8 (content types 7, 8), SYN 8.4 | Synthetic Data Specification v1.3 | Covered | FR-027 items 2, 3, 9 | - |
 | SYN 9.1, 9.6 | Synthetic Data Specification v1.3 | Covered | FR-027 item 14, FR-029 | - |
@@ -676,7 +678,8 @@ No column-secured opinion field (notes, sentiment, stakeholder views, relationsh
 | A-09 | Assumption | Adding F-007 to F-024's `depends_on` (F-007 OI-05) is a roadmap change for a person | Product owner | Replanning |
 | P-01 | Proposal | The client supplies the document type list, the allowed file types and the retention mapping (with records management, NFR open item N9); until then only the pack's synthetic values exist | Product owner | Before F-036 |
 | P-02 | Proposal | The detailed choices marked **Proposal** in the stories and FRs: four header facts, newest-first order, the filter list, "Label not applied" retry, the "being moved" message, non-parent links that do not move the file, a title filled in from the file name, and the allowed file-type list | Product owner | G2 |
-| Q1 to Q5 | Default (assumed - pending review) | See Clarifications and `clarifications-pending.md` | Product owner; compliance owner (Q4) | G2 |
+| Q1 to Q5 | Default (assumed - pending review) | See Clarifications and `clarifications-pending.md` | Product owner; privacy / compliance owner (Q4, with the client's records management) | G2 |
+| Q6 | Decision (product owner, 10 Dec 2026, option A) | See Clarifications. IT-122 needs a baseline change request, raised by the product owner | Product owner | Before G3 |
 
 ### Terms used
 

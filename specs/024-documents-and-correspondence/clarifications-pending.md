@@ -1,6 +1,6 @@
 # Clarifications pending — F-024 Documents and correspondence
 
-**Needs input.** Raised at specify on 9 Dec 2026 with no person available (`prompts/clarify-headless.md`). Each question has a recommended default, applied in `spec.md` and marked `(assumed - pending review)`. Nobody has decided any of them. The reviewer confirms or changes each one at G2.
+**Needs input.** Raised at specify on 9 Dec 2026 with no person available (`prompts/clarify-headless.md`). Each question has a recommended default, applied in `spec.md` and marked `(assumed - pending review)`. Nobody has decided Q1 to Q5. Q6 was decided by the product owner on 10 Dec 2026. The reviewer confirms or changes Q1 to Q5 at G2.
 
 ## Q1 — Where do users work with documents?
 
@@ -58,6 +58,8 @@
 
 **Recommended default**: A. It reads "matching the parent record" literally, fails closed, and leaves the values to the client's records management, as N9 says.
 
+**Owner to confirm**: the privacy / compliance owner (the role named in `governance/charter.md`), with the client's records management for the real mapping (N9).
+
 ## Q5 — How large may an uploaded file be?
 
 **Question**: No baseline source gives a size limit. F-007 decided that the store takes files from 1 to 4,194,304 bytes (DEC-F007-07) and left larger files (upload sessions) to F-024.
@@ -71,4 +73,20 @@
 
 **Recommended default**: A. It uses the limit already built and approved, needs no change to F-007, and can be raised later (B) without changing stored documents.
 
-assumed=5 open=0
+## Q6 — When the document store is down, is an upload saved, queued or refused? (decided)
+
+**Question**: Approved sources pull apart. IT-122, NFR-INT-03 and NFR-AVL-11 say work is not lost when a service is down, which reads as a queue. FS D12 and F-007 Q3 say the hub keeps no copy of a file. What happens to a user's upload when the document store is down?
+
+**Why it matters**: A queue means the hub holds a file outside the document store, which D12 forbids. Refusing means the user must try again.
+
+| Option | Answer | Implications |
+|---|---|---|
+| A | Nothing is saved or queued, no file is held outside the store, and the user is told to try again | As F-007 builds it; keeps D12 and F-007 Q3 true; the user repeats the upload |
+| B | The hub holds the upload and stores it after the store recovers | A held copy of the file, against D12 and F-007 Q3; a new queue to ring-fence |
+| C | The record is saved with a file pending state and no file is held | A Document record with no file, against FR-005 (no document listed without both file and record); a new state |
+
+**Decision**: **Option A**, decided by the product owner on 10 Dec 2026 (about 11:15, in chat). This is a person's decision, not an assumed default.
+
+**Follow-up**: IT-122 (Integration Simulation Specification v1.5) reads as a queue for user uploads, so it needs a baseline change request. The product owner raises it. Until then this spec follows D12 and F-007 Q3 and covers IT-122 in part.
+
+assumed=5 decided=1 open=0
