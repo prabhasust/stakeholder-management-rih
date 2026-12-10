@@ -45,6 +45,7 @@ from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
+from sdd_cloud.monitoring import status_data, status_text, watch
 from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
 from sdd_cloud.progress import CHECKPOINT_REF, progress_text
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
@@ -440,7 +441,14 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         if not project:
             raise CliRefusal("No project: set SDD_CLOUD_PROJECT.")
         return logs(args.feature_id, store, config.region, project, read_with_gcloud, follow=args.follow,
-                    out=lambda line: print(line, flush=True))
+                    out=lambda line: print(line, flush=True), execution=args.execution)
+    if args.command == "status":
+        data = status_data(store, open_runner(config.region), config.slots)
+        return json.dumps(data, indent=2) if args.json else status_text(data)
+    if args.command == "watch":
+        print("watching the bucket's events (Ctrl-C stops)", flush=True)
+        watch(store, out=lambda line: print(line, flush=True))
+        return ""
     if args.command == "decide":
         return decide(repo, args.feature_id, args.verdict, args.gate, config, store, driver,
                       message=args.message, by=args.by, no_run=args.no_run,
@@ -476,9 +484,14 @@ def command_line() -> argparse.ArgumentParser:
     commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
     commands.add_parser("peek", help="how far the cloud's stage has got: its progress record, and its newest "
                                      "checkpoint in a ref that is not a branch").add_argument("feature_id")
-    logs_command = commands.add_parser("logs", help="the running execution's log, from the sdd-cloud log bucket")
+    logs_command = commands.add_parser("logs", help="the stage's log: Cloud Logging while it runs, the bucket after")
     logs_command.add_argument("feature_id")
     logs_command.add_argument("--follow", action="store_true", help="keep reading until the stage ends")
+    logs_command.add_argument("--execution", help="read Cloud Logging for this execution instead")
+    status_command = commands.add_parser("status", help="every feature in the cloud, what needs action first, "
+                                                        "and the slots in use")
+    status_command.add_argument("--json", action="store_true", help="the same data as JSON")
+    commands.add_parser("watch", help="print each event as it arrives, with the next command")
     decide_command = commands.add_parser("decide", help="record a gate decision on the laptop, then send the next "
                                                         "stage (pulls first if needed)")
     decide_command.add_argument("feature_id")

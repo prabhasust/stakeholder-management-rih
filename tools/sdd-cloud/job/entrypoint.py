@@ -34,6 +34,7 @@ from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_reposito
 from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
+from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
@@ -132,6 +133,7 @@ def step_job() -> int:
         apply_repository_settings(repo, env)
         driver = driver_path(repo, inputs)
         print(f"sdd-cloud job: {feature_id} run {run_id}, attempt {attempt}: {inputs['action']} ({inputs['stage']})")
+        publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
         watch = start_watch(store, repo, inputs, env, execution, attempt)
         try:
             outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
@@ -140,8 +142,22 @@ def step_job() -> int:
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
     except InfrastructureError as error:
         print(f"sdd-cloud job: infrastructure-error: {error}", file=sys.stderr)
+        publish_quietly(store, "infrastructure-error", feature_id, run_id, execution, {"error": str(error)})
         return Outcome("infrastructure-error").exit_code()
     return outcome.exit_code()   # step 15: 0 for every classified result (FR-30)
+
+
+def publish_quietly(store, kind: str, feature_id: str, run_id: str, execution: str, details: dict) -> None:
+    """An event about a fault. Writing it must not hide the fault, so its own failure is only printed."""
+    try:
+        publish(store, kind, feature_id, run_id, execution, details)
+    except Exception as error:   # the bucket itself may be what failed
+        print(f"sdd-cloud job: the {kind} event could not be written: {error}", file=sys.stderr)
+
+
+def event_kind(outcome: Outcome) -> str:
+    """Spec FR-39: the event for a stage's result. `awaiting` is a gate reached."""
+    return "gate" if outcome.result == "awaiting" else outcome.result
 
 
 def start_lease(store, feature_id: str, run_id: str, execution: str, attempt: int):
@@ -441,6 +457,7 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
     except AlreadyExists:
         raise InfrastructureError(f"run {run_id} already has a result; this attempt's outputs are kept apart") from None
     move_lease(store, lease, "held", execution=execution, attempt=attempt)
+    publish(store, event_kind(outcome), feature_id, run_id, execution, {"result_text": outcome.text(), "attempt": attempt})
     print(f"sdd-cloud job: {feature_id} {outcome.text()} (run {run_id}, attempt {attempt})")
 
 

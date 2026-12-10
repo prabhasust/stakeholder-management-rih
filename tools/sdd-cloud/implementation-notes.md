@@ -70,6 +70,42 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **A second call queues nothing new,** because a feature with a lease shows as `cloud` in
   `sdd status`, not `ready`.
 
+### T042, T043: events, `status`, `logs` after the run, `watch`
+
+- **Events (FR-39)** are create-only objects, `events/<date>/<time>-<execution>-<kind>.json`.
+  - The step job writes `started`, then one event for its result: `gate` for `awaiting`,
+    otherwise the result's own name (`failed`, `done`, `usage-limit`, `stopped`,
+    `merge-conflict`, `secret-found`).
+  - On an infrastructure fault it writes `infrastructure-error`. That write's own failure is only
+    printed, so it cannot hide the fault.
+  - The dispatcher writes `lease-failed`, and the nightly job writes `nightly-passed` or
+    `nightly-failed`.
+  - No Pub/Sub, no alert policy (spec Q6).
+- **`status` (FR-41, FR-44, US-03, SC-10)** lists every lease. The order:
+  1. A lease marked failed.
+  2. A secret found.
+  3. A stage that ended badly, a cancelled run, or a running one with an `infrastructure-error`
+     event.
+  4. A gate reached or done.
+  5. Running.
+  6. Queued, by queue position.
+- **Each `status` row has its next command.** It also shows the stage from the run's input
+  manifest, and the step and tasks from the progress record. The last outcome comes from the
+  attempt's manifest, and the age is from the lease's last change.
+- **Slots in `status`** are Cloud Run's running executions. Without Cloud Run (a folder store)
+  they are the running leases.
+- **`status --json`** is the same data. The coordinator agent reads it.
+- **`logs` after the stage (FR-42)** prints `log.txt` of the attempt that `result.json` names,
+  from the bucket.
+  - It refuses a quarantined run's log, because the secret scan held it back.
+  - It refuses a run cancelled before its result, and gives the `--execution` command instead.
+- **`--execution <name>`** reads Cloud Logging for that execution with no run time to start
+  from: every line the log bucket still keeps.
+- **`watch` (FR-43)** prints only events written after it starts. It reads the bucket every 30 s
+  (PROPOSAL) until Ctrl-C.
+  - It lists all of `events/` each time. That is fine at this size; listing by date is the step
+    if the bucket grows.
+
 ## Phase 3, pulled ahead: progress tracking (owner decision, 9 Dec 2026)
 
 - **The owner's words** (coordinator session, 9 Dec about 18:00): "need to add this as a
