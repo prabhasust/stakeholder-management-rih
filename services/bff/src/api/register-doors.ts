@@ -698,6 +698,20 @@ export async function countByOrganisationTypeDoor(services: RegisterDoorServices
   if (refusal) return refusal;
   const reader = readerOf(services, call);
   if (!reader) return unavailable;
+  // CR-F025-09 (F-025 FR-008, F-051 T-51-07): the count leaves the list's trace. For a holder of the column profile the list
+  // writes one summary entry for its cards that show a status; this door counts the same cards, so it writes the same one
+  // entry (field names and a count, no value). Anyone else keeps the entry F-051 wrote, as the list does.
+  const holder = await mayReadAssessments(reader);
+  return asOpinionRead(reader, "countsByOrganisationType", () => countWith(reader), (body) => (holder ? summaryFor(STATUS_ONLY_FIELDS, cardsCounted(body)) : undefined), true);
+}
+
+/** The cards the counts cover: the stakeholders and the organisations the user may open. */
+function cardsCounted(body: Record<string, unknown>): number {
+  const total = (block: unknown) => (typeof (block as { total?: unknown })?.total === "number" ? (block as { total: number }).total : 0);
+  return total(body.stakeholders) + total(body.organisations);
+}
+
+async function countWith(reader: RegisterReader): Promise<RegisterDoorOutcome> {
   const counts = await organisationTypeCountsOf(reader);
   if (!counts.ok) return problemOf(reader, counts.failure, "many");
   if (counts.value === "over_limit") return { kind: "problem", problem: { kind: "count_limit_reached" } };

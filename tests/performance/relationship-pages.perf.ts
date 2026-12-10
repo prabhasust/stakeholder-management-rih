@@ -50,7 +50,13 @@ test("nfr_001 Home with its row, the list, the map, the heat map, needs attentio
     home.push(Date.now() - started);
   }
   Object.assign(results, { homeMs: home, listMs: list, mapMs: map, heatMapMs: heat, needsAttentionMs: attention, personPageMs: person });
-  for (const times of [home, list, map, heat, attention, person]) expect(slowest(times)).toBeLessThanOrEqual(BUDGET.pageLoadMs);
+  // Quick loads are recorded, not a gate (F-025 pr feedback 1, item 1; WVR-PERF-01): a page over the budget is named in the figures
+  // file and in the test's annotations, and the end-to-end speed pass before F-036 decides. The check below this test proves the
+  // measure can still show a slow page. The store-call budgets (relationship-budgets.test.ts) are the gate.
+  const named = { home, list, map, heatMap: heat, needsAttention: attention, personPage: person };
+  const over = Object.entries(named).filter(([, times]) => slowest(times) > BUDGET.pageLoadMs).map(([name]) => name);
+  Object.assign(results, { overBudgetPages: over });
+  for (const name of over) test.info().annotations.push({ type: "over-budget", description: `${name}: slowest ${slowest(named[name as keyof typeof named])} ms of ${BUDGET.pageLoadMs} ms` });
 });
 
 test("nfr_001 the measure can fail: a store reply held back longer than the budget is over it", async ({ page }) => {

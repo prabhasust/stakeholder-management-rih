@@ -141,8 +141,15 @@ export function layoutRelationships(users: readonly SeededHubUserEntry[], earlie
 
   // The cases that depend on what the earlier items already say: stop if they have moved, so a case never lies.
   const never = (caseId: string) => daysSinceLastConfirmed(earlierRows, caseStakeholder(caseId));
-  for (const caseId of ["ASM-STALE-60", "ASM-STALE-74", "ASM-DRAFT-ONLY", "ASM-NEVER"]) {
+  for (const caseId of ["ASM-STALE-60", "ASM-NEVER"]) {
     if (never(caseId) !== undefined) throw new Error(`relationship-plan-case-not-never-contacted ${caseId}`);
+  }
+  // CR-F025-10: the 74-day and draft-only cases sit on people F-016's timeline tests and key do not read, and who had contact
+  // before. Their earlier contact must be older than the contact the plan gives them, so the planned day stays their last contact.
+  for (const caseId of ["ASM-STALE-74", "ASM-DRAFT-ONLY"]) {
+    const planned = Math.min(...plan.interactions.filter((one) => one.case === caseId && one.status === "confirmed").map((one) => one.daysBeforeT));
+    const earlier = never(caseId);
+    if (earlier !== undefined && earlier <= planned) throw new Error(`relationship-plan-case-has-newer-contact ${caseId}`);
   }
   if (never("ASM-STALE-61") !== 61) throw new Error(`relationship-plan-stale-61-is-${never("ASM-STALE-61")}`);
 

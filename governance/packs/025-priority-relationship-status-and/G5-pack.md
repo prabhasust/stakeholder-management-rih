@@ -23,10 +23,13 @@ Hashes: not computed by the agent; take them from `git` at approval.
 Traceability run: only FS-R2-09, FS-R2-11 and FS-RPT-01 have no test. They are out of scope here (Release 2, F-027). **Observed.**
 
 ## 4. Decisions needed (stop items)
-- **A. T090, speed of needs attention (NFR-001).** `listNeedsAttention` makes 100 or more store calls against a budget of 62, and loads in 4.4 to 9.5 s against 3 s (Home with its row 5.5 to 6.5 s). Other screens are within budget. Options: (a) accept for G5 and carry a fix; (b) a CR for a cheaper last-contact read (recommended); (c) a per-batch cache. The budgets test is left failing on purpose.
-- **B. F-016 timeline tests fail on pack 2.16.0 (real).** F-025's stale-case interactions (ids from 9501) sit on stakeholders whose F-016 key lists none: `interaction-timeline`, `interaction-filters`, `interaction-organisation-timeline`, `interaction-timeline-every-user`, `earlier-features-on-pack-2-8`. Options: the F-016 key counts them, or F-025 places them where F-016 does not read, or those tests ignore F-025 items. Needs a CR (pack and key change). Not changed.
-- **C. F-025 FR-008 against F-051 T-51-07 (G02).** One entry per request (F-025) against "the count read leaves the list's trace" (F-051). Fails `theme-threats` and `count-by-organisation-type`. Not weakened. Recommended: the owner of T-51-07 updates it, with the count door checked by the security lead.
-- **D. gitleaks not run.** The command needs approval in this environment. T096 is not ticked.
+PR feedback 1 (coordinator, DLG-001) decided A to C; they are built (see `implementation-notes.md`, "PR feedback 1 applied", and `architecture/CR-F025-08…10`; the feedback's CR-F025-04/05/06 numbers were already in use, so these are 08, 09, 10).
+- **A. T090 (CR-F025-08), done.** `listNeedsAttention` 232 to 39 store calls (budget 62 kept); register list of 25 cards 209 to 32. The 3 s quick loads are recorded, not a gate (WVR-PERF-01), and are **not better** (needs attention 5.9 to 9.5 s on a busy machine); the end-to-end speed pass before F-036 decides.
+- **B. F-016 timelines (CR-F025-10), done.** The two stale cases moved to other people; four F-016 suites pass unchanged; `earlier-features-on-pack-2-8` fails only on `f009-pack` (not F-025, see T103).
+- **C. FR-008 against T-51-07 (CR-F025-09), done.** The count door writes the same one summary entry; tests updated and shown to fail when it writes nothing or a value. **For the product owner:** check the count door's entry.
+- **D. gitleaks not run** (coordinator's). T096 not ticked. No `npm run foundation-scan` script exists; its test file passed within `tests/security`.
+- **Still for the product owner:** CR-F025-01, Q2 and Q3/D12.
+- **E. Still red, not F-025:** `f009-pack` (T103, needs a person to run the generator), and on this machine `identity-seed-review`, `internal-people-sync`, `start-command` (timeouts, busy port).
 
 ## 5. Other items for the pack
 - E09 writing-audit check (OI-F025-05): `data/synthetic/answer-key/writing-audit.json` regenerated; review it.
@@ -38,7 +41,7 @@ Traceability run: only FS-R2-09, FS-R2-11 and FS-RPT-01 have no test. They are o
 - The 95% speed measure is deferred under WVR-PERF-01.
 
 ## 6. Checks (this session)
-build ✔ (earlier in run) · lint ✔ · type-check ✔ · residency ✔ · graph-scopes ✔ · scan not run (gitleaks) · test ✘ (full run: 47 failed first time; remaining red listed above) · e2e relationship 49/50, 1 flaky.
+build ✔ · lint ✔ · type-check ✔ (this session, 10 Dec) · security tests ✔ (774 passed, one load failure passed alone) · gitleaks not run · residency, graph-scopes not run this round · test ✘ (full run once: 13 files failed; all but `f009-pack` and three machine-load files passed alone; see notes) · browser specs: see the notes line for the result.
 
 ## 7. Recommendation (agent's, not a decision)
-Do not pass G5 yet. Decide A to C, run the secret scan, then re-run the full suite on a quiet machine.
+A to C are built. Remaining before G5: a person runs `generate-change-scenarios.ts` (T103), the coordinator runs gitleaks, and the speed pass is deferred.

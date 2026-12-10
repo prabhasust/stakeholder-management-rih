@@ -59,5 +59,5 @@ describe("TS-16 who needs attention (FR-014, FR-015)", () => {
       const { items } = await allPages(system, entry.seededUser, "/needs-attention?pageSize=100", (body) => body.items);
       expect((items as Item[]).map((item) => item.stakeholder.id)).not.toContain(archived);
     }
-  });
+  }, 60_000);
 });

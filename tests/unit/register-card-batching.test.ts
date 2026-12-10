@@ -31,6 +31,12 @@ function countingReader() {
       hubUserId: "00000000-0000-4000-8000-00000000a601", roles: ["relationship_owner"], scopes: ["network"], clearance: { network: "restricted" },
       holdsColumnProfile: false, hubWideClearance: "restricted", hiddenFields: ["assessment.statusRating"],
     }),
+    request: {},
+    // CR-F025-08: contactOf reads the interactions the people are linked to first, in one read of people.
+    listAll(table: string, query: { linkedPersonIn?: string[] }) {
+      const linked = new Set(LINKS.filter((link) => query.linkedPersonIn?.includes(String(link.person))).map((link) => link.artefact));
+      return ok({ rows: table === "interaction" ? INTERACTIONS.filter((interaction) => linked.has(interaction.id)) : [], complete: true });
+    },
     listUnder: (id: string) => ok({ rows: id === "org-1" ? [row("unit-1")] : [], complete: true }),
     listIn(table: string, field: string, values: readonly string[]) {
       if (table === "person") {
