@@ -4,9 +4,8 @@
 // store call (research R-09). Each door is listed in accountability-door-registry.ts by the task that builds it; until
 // then its operation answers 501.
 import { canberraDateOf } from "../../../../packages/commitment-rules";
-import { meetsStatus } from "../accountability/accountability-filters";
+import { filteredItems, meetsStatus } from "../accountability/accountability-filters";
 import { inListOrder } from "../accountability/accountability-order";
-import { ownerNamesOf, readVisibleItems } from "../accountability/accountability-reads";
 import type { AccountabilityItem } from "../accountability/accountability-rules";
 import type { HubUserRef } from "../register/register-views";
 import { ok, problemOfRead, unavailable } from "./commitment-door-call";
@@ -61,22 +60,21 @@ export async function listAccountabilityItemsDoor(services: AccountabilityDoorSe
   const reader = readerOf(services, call);
   if (!reader) return unavailable;
 
-  const read = await readVisibleItems(reader, todayOf(services));
+  const read = await filteredItems(reader, todayOf(services), query);
   if (!read.ok) return problemOfRead(reader, read.failure, "many");
-  const matched = read.value.items.filter((item) => meetsStatus(item, query.status));
-  const names = await ownerNamesOf(reader, matched);
-  if (!names.ok) return problemOfRead(reader, names.failure, "many");
-  const ordered = inListOrder(matched, (ownerId) => names.value(ownerId).displayName);
+  const { items, complete, droppedFilters, applied, nameOf } = read.value;
+  const matched = items.filter((item) => meetsStatus(item, query.status));
+  const ordered = inListOrder(matched, (ownerId) => nameOf(ownerId).displayName);
 
   const pageSize = query.pageSize ?? await reader.defaultPageSize();
   const nextCursor = nextCursorOf(services.cursorKey, call.claims.oid, query, start + pageSize, ordered.length);
   return ok({
-    rows: ordered.slice(start, start + pageSize).map((item) => rowOf(item, names.value)),
+    rows: ordered.slice(start, start + pageSize).map((item) => rowOf(item, nameOf)),
     pageSize,
     total: ordered.length,
-    complete: read.value.complete,
-    droppedFilters: 0,
-    appliedFilters: { status: query.status },
+    complete,
+    droppedFilters,
+    appliedFilters: { ...applied, status: query.status },
     arrange: query.arrange,
     ...(nextCursor === undefined ? {} : { nextCursor }),
   });

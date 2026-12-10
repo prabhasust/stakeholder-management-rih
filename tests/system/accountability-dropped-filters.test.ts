@@ -16,9 +16,12 @@ afterAll(async () => { await system?.stop(); }, 60_000);
 const S1 = () => accountabilityKey().pack.stakeholders.S1.recordId;
 const tokenOf = (tester: Parameters<typeof testerId>[0]) => system.tokenFor(testerId(tester));
 
-/** The reply without `droppedFilters` and `appliedFilters`, which are the only parts allowed to differ. */
+/**
+ * The reply without `droppedFilters` and `appliedFilters`, which are the parts allowed to differ, and without
+ * `nextCursor`, which is bound to the exact query asked (T024), so it differs whenever the query does.
+ */
 function comparable(body: Record<string, unknown>): string {
-  const { droppedFilters: _dropped, appliedFilters: _applied, ...rest } = body;
+  const { droppedFilters: _dropped, appliedFilters: _applied, nextCursor: _cursor, ...rest } = body;
   return JSON.stringify(rest);
 }
 
@@ -65,13 +68,15 @@ describe("owner choices (FR-005, FR-006)", () => {
 
 describe("access changes are followed (NFR-RF-01)", () => {
   it("fs_acc_04 the same request follows the tester's new access", async () => {
+    // Access is taken away, as other features' tests do: the store and the backend's own check then both refuse S1.
     const query = { stakeholder: S1(), stakeholderKind: "person" };
-    const before = await callDoor(system, await tokenOf("retailEngager"), "listAccountabilityItems", query);
-    expect(before.body.droppedFilters).toBe(1);
-    system.records.changeUserAccess(testerId("retailEngager"), { scopes: ["network", "retail"], clearance: "general" });
-    const after = await callDoor(system, await tokenOf("retailEngager"), "listAccountabilityItems", query);
+    const before = await callDoor(system, await tokenOf("engagerGeneral"), "listAccountabilityItems", query);
+    expect(before.body.droppedFilters).toBe(0);
+    expect((before.body.rows as unknown[]).length).toBeGreaterThan(0);
+    system.records.changeUserAccess(testerId("engagerGeneral"), { scopes: [] });
+    const after = await callDoor(system, await tokenOf("engagerGeneral"), "listAccountabilityItems", query);
     expect(after.status, after.text).toBe(200);
-    expect(after.body.droppedFilters).toBe(0);
-    expect((after.body.rows as unknown[]).length).toBeGreaterThan(0);
+    expect(after.body.droppedFilters).toBe(1);
+    expect(after.text).not.toContain(S1());
   }, 120_000);
 });
