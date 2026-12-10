@@ -163,3 +163,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
   "Overdue (3)" where "Overdue" is wanted with `showCount={false}`; the default case passes.
 - T016 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): fails to load, `accountability-door-registry` does not exist yet.
 - T017 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): 1 failed, the three probe door ids are not in `RECORD_DOORS` (checked before the probe runs).
+- T018 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): 5 failed, every door path answers 404 (no route yet).
