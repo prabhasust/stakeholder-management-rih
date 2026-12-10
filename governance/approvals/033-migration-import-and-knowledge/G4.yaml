@@ -1,0 +1,12 @@
+gate: G4
+feature: 033-migration-import-and-knowledge
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001; cost accepted by the product owner
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/033-migration-import-and-knowledge/tasks.md
+    sha256: "f920d5b92a6050b5c4a2407b3bda07ad8d71aca79cc1e8e04f907240c969946d"
+notes: "G4 (tasks) approved for F-033 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 10 Dec 2026. Tasks review pass 2: 0 blocking; every coordinator decision from pass 1 applied.\n\nCost (not delegated): the product owner, as cost owner, accepted the task count of 107 against the cost model estimate of at most 40, in these words to the coordinator on 10 Dec 2026 at 21:26: \"accept F-033 and F-035 cost\". No new licence, resource or AI spend; the growth is build effort.\n\nCarried to the code gate for the security lead: CR-F033-02 part E (export narrowing, built as the most restrictive interim) and CR-F033-05 (per-route body limits). F-033 merges only after F-020."
