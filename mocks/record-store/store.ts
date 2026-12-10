@@ -182,6 +182,9 @@ export class RecordStore {
   private readonly faultFixtures: ColumnValues[] = [];
   private readonly unwritableTables = new Set<FailableTable>();
   private readonly seededIds = new Set<string>();
+  // F-020 (RS-24e): the security events the log rules raised. Kept outside `snapshot`, so a refused write's event
+  // stays when the change set it was in is put back.
+  private readonly securityEventList: Array<{ rowId: string; ruleId: string; time: string }> = [];
   // One counter serves as row version and as the position in the change feed.
   private sequence = 0;
 
@@ -252,6 +255,15 @@ export class RecordStore {
       this.associations.splice(0, this.associations.length, ...associations);
       this.sequence = sequence;
     };
+  }
+
+  /** F-020 (RS-24e): one security event for a refused write. It holds the row id, the rule id and the time, never a value. */
+  public raiseSecurityEvent(rowId: string, ruleId: string): void {
+    this.securityEventList.push({ rowId, ruleId, time: new Date().toISOString() });
+  }
+
+  public securityEvents(): ReadonlyArray<{ rowId: string; ruleId: string; time: string }> {
+    return this.securityEventList.map((event) => ({ ...event }));
   }
 
   /** F-016 (RS-20): whether the row came from the pack's seed, not from a call to the mock. */

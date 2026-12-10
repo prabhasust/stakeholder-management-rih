@@ -92,7 +92,13 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
     // those (FR-032; F-018 merged first, so F-021's items follow its capture cases).
-    const packItems = builtLocalPack().pack.items;
+    // F-020 then appends the capture items of the pack's own sources (hard cases, traps, the canary: ids PACK-CAI-<n> after
+    // F-018's plan items), last again; they are taken off the end before F-021's items are checked.
+    const builtItems = builtLocalPack().pack.items;
+    let f020Count = 0;
+    while (/^PACK-CAI-\d+$/.test(builtItems[builtItems.length - 1 - f020Count].itemId)) f020Count += 1;
+    expect(f020Count, "F-020's capture items are the last items").toBeGreaterThan(0);
+    const packItems = builtItems.slice(0, builtItems.length - f020Count);
     const commitmentIds = createCommitmentItems().map((item) => item.itemId);
     expect(packItems.slice(-commitmentIds.length).map((item) => item.itemId)).toEqual(commitmentIds);
     const withCapture = packItems.slice(0, -commitmentIds.length);

@@ -168,13 +168,29 @@ describe("TS-42 the seeded capture records (data-model sections 2 to 5)", () => 
   });
 });
 
+/** Records that follow from a moved plant: the fault duplicate and the setting that suggests questions about the pack's records. */
+const F020_DERIVED = /^(FAULT-SYS-\d+-DUPLICATE|PACK-SET-017)$/;
+
+/** The source items whose hard-case or trap plant is on a different item than in pack 2.14.0 (F-020 T015). */
+function movedPlantSources(): string[] {
+  type Plants = { hardCases: Array<{ itemId: string }>; injectionTraps: Array<{ itemId: string }> };
+  const earlier = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:data/synthetic/generated/plants.json`], { encoding: "utf8" })) as Plants;
+  const now = JSON.parse(readFileSync("data/synthetic/generated/plants.json", "utf8")) as Plants;
+  // Each kind on its own: a source that kept its trap but lost a hard case has a different body too.
+  const moved = (before: Array<{ itemId: string }>, after: Array<{ itemId: string }>) => {
+    const [was, is] = [new Set(before.map((plant) => plant.itemId)), new Set(after.map((plant) => plant.itemId))];
+    return [...new Set([...was, ...is])].filter((itemId) => was.has(itemId) !== is.has(itemId));
+  };
+  return [...new Set([...moved(earlier.hardCases, now.hardCases), ...moved(earlier.injectionTraps, now.injectionTraps)])];
+}
+
 describe("TS-42 the pack stays safe, repeatable and unchanged for earlier features (FR-034, FR-037)", () => {
   const capturedOutlook = () => [...outlookRecords("sys-002.json"), ...outlookRecords("sys-021.json")].filter((record) => record.itemId.startsWith("CAP-"));
   const captureRecords = () => ["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates"].flatMap((entitySet) => recordsOf(entitySet));
 
   it("fr_034 every seed records the new pack version", () => {
-    // F-018 took 2.15.0; F-021 merged after it and took 2.16.0 (pack-version.ts).
-    expect(PACK_VERSION).toBe("2.16.0");
+    // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-020 takes 2.17.0 (pack-version.ts).
+    expect(PACK_VERSION).toBe("2.17.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }
@@ -255,6 +271,11 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
       const { iCalUId: _added, ...realInterfaceForm } = record.realInterfaceForm ?? {};
       return canonicalJson([withoutCaptureNoteField(withoutF021Value(record.mockSeedForm, earlierForm)), withoutCaptureNoteField(withoutF021Value(realInterfaceForm, earlierForm))]);
     };
-    expect(earlier.records.filter((record) => comparable(now.get(record.itemId), record.mockSeedForm) !== comparable(record, record.mockSeedForm)).map((record) => record.itemId)).toEqual([]);
+    // F-020 (T015, data-model section 10.2) moves some hard cases and traps onto messages and meetings a seeded engager
+    // can capture, so a source that held a plant in 2.14.0 and does not now (or the reverse) differs in its body only.
+    // Listed exactly: the sources whose plant moved, the fault duplicate (a copy of one record) and the suggested-questions
+    // setting (it names records of the pack). Nothing else may differ.
+    const changed = earlier.records.filter((record) => comparable(now.get(record.itemId), record.mockSeedForm) !== comparable(record, record.mockSeedForm)).map((record) => record.itemId);
+    expect(changed.filter((itemId) => !movedPlantSources().some((source) => itemId.startsWith(`${source}-U`)) && !F020_DERIVED.test(itemId))).toEqual([]);
   });
 });

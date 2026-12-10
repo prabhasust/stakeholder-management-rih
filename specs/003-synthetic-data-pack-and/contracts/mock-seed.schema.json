@@ -32,6 +32,7 @@
         }
       }
     },
+    "captureProposals": {"type": "array", "maxItems": 2000, "items": {"type": "object"}},
     "marker": {"type": "string", "const": "SIMULATED DATA"},
     "records": {
       "type": "array",

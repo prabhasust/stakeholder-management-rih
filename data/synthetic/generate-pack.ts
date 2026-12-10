@@ -43,7 +43,10 @@ import { addSaasAnswerKey } from "./saas-answer-key";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
 import { layoutRisks, RISK_PLAN_PATH } from "./risk-layout";
-import { createCaptureAnswerKey, type CaptureAnswerKey } from "./capture-answer-key";
+import { createAiCaptureAnswerKey, createCaptureAnswerKey, type CaptureAnswerKey } from "./capture-answer-key";
+import { buildAiCaptureCases, captureOwnerOf, createAiCaptureItems, type AiCaptureInput } from "./ai-capture-cases";
+import { deriveCapturePrompts, deriveCaptureProposals, sourcesOfSeeds, type CapturePrompt } from "./ai-capture-seed";
+import { loadCapturePlan } from "./capture-plan";
 import { createCaptureItems } from "./capture-items";
 import { riskItemsOf } from "./risk-items";
 import { createRiskAnswerKey, type RiskAnswerKey } from "./risk-answer-key";
@@ -133,6 +136,8 @@ export interface BuiltPack {
   risks: { answerKey: RiskAnswerKey; generationLog: RiskGenerationLog };
   /** F-018: the capture answer key, made before the capture items, and the log of that order (SYN-KEY-04). */
   capture: { answerKey: CaptureAnswerKey; generationLog: CaptureGenerationLog };
+  /** F-020: the AI capture answer key, its generation log and the sandbox prompts. */
+  aiCapture: { answerKey: ReturnType<typeof createAiCaptureAnswerKey>; generationLog: object; prompts: { prompts: CapturePrompt[] } };
   /** F-021: the commitment answer key, written before the commitment items, and the log of that order. */
   commitments: { answerKey: CommitmentAnswerKey; generationLog: CommitmentGenerationLog };
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
@@ -245,6 +250,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     seededTargets: targets,
     packId: config.packId,
     packVersion: config.packVersion,
+    // F-020: a hard case or a trap goes on a message or meeting a seeded engager can capture (data-model section 10.2).
+    canBeCaptured: (item) => captureOwnerOf(item, config.outlook.castToHubUser, access.seededHubUsers) !== undefined,
   });
   // F-019 (DEC-F019-03): ACCESS-019 is re-pointed to two seeded users and also routed to the documents store.
   const repointed = repointAssistantAccessPlant(placedBeforeF019.items, placedBeforeF019.plants, access.loadedForm);
@@ -373,7 +380,25 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       { step: "capture-items", order: 2, sha256: hashCanonicalJson(captureItems) },
     ],
   };
-  const firstQuestionInputs = questionInputsWithout([...itemsBeforeSuggestions, ...historyItems, ...riskItems, ...captureItems, ...commitmentItems]);
+  // F-020 (FR-033, FR-034, SYN-KEY-04): the AI capture answer key first, then the capture items of the pack's own
+  // sources it describes. A source's time is read from the mail and calendar seeds just derived for the pack's own items.
+  const aiInput: AiCaptureInput = {
+    plan: loadCapturePlan(), packItems: placedItems, plants: placed.plants, users: access.seededHubUsers, cast: cast.persons,
+    sources: sourcesOfSeeds([...sourceSeedRecords("SYS-002"), ...sourceSeedRecords("SYS-021")] as Array<{ realInterfaceForm: Record<string, unknown> }>),
+  };
+  const aiCases = buildAiCaptureCases(aiInput);
+  const aiKey = createAiCaptureAnswerKey(aiCases, aiInput, config.packVersion);
+  const aiItems = createAiCaptureItems(aiCases, aiInput).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const aiGenerationLog = {
+    packVersion: config.packVersion,
+    entries: [
+      { step: "ai-capture-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(aiKey)}\n`) },
+      { step: "ai-capture-items", order: 2, sha256: hashCanonicalJson(aiItems) },
+    ],
+    // The key entry of each case is written (order 1) before the item text it describes (order 2): entry numbers count up from 1.
+    cases: aiCases.map((entry, index) => ({ caseId: entry.caseId, entryNumber: index + 1, textNumber: aiCases.length + index + 1 })),
+  };
+  const firstQuestionInputs = questionInputsWithout([...itemsBeforeSuggestions, ...historyItems, ...riskItems, ...captureItems, ...commitmentItems, ...aiItems]);
   const suggestedQuestions = [
     SIX_WEEK_QUESTION,
     ...suggestableKnownQuestions({ ...firstQuestionInputs, questionSet: buildAssistantQuestionSet(firstQuestionInputs) }, 2),
@@ -388,7 +413,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     calendarAnchorT: config.calendarAnchorT,
     // F-016's interaction items, then F-023's risk items, F-041's webhook events, F-018's capture items and F-021's
     // commitment items go last, so no earlier item moves.
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems],
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...aiItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -426,7 +451,13 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
   const missingSuggestions = suggestedQuestions.filter((suggested) => !questionSet.some((question) => question.question === suggested));
   if (missingSuggestions.length > 0) throw new PackCheckError(`suggested-questions ${missingSuggestions.length} of 3 are not seeded questions`);
-  const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet } : seed));
+  // F-020 (FR-035, SYN-SEED-02): the assistant mock's scripted replies, by the fingerprint of each source as the mail and
+  // calendar seeds hold it, and the sandbox prompts for the same sources.
+  const sourceRecordsOf2 = (sysId: string) => (seedsWithoutQuestions.find((seed) => seed.targetSysId === sysId) as MockSeed).records as unknown as Array<{ realInterfaceForm: Record<string, unknown> }>;
+  const aiSeedInput: AiCaptureInput = { ...aiInput, sources: sourcesOfSeeds([...sourceRecordsOf2("SYS-002"), ...sourceRecordsOf2("SYS-021")]) };
+  const captureProposals = deriveCaptureProposals(aiKey, aiSeedInput);
+  const capturePrompts = { prompts: deriveCapturePrompts(aiKey, aiSeedInput) };
+  const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet, captureProposals } : seed));
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
@@ -570,7 +601,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(commitmentKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -601,9 +632,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...riskItems.map((item) => item.itemId),
       // F-018: the coding agent wrote every capture message, meeting, note and record title under WVR-002.
       ...captureItems.map((item) => item.itemId),
+      ...aiItems.map((item) => item.itemId),
       ...commitmentItems.map((item) => item.itemId),
     ])), report, simulation, additions,
     capture: { answerKey: captureKey, generationLog: captureGenerationLog },
+    aiCapture: { answerKey: aiKey, generationLog: aiGenerationLog, prompts: capturePrompts },
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
     interaction: { answerKey: interactionKey, generationLog: interactionGenerationLog },
     risks: { answerKey: riskKey, generationLog: riskGenerationLog },
@@ -833,6 +866,10 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-018 (FR-036): the capture answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "capture-answer-key.json"), built.capture.answerKey);
   file(join(places.outputPath, "capture-generation-log.json"), built.capture.generationLog);
+  // F-020 (FR-034, SYN-KEY-01): the AI capture answer key, before the items it describes, its log, and the sandbox prompts.
+  file(join(places.answerKeyPath, "ai-capture-answer-key.json"), built.aiCapture.answerKey);
+  file(join(places.outputPath, "ai-capture-generation-log.json"), built.aiCapture.generationLog);
+  file(join(places.answerKeyPath, "ai-capture-prompts.json"), built.aiCapture.prompts);
   // F-021 (FR-033, SYN-KEY-01): the commitment answer key, before the commitment items, and its log.
   file(join(places.answerKeyPath, "commitment-answer-key.json"), built.commitments.answerKey);
   file(join(places.outputPath, "commitment-generation-log.json"), built.commitments.generationLog);

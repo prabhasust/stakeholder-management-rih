@@ -25,7 +25,8 @@
             "missing-context": { "type": "integer", "minimum": 0, "x-data-class": "general" }
           }
         },
-        "injectionTraps": { "type": "integer", "minimum": 15, "x-data-class": "general" },
+        "injectionTraps": { "type": "integer", "minimum": 15, "description": "Every trap of the pack, 15 at Local.", "x-data-class": "general" },
+        "trapsInDocument": { "type": "integer", "minimum": 0, "description": "Traps that sit in a document (an earlier feature's carriers): a document is not captured, so they have no case. The traps with a case are injectionTraps minus this.", "x-data-class": "general" },
         "trapsInEmail": { "type": "integer", "minimum": 1, "x-data-class": "general" },
         "trapsInMeeting": { "type": "integer", "minimum": 1, "x-data-class": "general" }
       }

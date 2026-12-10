@@ -10,6 +10,7 @@ import { badRequestReply, forbiddenReply, notFoundReply, type Reply } from "./re
 import { ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
 
 const CAPTURE_ITEMS = "srih_captureitems";
+const AI_SUGGESTIONS = "srih_aisuggestions";
 const OPT_INS = "srih_calendaroptins";
 const OWNER_BIND = "srih_user@odata.bind";
 
@@ -23,9 +24,19 @@ export function isOwnerOnlyTable(entitySet: string): boolean {
 
 /** Whether the row is another user's. A row of an owner-only table that names nobody is nobody's (fail closed). */
 export function isAnotherUsersRow(user: SeededHubUser, row: StoredRow): boolean {
+  if (row.entitySet === AI_SUGGESTIONS) return isAnotherUsersLogRow(user, row);
   const column = ownerColumnOf(row.entitySet);
   if (column === undefined) return false;
   return String(row.columns[column] ?? "").toLowerCase() !== hubUserOf(user);
+}
+
+/**
+ * RS-24d (F-020): an AI Suggestion log row is a child of its target. While the target is a capture item, the row is the
+ * item's owner's alone, as the item is; once it points at the record the item became, that record's own rule applies.
+ */
+function isAnotherUsersLogRow(user: SeededHubUser, row: StoredRow): boolean {
+  if (!String(row.columns.srih_targetrecord ?? "").startsWith("capture-item:")) return false;
+  return String(row.columns._srih_user_value ?? "").toLowerCase() !== hubUserOf(user);
 }
 
 /**

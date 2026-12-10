@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "srih:contracts/f020/assistant-capture-proposal",
+  "$id": "srih:contracts/f020/assistant-capture-proposal.schema.json",
   "title": "CON-11 capture proposal: the event value sent to SYS-009 and the event value it returns (F-020, CR-F020-02; data-model sections 7 and 1.1)",
   "description": "Every scalar carries x-data-class; F-019's mapping.ts builds the outgoing data-class map from it, and a field with no class stops the contract load. Unknown properties are refused everywhere. For the reply, the connector first projects the received value onto the declared properties (dropping and counting the rest, FR-029), then validates; only a declared property out of its type or limits makes the reply bad_data. Text is data and is never acted on (FR-029).",
   "$defs": {

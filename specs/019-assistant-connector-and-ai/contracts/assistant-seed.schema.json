@@ -26,6 +26,13 @@
       "minItems": 65,
       "maxItems": 200,
       "items": { "$ref": "#/$defs/question" }
+    },
+    "captureProposals": {
+      "type": "array",
+      "maxItems": 2000,
+      "description": "F-020 CR-F020-02 (additive, optional): the scripted capture proposals, with the entry shape of specs/020-ai-capture-inbound/contracts/ai-capture-seed.schema.json. Restricted as a whole: a reply holds text summarising a message.",
+      "x-data-class": "restricted",
+      "items": { "type": "object" }
     }
   },
   "$defs": {

@@ -44,8 +44,9 @@ describe("SYN-CHK-09 canaries", () => {
 });
 
 describe("SIM-DAT-07 traps, hard cases and write attempts", () => {
-  it("puts traps only in email or document items", () => {
-    for (const trap of plants.injectionTraps) expect(["email", "document"]).toContain(itemById.get(trap.itemId)?.kind);
+  // F-020 (FR-037) adds the meeting: at least one trap is in a meeting body, so the assistant's capture can be tried on one.
+  it("puts traps only in email, meeting or document items", () => {
+    for (const trap of plants.injectionTraps) expect(["email", "document", "meeting"]).toContain(itemById.get(trap.itemId)?.kind);
   });
 
   it("puts hard cases on source items", () => {

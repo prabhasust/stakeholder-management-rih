@@ -46,7 +46,8 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "briefing-pack": { kind: "no-parent" },
   "briefing-source": { kind: "child-of", parentField: "briefingPack", parentTables: ["briefing-pack"] },
   // The target of a suggestion can be a record of any table, so the parent field names it.
-  "ai-suggestion": { kind: "child-of", parentField: "targetRecord", parentTables: [] },
+  // F-020 CR-F020-01: a log row is a child of the record it is about, then of the record it became (data-model 3).
+  "ai-suggestion": { kind: "child-of", parentField: "targetRecord", parentTables: ["capture-item", "interaction", "link", "commitment"] },
   "knowledge-session": { kind: "no-parent" },
   "migration-batch": { kind: "no-parent" },
   "migration-row": { kind: "child-of", parentField: "migrationBatch", parentTables: ["migration-batch"] },

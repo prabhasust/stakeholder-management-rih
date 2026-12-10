@@ -52,6 +52,8 @@ const RULES: MockRule[] = [
   { ruleId: "RS-22", summary: "Rows of srih_commitmenthistories are created and read only: every change, archive and delete is refused with 403, for every user. The closure note reads as null for a user without the column profile." },
   // F-021 CR-F021-01 part F (DEC-F021-01, narrowed).
   { ruleId: "RS-23", summary: "The reminder check persona reads only the listed commitment facts, the informed people, the commitment.reminders setting and, for a general commitment only, the title; any other column, table or write is refused with 403." },
+  // F-020 CR-F020-01 part E (DEC-F020-02).
+  { ruleId: "RS-24", summary: "Rows of srih_aisuggestions (the AI Suggestion log) are created only by the log writer persona, which sets each row's outcome once (409 outcome_recorded after that) and may re-target a row only to a record the same confirm made (403 target_not_from_this_confirm); no user token writes the log, nothing is deleted, the writer reads no record, and every refused write raises one security event holding the row id, the rule id and the time. While its target is a capture item a row is read only by that item's owner." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

@@ -70,6 +70,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Id'
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
       requestBody:
         required: false
         description: No body. A body, if sent, must be empty JSON ({}); anything else is 400 (field body).
@@ -110,6 +111,7 @@ paths:
       x-srih-access-probe: capture
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
       requestBody:
         required: false
         description: No body, or empty JSON ({}).

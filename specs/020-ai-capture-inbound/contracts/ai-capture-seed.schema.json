@@ -1,12 +1,20 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "srih:contracts/f020/ai-capture-seed",
-  "title": "Assistant mock seed (sys-009.json): the captureProposals array F-020 adds (CR-F020-02 on F-019's assistant-seed.schema.json and F-003's mock-seed schema; data-model section 10.4)",
-  "description": "Built by script from the AI capture answer key (FR-035); never written by hand (SYN-SEED-01). The mock answers a received source whose fingerprint matches an entry with its scripted reply, and anything else with no proposal (FR-027). Every scalar carries x-data-class.",
+  "title": "Assistant mock seed (sys-009.json) with the captureProposals array F-020 adds (CR-F020-02 on F-019's assistant-seed.schema.json and F-003's mock-seed schema; data-model section 10.4)",
+  "description": "A profile of the whole seed: the F-003 and F-019 fields are named so the root can refuse an undeclared property, and their own schemas stay the place that checks them (records and questionSet are loose here). Built by script from the AI capture answer key (FR-035); never written by hand (SYN-SEED-01). The mock answers a received source whose fingerprint matches an entry with its scripted reply, and anything else with no proposal (FR-027). Every scalar carries x-data-class.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["captureProposals"],
+  "required": ["seedName", "packId", "packVersion", "targetSysId", "targetConId", "marker", "records", "questionSet", "captureProposals"],
   "properties": {
+    "seedName": { "const": "sys-009", "x-data-class": "general" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100, "x-data-class": "general" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
+    "targetSysId": { "const": "SYS-009", "x-data-class": "general" },
+    "targetConId": { "const": "CON-11", "x-data-class": "general" },
+    "marker": { "const": "SIMULATED DATA", "x-data-class": "general" },
+    "records": { "type": "array", "x-data-class": "restricted", "items": { "type": "object" } },
+    "questionSet": { "type": "array", "x-data-class": "restricted", "items": { "type": "object" } },
     "captureProposals": {
       "type": "array",
       "maxItems": 2000,
