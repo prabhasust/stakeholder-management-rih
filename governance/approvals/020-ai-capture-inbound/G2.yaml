@@ -1,0 +1,12 @@
+gate: G2
+feature: 020-ai-capture-inbound
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/020-ai-capture-inbound/spec.md
+    sha256: "de765e2b253db3fdb7fb31e0bcc9ac8be6da06bc4a37dd98d0cbd8764e4cb8b8"
+notes: "G2 (spec) approved for F-020 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-020 since a8defb19, expires 18 Dec), 10 Dec 2026.\n\nReview pass 2: 0 blocking. No open clarification markers.\n\nDecided by the product owner in chat on 10 Dec 2026, about 11:15, and now written in the spec:\n- Q1 option A: P8, BRU-06 and NFR-AI-04 govern what AI draws on as knowledge; the capture item is the input the user chose to have structured; every proposed value is checked against confirmed records the user may open (FR-005).\n- Q2 not now (option C for this build): no pasted note text is sent to SYS-009 (FR-004); no catalogue or F-019 change.\n\nAssumed defaults accepted (most restrictive): Q3 A, Q4 A, Q5 A.\n\nCarried to the plan (Worth fixing of pass 2): delete the stale words unless Q2 approves the note text in Story 7 sc. 4; say in Q2 whether a baseline change request for the pasted note source of FS-AIC-01 is for the product owner to raise later. The E09 AI-safety assessment under WVR-002 is due at the plan gate."
