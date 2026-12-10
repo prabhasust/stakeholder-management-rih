@@ -1,6 +1,7 @@
 // F-027 T042 (FR-026, NFR-UX-10): why a dashboard could not be shown, in the screen's words. Nothing of the failed reply
 // is shown.
-import { ErrorState } from "../../shared/components/ErrorState";
+import { useEffect, useState } from "react";
+import { ErrorState } from"../../shared/components/ErrorState";
 import { problemMessage } from "../../shared/records/problem-messages";
 import type { RecordsProblem } from "../../shared/records/records-client";
 import { DASHBOARD_WORDS, throttledWords } from "./dashboard-messages";
@@ -21,7 +22,21 @@ export function wordsOf({ kind, retryAfterSeconds, typeName, detail }: RecordsPr
   return { words: message.lines.join(" "), canTryAgain: message.action === "try_again" };
 }
 
+/** True until the wait the hub asked for after "busy" is over (contracts/dashboards-ui.md: Try again after n seconds). */
+function useStillWaiting({ kind, retryAfterSeconds }: RecordsProblem): boolean {
+  const seconds = kind === "throttled" ? retryAfterSeconds : undefined;
+  const [waiting, setWaiting] = useState(seconds !== undefined);
+  useEffect(() => {
+    setWaiting(seconds !== undefined);
+    if (seconds === undefined) return;
+    const timer = setTimeout(() => setWaiting(false), seconds * 1000);
+    return () => clearTimeout(timer);
+  }, [seconds]);
+  return waiting;
+}
+
 export function DashboardError({ problem, onTryAgain }: { problem: RecordsProblem; onTryAgain: () => void }) {
   const { words, canTryAgain } = wordsOf(problem);
-  return <ErrorState message={words} onTryAgain={canTryAgain ? onTryAgain : undefined} />;
+  const waiting = useStillWaiting(problem);
+  return <ErrorState message={words} onTryAgain={canTryAgain ? onTryAgain : undefined} tryAgainDisabled={waiting} />;
 }

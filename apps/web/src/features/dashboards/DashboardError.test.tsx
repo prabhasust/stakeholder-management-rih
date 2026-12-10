@@ -1,11 +1,39 @@
+// @vitest-environment jsdom
 // F-027 T061 (FR-026, NFR-UX-10; data-model section 4.1): each failure of a dashboard or a download has its own words,
 // taken from the hub's problem reply.
-import { describe, expect, it } from "vitest";
-import { problemFromReply } from "../../shared/records/records-client";
-import { wordsOf } from "./DashboardError";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { problemFromReply, RecordsProblem } from "../../shared/records/records-client";
+import { DashboardError, wordsOf } from "./DashboardError";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const problem = (status: number, type: string, detail = "A sentence from the hub.") =>
   problemFromReply(new Response(JSON.stringify({ type: `urn:srih:problem:${type}`, status, detail }), { status }));
+
+describe("Try again while the reports are busy", () => {
+  const button = () => screen.getByRole("button", { name: "Try again" }) as HTMLButtonElement;
+
+  it("fr_026 is held back for the seconds the hub asked, then can be taken", () => {
+    vi.useFakeTimers();
+    render(<DashboardError problem={new RecordsProblem("throttled", undefined, 30)} onTryAgain={() => undefined} />);
+    expect(button().disabled).toBe(true);
+
+    act(() => vi.advanceTimersByTime(29_000));
+    expect(button().disabled).toBe(true);
+
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(button().disabled).toBe(false);
+  });
+
+  it("fr_026 can be taken at once when no wait was given", () => {
+    render(<DashboardError problem={new RecordsProblem("throttled")} onTryAgain={() => undefined} />);
+    expect(button().disabled).toBe(false);
+  });
+});
 
 const TOO_LARGE = "The file would be too large. Narrow the filters and try again.";
 const TOO_MANY_OF_MINE = "Too many of your records to filter by Me. Clear the owner filter.";

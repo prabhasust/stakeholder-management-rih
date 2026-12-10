@@ -20,8 +20,11 @@ describe("T-EXP a file over 20 MB", () => {
     expect(reply.status).toBe(502);
     expect(reply.json()).toMatchObject({ type: "urn:srih:problem:bad_data", detail: "The file would be too large. Narrow the filters and try again." });
     const entries = hub.system.records.accessLogRows().filter((row) => row.srih_requestid === requestId);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ srih_outcome: "failed" });
-    expect(String(entries[0].srih_detail)).toContain("door=dashboard-export");
+    // The one request names every record it counted, which the access log writes as several parts of one entry.
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(entry).toMatchObject({ srih_outcome: "failed" });
+      expect(String(entry.srih_detail)).toContain("door=dashboard-export");
+    }
   }, 120_000);
 });

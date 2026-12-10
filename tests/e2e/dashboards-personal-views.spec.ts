@@ -88,6 +88,20 @@ test("fr_021 a view is saved, reopened with the same filters, renamed and delete
   await expect(page.getByRole("menuitemradio")).toHaveCount(0);
 });
 
+test("nfr_ux_04 the open Views menu is wholly on the screen", async ({ page }) => {
+  await openStakeholders(page);
+  const button = list(page).getByRole("button", { name: "Views", exact: true });
+  // The button sits at the right end of the filter row, where a menu opening rightwards would be cut off.
+  for (const width of [1440, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await button.click();
+    const menu = (await page.getByRole("menu", { name: "Views" }).boundingBox())!;
+    expect(menu.x, `left edge at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(menu.x + menu.width, `right edge at ${width}`).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("fr_022 the chart's total is the list's row count, every bar says its value and number, with a table", async ({ page }) => {
   await openStakeholders(page);
   await filter(page, "status").selectOption("active");

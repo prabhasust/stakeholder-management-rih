@@ -148,8 +148,10 @@
 .more-actions .panel-list { position: absolute; z-index: 2; min-width: calc(var(--space-unit) * 24); padding: var(--space-1); background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-preview-elevation); }
 
 /* ----- personal views (F-027): the Views menu in the filter row, and its dialogs ----- */
-/* As wide as its button, never a filter's share of the row. */
-.list-filter-row > div.more-actions.views-menu { flex: 0 0 auto; }
+/* As wide as its button, never a filter's share of the row. It stays at the right end of its row, even after
+   wrapping, so its menu can open leftwards and never past the edge of the screen. */
+.list-filter-row > div.more-actions.views-menu { flex: 0 0 auto; margin-left: auto; }
+.views-menu .panel-list { right: 0; }
 /* The chosen view is also said to a screen reader by the menu itself. */
 .views-menu [aria-checked="true"] { font-weight: var(--component-type-label-weight); }
 .view-dialog-form { display: flex; flex-direction: column; gap: var(--space-2); }

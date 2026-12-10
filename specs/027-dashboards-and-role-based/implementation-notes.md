@@ -60,6 +60,9 @@ One line per task: the task id, the time, the test command with its result.
 - T058 about 13:30, `npm test -- --maxWorkers=3 tests/system/reports-fault` seen failing (4 of 13 tests: down, slow, 1 s throttle, reply size), then passing after T060. T-FLT-05 and T-FLT-09 and the 30 s, row-cap and malformed cases passed at once (see "P10 gaps for the code gate").
 - T059 about 13:32, `npm test -- tests/unit/reports-retry-breaker.test.ts tests/unit/reports-limiter-breaker.test.ts tests/unit/reports-reply-size.test.ts` seen failing (9 failed, 10 passed), then passing after T060.
 - T060 about 13:40, `npm test -- --maxWorkers=3 tests/unit/reports- tests/system/reports-fault tests/system/reports-viewer-identity tests/system/reports-request-id tests/system/reports-mock tests/security/reports-data-class`: 220 passed, one file with a wrong import path then fixed (4 passed); type-check and lint clean.
+- T067, T068 about 14:00, `npm test -- tests/unit/f027-carried-requirements.test.ts` seen failing (13 of 13), then passing with `sandbox-handoff.md` (13 passed).
+- T061 about 14:30, `npm test -- tests/system/reports-export-too-large.test.ts apps/web/src/features/dashboards/DashboardError.test.tsx` seen failing (5 failed), then passing; `npm test -- --maxWorkers=3 tests/system/reports- apps/web/src tests/unit/access-logged-read.test.ts tests/{security,contract,unit}/reports-`: 972 passed, 1 failed (the new too-large test expected one log row; the access log writes a long entry in parts of 100 ids; the test now checks every part, 1 passed); the "Try again" wait seen failing (1 failed), then `apps/web/src/features/dashboards` 13 passed; type-check and lint clean.
+- T062 about 14:45, `npm test -- tests/system/reports-ai-off.test.ts`: 2 passed; against the broken copy 2 failed (see "First failing run").
 
 ## Contract parse and lint (T001)
 
@@ -129,8 +132,11 @@ Baseline commands (**Observed**, 2026-12-10):
 | T071 | `tests/system/access-probe-reports.test.ts` | Failed to collect, for a fault in the test (wrong key of the users file), not for the missing `probeReportDoors` | Not a clean first failure. The test now has two controls that show the probe can fail (a phrase every report holds; no view readable). |
 | T071 | `tests/system/reports-idempotency.test.ts` | 4 passed, 1 failed (the test counted log parts wrongly) | The behaviour was built in T050, which the task order puts first. |
 | T072 | the four `tests/security/reports-export-*` sweeps | Passed over the real content | The files already existed. Each has a case that breaks `export-content.ts` through `vi.mock` and expects the sweep to report what was added. |
+| T062 | `tests/system/reports-ai-off.test.ts` | Passed on the first run (2 of 2) | The code never calls AI, so no change was needed: a gap, not a pass. Shown able to fail: with a temporary route that answered 503 when `ai.enabled` is false, both cases failed with 503; the copy was then removed. |
 
 ## P10 gaps for the code gate
+
+- T062: `reports-ai-off.test.ts` passed on its first run (above).
 
 - T047: the browser case "an engager without the export right is offered neither" passed before the buttons existed.
 - T071: neither test file was seen failing for the missing behaviour (above).
@@ -175,6 +181,9 @@ For re-approval at the code gate.
 | `packages/access-model/`, `mocks/record-store/role-rights-copy.ts` | CR-F027-02, additive: grant condition `personal-view`, which covers that table only (a class-level check ignores it, so no role gains a business-class right) | T055 |
 | `specs/013-record-screens-framework/contracts/building-blocks-ui.md` | CR-F027-05, additive: `personalViewsClient` and the `ListFilterBar` prop `personalViews` | T057 |
 | `apps/web/src/shared/records/backend-door.ts`, `shared/components/useMenuButton.ts`, `features/dashboards/ExportMenu.tsx` | A 204 reply has no body; the menu's keyboard behaviour moved into a shared hook used by both menus | T057 |
+
+| `services/bff/src/access/access-logging-steps.ts` | F-006 code, additive: `ReturnedRows.outcome: "failed"` (the entry says nothing was given; no event is sent) | T061 |
+| `apps/web/src/shared/components/ErrorState.tsx`, `shared/records/records-client.ts` | Additive: `tryAgainDisabled`; `RecordsProblem.typeName` | T061 |
 
 Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
 
@@ -261,7 +270,8 @@ Differences from the specifications and the tasks:
 - The organisation table and the drill-through table use the shared `list-table` style, and the period is a `FilterSelect`.
 - "Simulated data" is the shell's marker; the page adds no second one.
 - Drill-through rows link where the hub's reply gives `link`, not by building paths from `register-paths.ts`. The panel lies over the page at every width.
-- `bad_data` and `timeout` show the "unavailable" words (the shared `ProblemKind` has neither), and "Try again" after `throttled` is not held back. T061.
+- `bad_data` and `timeout` showed the "unavailable" words in Phase 8 (the shared `ProblemKind` has neither). Fixed in T061: `RecordsProblem` carries the problem's `typeName`, and after `throttled` "Try again" is held back for the stated seconds (`ErrorState` takes `tryAgainDisabled`).
+- A file over 20 MB was refused but not logged as failed (data-model section 4.1). Fixed in T061 (`ReturnedRows.outcome`).
 - Changing the view tab does not change the address, so focus and filters stay.
 
 Assumptions:
