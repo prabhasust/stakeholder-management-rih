@@ -560,6 +560,32 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### Phase 2 finding 2, built: `sdd-cloud release-quarantine` (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 4 of the overnight
+  retrospective.
+  - The night before, fetching a quarantined bundle by hand failed with "couldn't find remote ref
+    HEAD", because the bundle holds only the feature branch.
+- **The command:** `sdd-cloud release-quarantine F-NNN --reason "..."` (`cli.release_quarantine`).
+  - It refuses with no reason, with a lease that is not `held`, and with a result that is not
+    `secret-found` (it says to use `pull` instead).
+  - It shows each finding (rule, file, commit) and asks `[y/N]`.
+  - It is a person-only command, like `lease break`: `ask` answers no when there is no terminal,
+    so an agent or a script cannot release.
+  - On a yes, it brings the quarantined outputs back the way `pull` does (`bring_back`, now shared
+    by both). It fetches `refs/heads/sdd/F-NNN` from the bundle by name, not HEAD.
+  - It writes `quarantine_released` to the laptop's audit trail, with `by`, `reason`, `run_id` and
+    the findings.
+- **`pull`'s refusal** for a `secret-found` result now names `release-quarantine` as well as
+  `lease break`.
+- **ASSUMPTION:** releasing is a person's decision that FR-34 did not name. The owner asked for it
+  through the coordinator (finding 2's PROPOSAL). It is not in DLG-001's command list for the
+  delegate, and the code refuses without a terminal anyway.
+- **Tests:** `test_release_quarantine.py`, 4 tests. The quarantine comes from the job's own
+  credential check, which is reliable; the gitleaks rule is not, because its key is random.
+- **A laptop command:** it reaches the main checkout when this branch is merged into the base. No
+  image rebuild is needed.
+
 ### T036 finding 13: a crashed job gives the feature back (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 3 of the overnight

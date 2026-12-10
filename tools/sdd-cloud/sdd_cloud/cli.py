@@ -29,7 +29,7 @@ from pathlib import Path, PurePosixPath
 
 from sdd_cloud.actions import ActionRefused, choose_action, ready_features, row_for
 from sdd_cloud.agent_context import delegation_refusal, in_agent_session
-from sdd_cloud.audit_trail import AuditReadError, merged_audit
+from sdd_cloud.audit_trail import AuditReadError, log_owner_event, merged_audit
 from sdd_cloud.backends import open_runner, open_store
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
@@ -261,18 +261,26 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
     if result.get("result") == "secret-found":   # spec FR-34: the outputs stay in quarantine
         raise CliRefusal(f"{feature_id}: run {run_id} found a secret, so its outputs are held in "
                          f"{result['outputs']}/ and nothing was pulled. Its manifest.json there names each "
-                         "finding. Nothing on this laptop changed; the feature stays with the cloud until: "
-                         f"sdd-cloud lease break {feature_id}")
+                         "finding. Nothing on this laptop changed. If a person judges every finding not a "
+                         f"secret: sdd-cloud release-quarantine {feature_id} --reason \"...\". Otherwise the "
+                         f"feature stays with the cloud until: sdd-cloud lease break {feature_id}")
     if result.get("as_sent"):   # T036 finding 13: the job crashed and kept nothing from the stage
         return give_back_after_crash(repo, feature_id, store, lease, run_id, result)
-    attempt = result["attempt"]
-    feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
-        outputs = download_with_manifest(store, attempt_folder(feature_id, run_id, attempt), folder)
-        bring_back_branch(repo, feature, folder / "repo.bundle", config)
-        unpack_state(folder / "state.tar.gz", feature, TO_LAPTOP)
-        keep_log_and_audit(repo, feature_id, outputs, folder)
+        outputs = download_with_manifest(store, attempt_folder(feature_id, run_id, result["attempt"]), folder)
+        return bring_back(repo, feature_id, config, store, driver, lease, outputs, folder)
+
+
+def bring_back(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, lease, outputs: dict,
+               folder: Path) -> str:
+    """Take a run's downloaded outputs onto the laptop: fast-forward the branch, restore the driver
+    state, keep the log, audit events and coordinator decisions, and give the feature back. Returns
+    `pull`'s report. Used by `pull` and by `release-quarantine`."""
+    feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
+    bring_back_branch(repo, feature, folder / "repo.bundle", config)
+    unpack_state(folder / "state.tar.gz", feature, TO_LAPTOP)
+    keep_log_and_audit(repo, feature_id, outputs, folder)
     keep_coordinator_decisions(repo, feature_id, store)
 
     give_back_to_laptop(repo, feature_id)
@@ -294,6 +302,40 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
         lines.append("laptop steps pending (run these on the laptop before deciding the gate):")
         lines += [f"  {command}" for command in outputs["laptop_steps_pending"]]
     return "\n".join(lines)
+
+
+def release_quarantine(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, confirm, who: str,
+                       reason: str) -> str:
+    """Phase 2 finding 2 (overnight retrospective, item 4): a person has checked a `secret-found`
+    result's findings and judged none of them a secret. Shows the findings, asks first (with no
+    terminal to ask, such as an agent or a script, the answer is no), then brings the held outputs
+    back as `pull` does and records who released them and why. FR-34 holds them until then."""
+    if not reason.strip():
+        raise CliRefusal('Say why the findings are not secrets: --reason "..."')
+    repo = Path(repo)
+    lease = read_lease(store, feature_id)
+    if lease is None or lease.data["state"] != "held":
+        state = lease.data["state"] if lease else "not in the cloud"
+        raise CliRefusal(f"{feature_id} is {state}: only a held result can be released from quarantine.")
+    run_id = lease.data["run_id"]
+    if not store.list(result_key(feature_id, run_id)):
+        raise CliRefusal(f"{feature_id}: run {run_id} has no result, so nothing is in quarantine. Use: sdd-cloud pull {feature_id}")
+    result = json.loads(store.read(result_key(feature_id, run_id))[0])
+    if result.get("result") != "secret-found":
+        raise CliRefusal(f"{feature_id}: run {run_id} is not held in quarantine. Use: sdd-cloud pull {feature_id}")
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        outputs = download_with_manifest(store, result["outputs"], folder)
+        findings = [f"{found['rule']} in {found['file']}" + (f" (commit {found['commit'][:12]})" if found.get("commit") else "")
+                    for found in outputs.get("findings", [])]
+        question = (f"Release run {run_id} of {feature_id} from quarantine? Its findings:\n"
+                    + "".join(f"  - {finding}\n" for finding in findings)
+                    + "Only if none of them is a secret. [y/N] ")
+        if not confirm(question):
+            return f"{feature_id}: still held in quarantine (run {run_id}). Nothing changed."
+        report = bring_back(repo, feature_id, config, store, driver, lease, outputs, folder)
+    log_owner_event(repo, "quarantine_released", feature_id, run_id=run_id, by=who, reason=reason, findings=findings)
+    return f"{feature_id}: run {run_id} released from quarantine by {who}.\n{report}"
 
 
 def give_back_after_crash(repo: Path, feature_id: str, store, lease, run_id: str, result: dict) -> str:
@@ -511,6 +553,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return lift_hold(repo, args.feature_id, store, who)
     if args.command == "cancel":
         return cancel_run(repo, args.feature_id, store, open_runner(config.region), who)
+    if args.command == "release-quarantine":   # a person only: ask() says no without a terminal
+        return release_quarantine(repo, args.feature_id, config, store, driver, ask, who, args.reason)
     return break_lease(repo, args.feature_id, store, open_runner(config.region), ask, who)   # lease break
 
 
@@ -573,6 +617,10 @@ def command_line() -> argparse.ArgumentParser:
     commands.add_parser("release", help="allow automatic next runs again").add_argument("feature_id")
     commands.add_parser("cancel", help="cancel a queued or running run; pull then gives the feature back"
                         ).add_argument("feature_id")
+    released = commands.add_parser("release-quarantine", help="bring back a secret-found result a person "
+                                   "has judged a false positive (asks first)")
+    released.add_argument("feature_id")
+    released.add_argument("--reason", required=True, help="why none of the findings is a secret")
     pictures = commands.add_parser("pictures", help="screen pictures").add_subparsers(dest="pictures_command",
                                                                                      required=True)
     check = pictures.add_parser("check", help="at the pr gate: take the feature's pictures again on the laptop and "
