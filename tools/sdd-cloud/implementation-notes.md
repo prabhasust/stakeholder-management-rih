@@ -127,8 +127,8 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 
 ### T046: the phase 3 Terraform
 
-- **New files:** `phase3_jobs.tf` (`sdd-dispatch`, `sdd-nightly`), `phase3_iam.tf` (three
-  identities, the launcher role and its bindings) and `scheduler.tf` (two entries). There are new
+- **Where:** `jobs.tf` gains `sdd-dispatch` and `sdd-nightly`; `iam.tf` gains three identities,
+  the launcher role and its bindings; `scheduler.tf` is new, with two entries. There are new
   variables in `variables.tf`. No existing resource changes.
 - **The launcher role** (`sddJobLauncher`) has exactly the six permissions of
   `verification-notes.md` item 1.

@@ -30,3 +30,88 @@ resource "google_project_iam_member" "agent_uses_vertex" {
   role    = "roles/aiplatform.user"
   member  = google_service_account.agent.member
 }
+
+# The phase 3 identities and who may start which job -------------------------------------------
+# Plan section 7.1; tasks T046. Bindings sit on the bucket and on each job, not the project. The
+# agent identity above still cannot run, change or cancel any job.
+
+resource "google_service_account" "dispatch" {
+  account_id   = "sdd-dispatch"
+  display_name = "sdd-cloud dispatcher"
+  description  = "Runs sdd-dispatch. Starts the step jobs and reads their executions; uses the state bucket. No secrets."
+
+  depends_on = [google_project_service.api]
+}
+
+resource "google_service_account" "nightly" {
+  account_id   = "sdd-nightly"
+  display_name = "sdd-cloud nightly suite"
+  description  = "Runs sdd-nightly. Uses the state bucket only. No secrets."
+
+  depends_on = [google_project_service.api]
+}
+
+resource "google_service_account" "scheduler" {
+  account_id   = "sdd-scheduler"
+  display_name = "sdd-cloud scheduler"
+  description  = "Cloud Scheduler's identity. May start sdd-dispatch and sdd-nightly only."
+
+  depends_on = [google_project_service.api]
+}
+
+resource "google_storage_bucket_iam_member" "dispatch_uses_state_objects" {
+  bucket = google_storage_bucket.state.name
+  role   = "roles/storage.objectUser"
+  member = google_service_account.dispatch.member
+}
+
+resource "google_storage_bucket_iam_member" "nightly_uses_state_objects" {
+  bucket = google_storage_bucket.state.name
+  role   = "roles/storage.objectUser"
+  member = google_service_account.nightly.member
+}
+
+# The "job launcher" role: the permissions verification-notes.md item 1 confirmed (T008). No actAs
+# on the jobs' runtime identities: no page says executing a job needs it (Inferred there, to be
+# tested in sandbox mode by a person).
+resource "google_project_iam_custom_role" "job_launcher" {
+  role_id     = "sddJobLauncher"
+  title       = "sdd-cloud job launcher"
+  description = "Run a Cloud Run job, with overrides; read the job; read, list and cancel its executions."
+  permissions = [
+    "run.jobs.run",
+    "run.jobs.runWithOverrides",
+    "run.jobs.get",
+    "run.executions.get",
+    "run.executions.list",
+    "run.executions.cancel",
+  ]
+
+  depends_on = [google_project_service.api]
+}
+
+# The dispatcher may start the step jobs and no other.
+resource "google_cloud_run_v2_job_iam_member" "dispatch_launches_step" {
+  for_each = google_cloud_run_v2_job.step
+  name     = each.value.name
+  location = each.value.location
+  role     = google_project_iam_custom_role.job_launcher.id
+  member   = google_service_account.dispatch.member
+}
+
+# Cloud Scheduler may start the dispatcher and the nightly suite and no other job.
+resource "google_cloud_run_v2_job_iam_member" "scheduler_launches_dispatch" {
+  count    = length(google_cloud_run_v2_job.dispatch)
+  name     = google_cloud_run_v2_job.dispatch[0].name
+  location = google_cloud_run_v2_job.dispatch[0].location
+  role     = google_project_iam_custom_role.job_launcher.id
+  member   = google_service_account.scheduler.member
+}
+
+resource "google_cloud_run_v2_job_iam_member" "scheduler_launches_nightly" {
+  count    = length(google_cloud_run_v2_job.nightly)
+  name     = google_cloud_run_v2_job.nightly[0].name
+  location = google_cloud_run_v2_job.nightly[0].location
+  role     = google_project_iam_custom_role.job_launcher.id
+  member   = google_service_account.scheduler.member
+}
