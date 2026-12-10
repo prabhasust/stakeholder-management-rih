@@ -22,6 +22,8 @@ export interface OutlookAttachmentDetail {
   contentItemId: string | null;
   /** The text of a file attachment; absent for an attached item or a link. */
   content?: string;
+  /** F-018: the listed size of a file too large to be read. The seed then holds no bytes for it. */
+  declaredSizeBytes?: number;
 }
 
 /** What a mail item adds to its pack form under `outlook`. An item without it gets the defaults of `mailDetailOf`. */
@@ -31,6 +33,10 @@ export interface MailDetail {
   conversationKey: string;
   receivedOffsetMinutes: number;
   attachments: OutlookAttachmentDetail[];
+  /** F-018: the address of a person, where it is not the plain cast address. */
+  addresses?: Record<string, string>;
+  /** F-018: the Internet message id, where two seeded messages are the same message. */
+  internetMessageId?: string;
 }
 
 /** The pack form of an added mail item. */
@@ -64,6 +70,7 @@ const GRAPH_ATTACHMENT_TYPE: Record<AttachmentKind, string> = {
 
 /** An attached item or a link has no content the connector reads; its listed size is a fixed, plausible value. */
 function sizeOf(attachment: OutlookAttachmentDetail): number {
+  if (attachment.declaredSizeBytes !== undefined) return attachment.declaredSizeBytes;
   if (attachment.content !== undefined) return Buffer.byteLength(attachment.content, "utf8");
   return attachment.kind === "attached_item" ? 2048 : 0;
 }
@@ -74,7 +81,10 @@ export function mailSeedRecords(item: PackItem, context: OutlookSeedContext): Ou
   const { from, to } = mailPeopleOf(item);
   const subject = String(item.mockSeedForm.subject ?? item.mockSeedForm.title ?? "");
   const body = String(item.mockSeedForm.body ?? "");
-  const stableIdentity = `<${item.itemId}@${domainOf(from)}>`;
+  const stableIdentity = detail.internetMessageId ?? `<${item.itemId}@${domainOf(from)}>`;
+  const addressFor = (personId: string) => detail.addresses?.[personId] ?? addressOf(personId);
+  const person = (personId: string) => ({ personId, address: addressFor(personId) });
+  const graphRecipient = (personId: string) => recipient(context, personId, addressFor(personId));
   const received = instantOf(context, item.dateOffsetDays, detail.receivedOffsetMinutes);
   const sent = new Date(received.getTime() - 60_000);
   const plant = plantOf(item, context);
@@ -88,7 +98,8 @@ export function mailSeedRecords(item: PackItem, context: OutlookSeedContext): Ou
       contentType: attachment.mediaType,
       size: sizeOf(attachment),
       isInline: attachment.isInline,
-      ...(attachment.kind === "file" ? { contentBytes: Buffer.from(attachment.content ?? "", "utf8").toString("base64") } : {}),
+      ...(attachment.kind === "file" && attachment.declaredSizeBytes === undefined
+        ? { contentBytes: Buffer.from(attachment.content ?? "", "utf8").toString("base64") } : {}),
     }));
     return {
       ...commonRecordFields(item, recordId, owner.userId),
@@ -96,9 +107,9 @@ export function mailSeedRecords(item: PackItem, context: OutlookSeedContext): Ou
       mockSeedForm: {
         contentType: detail.contentType,
         subject,
-        from: { personId: from, address: addressOf(from) },
-        to: to.map((personId) => ({ personId, address: addressOf(personId) })),
-        cc: detail.cc.map((personId) => ({ personId, address: addressOf(personId) })),
+        from: person(from),
+        to: to.map(person),
+        cc: detail.cc.map(person),
         body,
         simulatedFooter: MAIL_FOOTER,
         receivedOffsetMinutes: detail.receivedOffsetMinutes,
@@ -116,9 +127,9 @@ export function mailSeedRecords(item: PackItem, context: OutlookSeedContext): Ou
         subject,
         sentDateTime: sent.toISOString(),
         receivedDateTime: received.toISOString(),
-        from: recipient(context, from),
-        toRecipients: to.map((personId) => recipient(context, personId)),
-        ccRecipients: detail.cc.map((personId) => recipient(context, personId)),
+        from: graphRecipient(from),
+        toRecipients: to.map(graphRecipient),
+        ccRecipients: detail.cc.map(graphRecipient),
         body: { contentType: "text", content: `${body}\n\n${MAIL_FOOTER}` },
         attachments,
       },

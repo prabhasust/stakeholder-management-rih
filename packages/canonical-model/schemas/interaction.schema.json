@@ -9,7 +9,7 @@
   "x-required-on-create": ["subject", "interactionType", "occurredAt", "status", "scope", "sensitivity", "responsiblePerson"],
   "properties": {
     "subject": { "type": "string", "maxLength": 200, "x-data-class": "general" },
-    "interactionType": { "type": "string", "enum": ["meeting", "email", "call", "briefing", "workshop", "informal"], "x-data-class": "general" },
+    "interactionType": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,49}$", "x-data-class": "general" },
     "occurredAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
     "sourceType": { "type": "string", "maxLength": 50, "x-data-class": "general" },
     "sourceLink": { "type": "string", "maxLength": 2000, "x-data-class": "general" },
@@ -19,6 +19,8 @@
     "outcomes": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
     "notes": { "type": "string", "maxLength": 4000, "x-data-class": "opinion", "x-secured": true },
     "stakeholderViews": { "type": "string", "maxLength": 4000, "x-data-class": "opinion", "x-secured": true },
-    "sentiment": { "type": ["string", "null"], "enum": ["positive", "neutral", "negative", null], "x-data-class": "opinion", "x-secured": true }
+    "sentiment": { "type": ["string", "null"], "enum": ["positive", "neutral", "negative", null], "x-data-class": "opinion", "x-secured": true },
+    "removal": { "type": ["string", "null"], "enum": ["archived", "soft-deleted", null], "x-data-class": "general" },
+    "sharedIdentity": { "type": "string", "pattern": "^[0-9a-f]{64}$", "x-data-class": "general" }
   }
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:srih:f012:job-events:1.0.0",
+  "$id": "urn:srih:f012:job-events:1.1.0",
   "title": "F-012 records the background service hands to other parts of the hub",
   "description": "SupportAlert goes through the SupportAlertSink port to CON-13 / SYS-011 (D-Q1; sent to SYS-011 only once its catalogue entry in this branch lists general, OI-01; in F-012 to the CON-13 test double). AuditRecord goes through the AuditLog port (F-012: audit-log test double; F-008: the audit log). NotificationIntent goes from a job to RecipientGuard and is never logged. Every field carries x-data-class (DC-03).",
   "$defs": {
@@ -19,7 +19,8 @@
         "jobId": { "type": "string", "pattern": "^[a-z0-9-]{3,64}$", "x-data-class": "general" },
         "runId": { "type": "string", "format": "uuid", "x-data-class": "general" },
         "occurredAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
-        "failureCategory": { "$ref": "#/$defs/FailureCategory" }
+        "failureCategory": { "$ref": "#/$defs/FailureCategory" },
+        "itemRef": { "type": "string", "pattern": "^[A-Za-z0-9:-]{1,128}$", "x-data-class": "general", "description": "Optional, 1.1.0 (F-041 CR-F041-04): the held item's id, for a job that asks for it. Never content." }
       }
     },
     "AuditRecord": {

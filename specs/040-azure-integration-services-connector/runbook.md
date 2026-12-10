@@ -4,7 +4,7 @@ Nothing is hosted. This covers a developer's machine.
 
 ## Start
 
-`npm run start:local`. The part `messaging-mock` reports `ready` on `https://127.0.0.1:3448` (change with `MESSAGING_MOCK_PORT`). The start gives the identity mock CON-22's client and a random credential held in memory.
+`npm run start:local`. The part `messaging-mock` reports `ready` on `https://127.0.0.1:3451` (change with `MESSAGING_MOCK_PORT`). The start gives the identity mock CON-22's client and a random credential held in memory.
 
 ## Health and status
 

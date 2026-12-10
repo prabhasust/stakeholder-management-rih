@@ -21,6 +21,14 @@ export interface PackItem {
     | "hub-document"
     // F-014 (T014): the register's owner assignments and classification values.
     | "relationship-assignment" | "category"
+    // F-016 (T012): the interaction topics.
+    | "topic"
+    // F-023 (T017): a risk's escalation history, escalation events and related records.
+    | "risk-escalation" | "escalation-event" | "risk-relation"
+    // F-018: the capture records.
+    | "capture-item" | "calendar-opt-in" | "calendar-read-point" | "capture-rate"
+    // F-021 (T024): a commitment's history of due date, owner and status changes.
+    | "commitment-history"
     // F-040: a record that exists only to be referred to by a message, and a message about it. Seeded to SYS-020 only.
     | "hub-event-record" | "hub-event-message";
   /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
@@ -126,7 +134,8 @@ export interface InteractionDetail {
 
 export interface CommitmentDetail {
   interactionId: string;
-  status: "done" | "open" | "in-progress" | "overdue";
+  // "Overdue" is worked out from an open status and a due date before T, never stored (F-021 CR-F021-10).
+  status: "done" | "open" | "in-progress";
   madeBy: "evoenergy" | "stakeholder";
   dueOffsetDays: number;
 }

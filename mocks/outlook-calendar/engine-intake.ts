@@ -33,7 +33,7 @@ function isEngager(userId: string): boolean {
 }
 
 /** The meeting one engager receives for one played invite, starting at the played time. */
-function eventFor(event: EngineEvent, item: EngineEventItem, ownerUserId: string): GraphEvent {
+function eventFor(event: EngineEvent, item: EngineEventItem, ownerUserId: string, meetingKey: string): GraphEvent {
   const organiser = event.people.find((person) => person.role === "organiser");
   const attendees = event.people.filter((person) => person.role === "attendee");
   const start = Date.parse(event.simulatedTime);
@@ -50,6 +50,8 @@ function eventFor(event: EngineEvent, item: EngineEventItem, ownerUserId: string
     isCancelled: false,
     body: { contentType: "text", content: `${String(item.content.body ?? "")}\n\n${CALENDAR_MARKING}` },
     sensitivity: "normal",
+    // Built from the meeting, not the owner, so every attendee's copy carries the same value.
+    iCalUId: `SIMULATED-ICALUID-${safeIdPart(meetingKey)}`,
   };
 }
 
@@ -60,7 +62,10 @@ function invite(event: EngineEvent, store: CalendarStore): CalendarIntakeResult 
     .map(seededUserOfPerson)
     .filter((userId): userId is string => userId !== undefined && isEngager(userId)))];
   if (owners.length === 0) return refused("unknown-recipient");
-  const changes = event.items.flatMap((item) => owners.map((owner) => store.addEvent(owner, eventFor(event, item, owner), event.references?.meeting ?? item.itemId)));
+  const changes = event.items.flatMap((item) => {
+    const meetingKey = event.references?.meeting ?? item.itemId;
+    return owners.map((owner) => store.addEvent(owner, eventFor(event, item, owner, meetingKey), meetingKey));
+  });
   return { reply: { outcome: "accepted" }, changes };
 }
 

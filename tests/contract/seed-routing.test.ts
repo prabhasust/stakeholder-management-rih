@@ -7,6 +7,7 @@ import { compileMessagingSchema } from "../helpers/con-22-contract-fields";
 import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
+import { saasSeedForms } from "../../data/synthetic/saas-items";
 
 const MAIL_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/mail-seed.schema.json";
 const CALENDAR_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/calendar-seed.schema.json";
@@ -126,7 +127,9 @@ describe("FR-007 each seed holds the items routed to it", () => {
       for (const record of seed.records.filter((candidate) => !isFixture(candidate))) {
         const item = byId.get(record.itemId);
         expect([record.scope, record.sensitivity, record.permittedViewers]).toEqual([item?.scope, item?.sensitivity, item?.permittedViewers]);
-        expect(record.realInterfaceForm).toEqual(item?.realInterfaceForm);
+        // F-041: the SaaS seed holds each item in the product's own field names (saas-items.ts).
+        const expectedForm = seed.targetSysId === "SYS-017" ? saasSeedForms(item!, pack.items).realInterfaceForm : item?.realInterfaceForm;
+        expect(record.realInterfaceForm).toEqual(expectedForm);
       }
     }
   });

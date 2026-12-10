@@ -275,7 +275,7 @@ export async function startChangeWorld(options: ChangeWorldOptions): Promise<Cha
       for (const sensitivity of LEVELS) {
         const subject = `${SEARCH_WORD} ${scope} ${sensitivity} record`;
         const id = accessWorld.store.put("interaction", {
-          scope, sensitivity, responsiblePerson: owner, subject, interactionType: "meeting", occurredAt: "2026-11-02T00:00:00.000Z", status: "draft",
+          scope, sensitivity, responsiblePerson: owner, subject, interactionType: "meeting", occurredAt: "2026-11-02T00:00:00.000Z", status: "confirmed", // confirmed: another user's draft is missing to the reader (F-016 CR-F016-02 A)
         });
         records.push({ id, scope, sensitivity, subject, responsiblePerson: owner });
       }

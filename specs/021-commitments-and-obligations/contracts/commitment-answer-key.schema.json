@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f021/commitment-answer-key-entry",
+  "title": "One commitment answer-key entry: the expected results for one FR-032 case and one seeded user (F-021 FR-033; data-model section 8)",
+  "description": "Test only. Written by data/synthetic/commitment-answer-key.ts before the items are generated. Never loaded by the hub or a mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["caseId", "frItem", "seededUser", "backends"],
+  "properties": {
+    "caseId": {
+      "type": "string",
+      "anyOf": [
+        { "pattern": "^COM-IN-[0-9]{2}$" },
+        { "pattern": "^COM-SCHED-(DEFAULT|CHANGED|UNREADABLE)$" },
+        { "pattern": "^COM-[A-Z0-9-]+$" }
+      ]
+    },
+    "frItem": { "type": "string", "pattern": "^(1|2|3|4|5|6|7|8|9|10|10a|11|12)$" },
+    "seededUser": { "type": "string", "format": "uuid" },
+    "list": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["filter", "rows", "total"],
+        "properties": {
+          "filter": { "$ref": "#/$defs/filter" },
+          "rows": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["caseId", "pinnedGroup"],
+              "properties": {
+                "caseId": { "type": "string", "pattern": "^COM-[A-Z0-9-]+$" },
+                "pinnedGroup": { "type": ["string", "null"], "enum": ["overdue", "due-soon", null] }
+              }
+            }
+          },
+          "total": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "board": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["column", "columnTotals"],
+      "properties": {
+        "column": { "type": ["string", "null"], "enum": ["open", "in-progress", "overdue", "done", null] },
+        "columnTotals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["open", "in-progress", "overdue", "done"],
+          "properties": {
+            "open": { "type": "integer", "minimum": 0 },
+            "in-progress": { "type": "integer", "minimum": 0 },
+            "overdue": { "type": "integer", "minimum": 0 },
+            "done": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["opens"],
+      "properties": {
+        "opens": { "type": "boolean" },
+        "dueState": { "type": "string", "enum": ["overdue", "due-soon", "none"] },
+        "madeTo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {
+            "state": { "type": "string", "enum": ["named", "hidden", "none"] },
+            "personId": { "type": "string", "format": "uuid" },
+            "more": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["people", "history"],
+          "properties": {
+            "people": { "type": "integer", "minimum": 0 },
+            "history": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "consultedShown": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+        "informedShown": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+        "sourceShown": { "type": "boolean" },
+        "maskedFields": { "type": "array", "items": { "type": "string", "enum": ["description", "closureNote", "historyClosureNote"] } },
+        "historyFields": { "type": "array", "items": { "type": "string", "enum": ["due-date", "owner", "status"] } }
+      }
+    },
+    "registerLists": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["personLists", "organisationLists", "timelineEntries"],
+      "properties": {
+        "personLists": { "type": "array", "items": { "$ref": "#/$defs/listedOn" } },
+        "organisationLists": { "type": "array", "items": { "$ref": "#/$defs/listedOn" } },
+        "timelineEntries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["recordId", "group", "position"],
+            "properties": {
+              "recordId": { "type": "string", "format": "uuid" },
+              "group": { "type": "string", "enum": ["overdue", "upcoming", "history"] },
+              "position": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "home": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dueThisWeek", "dueSoonCard", "tileShown"],
+      "properties": {
+        "dueThisWeek": { "type": "integer", "minimum": 0 },
+        "dueSoonCard": { "type": "array", "maxItems": 5, "items": { "type": "string", "pattern": "^COM-[A-Z0-9-]+$" } },
+        "tileShown": { "type": "boolean" }
+      }
+    },
+    "writes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action", "allowed"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["create", "update", "change-owner", "change-consulted-informed", "change-status", "board-move", "close", "cancel", "reopen", "soft-delete", "archive", "restore", "delete", "add-link", "end-link"]
+          },
+          "allowed": { "type": "boolean" },
+          "reason": {
+            "type": "string",
+            "enum": ["not_allowed", "never_deleted", "already_removed", "not_removed", "required", "not_on_list", "retired_value", "source_not_openable", "owner_cannot_own", "wrong_side_role", "record_not_found", "name_not_allowed", "closure_note_required", "cancel_reason_required", "commitment_removed", "not_on_this_commitment", "bad_date", "conflict"]
+          },
+          "field": { "type": "string", "maxLength": 40 }
+        }
+      }
+    },
+    "reminders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schedule", "day", "kind", "days", "recipients", "titleShown"],
+        "properties": {
+          "schedule": { "type": "string", "enum": ["default", "changed", "unreadable"] },
+          "day": { "type": "string", "format": "date" },
+          "kind": { "type": ["string", "null"], "enum": ["due-in-days", "due-tomorrow", "due-today", "overdue", null], "description": "null for a commitment above general (reference and link only)" },
+          "days": { "type": ["integer", "null"], "minimum": -400, "maximum": 60, "description": "null for a commitment above general" },
+          "recipients": { "type": "array", "uniqueItems": true, "items": { "type": "string", "format": "uuid" } },
+          "titleShown": { "type": "boolean" }
+        }
+      }
+    },
+    "backends": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["system", "connectorTests"],
+        "properties": {
+          "system": { "type": "string", "pattern": "^SYS-[0-9]{3}$" },
+          "connectorTests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["test", "expected"],
+              "properties": {
+                "test": { "type": "string", "maxLength": 120 },
+                "expected": { "type": "string", "maxLength": 200 }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "owner": { "type": "string", "format": "uuid" },
+        "status": { "type": "string", "enum": ["open", "closed", "all", "in-progress", "done", "cancelled"] },
+        "dueState": { "type": "string", "enum": ["overdue", "due-soon"] },
+        "madeBy": { "type": "string", "enum": ["client", "stakeholder"] },
+        "dueFrom": { "type": "string", "format": "date" },
+        "dueTo": { "type": "string", "format": "date" },
+        "role": { "type": "string", "format": "uuid" },
+        "column": { "type": "string", "enum": ["open", "in-progress", "overdue", "done"] },
+        "q": { "type": "string", "minLength": 2, "maxLength": 100 }
+      }
+    },
+    "listedOn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recordId", "listed", "overdueMarked"],
+      "properties": {
+        "recordId": { "type": "string", "format": "uuid" },
+        "listed": { "type": "boolean" },
+        "overdueMarked": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -25,7 +25,7 @@ const settingsFor = (variables: Record<string, string>, hasTokenSource = true) =
 describe("the defaults of the connector specification section 6", () => {
   it("are the test-only values", () => {
     expect(settingsFor(SIMULATED)).toMatchObject({
-      mode: "simulated", messagingUrl: "https://127.0.0.1:3448", workflowUrl: "https://127.0.0.1:3448",
+      mode: "simulated", messagingUrl: "https://127.0.0.1:3451", workflowUrl: "https://127.0.0.1:3451",
       attemptTimeoutMilliseconds: 3000, attemptCap: 3, backOffMilliseconds: 200, callBudgetMilliseconds: 12_000,
       breakerThreshold: 5, breakerOpenMilliseconds: 30_000, requestsPerSecond: 20, maximumMessageBytes: 1024, minimumTls: "TLSv1.2",
       queue: "srih-hub-events", topic: "srih-hub-events-topic", subscription: "srih-hub-events-sub", heldAsideQueue: "srih-held-aside",
@@ -85,7 +85,7 @@ describe("t_mode_03 each missing condition is named", () => {
 
 describe("t_tls_01 only https at TLS 1.2 or higher", () => {
   it("refuses an http address and an older TLS version", () => {
-    expect(() => settingsFor({ ...SIMULATED, CON22_SIMULATED_URL: "http://127.0.0.1:3448" })).toThrow("https");
+    expect(() => settingsFor({ ...SIMULATED, CON22_SIMULATED_URL: "http://127.0.0.1:3451" })).toThrow("https");
     expect(() => settingsFor({ ...SANDBOX, CON22_SANDBOX_MESSAGING_URL: "http://srih-sandbox.servicebus.windows.net" })).toThrow("https");
     expect(() => settingsFor({ ...SIMULATED, CON22_MIN_TLS: "TLSv1.1" })).toThrow("CON22_MIN_TLS");
     expect(settingsFor({ ...SIMULATED, CON22_MIN_TLS: "TLSv1.3" }).minimumTls).toBe("TLSv1.3");

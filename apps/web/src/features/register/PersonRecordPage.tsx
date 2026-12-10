@@ -1,23 +1,27 @@
 // A person's record page (F-014 FR-003, FR-005, FR-014, FR-016; contract register-screens-ui.md UI-02): the name and
 // marks, Details, Owners (or "Responsible person" for an internal person), Roles seen, and the linked Commitments,
-// Issues, Risks and Documents. No timeline and no assessment (F-016, F-025). A person the user may not open and one
-// that does not exist show F-013's same not-found page, so the page never says which.
+// Issues, Risks and Documents. The interaction history (F-016) has its own "Interactions" tab (RecordHistory). The
+// relationship status pill and the assessment sections (F-025) come through the record-page slots, so a hub without that
+// feature shows none. A person the user may not open and one that does not exist show F-013's same not-found page,
+// so the page never says which.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clearEditRequest, isEditRequestedFor } from "./edit-request";
 import { Icon } from "../../shared/components/Icon";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import "../../shared/theme-components/theme-components.css";
-import { formatDate } from "../../shared/format/date-time";
+import { HistoryListener } from "../../shared/timeline/history-listener";
 import { ChipsRow } from "../../shared/records/ChipsRow";
 import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import type { DetailField } from "../../shared/records/DetailSections";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { QuickLinkRow } from "../../shared/records/QuickLinkRow";
+import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import { RecordForm, type SendFieldChange } from "../../shared/records/RecordForm";
 import { RecordTabs, useNarrowScreen } from "../../shared/records/RecordPage";
 import { TitleRow } from "../../shared/records/RecordHeader";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
 import { ConfirmRecord } from "./ConfirmRecord";
+import { LinkedCommitments } from "./LinkedCommitments";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
@@ -28,6 +32,9 @@ import { REGISTER_WORDS } from "./register-messages";
 import { recordPathOf, STAKEHOLDERS_PATH } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { RolesSeenSection } from "./RolesSeenSection";
+import { interactionTabsOf } from "./RecordHistory";
+import { LogInteractionButton } from "./LogInteractionButton";
+import { useLastContact } from "./useLastContact";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { useRegisterRead } from "./useRegisterRead";
 
@@ -126,12 +133,12 @@ function countTilesOf(linked: PersonRecordView["linked"]): CountTile[] {
 }
 
 /**
- * The page's content once the person is read (F-050 FR-023, FR-024, FR-053 to FR-059; design-system.md 12.1, "Before
- * F-016 is merged"):
+ * The page's content once the person is read (F-050 FR-023, FR-024, FR-053 to FR-059; design-system.md 12.1):
  * - the back link (the title row);
  * - the header card, with the page's actions at its top right and the roles line across its bottom;
  * - the Edit form while it is open;
- * - two columns: the tabs Summary, Details and Roles seen on the left; the count tiles, "Key facts" and Owners on the right.
+ * - two columns: the tabs Summary, Interactions, Details and Roles seen on the left; the count tiles, "Key facts" and
+ *   Owners on the right. On Interactions the history takes the page, with the chosen interaction on its right.
  * "Roles seen" is the content of its tab and is drawn nowhere else.
  */
 export function PersonRecordContent({ person, onChanged }: { person: PersonRecordView; onChanged?: () => void }) {
@@ -139,14 +146,14 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
   // Already open when the user chose Edit in the list's detail panel.
   const [editing, setEditing] = useState(() => isEditRequestedFor(person.id));
   useEffect(() => clearEditRequest(), []);
-  const client = useRegisterClient();
-  // The person's own record has no last contact; the card view of the same record does, and asks for nothing else.
-  const card = useRegisterRead(`person-card:${person.id}:${person.version}`, () => client.getPersonCard(person.id));
-  const lastContact = card.state.status !== "ready" ? "" : card.state.value.lastContact === null ? "None yet" : formatDate(card.state.value.lastContact);
+  const lastContact = useLastContact(person.id);
+  // Held here so the "Next steps" quick link can open the Commitments tab (F-021, CR-F021-09).
+  const [chosenTab, setChosenTab] = useState("summary");
   // The directory keeps internal people (FR-023), and an archived record is not changed: no Edit for either.
   const mayEdit = onChanged !== undefined && !internal && !person.archived && person.allowedActions.includes("edit");
   const name = person.displayName ?? "";
-  // Every action is a secondary button. The amber primary ("Log interaction") arrives with F-016.
+  const slots = recordPageSlotsOf("person");
+  // The page's own actions are secondary buttons; the one amber primary is "Log interaction" (design-system.md 12.1).
   const actions = (
     <>
       {mayEdit && !editing && <SecondaryButton label="Edit" onClick={() => setEditing(true)} />}
@@ -156,6 +163,8 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
       {onChanged !== undefined && !person.archived && person.unverified && person.registerActions.mayConfirm && (
         <ConfirmRecord kind="person" id={person.id} version={person.version} onChanged={onChanged} />
       )}
+      {/* Not while editing: the form's Save is then the one primary action. */}
+      {!person.archived && !editing && <LogInteractionButton subject={{ recordType: "person", recordId: person.id }} />}
     </>
   );
   return (
@@ -172,8 +181,10 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
             roles={person.rolesSeen.map((role) => ({ name: role.roleName, count: role.count, lastDate: role.lastDate }))}
             allowedActions={person.allowedActions}
           />
+          {/* F-025: the relationship status, far right of the roles line. */}
+          {slots.headerMark !== undefined && <span className="register-roles-status">{slots.headerMark(person)}</span>}
         </div>
-        <QuickLinkRow recordId={person.id} />
+        <QuickLinkRow recordId={person.id} onNextSteps={() => setChosenTab("commitments")} />
       </RecordPageHeader>
       {mayEdit && editing && (
         <PersonEdit
@@ -183,15 +194,22 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
       )}
       <div className="register-columns">
         <div className="register-column-main">
-          <RecordTabs tabs={[
-            { id: "summary", label: "Summary", content: <LinkedRecordsSection linked={person.linked} /> },
-            { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
-            { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },
-          ]} />
+          <HistoryListener.Provider value={lastContact.listener}>
+            <RecordTabs chosen={chosenTab} onChoose={setChosenTab} tabs={[
+              {
+                id: "summary", label: "Summary",
+                content: <><LinkedRecordsSection linked={person.linked} />{slots.summarySections?.(person)}</>,
+              },
+              { id: "commitments", label: "Commitments", content: <LinkedCommitments commitments={person.linked.commitments} /> },
+              ...interactionTabsOf("person", person),
+              { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
+              { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },
+            ]} />
+          </HistoryListener.Provider>
         </div>
         <div className="register-column-side">
           <CountTiles tiles={countTilesOf(person.linked)} />
-          <KeyFactsCard facts={[{ label: "Last contact", content: lastContact }]} sensitivity={person.sensitivity} trust={person.trust} />
+          <KeyFactsCard facts={[{ label: "Last contact", content: lastContact.words }]} sensitivity={person.sensitivity} trust={person.trust} />
           {internal || person.owners === undefined ? (
             <section data-testid="responsible-person">
               <h3>Responsible person</h3>

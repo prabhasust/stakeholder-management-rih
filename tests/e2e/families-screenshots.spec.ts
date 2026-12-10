@@ -36,7 +36,9 @@ const rows = (page: Page) => list(page).locator("[data-stakeholder-id]");
 
 async function openList(page: Page): Promise<void> {
   await moveTo(page, "/stakeholders");
-  await expect(rows(page).first()).toBeVisible();
+  // A picture is of the finished page, not a speed check (WVR-PERF-01): the local list can take about 6 s while its
+  // three filter-option reads run beside it, so wait up to 15 s for the first row.
+  await expect(rows(page).first()).toBeVisible({ timeout: 15_000 });
   // The filters arrive after the rows; the picture is of the finished page.
   await expect(list(page).getByTestId("list-filters")).toBeVisible();
 }

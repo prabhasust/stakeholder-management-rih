@@ -90,8 +90,11 @@ describe("T-LOG-01 one entry for each change, export and refusal (FR-015)", () =
     expect(changed.map((entry) => entry.srih_action)).toEqual(["edit"]);
     expectWhoWhenWhatOutcome(changed[0], lead.hubUserId, "edit", "allowed");
 
-    const latest = ok(await world.recordsFor(lead).read("interaction", id, ["subject"])).version;
-    const archived = await entriesOf(lead, (records) => records.archive("interaction", id, latest));
+    // F-016 CR-F016-02 B and F-021 CR-F021-02 A: the hub's archive of an interaction or a commitment is the Data Steward's
+    // alone, so the lead archives a position made for this step. The entry's shape is what this test holds.
+    const commitment = ok(await world.recordsFor(lead).create("position", sample.position({ responsiblePerson: lead.hubUserId })));
+    const latest = ok(await world.recordsFor(lead).read("position", commitment.id, ["title"])).version;
+    const archived = await entriesOf(lead, (records) => records.archive("position", commitment.id, latest));
     expect(archived.map((entry) => entry.srih_action)).toEqual(["archive"]);
     expectWhoWhenWhatOutcome(archived[0], lead.hubUserId, "archive", "allowed");
 
@@ -126,7 +129,8 @@ describe("T-LOG-02 a logged read writes one entry per request; a general read wr
 
   it("fr_016 an opened opinion field is one entry naming the field, never its value", async () => {
     const { connector, context } = maker();
-    const made = ok(await connector.createRecord(context(), "interaction", sample.interaction({ notes: OPINION_VALUE })));
+    const made = ok(await connector.createRecord(context(), "interaction", sample.interaction({ notes: OPINION_VALUE, responsiblePerson: networkEngager.hubUserId })));
+    // Owned by the reader on purpose: another user's draft is missing to them (F-016 CR-F016-02 A), and this test is about the field.
     const written = await entriesOf(networkEngager, (records) => records.read("interaction", made.id));
     expect(written).toHaveLength(1);
     expect(written[0]).toMatchObject({ srih_receipt: "field", srih_recordids: made.id, srih_recordcount: 1 });
@@ -173,8 +177,9 @@ describe("T-LOG-14 a read of more than 100 logged records writes linked parts (F
 
   it("fr_015 the pack's bulk read gives 2 parts and 250 give 3, and who saw what finds the 101st and the 250th", async () => {
     // The size of the first read is the pack's own count (the answer key's EV-005 entry), not a number typed here: pack 2.7.0
-    // added two retail-facing issues (F-050 DS-TRUST-4 and -5) to the 101 bulk ones, so it is 103 (parts of 100 and 3), and
-    // the next pack that adds one will change the key and not this test.
+    // added two retail-facing issues (F-050 DS-TRUST-4 and -5) to the 101 bulk ones and pack 2.18.0 one more (F-026's
+    // accountability issue), so it is 104 (parts of 100 and 4), and the next pack that adds one will change the key and not
+    // this test.
     const reader = userOf(eventOf("EV-005").hubUserId);
     const firstRead = expectedLogEntries.find((entry) => entry.eventId === "EV-005")!.recordCount as number;
     expect(firstRead, "the pack's bulk read is more than 100 records").toBeGreaterThan(100);

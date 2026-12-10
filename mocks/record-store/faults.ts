@@ -33,8 +33,17 @@ export function malformedPage(fixture: ColumnValues): Reply {
   return { status: 200, body: { value: [fixture] } };
 }
 
-/** `duplicate`: the first row of a page comes twice. The page stays within the contract's 100-row limit. */
+/**
+ * `duplicate`: how many real rows a page may hold. The duplicate is an extra row, so a full page keeps one place
+ * free for it and stays within the contract's 100-row limit. The next link starts after the last real row shown,
+ * so no row is lost at a page boundary.
+ */
+export function pageSizeForFault(mode: FaultMode, pageSize: number): number {
+  return mode === "duplicate" ? Math.min(pageSize, MAX_PAGE_ROWS - 1) : pageSize;
+}
+
+/** `duplicate`: the first row of a page comes twice. The page was sized by `pageSizeForFault`, so no row is cut. */
 export function withDuplicateRow<T>(rows: T[]): T[] {
   if (rows.length === 0) return rows;
-  return [rows[0], ...rows].slice(0, MAX_PAGE_ROWS);
+  return [rows[0], ...rows];
 }

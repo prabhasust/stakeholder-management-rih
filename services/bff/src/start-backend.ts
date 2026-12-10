@@ -58,6 +58,12 @@ export interface StartBackendOptions {
   elevationStore?: ElevationRecordStore;
   /** F-019 (T022): CON-11 and the user's assistant token, built by the caller. Absent, the ask route answers 503. */
   assistant?: BackendOptions["assistant"];
+  /** F-041: CON-23 and the SaaS stores, built by the caller. Absent, every SaaS route answers 503. */
+  saas?: BackendOptions["saas"];
+  /** Test only (F-018): `createBackendServer` refuses it outside a simulated test harness. */
+  calendarMatchingTestSwitch?: boolean;
+  /** Test only (F-025): `createBackendServer` refuses it outside a simulated test harness. */
+  relationshipClock?: () => Date;
 }
 
 export interface StartedBackend {
@@ -116,7 +122,10 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     // F-019 (T022): the outbox this start already holds now reaches the server, for the assistant's `ai.query` events.
     assistant: options.assistant,
     securityEvents: options.securityEvents,
-    membership: { record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
+    saas: options.saas,
+    calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
+    relationshipClock: options.relationshipClock,
+    membership:{ record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

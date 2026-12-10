@@ -1,0 +1,19 @@
+{
+  "$id": "srih:canonical/commitment-history",
+  "title": "Commitment history (one change of a commitment's due date, owner or status; created and read, never changed)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_commitmenthistory",
+  "x-scope-rule": "child-of:srih_commitment",
+  "x-includes": ["common"],
+  "x-required-on-create": ["commitment", "field", "actedBy", "actedOn"],
+  "properties": {
+    "commitment": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "field": { "type": "string", "enum": ["due-date", "owner", "status"], "x-data-class": "general" },
+    "fromValue": { "type": ["string", "null"], "maxLength": 100, "x-data-class": "general" },
+    "toValue": { "type": ["string", "null"], "maxLength": 100, "x-data-class": "general" },
+    "closureNote": { "type": ["string", "null"], "maxLength": 4000, "x-data-class": "sensitive" },
+    "actedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "actedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

@@ -28,7 +28,7 @@ interface AssistantPort {
 | No user, or `identity.kind` other than `signed-in` | failure `forbidden`; no call made |
 | `questionText` empty or over 2,000 characters | failure `bad_data`, `fieldName: "questionText"`; no call made |
 | Breaker open | failure `unavailable` at once; no call made |
-| Reply with a message activity | success `message` with `answerText` (may be empty) and `citations` (0 to 50, each mapped by `mapping.ts`). The connector does not judge the message: the BFF's `answer-view.ts` turns a message with no text or no citation into `no_sources_found` (plan feedback 2 item 10) |
+| Reply with a message activity | success `message` with `answerText` (may be empty) and `citations` (0 to 167, CR-F016-10; each mapped by `mapping.ts`). The connector does not judge the message: the BFF's `answer-view.ts` turns a message with no text or no citation into `no_sources_found` (plan feedback 2 item 10) |
 | Reply with no message activity and no `srih.writeRefused` or `srih.declined` event | success `no_message` (the BFF answers `no_sources_found`) |
 | Reply with event `srih.writeRefused` | success `write_refused` |
 | Reply with event `srih.declined` (and no `srih.writeRefused`) | success `declined`; any text in the stream is dropped (CR-F028-02). The connector maps the vendor shape only; it never reads the assistant's text to decide a decline |

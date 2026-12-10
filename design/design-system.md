@@ -6,34 +6,222 @@ design reference for every feature that changes a screen.
 **Version 2 (about 08:30, 7 Dec 2026):** the product owner supplied a second reference and decided it is the theme ("take
 this theme for F-051"). It replaces the theme of version 1 (teal sidebar, amber header line, round title badges, kind strips).
 
+**Version 3 (8 Dec 2026, about 14:20):** the product owner supplied a third reference and a typography and colour brief,
+and decided that **every screen follows this theme**. Section 0 records it. Where section 0 differs from **any** other
+section (including the serif titles, amber buttons, mint and deep green in sections 4, 8, 9, 12 and 13, and the version 2
+target in section 1), section 0 wins. Feature F-052 applies it (see section 0.4) and brings those sections to version 3.
+
 **Owner of the decisions:** the product owner. The coordinator agent drafted this file from the owner's brief and
 references.
 
+## 0. Theme version 3 (owner, 8 Dec 2026)
+
+### 0.1 Reference
+
+- A concept screen, "Relationship overview", supplied by the product owner.
+- **Held outside the repository**, because it shows a real organisation's name and logo. We take only its theme and
+  layout patterns, never its name, logo or wording (F-051 FR-027 still applies).
+- **What it shows:**
+  - a light, barely blue sidebar with outline icons and a pale blue selected item;
+  - a very light blue-grey canvas (sampled `#F2F6FC`) and white cards with thin cool-grey borders;
+  - a **sans-serif** page title (no serif display face);
+  - a **navy** primary button with white text, and white outlined secondary controls;
+  - pill role filters;
+  - a KPI strip in one card, divided by hairlines;
+  - quiet grey role chips, and pale amber status pills;
+  - a table with a pale grey header row;
+  - green, amber and grey progress bars for status counts.
+
+### 0.2 The owner's values (exact)
+
+| Text | Size | Weight | Colour |
+|---|---:|---:|---|
+| Page title | 18px | 500 | `#465469` |
+| Section headings | 13px | 500 | `#465469` |
+| Body, navigation and tables | 12px | 400 | `#596779` |
+| Supporting details (metadata) | 11px | 400 | `#667085` |
+| KPI numbers | 20px | 500 | `#465469` |
+
+| Surface | Value |
+|---|---|
+| Sidebar background | `#F1F6FB` |
+| Selected menu item background | `#E3ECF7` |
+| Primary button | navy fill, white label |
+
+### 0.3 The owner's rules (exact intent)
+
+- **Typography-only refinement of the existing layout.**
+  - Keep card dimensions, column widths, sidebar width, row heights, padding, margins, button dimensions and icon sizes.
+  - Do not shrink containers, tighten spacing, reduce row heights or scale the whole interface.
+  - The smaller text gives more breathing room **within** the existing panels.
+- **Muted slate text:** `#465469` for headings, `#596779` for body and `#667085` for secondary text.
+- **White labels on navy buttons.**
+- **All screens** follow this theme, including the shell, Home and every merged feature's screens.
+- **No speed test** is run for this change until the end-to-end pass (owner, 8 Dec 2026; WVR-PERF-01).
+
+### 0.4 What F-052 settles (not given by the owner)
+
+- **Values the owner did not give:** the exact navy value, the canvas and border values, and the dark and contrast sets.
+  - Each is sampled from the reference or derived from it, and shown to the owner in the spec.
+  - Each is proved by the contrast report: AA for 11px and 12px text, and for white on navy.
+- **Values sampled from the reference by the coordinator (PROPOSAL, 8 Dec 2026).** The owner's values in 0.2 win over
+  these. F-052's spec shows them to the owner.
+
+  | Role | Sampled value |
+  |---|---|
+  | Primary button (navy) | `#28375D` (hover derived darker) |
+  | Canvas | `#F2F6FC` |
+  | Card | `#FFFFFF` |
+  | Card border and dividers | `#E6E9EF` |
+  | Table header row | `#ECEFF5` |
+  | Role chip background | `#EDF0F6` |
+  | Selected filter pill | `#E3ECF7` (the owner's selected value; the reference shows `#DDE7F3`) |
+  | Selected menu item edge | a thin warm accent bar, `#DF9271` |
+  | Attention status pill background | `#FBF1D7` (text colour derived for contrast) |
+  | Progress bars: good, warning, neutral, track | `#64B46E`, `#FAB14D`, `#9BA6B6`, `#E8EEF2` |
+- **Line heights:** keep each text's row height. Line-height tokens change only where a smaller size needs it to hold
+  the same row height.
+- **Brand:** the brand setting may still change the brand and accent colours. The product mark stays the placeholder.
+
+### 0.5 Palette revision (owner, 9 Dec 2026; FU-F052-06)
+
+The owner's revised palette: a navy summary strip, one orange primary action and a pale-blue sidebar, the rest calm.
+**Where it differs from 0.2 to 0.4, this wins** (light set only). The owner's rule: change background, text, border and
+icon colours through tokens only; keep all content, font sizes, weights, component sizes, spacing and layout; keep
+orange on the primary action and small navigation accents.
+
+| Element | Owner's value | Token (light set) |
+|---|---|---|
+| Page background | `#F6F8FB` | `color.canvas` |
+| Sidebar | `#EFF5FC` | `color.sidebar.background` |
+| Selected menu item | `#DDEAF8` | `color.sidebar.current.background` |
+| Header and cards | `#FFFFFF` | `color.surface` (the top bar now takes it too) |
+| KPI strip (Home) | `#20365D` | `color.brand.primary` |
+| KPI numbers / labels | `#FFFFFF` / `#CCD9EB` | `color.brand.onPrimary` / `color.brand.line` |
+| Primary button | `#F47721` with `#141C4E` text | `color.brand.accent` / `color.brand.onAccent` |
+| Headings / body text | `#405473` / `#5D6D83` | `color.text.heading` / `color.text` (and the sidebar text) |
+| Card borders | `#D9E3EE` | `color.border.hairline` |
+
+**Values the coordinator set (PROPOSAL, not given by the owner):**
+- Primary button hover `#E0661A` (dark navy text on it is 4.66 to 1).
+- Selected menu item bar `#D35D0E`: a deeper orange, because `#F47721` on the selected fill is 2.29 to 1 and an
+  interface part needs 3 to 1 (3.22 to 1 at this value).
+- Pale brand tint `#E8EFF8` (was `#E3ECF7`) and avatar background `#EBEEF5` (was `#E8ECF4`), so the owner's body text
+  keeps 4.5 to 1 on them.
+- **Dark and contrast sets are unchanged**, apart from two effects of the shared tokens: the primary button takes the
+  accent (peach in dark), and the Home strip takes the dark brand colour (pale blue with dark text). A dark navy strip
+  in the dark set needs its own tokens, which is a token contract change (ADR and plan gate), so it is left for later.
+
+### 0.6 Darker sidebar (owner, 9 Dec 2026; replaced by 0.7)
+
+*Replaced the same day by 0.7; kept as history.* The owner asked for the left sidebar's background to be **two shades darker** than in 0.5. **This wins over 0.5 and
+section 6 for the sidebar** (light set only). Future changes keep the sidebar at this depth: do not lighten it back
+towards the page colour.
+
+A shade here is one step of 0.015 in OKLab lightness, with the hue kept. The other sidebar colours moved with the
+background so the sidebar still reads the same and still passes contrast. Nothing outside the sidebar changed.
+
+| Sidebar colour | Was (0.5) | Now | Token (light set) | Why it moved |
+|---|---|---|---|---|
+| Background | `#EFF5FC` | `#E5EBF2` | `color.sidebar.background` | the owner's request: two shades darker |
+| Hover | `#E9F0F9` | `#DFE6EF` | `color.sidebar.hover` | two shades darker too, so hover still shows |
+| Selected item | `#DDEAF8` | `#D3E0EE` | `color.sidebar.current.background` | two shades darker too, so it still stands out |
+| Divider | `#E6E9EF` | `#DCDFE5` | `color.sidebar.rule` | two shades darker too, so it still shows |
+| Labels | `#5D6D83` | `#56667C` | `color.sidebar.text` | 4.5 to 1 on the darker fill (4.88; hover 4.66) |
+| Secondary text | `#667085` | `#5E687D` | `color.sidebar.muted` | 4.5 to 1 on the darker fill (4.66) |
+| Selected-item bar | `#D35D0E` | `#CD5702` | `color.sidebar.current.bar` | 3 to 1 on the darker selected item (3.16) |
+
+The selected item's text (`#405473`, 5.73 to 1) is unchanged. The product mark's tile takes the sidebar background,
+so it darkens with it. The sidebar's labels are now a little darker than the body text in 0.5; that is intended.
+
+### 0.7 Slate sidebar (owner, 9 Dec 2026; words replaced by 0.8)
+
+*The owner rejected the dark navy words the same day: 0.8 replaces the sidebar colours below. The two rules at the end
+still hold.* The owner set the left sidebar's background to **`#8491A5`** (slate). **This wins over 0.5, 0.6 and section 6 for the
+sidebar** (light set only). Future changes keep this sidebar colour; change it only on the owner's word.
+
+White words on `#8491A5` reach only 3.19 to 1, so the sidebar's words are dark navy. The selected item keeps the
+owner's pale fill from 0.5, which now stands out clearly against the slate. Nothing outside the sidebar changed.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#8491A5` | `color.sidebar.background` | the owner's value |
+| Labels, icons and product name | `#091D3C` | `color.sidebar.text` | dark navy: 5.25 to 1 on the slate, 5.88 on hover |
+| Secondary text (group names, tagline, role) | `#1C263B` | `color.sidebar.muted` | 4.73 to 1 on the slate |
+| Hover | `#8D9AAE` | `color.sidebar.hover` | one step lighter than the slate, so the dark words gain contrast |
+| Divider | `#727F93` | `color.sidebar.rule` | one step darker than the slate, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | the owner's 0.5 value, back from 0.6 |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | the 0.5 value, back from 0.6; 3.22 to 1 on the pale fill |
+
+Two rules changed with it:
+- **Product name:** it now always takes the sidebar's text colour (`apps/web/src/shared/theme/apply-tokens.ts`). The
+  heading colour it used before is chosen for white cards and reads at 2.47 to 1 on the slate.
+- **Selected-item bar:** the contrast report checks it on the selected item's fill only, in the light set as already in
+  the contrast set, because the bar lies wholly on that fill (`shell.css`, `.nav-current-mark`). On the slate itself it
+  would be 1.23 to 1, which is never drawn.
+
+The product mark's tile, in the sidebar and on the sign-in page, takes the sidebar colour; its navy letter and edge
+read at 3.76 to 1.
+
+### 0.8 Slate sidebar with white words (owner, 9 Dec 2026; colours replaced by 0.9)
+
+*The owner moved the sidebar to the brand navy the same day: 0.9 replaces the colours below. The rule of light words,
+the white product mark and the white focus ring still hold.* **Rule: the sidebar is a slate with light words, never dark words on a dark fill.** The owner found dark navy words on
+the slate unreadable to the eye, and chose a slightly deeper slate so that white words pass 4.5 to 1 (white on the
+0.7 slate `#8491A5` is 3.19 to 1). **This wins over 0.5 to 0.7 and section 6 for the sidebar** (light set only).
+Future changes keep a slate sidebar with white words; change it only on the owner's word.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#66748A` | `color.sidebar.background` | the owner's choice: one step deeper than `#8491A5`, same blue-grey |
+| Labels, icons and product name | `#FFFFFF` | `color.sidebar.text` | 4.74 to 1 on the slate |
+| Secondary text (group names, tagline, role) | `#FFFFFF` | `color.sidebar.muted` | 4.74 to 1; no lighter grey passes on the slate, so size marks them |
+| Hover | `#5F6D81` | `color.sidebar.hover` | one step deeper, so white words gain contrast (5.26 to 1) |
+| Divider | `#7A899F` | `color.sidebar.rule` | one step lighter than the slate, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | unchanged: a pale pill on the slate (3.88 to 1 against it) |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | unchanged; 3.22 to 1 on the pale fill |
+
+Two more parts follow the white words, because navy reads at about 2.5 to 1 on the slate:
+- **Product mark** (`component.mark.text`): the letter and edge take the sidebar text colour, in the sidebar and on
+  the sign-in page, where the tile also takes the sidebar colour.
+- **Focus ring inside the sidebar** (`shell.css`, `.shell-sidebar :focus-visible`): it takes the sidebar text colour.
+  The user menu's white panel keeps the navy ring.
+
+The contrast report checks both through the sidebar text pair. It no longer lists the navy ring and navy mark on the
+sidebar (F-052 data-model.md section 4 lists them; that model predates this decision).
+
+### 0.9 Navy sidebar (owner, 9 Dec 2026)
+
+The owner set the left sidebar's background to **`#20365D`**, the brand navy of the Home summary strip. **This wins
+over 0.5 to 0.8 and section 6 for the sidebar** (light set only). Future changes keep the navy sidebar with light
+words; change it only on the owner's word. The rule of 0.8 stands: light words on the dark fill, never dark words.
+
+| Sidebar colour | Now | Token (light set) | Why |
+|---|---|---|---|
+| Background | `#20365D` | `color.sidebar.background` | the owner's value |
+| Labels, icons and product name | `#FFFFFF` | `color.sidebar.text` | 12.02 to 1 on the navy |
+| Secondary text (group names, tagline, role) | `#CCD9EB` | `color.sidebar.muted` | 8.41 to 1; the same pale blue as the labels on the Home strip |
+| Hover | `#2F466F` | `color.sidebar.hover` | a lighter navy, so hover shows; white is 9.43 to 1 on it |
+| Divider | `#3A517A` | `color.sidebar.rule` | a lighter navy, so it shows (decorative) |
+| Selected item | `#DDEAF8` | `color.sidebar.current.background` | unchanged: a pale pill on the navy |
+| Selected item's words | `#405473` | `color.sidebar.current.text` | unchanged; 6.29 to 1 on the pale fill |
+| Selected-item bar | `#D35D0E` | `color.sidebar.current.bar` | unchanged; 3.22 to 1 on the pale fill |
+
+The product mark (white letter and edge) and the white focus ring inside the sidebar are as in 0.8.
+
 ## 1. Visual references
 
-1. **Theme reference (owner, 7 Dec 2026, version 2).** A concept of a relationship-intelligence workspace, supplied by the
-   product owner.
-   - **Held outside the repository**, because it shows a real organisation's name and logo.
-   - **We take only its theme and patterns**, never its name, logo, wording or exact layout (F-051 FR-027):
-     - a deep green full-height sidebar holding the product mark with a short tagline, icon-and-label navigation (the
-       current item on a pale mint pill), "Reports" and "Settings" at the foot, and the signed-in user's avatar, name and
-       role at the bottom;
-     - a warm off-white canvas;
-     - a top bar on the canvas holding a breadcrumb, a wide search field with its keyboard hint, a quiet "demo data" pill,
-       notifications and the avatar;
-     - a large **serif** page title with a muted subtitle;
-     - an **amber** primary button with dark text, and a white outlined secondary control;
-     - pill filters;
-     - a KPI strip of large numbers with labels, in one white card divided by hairlines;
-     - white cards with a thin warm border and large radius, with plain bold titles;
-     - list rows that start with a pale green rounded icon tile and show pale role chips, initials avatars, pale amber
-       status pills and a chevron;
-     - a table with a light grey header row;
-     - progress bars for status counts;
-     - generous white space.
-2. **Design target:** `specs/051-design-system-families-for/design/target.html` (redrawn for version 2). Open it in a
-   browser. It has two panels, Home and the stakeholder list with its detail panel, built only from the synthetic pack's
-   invented cast. This is the acceptance picture.
+1. **Theme reference (owner, 8 Dec 2026, version 3).** Section 0.1 describes it. It is held outside the repository, and
+   we take only its theme and patterns, never its name, logo, wording or exact layout (F-051 FR-027).
+2. **Layout patterns kept from the version 2 reference (owner, 7 Dec 2026):** a full-height sidebar with the product mark,
+   a short tagline, icon-and-label navigation and the signed-in user at the bottom; a top bar on the canvas; pill filters; a
+   KPI strip in one card divided by hairlines; list rows with an icon tile, chips, initials avatars, status pills and a
+   chevron; progress bars for status counts. Version 3 changes their type and colour, not their size or place.
+3. **Design target:** `specs/052-theme-version-3-light/design/target.html`. Open it in a browser. It shows Home, the
+   stakeholder list with its detail panel and the person page, at 1440 and 390 px wide, built only from the synthetic
+   pack's invented cast. This is the acceptance picture. Where a detail of the picture and section 5 differ, section 5 wins.
 
 ## 2. Why the app looks bare today (found 7 Dec 2026)
 
@@ -64,16 +252,18 @@ references.
   - Sizes: 18 px in navigation, 20 px in icon tiles, 16 px inline.
   - Accessibility: decorative (`aria-hidden`) unless an icon is a button's only content, which then gets an accessible name.
   - New icons: a new icon is added to this set, never drawn inside a feature.
-- **No font file.** The serif display face is a system serif stack (§5). F-050 FR-012 holds.
+- **No font file.** Every text, titles included, uses the system interface stack (§5). F-050 FR-012 holds.
 
 ## 4. Layout
 
-- **Sidebar (deep green, full height):**
-  - Width: 264 px at 1280 px and over. At 768 to 1279 px it shows icons only (72 px), with names as tooltips and
-    accessible names. Under 768 px it is a drawer opened from a menu button.
-  - Top: the product mark and app name (from the profile), with the tagline "Relationship intelligence".
-  - Middle: the navigation groups from FS §9.3. Each item is an icon and a label. The current item sits on a pale mint pill
-    with dark green text, and carries `aria-current`.
+- **Sidebar (pale blue-grey, full height):**
+  - Width: 264 px at 1200 px and over. At 768 to 1199 px, or when collapsed, it shows icons only (72 px), with names as
+    tooltips and accessible names. Under 768 px a bottom bar (Home, Ask, More) replaces it, and "More" opens a panel with
+    the same navigation.
+  - Top: the product mark (drawn in brand primary) and app name (from the profile), with the tagline "Relationship
+    intelligence".
+  - Middle: the navigation groups from FS §9.3. Each item is an icon and a label. The current item sits on a pale blue
+    fill in medium weight, with a thin warm bar (3 by 15 px) at its left edge, and carries `aria-current`.
   - Foot: "Reports" and "Settings" where the role has them, above a divider. At the very bottom, the user block: the
     initials avatar, name and role, which opens the user menu (sign out, and any theme or density choice the shell offers).
 - **Top bar** (on the canvas, no fill, 64 px):
@@ -82,33 +272,35 @@ references.
     palette; the "Simulated data" pill (the SIMULATED DATA marker, restyled, always visible in simulated mode); the
     notifications button only when its feature exists; the avatar.
 - **Page:**
-  - A page header: a large serif title, a muted subtitle line, and the page's controls on the right (a period select, one
-    primary amber button).
+  - A page header: the page title (§5), a muted subtitle line, and the page's controls on the right (a period select, one
+    navy primary button).
   - Under the header, optional pill filters.
-  - Then the content in cards. Gutters are 32 px at 1280 px and over, and 16 px under 768 px. Gaps between cards are 24 px.
-- **Master and detail (lists):** at 1280 px and over, the list takes about 60% and the detail panel about 40%. At 768 to
-  1279 px the panel overlays the list from the right, 440 px wide. Under 768 px the panel is a full-screen sheet with a back
-  button.
+  - Then the content in cards. Gutters are 32 px on a wide screen, and 16 px under 768 px. Gaps between cards are 24 px.
+- **Master and detail (lists):** where the list's own stylesheet finds room for both, the list takes about 60% and the
+  detail panel about 40%. Where it does not, the panel overlays the list from the right, 440 px wide. Under 768 px the
+  panel is a full-screen sheet with a back button.
 - **Home:** a KPI strip across the top, then two columns at 1200 px and over (left about 60%, right about 40%). One column
   under 1200 px.
 
 ## 5. Typography
 
 - **Interface stack:** `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`.
-- **Display stack (page titles and KPI numbers only):** `ui-serif, "New York", Georgia, Cambria, "Times New Roman", serif`.
-  This is a system font, so no file is loaded.
+  It is a system font, so no file is loaded. Page titles use the same stack.
 
-| Role | Face | Size and line height | Weight | Colour |
-|---|---|---|---|---|
-| Page title | display | 40/48 px (28/36 under 768 px) | 600 | deep green |
-| KPI number | display | 32/40 px | 600 | deep green |
-| Card title | interface | 20/28 px | 600 | text |
-| Row title | interface | 16/22 px | 600 | text |
-| Body | interface | 15/22 px | 400 | text |
-| Secondary line, label, table header | interface | 14/20 px | 400 or 500 | muted (table header in text colour) |
-| Chip and pill | interface | 13/18 px | 500 | chip's text colour |
+| Role | Size | Weight | Colour (light) |
+|---|---|---|---|
+| Page title and record name | 18 px | 500 | heading slate `#465469` |
+| KPI and count-tile number | 20 px | 500 | heading slate |
+| Card, section, panel and dialog title | 13 px | 500 | heading slate |
+| Row title | 12 px | 500 | heading slate |
+| Table header, field label, tab and button label | 12 px | 500 | heading slate (white on navy) |
+| Body, navigation, table cell, input | 12 px | 400 | text `#596779` |
+| Secondary line and metadata | 11 px | 400 | muted `#667085`; text colour on any tinted surface |
+| Chip and pill | 11 px | 500 | the chip's text colour |
+| Input, select and text area under 768 px | 16 px | 400 | text, so a phone does not zoom into the field |
 
-- **New weight token:** `font.weight.medium` = 500.
+- **Weights:** 400 and 500 only. Nothing is 600 or 700.
+- **Line boxes:** the smaller text keeps each line's former height (`layout.css`), so no row, card or control moves.
 - **Case:** sentence case everywhere. `button.primary.case` becomes "none", and the validator accepts "none".
 - **Voice:** words follow FS §9.6.
 
@@ -116,25 +308,26 @@ references.
 
 | Role | Value | Use |
 |---|---|---|
-| Brand deep green | #0E3B2E | sidebar fill, page title, KPI numbers, links |
-| Brand green hover | #164C3C | sidebar item hover |
-| Mint (selected) | #DCEFE3 | current navigation item, selected filter pill, selected row |
-| Mint text | #0E3B2E | text on mint |
-| Sidebar text | #E7F0EB | navigation labels on the sidebar |
-| Sidebar muted | #A9C3B7 | tagline, user role |
-| Accent amber | #F2A93B | primary button fill, notification dot |
-| Text on amber | #1E2A25 | primary button text |
-| Canvas | #F6F4EE | page background |
+| Navy (brand primary) | #28375D | primary button fill, links, product mark |
+| Navy hover | #1C2745 | primary button under the pointer |
+| Label on navy | #FFFFFF | primary button text |
+| Heading slate | #465469 | titles, labels, numbers |
+| Text | #596779 | body, navigation and table text |
+| Muted text | #667085 | secondary lines and metadata, on white, canvas and sidebar only |
+| Canvas | #F2F6FC | page background |
 | Card | #FFFFFF | cards, panels, inputs |
-| Card border | #E6E2D8 | card and input borders, row dividers |
-| Text | #1E2A25 | body text |
-| Muted text | #5E6862 | secondary lines, labels |
-| Table header | #EEF0EC | table header row |
-| Icon tile | #E6F0EA background, #1F5A45 icon | row icons |
-| Role chip | #E4EEE7 background, #23463A text | role and kind chips |
-| Status pill, attention | #FCE7B3 background, #5A3B00 text | "Due soon", "Review", "Follow up" |
-| Status good, warning, neutral | #3E9A57, #F0A12E, #B7BDB8 | status dots and progress bars, always with a word |
-| Focus ring | #0E3B2E, 2 px, offset 2 px | every control |
+| Card border | #E6E9EF | card edges and row dividers |
+| Control edge | #7A8499 | inputs and selects |
+| Sidebar | #F1F6FB (hover #E9F0F9) | sidebar fill |
+| Selected | #E3ECF7 | current navigation item, selected filter pill, selected row |
+| Warm bar | #B7785D | the current item's bar, notification dot |
+| Table header | #ECEFF5 | table header row |
+| Icon tile | #EDF0F6 background, #465469 icon | row icons |
+| Role chip | #EDF0F6 background, #465469 text | role and kind chips |
+| Status pill, attention | #FBF1D7 background, #6B4A0B text | "Due soon", "Review", "Follow up" |
+| Status good, warning, neutral | #53955B, #B07D36, #7F8895 | status dots and progress bars, always with a word |
+| Progress track | #E8EEF2 | the unfilled part of a bar |
+| Focus ring | #28375D, 2 px, offset 2 px | every control |
 
 Dark and contrast values are worked out in the plan and proved by the contrast report. Colour is never the only signal
 (NFR-UX-04).
@@ -166,13 +359,13 @@ Dark and contrast values are worked out in the plan and proved by the contrast r
 | Component | Purpose |
 |---|---|
 | `AppShell`, `Sidebar`, `SidebarUser`, `TopBar`, `Breadcrumb`, `HeaderSearch`, `SimulatedPill` | the frame on every signed-in page |
-| `Page` | serif page title, subtitle, controls, optional filter pills, then content |
+| `Page` | page title, subtitle, controls, optional filter pills, then content |
 | `Card` | white bordered card with an optional plain title and a right-aligned link ("View all interactions ›") |
 | `KpiStrip` | up to four large numbers with labels in one card, divided by hairlines; a figure appears only where its feature supplies it |
 | `ListRow` | icon tile, title and secondary line, chips, avatar and name, status pill, chevron; the whole row is the link |
-| `IconTile` | pale green rounded square holding an outline icon |
-| `FilterPills` | single-select pills ("All", then values); the selected pill is mint |
-| `PrimaryButton` (amber), `SecondaryButton` (white, outlined), `GhostButton`, `IconButton` | buttons; one primary per view |
+| `IconTile` | pale slate rounded square holding an outline icon |
+| `FilterPills` | single-select pills ("All", then values); the selected pill is pale blue |
+| `PrimaryButton` (navy, white label), `SecondaryButton` (white, outlined), `GhostButton`, `IconButton` | buttons; one primary per view |
 | `Select` | white outlined select with a chevron (for example a period) |
 | `Toolbar`, `SearchField`, `FilterSelect`, `FilterChips` | list search and filters, with "Clear filters" |
 | `DataTable` | light grey header row, hairline rows, sortable columns, row selection, keyboard movement, paging |
@@ -190,9 +383,9 @@ This screen is built first. It is reviewed in the browser by the coordinator and
 reaches any other screen.
 
 - **Page header:**
-  - Title "Stakeholders" (serif).
+  - Title "Stakeholders".
   - Subtitle "People and organisations you can open".
-  - On the right, the primary amber action "New person" (only where the role allows it).
+  - On the right, the navy primary action "New person" (only where the role allows it).
 - **Filter pills:** "All", "People", "Organisations".
 - **Toolbar:**
   - search by name;
@@ -209,7 +402,7 @@ reaches any other screen.
   avatar.
 - **Selection:**
   - Selecting a row (click, or Up and Down then Enter) opens the detail panel.
-  - The selected row is mint with a 3 px deep green bar on its left edge, and has `aria-selected`.
+  - The selected row is pale blue with a 3 px navy bar on its left edge, and has `aria-selected`.
   - There is no bulk selection, because there is no bulk action.
 - **Detail panel:**
   - Header: avatar, name (row-title size), position and organisation, the status pill and the sensitivity badge.
@@ -224,7 +417,7 @@ reaches any other screen.
   - No match: "No stakeholders match these filters", with "Clear filters".
   - Error: the hub cannot be reached, with "Try again".
   - Masked field: "Hidden", with a lock.
-- **Focus:** the 2 px deep green ring with a 2 px offset on every control. The table is reachable by Tab, and arrow keys move
+- **Focus:** the 2 px navy ring with a 2 px offset on every control. The table is reachable by Tab, and arrow keys move
   within it. The panel traps focus while it overlays the list.
 - **Data:** the synthetic pack's invented cast only.
 - **Kept as it is:** everything the list does today. Search, card and table views, paging, links to records and create forms
@@ -233,7 +426,7 @@ reaches any other screen.
 ## 10. Home (phase 1b, after the first screen is accepted)
 
 - **Page header:**
-  - Title: the greeting in serif, by Canberra time ("Good morning, <first name>").
+  - Title: the greeting, by Canberra time ("Good morning, <first name>").
   - Subtitle: the app name and "Your overview".
   - Controls on the right: the period select and the primary action where the role allows it.
 - **Filter pills:** role filter pills arrive with F-015 (Role lens). Until then there are none.
@@ -271,11 +464,11 @@ screen is built. F-051 builds the parts its own screens use, and the owning feat
 ### 12.1 Record page ("stakeholder 360"): F-051 person and organisation pages; F-016 adds the history
 
 - **Record header:**
-  - a large mint initials circle (96 px);
-  - the name as a serif page title;
+  - a large pale blue initials circle (96 px);
+  - the name as the page title;
   - the position and organisation on one muted line;
   - "Relationship owner: <name>" below.
-  - On the right: the secondary action ("Create briefing", where the briefing feature exists) and the amber primary action
+  - On the right: the secondary action ("Create briefing", where the briefing feature exists) and the navy primary action
     ("Log interaction", where F-016 is merged).
 - **Roles line:** "Roles across linked records", then one chip per role seen, with its count ("Policy setter · 8").
   - The roles are those held on the links (D2), counted only over records the user may open.
@@ -283,11 +476,11 @@ screen is built. F-051 builds the parts its own screens use, and the owning feat
   - On the far right: the relationship status pill ("Owner-assessed: On track"), only when the feature that holds it (F-025)
     is merged.
 - **Tabs:** "Overview", "Interactions", "Commitments", "Documents" (a tab only where its feature is merged). The selected tab
-  is a mint pill with a deep green underline.
+  is a pale blue pill with a navy underline.
 - **Role lens pills:** "All contexts", then one pill per role. They filter the person's linked activity. They arrive with
   F-015.
 - **Two columns:**
-  - **Left, "Interaction history" (serif card title).** A vertical timeline. Each entry has:
+  - **Left, "Interaction history" (card title).** A vertical timeline. Each entry has:
     - a date block (day number, month);
     - an icon node on the line (meeting, email);
     - the title, the type and duration, and a two-line summary;
@@ -307,38 +500,38 @@ screen is built. F-051 builds the parts its own screens use, and the owning feat
 
 ### 12.2 Briefing with a message guard: F-019 and F-030
 
-- **Page header:** a serif headline, a version badge, the briefing's title, date and time, and a draft status pill ("Draft ·
-  Human review required"). On the right: "Preview" (secondary) and "Export draft" (amber).
+- **Page header:** a headline (page title), a version badge, the briefing's title, date and time, and a draft status pill
+  ("Draft · Human review required"). On the right: "Preview" (secondary) and "Export draft" (primary).
 - **Three columns:**
-  - **"In this brief":** a section navigation, with the current section on a mint band and a deep green left bar.
-  - **The briefing document:** in a card, with a serif title and the sections Purpose, People and role context, Key talking
+  - **"In this brief":** a section navigation, with the current section on a pale blue band and a navy left bar.
+  - **The briefing document:** in a card, with a card title and the sections Purpose, People and role context, Key talking
     points, Open commitments (a table) and Sources.
     - Each talking point carries a "From records" chip and a numbered citation link.
-    - An AI-drafted point sits on an amber-tinted row with an "AI draft" chip, and "Confirm" and "Remove" buttons. Nothing
-      AI-drafted shows as confirmed (NFR-AI-06).
+    - An AI-drafted point sits on an attention-tinted row with an "AI draft" chip, and "Confirm" and "Remove" buttons.
+      Nothing AI-drafted shows as confirmed (NFR-AI-06).
   - **"Message guard" panel:**
-    - an amber banner ("1 item needs review");
+    - an attention banner ("1 item needs review");
     - side-by-side boxes "Draft statement" and "Approved position [n]", with "Use approved wording";
     - "Evidence review" (statements from records, AI statements to confirm);
     - "Source preview" (the source card with its approved pill and "Open source").
 
 ### 12.3 Capture and review: F-018
 
-- **Page header:** a serif headline and a muted subtitle. An amber "AI suggestion · Not saved" pill on the right.
-- **Stepper:** "Source", "Review", "Save". The done step shows a tick, the current step a filled deep green circle on a mint
+- **Page header:** a headline (page title) and a muted subtitle. An attention pill "AI suggestion · Not saved" on the right.
+- **Stepper:** "Source", "Review", "Save". The done step shows a tick, the current step a filled navy circle on a pale blue
   pill.
 - **Two cards:**
   - **"Original email":** a "Source" chip, the subject, sender, recipient and time, and the body, with the parts the
-    suggestion used highlighted in amber tint. Then the attachment row and "Open in Outlook", and the line "Source remains
+    suggestion used highlighted in the attention tint. Then the attachment row and "Open in Outlook", and the line "Source remains
     linked to the saved record".
   - **"Review suggested record":** an "AI-generated" chip, then a form:
     - title, type select, date field;
     - a summary text area with citations;
     - "People and role context", with a role select for each person;
     - topics as removable chips;
-    - an amber callout for a possible follow-up, with "Add manually".
+    - an attention callout for a possible follow-up, with "Add manually".
 - **Action bar:** fixed at the foot, reading "Nothing is saved until you confirm", with "Review source", "Discard"
-  (secondary) and "Confirm and save" (amber).
+  (secondary) and "Confirm and save" (primary).
 
 ### 12.4 Form pattern (every form, including F-051's new person and organisation forms)
 
@@ -347,25 +540,46 @@ screen is built. F-051 builds the parts its own screens use, and the owning feat
   - inputs, selects and date fields are white with the card border, 10 px radius and 44 px height;
   - a text area grows to its content;
   - removable chips are used for multi-values.
-- **Grouping:** sections are separated by a hairline and a 16 px title.
+- **Grouping:** sections are separated by a hairline and a section title (13 px, §5).
 - **Errors:** an error message under the field in the danger colour, with an icon.
-- **Actions:** in a footer bar (secondary, then amber primary). Long forms use the fixed action bar of 12.3.
+- **Actions:** in a footer bar (secondary, then navy primary). Long forms use the fixed action bar of 12.3.
 
 ### 12.5 Components these patterns add to §8
 
 | Component | Built by |
 |---|---|
-| `RecordHeader` (large circle, serif name, meta, actions) | F-051 |
+| `RecordHeader` (large circle, name as page title, meta, actions) | F-051 |
 | `RoleCountChips` | F-051 |
 | `PillTabs` | F-051 |
 | `FormField`, `TextInput`, `SelectField`, `DateField`, `TextArea`, `RemovableChip` | F-051 |
-| `Callout` (amber and info) | F-051 |
+| `Callout` (attention and info) | F-051 |
 | `ActionBar` | F-051 |
 | `Timeline`, `TimelineItem`, `SelectedItemPanel` | F-016 |
 | `Stepper`, `SourceCard`, `HighlightedText` | F-018 |
 | `DocSectionNav`, `CitationLink`, `AiDraftRow`, `CompareBoxes`, `Banner` | F-019 / F-030 |
 
 Each is added to §8 when it is built, and reviewed in the browser like the first screen.
+
+### 12.6 Scatter map and count grid (F-025; CR-F025-06, accepted for build at G3 on 9 Dec 2026)
+
+Two patterns for the relationship screens. Both show status by icon and word, never by colour alone, and both have a
+table twin so no information is only in a picture.
+
+1. **Scatter map** (priority map; design reference §1.6 without rings). A square plot inside a §8 `Card`. Two axes with
+   numbered steps and axis words. Each point is a round button sized in five steps (`space` tokens) and drawn in the
+   category chart colour (`color.chart.category.1`), with a status marker beside it in the status pill style (icon and
+   word). Points that share a place merge into one button that says how many they are. Arrow keys move between points.
+   A "Show as a table" toggle swaps to a sortable table with the same content; under 768 px the table shows first. The
+   legend is in words.
+2. **Count grid** (heat map; the pattern F-023's risk matrix already follows). Rows are records (organisations), columns
+   are statuses. Each cell is a button with the count in words ("1 person", "3 people", "No people"). A cell with a count
+   of 1 or more is filled with its column's status tone; a cell with none, and every "Not assessed" cell, uses the
+   neutral card colour. Arrow keys move between cells, empty ones included. A "Show as a table" toggle swaps to a table
+   with the same content; under 768 px the table shows first.
+
+The relationship status words and tones come from one mapping, `RELATIONSHIP_STATUS_TONES` in
+`apps/web/src/shared/components/status-tones.ts` (strong is `good`, steady is `steady`, cooling is `cooling`, at-risk is
+`risk`), so the pill, chip, marker and heat cell never differ.
 
 ## 13. Rules for every later screen (after acceptance)
 

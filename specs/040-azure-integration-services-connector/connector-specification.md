@@ -75,7 +75,7 @@ The case table in `contracts/messaging-port.md` is the full list. Summary: 400, 
 
 | Mode | Address | Allowed when |
 |---|---|---|
-| simulated | `CON22_SIMULATED_URL` (`https://127.0.0.1:3448`) | this build's mode; the address and the token URL must be loopback, anything else is refused |
+| simulated | `CON22_SIMULATED_URL` (`https://127.0.0.1:3451`) | this build's mode; the address and the token URL must be loopback, anything else is refused |
 | sandbox | `CON22_SANDBOX_MESSAGING_URL`, `CON22_SANDBOX_WORKFLOW_URL` (hosts with the suffixes of `data-model.md` §8) | a person sets it, supplies a `tokenSource`, and all of: `CON22_PROCESSING_LOCATION` one of the four Australian regions (OI-03; the placeholder `<Australian region>` is refused, Q8); `CON22_PERMISSION_APPROVED=true` (OI-02); `CON22_LIMITS_APPROVED=true` (OI-06). Each missing condition is named in the refusal. Sandbox target: the UST Azure subscription. Data classes are still those of the catalogue, so until it records `general` nothing is sent in sandbox either |
 | live | — | refused in every simulation environment (`selectConnectorMode`); never set by this feature; needs NFR-INT-02 approval and NFR-INT-12 certification |
 

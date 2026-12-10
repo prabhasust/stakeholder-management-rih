@@ -22,7 +22,7 @@ SYS-020 does not apply hub access rules: anyone who can read an entity reads eve
 | Component | Location | Australia? |
 |---|---|---|
 | `connectors/azure-integration` | In the calling hub process: workstation or CI now; UST Azure Australian region when hosted (F-011) | Yes |
-| Messaging mock | Loopback, workstation or CI, port 3448 | Yes (synthetic only) |
+| Messaging mock | Loopback, workstation or CI, port 3451 | Yes (synthetic only) |
 | SYS-020 sandbox (UST Azure subscription) | **Not recorded** (catalogue placeholder `<Australian region>`; manifest decision 6 does not record it; OI-03) | Unknown: sandbox refused until a person records one of the four Australian regions (FR-011, Q8) |
 | Workflows and their onward targets | Not recorded; none enabled for sandbox (ADR-F040-03) | Recorded per row before enabling |
 | Generator and seeds | Repository / workstation | Yes |

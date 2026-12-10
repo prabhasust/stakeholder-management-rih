@@ -1,0 +1,30 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.17",
+  "version": "1.0.0",
+  "id": "{clientId}",
+  "developer": {
+    "name": "{appName}",
+    "websiteUrl": "{hubAddress}/",
+    "privacyUrl": "{hubAddress}/",
+    "termsOfUseUrl": "{hubAddress}/"
+  },
+  "name": { "short": "{appName}", "full": "{appName}" },
+  "description": {
+    "short": "Stakeholder relationships, interactions and commitments in one place.",
+    "full": "The Stakeholder Relationship Intelligence Hub as a tab in Teams. You see only what your hub access allows."
+  },
+  "icons": { "color": "color.png", "outline": "outline.png" },
+  "accentColor": "{accentColour}",
+  "staticTabs": [
+    {
+      "entityId": "home",
+      "name": "Home",
+      "contentUrl": "{hubAddress}/?host=teams&theme={theme}&page=home",
+      "websiteUrl": "{hubAddress}/",
+      "scopes": ["personal"]
+    }
+  ],
+  "validDomains": ["{hubHost}"],
+  "webApplicationInfo": { "id": "{clientId}", "resource": "{apiResource}" }
+}

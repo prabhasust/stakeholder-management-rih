@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f023/risk-settings",
+  "title": "F-023 risk settings: the JSON text held in srih_setting.value for risks.matrix and risks.escalationContacts.<level>",
+  "description": "Research R-03 and R-12. The largest valid value of each is under the 4,000-character setting value limit (setting.schema.json), so no change request on F-005 is needed (spec A-07). Each band has exactly one colour level; a cell's colour is its band's colour level, never a rating threshold or a band-name match (FR-004). Cross-field rules a JSON Schema cannot state (each band id unique; every cell's band is null or a listed band id; the 25 cells cover likelihood 1 to 5 by consequence 1 to 5 exactly once) are checked by services/bff/src/risks/rating-bands.ts and refused as matrix_invalid naming the field (data-model.md section 5).",
+  "$defs": {
+    "ColourLevel": { "type": "string", "enum": ["green", "amber", "red"] },
+    "Band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "colourLevel"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-z0-9-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "colourLevel": { "$ref": "#/$defs/ColourLevel" }
+      }
+    },
+    "Cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["likelihood", "consequence", "band"],
+      "properties": {
+        "likelihood": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "consequence": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "band": { "type": ["string", "null"], "minLength": 1, "maxLength": 40, "pattern": "^[a-z0-9-]+$" }
+      }
+    },
+    "RiskMatrix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bands", "cells"],
+      "properties": {
+        "bands": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/Band" } },
+        "cells": { "type": "array", "minItems": 25, "maxItems": 25, "items": { "$ref": "#/$defs/Cell" } }
+      }
+    },
+    "EscalationContactList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contacts"],
+      "properties": {
+        "contacts": {
+          "type": "array",
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": { "type": "string", "format": "uuid" }
+        }
+      }
+    }
+  }
+}

@@ -22,12 +22,15 @@ export interface FilterContext {
    * a visible level beyond it is still found.
    */
   hierarchyOf?(direction: "Above" | "Under", id: string): ReadonlySet<string>;
+  /** F-016: the rows on a many-to-many relationship of a row (an interaction's topics), for `<navigation>/any(...)`. */
+  relatedOf?(navigation: string, row: ColumnValues): ColumnValues[];
 }
 
 /** F-014: the most values `Microsoft.Dynamics.CRM.In` takes (CR-F014-01 F). */
 export const MAX_IN_VALUES = 100;
 const HIERARCHY_FUNCTIONS = ["Microsoft.Dynamics.CRM.Above", "Microsoft.Dynamics.CRM.Under"];
 const IN_FUNCTION = "Microsoft.Dynamics.CRM.In";
+const RELATED_TOPICS = "srih_interaction_topic";
 export type RowPredicate = (row: ColumnValues, context: FilterContext) => boolean;
 
 /** Reads `$select`. It is always sent (MS-10), so a missing one is a bad request. */
@@ -82,8 +85,9 @@ export function withoutQueryParameters(rawQuery: string, names: readonly string[
   return rawQuery.split("&").filter((part) => part !== "" && !names.some((name) => part.startsWith(`${name}=`))).join("&");
 }
 
-// A word is a column name, a number, a guid or one of the keywords; a quoted text keeps its quotes.
-const TOKEN = /\s*('(?:[^']|'')*'|[(),:/=[\]]|[A-Za-z0-9_.@$-]+)/y;
+// A word is a column name, a number, a guid or one of the keywords; a quoted text keeps its quotes. F-016: a UTC
+// date-time written without quotes, as Dataverse writes it, is one word (its colons are not separators).
+const TOKEN = /\s*('(?:[^']|'')*'|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z|[(),:/=[\]]|[A-Za-z0-9_.@$-]+)/y;
 
 function tokenize(text: string): string[] {
   const tokens: string[] = [];
@@ -111,15 +115,22 @@ function toLiteral(token: string): Literal {
   return token;
 }
 
-// Text compares without regard to case, as the real service does.
+const UTC_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+// Text compares without regard to case, as the real service does. F-016: a UTC date-time is compared as the instant it
+// names, so `...:00Z` and `...:00.000Z` are equal and sort together, as the real service's date-times do.
 function normalise(value: unknown): unknown {
-  return typeof value === "string" ? value.toLowerCase() : value;
+  if (typeof value !== "string") return value;
+  if (UTC_DATE_TIME.test(value) && !Number.isNaN(Date.parse(value))) return new Date(value).toISOString().toLowerCase();
+  return value.toLowerCase();
 }
 
 // Negative, zero or positive; nothing when the two are not both numbers or both texts.
 function orderOf(a: unknown, b: unknown): number | undefined {
   if (typeof a === "number" && typeof b === "number") return a - b;
-  if (typeof a === "string" && typeof b === "string") return a.localeCompare(b);
+  // F-016: by character code, the same order `$orderby` uses (compareSortValues), so a keyset filter built from the
+  // last row of a page (`gt`, `lt`) agrees with the sort and no row is repeated or missed.
+  if (typeof a === "string" && typeof b === "string") return a === b ? 0 : a < b ? -1 : 1;
   return undefined;
 }
 
@@ -259,13 +270,16 @@ class FilterParser {
   }
 
   private parseAny(collection: string): RowPredicate {
-    if (collection !== "srih_links") throw new QueryError("any() is supported on srih_links only");
+    if (collection !== "srih_links" && collection !== RELATED_TOPICS) throw new QueryError("any() is supported on srih_links and srih_interaction_topic only");
     this.expect("(");
     this.take();
     this.expect(":");
     const inner = this.parseOr();
     this.expect(")");
-    return (row, context) => context.linksOf(row).some((link) => inner(link, context));
+    return (row, context) => {
+      const members = collection === "srih_links" ? context.linksOf(row) : (context.relatedOf?.(collection, row) ?? []);
+      return members.some((member) => inner(member, context));
+    };
   }
 }
 
@@ -276,18 +290,21 @@ export type SortDirection = "asc" | "desc";
 export interface OrderBy {
   column: string;
   direction: SortDirection;
+  /** F-016: a second sort column, used when the first two rows are equal. */
+  then?: { column: string; direction: SortDirection };
 }
 
-const ORDER_BY = /^([a-z_0-9]+) (asc|desc),([a-z_0-9]+) asc$/;
+const ORDER_BY = /^([a-z_0-9]+) (asc|desc)(?:,([a-z_0-9]+) (asc|desc))?,([a-z_0-9]+) asc$/;
 
 /**
- * Reads the one `$orderby` form the contract allows: `<column> <asc|desc>,<id column> asc`. The id comes last so no
- * row appears on two pages. Any other form is refused, as the mock refuses all OData it does not copy.
+ * Reads the `$orderby` forms the contract allows: one or two `<column> <asc|desc>` terms, then `<id column> asc`. The
+ * id comes last so no row appears on two pages. Any other form is refused, as the mock refuses all OData it does not copy.
  */
 export function parseOrderBy(text: string, idColumn: string): OrderBy {
   const match = ORDER_BY.exec(text);
-  if (!match || match[3] !== idColumn) throw new QueryError(`$orderby must be '<column> asc|desc,${idColumn} asc'.`);
-  return { column: match[1], direction: match[2] as SortDirection };
+  if (!match || match[5] !== idColumn) throw new QueryError(`$orderby must be '<column> asc|desc[,<column> asc|desc],${idColumn} asc'.`);
+  const then = match[3] ? { column: match[3], direction: match[4] as SortDirection } : undefined;
+  return { column: match[1], direction: match[2] as SortDirection, ...(then ? { then } : {}) };
 }
 
 /**
@@ -305,11 +322,14 @@ export function compareSortValues(left: unknown, right: unknown): number {
   return String(a) < String(b) ? -1 : 1;
 }
 
-/** Sorts rows by one column, then by the id ascending, so the order is total and pages never overlap. */
+/** Sorts rows by one column (and a second, when given), then by the id ascending, so the order is total and pages never overlap. */
 export function sortRows<T>(rows: readonly T[], valueOf: (row: T, column: string) => unknown, orderBy: OrderBy, idColumn: string): T[] {
-  const sign = orderBy.direction === "asc" ? 1 : -1;
+  const signOf = (direction: SortDirection): number => (direction === "asc" ? 1 : -1);
+  const byColumn = (first: T, second: T, column: string, direction: SortDirection): number =>
+    signOf(direction) * compareSortValues(valueOf(first, column), valueOf(second, column));
   return [...rows].sort((first, second) =>
-    sign * compareSortValues(valueOf(first, orderBy.column), valueOf(second, orderBy.column))
+    byColumn(first, second, orderBy.column, orderBy.direction)
+    || (orderBy.then ? byColumn(first, second, orderBy.then.column, orderBy.then.direction) : 0)
     || compareSortValues(String(valueOf(first, idColumn)), String(valueOf(second, idColumn))));
 }
 

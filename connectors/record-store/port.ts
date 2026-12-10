@@ -71,6 +71,59 @@ export function isDirectorySyncCallContext(context: unknown): context is Directo
     && (context as DirectorySyncCallContext).identity?.kind === "service";
 }
 
+// ----- F-021 CR-F021-06 / RS-23: the commitment reminder check's context -----
+
+const REMINDER_CHECK_MARK: unique symbol = Symbol("record-store-reminder-check-call");
+
+/**
+ * The background service's reminder check calling (DEC-F021-01, option A narrowed; RS-23): read only, in two steps. Like the
+ * directory sync's context it has a private mark, so neither a user's context nor another service's can be passed where
+ * this is asked for, and the four reminder reads below refuse anything else before a request is built.
+ */
+export interface ReminderCheckCallContext {
+  readonly [REMINDER_CHECK_MARK]: true;
+  identity: ConnectorIdentity & { kind: "service" };
+  /** The reminder check identity's own token (a run-bound mock token in simulated mode). Never logged. */
+  reminderCheckToken: string;
+  requestContext: RequestContext;
+}
+
+export function createReminderCheckCallContext(reference: string, reminderCheckToken: string, requestContext: RequestContext): ReminderCheckCallContext {
+  return { [REMINDER_CHECK_MARK]: true, identity: { kind: "service", reference }, reminderCheckToken, requestContext };
+}
+
+/** Whether a context was made by createReminderCheckCallContext (a cast is not). */
+export function isReminderCheckCallContext(context: unknown): context is ReminderCheckCallContext {
+  return typeof context === "object" && context !== null && (context as ReminderCheckCallContext)[REMINDER_CHECK_MARK] === true
+    && (context as ReminderCheckCallContext).identity?.kind === "service";
+}
+
+/** What step 1 of the reminder read gives for one commitment: facts only, never a title, description, note, link or history. */
+export interface ReminderFacts {
+  id: string;
+  responsiblePerson: string;
+  dueDate: string;
+  dueDateSetOn: string;
+  status: "open" | "in-progress" | "done" | "cancelled";
+  removal: "archived" | "soft-deleted" | null;
+  scope: string;
+  sensitivity: Sensitivity;
+}
+
+/**
+ * The reminder check's reads of CON-08 (F-021 FR-016). Read only. Step 1: `readReminderFacts`, `readReminderInformed` and
+ * `readReminderSetting`. Step 2: `readReminderTitles`, which the store gives only for general commitments.
+ */
+export interface ReminderCheckPort {
+  readReminderFacts(context: ReminderCheckCallContext): Promise<ConnectorResult<ReminderFacts[]>>;
+  /** The hub user ids of the commitment's informed people. */
+  readReminderInformed(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>>;
+  /** The text of the setting `commitment.reminders`, or nothing when there is no row. */
+  readReminderSetting(context: ReminderCheckCallContext): Promise<ConnectorResult<string | undefined>>;
+  /** The titles of general commitments, by commitment id. A commitment above general is refused, not left out. */
+  readReminderTitles(context: ReminderCheckCallContext, commitmentIds: string[]): Promise<ConnectorResult<Record<string, string>>>;
+}
+
 /**
  * The audit call context (DEC-F014-13): the only context whose history read carries the earlier and new values.
  * It is made only by `connectors/record-store/testing/audit-call-context.ts`, in CON-08's contract tests, and is
@@ -103,12 +156,13 @@ export interface InternalPersonFields {
 
 /**
  * One write of a change set (ADR-F014-02): a create with a client-made id, a change on a version read, or the end of
- * a relationship assignment on its version.
+ * a relationship assignment on its version. F-016 (CR-F016-01 F) adds taking a topic on and off an interaction.
  */
 export type ChangeSetWrite =
   | { action: "create"; table: TableName; id: string; fields: RecordFields }
   | { action: "update"; table: TableName; id: string; version: string; changes: RecordFields }
-  | { action: "end-assignment"; id: string; version: string; end: string };
+  | { action: "end-assignment"; id: string; version: string; end: string }
+  | { action: "associate" | "disassociate"; table: TableName; id: string; relationship: Relationship; targetId: string };
 
 /** Every write of an applied change set, in the order sent, with the version each record is now at. */
 export interface ChangeSetResult {
@@ -128,7 +182,7 @@ export interface HierarchyPageQuery {
  * features use stay as they are.
  */
 export interface RegisterStorePort {
-  /** 2 to 10 writes, all or none, as the signed-in user. */
+  /** 2 to 60 writes (F-016 CR-F016-01 F; F-014 allowed 10), all or none, as the signed-in user. */
   applyChangeSet(context: CallContext, writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;
   /** The organisations above one that the user may see, in no promised order; no count of the rest. */
   listAbove(context: CallContext, table: "organisation", id: string, fields: string[]): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
@@ -167,13 +221,32 @@ export interface ListQuery {
   /**
    * F-013 CR-F013-01: sort by one canonical field. The connector always adds the record id ascending after it, so
    * no record appears on two pages. A field hidden from the caller is refused by the store (bad_data, field named).
+   * F-016 CR-F016-01 C: one term, or an array of one or two; the id is added after them. More is refused bad_data.
    */
-  orderBy?: { field: string; direction: "asc" | "desc" };
+  orderBy?: OrderTerm | OrderTerm[];
   /**
    * F-014 CR-F014-01 F: the field is one of these 1 to 100 values (the store's `In`). More, or none, is refused
    * bad_data before any call.
    */
   whereIn?: { field: string; values: string[] };
+  /** F-016 (interaction only): the interactions with an active link to any of these 1 to 100 people. */
+  linkedPersonIn?: string[];
+  /** F-016 (interaction only): `occurredAt` from this time (included) to this time (not included), as UTC date-times. */
+  occurredBetween?: { from: string; to: string };
+  /** F-016 (interaction only): 1 to 100 characters, found without regard to case in the subject and summary, never in the notes. A field hidden from the caller is never matched. */
+  textContains?: string;
+  /** F-016 (interaction only): fields `textContains` must not search, because the hub hides them from the caller. */
+  textSkips?: string[];
+  /** F-016 (interaction only): the interactions of one topic. */
+  relatedTo?: { topics: string };
+  /** F-016 CR-F016-09 (interaction only): each record also carries `topics`, its topic rows, read in the same call. */
+  expandTopics?: boolean;
+  /** F-016: the keyset to continue from, matching `orderBy`: that row's values for each sort field, and its id. */
+  after?: { values: Array<string | number>; id: string };
+  /** F-016 (interaction only): every confirmed interaction, and the drafts this hub user owns, and no other draft. */
+  draftOwner?: string;
+  /** F-016 (interaction only): only the interactions removed this way; needs `includeArchived`. */
+  removal?: "archived" | "soft-deleted";
 }
 
 export interface SearchOptions {
@@ -186,6 +259,11 @@ export interface SearchOptions {
   tables?: TableName[];
   /** F-013 CR-F013-01: canonical fields each hit carries, 1 to 60. Absent, a hit carries only its display value. */
   fields?: string[];
+  /**
+   * F-016 CR-F016-02 A: the hub user asking. The connector does not send it (the store's search takes no such term);
+   * the hub drops another user's draft from the hits itself, and a store that can leave drafts out may use this.
+   */
+  draftOwner?: string;
 }
 
 export interface SearchHit {
@@ -196,7 +274,39 @@ export interface SearchHit {
   fields?: RecordFields;
 }
 
-export type Relationship = "topics" | "consulted" | "informed";
+/** `documents` (F-018) leads from an interaction to the documents stored for it. */
+export type Relationship = "topics" | "documents" | "consulted" | "informed";
+
+/**
+ * F-016's additions to CON-08 (CR-F016-01 parts B and D), beside RecordStorePort as F-014's are, so the stand-ins of
+ * RecordStorePort that earlier features use stay as they are.
+ */
+export interface InteractionStorePort {
+  /** The rows related to a record, as the user may see them: an interaction's topics or documents (all of them, no cursor), or a commitment's consulted and informed people (F-021; one page, no cursor needed for a short list). */
+  listRelated(context: CallContext, table: TableName, id: string, relationship: Relationship, query?: RelatedQuery): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
+  /** Takes one record off a relationship. A pair that is not attached is `not_found`. */
+  disassociate(context: CallContext, table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>>;
+  /** Makes a removed interaction or commitment (F-021) active again and clears its `removal`. The store refuses any other restore (RS-12). */
+  restoreRecord(context: CallContext, table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>>;
+  /**
+   * F-016 CR-F016-09: whether the interaction has a link in use that the caller may not read. It says yes or no and
+   * nothing else: no name and no count. F-021 CR-F021-13: `table` may also be `commitment`; it is `interaction` when left out.
+   */
+  hasHiddenLinks(context: CallContext, id: string, table?: "interaction" | "commitment"): Promise<ConnectorResult<{ hidden: boolean }>>;
+}
+
+export interface RelatedQuery {
+  /** Canonical fields of the related rows to return; the id and version always come back. */
+  fields?: string[];
+  /** 1 to 100. */
+  pageSize?: number;
+}
+
+/** One column to sort by. */
+export interface OrderTerm {
+  field: string;
+  direction: "asc" | "desc";
+}
 
 /** Where a scope change moves a record: a team scope only (CHK019) and a level. */
 export interface ScopeChangeTarget {
@@ -259,7 +369,8 @@ export interface AccessLogListPort {
 export interface RecordStorePort {
   health(context: CallContext): Promise<ConnectorResult<{ status: "ok" | "unavailable"; mode: string }>>;
   capabilities(): ConnectorResult<string[]>;
-  createRecord(context: CallContext, table: TableName, fields: RecordFields): Promise<ConnectorResult<{ id: string; version: string }>>;
+  /** `callerId` (F-016 FR-017): the new record's id, when the caller must be able to send the same create twice. */
+  createRecord(context: CallContext, table: TableName, fields: RecordFields, callerId?: string): Promise<ConnectorResult<{ id: string; version: string }>>;
   readRecord(context: CallContext, table: TableName, id: string, fields: string[]): Promise<ConnectorResult<StoredRecord>>;
   listRecords(context: CallContext, table: TableName, query: ListQuery): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>>;
   updateRecord(context: CallContext, table: TableName, id: string, version: string, changes: RecordFields): Promise<ConnectorResult<{ version: string }>>;

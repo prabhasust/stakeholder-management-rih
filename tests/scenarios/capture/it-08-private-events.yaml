@@ -1,0 +1,13 @@
+# IT-08 (F-018 FR-008): the private, confidential and personal meetings of the pack case CAP-C15 are never offered.
+# The expectation proves the tick offered something; capture-it07.test.ts checks that none of the three is among it.
+scenario: IT-08 private events are never offered
+mode: step
+steps:
+  - id: tick
+    at: Mon 10:00
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+expect:
+  - capture_item_for: sim.engager01@evo-sim.example
+trace: [FR-008]

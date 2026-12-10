@@ -16,7 +16,7 @@
   background: var(--component-card-background);
   border: 1px solid var(--component-card-border);
   border-radius: var(--component-card-radius);
-  font-weight: var(--font-weight-strong);
+  font-weight: var(--font-weight-medium);
   text-decoration: none;
 }
 
@@ -73,47 +73,83 @@
   margin-bottom: var(--space-1);
 }
 
+/* The hero line: what features say about the user's week, such as "6 commitments due this week" (F-021, CR-F021-05). */
+.home-hero-line {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
 .home-status {
   padding: var(--space-xs) var(--space-sm);
   background: var(--component-toggle-selected-background);
   color: var(--component-toggle-selected-text);
   border-radius: var(--component-chip-radius);
   font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
 }
 
+/* The 5 x 5 matrix of open risks (F-023 FR-031). The five columns share the card's width, so a long band name wraps. */
 .risk-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-1);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .risk-cell {
-  padding: var(--space-2);
-  color: var(--color-brand-onPrimary);
+  display: flex;
+  flex-direction: column;
+  /* No side padding: on a phone a cell is only just wider than its band word. */
+  padding: var(--space-xs) 0;
+  border: 1px solid var(--component-card-border);
   border-radius: var(--radius-small);
-  font-size: var(--font-size-title-1);
-  font-weight: var(--font-weight-strong);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
-.risk-band-low {
-  background: var(--color-status-good);
+.risk-cell-count {
+  font-size: var(--component-type-number-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-risk-count);
 }
 
-.risk-band-medium {
-  background: var(--color-status-cooling);
+.risk-cell-band {
+  font-size: var(--component-type-chip-size);
+  line-height: var(--line-box-chip);
 }
 
-.risk-band-high {
-  background: var(--color-status-risk);
+/* The tints and inks of the register's matrix, which meet contrast in every value set. */
+.home-tone-good {
+  color: var(--component-chip-ink-good);
+  background: var(--component-chip-tint-good);
+}
+
+.home-tone-cooling {
+  color: var(--component-chip-ink-warn);
+  background: var(--component-chip-tint-warn);
+}
+
+.home-tone-risk {
+  color: var(--component-chip-ink-bad);
+  background: var(--component-chip-tint-bad);
+}
+
+.home-tone-card {
+  background: var(--component-card-background);
+}
+
+/* Without a tint a count is a plain number, written like Home's other numbers. */
+.home-tone-card .risk-cell-count {
+  color: var(--component-title-text);
 }
 
 .home-caption,
 .home-help {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
-  font-size: var(--component-type-label-size);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
 }

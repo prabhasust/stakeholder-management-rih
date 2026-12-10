@@ -196,7 +196,10 @@ components:
         textFormat: { type: string, maxLength: 50, x-data-class: general }
         entities:
           type: array
-          maxItems: 100
+          maxItems: 167
+          description: >
+            Not below the source limit, or one message could not carry the longest agreed answer (CR-F016-10; was 100).
+            [Confirm] in sandbox that the real agent can cite this many.
           items: { $ref: '#/components/schemas/CitationEntity' }
         suggestedActions: { type: object, description: 'Dropped, never acted on', x-data-class: restricted }
         attachments: { type: array, description: 'Dropped, never acted on', x-data-class: restricted }

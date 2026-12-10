@@ -3,12 +3,13 @@
 // "Before F-016 is merged"). The person page's frame: one header card, the roles line inside it, then the two columns
 // with a "Key facts" card above the Owners card. The backend is a stand-in client; F-014's and F-050's browser specs
 // check what the page says to each seeded user.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecordsSessionProvider } from "../../shared/records/records-context";
 import type { RecordsClient } from "../../shared/records/records-client";
+import { registerTimelineQuickAction } from "../../shared/timeline/timeline-place";
 import { PersonRecordContent } from "./PersonRecordPage";
-import type { PersonRecordView, RegisterClient, StakeholderCardView } from "./register-client";
+import type { PersonRecordView, RegisterClient } from "./register-client";
 import { RegisterSessionProvider } from "./register-session";
 
 afterEach(cleanup);
@@ -27,11 +28,11 @@ const person = (extra: Partial<PersonRecordView> = {}): PersonRecordView => ({
   ...extra,
 } as unknown as PersonRecordView);
 
-function show(view: PersonRecordView) {
-  const register = {
-    getPersonCard: vi.fn(async () => ({ lastContact: null }) as unknown as StakeholderCardView),
-  } as unknown as RegisterClient;
-  const records = { getMyAccess: async () => ({ actions: { business: ["read"] } }) } as unknown as RecordsClient;
+function show(view: PersonRecordView, allowed = ["read"]) {
+  const register = {} as unknown as RegisterClient;
+  // One function for the page's life, as the real client's is: a new one on each render would ask again for ever.
+  const getMyAccess = async () => ({ actions: { business: allowed } });
+  const records = { getMyAccess } as unknown as RecordsClient;
   return render(
     <RecordsSessionProvider session={{ client: records, userId: "u1" }}>
       <RegisterSessionProvider client={register} user={{ id: "u1", displayName: "Test User" }}>
@@ -120,5 +121,44 @@ describe("the right column (review item 3)", () => {
   it("does not repeat what the header already shows", () => {
     show(person());
     for (const shown of ["Position title", "Organisation", "Owner"]) expect(keyFacts().textContent).not.toContain(`${shown}:`);
+  });
+});
+
+// F-016 FR-025; design-system.md 12.1: the one amber action of a person's header.
+describe("the Log interaction action", () => {
+  const run = vi.fn();
+  let remove = () => {};
+  afterEach(() => remove());
+
+  /** Renders the page with the log action filled, and lets the answer about the user's actions arrive. */
+  async function showWithLogAction(view: PersonRecordView, actions = ["create", "view"]) {
+    remove = registerTimelineQuickAction({ key: "log-an-interaction", label: "Log an interaction", kindClass: "business", run });
+    show(view, actions);
+    await act(async () => {});
+  }
+  const logButton = () => screen.queryByRole("button", { name: "Log interaction" });
+
+  it("is in the header for a user who may create, and starts with this person", async () => {
+    await showWithLogAction(person());
+    fireEvent.click(within(header()).getByRole("button", { name: "Log interaction" }));
+    expect(run).toHaveBeenCalledWith({ recordType: "person", recordId: "p1" });
+  });
+
+  it("is not offered to a user who may not create", async () => {
+    await showWithLogAction(person(), ["view"]);
+    expect(logButton()).toBeNull();
+  });
+
+  it("is not offered on an archived person", async () => {
+    await showWithLogAction(person({ archived: true }));
+    expect(logButton()).toBeNull();
+  });
+
+  it("steps aside while the person is edited, so the form's Save is the one primary action", async () => {
+    // The edit form asks for the screen's width, which jsdom cannot answer.
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    await showWithLogAction(person());
+    fireEvent.click(within(header()).getByRole("button", { name: "Edit" }));
+    expect(logButton()).toBeNull();
   });
 });

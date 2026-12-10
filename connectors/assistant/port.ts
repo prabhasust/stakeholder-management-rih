@@ -9,8 +9,11 @@ import type { ConnectorMode } from "../shared/types";
 export const QUESTION_MAX_CHARACTERS = 2000;
 /** The longest answer text the connector passes on. */
 export const ANSWER_MAX_CHARACTERS = 20_000;
-/** The most citations one answer may carry. */
-export const CITATION_MAX_COUNT = 50;
+/**
+ * The most citations one answer may carry. 167 is the six-week reference answer (FS-ASK-01: 157 sources in pack 2.12.0)
+ * and a margin of 10 (CR-F016-10). It is raised only by change request: each source is read again as the asking user.
+ */
+export const CITATION_MAX_COUNT = 167;
 
 /** One question. No other field may be sent: nothing from a hub record goes with it (FR-015). */
 export interface AskQuestion {

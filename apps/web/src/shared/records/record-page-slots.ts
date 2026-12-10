@@ -15,6 +15,12 @@ export interface RecordPageSlots {
   whyCanISeeThis?: (record: RecordView) => ReactNode;
   timeline?: (record: RecordView) => ReactNode;
   assistant?: (record: RecordView) => ReactNode;
+  /** F-018: the documents card of an interaction's page, which F-016 draws without a `RecordView`. */
+  documents?: (record: Pick<RecordView, "id">) => ReactNode;
+  /** F-025 (CR-F025-03 part B): a mark at the far right of a person's roles line, and in an organisation's header. */
+  headerMark?: (record: Pick<RecordView, "id">) => ReactNode;
+  /** F-025 (CR-F025-03 part B): sections after the linked records in the Summary tab of a person or organisation. */
+  summarySections?: (record: Pick<RecordView, "id">) => ReactNode;
   tabs?: readonly RecordPageTab[];
 }
 

@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "directory-change-records.schema.json",
-  "title": "Planned directory changes (sys-001-changes.json), pack 2.11.0 (raised from 2.5.0 by F-014, DEC-F014-06, to 2.6.0, to 2.7.0 by F-017, CR-F017-05, to 2.8.0 by F-019, CR-F019-06, to 2.9.0 by F-050, to 2.10.0 by F-028, and to 2.11.0 by F-051)",
+  "title": "Planned directory changes (sys-001-changes.json), pack 2.18.0(raised from 2.5.0 by F-014, DEC-F014-06, to 2.6.0, to 2.7.0 by F-017, CR-F017-05, to 2.8.0 by F-019, CR-F019-06, to 2.9.0 by F-050, to 2.10.0 by F-028, to 2.11.0 by F-051, to 2.12.0 by F-016, to 2.13.0 by F-023, to 2.14.0 by F-041, to 2.15.0 by F-018, to 2.16.0 by F-021 (after F-018 merged first), to 2.17.0 by F-025 (after F-021 merged first), and to 2.18.0 by F-026 (after F-025 merged first))",
   "description": "SYN 8 content type 24 as dated records (FR-019). Built by script from the cast and the identity seed (FR-023); no prose. Read by the identity mock's engine intake and by tests. data-model.md §2.",
   "type": "object",
   "additionalProperties": false,
   "required": ["packId", "packVersion", "seedName", "simulated", "generation", "changes"],
   "properties": {
     "packId": {"type": "string", "minLength": 1, "maxLength": 64},
-    "packVersion": {"const": "2.11.0"},
+    "packVersion": {"const": "2.18.0"},
     "seedName": {"const": "sys-001-changes"},
     "simulated": {"const": true},
     "generation": {

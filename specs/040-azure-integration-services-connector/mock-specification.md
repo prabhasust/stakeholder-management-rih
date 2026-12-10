@@ -4,7 +4,7 @@
 
 ## Where it runs
 
-Loopback HTTPS `127.0.0.1:3448` (DEC-F040-08), as the started-system part `messaging-mock` in `scripts/local-system/system-definition.ts`, which replaces the generic readiness-only part `mock-SYS-020` (`sys-020` joins `SEEDS_WITH_THEIR_OWN_PART`). Started by `npm run start:local` with every other mock, no tenant, no internet, ready within 5 minutes (FR-022, SIM-MCK-14). Uses F-002's run manager, fault modes, request log, status view, mock-token verifier and seed loader; no second framework (FR-018).
+Loopback HTTPS `127.0.0.1:3451` (DEC-F040-08 chose 3448; moved to 3451 at the base merge, as F-041 holds 3448), as the started-system part `messaging-mock` in `scripts/local-system/system-definition.ts`, which replaces the generic readiness-only part `mock-SYS-020` (`sys-020` joins `SEEDS_WITH_THEIR_OWN_PART`). Started by `npm run start:local` with every other mock, no tenant, no internet, ready within 5 minutes (FR-022, SIM-MCK-14). Uses F-002's run manager, fault modes, request log, status view, mock-token verifier and seed loader; no second framework (FR-018).
 
 ## State per run
 

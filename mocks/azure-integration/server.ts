@@ -1,6 +1,6 @@
 // The messaging mock: stands in for the part of Azure integration services CON-22 uses (SYS-020; F-040 FR-018 to
 // FR-022; mocks/azure-integration/SPEC.md). Test code, never deployed (SIM-MCK-18). It serves only the operations of
-// the one vendor contract file, over TLS 1.2 or higher on loopback (127.0.0.1:3448, DEC-F040-08).
+// the one vendor contract file, over TLS 1.2 or higher on loopback (127.0.0.1:3451; DEC-F040-08 chose 3448, which F-041 now holds).
 //
 // One call goes: find the operation -> CON-22's token for that interface (MSG-01) -> a reply a test forced -> the run's
 // fault mode -> the body -> the operation and its rules -> the request log (MSG-09) -> a `slow` wait (MSG-11) -> reply.
@@ -28,7 +28,7 @@ import { ForcedReplies, type ForcedReply } from "./test-controls";
 import { WorkflowRuns } from "./workflows";
 
 const SEED_NAME = "sys-020";
-export const DEFAULT_MESSAGING_MOCK_PORT = 3448;
+export const DEFAULT_MESSAGING_MOCK_PORT = 3451;
 export const MESSAGING_CLIENT_ID = "srih-sim-messaging";
 const SERVICE_BUS_AUDIENCE = "https://servicebus.azure.net";
 const LOGIC_APPS_AUDIENCE = "https://logic.azure.com";

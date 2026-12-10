@@ -12,7 +12,7 @@
     "packVersion": {"type": "string", "pattern": "^2\\.[0-9]+\\.[0-9]+$"},
     "fixedSeed": {"type": "string", "minLength": 1, "maxLength": 64},
     "calendarAnchorT": {"type": "string", "format": "date"},
-    "items": {"type": "array", "maxItems": 2000, "items": {"$ref": "#/$defs/packItem"}},
+    "items": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/packItem"}},
     "worldFacts": {"type": "array", "items": {"$ref": "#/$defs/worldFact"}},
     "organisations": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/organisation"}},
     "syntheticPersons": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/syntheticPerson"}},
@@ -33,7 +33,7 @@
       "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
       "properties": {
         "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "hub-event-record", "hub-event-message"]},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "commitment-history", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate", "hub-event-record", "hub-event-message"]},
         "hubEventRecord": {
           "description": "hub-event-record items only (added by F-040, CR-F040-02, additive): a record that exists only to be referred to by a message. Offsets are days from T.",
           "type": "object",

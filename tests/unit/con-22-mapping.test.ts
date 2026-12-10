@@ -74,7 +74,7 @@ describe("t_out_01 only the targets named in settings", () => {
     const folder = "connectors/azure-integration";
     const addresses = readdirSync(folder).filter((name) => name.endsWith(".ts"))
       .flatMap((name) => readFileSync(join(folder, name), "utf8").match(/https?:\/\/[^\s"'`)]+/g) ?? []);
-    const allowed = ["https://127.0.0.1:3448", "https://servicebus.azure.net", "https://logic.azure.com"];
+    const allowed = ["https://127.0.0.1:3451", "https://servicebus.azure.net", "https://logic.azure.com"];
     expect(addresses.filter((address) => !allowed.includes(address))).toEqual([]);
   });
 });

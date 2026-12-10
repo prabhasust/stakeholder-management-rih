@@ -41,7 +41,7 @@ export class MessagingSettingsError extends Error {
   }
 }
 
-const DEFAULT_SIMULATED_URL = "https://127.0.0.1:3448";
+const DEFAULT_SIMULATED_URL = "https://127.0.0.1:3451";
 const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
 const AUSTRALIAN_REGIONS = ["australiaeast", "australiasoutheast", "australiacentral", "australiacentral2"];
 const ENTITY_NAME = /^[a-z0-9][a-z0-9-]{0,49}$/;
