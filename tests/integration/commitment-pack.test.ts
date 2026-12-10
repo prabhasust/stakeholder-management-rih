@@ -13,8 +13,12 @@ import { PACK_VERSION } from "../helpers/pack-version";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
-/** The commit F-021 was built on: its records seed holds the 34 commitments of earlier features, three stored "overdue". */
-const BASE_COMMIT = "a6398ed8";
+/**
+ * The base just before F-021 was merged: the first parent of its squash merge c729b7c7, so it stays in every clone's
+ * history. Its records seed holds the 34 commitments of earlier features, three stored "overdue". (It was a6398ed8, the
+ * commit F-021's branch was built on, which the squash merge left out of history, so a fresh clone could not read it.)
+ */
+const BASE_COMMIT = "d0c4122b73";
 const T = Date.UTC(2026, 11, 1);
 const DAY = 24 * 60 * 60 * 1000;
 const ARCHIVED = 1;
