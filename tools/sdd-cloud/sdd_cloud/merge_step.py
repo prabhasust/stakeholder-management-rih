@@ -18,8 +18,10 @@ because the feature's numbers then come after the base's.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -183,8 +185,11 @@ def merge_step(repo: Path, feature_id: str, config) -> str:
     renumberings = find_renumberings(worktree, merge_base, base, series)
     renumbered = renumber(worktree, feature_id, merge_base, renumberings, settings)
     merged = merge_base_branch(worktree, feature_id, config.base_branch, series, settings)
+    if merged.commit and settings.get("seed_record"):
+        merged.records, merged.records_refused = record_seeds(Path(repo), config, feature_id,
+                                                              settings["seed_record"])
     report = report_text(feature_id, config.base_branch, renumberings, renumbered, merged)
-    if merged.stopped_on or merged.regeneration_stop:
+    if merged.stopped_on or merged.regeneration_stop or merged.records_refused:
         raise MergeStepStopped(report)
     return report
 
@@ -413,6 +418,8 @@ class Merged:
     stopped_on: list = field(default_factory=list)    # conflicts the step cannot decide; the merge was taken back
     regenerated: list = field(default_factory=list)   # generated files that differ from the base's after regenerating
     regeneration_stop: str | None = None              # why the regeneration took the merge back
+    records: list = field(default_factory=list)       # what the driver's seed-record said
+    records_refused: str | None = None                # what it said when it refused a seed
 
 
 def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series: list, settings: dict) -> Merged:
@@ -512,6 +519,19 @@ def commit_merge(worktree: Path, feature_id: str, base_branch: str, merged: Merg
         message += f"\nRegenerated from the merged code: {len(merged.regenerated)} generated files differ from the base's.\n"
     run_git(worktree, "commit", "-q", "-F", "-", stdin=message)
     return run_git(worktree, "rev-parse", "--short", "HEAD")
+
+
+def record_seeds(repo: Path, config, feature_id: str, command: str) -> tuple:
+    """The driver's seed-record command (`sdd seed-record F-NNN`, WVR-SEED-01), after the merge commit, because it
+    commits. It writes and commits the review record of each seed regenerated only for a new pack version, and
+    refuses any other seed, writing nothing. Returns (what it said, None), or ([], what it said when it refused)."""
+    env = {**os.environ, "SDD_HOME": str(repo), "SDD_MANIFEST": str(repo / config.manifest)}
+    done = subprocess.run([sys.executable, str(repo / config.driver), command, feature_id], cwd=repo, env=env,
+                          capture_output=True, text=True)
+    said = (done.stdout + done.stderr).strip().splitlines()
+    if done.returncode != 0:
+        return [], "\n".join(said[-OUTPUT_LINES_SHOWN:]) or f"the driver ended with exit {done.returncode}"
+    return said, None
 
 
 def resolve_conflicts(worktree: Path, conflicted: list, series: list, numbered_lists: set,
@@ -655,7 +675,11 @@ def merge_lines(feature_id: str, base_branch: str, merged: Merged) -> list:
     if merged.regeneration_stop:
         return [f"{feature_id} merge step stopped: the merge of {base_branch} was taken back because "
                 f"{merged.regeneration_stop}"]
-    lines = [f"{feature_id} merge step: merged {base_branch} into {branch} (commit {merged.commit})."]
+    if merged.records_refused:
+        lines = [f"{feature_id} merge step stopped after the merge: merged {base_branch} into {branch} "
+                 f"(commit {merged.commit}), but the driver wrote no seed record:", merged.records_refused]
+    else:
+        lines = [f"{feature_id} merge step: merged {base_branch} into {branch} (commit {merged.commit})."]
     if merged.resolved:
         lines += ["Conflicts the step resolved:", *[f"- {entry}" for entry in merged.resolved]]
     if merged.regenerated:
@@ -663,6 +687,8 @@ def merge_lines(feature_id: str, base_branch: str, merged: Merged) -> list:
         more = len(merged.regenerated) - len(shown)
         lines += [f"Regenerated from the merged code: {len(merged.regenerated)} generated files differ from the base's:",
                   *[f"- {path}" for path in shown], *([f"- and {more} more"] if more else [])]
+    if merged.records:
+        lines += ["Seed records (the driver's seed-record, WVR-SEED-01):", *[f"- {line}" for line in merged.records]]
     return lines
 
 
@@ -672,6 +698,9 @@ def next_line(feature_id: str, base_branch: str, merged: Merged) -> str:
                 "Running the step again renumbers nothing more.")
     if merged.regeneration_stop:
         return f"Next: fix what the regeneration reported, then run the step again: sdd-cloud merge-step {feature_id}"
+    if merged.records_refused:
+        return ("Next: the product owner reviews the seed and records the review (WVR-SEED-01 does not cover it); "
+                f"then run the feature's checks: sdd-cloud gate-suite {feature_id}")
     return f"Next: run the feature's checks on the merged branch: sdd-cloud gate-suite {feature_id}"
 
 
