@@ -6,6 +6,7 @@ import type { TableName } from "../../../../packages/canonical-model/types";
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { factsOf } from "../access/record-facts";
 import { RECORD_KIND_WORDS, type RecordKindWord } from "../documents/document-kinds";
+import { documentViewOf, findDocument } from "../documents/document-page";
 import { readDocumentSettings } from "../documents/document-settings";
 import {
   cappedAt500, documentsOfRecord, documentsWithRole, filteredBy, filterValuesOf, inTabOrder, linkBatchReaderOf, typeValuesOf,
@@ -162,4 +163,30 @@ export async function listRecordDocumentsDoor(services: DocumentDoorServices, ca
     filterValues: filterValues.value,
     actions: tabActionsOf(await reader.user(), record.value),
   });
+}
+
+// ---- GET /api/v1/documents/{driveId}/{itemId}: the document page --------------------------------------------------
+
+/** A drive or item id as the contract allows it: 1 to 128 characters, no slash. */
+const ADDRESS_PART = /^[^/]{1,128}$/;
+
+export async function getDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  const driveId = call.route.driveId ?? "";
+  const itemId = call.route.itemId ?? "";
+  if (!ADDRESS_PART.test(driveId)) return refusedField("driveId");
+  if (!ADDRESS_PART.test(itemId)) return refusedField("itemId");
+  const { refusal } = checkedQuery(call.query, []);
+  if (refusal) return refusal;
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const document = await findDocument(reader, driveId, itemId);
+  if (!document.ok) return problemOfRead(reader, document.failure, "one");
+  if (document.value === undefined) return notFound;
+  // Whether the store still holds the file, asked as the user: a file that has gone takes Open and Download away.
+  const files = services.access.documentStoreFor?.(call.claims, call.requestId);
+  if (!files) return unavailable;
+  const details = await files.readDocumentDetails({ driveId, itemId });
+  if (details.status === "failure" && details.error.category !== "not_found") return problemOfRead(reader, details, "one");
+  const view = await documentViewOf(reader, document.value, details.status === "success");
+  return view.ok ? ok(view.value) : problemOfRead(reader, view.failure, "one");
 }
