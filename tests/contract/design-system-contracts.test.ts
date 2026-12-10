@@ -105,8 +105,9 @@ describe("TrustFacts (FR-017, ADR-F050-02)", () => {
 });
 
 describe("the 1.1.0 records and register contracts carry trust (CR-F050-02, CR-F050-03)", () => {
-  it.each([RECORDS, REGISTER])("%s is version 1.1.0", (file) => {
-    expect(((loadContractFile(file).info as Json).version)).toBe("1.1.0");
+  // The register contract moved to 1.2.0 for F-025 CR-F025-03 part A; it keeps the trust facts F-050 added in 1.1.0.
+  it.each([[RECORDS, "1.1.0"], [REGISTER, "1.2.0"]])("%s is version %s", (file, version) => {
+    expect(((loadContractFile(file).info as Json).version)).toBe(version);
   });
 
   it.each([
@@ -126,8 +127,8 @@ describe("design token schema 2.0.0 (CR-F050-01 A)", () => {
     expect(validate(buildTokenDocument()), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
   });
 
-  it("is the F-050 schema, copied into F-010's folder (2.1.0 since F-051 CR-F051-01)", () => {
-    expect(readJson(TOKEN_SCHEMA_F010).title).toMatch(/2\.1\.0/);
+  it("is the F-050 schema, copied into F-010's folder (2.2.0 since F-052 CR-F052-01)", () => {
+    expect(readJson(TOKEN_SCHEMA_F010).title).toMatch(/2\.2\.0/);
     expect(readJson(TOKEN_SCHEMA_F010).required).toEqual(readJson(TOKEN_SCHEMA_F050).required);
   });
 });

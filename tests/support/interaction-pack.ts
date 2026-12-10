@@ -51,7 +51,17 @@ export const interactionPlan = () => readJsonIfThere<InteractionPlan>(PATHS.inte
 
 /** The interaction rows of the records seed (fault fixtures left out). */
 export const interactionRows = (): Row[] => rowsOf("srih_interactions");
-export const linkRows = (): Row[] => rowsOf("srih_links");
+/**
+ * The link rows of the interaction history. A link to a risk (F-023) or to one of F-021's new commitments is not part of
+ * it; those features' pack tests check them. The commitments of earlier features have no links.
+ */
+export const linkRows = (): Row[] => {
+  // Worked out once: a test asks for the links of every interaction in turn, and the seed does not change while it runs.
+  // F-026 adds issues with their own links, so an issue id is another artefact too.
+  otherArtefactIds ??= new Set([...rowsOf("srih_risks").map((risk) => risk.srih_riskid), ...rowsOf("srih_issues").map((issue) => issue.srih_issueid),...rowsOf("srih_commitments").map((commitment) => commitment.srih_commitmentid)]);
+  return rowsOf("srih_links").filter((link) => !otherArtefactIds!.has(link._srih_artefact_value));
+};
+let otherArtefactIds: Set<unknown> | undefined;
 
 /** The types the seeded setting `interaction.types` holds. */
 export function seededTypes(): PlanType[] {

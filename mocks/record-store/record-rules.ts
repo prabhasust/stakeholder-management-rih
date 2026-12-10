@@ -29,6 +29,15 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_relationshipassignments: "srih_stakeholder@odata.bind",
   srih_assessments: "srih_stakeholder@odata.bind",
   srih_aisuggestions: "srih_targetrecord",
+  // F-023: without these a child row is saved with no scope, and the scope change does not move it with its risk.
+  srih_riskescalations: "srih_risk@odata.bind",
+  srih_escalationevents: "srih_risk@odata.bind",
+  srih_riskrelations: "srih_risk@odata.bind",
+  // F-021: a history row takes its commitment's scope and level, and the scope change moves it with the commitment.
+  srih_commitmenthistories: "srih_commitment@odata.bind",
+  // F-024: a document's link and history rows take its scope and level, and the scope change moves them with it.
+  srih_documentlinks: "srih_document@odata.bind",
+  srih_documenthistories: "srih_document@odata.bind",
 };
 
 export interface RuleOutcome {
@@ -79,14 +88,18 @@ export function checkVersion(context: OperationContext, row: StoredRow): Reply |
   return undefined;
 }
 
+/** The tables whose rows carry a `removal`, so a removed row of one is restored by a change that clears it. */
+const RESTORABLE_ENTITY_SETS: readonly string[] = ["srih_interactions", "srih_commitments"];
+
 /**
- * RS-12: an archived record is never restored, from any writer, with one exception (F-016 CR-F016-01 part B, FR-035):
- * an interaction that holds a `removal` is restored by one change that sets it active and clears `removal`.
+ * RS-12: an archived record is never restored, from any writer, with one exception (F-016 CR-F016-01 part B, FR-035;
+ * F-021 CR-F021-01 part D, FR-011): an interaction or a commitment that holds a `removal` is restored by one change that
+ * sets it active and clears `removal`.
  */
 export function checkNoRestore(row: StoredRow, body: ColumnValues): Reply | undefined {
   if (row.columns.statecode === ARCHIVED_STATE && body.statecode === ACTIVE_STATE) {
-    const isRemovedInteraction = row.entitySet === "srih_interactions" && Boolean(row.columns.srih_removal);
-    if (isRemovedInteraction && body.srih_removal === null) return undefined;
+    const isRemovedRow = RESTORABLE_ENTITY_SETS.includes(row.entitySet) && Boolean(row.columns.srih_removal);
+    if (isRemovedRow && body.srih_removal === null) return undefined;
     return ruleRefusal("RS-12", "statecode", "An archived record is not restored.");
   }
   return undefined;
@@ -114,6 +127,51 @@ function checkShape(entitySet: string, body: ColumnValues): Reply | undefined {
   if (undeclared) return ruleRefusal("RS-08", undeclared.property, "The table has no such column.");
   const wrongValue = problems[0];
   return wrongValue ? ruleRefusal("RS-06", wrongValue.property, `The value is not accepted (${wrongValue.keyword}).`) : undefined;
+}
+
+// ----- RS-20: the risk rating (F-023) -----
+
+/**
+ * RS-20: the store works out a risk's rating from the likelihood and consequence the row will hold after the save, as
+ * the real store's calculated column does. A written rating is already refused by RS-08.
+ */
+export function withRiskRating(entitySet: string, body: ColumnValues, stored: ColumnValues = {}): ColumnValues {
+  if (entitySet !== "srih_risks" || !("srih_likelihood" in body || "srih_consequence" in body)) return body;
+  const likelihood = body.srih_likelihood ?? stored.srih_likelihood;
+  const consequence = body.srih_consequence ?? stored.srih_consequence;
+  const rating = typeof likelihood === "number" && typeof consequence === "number" ? likelihood * consequence : null;
+  return { ...body, srih_rating: rating };
+}
+
+// ----- RS-25, RS-26: a document's parent and its links (F-024) -----
+
+const DOCUMENT_PARENT_COLUMNS = ["srih_parenttable", "srih_parentrecord"];
+/** The entity set of each table a document can be linked to (the `linkedTable` words of data-model section 2). */
+const LINKED_TABLE_SET: Record<string, string> = {
+  account: "accounts", srih_interaction: "srih_interactions", srih_commitment: "srih_commitments",
+  srih_risk: "srih_risks", srih_issue: "srih_issues", srih_position: "srih_positions",
+};
+
+/** RS-25: the record a document is stored with is set at create and never changed. */
+function checkDocumentParentUnchanged(row: StoredRow, body: ColumnValues): Reply | undefined {
+  if (row.entitySet !== "srih_documents") return undefined;
+  const changed = DOCUMENT_PARENT_COLUMNS.find((column) => body[column] !== undefined && body[column] !== row.columns[column]);
+  return changed ? ruleRefusal("RS-25", changed, "The record a document is stored with is set when it is created and never changed.") : undefined;
+}
+
+/**
+ * RS-26: a link to a record is made only when the record has the document's scope and level (store copy of the rule
+ * of the backend; early warning only). `filled` already carries the document's scope and level from RS-02.
+ */
+function checkDocumentLinkAccess(context: OperationContext, entitySet: string, filled: ColumnValues): Reply | undefined {
+  if (entitySet !== "srih_documentlinks") return undefined;
+  const linkedSet = LINKED_TABLE_SET[String(filled.srih_linkedtable)];
+  const linked = linkedSet ? findVisibleRow(context, linkedSet, String(filled.srih_linkedrecord)) : undefined;
+  if (!linked) return ruleRefusal("RS-26", "srih_linkedrecord", "The record to link does not exist.");
+  const access = accessOf(linked);
+  const wanted = optionsOf(String(access.scope), String(access.sensitivity));
+  const same = filled.srih_scope === wanted.srih_scope && filled.srih_sensitivity === wanted.srih_sensitivity;
+  return same ? undefined : ruleRefusal("RS-26", "srih_linkedrecord", "The record to link must have the same scope and level as the document.");
 }
 
 // ----- RS-01, RS-02, RS-03: scope and sensitivity at creation -----
@@ -309,6 +367,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   const rules = [
     entitySet === "srih_links" ? checkLink(context, filled) : undefined,
     checkNoRetiredValue(context, filled),
+    checkDocumentLinkAccess(context, entitySet, filled),
     entitySet === "srih_interactions" ? checkInteractionType(context, undefined, filled) : undefined,
     entitySet === "contacts" ? checkHubUserPair(context, filled) : undefined,
   ];
@@ -319,10 +378,16 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   if (missing) return { refusal: ruleRefusal("RS-06", missing, "A value is required when the record is created."), body };
 
   if (entitySet === "srih_interactions" && filled.srih_status === "confirmed") {
-    const cannotConfirm = checkCanConfirm(context, id, filled.srih_interactiontype);
-    if (cannotConfirm) return { refusal: cannotConfirm, body };
+    const judge = () => checkCanConfirm(context, id, filled.srih_interactiontype);
+    // In a change set the links follow the interaction, so RS-05 is judged when they are all in (F-018 data-model §9).
+    if (context.atCommit) {
+      context.atCommit.push(judge);
+    } else {
+      const cannotConfirm = judge();
+      if (cannotConfirm) return { refusal: cannotConfirm, body };
+    }
   }
-  return { body: { ...filled, _ownerid_value: owningTeamOf(filled) } };
+  return { body: { ...withRiskRating(entitySet, filled), _ownerid_value: owningTeamOf(filled) } };
 }
 
 /** The rules that judge a change to an existing record, in the order they apply. */
@@ -330,6 +395,7 @@ export function refuseChange(context: OperationContext, row: StoredRow, body: Co
   const refusal = checkVersion(context, row)
     ?? checkNoRestore(row, body)
     ?? checkNoScopeChange(row, body)
+    ?? checkDocumentParentUnchanged(row, body)
     ?? checkShape(row.entitySet, body)
     ?? checkNoRetiredValue(context, body)
     ?? (row.entitySet === "srih_interactions" ? checkInteractionType(context, row, body) : undefined);

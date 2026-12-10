@@ -24,6 +24,8 @@ export interface CalendarDetail {
   rescheduledFromOffsetMinutes: number | null;
   /** Each attendee's response; an attendee not named here has accepted. */
   responses: Record<string, AttendeeResponse>;
+  /** F-018: the address of a person, where it is not the plain cast address. */
+  addresses?: Record<string, string>;
 }
 
 /** The detail an item gets for each field it does not set. */
@@ -53,6 +55,9 @@ function meetingPeopleOf(item: PackItem): { organiser: string; attendees: string
   return { organiser: "EVO-001", attendees: ["GOV-001"] };
 }
 
+/** Graph's `iCalUId` in the simulation: the same in every copy of one meeting, different for each occurrence. */
+export const iCalUIdOf = (itemId: string): string => `SIM-ICAL-${itemId}`;
+
 /** Graph's date-time without a zone letter, with the zone given beside it (DateTimeTimeZone). */
 export function graphLocalTime(instant: Date): string {
   return `${instant.toISOString().slice(0, 19)}.0000000`;
@@ -76,6 +81,7 @@ export function calendarSeedRecords(item: PackItem, context: OutlookSeedContext)
   const end = new Date(start.getTime() + detail.durationMinutes * 60_000);
   const responseOf = (personId: string): AttendeeResponse => detail.responses[personId] ?? "accepted";
   const plant = plantOf(item, context);
+  const graphRecipient = (personId: string) => recipient(context, personId, detail.addresses?.[personId]);
   return ownersOf([organiser, ...attendees], context).map((owner) => {
     const recordId = recordIdOf(item.itemId, owner.personId);
     return {
@@ -101,14 +107,16 @@ export function calendarSeedRecords(item: PackItem, context: OutlookSeedContext)
         subject,
         start: { dateTime: graphLocalTime(start), timeZone: "UTC" },
         end: { dateTime: graphLocalTime(end), timeZone: "UTC" },
-        organizer: recipient(context, organiser),
-        attendees: attendees.map((personId) => ({ ...recipient(context, personId), status: { response: GRAPH_RESPONSE[responseOf(personId)] } })),
+        organizer: graphRecipient(organiser),
+        attendees: attendees.map((personId) => ({ ...graphRecipient(personId), status: { response: GRAPH_RESPONSE[responseOf(personId)] } })),
         location: detail.location === null ? null : { displayName: detail.location },
         isOnlineMeeting: detail.isOnlineMeeting,
         seriesMasterId: detail.seriesKey === null ? null : `${GRAPH_ID_PREFIX}SERIES-${detail.seriesKey}-U${owner.personId.slice(4)}`,
         isCancelled: detail.isCancelled,
         body: { contentType: "text", content: `${body}\n\n${CALENDAR_MARKING}` },
         sensitivity: GRAPH_SENSITIVITY[detail.privacyMarking],
+        // F-018 (CR-F018-03): one value per meeting or occurrence, the same in every attendee's copy.
+        iCalUId: iCalUIdOf(item.itemId),
       },
     };
   });

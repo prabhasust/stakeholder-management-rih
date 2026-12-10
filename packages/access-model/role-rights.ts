@@ -15,6 +15,7 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  *   Only F-009's support step sets the mark; access worked out from the token's groups never has it.
  * - `unverified-stakeholder`: an Organisation or Person whose `verified` is `false` (F-014 CR-F014-06, FR-025). A
  *   record whose flag is not known counts as verified, so the grant fails closed.
+ * - `risk-escalation`: a Risk (F-023 CR-F023-02, FR-010). The right to escalate or clear a risk one does not own.
  * - `soft-delete`, `archive` (F-016 CR-F016-02 B): the kind of removal asked for, or held by the record being restored.
  *   They decide an interaction only; on any other table they ask nothing more, as `any` did before F-016.
  * - `owned-stakeholder-link` (F-016 CR-F016-02 C, Q6 option A): an interaction linked to a person the user owns, or to
@@ -23,7 +24,7 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  */
 export type GrantCondition =
   | "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder"
-  | "soft-delete" | "archive" | "owned-stakeholder-link";
+  | "soft-delete" | "archive" | "owned-stakeholder-link" | "risk-escalation";
 
 export interface Grant {
   kindClass: KindClass;
@@ -56,7 +57,7 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     view: [businessInScope, configuration],
     create: [businessInScope],
     edit: [businessInScope],
-    approve: [],
+    approve: [on("business", "risk-escalation")],
     export: [businessInScope],
     // F-016 CR-F016-02 B: the S&E Lead soft-deletes an interaction; archiving one is the Data Steward's.
     delete: [on("business", "soft-delete")],
@@ -151,3 +152,5 @@ export const POSITION_TABLES: readonly string[] = ["srih_position", "srih_positi
 export const POSITION_VERSION_TABLE = "srih_positionversion";
 /** The table of an Interaction (F-016). */
 export const INTERACTION_TABLE = "srih_interaction";
+/** The table of an Assessment (F-025 CR-F025-01): kept for ever, so no role may edit or delete one. */
+export const ASSESSMENT_TABLE = "srih_assessment";

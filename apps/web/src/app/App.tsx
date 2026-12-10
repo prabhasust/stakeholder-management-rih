@@ -2,6 +2,7 @@
 // from GET /api/me. Before that, and after any failure, only the sign-in page shows. Once signed in, the shell shows
 // (F-010 FR-001, FR-004).
 import { useCallback, useMemo } from "react";
+import { CaptureSignInProvider } from "../features/capture/capture-sign-in";
 import { HubUnavailable } from "../features/shell/components/HubUnavailable";
 import { Shell } from "../features/shell/components/Shell";
 import { StatusStrip } from "../features/shell/components/StatusStrip";
@@ -11,6 +12,11 @@ import { createInteractionClient } from "../features/interactions/interaction-cl
 import { InteractionSessionProvider } from "../features/interactions/interaction-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
+import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
+import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
+import { DocumentSessionProvider } from "../features/documents/document-session-provider";
+import { RiskSessionProvider } from "../features/risks/risk-session-provider";
+import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
@@ -46,6 +52,8 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
+  // F-023: the risk screens sign in the same way; their client is built when one of them is opened.
+  const riskSignIn = useMemo(() => ({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }), [deps.client]);
   // F-016: the timeline building block's client, over the same sign-in client, so a timeline calls only the BFF too.
   const timeline = useMemo(
     () => createTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
@@ -73,12 +81,27 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     );
   }
   const status = <StatusStrip webMode={deps.settings.environmentMode} backendMode={session.environmentMode} />;
+  // F-018: only a user whose roles show the capture inbox gets capture's sign-in, so nobody else sends a capture request.
+  const captureSignIn = session.allowedItemKeys.includes("capture-inbox") ? riskSignIn : undefined;
   return (
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
         <TimelineSessionProvider client={timeline}>
           <InteractionSessionProvider client={interactions}>
-            <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+            <RiskSessionProvider signIn={riskSignIn}>
+              {/* F-025: the relationship screens sign in the same way; their client is built when one of them is opened. */}
+              <RelationshipSessionProvider signIn={riskSignIn}>
+                <CaptureSignInProvider signIn={captureSignIn}>
+                  <CommitmentSessionProvider signIn={riskSignIn}>
+                    <AccountabilitySessionProvider signIn={riskSignIn}>
+                      <DocumentSessionProvider signIn={riskSignIn}>
+                        <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                      </DocumentSessionProvider>
+                    </AccountabilitySessionProvider>
+                  </CommitmentSessionProvider>
+                </CaptureSignInProvider>
+              </RelationshipSessionProvider>
+            </RiskSessionProvider>
           </InteractionSessionProvider>
         </TimelineSessionProvider>
       </RegisterSessionProvider>

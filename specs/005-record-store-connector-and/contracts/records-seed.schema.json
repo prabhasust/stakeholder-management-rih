@@ -17,7 +17,7 @@
         "type": "object",
         "required": ["itemId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking"],
         "properties": {
-          "itemId": { "type": "string", "pattern": "^(PACK-[A-Z]+-[0-9]{3,4}|INT-[0-9]{3}|COM-[0-9]{3}|PLANT-ACCESS-[0-9]{3}|FAULT-SYS-006-(DUPLICATE|MALFORMED))$" },
+          "itemId": { "type": "string", "pattern": "^(PACK-[A-Z]+-[0-9]{3,5}|INT-[0-9]{3}|COM-[0-9]{3}|PLANT-ACCESS-[0-9]{3}|FAULT-SYS-006-(DUPLICATE|MALFORMED))$" },
           "scope": { "enum": ["network", "retail-facing", "network-and-retail-facing", "hub-wide"] },
           "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
           "permittedViewers": { "type": "array", "items": { "type": "string", "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|MOCK-(READONLY|TEST)-PERSONA)$" } }
@@ -32,7 +32,7 @@
               "type": "object",
               "required": ["@srih.entitySet"],
               "properties": {
-                "@srih.entitySet": { "enum": ["accounts", "contacts", "srih_interactions", "srih_links", "srih_commitments", "srih_issues", "srih_positions", "srih_positionversions", "srih_risks", "srih_assessments", "srih_roles", "srih_settings", "srih_stakeholdergroups", "srih_documents", "srih_relationshipassignments", "srih_categories", "srih_topics"] }
+                "@srih.entitySet": { "enum": ["accounts", "contacts", "srih_interactions", "srih_links", "srih_commitments", "srih_issues", "srih_positions", "srih_positionversions", "srih_risks", "srih_assessments", "srih_roles", "srih_settings", "srih_stakeholdergroups", "srih_documents", "srih_relationshipassignments", "srih_categories", "srih_topics", "srih_riskescalations", "srih_escalationevents", "srih_riskrelations", "srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates", "srih_commitmenthistories", "srih_documentlinks", "srih_documenthistories"] }
               }
             }
           }

@@ -89,9 +89,10 @@ describe("TS-28 what else the new grant changes (CR-F014-06 'Effects to check')"
     const { areas, actions } = areasFor(holding("data_steward"));
     expect(areas).toEqual([...BUSINESS_AREAS, "profile"]);
     expect(actions.business).toEqual(["view", "create", "edit", "approve", "export", "delete"]);
-    // No other role's business actions change: only the approver holds approve, as before.
+    // No other role's business actions change here: only the approver holds approve, and since F-023 CR-F023-02 the
+    // S&E lead, whose one approve grant is for escalating a risk.
     for (const role of ROLE_IDS.filter((candidate) => candidate !== "data_steward")) {
-      expect(areasFor(holding(role)).actions.business.includes("approve"), role).toBe(role === "approver");
+      expect(areasFor(holding(role)).actions.business.includes("approve"), role).toBe(role === "approver" || role === "se_lead");
     }
   });
 

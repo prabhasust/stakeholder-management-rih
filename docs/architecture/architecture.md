@@ -3926,12 +3926,1695 @@ Revert the F-051 merge. That restores token contract 2.0.0, F-010 `shell-ui.md`,
 | `specs/051-design-system-families-for/contracts/families-ui.md` | plan stage (revised) | see G3 pack |
 | `specs/051-design-system-families-for/design/target.html` | design target | `e8b004dd6bbc` |
 
-## 16. F-015 role lens (proposal, plan stage)
+## 15. F-023 risk and escalation register (as built, simulated mode)
+
+**Source**: `specs/023-risk-and-escalation-register/plan.md`, ADR-F023-01 to ADR-F023-05, CR-F023-01 to CR-F023-06,
+contracts `risk-bff.openapi.yaml` (19 operations) and `escalation-event.md`. **Status**: Built for review at G5, in
+simulated mode only.
+
+### 15.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                                                           |
+                                         F-032 (later; reads escalation-event rows) <------+
+```
+
+New for F-023: the risk doors (6 read, 13 write), three new Dataverse tables, one F-006 grant. No new external system,
+no new service identity, no direct call from the browser. Teams and mail (SYS-003, SYS-002) are **not** reached by
+F-023; F-032 delivers escalation notices from the event rows.
+
+### 15.2 Containers (delta)
+
+```text
+Web app
+  features/risks/* (register table + matrix + matrix table twin, escalated list, risk page with highlights header,
+                    form, and the escalate, clear, owner, close, archive and link dialogs); band-colours.ts (the one
+                    band-colour mapping); screens composed from the shared parts of design/design-system.md
+  features/risks/risk-home-card.ts + use-open-risks-card.tsx: Home "Open risks" card, registered in F-051's
+                    open-risks row when Home's cards are drawn; reads getRiskMatrix?status=open and getRiskSettings
+                    as the user (CR-F023-06: a 5 x 5 count grid)
+  features/register/LinkedRecordsSection.tsx: + "Open risks only" (CR-F023-03)
+  navigation item "risks": built (CR-F023-04)
+Backend-for-frontend
+  api/risk-doors.ts, risk-write-doors.ts, risk-escalation-doors.ts, risk-link-doors.ts, risk-settings-doors.ts,
+    risk-door-registry.ts, risk-door-call.ts, risk-write-call.ts, risk-list-query.ts, risk-problems.ts
+    --> risks/* (rating-bands, risk-lists, risk-page, risk-owner, escalation, escalation-recipients, escalation-ids,
+                 risk-relations, risk-reference, risk-write-input) --> F-006 access-reads / access-changes --> CON-08
+  The sequences below are as built; the tests that walk them are tests/system/risk-*.
+  register/reference-values.ts: category list leaves out risk categories (CR-F023-05)
+Connectors
+  CON-08: risk escalatedTo becomes a level (elt | board), + escalatedBy; tables srih_riskescalation,
+          srih_escalationevent, srih_riskrelation (CR-F023-01)
+Mocks
+  records mock: + RS-20 (rating = likelihood x consequence, read-only), + RS-21 (history and event rows: create and
+                read only), the three tables
+packages/access-model: + approve grant "risk-escalation" for SRIH S&E Lead; table classes for the three tables
+                       (CR-F023-02)
+Settings rows: risks.matrix, risks.escalationContacts.elt, risks.escalationContacts.board
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08
+as the signed-in user (store row and column security; mock applies its copy), for every read and write including the
+escalation event. No new boundary. The event table is a hand-off inside SYS-006: F-032 crosses its own boundary later
+and re-decides recipients at delivery (`escalation-event.md`).
+
+### 15.3 Data flows
+
+1. Register and matrix: user → B1 → `listRisks` / `getRiskMatrix` → at most 1,000 risks read as the user (B2) → order,
+   filters, the title match and the 25 cell counts worked out over returned rows only; the role filter reads links as
+   the user for those risk ids, 100 a call; bands from `risks.matrix` (`rating-bands.ts`).
+2. Risk page: risk + links + relations + history as the user; each list filtered to records the user may open;
+   `counts` are list lengths; the clearing note is masked whenever the description is hidden.
+3. Writes: F-006 decide → change log → CON-08 as the user; rating worked out by the store (RS-20). Links and
+   relations are decided by `edit` on the risk alone.
+4. Escalate: one `applyChangeSet` (risk flag + history `set` row + event row) on the risk's version; recipients only
+   contacts who may open the risk (F-014 `accessOfNamedUser` + `mayOpen`). Clear: risk flag + history `clear` row.
+5. Settings: matrix and contacts written by the hub administrator only (F-006 `edit` on configuration).
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — Open the register (table view)**
+
+```text
+Web app -> Backend: GET /api/v1/risks?status=open (token, X-Request-Id)
+Backend -> F-006: decide view
+Backend -> CON-08: read setting risks.matrix (as the user)
+Backend -> CON-08: list risks (as the user; up to 10 pages, 1,000 rows)
+Backend: with q, keep the risks whose title holds every word (no search call)
+Backend -> CON-08: with role, list links (role, artefact in visible risk ids, 100 a call) as the user
+Backend -> CON-08: hub user names whereIn owners and flaggers of the page shown
+Backend: escalated first, then rating high to low, then title; total over returned rows
+Backend --> Web app: 200 RiskPage
+
+Failure paths:
+Matrix setting missing -> every row band=null -> "The risk matrix is not set up yet..." (M-20)
+More than 1,000 risks, or a role's link read cut off -> complete=false -> M-14
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Filter names a hidden or unknown id -> 200 with no rows (never a different status)
+```
+
+**S2 — Open the matrix**
+
+```text
+Web app -> Backend: GET /api/v1/risks/matrix?status=open
+Backend -> F-006: decide view; read risks.matrix and risks as the user (as S1)
+Backend: 25 cells, each count over returned rows only; band and colour level per cell
+Backend --> Web app: 200 RiskMatrixView (cells[25], complete)
+
+Failure paths:
+Matrix setting missing -> every cell band=null with its count -> M-20; one cell unset -> "No band set" (M-19)
+Store failure -> as S1 (503 / 429), matrix not drawn, table twin not drawn
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+```
+
+**S3 — Escalate a risk (two saves at once, or a retry)**
+
+```text
+Web app A -> Backend: PUT /api/v1/risks/{id}/escalation {level: board}, If-Match v4, Idempotency-Key kA
+Web app B -> Backend: PUT /api/v1/risks/{id}/escalation {level: board}, If-Match v4, Idempotency-Key kB
+Backend -> F-006: decide edit (as each caller); escalation.ts: owner, or approve "risk-escalation"
+Backend -> CON-08: read risk as the user (v4; open; not escalated)
+Backend -> CON-08: read risks.escalationContacts.board
+Backend: recipients = contacts for whom mayOpen(accessOfNamedUser(contact), risk); others counted
+Backend: event id = UUID v5 (risk id, v4)
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: applyChangeSet A [update risk escalated=true, escalatedTo=board, escalatedBy, escalatedOn If-Match v4;
+                                      create risk-escalation set row; create escalation-event row If-None-Match *]
+CON-08 --> Backend: applied (v5)
+Backend -> CON-08: applyChangeSet B [... If-Match v4 ...]
+CON-08 --> Backend: conflict (412); nothing of B written
+Backend --> Web app A: 200 EscalationResult (changed=true, notified n, notNotifiedCount m) -> M-07 / M-08 / M-09
+Backend --> Web app B: 412 conflict -> "Someone changed this first. Nothing was changed." + Reload
+Retry of A with kA -> F-006 decides again -> kept reply; no second event
+
+Failure paths:
+Caller neither owner nor S&E Lead -> 403 not_allowed (escalation_not_allowed) -> M-05
+Stale version -> 412 (checked before closed, archived or same level) -> M-16
+Risk closed or archived -> 400 field=level (closed_cannot_escalate) -> M-06
+Same level again, current version -> 200 changed=false, notified 0, notNotifiedCount 0, noContactsSet false -> M-10
+No contact set for the level -> 200 noContactsSet=true, recipients [] -> M-09
+Store times out after the change set was sent -> 503 outcome_unknown -> "The hub could not confirm the change." + "Open the record again..."
+Store down before sending -> 503 unavailable -> nothing written; input kept
+Any write in the set refused -> none applied (no flag without event, no event without flag)
+```
+
+**S4 — Clear an escalation, or close an escalated risk**
+
+```text
+Web app -> Backend: POST /api/v1/risks/{id}/escalation/clear {note}, If-Match v5, Idempotency-Key k
+Backend -> F-006: decide edit; escalation.ts: owner or approve "risk-escalation"
+Backend -> CON-08: read risk as the user (escalated)
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [update risk escalated=false, escalatedTo/By/On cleared If-Match v5;
+                                    create risk-escalation clear row with note]   (no event)
+Backend --> Web app: 200 RiskRecordView (history shows the clear)
+
+Failure paths:
+Empty note -> 400 field=note (note_required) -> M-11
+Not escalated -> 400 field=escalated (not_escalated)
+Close or archive while escalated -> 400 (escalated_cannot_close / escalated_cannot_archive) -> M-12
+Stale version -> 412 -> M-16
+Store failure -> 503 unavailable / outcome_unknown -> M-17, input kept
+```
+
+**S5 — Change the risk matrix (hub administrator)**
+
+```text
+Web app -> Backend: PUT /api/v1/risks/settings/matrix {bands, cells[25]}, If-Match (setting version or "new")
+Backend -> F-006: decide edit on the configuration row (hub administrator only)
+Backend: rating-bands.ts checks: every band has one of three colour levels; exactly 25 distinct cells; known bands
+Backend -> F-006: change log entry
+Backend -> CON-08: create or update setting risks.matrix (as the user)
+Backend --> Web app: 200 RiskSettingsView; every later read uses the new bands
+
+Failure paths:
+Not a hub administrator -> 403 not_allowed
+Band without a colour level, unknown band, not 25 cells -> 400 matrix_invalid, field named; earlier matrix kept
+Stale setting version -> 412 conflict
+Store failure -> 503; earlier matrix kept
+```
+
+**S6 — Add or end a person link or a relation**
+
+```text
+Web app -> Backend: POST /api/v1/risks/{id}/people {person, role}   (or /related {table, record}), Idempotency-Key k
+Backend -> CON-08: read risk as the user; F-006: decide edit on the risk (nothing else is asked)
+Backend -> CON-08: read the person, issue or interaction as the user
+Backend -> F-006: change log entry
+Backend -> CON-08: create the link or relation row (as the user)
+Backend --> Web app: 201 RiskRecordView
+
+Web app -> Backend: POST /api/v1/risks/{id}/people/{linkId}/end   (or /related/{relationId}/end), If-Match
+Backend -> CON-08: read risk as the user; F-006: decide edit on the risk
+Backend -> CON-08: read the link or relation as the user; its artefact (or risk) must be {id}
+Backend -> F-006: change log entry
+Backend -> CON-08: archive the row
+Backend --> Web app: 200 RiskRecordView
+
+Failure paths:
+No edit on the risk -> 403 not_allowed; risk hidden or missing -> 404
+Risk archived -> 400 risk_archived -> M-22
+Person or record hidden or unknown -> 400 record_not_found (one body) -> M-13
+Link or relation missing, hidden, already ended or on another record -> 404 (one body), nothing changed -> M-26
+Stale row version -> 412 -> M-16
+Store failure -> 503 unavailable / outcome_unknown -> M-17, input kept
+```
+
+### 15.5 Processing locations added by F-023
+
+None new. Risk screens are part of the web app and risk doors run in the backend-for-frontend (both hosted by F-011).
+The three tables are in SYS-006 (Dataverse, Australia per the catalogue). Locally everything runs on loopback.
+
+### 15.6 Rollback (F-023)
+
+Revert the F-023 merge commits (CR-F023-01 to CR-F023-05 with them); run `npm run generate` to rebuild the pack
+version that preceded F-023's. No data migration: the new tables hold only F-023 rows and no stored risk is escalated before F-023. If F-032 has merged,
+revert its event reader first.
+
+### 15.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/023-risk-and-escalation-register/plan.md` | plan stage | see G3 pack |
+| `specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml` | plan stage | see G3 pack |
+| `specs/023-risk-and-escalation-register/contracts/escalation-event.md` | plan stage | see G3 pack |
+
+## 16. F-041 SaaS product connector (built in simulated mode; awaiting G5)
+
+**Source:** F-041 spec (G2 approved 2026-12-05, `f7b43612dfbd`; G2 conditions applied, `4a54f5d4722f`) and plan (`specs/041-saas-product-connector/plan.md`), ADR-F041-01 to ADR-F041-04, CR-F041-01 to CR-F041-04. **Status:** G3 approved; checked against the code at F-041 T047. Labels as in the plan.
+
+### 16.1 Context (delta)
+
+```text
+ Hub administrator (browser) --HTTPS--> Backend-for-frontend (services/bff :4443)
+                                          /api/v1/saas/send-requests | /changes | /health   (hub administrator only)
+                                          /webhooks/saas  <-- signed deliveries -- SaaS product (SYS-017) / SaaS mock
+                                                |                                       ^
+                                   packages/saas-domain (send requests, inbox, outcomes; in memory in simulated mode)
+                                                |                                       |
+                          Background service (F-012): jobs saas-send, saas-webhook-readback
+                                                |  acting as the service (X-Api-Key)    |
+                                                v                                       |
+                                   CON-23 connectors/saas-product  --HTTPS-->  simulated: SaaS mock 127.0.0.1:3448
+                                                                               sandbox: none exists (SIM Q11)
+                                                                               live: refused
+ Refused deliveries --> F-008 security event path --> CON-13 --> SYS-011
+ Held-aside or not-sent item --> F-012 support alert (item ref, no content) --> CON-13 --> SYS-011
+ F-043 probe (--webhook-door plan) --unsigned delivery--> /webhooks/saas (webhook-entry-point door)
+                                   --counts before and after--> /api/test/saas/webhook-state (test harness only)
+```
+
+No direct call from the web app (NFR-INT-06, FR-018). With SYS-017's approved list empty, nothing is sent (Q1 option C).
+
+### 16.2 Containers of the started system (delta)
+
+`scripts/local-system/system-definition.ts`: `... outlook-calendar -> saas-product-mock -> {together: [...], mock-SYS-* without SYS-009 and SYS-017} -> backend -> background ...`. The started system creates one in-memory `saas-domain` store of each kind and passes it to both the backend and the background service. The probe takes the webhook door's address from its plan file (`--webhook-door`); the address in `mocks/simulation-settings/sim-local.json` stays empty, because F-043's guard accepts plain-HTTP loopback addresses only.
+
+### 16.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 SaaS product → BFF webhook | `eventId`, `recordId`, `changedAt`, `eventType`, `SRIH-Signature` | 60/min; content type; 4,096 bytes; HMAC over `t.body`; 300 s; contract; one `401`; every refusal logged and counted in a security event |
+| B2 Browser → BFF SaaS routes | `sourceItemRef`, `Idempotency-Key`, `changedSince`, `cursor`, `pageSize` | F-004 token; hub administrator; F-006 validation; no content returned |
+| B3 Background job → CON-23 → product | filtered `subject`, `occursOn`, `customFields`; `Idempotency-Key`; `X-Request-Id`; `X-Api-Key` | Empty list refuses all; source read again; hard deny; never-sent set; location; TLS ≥ 1.2 |
+| B4 Product → CON-23 (replies) | records (`id`, `subject`, `occursOn`, `contactRef`, `modifiedAt`) | Contract; text as data; ≤ 20 pages |
+| B5 Tests / engine → mock control | `deliver` requests | Loopback; mock-only secret |
+
+Flows: (S1) send refused; (S2) send held and delivered after recovery; (S3) change read; (S4) webhook accepted and read back; (S5) webhook refused; (S6) repeat and out-of-order. One request id travels BFF → domain → job → connector → mock log (IA-15).
+
+### 16.4 Text sequences (each with its failure path)
+
+**S1 — send refused (this build)**
+
+```text
+Hub administrator -> BFF: POST /api/v1/saas/send-requests {sourceItemRef}, Idempotency-Key
+BFF -> BFF: steps 1-5 (request id, rate limit, input, token, hub administrator)
+BFF -> saas-domain: requestSend(requestedBy=oid, requestIdentifier, sourceItemRef)
+saas-domain -> OutboundGate.checkTarget (CON-23): location, then approved list = [] -> refused no_class_approved
+saas-domain -> store: SendRequest{state: refused, refusalDetail: no_class_approved, requestedBy, requestIdentifier}
+BFF --> Hub administrator: 422 not_sent (reason in the log only)
+
+Failure paths:
+No or bad token -> 401 not_signed_in; not a hub administrator -> 403 not_allowed, access.denied
+Same Idempotency-Key again -> the first reply; with another body -> 409 conflict
+Send-request store failing -> 503; nothing recorded, nothing sent
+Location not Australia -> refused location_not_approved (checked before the list)
+```
+
+**S2 — send held and delivered after recovery (test-only approved list)**
+
+```text
+Test (named seeded user) -> saas-domain: requestSend(...) with the seed-backed SourceRecordReader
+saas-domain -> outbound filter: effective classes; keep title, date; drop linkedStakeholderRef (logged name+class)
+saas-domain -> store: SendRequest{state: pending, filteredFields}
+F-012 runner -> saas-send.collectItems: listPending -> item saas-send:<sendRequestId>
+saas-send.handleItem -> location + list (current settings) -> SourceRecordReader.read as requestedBy
+  -> filter again, reading access.ringFencedScopes from the record store as requestedBy (unreadable -> nothing sent)
+  -> CON-23.sendRecord(Idempotency-Key=sendRequestId, X-Request-Id=SendRequest.requestIdentifier)
+CON-23 -> Mock: POST /saas/records -> 201 {id}
+saas-send -> store: state delivered, productId
+
+Failure paths:
+Mock down -> unavailable, attempts < 2 -> ItemOutcome waiting -> pending; next run after recovery delivers once
+Breaker open -> job not called, no attempt counted
+429 Retry-After -> wait while it fits 9,000 ms, else throttled -> as unavailable
+Still failing at the retry limit -> holdAside + support alert with item ref -> held_aside
+Time-out after the mock stored it -> retry with the same Idempotency-Key -> 200, one record
+Source missing, hidden or changed, or filter/location no longer passes -> not_sent (final), alert with item ref
+401/403/400/404/409, a 5xx other than 502/503/504, or a reply off the contract
+  -> holdAside at once + alert with item ref -> held_aside
+No slot inside the hub's own rate limit -> throttled, no call; the breaker's count is not moved
+Support sends back -> pending (one more try); support discards -> discarded
+```
+
+**S3 — change read**
+
+```text
+Hub administrator -> BFF: GET /api/v1/saas/changes?changedSince=T1 (X-Request-Id R)
+BFF -> CON-23: readChangedRecords(T1), context R, acting as the service
+CON-23 -> Mock: GET /saas/records?changedSince=T1&pageSize=50 (X-Request-Id R) -> page 1 {nextCursor}
+CON-23 -> Mock: ... until nextCursor null (<= 20 pages)
+CON-23 -> CON-23: validate; map; one copy of each productId, the latest changedAt
+BFF --> Hub administrator: 200 {changes: [{productId, changedAt}], nextCursor}  (pageSize 1-100)
+
+Failure paths:
+Reply fails the contract -> bad_data -> 502; slow -> timeout -> 504; down -> unavailable -> 503
+Product throttling -> 429; key refused -> 503
+More than 20 product pages -> bad_data too_many_pages -> 502; unreadable cursor -> 400
+```
+
+**S4 — webhook accepted and read back**
+
+```text
+Mock (control deliver signed) -> BFF: POST /webhooks/saas, SRIH-Signature t,v1
+BFF -> BFF: rate limit, content type, size, signature header, |now - t| <= 300 s, HMAC (constant time), body contract
+BFF -> saas-domain inbox: putOnce(eventId) -> stored
+BFF --> Mock: 202 {status: accepted}
+F-012 runner -> saas-webhook-readback: item saas-webhook-readback:<eventId>
+job -> outcome store: latestFor(recordId), processed outcomes only -> none or older
+job -> CON-23: readChangedRecords(changedSince = changedAt) -> record found
+job -> outcome store: record {eventId, recordId, changedAt, result: processed}
+
+Failure paths:
+Record absent from the read-back -> result not found
+Read-back reply fails the contract -> result rejected
+Read-back unavailable / timeout / throttled -> no outcome; item waits up to the retry limit,
+  then held aside with a support alert (item ref); a discarded read-back records no outcome
+Other connector errors -> held aside at once, alert with item ref
+Inbox store failing -> 503, logged and sent as an event; the product sends again
+```
+
+**S5 — webhook refused**
+
+```text
+Sender -> BFF: POST /webhooks/saas (flood, wrong type, too large, bad signature or bad body)
+BFF -> BFF: checks in order: rate limit (429) -> content type (415) -> size (413) -> signature (401) -> body (400)
+BFF -> log: request.refused with request id and reason (no body)
+BFF -> F-008 security event path: access.denied (door=webhook-entry-point, request id, rows=n, no body) -> CON-13 -> SYS-011
+BFF --> Sender: problem urn:srih:problem:throttled | unsupported_media_type | payload_too_large |
+                not_signed_in (one body for every signature reason) | bad_request
+
+Failure paths:
+Security event path down -> F-008 outbox holds the event (unchanged F-008 behaviour); the reply is unchanged
+Many 429s from one address -> first sent at once, the rest counted into one event at the window's end or at stop
+Webhook secret unreadable while running -> 503, logged as webhook_secret_unavailable; nothing accepted
+```
+
+**S6 — repeat and out of order**
+
+```text
+Mock -> BFF: same signed eventId again -> signature checked again -> putOnce -> already_stored -> 202, nothing else
+Mock -> BFF: newer event E2 (changedAt t2) then older E1 (t1 < t2), both signed -> both 202
+Job: E2 -> processed (read back once); E1 -> latestFor(record) = t2 >= t1 -> superseded, no read-back
+
+Failure paths:
+Repeat signed with a replaced secret -> 401 and logged like a first call
+Equal changedAt to a processed change, different eventId -> the later one superseded (DEC-F041-08)
+E2 ended not found or rejected -> it supersedes nothing; E1 is read back
+```
+
+### 16.5 Processing locations added by F-041
+
+CON-23, the BFF routes, `saas-domain` and the jobs run where the BFF and background service run (workstation/CI; UST Azure Australian region when hosted). SYS-017's location is not recorded (OI-02): sandbox and live are refused. The SaaS mock runs on loopback.
+
+### 16.6 Rollback (F-041)
+
+Revert the F-041 merge; the generic `mock-SYS-017` part returns; the earlier pack version and its seeds return in the same revert; the additive F-012 members and `job-events.schema.json` 1.1.0 go with it; in-memory stores vanish on stop. No data migration.
+
+### 16.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/041-saas-product-connector/plan.md` | plan stage | see G3 pack |
+| `specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
+
+## 17. F-052 theme version 3, light slate theme on every screen (built; awaiting G5)
+
+**Source**: `specs/052-theme-version-3-light/plan.md`, ADR-F052-01, ADR-F052-02, CR-F052-01, CR-F052-02, `design/target.html`.
+**Status**: Built; awaiting G5. This section supersedes the **look** described in §13 and §14 (serif titles, deep green
+sidebar, amber primary button, mint selection, warm canvas). Their components, flows, doors and boundaries are unchanged.
+It also covers the look of the F-023 risk screens and Home's risk matrix (§15); F-041 (§16) has no screen.
+
+### 17.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --> (unchanged doors and connectors)
+        | every screen: theme version 3 - slate text roles (18/13/12/11/20 px, 400 and 500), no serif,
+        |               pale sidebar #F1F6FB with #E3ECF7 current item and a warm bar, navy primary buttons, #F2F6FC canvas
+        | layout, words, doors and access: unchanged
+```
+
+No new external system, door, service identity, direct call or data flow.
+
+### 17.2 Containers (delta)
+
+```text
+packages/design-tokens: token contract 2.2.0 (CR-F052-01): version 3 values in light and dark; contrast-set colours unchanged;
+                        new roles color.text.heading, color.sidebar.current.bar, color.progress.track, color.band.ink,
+                        color.band.ink.risk (the two band inks are in the contract but no screen draws them: the risk
+                        matrix is tinted and uses the tint text colours), font.size.input.touch;
+                        resolveColour (the bar takes a profile's accent by default);
+                        contrast report 1.2.0 (7:1 in the contrast set; notChecked list)
+Profile schema:         tokenOverrides without font.size.body (a profile cannot set text size, ADR-F052-02); five new colours
+Web app
+  shared/theme/layout.css  --line-box-* and --size-current-bar (structure; not overridable)
+  shared/shell/*           current item: aria-current, weight 500, warm bar; bottom bar Home item current on Home
+  shared/* CSS             every text mapped to the five roles; each size paired with its line box
+  shared/theme/apply-tokens.ts  the product name takes the heading colour on the package sidebar, and the sidebar's own
+                           text colour when a profile sets color.sidebar.background (phase 1 review, 8 Dec 2026)
+Build checks
+  scripts/check-token-use.ts   also refuses a font weight or family literal
+  scripts/compare-layout.ts    evidence: sizes, line boxes, words and order before and after
+  scripts/check-evidence-names.ts  evidence: every name in a screenshot is from the synthetic cast
+```
+
+**Trust boundaries**: unchanged. **B1** browser ↔ backend and **B2** backend ↔ connectors carry nothing new. The profile is
+still validated at load, and the apply step still sets only hex colours and allowed tokens (T-08).
+
+### 17.3 Data flows
+
+1. Theme (build): token package → token document 2.2.0 and contrast report 1.2.0; the build fails on any failing pair.
+2. Theme (start): profile → loader (schema validation) → `apply-tokens.ts` with `resolveColour` → CSS custom properties → every
+   component. Unchanged in shape from §13 and §14; values and one resolver change.
+
+### 17.4 Text sequences (each with its failure path)
+
+**S1: Apply the theme at start**
+
+```text
+Web app start: read the profile's shell.theme (light | dark | contrast overrides)
+Loader: validate the profile against environment-profile.schema.json (tokenOverrides without font.size.body)
+apply-tokens: for each semantic token: resolveColour(set, name, overrides) -> style.setProperty(--name, value)
+  color.sidebar.current.bar: bar override, else the profile's accent if set, else the package value
+apply-tokens: for each component token: the value of its semantic token
+Screens draw with the properties (no value of their own)
+
+Failure paths:
+Profile sets font.size.body -> schema validation refuses the profile at load (as any non-overridable token); the app does not start with it
+Profile colour is not #RRGGBB (for example url(...)) -> refused at load; the apply step would also skip it (isSafeTokenValue)
+Profile overrides a surface but not the text on it -> its contrast report fails and names the pair (build or profile check), before use
+```
+
+**S2: Prove the theme in the build**
+
+```text
+CI: npm test -> version-2-values.test.ts (no version 2 value in any set), token value tests, contract tests
+CI: npm run tokens:contrast [--profile <file>] -> every pair in 3 sets x 2 densities through resolveColour
+CI: npm run test:e2e -> V3 look checks on every route (title, sidebar, current item, primary button, no serif, simulated
+                       pill, no quiet or error text on a tint, 16 px fields on a phone)
+
+Failure paths:
+A pair under its threshold (4.5 text, 3 parts, 7 text in contrast) -> report allPass false -> the build fails, naming set, pair and ratio
+A version 2 value planted back -> the value check fails, naming the role and the set
+A route draws a serif title, a wrong sidebar or a dark label on the primary button -> the V3 check fails and names the route
+```
+
+### 17.5 Processing locations added by F-052
+
+None. Front-end values only, in the web app (F-011 hosting).
+
+### 17.6 Rollback (F-052)
+
+Revert the F-052 merge: token contract 2.1.0, the profile's `font.size.body` override, contrast report 1.1.0, the version 2
+values and the UI contract texts return. No data migration and no pack change.
+
+### 17.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/052-theme-version-3-light/plan.md` | plan stage | see G3 pack |
+| `specs/052-theme-version-3-light/design/target.html` | version 3 target | see G3 pack |
+| `design/design-system.md` | version 3 section 0 | `55dee2c4789c` |
+
+## 18. F-018 capture (built in simulated mode; awaiting G5)
+
+**As built (T079).** The Outlook add-in pane is **not built** (DEC-F018-13 open), so the parts below that name it
+describe the save door's caller to come. `readChosenEvent` is not built (DEC-F018-05 open). Calendar matching is built
+and shipped **off** (DEC-F018-27). Sequences S1 to S8 below follow the code.
+
+**Proposal (G3).** Source: `specs/018-capture/plan.md`, ADR-F018-01 to ADR-F018-06, `architecture/change-requests.md`
+(CR-F018-01 to CR-F018-07). Names as in `specs/018-capture/data-model.md` and `contracts/`. Every call that reaches
+Outlook, SharePoint or Dataverse is made as the signed-in user; no service identity, stored token, subscription or
+background read is used (Q2).
+
+### 18.1 Context (delta)
+
+```mermaid
+flowchart LR
+  user([Engager]) -->|Save to Hub| addin[Outlook add-in pane]
+  user -->|browser or Teams tab| web[Web app: capture inbox, review, profile]
+  addin -->|item reference + hub token| bff[Backend-for-frontend: capture doors]
+  web -->|hub token| bff
+  bff -->|CON-02 as user| mail[(SYS-002 Outlook mail)]
+  bff -->|CON-03 1.1.0 as user| cal[(SYS-021 Outlook calendar)]
+  bff -->|CON-05 as user| sp[(SYS-004 SharePoint)]
+  bff -->|CON-08 as user| dv[(SYS-006 Dataverse)]
+  bff -->|record.change, flow.failed| f008[F-008 audit and security events]
+  teams[SYS-003 Teams client] -. hosts .-> web
+  entra[SYS-001 Entra ID] -. sign-in, nested app auth .-> web
+  entra -. sign-in .-> addin
+  officejs[Microsoft office.js host] -. static script only .-> addin
+```
+
+New: the Outlook add-in pane (only if DEC-F018-13 is approved), the Teams app package, the capture doors, four
+owner-only tables. No new backend system.
+
+### 18.2 Containers and trust boundaries
+
+```mermaid
+flowchart TB
+  subgraph device[User device]
+    web[Web app: capture screens and session tick]
+    pane[Outlook add-in page]
+    tab[Teams tab: the same web app]
+  end
+  subgraph backend[Backend-for-frontend, one process]
+    doors[Capture doors]
+    domain[Capture domain: access, fit-to-column, matching, attachments]
+    locks[In-memory locks: source, identity, run, attachment]
+    f016[F-016 confirmed write]
+    gateways[Outlook and documents gateways]
+  end
+  subgraph m365[Microsoft 365, as the signed-in user]
+    dv[(Dataverse: capture item, four owner-only tables, interaction)]
+    mail[(Outlook mail and calendar)]
+    sp[(SharePoint)]
+  end
+  f008[F-008 audit and security events]
+  web -->|HTTPS, hub token| doors
+  pane -->|HTTPS, hub token, item reference| doors
+  tab -->|HTTPS, hub token| doors
+  doors --> domain
+  domain --> locks
+  domain --> f016
+  domain --> gateways
+  domain -->|CON-08| dv
+  f016 -->|CON-08| dv
+  gateways -->|CON-02, CON-03| mail
+  gateways -->|CON-05| sp
+  domain -->|ids and reasons only| f008
+```
+
+| Container | Trust boundary | What crosses it | Control |
+|---|---|---|---|
+| Browser (web app, `apps/web/src/features/capture/`) | TB-A user device ↔ backend | hub token; capture items, own counts, own rate; source shown, never kept | F-004 token checks; owner-only reads |
+| Outlook add-in pane (`apps/outlook-add-in/`) | TB-B Outlook client ↔ backend | one item reference, hub token | `ReadItem` only; CSP allows the hub and office.js host only (DEC-F018-13) |
+| Teams tab (SYS-003) | TB-C Teams client ↔ web app | address host values; token via nested app auth | no data sent to Teams; failed sign-in shows no data |
+| Backend capture doors (`services/bff/src/api/capture-*doors.ts`, `capture/`) | TB-D backend ↔ connectors | user token per call | F-006 decisions; capture right; per-user run lock; identity lock |
+| Records store (Dataverse / records mock) with **RS-21** | TB-E backend ↔ store | capture records, interactions, documents rows | owner-only for five tables (`x-owner-column: user`), service identity refused, RS-17 count excludes them |
+| Outlook mail and calendar (CON-02, CON-03) | TB-F backend ↔ Microsoft 365 | `/me` reads only | delegated token; opt-in state; privacy skip |
+| SharePoint (CON-05 through F-007's gateway) | TB-F | file content in transit only | folder by scope and level; label by CON-05 |
+| F-008 | internal | events with ids only, no content | payload-free |
+| Scenario engine (F-043) | test only | `user.action` as the named user | never deployed |
+
+### 18.3 Data flows
+
+| Flow | From → to | Data | Kept? |
+|---|---|---|---|
+| Save | add-in → backend → CON-02/CON-03 → Dataverse | reference; header, people, attachment list | item with references and people only (no body, no content) |
+| Match | web tick → backend → CON-03 → Dataverse | ended events since the read point | items, rate records, read point |
+| Review | web → backend → Dataverse; source via CON-02/CON-03 | item; live original | original not kept |
+| Confirm | web → backend → Dataverse (one change set) | interaction, links, topics, item, rate, waiting refs | yes (records) |
+| Store attachment | backend → CON-02 → CON-05 → Dataverse | file content in transit | file in SharePoint; document row; no content in the hub |
+| Alerts | backend → F-008 | `flow.failed` with flow and reason | event only |
+
+### 18.4 Text sequences (each with its failure path)
+
+**S1 — Save an email from Outlook**
+
+```text
+User -> Add-in: Save to Hub (open email)
+Add-in -> Entra (nested app auth): hub token for the user
+Add-in -> Backend: POST /api/v1/capture/saves {sourceType: email, reference} (token, Idempotency-Key)
+Backend: capture right (FR-040); captureAccessOf(user)
+Backend -> CON-02: readSavedMessage(reference) as the user (/me)
+Backend: per-user source lock (the same one matching takes)
+Backend -> CON-08: own items for this source (user eq me)
+Backend -> CON-08: create capture item (new; origin saved; people, fields, attachment keys, sharedIdentity) as the user
+Backend -> F-008: audit + record.change (ids only)
+Backend --> Add-in: 201 {outcome: created} -> "Saved to your capture inbox."
+
+Failure paths:
+Another user's or missing message -> CON-02 not_found -> 404 source_not_found (one body), no item
+Already new / confirmed -> 200 already_saved / already_confirmed, nothing created
+Mail throttled after retries -> 503 source_throttled, Retry-After -> "Your email was not saved yet. Try again in a minute."
+Mail down, slow or bad data, or more than 250 attachments -> 503 source_unavailable, no item
+Record store down -> 503, no item
+No capture role or no team scope -> 403 capture, no read
+```
+
+**S2 — Save a meeting**
+
+```text
+Add-in -> Backend: POST /api/v1/capture/saves {sourceType: calendar-event, reference}
+Backend -> CON-08: current opt-in decision (R1)
+opted in:     Backend -> CON-03: readEvent(eventRef, opted_in) as the user
+not opted in: refused before any calendar read (readChosenEvent is not built, DEC-F018-05)
+Backend: not cancelled? ended? -> create item (calendar-event, sharedIdentity from iCalUId)
+Backend --> Add-in: 201 created
+
+Failure paths:
+Private / confidential / personal or unreadable -> not_found -> 404 meeting_not_saved; nothing stored
+Not ended -> 409 meeting_not_ended; cancelled -> 409 meeting_cancelled
+Not opted in and DEC-F018-05 not approved -> 409 calendar_matching_off, no calendar read
+Matching not switched on and DEC-F018-05 not approved -> 409 meeting_save_not_available, no calendar read
+Item already new or confirmed (also from matching) -> 200 already_saved / already_confirmed
+```
+
+**S3 — Opt in and out (R1)**
+
+```text
+Web -> Backend: GET /api/v1/capture/calendar-matching
+Matching not switched on (until DEC-F018-27 has a recorded yes): answer off; PUT on -> 409
+  calendar_matching_not_available; nothing is read or written. Otherwise:
+Backend -> CON-08: newest opt-in row not archived (user eq me; rows are hub-wide, DEC-F018-27)
+  none -> create {decision: off, recordedBy: no_readable_record} -> answer off
+  on, written under other access -> change set [row off access_changed; archive older rows] -> answer off
+Web -> Backend: PUT {state: on}
+Backend -> CON-08: change set [row on + access; archive older rows; read point {optIn, readUpTo: null}]; audit
+Web -> Backend: PUT {state: off}
+Backend -> CON-08: change set [row off + access; archive older rows; read point discarded]; audit
+
+Failure paths:
+Store down -> 503; the setting is unchanged and the screen says so; nothing is read
+Access changed and changed back, with a request in between -> the "off" row wins -> no calendar read (TS-14)
+```
+
+**S4 — Matching run from the session tick**
+
+```text
+Web (sign-in, then every 10 min) -> Backend: POST /api/v1/capture/calendar-matching/runs (user's token)
+Backend: matching not switched on -> answer off, no store or calendar read
+Backend: per-user run lock (second request -> running)
+Backend -> CON-08: current decision (R1); off -> answer off, no read
+Backend -> CON-08: read point for the current opt-in
+Backend -> CON-03: first, re-read own new matched items ended in last 7 days (<= 20); cancelled -> mark meeting_cancelled
+loop windows <= 31 days from max(optIn, readUpTo) to now, <= 20 pages of 100
+  Backend -> CON-03: listEvents(window, opted_in) as the user
+  Backend: select ended, not cancelled, not declined by user, a non-declined external match the user may open
+  for each selected event
+    Backend: per-user source lock (the same one save takes)
+    Backend -> CON-08: current decision again; off -> stop
+    Backend -> CON-08: own item for this event? (any status) -> skip, adding its rate record if it has none
+    Backend -> CON-08: create capture item (origin matched), then its rate record (two writes); audit + record.change
+  end
+end
+Backend -> CON-08: read point readUpTo = end of the last window read in full (once, at the end of the run; If-Match)
+Backend --> Web: 200 {state: ran | partly_read, offered}
+
+Failure paths:
+Calendar down / slow / throttled -> run stops; the failed run and the last full window are saved; retried next tick
+3 failed runs in a row (counted on the read point) -> F-008 flow.failed (capture-matching, calendar_unavailable), once
+Opt-out during the run -> no further item created, nothing more written
+Record store down -> 503; items already made stay; one that missed its rate record gets it on a later run
+```
+
+**S5 — Open an item and "Already recorded"**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/review
+Backend -> CON-08: own item (user eq me); 404 if not own
+Backend: match people over people the user may open (name on the day)
+Backend -> CON-08: interactions where sharedIdentity = item's, as the user (F-006)
+  found + links every matched person -> change set [item confirmed, pointer, values emptied; rate confirmed]; audit -> kind closed
+  found, not every person -> alreadyRecorded needs_owner (owner name), canConfirm false
+  not found (or not openable) -> ordinary review
+Backend: access-log entry if restricted or ring-fenced; note text only with the column profile (logged)
+Backend --> Web: 200 CaptureReview
+
+Failure paths:
+Access log down for a logged read -> 503 log_unavailable, nothing returned
+Store down -> 503; the inbox stays as it was
+```
+
+**S6 — Confirm with attachments**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/confirm (If-Match, Idempotency-Key, ConfirmRequest)
+Backend (before the kept reply): own item; note item without profile -> 403 note_masked; F-006 create decision
+Backend (once per key): item still new and If-Match current; F-016's hidden-links question (confirm is closed
+  wherever F-016's is)
+Backend: withIdentityLock(sharedIdentity, or the item's id)
+  Backend: Already-recorded check again -> found -> 409 already_recorded, nothing saved
+  Backend: source check (email: CON-02 read as the user; meeting: reference = item's own, no read; note: none)
+  Backend: F-016 confirm rules
+  Backend -> CON-08: change set [interaction confirmed; links; topics; item confirmed+emptied; rate; waiting refs
+    that fit; one remainder row if some do not] (<= 60 writes)
+end lock
+Backend -> F-008: audit + record.change
+under the user's attachment lock:
+  while a remainder row has keys: change set [<= 59 waiting refs (ids from item id + key); remainder row keys removed]
+  for at most 10 waiting refs: CON-02 readAttachment -> F-007 gateway storeDocument
+  stored with label -> change set [create srih_document (id = hubDocumentId); associate; archive ref]
+Backend --> Web: 201 {interactionId, attachments[state]}
+
+Failure paths:
+Rule not met -> 400 with F-016's words, nothing saved; edits kept on screen
+Email gone -> 409 source_gone; mail down -> 503 source_unavailable; nothing saved
+Store down or timeout after send -> 503 / outcome_unknown; change set all or nothing; item stays new
+Attachment named that is not in the message, or a storable one not named -> 400 attachment_not_listed, nothing saved
+Follow-up change set fails -> interaction saved; remainder row keeps the keys; the session retry writes them
+Documents down -> interaction saved; attachment "Not stored yet" (owner only)
+Label not applied -> "Stored, label not applied"; no document row; flow.failed alert at the first result
+```
+
+The interaction is created already confirmed inside the change set, so rule RS-05 (its people) must be judged at the
+end of the set. The records mock does so; **[Confirm]** in the sandbox that the real store does the same.
+
+**S7 — Waiting attachment retry**
+
+```text
+Web (tick) -> Backend: POST /api/v1/capture/waiting-attachments/retries
+Backend -> CON-08: own due remainder rows -> write their missing refs (follow-up change sets, as S6)
+Backend -> CON-08: own waiting refs due now (<= 10, oldest due first)
+for each: Backend -> CON-08: interaction readable by the user?
+          Backend -> CON-02: readAttachment as the user
+          Backend -> F-007 gateway: storeDocument(same hubDocumentId; folder for scope and level now)
+          stored with label -> document row + associate; archive ref
+Backend --> Web: 200 {stored, stillWaiting, failed}
+
+Failure paths:
+Email deleted -> email_gone; the user is told on the interaction
+Service unavailable, slow or throttling -> stays waiting; one alert at the 8th attempt, then hourly
+Any other failure, 8th time -> retries_used_up; flow.failed alert (no content)
+Interaction no longer openable -> interaction_closed; not stored; one alert
+Reference no longer readable by its owner -> never read, never retried (known limit)
+User signed out -> no request, so no attempt is used
+```
+
+**S8 — Teams tab sign-in**
+
+```text
+Teams -> Web: tab address ?host=teams&theme=...&page=home (F-010 R-09)
+Web -> MSAL nested app authentication: hub token for the Teams user (no second sign-in)
+Web -> Backend: GET /me (F-004); shell loads
+Web -> Backend: GET /api/v1/capture/settings; session tick starts for a capture user
+
+Failure paths:
+Nested app auth fails, or identity down -> "We couldn't sign you in through Teams. Sign in to continue."
+  with "Sign in", which asks Teams again with its own prompt; no record or count is shown
+A tab that offers no single sign-on at all -> F-004's sign-in
+```
+
+### 18.5 Processing locations added by F-018
+
+| Component | Region | In Australia? |
+|---|---|---|
+| Capture doors and domain | existing backend (F-011 Australian region when hosted) | Yes |
+| Capture records (5 tables) | Dataverse, Australia geography | Yes |
+| Stored attachments | SharePoint per catalogue | Yes |
+| Outlook add-in page | served with the web app | Yes |
+| office.js | Microsoft's script host [Confirm] | Not applicable: receives no hub data (DEC-F018-13) |
+| Teams client | user's device | Not applicable: no data sent |
+
+### 18.6 Rollback (F-018)
+
+Revert the F-018 merge commits, then `npm run generate` to rebuild the earlier pack. The new columns are optional and the
+tables are new, so nothing is migrated; F-016's write path returns to its door; CON-03 returns to 1.0.0. Packages under
+`dist/` are build output, never deployed. A person removes any add-in, Teams app or app-registration change made in the
+sandbox.
+
+## 19. F-021 commitments and obligations (built; checked against the code at the implement stage, T089)
+
+**Source**: `specs/021-commitments-and-obligations/plan.md`, ADR-F021-01 to ADR-F021-07, CR-F021-01 to CR-F021-10,
+contracts `commitment-bff.openapi.yaml` (15 operations), `commitment-reminders.md` and `reminder-schedule.schema.json`.
+**Status**: Built in simulated mode (the implement stage); sandbox checks are a person's (`specs/021-commitments-and-obligations/sandbox-handoff.md`).
+Differences from the plan are marked "as built" below. The background reminder read (the second half of S7) depends on DEC-F021-01, decided as
+option A, narrowed (a two-step read; `title` only for a `general` commitment). The owner lists the second CON-08
+service use in the integration catalogue before G4.
+
+### 19.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+                                                                                            ^
+  Background service (commitment-reminders-check; after DEC-F021-01) --CON-08 listed read---+
+        |
+        +--> SupportAlertSink (UST support, when the reminder schedule is unreadable)
+  F-032 (later) --> dueRemindersOn(day) --> Teams (SYS-003, CON-04) and mail (SYS-002, CON-02), hub users only
+```
+
+New for F-021:
+- the commitment doors (5 read, 10 write);
+- the shared rules package `packages/commitment-rules`;
+- one new Dataverse table (`srih_commitmenthistory`) and four commitment columns;
+- a proposed read-only service use for the reminder answer.
+
+No new external system, and no direct call from the browser. F-021 sends nothing; Teams and mail are F-032's.
+
+### 19.2 Containers (delta)
+
+```text
+Web app
+  features/commitments/* (list with pinned "Overdue" and "Due soon", board, commitment page with highlights header,
+                          form, close / cancel / owner / consulted-and-informed dialogs, removed list)
+  shared/records/Board.tsx, PinnedGroups.tsx, WorkRecordHighlights.tsx   (new shared parts)
+  Home: "Due soon" card (row due-soon), hero part "n commitments due this week" (CR-F021-05), tile check-commitments
+        (as built: shared/records/home-hero-registry.ts, HomeHeroLine.tsx and use-due-soon-card.tsx; one summary read feeds both)
+  Timeline: commitment entry display, "New commitment" quick action, "Add commitment" follow-up place (F-016 registries)
+  Register pages: commitments list with Overdue marking and "Open commitments only", Commitments tab,
+                  "Next steps" opens the tab (CR-F021-03, CR-F021-09)
+  Navigation item my-commitments: built, title "Commitments" (CR-F021-04)
+Backend-for-frontend
+  api/commitment-doors.ts, commitment-write-doors.ts, commitment-link-doors.ts, commitment-removal-doors.ts,
+    commitment-problems.ts, commitment-door-registry.ts (each door goes through commitment-door-logging.ts, as built:
+    one payload-free line with the operation, outcome and request id)
+    --> commitments/* (commitment-lists, commitment-page, commitment-status, commitment-links, commitment-removal,
+                       commitment-summary, commitment-entry-kind, commitment-follow-up, commitment-write-input)
+    --> packages/commitment-rules (canberra-date, due-state, board-column, reminder-schedule, due-reminders)
+    --> F-006 access-reads / access-changes; access/may-own.ts (CR-F021-08) --> CON-08
+Background service (after DEC-F021-01)
+  jobs/commitment-reminders-check.ts --> adapters/commitment-reminder-reader.ts --> CON-08 (listed read)
+    --> packages/commitment-rules/due-reminders.ts; SupportAlertSink
+Connectors and mocks (CR-F021-01)
+  CON-08: commitment status enum; dueDate and status required; removal, dueDateSetOn, closedBy, closedOn;
+          restore for commitments; listRelated for consulted and informed; table srih_commitmenthistory
+  records mock: + RS-22 (history rows create and read only), restore extended (RS-12), + RS-23 (the listed reminder read,
+                after DEC-F021-01)
+packages/access-model (CR-F021-02): removal conditions decide commitments; class business for the history table;
+                validator for the setting commitment.reminders; ring-fencing registries name F-021
+Settings row: commitment.reminders = {"offsetsDays":[-7,-1,0],"overdueEveryDays":7}
+```
+
+**Trust boundaries**:
+- **B1** browser ↔ backend: user token; every door decides with F-006.
+- **B2** backend ↔ CON-08 as the signed-in user: store row and column security; the mock applies its copy.
+- **B3** (new, only after DEC-F021-01) background service ↔ CON-08 under the listed read-only service use.
+  - It covers the listed columns, the informed relationship, one setting and the access facts of named users.
+  - It is refused to user tokens.
+  - RS-23 refuses every other column, table and write.
+
+The reminder answer reaches F-032 inside the background service. F-032 later sends to Teams and mail, and re-decides
+the recipients at delivery.
+
+### 19.3 Data flows
+
+1. **List and board**: user → B1 → `listCommitments` / `getCommitmentBoard`.
+   - At most 1,000 commitments are read as the user (B2).
+   - Due state, pinned groups, board columns, totals and the title match are worked out over returned rows only
+     (`commitment-rules`).
+   - The role filter reads links as the user for those ids, 100 a call.
+2. **Commitment page**: the commitment, links, consulted, informed, history and source, read as the user.
+   - Each list is filtered to records the viewer may open; counts are the lengths of the returned lists.
+   - `madeTo` comes from `hasHiddenLinks`.
+   - The history closure note is masked whenever the description is hidden.
+3. **Writes**: F-006 decides, the change log is written, then CON-08 is called as the user. A status, owner or
+   due-date change and its history row are one change set on the commitment's version.
+4. **Home**: `getMyCommitmentsSummary`, as the user, gives the count for this week (Monday to Sunday, Canberra) and up
+   to 5 overdue or due-soon rows.
+5. **Timeline and register lists**: F-016's `getTimeline` calls the `commitment` kind, and F-014's linked list
+   carries the stored status and the due date; both run as the user. As built, the register's reply has no `dueState`
+   (F-014's contract allows no extra field), so the person and organisation screens work the overdue mark out from the
+   status and due date with `packages/commitment-rules` on today's Canberra date.
+6. **Reminder answer**:
+   - The background check job reads under B3 and calls `dueRemindersOn(day)`.
+   - Recipients are worked out per user with their current access.
+   - For a commitment above general, a reminder carries only the reference and the link: no kind, no days, no title.
+   - The job records counts only and sends nothing.
+   - An unreadable schedule means no reminders and a support alert.
+
+### 19.4 Text sequences (each with its failure path)
+
+**S1 — Open the list (with pinned groups)**
+
+```text
+Web app -> Backend: GET /api/v1/commitments?status=open (token, X-Request-Id)
+Backend -> F-006: decide view
+Backend -> CON-08: list commitments (as the user; up to 10 pages, 1,000 rows; removed left out)
+Backend: today = Canberra date of now; dueState, pinnedGroup per row (packages/commitment-rules)
+Backend: with q, keep rows whose title holds every word; with role, list links (role, artefact in ids, 100 a call)
+Backend -> CON-08: hub user names whereIn owners of the page shown
+Backend: overdue (due asc), due soon (due asc), then the chosen sort; totals over returned rows
+Backend --> Web app: 200 CommitmentPage (rows, total, groupTotals, complete)
+
+Failure paths:
+More than 1,000 commitments, or a role's link read cut off -> complete=false -> the screen says the list may be short
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Filter names a hidden or unknown id -> 200 with no rows (never a different status)
+dueFrom 2026-02-30 -> 400 bad_request field=dueFrom (bad_date)
+```
+
+**S2 — Open the board and move a card (two users at once)**
+
+```text
+Web app -> Backend: GET /api/v1/commitments/board
+Backend -> F-006: decide view; read as S1 (every status)
+Backend: boardColumn per row; 4 columns, first 25 rows each, total per column; cancelled on none
+Backend --> Web app: 200 CommitmentBoard
+User A ("Move to..." In progress) -> Backend: PUT /api/v1/commitments/{id}/status {in-progress}, If-Match v3, Idempotency-Key kA
+User B (drag to Done; close dialog filled) -> Backend: PUT .../status {done, closureNote}, If-Match v3, Idempotency-Key kB
+Backend -> F-006: decide edit (each caller); change log entry
+Backend -> CON-08: applyChangeSet A [update status If-Match v3; create history row status open->in-progress]
+CON-08 --> Backend: applied (v4)
+Backend -> CON-08: applyChangeSet B [... If-Match v3 ...] --> 412; nothing of B written
+Backend --> A: 200 CommitmentRecordView (an overdue card stays in Overdue with the "In progress" pill)
+Backend --> B: 412 conflict -> "Someone changed this first. Nothing was changed." + the card in its current column
+
+Failure paths:
+Caller may not edit -> no move offered; a direct call -> 403 not_allowed, nothing changed
+Move to Done without a note -> the dialog asks first; a direct call -> 400 closure_note_required
+Status "overdue" sent -> 400 not_on_list field=status
+Column holds more than 25 -> "Show all <n> in the table" -> S1 with column=<id>
+Store failure -> 503 unavailable / outcome_unknown; the card returns to its column; input kept
+```
+
+**S3 — Open one commitment**
+
+```text
+Web app -> Backend: GET /api/v1/commitments/{id}
+Backend -> F-006: decide view; read the commitment as the user (restricted: access-log entry first)
+Backend -> CON-08: links of the commitment (as the user); persons on them (as the user); hasHiddenLinks
+Backend -> CON-08: listRelated consulted, informed (as the user); internal persons as the user
+Backend -> CON-08: history rows (child-of, as the user); source interaction (as the user)
+Backend: madeTo = first visible external person by linkDate, "and n more" / hidden / none
+Backend: mask closureNote and every history closureNote when description is hidden
+Backend --> Web app: 200 CommitmentRecordView (counts = list lengths; actions from F-006)
+
+Failure paths:
+Hidden or missing -> 404 (one body) -> the hub's not-found page
+Access-log entry not written for a restricted read -> 503 log_unavailable -> nothing shown
+Source hidden, removed or missing -> source = null -> "None recorded." (the commitment still opens)
+Store failure -> 503 / 429 as S1
+```
+
+**S4 — Create a commitment from an interaction**
+
+```text
+Interaction page -> Web app: "Add commitment" (follow-up place filled by F-021) -> form pre-linked (source + people with roles)
+Web app -> Backend: POST /api/v1/commitments {title, madeBy, owner, dueDate, status, scope, sensitivity,
+                     sourceInteraction, people[], consulted[], informed[]}, Idempotency-Key k
+Backend -> F-006: decide create on the proposed facts (responsiblePerson = owner)
+Backend: owner rule (mayOwnRecord with the named user's access); each name: internal person (as the user) + mayOpen
+Backend -> CON-08: read each person and the source interaction as the user
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [create commitment (dueDateSetOn = today); create links; associate consulted and
+                                    informed; create history rows]
+Backend --> Web app: 201 CommitmentRecordView
+Retry with k -> F-006 decides again -> kept reply; nothing created twice
+
+Failure paths:
+Role may not create (or an Engager naming another owner) -> 403 not_allowed -> plain message, nothing saved
+Empty required field / title over 200 / madeBy off list / status not open or in-progress -> 400, field named
+Owner cannot own -> 400 owner_cannot_own field=owner
+Consulted or informed not a hub user, or may not open -> 400 name_not_allowed (one body; names the list, not the person)
+Person or role hidden or unknown -> 400 record_not_found; wrong side -> wrong_side_role; retired -> retired_value
+Source hidden or removed -> 400 source_not_openable
+Body over 20,000 characters -> 413 payload_too_large
+Store failure -> 503 unavailable / outcome_unknown; the form keeps the input; a change set is never half applied
+```
+
+**S5 — Close, cancel and reopen**
+
+```text
+Web app -> Backend: PUT /api/v1/commitments/{id}/status {done, closureNote}, If-Match v4, Idempotency-Key k
+Backend -> F-006: decide edit; read the commitment as the user (not removed); change log entry
+Backend -> CON-08: applyChangeSet [update status=done, closureNote, closedBy, closedOn If-Match v4;
+                                    create history row status open->done with the note]
+Backend --> Web app: 200 CommitmentRecordView (leaves the default list; board column Done)
+Reopen: PUT .../status {open} -> [update status=open, closureNote, closedBy, closedOn emptied;
+                                  create history row done->open]   (the earlier note stays in the done row)
+
+Failure paths:
+Done without a note -> 400 closure_note_required; Cancelled without a reason -> 400 cancel_reason_required
+closureNote sent with open or in-progress -> 400 field=closureNote
+Same status again -> 200, no change, no history row
+Removed commitment -> 400 commitment_removed
+Stale version -> 412 conflict; store failure -> 503, input kept
+```
+
+**S6 — Soft delete, archive and restore**
+
+```text
+Web app -> Backend: POST /api/v1/commitments/{id}/remove {removal: soft-deleted}, If-Match, Idempotency-Key
+Backend -> F-006: decide delete with condition soft-delete (S&E Lead, in scope)  [archive: condition archive, Data Steward]
+Backend -> F-006: change log entry
+Backend -> CON-08: update state=archived, removal=soft-deleted (links, associations and history kept)
+Backend --> Web app: 200 CommitmentRecordView (removal set); it leaves every list, board, count, Home card, timeline, reminder
+Restore: POST .../restore -> F-006 delete with the condition of the removal kind -> CON-08 restoreRecord (RS-12, extended)
+
+Failure paths:
+Wrong right for the kind (an archive right asking for soft delete) -> 403 not_allowed (not offered on screen)
+Already removed -> 400 already_removed; restore an active one -> 400 not_removed
+DELETE /api/v1/commitments/{id} -> 403 not_allowed (never_deleted), logged; nothing changes
+Store failure -> 503; nothing half applied
+```
+
+**S7 — Change the reminder schedule; work out the reminders due on a day**
+
+```text
+Hub administrator -> Backend: F-006 setting-change door, key commitment.reminders, value JSON, If-Match
+Backend -> F-006: decide edit on the configuration row (hub administrator only); validator reminder-schedule.schema.json
+Backend -> CON-08: update the setting (as the user) --> 200; the next answer uses it (no code release)
+
+Background service (daily, after DEC-F021-01): commitment-reminders-check
+Job -> CON-08 (listed read, B3): setting commitment.reminders
+Job -> CON-08 (listed read, step 1): open, active commitments (listed columns, no title); informed relationship
+Job -> CON-08 (listed read, step 2): title, for commitments whose sensitivity is general only
+Job -> CON-08 (listed read): access facts of each owner and informed user
+Job: dueRemindersOn(day): offsets and weekly overdue from D; nothing before dueDateSetOn; owner (+ informed if overdue);
+     each recipient kept only if mayOpen with their current access; kind, days, title and dueDate only when sensitivity is general
+Job: records counts in the run history; sends nothing (F-032 delivers later)
+
+Failure paths:
+Not a hub administrator -> 403 not_allowed; value breaks the schema -> 400 field=value; the earlier value is kept
+Setting missing, not JSON or breaks the schema -> scheduleReadable=false, no reminder due, SupportAlertSink raised;
+  no user sees an error
+A recipient may no longer open the commitment -> left out, counted in notRemindedCount, never named
+Sensitivity missing or unknown -> treated as restricted (reference, link and kind only)
+Store down or throttled -> the run fails and is retried under F-012's job rules; no partial answer is used
+Before DEC-F021-01: the job is not registered; the store refuses a service identity (dataverse-store-call.ts:10)
+```
+
+### 19.5 Processing locations added by F-021
+
+None new:
+- Commitment screens are part of the web app.
+- The commitment doors and the rules package run in the backend-for-frontend.
+- The check job runs in the background service.
+- F-011 hosts all three.
+- The history table is in SYS-006: Dataverse, in Australia per the catalogue.
+- Locally, everything runs on loopback.
+
+### 19.6 Rollback (F-021)
+
+1. If F-032 has merged, revert its reminder reader first.
+2. Revert the F-021 merge commits, which include CR-F021-01 to CR-F021-10.
+3. Run `npm run generate` to rebuild pack 2.14.0.
+
+No data migration is needed in simulated mode, because the history table holds only F-021 rows. A real store would
+need the three regenerated statuses and the setting value set back.
+
+### 18.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/018-capture/spec.md` | G2-approved | `b7c507508356` |
+| `specs/018-capture/plan.md` | plan stage | see G3 pack |
+| `specs/018-capture/data-model.md` | plan stage | see G3 pack |
+| `specs/018-capture/contracts/capture-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/018-capture/contracts/capture-ports.md` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/plan.md` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml` | plan stage | see G3 pack |
+| `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |
+
+## 20. F-025 priority, relationship status and heat map (proposal, plan stage)
+
+**Source**: `specs/025-priority-relationship-status-and/plan.md`, ADR-F025-01 to ADR-F025-03, CR-F025-01 to CR-F025-07,
+contracts `relationship-bff.openapi.yaml` (13 operations) and `relationship-screens-ui.md`. **Status**: Proposal for
+G3; simulated mode only.
+
+### 20.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+```
+
+New for F-025: the relationship doors (7 read, 6 write) and one F-006 rule. No new table, column, external system,
+service identity or direct call from the browser. Power BI (SYS-008, CON-10) is **not** reached by F-025; the
+dashboard's relationship status area is F-027's.
+
+### 20.2 Containers (delta)
+
+```text
+Web app
+  features/relationships/* (priority list, power-against-interest map + table twin, heat map + table twin,
+                            needs-attention list, assessment form, relationship status pill, latest assessment,
+                            assessment history, trend via F-013 TrendChart)
+  features/relationships/use-needs-attention-row.tsx: Home "Needs your attention" row (F-051 registerHomeCard,
+                            reason words by CR-F025-04)
+  features/register/PersonRecordPage, OrganisationRecordPage, StakeholderCards, RegisterBadges: draw F-025's pill,
+                            header fact, sections and list chip (CR-F025-03 part B)
+  shared/components/status-tones.ts: + RELATIONSHIP_STATUS_TONES (CR-F025-06)
+  navigation item "priority-map": built (CR-F025-05)
+Backend-for-frontend
+  api/relationship-doors.ts, relationship-write-doors.ts, relationship-settings-doors.ts, relationship-problems.ts,
+  api/setting-change.ts (moved from F-023, CR-F025-07)
+    --> relationships/* (latest-assessment, relationship-status, assessment-rules, relationship-settings, priority-order,
+                         map-points, heat-map, needs-attention, relationship-reads)
+    --> F-006 access-reads / access-changes --> CON-08
+  api/register-doors.ts + register/stakeholder-cards.ts: relationship status chip and filter (CR-F025-03 part A)
+packages/access-model: + create on srih_assessment only with owned-stakeholder-assessment; no edit or delete on
+                       srih_assessment for any role (CR-F025-01)
+Mocks
+  records mock: + RS-24 (srih_assessments create and read only) (CR-F025-02; RS-22 and RS-23 are F-021)
+Settings rows: relationships.priorityWeights (new), relationships.attentionStatuses (new), stale.days (existing, reused)
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08 as
+the signed-in user (store row and column security on the eight opinion columns; the mock applies its copy). No new
+boundary. A caller without the column profile receives nothing derived from an assessment, decided in the backend
+before any assessment is read.
+
+### 20.3 Data flows
+
+1. Page parts: stakeholder read as the user → its assessments (≤ 200) → latest, history, trend; non-holder: no
+   assessment read, `assessmentAccess: false`.
+2. Priority list and map: weights setting → people, organisations, assessments (each ≤ 1,000) read as the user →
+   latest per stakeholder → integer weighted sum order, positions, points. No score leaves the backend.
+3. Heat map: people, organisations, assessments read as the user → each person counted in their current organisation by
+   relationship status; an organisation's own assessment not counted.
+4. Needs attention and Home row: settings → stakeholders, contact links and confirmed interactions (F-014
+   `lastContactOf`), assignments, and (holders only) assessments → reasons; owned first, then name.
+5. Record: stakeholder and assignments read as the user → F-006 create (owner rule) + column-profile check → change log
+   → create with a UUID v5 id.
+6. Settings: written by the hub administrator only (F-006 configuration rights), each with `If-Match`.
+
+### 20.4 Text sequences (each with its failure path)
+
+**S1 — Open a person's page parts**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/people/{id}/assessments (token, X-Request-Id)
+Backend -> F-006: decide view; read the person as the user
+Backend: hiddenFieldsOf(user, assessment) empty? (column profile)
+Backend -> CON-08: list assessments where stakeholder = id (as the user; fields needed; <= 200, newest first)
+Backend -> CON-08: assignments of the person (canRecord); hub user names of assessors
+Backend -> F-006: one access-log entry (field names, record count)
+Backend --> Web app: 200 StakeholderAssessmentsView -> pill "Owner-assessed: Cooling", sections, trend
+
+Failure paths:
+No column profile -> no assessment read -> assessmentAccess=false, maskedFields -> "Hidden" + M-06
+Person hidden or missing -> 404 (one body)
+No assessment -> relationshipStatus=not-assessed -> M-05 (+ action when canRecord)
+Access log write fails -> 503 log_unavailable -> nothing shown
+Store down / slow / bad data -> 503 unavailable; throttled -> 429 Retry-After
+```
+
+**S2 — Open the priority list (or the map)**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/priority?owner=&role=&organisation=&relationshipStatus=
+Backend -> F-006: decide view; column profile?
+Backend -> CON-08: read setting relationships.priorityWeights (as the user)
+Backend -> CON-08: list people, organisations, assessments (as the user; each <= 10 pages)
+Backend -> CON-08: with role, contact links and interactions (F-014 peopleSeenInRole); with owner, assignments
+Backend: latest per stakeholder; order by sum(weight x score) desc, then name, then id; positions; total
+Backend -> F-006: one access-log entry
+Backend --> Web app: 200 PriorityPage (rows without score)      [map: 200 PriorityMapView, points by power x interest]
+
+Failure paths:
+No column profile -> 200 assessmentAccess=false, no rows, no total -> M-07 (no assessment read)
+Weights row missing or unreadable -> 200 settingsReady=false, no rows -> M-12
+More than 1,000 rows in any table -> complete=false -> M-10
+Filter names a hidden or unknown id -> 200 with no rows
+Store failure -> 503 / 429 as S1
+```
+
+**S3 — Open the heat map and a cell**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/heat-map?role=&owner=
+Backend -> F-006: decide view; column profile?
+Backend -> CON-08: people, organisations, assessments (as the user)
+Backend: rows = organisations the user may open with >= 1 visible person; each person in their current organisation;
+         5 cells per row (strong .. at-risk, not-assessed); an organisation's own assessment not counted
+Backend --> Web app: 200 HeatMapView
+Web app -> Backend: GET /api/v1/relationships/heat-map/cell?organisation=&column=  -> 200 PeoplePage (total = cell count)
+
+Failure paths:
+No column profile -> 200 assessmentAccess=false, no rows -> M-07
+Cell's organisation hidden or unknown -> 200 empty page
+Store failure -> 503 / 429
+```
+
+**S4 — Needs attention (and Home's row)**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/needs-attention?pageSize=5   (Home row)  or ?pageSize=25 (full list)
+Backend -> CON-08: read stale.days; (holder) read relationships.attentionStatuses
+Backend -> CON-08: stakeholders; contact links + confirmed interactions (F-014 contactOf); assignments; (holder) assessments
+Backend: no-contact reason when a last confirmed contact exists and Canberra days > stale.days;
+         (holder) status reason when relationship status in attentionStatuses; owned first, then name, then id
+Backend --> Web app: 200 NeedsAttentionPage -> Home row items with reason words (CR-F025-04)
+
+Failure paths:
+stale.days missing, or (holder) attentionStatuses missing -> settingsReady=false -> M-12 (Home: the row's empty state)
+No column profile -> status never read; no-contact reason only
+Store failure -> 503 / 429; Home row says nothing (F-051 rule)
+```
+
+**S5 — Record an assessment (a retry, and two owners at once)**
+
+```text
+Web app A -> Backend: POST /api/v1/relationships/people/{id}/assessments {status, scores, ...}, Idempotency-Key kA
+Backend -> F-006: read the person as the user (404 if hidden); read its assignments as the user
+Backend -> F-006: decide create on srih_assessment with stakeholderOwners (owned-stakeholder-assessment)
+Backend: column profile? input checks (out_of_range, not_on_scale, required, too_long, not_settable)
+Backend: id = UUID v5 (person, caller, kA); assessedBy = caller; assessedOn = now
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: create srih_assessment (callerId = id), scope and sensitivity from the person (child-of)
+Backend --> Web app A: 201 StakeholderAssessmentsView
+Retry of A with kA -> F-006 decides again -> kept reply; after a restart -> create meets the existing id -> read back -> 201 same
+Owner B at the same moment (kB) -> a second assessment; latest = later assessedOn, then createdOn
+
+Failure paths:
+Not a current owner, a steward, ownership ended, or no column profile -> 403 assessment_not_allowed -> M-02, nothing saved
+Invalid input -> 400 naming the field -> M-03, entries kept
+Stakeholder archived -> 400 stakeholder_archived -> M-14
+PATCH or DELETE of an assessment -> 403 assessments_are_kept -> M-04 (and RS-24 in the store)
+Store times out after sending -> 503 outcome_unknown -> F-013's words; retry with kA gives the one assessment
+Store down before sending -> 503 unavailable -> nothing written; entries kept
+```
+
+**S6 — Change a setting (hub administrator)**
+
+```text
+Web app (F-034 later; tests now) -> Backend: PUT /api/v1/relationships/settings/priority-weights {power,..}, If-Match v3
+Backend (setting-change.ts): Idempotency-Key; If-Match (or "new"); F-006 decide edit on the configuration row
+Backend: checks (0..10 each, at least one > 0, exactly four keys)
+Backend -> F-006: change log entry
+Backend -> CON-08: update setting relationships.priorityWeights (as the user)
+Backend --> 200 RelationshipSettingsView; the next listPriority uses the new weights
+
+Failure paths:
+Not the hub administrator -> 403; setting unchanged
+All zero, 11 or -1 -> 400 weights_invalid naming the key; earlier weights kept
+Empty statuses -> statuses_invalid; days 0 -> days_invalid
+Stale If-Match -> 412 conflict
+Store failure -> 503; earlier setting kept
+```
+
+### 20.5 Processing locations added by F-025
+
+None new. Relationship screens are part of the web app and the doors run in the backend-for-frontend (both hosted by
+F-011). Assessments and settings are in SYS-006 (Dataverse, Australia per the catalogue). Locally everything runs on
+loopback.
+
+### 20.6 Rollback (F-025)
+
+Revert the F-025 merge commits (CR-F025-01 to CR-F025-07 with them); run `npm run generate` to rebuild the pack version
+that preceded F-025's. No migration: no table or column was added; saved assessments stay as ordinary rows; the two new
+setting rows are read by nothing. A person decides first whether F-006's earlier rights on assessments (edit and delete
+allowed for some roles) are acceptable again. Revert later readers (F-027, F-030, F-034) first if merged.
+
+### 20.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/025-priority-relationship-status-and/spec.md` | G2-approved | `917e7f28ce77` |
+| `specs/025-priority-relationship-status-and/plan.md` | plan stage | see G3 pack |
+| `specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+### 20.8 As built (T094, implement stage)
+
+**Status**: built in simulated mode; each sequence in 19.4 matches a passing system test.
+
+| Sequence | Passing test (**Observed**) |
+|---|---|
+| S1 open a person's page parts | `tests/system/relationship-page-reads.test.ts`, `tests/e2e/relationship-page.spec.ts` |
+| S2 priority list and map | `tests/system/relationship-priority.test.ts`, `relationship-map.test.ts`, `tests/e2e/relationship-priority.spec.ts` |
+| S3 heat map and a cell | `tests/system/relationship-heat-map.test.ts`, `tests/e2e/relationship-heat-map.spec.ts` |
+| S4 needs attention and Home's row | `tests/system/relationship-needs-attention.test.ts`, `relationship-home-log.test.ts`, `tests/e2e/relationship-needs-attention.spec.ts` |
+| S5 record an assessment (retry, two owners) | `tests/system/relationship-record.test.ts`, `relationship-retry.test.ts`, `relationship-refusals.test.ts` |
+| S6 change a setting | `tests/system/relationship-settings.test.ts` |
+| Failure paths of every sequence | `tests/system/relationship-faults.test.ts` (13 operations under five fault modes) |
+
+Differences from the plan-stage text:
+- **Opinion-read log:** the doors write one F-006 access-log entry per request that returns opinion fields, built in `services/bff/src/relationships/opinion-read-log.ts` (the table of field names and counts is in that file and in `implementation-notes.md`); a failed log write answers 503 `log_unavailable`.
+- **Store calls:** `listNeedsAttention` reads every stakeholder's contact links and interactions through F-014's `contactOf`; it makes 100 or more store calls in the Local pack against the plan's budget of 62, and Home with its row and the needs-attention page load in about 4 to 9 seconds. Not changed here: a person decides (see `implementation-notes.md`, T090).
+- **Heat map colour:** a cell with people takes its column's status-pill class; an empty cell and the "Not assessed" column are the plain card colour.
+
+## 21. F-026 accountability view (built; checked against the code at the implement stage, T062)
+
+**Source**: `specs/026-accountability-view/plan.md`, ADR-F026-01 to ADR-F026-03, CR-F026-01 to CR-F026-05, contracts
+`accountability-bff.openapi.yaml` (3 read operations), `accountability-screens-ui.md` and
+`accountability-answer-key.schema.json`. **Status**: Built in simulated mode (the implement stage); sandbox checks are a
+person's (`specs/026-accountability-view/sandbox-handoff.md`). Differences from the plan are marked "as built" below;
+each is a numbered decision in `specs/026-accountability-view/implementation-notes.md`.
+
+### 21.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user, read only--> SYS-006 Dataverse (records mock)
+```
+
+New for F-026:
+- three read doors that list issues, commitments and risks together;
+- the `accountability/` domain module in the backend;
+- the Accountability screens (list, board, board's table).
+
+No new external system, table, connector operation, mock rule, service identity or direct call. F-026 sends nothing
+and writes nothing. As built, one records-mock fix: in duplicate mode a page keeps the row at its edge (decision 1).
+
+### 21.2 Containers (delta)
+
+```text
+Web app
+  features/accountability/* (list grouped by owner, board, board's table, filter bar)
+    uses shared/records/Board.tsx (no drag, no move menu), PinnedGroups.tsx (showCount=false, CR-F026-01),
+         ViewToggle, ListPager; theme components; F-014 searchStakeholders and role list for the pickers
+    (as built: the shared ViewToggle is the list and board switch; Board takes two optional props, headingOf and emptyOf;
+     a card draws the shared KindLabel inside the board's own frame; owner and role use FilterSelect, the stakeholder
+     picker is F-023's RecordSearch; accountability-session-provider.tsx loads the page lazily)
+  Navigation item accountability: built (CR-F026-02)
+Backend-for-frontend
+  api/accountability-doors.ts, accountability-door-call.ts, accountability-door-registry.ts, accountability-query.ts
+    (route kind accountability-read, GET only, CR-F026-03)
+    --> accountability/* (accountability-rules, issue-state, accountability-filters, accountability-reads,
+                          accountability-order, accountability-board, owner-choices)
+    --> packages/commitment-rules (F-021: canberraDateOf, isOpenStatus, dueState, boardColumn)
+    --> F-014 rollUpOf, hubUserNamesOf; F-023 withRole
+    --> F-006 read sequence --> CON-08
+Connectors: unchanged. Mocks: no new mock or rule (as built: the records mock's duplicate fault fix, faults.ts)
+Registries (CR-F026-04): probe door ids accountability-list, -board, -owners; ring-fence surfaces; served contract
+Pack generator (CR-F026-05): accountability-layout, -answer-key (first), -items; pack 2.17.0
+```
+
+**Trust boundaries** (no new one):
+- **B1** browser ↔ backend: user token; every door decides with F-006 (role step `view` on the business class).
+- **B2** backend ↔ CON-08 as the signed-in user: store row and column security; the mock applies its copy.
+
+### 21.3 Data flows
+
+1. **List and board**: user → B1 → `listAccountabilityItems` / `getAccountabilityBoard`.
+   - Up to 1,000 rows each of issues, commitments and risks are read as the user (B2); removed rows are left out.
+   - Each row is checked again with F-006 `view`.
+   - Open, due state and column are worked out per row (`accountability-rules.ts`, F-021's rules for commitments).
+   - Filters, order, owner groups, columns and totals are worked out over returned rows only.
+2. **Stakeholder filter**: the person or organisation is read as the user; links of that person (or of the
+   organisation's roll-up people, F-014) are read as the user; the three tables are then read by id.
+3. **Role filter**: links in that role for the matching items, read as the user (F-023 `withRole`).
+4. **Owner choices**: the owners of the visible items, named from internal person records.
+5. **Logged reads**: F-006 writes an access-log entry per row returned that is restricted or in a ring-fenced scope,
+   also rows off the page shown, and fails closed (as built, the answer key lists both kinds: decision 18).
+
+### 21.4 Text sequences (each with its failure path)
+
+**A1 — Open the list for a stakeholder (person)**
+
+```text
+Web app -> Backend: GET /api/v1/accountability?stakeholder={S1}&stakeholderKind=person (token, X-Request-Id)
+Backend -> F-006: role step view (business)
+Backend -> CON-08: read person S1 (as the user)                       -- hidden or missing -> filter dropped
+Backend -> CON-08: links where person = S1 (as the user, up to 10 pages) -> artefact ids
+                  (as built: read with F-021's CR-F021-12, so a link costs no interaction read; decision 6)
+Backend -> CON-08: issue / commitment / risk whereIn id (as the user, 100 a call); restricted and ring-fenced rows logged
+Backend: second view check per row; drop removed; today = Canberra date; open, dueState, boardColumn per row
+Backend: status all-open; order by owner name, then overdue, due soon, due date, title
+Backend -> CON-08: internal persons whereIn owners (names)
+Backend --> Web app: 200 AccountabilityPage (rows, total, complete, droppedFilters 0, appliedFilters)
+
+Failure paths:
+S1 hidden or unknown -> filter dropped, droppedFilters=1 -> "One filter could not be applied, so it was left out."
+stakeholder without stakeholderKind -> 400 bad_request field=stakeholderKind
+Role without business view (hub administrator) -> 403 not_allowed -> the shell's refusal page
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Access log not written for a restricted row -> 503 log_unavailable -> no rows shown
+More than 1,000 rows in a table -> complete=false -> "This list may not show everything..."
+Nothing visible matches -> 200 with no rows, total 0 -> one-sentence empty state, "Clear filters"
+```
+
+**A2 — Open the board, then "Show all" for a column**
+
+```text
+Web app -> Backend: GET /api/v1/accountability/board?status=all-open
+Backend -> F-006: role step; read the three tables as A1 (no stakeholder: up to 10 pages each)
+Backend: boardColumn per row (commitment: F-021 boardColumn, done shown as closed; cancelled on none)
+Backend: 4 columns open, in-progress, overdue, closed; first 25 each in board order; total per column; closed empty under all-open
+Backend --> Web app: 200 AccountabilityBoard
+User: "Show all 31 in the table" (Open) -> GET /api/v1/accountability?arrange=column&column=open&status=all-open&pageSize=25
+     (the board's status is sent; under any status other than all-open both apply, so the rows opened equal the n shown)
+Backend --> Web app: 200 AccountabilityPage (board order, column open only)
+
+Failure paths:
+column without arrange=column -> 400 bad_request field=column
+Store failure -> 503 / 429 as A1
+User tries to drag a card -> no drag handle, nothing happens (no request)
+```
+
+**A3 — A move or change sent to the view**
+
+```text
+Client -> Backend: PUT /api/v1/accountability/board (or POST, PATCH, DELETE under /api/v1/accountability)
+Backend router: accountabilityRouteOf -> undefined (GET only)
+Backend --> Client: 404 not_found; no store call, nothing changed
+
+Failure path: none can change a record; a status change is made on the commitment or risk page (F-021, F-023)
+```
+
+**A4 — Organisation filter with a role**
+
+```text
+Web app -> Backend: GET /api/v1/accountability?stakeholder={org}&stakeholderKind=organisation&role={Regulator}
+Backend -> CON-08: read the organisation (as the user)
+Backend -> F-014 rollUpOf: units under it (hierarchy query) and their people (as the user; at most 300)
+Backend -> CON-08: links whereIn person (100 a call) -> artefact ids; three tables whereIn id
+Backend -> CON-08: links where role = Regulator and artefact in the matching ids (100 a call)  [F-023 withRole]
+Backend: each item once; order; totals
+Backend --> Web app: 200 AccountabilityPage
+
+Failure paths:
+Organisation hidden or unknown -> filter dropped (droppedFilters=1); role still applied
+Role id not a role -> dropped (droppedFilters counts it; as built, the role row is read once to tell: decision 5)
+Hierarchy query not available (outside simulated mode) -> 503 unavailable (OI-F026-04)
+Roll-up past 300 people or a link read cut off -> complete=false
+```
+
+### 21.5 Processing locations added by F-026
+
+None new. The screens are part of the web app; the doors and the `accountability/` module run in the
+backend-for-frontend; F-011 hosts both. Items stay in SYS-006 (Dataverse, in Australia per the catalogue). Locally,
+everything runs on loopback.
+
+### 21.6 Rollback (F-026)
+
+1. Revert the F-026 merge commits, which include CR-F026-01 to CR-F026-05.
+2. Run `npm run generate` to rebuild the pack version that preceded F-026's (2.17.0) and its seeds.
+
+No data migration: nothing is stored.
+
+### 21.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/026-accountability-view/spec.md` | G2-approved | `8278dd7878a7` |
+| `specs/026-accountability-view/plan.md` | plan stage | see G3 pack |
+| `specs/026-accountability-view/contracts/accountability-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `14193be7f1d5` |
+
+## 22. F-024 documents and correspondence (proposed at plan stage; G3)
+
+**Source**: `specs/024-documents-and-correspondence/plan.md`, ADR-F024-01 to ADR-F024-07, CR-F024-01 to CR-F024-06,
+contracts `document-bff.openapi.yaml` (15 operations), `document-settings.schema.json`, `document-screens-ui.md`.
+**Status**: Built in simulated mode (implement stage, 10 Dec 2026). Section 22.7 lists where the code differs from the text
+below, and who decided each; where they differ, 22.7 wins.
+
+### 22.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+        |                                          |
+        |                                          +--CON-05 as the user--> SYS-004 SharePoint (documents mock)
+        |                                                                       |
+        |                                                                       +--CON-12 inside the store step, as the user
+        |                                                                          --> SYS-010 Purview labels (labels mock)
+        +--"Edit in Microsoft 365": top-level navigation, the user's own SharePoint sign-in --> SYS-004 (sandbox and live only)
+```
+
+New for F-024:
+- the document doors (5 read, 10 write) and the document screens (Documents tab, document page, upload form, dialogs);
+- seven Document columns and two new Dataverse tables (`srih_documentlink`, `srih_documenthistory`), and a topics
+  association (CR-F024-01);
+- the retention label in F-007's store step and a `relabelDocument` operation (CR-F024-03);
+- the parent-change cascade selects documents by their parent (CR-F024-02 A).
+
+No new external system and no direct call: "Edit in Microsoft 365" is a navigation (ADR-F024-07). F-024 sends nothing
+outside the hub.
+
+### 22.2 Containers (delta)
+
+```text
+Web app
+  features/documents/* (DocumentsTab, DocumentPage with WorkRecordHighlights, UploadForm, ChangeDetailsDialog,
+                        LinkDialogs, HandOverDialog, RemovalDialog, DocumentLabels; document-client, document-messages,
+                        document-registrations)
+  Page /documents/{driveId}/{itemId} (registerFeaturePage "documents"; the address F-019 already writes)
+  Documents tab: person and organisation tabs; interaction, commitment and risk "documents" slot; quick link through
+                 onDocuments (CR-F024-04)
+Backend-for-frontend
+  api/document-doors.ts (tab, page, history, content, settings read), document-write-doors.ts (upload, change, hand
+    over, removal, label retry), document-link-doors.ts (record and person links), document-settings-doors.ts,
+    document-problems.ts
+    --> documents/* (upload-id, upload-checks, document-settings, record-documents, document-page, document-links,
+                     document-history, responsible-person, document-kinds, content-reply)
+    --> documents/documents-gateway.ts (F-007, extended with relabel) --> CON-05 --> CON-12
+    --> F-006 access-reads / access-changes / logged read --> CON-08
+Connectors and mocks
+  CON-08 + records mock (CR-F024-01): Document columns; srih_documentlink; srih_documenthistory; documentTopics;
+           RS-25 (parent fixed), RS-26 (link at the same scope and level), RS-27 (history create and read only);
+           RS-14 cascade selection by parentRecord (CR-F024-02 A)
+  CON-05 (CR-F024-03): retentionLabelName in storeDocument; relabelDocument; any type code; port 1.1.0
+packages/access-model (CR-F024-02 B, C): class business for the two tables; DOCUMENT_SURFACES; probe door ids
+Settings rows: documents.types, documents.allowedFileTypes, documents.retentionMapping (topics: F-014 reference list)
+```
+
+**Trust boundaries**:
+- **B1** browser ↔ backend: user token; every door decides with F-006; file bytes up to 4 MB in a body of at most
+  5,600,000 characters; content sent back with CSP `sandbox` and `nosniff`.
+- **B2** backend ↔ CON-08 as the signed-in user.
+- **B3** backend ↔ CON-05 as the signed-in user (folder permissions per scope and level, NFR-SEC-A10).
+- **B4** CON-05 ↔ CON-12 as the signed-in user, inside the store and relabel steps only (F-007 D1).
+- **B5** browser ↔ SharePoint for "Edit in Microsoft 365": the user's own sign-in; the hub is not on this path.
+
+### 22.3 Data flows
+
+1. **Documents tab**: the record is read as the user, then documents by parent, by record link and by person link
+   (an organisation adds its roll-up), then the documents by `whereIn` (≤ 500). Held moves are left out. Filters,
+   order and counts are worked out over the returned rows.
+2. **Document page**: the document is read by drive and item id as the user. A held move answers `moving` only.
+   Links, people, roles and names are read as the user; hidden ones are not shown or counted. `editAddress` is set only
+   after F-006 `edit` on an Office file, and only when the stored `url` is `https` on the tenant's SharePoint host
+   (else `null`); the link opens with `rel="noopener noreferrer"` (T-35).
+3. **Upload**: size and required-field limits, settings read (`no_document_settings` first), type, topics and extension
+   checks (with a fixed deny-list of script and markup types), parent as the user, F-006 `create`, retention mapping,
+   UUID v5 id (a repeat is `already_stored`; a removed match is refused), CON-05 store (both labels through CON-12), then
+   one change set (record, topics, history, interaction association). No malware scanning in the hub (DEC-F024-07).
+4. **Open and Download**: document as the user, restricted read logged, CON-05 download as the user, bytes sent and
+   nothing kept.
+5. **Links and changes**: F-006 `edit` on the document, target read as the user at the same scope and level, then a
+   change set with its history row.
+6. **Settings**: hub administrator only; the value is validated; the row applies to the next upload or tag.
+
+### 22.4 Text sequences (each with its failure path)
+
+**S1 — Upload a document to a record**
+
+```text
+Web app -> Backend: POST /api/v1/documents {parentTable, parentId, title, documentType, documentDate, topics, fileName, content}
+                    (token, X-Request-Id, Idempotency-Key)
+Backend: body ≤ 5,600,000 chars; content 1..4,194,304 bytes; fileName rule; title, type, date present
+Backend -> CON-08: read the three settings (as the user)          [no rows -> 400 no_document_settings; nothing else checked]
+Backend: extension active (and never on the deny-list); type and topics active
+Backend -> CON-08: read the parent (as the user)
+Backend -> F-006: decide create (the parent's scope and level; responsiblePerson = caller)
+Backend: retention label for the parent kind; hubDocumentId = UUIDv5(user|parent|title|sha256)  [not type, date, topics]
+Backend -> CON-08: read Document hubDocumentId (as the user)
+                   [active and allowed -> 201 already_stored, stored values returned, new type/date/topics not applied]
+                   [soft-deleted or archived -> 400 document_removed (M-27); not brought back]
+                   [same file, second parent -> different id -> a new upload]
+Backend -> CON-05: storeDocument (as the user; folder of the parent's scope and level; retentionLabelName)
+CON-05 -> SYS-004: upload {hubDocumentId}--{fileName} (conflictBehavior=fail; same bytes = success)
+CON-05 -> CON-12: applyLabels {sensitivity label of the level, retention label} (as the user)
+Backend -> CON-08: change set {create Document, documentTopics, history uploaded, interaction association if any}
+Backend --> Web app: 201 UploadResult {outcome stored | stored_label_not_applied | already_stored, document}
+                     [already_stored: the stored values are returned and nothing new is applied (M-26)]
+
+Failure paths:
+Limits broken -> 400 (file_empty, file_too_large "4 MB", file_name_refused, required_missing) before any store call;
+                 after the settings read: file_type_not_allowed, not_on_list, retired_value; nothing stored
+Body over 5,600,000 characters -> 413 payload_too_large; read no further
+Same file already stored and then archived or soft-deleted -> 400 document_removed (M-27); nothing stored, not brought back
+Parent hidden or missing -> 404 one body; Approver or Executive -> 403, logged
+No retention mapping for the kind -> 400 no_retention_label (M-10); no settings -> 400 no_document_settings; nothing stored
+Documents mock down / slow 10 s / 429 / bad data -> 503 store_unavailable (M-23); nothing saved, queued or kept (Q6)
+Labels mock down or monthly cap reached -> file stored; 201 stored_label_not_applied (M-02); "Label not applied"
+Records mock fails after the store -> 503 record_not_saved (M-24); listed nowhere; the same upload again -> 1 file, 1 record
+Same upload twice (same or new Idempotency-Key, or after a restart) -> one file, one record (UUID v5)
+```
+
+**S2 — Open a record's Documents tab with a role filter**
+
+```text
+Web app -> Backend: GET /api/v1/record-documents/person/{id}?role={roleId}
+Backend -> CON-08: read the person (as the user)
+Backend -> CON-08: documents where parentRecord = id; active documentlinks where linkedRecord = id;
+                   active links where person = id and the artefact is a document
+Backend -> CON-08: documents whereIn ids (100 a call, ≤ 500, topics expanded); held moves whereIn ids
+Backend -> CON-08: person links whereIn artefact = visible ids with role = roleId (as the user)
+Backend: filter, order (date desc, title, id), total and filterValues over returned rows
+Backend --> Web app: 200 RecordDocumentsPage
+
+Failure paths:
+Person hidden or missing -> 404 one body
+More than 500 documents, or a link read cut off -> complete=false -> "Showing the first 500 documents…"
+Store down / slow / bad data -> 503 unavailable -> F-013's words; throttled -> 429 with Retry-After
+A role, type or topic the user's rows never hold -> 200 with no rows
+```
+
+**S3 — Open the document page, then open the file**
+
+```text
+Web app -> Backend: GET /api/v1/documents/{driveId}/{itemId}
+Backend -> CON-08: Document where driveId, driveItemId (as the user); held move for it
+Backend -> CON-08: parent, record links, linked records whereIn per kind, person links, people, roles, names (as the user)
+Backend -> F-006: decide edit (actions, editAddress); log the read if restricted
+Backend: editAddress = stored url only if https and on the tenant's SharePoint host, else null (T-35)
+Backend --> Web app: 200 DocumentPageView (4 highlights, sections, actions, editAddress or null)
+Web app -> Backend: GET /api/v1/documents/{driveId}/{itemId}/content?disposition=inline
+Backend -> CON-08: Document (as the user); Backend -> F-006 access log: restricted read (user, time, document)
+Backend -> CON-05: downloadDocument (as the user)
+Backend --> Web app: 200 bytes (CSP sandbox, nosniff, no-store, Content-Disposition)
+
+Failure paths:
+Hidden, missing or unknown address -> 404 one body (incoming links too)
+Held move -> 200 {id, state: moving} -> M-19 only; content -> 400 document_moving
+Access log down -> 503 log_unavailable, 0 bytes
+File no longer in the store -> 404 field=file -> M-22 "This file can't be found…"; the page is unchanged
+Documents mock down / slow / 429 / bad data on content -> 503 or 429; nothing kept
+```
+
+**S4 — Link a document to a further record**
+
+```text
+Web app -> Backend: POST /api/v1/documents/{d}/{i}/record-links {table: commitment, recordId} (Idempotency-Key)
+Backend -> CON-08: Document (as the user); F-006 decide edit on it
+Backend -> CON-08: the commitment (as the user)
+Backend: same scope and same sensitivity as the document? not already linked? not the parent?
+Backend -> CON-08: change set {create srih_documentlink, history linked}
+Backend --> Web app: 201 DocumentPageView
+
+Failure paths:
+Commitment hidden or missing -> 400 record_not_found (M-12, the same words for both)
+Other scope or level -> 400 different_access_level (M-13; never "scope"); the store copy RS-26 refuses it too
+The parent or an existing link -> 400 already_linked; table person -> 400 (people are linked with a role)
+Not allowed to edit -> 403, logged; stale version on an end -> 412; store down -> 503, nothing changed
+```
+
+**S5 — The parent's sensitivity changes (F-006 cascade; F-007 move)**
+
+```text
+Data steward -> Backend: F-006 scope-change door on the parent (existing)
+Records mock RS-14: documents to move = srih_documents with parentRecord = the parent (CR-F024-02 A); held moves written
+Later, F-006 and F-007 move: CON-05 moveDocument as the user; the label follows the new level
+Web app -> Backend: GET /api/v1/documents/{d}/{i} during the move -> 200 {id, state: moving} (M-19)
+After the move: GET -> the new sensitivity and labels; the document is back in lists
+
+Failure paths:
+A linked person's or further record's scope changes -> no held move for the document; its folder unchanged
+Move incomplete -> F-007's IncompleteMove held by F-006; the page keeps saying "being moved"; nothing from the old folder
+```
+
+**S6 — The hub administrator changes a setting**
+
+```text
+Admin -> Backend: PUT /api/v1/document-settings/documents.types {value} (If-Match: version or new)
+Backend -> F-006: decide create or edit on the setting row (configuration: hub administrator only)
+Backend: validate against document-settings.schema.json; codes never removed; labels on F-008's list
+Backend -> CON-08: create or update the row (as the user, logged)
+Backend --> Admin: 200 DocumentSettingsView; the next upload or tag uses it
+
+Failure paths:
+Any other user -> 403, logged; the row unchanged
+Invalid value -> 400 setting_invalid (M-21); stale If-Match -> 412
+Store down -> 503, nothing changed
+```
+
+### 22.5 Processing locations added by F-024
+
+| Component | Data classes | Location |
+|---|---|---|
+| Document screens and doors | general, general-personal; file bytes in memory only during a call | loopback; hosted by F-011 in Australia |
+| SYS-004 via CON-05; SYS-010 via CON-12; SYS-006 via CON-08 | as the catalogue | the client's tenant and environment (REG-002) |
+
+### 22.6 Rollback (F-024)
+
+1. Revert the F-024 merge commits, with CR-F024-01 to CR-F024-06.
+2. Run `npm run generate` to rebuild the pack version before F-024's.
+3. No data migration in simulated mode: the new columns and tables hold only F-024 rows; F-018 attachments return to
+   the sensitivity label only.
+
+### 22.7 As built (implement stage, 10 Dec 2026)
+
+**Source**: `specs/024-documents-and-correspondence/implementation-notes.md` (Decisions, Progress) and `evidence/defects.md`.
+Where the code differs from 22.1 to 22.6, this list wins. Each line names who decided.
+
+| # | What is built | Differs from | Decided by |
+|---|---|---|---|
+| 1 | Held moves are **not read**: no record-store route lists them (RS-16). The tab and the page rely on RS-16, which hides a document in a held move from anyone who cannot see both its old and new level. `state: moving` (M-19) is not answered by the backend; the web app still shows M-19 when a page reply carries it. | 22.3 flows 1 and 2; S2 "held moves whereIn ids"; S3 "held move for it"; S5 | Owner, 10 Dec (interim kept for the pilot; post-pilot change request on F-005 and F-006); T090 left open |
+| 2 | The three document settings come from the settings read every request already makes (`readDocumentSettings` over `readSettingText`), not from a second `whereIn` read. | S1 "read the three settings"; NFR-PERF-02 budget line | Builder (T091, to stay inside the budget) |
+| 3 | Store calls are counted as the approved verification plan counts `openDocumentContent`: one change set is one call, and access-log writes are counted on their own line. `uploadDocument` makes 8 store calls and 2 log writes (budget 9). | — (counting rule only; no budget changed) | Coordinator under DLG-001 (T091, T031) |
+| 4 | Soft delete (S&E Lead) and archive (Data Steward) are told apart by F-024's own `mayRemoveDocument` (`documents/removal-rights.ts`) after F-006's decision; F-006 is unchanged. | — (where the rule lives) | Builder (T008, T014); a person may move it into F-006 at G5 |
+| 5 | Capture (F-018) paces its label calls: on a `throttled` label reply it waits 1 s and stores once more under the same id. The label connector limit is unchanged. | — (new behaviour in F-018's capture) | Coordinator under DLG-001 (T048) |
+| 6 | "Link a document" (UI-05 B) finds the document through the record it is stored with (kind, record search, then that record's documents). There is no document search door. | UI-05 B "choose a document" | Coordinator under DLG-001 (follow-up for the code gate) |
+| 7 | In simulated mode `editAddress` is null for every user (the pack's stored host is `simulated.invalid`), so "Edit in Microsoft 365" is hidden. The real link is proven in sandbox by a person (`sandbox-handoff.md`). | — | Coordinator under DLG-001 (T083, T084) |
+| 8 | The document page header holds Open, Download and "Edit in Microsoft 365"; the changes (Change details, Link a record, Link a person, Hand over, Soft delete or Archive) sit in an action bar under it, as UI-02 says. "Try the label again" is in the Labels section. | — (matches UI-02) | Builder (T098 picture review) |
+| 9 | The records mock rules RS-25 (parent fixed), RS-26 (link at the same level) and RS-27 (history create and read only). They were RS-24 to RS-26 on this branch; on the base F-025 took RS-24, so at the base merge they moved to the next free ids. This section was 20 on this branch; F-025 (20) and F-026 (21) merged first, so it is 22. | 22.2 CON-08 line | Coordinator (base merge) |
+
+Built files (as in 22.2, plus): `services/bff/src/api/document-door-call.ts`, `document-write-call.ts`,
+`document-door-registry.ts`; `services/bff/src/documents/document-address.ts`, `document-change.ts`, `edit-address.ts`,
+`label-pacing.ts`, `removal-rights.ts`, `responsible-person.ts`, `documents-gateway.ts`.
+
+### 22.8 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/024-documents-and-correspondence/spec.md` | plan stage (SCH-01 to SCH-03) | `db7bce26723d` |
+| `specs/024-documents-and-correspondence/plan.md` | plan stage | see G3 pack |
+| `specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |
+
+## 23. F-015 role lens (proposal, plan stage)
 
 **Source**: `specs/015-role-lens/plan.md`, ADR-F015-01 to ADR-F015-06, CR-F015-01 to CR-F015-05.
 **Status**: Proposal for G3. Builds on §15 (F-016) and §14 (F-051). Nothing here is built yet.
 
-### 16.1 Context (delta)
+### 23.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
@@ -3942,7 +5625,7 @@ existing read doors (timeline, removed list, record list, record search), sugges
 yes-or-no on F-016's hidden-links question, one column and one rule (RS-21) on `srih_aisuggestion`, kept by the
 scope-change action.
 
-### 16.2 Containers (delta)
+### 23.2 Containers (delta)
 
 ```text
 Web app
@@ -3973,7 +5656,7 @@ Mocks
 `lens` body and is checked for side). **B2** backend ↔ CON-08 as the signed-in user (row security in the store; the mock
 applies its copies RS-03, RS-09, RS-20, RS-21). No other boundary is crossed.
 
-### 16.3 Data flows
+### 23.3 Data flows
 
 1. Lens choice: user picks a pill → session mark → each list door receives the two role ids.
 2. Filtered list: door → links of the chosen roles (or of the candidate records) read as the user → I-LENS-1 →
@@ -3984,7 +5667,7 @@ applies its copies RS-03, RS-09, RS-20, RS-21). No other boundary is crossed.
    `action`, `user`, `time`).
 5. Confirm: C1 (visible role-less, shown pending, hidden role-less) → C2 (other hidden) → C3, C4 → status confirmed.
 
-### 16.4 Text sequences (each with its failure path)
+### 23.4 Text sequences (each with its failure path)
 
 **S1 — Choose a role on a person page**
 
@@ -4094,18 +5777,18 @@ Store fails part way -> the whole action is undone; record, links and suggestion
 Not allowed to change -> refused as today; nothing moves
 ```
 
-### 16.5 Processing locations added by F-015
+### 23.5 Processing locations added by F-015
 
 None new. All parts run in the browser, the backend-for-frontend and CON-08 already listed in §15.5; the records mock on
 loopback in simulated mode.
 
-### 16.6 Rollback (F-015)
+### 23.6 Rollback (F-015)
 
 Revert the F-015 merge: the lens, the three doors and the lens inputs go; F-016's interaction contract returns to 1.0.0;
 the mock loses RS-21, its scope-change handling and the second answer. The `suggestedPerson` column, if already added in
 a real store, stays unused (additive); a real rule that is already there stays, as it only narrows who reads. Rebuild pack 2.12.0 with `npm run generate`. No data migration.
 
-### 16.7 Sources
+### 23.7 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

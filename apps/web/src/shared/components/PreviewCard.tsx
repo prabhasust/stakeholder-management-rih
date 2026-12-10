@@ -1,7 +1,7 @@
 // The hover preview card's content (F-050 FR-016, FR-027; UI-30). A person shows an avatar, name, position title, organisation,
 // status, primary owner and the trust strip; an organisation shows a type icon, name, type, the organisation it is part of,
 // status and the trust strip. A field the user may not see is "Hidden" with a lock icon and its value is not here at all.
-// How the card opens, closes and is placed is PreviewLink's; this file only draws what it was given.
+// When the card opens is PreviewLink's, and where it sits is PreviewPopover's; this file only draws what it was given.
 import { RECORD_NOT_FOUND, HIDDEN_WORD } from "../design-messages";
 import { problemMessage } from "../records/problem-messages";
 import type { ProblemKind } from "../records/problem-messages";
@@ -29,11 +29,6 @@ function HiddenField() {
 function Field({ masked, children }: { masked: boolean; children: string | null | undefined }) {
   if (masked) return <HiddenField />;
   return children === null || children === undefined || children === "" ? null : <span>{children}</span>;
-}
-
-/** The accessible name of the card: the record's name when it is shown to this user, else a plain word. */
-export function previewName(state: PreviewState): string {
-  return state.status === "ready" && state.data.name !== null && !state.data.maskedFields.includes("displayName") ? state.data.name : "Preview";
 }
 
 function PreviewFacts({ data }: { data: PreviewData }) {

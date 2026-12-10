@@ -3,10 +3,19 @@
 // least one card; (c) a card title is plain bold text (version 2 of the design: no badge); (d) no capitals by style;
 // (e) every colour, text size and radius drawn comes from a token. showInBrowser also waits for the SIMULATED DATA tag.
 // Each check is shown to find a planted bad example.
+// F-052 T019 adds the version 3 checks V3-A to V3-G (theme-v3-look-checks.ts), at 1440 pixels and, for the title, the
+// fields and the bottom bar, at 390.
 import { expect, test, type Page } from "@playwright/test";
 import { DESIGN_SCREENS, showInBrowser, waitUntilLoaded } from "./design-screens";
+import {
+  bottomBarFindings, phoneFieldFindings, pillFindings, primaryButtonFindings, serifFindings, sidebarFindings,
+  tintFindings, titleFindings,
+} from "./theme-v3-look-checks";
 
-test.use({ viewport: { width: 1280, height: 800 } });
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+
+test.use({ viewport: DESKTOP });
 
 /** A screen that is one message with no heading of its own; F-051 adds no words to it (FR-043). */
 const MESSAGE_ONLY = new Set(["shell-hub-unavailable"]);
@@ -41,10 +50,10 @@ const cardCount = (page: Page, background: string, radius: string) => page.evalu
     return style.backgroundColor === colour && style.borderTopLeftRadius === corner && element.getBoundingClientRect().width >= 200;
   }).length, [background, radius] as const);
 
-/** (c) Card titles that are not plain bold text. */
+/** (c) Card titles that are not plain medium-weight text. */
 const badCardTitles = (page: Page) => page.evaluate(() =>
   [...document.querySelectorAll(".section-title-row")]
-    .filter((row) => row.querySelector(".title-badge") !== null || Number(getComputedStyle(row.querySelector(".section-title")!).fontWeight) < 600)
+    .filter((row) => row.querySelector(".title-badge") !== null || Number(getComputedStyle(row.querySelector(".section-title")!).fontWeight) !== 500)
     .map((row) => row.textContent ?? ""));
 
 /** (d) Buttons, tabs and menu items written in capitals by a style. */
@@ -92,7 +101,7 @@ const untokened = (page: Page) => page.evaluate(() => {
 for (const screen of DESIGN_SCREENS) {
   test(`${screen.id} wears the theme`, async ({ page }) => {
     await showInBrowser(page, screen);
-    await waitUntilLoaded(page);
+    await waitUntilLoaded(page, screen);
 
     const sidebar = await sidebarColour(page);
     if (sidebar !== null) expect.soft(sidebar, "(a) sidebar").toBe(await resolved(page, "background-color", "--component-sidebar-background"));
@@ -106,8 +115,63 @@ for (const screen of DESIGN_SCREENS) {
     expect.soft(await badCardTitles(page), "(c) card titles").toEqual([]);
     expect.soft(await capitals(page), "(d) capitals").toEqual([]);
     expect.soft(await untokened(page), "(e) values outside the tokens").toEqual([]);
+
+    for (const check of [titleFindings, sidebarFindings, primaryButtonFindings, serifFindings, pillFindings, tintFindings]) {
+      expect.soft(await check(page, screen.id)).toEqual([]);
+    }
   });
 }
+
+test.describe("at 390 pixels", () => {
+  test.use({ viewport: PHONE });
+
+  for (const screen of DESIGN_SCREENS) {
+    test(`${screen.id} wears the theme on a phone`, async ({ page }) => {
+      await showInBrowser(page, screen);
+      await waitUntilLoaded(page, screen);
+
+      for (const check of [titleFindings, bottomBarFindings, phoneFieldFindings]) {
+        expect.soft(await check(page, screen.id)).toEqual([]);
+      }
+    });
+  }
+});
+
+/** One screen of the list, signed in and loaded. */
+async function openScreen(page: Page, id: string): Promise<void> {
+  const screen = DESIGN_SCREENS.find((candidate) => candidate.id === id)!;
+  await showInBrowser(page, screen);
+  await waitUntilLoaded(page, screen);
+}
+
+// F-052: each V3 check is given one planted fault, and must report it and name the screen.
+const PLANTS = [
+  { check: titleFindings, screen: "register-stakeholder-list", fault: "h1 { font-family: Georgia, serif !important; }", says: "V3-A" },
+  { check: sidebarFindings, screen: "register-stakeholder-list", fault: ".shell-sidebar { background: rgb(1, 2, 3) !important; }", says: "V3-B" },
+  { check: primaryButtonFindings, screen: "register-stakeholder-list", fault: ".button-primary { color: rgb(1, 2, 3) !important; }", says: "V3-C" },
+  { check: serifFindings, screen: "register-stakeholder-list", fault: "td { font-family: serif !important; }", says: "V3-D" },
+  { check: pillFindings, screen: "register-stakeholder-list", fault: ".simulated-data-marker { display: none !important; }", says: "V3-E" },
+  { check: tintFindings, screen: "register-stakeholder-card-selected", fault: ".people-grid-line { color: var(--color-text-muted) !important; }", says: "V3-F" },
+  { check: tintFindings, screen: "register-stakeholder-card-selected", fault: ".people-grid-line { color: var(--color-status-risk) !important; }", says: "V3-F" },
+];
+
+for (const { check, screen, fault, says } of PLANTS) {
+  test(`${says} reports the planted fault: ${fault}`, async ({ page }) => {
+    await openScreen(page, screen);
+    await page.addStyleTag({ content: fault });
+    expect((await check(page, screen)).join("\n")).toContain(`${screen}: ${says}`);
+  });
+}
+
+test.describe("planted faults at 390 pixels", () => {
+  test.use({ viewport: PHONE });
+
+  test("V3-G reports a field at 12 pixels", async ({ page }) => {
+    await openScreen(page, "register-new-person-form");
+    await page.addStyleTag({ content: "form input { font-size: 12px !important; }" });
+    expect((await phoneFieldFindings(page, "register-new-person-form")).join("\n")).toContain("register-new-person-form: V3-G");
+  });
+});
 
 test("each check finds a planted bad example", async ({ page }) => {
   await showInBrowser(page, DESIGN_SCREENS.find((screen) => screen.id === "shell-home")!);

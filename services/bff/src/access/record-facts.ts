@@ -1,12 +1,13 @@
 // Record facts and masking for AccessControlledRecords (T048, T059; FR-002, FR-003, FR-010; contracts/access-model-port.md
 // section 1): plain functions with no state. They name the store's table, pick the fact fields a decision reads, turn a
 // stored row into the RecordFacts the access model decides on, and hide the fields a user may not see (FR-010).
-import type { RecordFields } from "../../../../connectors/record-store/port";
+import type { RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import { entitySetOf, vendorColumnOf } from "../../../../connectors/record-store/mapping";
 import {
-  kindClassOf, opinionFieldsOfCanonicalModel, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
+  kindClassOf, opinionFieldsOfCanonicalModel, ownerFieldOf, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
 } from "../../../../packages/access-model";
 import { TABLE_RULES } from "../../../../packages/canonical-model/table-rules";
+import { currentAssignments } from "../register/owners";
 import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
 
 /** The fields a decision reads about a record; never a value it shows (port section 1). */
@@ -30,7 +31,9 @@ function readableFieldsOf(table: TableName): string[] {
 /** The fact fields one table holds: the store refuses a field a table does not have. */
 export function factFieldsOf(table: TableName): string[] {
   const readable = readableFieldsOf(table);
-  return FACT_FIELDS.filter((field) => readable.includes(field));
+  // F-018: an owner-only table also needs its owner field, or the row would count as nobody's.
+  const owner = ownerFieldOf(storeTableOf(table));
+  return [...FACT_FIELDS, ...(owner ? [owner] : [])].filter((field) => readable.includes(field));
 }
 
 /** The fields to ask the store for: the caller's (all of them when none are named), plus the facts the decision needs. */
@@ -46,7 +49,9 @@ export function factsOf(table: TableName, record: RecordFields, linkedDraftOwner
   // A configuration row (a reference value) has no scope or level of its own: it is hub-wide and general, as F-006's
   // settings target is, so the only question left is the role's right (F-014 T035).
   const configuration = kindClass === "configuration";
+  const ownerField = ownerFieldOf(storeTable);
   return {
+    owner: ownerField ? text(record[ownerField]) : undefined,
     table: storeTable,
     kindClass,
     scope: (text(record.scope) ?? (configuration ? "hub-wide" : undefined)) as Scope | undefined,
@@ -67,6 +72,17 @@ export function factsOf(table: TableName, record: RecordFields, linkedDraftOwner
 /** The same facts with the owners of the stakeholders an interaction is linked to (CR-F016-02 C), read as the user. */
 export function withLinkedStakeholderOwners(facts: RecordFacts, owners: readonly string[]): RecordFacts {
   return { ...facts, linkedStakeholderOwners: owners };
+}
+
+/**
+ * F-025 CR-F025-01 A: the same facts with the current owners of an assessment's stakeholder, read as the user. Only a
+ * current primary or secondary owner counts (F-014 `currentAssignments`, reused); a `steward` row never does, and an
+ * assignment with no internal user names nobody. `assignments` are the stakeholder's rows as the user was allowed to read them.
+ */
+export function withStakeholderOwners(facts: RecordFacts, assignments: readonly StoredRecord[], now: Date): RecordFacts {
+  const current = [...currentAssignments(assignments, "primary-owner", now), ...currentAssignments(assignments, "secondary", now)];
+  const owners = current.map((row) => row.internalUser).filter((user): user is string => typeof user === "string");
+  return { ...facts, stakeholderOwners: [...new Set(owners)] };
 }
 
 /** The facts AM-07 reads: those of any decision, and whether the record takes its scope from a parent. */

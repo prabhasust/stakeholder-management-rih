@@ -22,14 +22,31 @@ interface QuickLinkRowProps {
   isAllowed?: (itemKey: string) => boolean;
   /** The style guide's own answer to "has this feature registered its page?", so it can show each build state. */
   isRegistered?: (itemKey: string) => boolean;
+  /**
+   * F-021 (CR-F021-09): a page that has the record's Commitments tab gives the way to open it, and "Next steps" is then drawn
+   * and opens that tab, with no page of its own to register. Left out, "Next steps" follows the registered-page rule above.
+   */
+  onNextSteps?: () => void;
+  /**
+   * F-024 (CR-F024-04 C): a page that has the record's Documents tab gives the way to open it, and "Documents" is then
+   * drawn and opens that tab. Left out, "Documents" follows the registered-page rule above.
+   */
+  onDocuments?: () => void;
 }
 
-export function QuickLinkRow({ recordId, isAllowed = () => true, isRegistered = (itemKey) => featurePageOf(itemKey) !== undefined }: QuickLinkRowProps) {
-  const shown = QUICK_LINKS.filter((link) => isRegistered(link.itemKey) && isAllowed(link.itemKey));
+export function QuickLinkRow({ recordId, isAllowed = () => true, isRegistered = (itemKey) => featurePageOf(itemKey) !== undefined, onNextSteps, onDocuments }: QuickLinkRowProps) {
+  // The links that open a tab of this page, rather than a page of their own.
+  const opensATab: Partial<Record<string, () => void>> = { "next-steps": onNextSteps, documents: onDocuments };
+  const shown = QUICK_LINKS.filter((link) => opensATab[link.itemKey] !== undefined || (isRegistered(link.itemKey) && isAllowed(link.itemKey)));
   if (shown.length === 0) return null;
   return (
     <nav aria-label="Quick links" className="quick-link-row" data-testid="quick-link-row">
-      {shown.map((link) => <InAppLink key={link.itemKey} path={`/${link.itemKey}/for/${encodeURIComponent(recordId)}`}>{link.label}</InAppLink>)}
+      {shown.map((link) => {
+        const openTab = opensATab[link.itemKey];
+        return openTab !== undefined
+          ? <button key={link.itemKey} type="button" className="quick-link-button" onClick={openTab}>{link.label}</button>
+          : <InAppLink key={link.itemKey} path={`/${link.itemKey}/for/${encodeURIComponent(recordId)}`}>{link.label}</InAppLink>;
+      })}
     </nav>
   );
 }

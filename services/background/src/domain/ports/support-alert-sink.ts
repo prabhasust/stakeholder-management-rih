@@ -1,5 +1,5 @@
 // Port: support alerts to the security monitoring tool through CON-13 (D-Q1).
-// The alert holds five fields and nothing else (FR-005, BE-20).
+// The alert holds five fields, and for a job that asks for it the item's id; nothing else (FR-005, BE-20).
 import type { FailureCategory } from "../job";
 
 export interface SupportAlert {
@@ -8,6 +8,8 @@ export interface SupportAlert {
   runId: string;
   occurredAt: string;
   failureCategory: FailureCategory;
+  /** The held item's id, for the jobs F-041 adds (CR-F041-04). Never content. */
+  itemRef?: string;
 }
 
 export interface AlertDeliveryResult {

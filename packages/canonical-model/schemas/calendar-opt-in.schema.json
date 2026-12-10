@@ -1,0 +1,18 @@
+{
+  "$id": "srih:canonical/calendar-opt-in",
+  "title": "Calendar matching opt-in (one decision per row; a row is never edited)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_calendaroptin",
+  "x-scope-rule": "no-parent",
+  "x-owner-column": "user",
+  "x-includes": ["common"],
+  "x-required-on-create": ["decision", "decidedAt", "recordedBy", "decidedUnderAccess", "scope", "sensitivity"],
+  "properties": {
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "decision": { "type": "string", "enum": ["on", "off"], "x-data-class": "general-personal" },
+    "decidedAt": { "type": "string", "format": "date-time", "x-data-class": "general-personal" },
+    "recordedBy": { "type": "string", "enum": ["user", "access_changed", "no_readable_record"], "x-data-class": "general" },
+    "decidedUnderAccess": { "type": "string", "maxLength": 100, "x-data-class": "general-personal" }
+  }
+}

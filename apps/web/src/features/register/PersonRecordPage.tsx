@@ -1,7 +1,8 @@
 // A person's record page (F-014 FR-003, FR-005, FR-014, FR-016; contract register-screens-ui.md UI-02): the name and
 // marks, Details, Owners (or "Responsible person" for an internal person), Roles seen, and the linked Commitments,
-// Issues, Risks and Documents. The interaction history (F-016) has its own "Interactions" tab (RecordHistory); there is
-// no assessment yet (F-025). A person the user may not open and one that does not exist show F-013's same not-found page,
+// Issues, Risks and Documents. The interaction history (F-016) has its own "Interactions" tab (RecordHistory). The
+// relationship status pill and the assessment sections (F-025) come through the record-page slots, so a hub without that
+// feature shows none. A person the user may not open and one that does not exist show F-013's same not-found page,
 // so the page never says which.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clearEditRequest, isEditRequestedFor } from "./edit-request";
@@ -14,11 +15,13 @@ import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import type { DetailField } from "../../shared/records/DetailSections";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { QuickLinkRow } from "../../shared/records/QuickLinkRow";
+import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import { RecordForm, type SendFieldChange } from "../../shared/records/RecordForm";
 import { RecordTabs, useNarrowScreen } from "../../shared/records/RecordPage";
 import { TitleRow } from "../../shared/records/RecordHeader";
 import { ArchiveStakeholder } from "./ArchiveStakeholder";
 import { ConfirmRecord } from "./ConfirmRecord";
+import { LinkedCommitments } from "./LinkedCommitments";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
 import { ownerActionsOf, OwnersSection } from "./OwnersSection";
 import { ReadStateView } from "./ReadStateView";
@@ -29,7 +32,7 @@ import { REGISTER_WORDS } from "./register-messages";
 import { recordPathOf, STAKEHOLDERS_PATH } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { RolesSeenSection } from "./RolesSeenSection";
-import { interactionTabsOf } from "./RecordHistory";
+import { documentsTabsOf, interactionTabsOf } from "./RecordHistory";
 import { LogInteractionButton } from "./LogInteractionButton";
 import { useLastContact } from "./useLastContact";
 import { InAppLink } from "../../shared/components/InAppLink";
@@ -144,9 +147,15 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
   const [editing, setEditing] = useState(() => isEditRequestedFor(person.id));
   useEffect(() => clearEditRequest(), []);
   const lastContact = useLastContact(person.id);
+  // Held here so the "Next steps" quick link can open the Commitments tab (F-021, CR-F021-09).
+  const [chosenTab, setChosenTab] = useState("summary");
   // The directory keeps internal people (FR-023), and an archived record is not changed: no Edit for either.
   const mayEdit = onChanged !== undefined && !internal && !person.archived && person.allowedActions.includes("edit");
   const name = person.displayName ?? "";
+  // F-024: the Documents tab, and the quick link that opens it, only while F-024 fills the slot.
+  const documentsTabs = documentsTabsOf("person", person.id);
+  const documentsQuickLink = documentsTabs.length > 0 ? { onDocuments: () => setChosenTab("documents") } : {};
+  const slots = recordPageSlotsOf("person");
   // The page's own actions are secondary buttons; the one amber primary is "Log interaction" (design-system.md 12.1).
   const actions = (
     <>
@@ -175,8 +184,10 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
             roles={person.rolesSeen.map((role) => ({ name: role.roleName, count: role.count, lastDate: role.lastDate }))}
             allowedActions={person.allowedActions}
           />
+          {/* F-025: the relationship status, far right of the roles line. */}
+          {slots.headerMark !== undefined && <span className="register-roles-status">{slots.headerMark(person)}</span>}
         </div>
-        <QuickLinkRow recordId={person.id} />
+        <QuickLinkRow recordId={person.id} onNextSteps={() => setChosenTab("commitments")} {...documentsQuickLink} />
       </RecordPageHeader>
       {mayEdit && editing && (
         <PersonEdit
@@ -187,11 +198,16 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
       <div className="register-columns">
         <div className="register-column-main">
           <HistoryListener.Provider value={lastContact.listener}>
-            <RecordTabs tabs={[
-              { id: "summary", label: "Summary", content: <LinkedRecordsSection linked={person.linked} /> },
+            <RecordTabs chosen={chosenTab} onChoose={setChosenTab} tabs={[
+              {
+                id: "summary", label: "Summary",
+                content: <><LinkedRecordsSection linked={person.linked} />{slots.summarySections?.(person)}</>,
+              },
+              { id: "commitments", label: "Commitments", content: <LinkedCommitments commitments={person.linked.commitments} /> },
               ...interactionTabsOf("person", person),
               { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
               { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },
+              ...documentsTabs,
             ]} />
           </HistoryListener.Provider>
         </div>

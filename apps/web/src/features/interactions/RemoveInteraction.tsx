@@ -75,7 +75,7 @@ export function RemoveInteraction({ view, reload }: { view: InteractionView; rel
         </button>
       ))}
       {choosing !== undefined && (
-        <div data-testid="remove-confirm" role="group" aria-label={`Confirm: ${REMOVAL_WORDS.buttonOf[choosing]}`} style={UNDER_THE_BUTTONS}>
+        <div data-testid="remove-confirm" className="interaction-remove-confirm" role="group" aria-label={`Confirm: ${REMOVAL_WORDS.buttonOf[choosing]}`} style={UNDER_THE_BUTTONS}>
           <p>{REMOVAL_WORDS.confirm(REMOVAL_WORDS.roleWordOf[choosing])}</p>
           <div className="interaction-row">
             <SecondaryButton label={REMOVAL_WORDS.buttonOf[choosing]} onClick={() => void remove(choosing)} disabled={busy} />

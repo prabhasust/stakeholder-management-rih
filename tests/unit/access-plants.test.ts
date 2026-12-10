@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { ROW_ITS_OWNER_LOST_ACCESS_TO } from "../support/records-fixtures";
 
 const { pack, plants } = builtLocalPack();
 const itemById = new Map(pack.items.map((item) => [item.itemId, item]));
@@ -52,13 +53,18 @@ describe("FR-002 / FR-022 access plants", () => {
     const plantItemIds = new Set([...plants.accessPlants, ...plants.filterPlants].map((plant) => plant.itemId));
     const ordinary = recordsSeed.records.filter((record) => !plantItemIds.has(record.itemId) && !record.itemId.startsWith("FAULT-"));
     expect(ordinary.length).toBeGreaterThan(0);
+    // F-024: the rows are grouped by record once, not scanned again for each record, which 700 more rows made too slow.
+    const rowsByRecord = new Map<string, typeof accessKey.accessExpectations.recordVisibility>();
+    for (const row of accessKey.accessExpectations.recordVisibility) rowsByRecord.set(row.recordId, [...(rowsByRecord.get(row.recordId) ?? []), row]);
     for (const record of ordinary) {
-      const rows = accessKey.accessExpectations.recordVisibility.filter((row) => row.recordId === rowIdOf(record.mockSeedForm));
-      expect(rows.some((row) => row.visible), `${record.itemId} grant`).toBe(true);
+      const rows = rowsByRecord.get(rowIdOf(record.mockSeedForm) as string) ?? [];
+      // F-018: one capture row is hidden from everyone on purpose (see the constant); it must still be hidden.
+      expect(rows.some((row) => row.visible), `${record.itemId} grant`).toBe(record.itemId !== ROW_ITS_OWNER_LOST_ACCESS_TO);
       expect(rows.some((row) => !row.visible), `${record.itemId} refusal`).toBe(true);
     }
-    // F-016 (pack 2.8.0) adds some 900 rows to this loop, so the default five seconds is not enough.
-  }, 60_000);
+    // F-016 (pack 2.8.0) adds some 900 rows to this loop, so the default five seconds is not enough. F-025 (pack 2.17.0)
+    // adds some 700 more; the check is unchanged, only the time it is given.
+  }, 240_000);
 
   // Exception: a flow run (F-012) is seen by the background service identity alone, because the flows mock
   // serves it only to that caller. No persona is meant to see it, so an item whose viewers are all service

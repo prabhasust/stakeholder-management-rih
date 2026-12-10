@@ -24,6 +24,7 @@ import { formatDate, formatTime } from "../../shared/format/date-time";
 import { useFollowUpPlaces } from "../../shared/timeline/timeline-place";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { RecordHeader } from "../../shared/records/RecordHeader";
+import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import { RecordsProblem, type RecordView, type WriteAction } from "../../shared/records/records-client";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
@@ -213,6 +214,9 @@ function InteractionFacts({ view, reload }: { view: InteractionView; reload: () 
           <SourcePanel interactionId={view.id} sourceType={view.source.sourceType} />
         </section>
       )}
+      {recordPageSlotsOf("interaction").documents?.(view)}
+      {/* F-024 (CR-F024-04 B): the Documents tab, after F-018's card. */}
+      {recordPageSlotsOf("interaction").documentsTab?.(view)}
     </article>
   );
 }

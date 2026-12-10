@@ -1,13 +1,13 @@
-// The token-use check (F-050 FR-002, FR-043, SC-002; UI-C1): screens take colour, size, spacing, radius, elevation and
-// motion only from tokens. This finds, in CSS and TSX files, a colour literal, a length or duration literal, and a
-// `var()` that is not a semantic or component token. The token package and the theme folder are where values live, so
+// The token-use check (F-050 FR-002, FR-043, SC-002; UI-C1): screens take colour, size, spacing, radius, elevation,
+// motion, font weight and font family only from tokens. This finds, in CSS and TSX files, a colour literal, a length or
+// duration literal, a weight or family literal, and a `var()` that is not a semantic or component token. The token package and the theme folder are where values live, so
 // they are skipped. Each finding prints with file and line; any finding makes the check exit 1.
 //   tsx scripts/check-token-use.ts [--report] [folder ...]
 // `--report` prints the findings and exits 0: the mode used until the last theme task turns the check on (T035).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 
-export type TokenUseKind = "colour" | "length" | "duration" | "variable";
+export type TokenUseKind = "colour" | "length" | "duration" | "font" | "variable";
 
 export interface TokenUseProblem {
   file: string;
@@ -27,6 +27,9 @@ const COLOUR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/;
 // The 1 px hairline border and a full-viewport height or width (100vh, 100vw) are allowed (research R-11): no token names them.
 const LENGTH = /(?<![\w.-])-?(?!(?:1px|100vh|100vw)\b)\d*\.?\d+(?:px|rem|em|vh|vw|pt)\b/;
 const DURATION = /(?<![\w.-])\d*\.?\d+m?s\b/;
+// A weight or font family written out (F-052 FR-014), in CSS or in a style object. Only a token or `inherit` may follow
+// `font-weight`, `font-family` or the `font` shorthand, so a face or a weight cannot be chosen outside the theme.
+const FONT = /(?<![\w-])(?:font(?:-weight|-family)?|fontWeight|fontFamily)\s*:\s*(?!\s|["']?(?:var\(|inherit\b))/;
 // A custom property read that is not a token: tokens are --color-, --font-, --radius-, --space-, --elevation-,
 // --motion-, --density-, --size-, --focus-, --line-, --button- and --component- names.
 const TOKEN_VARIABLE = /^--(color|font|radius|space|elevation|motion|density|size|focus|line|button|component)-/;
@@ -62,6 +65,7 @@ function problemsInLine(file: string, number: number, raw: string): TokenUseProb
   const isStyleLine = /:\s*[^/]/.test(line) && !/^\s*(import|export)\b/.test(line);
   if (isStyleLine && LENGTH.test(line)) add("length", line);
   if (isStyleLine && DURATION.test(line.replace(/var\([^)]*\)/g, ""))) add("duration", line);
+  if (FONT.test(line)) add("font", line);
   for (const match of line.matchAll(VARIABLE_READ)) if (!TOKEN_VARIABLE.test(match[1])) add("variable", line);
   return found;
 }

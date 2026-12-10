@@ -42,9 +42,22 @@ const RULES: MockRule[] = [
   { ruleId: "RS-09", summary: "A user sees a record only with its scope and clearance; otherwise 404 by id and omitted from lists, search, the search count, the change feed and the change history. Scopes and per-scope clearance come from the persona's groups and the seeded identity.hubGroupScopes and identity.hubGroupClearances; clearance is tested on hub-wide records too (F-006)." },
   { ruleId: "RS-10", summary: "The fields the seeded access.hiddenFields names read as null, and are never searched, for a user whose roles hold none of the seeded access.columnProfileRoles (F-006)." },
   { ruleId: "RS-11", summary: "A change carrying an out-of-date version is refused with 412; the earlier change stays." },
-  { ruleId: "RS-12", summary: "Archive sets the record to archived; default lists leave it out and search never returns it. An archived record is not restored." },
+  { ruleId: "RS-12", summary: "Archive sets the record to archived; default lists leave it out and search never returns it. An archived record is not restored, except an interaction or a commitment that holds a removal, which one change restores." },
   { ruleId: "RS-13", summary: "A change to the scope or sensitivity of an existing record is refused from any writer; the record and its children keep their values." },
   { ruleId: "RS-14", summary: "On F-008's four security tables a change is refused with 403 unless the privilege allows it: the audit tables take create and read only, the outbox changes its four delivery columns, the cursor table changes cursor and updatedAt, and nothing is deleted." },
+  // F-023 CR-F023-01. RS-15 to RS-19 are recorded in SPEC.md only (CR-F006-02 is open), so the list jumps to RS-20.
+  { ruleId: "RS-20", summary: "A risk's rating is likelihood times consequence, worked out on every save that sets either; a written rating is refused by RS-08." },
+  { ruleId: "RS-21", summary: "Rows of srih_riskescalations and srih_escalationevents are created and read only: every change, archive and delete is refused with 403, for every user." },
+  // F-021 CR-F021-01. RS-22 is the next free id after RS-21; the duplicate RS-20 in SPEC.md is left alone.
+  { ruleId: "RS-22", summary: "Rows of srih_commitmenthistories are created and read only: every change, archive and delete is refused with 403, for every user. The closure note reads as null for a user without the column profile." },
+  // F-021 CR-F021-01 part F (DEC-F021-01, narrowed).
+  { ruleId: "RS-23", summary: "The reminder check persona reads only the listed commitment facts, the informed people, the commitment.reminders setting and, for a general commitment only, the title; any other column, table or write is refused with 403." },
+  // F-025 CR-F025-02: the next free id after F-021's RS-22 and RS-23 (F-021 merged first, so F-025's rule moved from RS-22).
+  { ruleId: "RS-24", summary: "Rows of srih_assessments are created and read only: every change, archive and delete is refused with 403, for every user; a create with an id that exists is refused with 412." },
+  // F-024 CR-F024-01. RS-25 is the next free id after F-025's RS-24 (F-025 merged first, so F-024's rules moved from RS-24).
+  { ruleId: "RS-25", summary: "A change to srih_parenttable or srih_parentrecord of a document is refused with 400 naming the column: the record a document is stored with is set when it is created." },
+  { ruleId: "RS-26", summary: "A srih_documentlinks row whose linked record has another scope or sensitivity than its document is refused with 400 naming srih_linkedrecord. A store copy of the backend's rule; early warning only." },
+  { ruleId: "RS-27", summary: "Rows of srih_documenthistories are created and read only: every change, archive and delete is refused with 403, for every user. A srih_documentlinks row ends only by archive (RS-12) and is never deleted." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.
@@ -58,7 +71,7 @@ const LEFT_OUT: string[] = [
   "Real search ranking and fuzzy matching; results come in the order records were saved.",
   "The plug-in pipeline and the real placement of the record rules; the rules run in mock code only.",
   "Real service-protection limits and timings.",
-  "Calculated columns (rating, priorityScore); values stay as seeded.",
+  "The calculated column priorityScore; values stay as seeded.",
   "Audit retention and immutability.",
   "Change notifications.",
   "A change the caller abandoned during a slow reply: the mock does not apply it, and the real service may still commit it.",

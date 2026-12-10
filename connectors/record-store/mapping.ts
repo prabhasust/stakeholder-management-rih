@@ -41,13 +41,14 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // A lookup points at a row in another table. Most lookups always point at the same table.
 const USER_LOOKUPS = [
   "responsiblePerson", "steward", "hubUser", "approver", "submittedBy", "approvedBy", "assessedBy",
-  "escalatedTo", "facilitator", "generatedBy", "internalUser", "user", "participant",
+  "escalatedBy", "actedBy", "flaggedBy", "closedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
   organisation: "accounts", person: "contacts", role: "srih_roles", category: "srih_categories",
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
+  risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments", document: "srih_documents",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
@@ -128,7 +129,7 @@ function fieldMappingOf(table: TableName, field: string): FieldMapping {
   return mapping;
 }
 
-/** Whether the name is one of the 29 tables the port knows: the 25 of FS section 5.2 and F-008's four. */
+/** Whether the name is one of the 36 tables the port knows: FS section 5.2's 25, F-023's three, F-008's and F-018's four. */
 export function isTableName(name: unknown): name is TableName {
   return typeof name === "string" && (ALL_TABLE_NAMES as readonly string[]).includes(name);
 }
@@ -392,12 +393,16 @@ export function archiveBody(table: TableName): Json {
   return toWriteBody(table, { state: "archived" });
 }
 
+/** The tables whose removal is written with `state`, so a restore clears it in the same update (RS-12). */
+const TABLES_WITH_REMOVAL: readonly TableName[] = ["interaction", "commitment", "document"];
+
 /**
- * The value a write sets to restore a removed interaction (F-016 CR-F016-01 part B): active again, with `removal`
- * cleared in the same update. Any other table is sent the state alone, and the store refuses it (RS-12).
+ * The value a write sets to restore a removed interaction (F-016 CR-F016-01 part B) or commitment (F-021 CR-F021-01
+ * part D): active again, with `removal` cleared in the same update. Any other table is sent the state alone, and the
+ * store refuses it (RS-12).
  */
 export function restoreBody(table: TableName): Json {
-  return toWriteBody(table, table === "interaction" ? { state: "active", removal: null } : { state: "active" });
+  return toWriteBody(table, TABLES_WITH_REMOVAL.includes(table) ? { state: "active", removal: null } : { state: "active" });
 }
 
 /** The canonical field a column belongs to, for a refusal that names a column (`SRIH:<rule>:<column>`). */
@@ -414,6 +419,9 @@ export function fieldOfColumn(table: TableName, column: string): string | undefi
 
 const ASSOCIATIONS: Record<string, { table: TableName; navigation: string; targetSet: string }> = {
   topics: { table: "interaction", navigation: "srih_interaction_topic", targetSet: "srih_topics" },
+  documents: { table: "interaction", navigation: "srih_interaction_document", targetSet: "srih_documents" },
+  // F-024 CR-F024-01 part C: a document's topics, on the same footing as an interaction's.
+  documentTopics: { table: "document", navigation: "srih_document_topic", targetSet: "srih_topics" },
   consulted: { table: "commitment", navigation: "srih_commitment_consulted", targetSet: "contacts" },
   informed: { table: "commitment", navigation: "srih_commitment_informed", targetSet: "contacts" },
 };
@@ -430,6 +438,20 @@ export function relatedOf(table: TableName, relationship: string): { navigation:
   const association = ASSOCIATIONS[relationship];
   if (!association || association.table !== table) return undefined;
   return { navigation: association.navigation, relatedTable: tableOfEntitySet(association.targetSet) };
+}
+
+/** The topics relationship of the tables that have one, and the word it is asked for by (`topics`, or `documentTopics`). */
+const TOPICS_RELATIONSHIP_OF: Partial<Record<TableName, string>> = { interaction: "topics", document: "documentTopics" };
+
+/** The address word of a table's topics, or nothing when the table has none (only interactions and documents do). */
+export function topicsNavigationOf(table: TableName): string | undefined {
+  const relationship = TOPICS_RELATIONSHIP_OF[table];
+  return relationship === undefined ? undefined : ASSOCIATIONS[relationship].navigation;
+}
+
+/** The relationship word of a table's topics, for `associationOf`. */
+export function topicsRelationshipOf(table: TableName): string | undefined {
+  return TOPICS_RELATIONSHIP_OF[table];
 }
 
 // ----- change history (the audit rows) -----

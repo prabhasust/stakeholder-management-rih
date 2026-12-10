@@ -32,6 +32,30 @@ describe("T-MCK-01 the records mock describes F-006's rules (FR-026)", () => {
     expect(ruleText("RS-14")).toMatch(/F-008's four security tables/);
   });
 
+  it("fr_025 describes F-023's two rules, and no longer leaves the rating out", () => {
+    expect(ruleText("RS-20")).toMatch(/likelihood times consequence/);
+    expect(ruleText("RS-21")).toMatch(/srih_riskescalations and srih_escalationevents/);
+    expect(description.leftOut.join(" ")).not.toMatch(/rating/);
+  });
+
+  it("fr_011 describes F-021's RS-22 and the amended RS-12 (a removed commitment is restored)", () => {
+    expect(ruleText("RS-22")).toMatch(/srih_commitmenthistories/);
+    expect(ruleText("RS-22")).toMatch(/closure note reads as null/);
+    expect(ruleText("RS-12")).toMatch(/commitment that holds a removal/);
+  });
+
+  it("fr_004 describes F-025's rule RS-24 (RS-22 and RS-23 are F-021's, merged first): assessments are created and read only", () => {
+    expect(ruleText("RS-24")).toMatch(/srih_assessments are created and read only/);
+    expect(ruleText("RS-24")).toMatch(/403/);
+  });
+
+  it("fr_009 describes F-024's RS-25, RS-26 and RS-27 (the document's parent, its links and its history; F-025 took RS-24 first)", () => {
+    expect(ruleText("RS-25")).toMatch(/srih_parenttable or srih_parentrecord/);
+    expect(ruleText("RS-26")).toMatch(/srih_linkedrecord/);
+    expect(ruleText("RS-27")).toMatch(/srih_documenthistories/);
+    expect(ruleText("RS-27")).toMatch(/never deleted/);
+  });
+
   it("no longer lists the role and action model as left out, and names the role-rights copy as sandbox evidence", () => {
     const leftOut = description.leftOut.join(" ");
     expect(leftOut).not.toMatch(/role and action model/);

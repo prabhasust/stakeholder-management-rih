@@ -3,12 +3,15 @@
 // page changes, and nothing of the source is kept: the panel holds the answer only while it is open.
 // - Reached and closed by keyboard. Opening moves focus to the panel; Escape or Close closes it and puts focus back on the
 //   button.
-// - A link is shown only when it is an https address, and opens in a new window without passing the page on.
+// - A document source links to its page in the hub (F-024 CR-F024-06). An email's link is shown only when it is an
+//   https address, and opens in a new window without passing the page on.
 // - Every outcome but "opened" is said in words (UI-07 M-10 to M-13); no code or status number reaches the screen.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { InAppLink } from "../../shared/components/InAppLink";
 import { SecondaryButton, SECONDARY_BUTTON_CLASS } from "../../shared/components/SecondaryButton";
 import "../../shared/theme-components/theme-components.css";
 import { formatDate, formatTime } from "../../shared/format/date-time";
+import { isDocumentPagePath } from "../documents/document-paths";
 import type { SourceView } from "./interaction-client";
 import { SOURCE_WORDS } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
@@ -32,7 +35,6 @@ function wordsOf(view: SourceView, sourceType: SourceType): string {
 }
 
 function OpenedHeader({ view }: { view: SourceView }) {
-  const opensIn = view.sourceType === "document" ? "SharePoint" : "Outlook";
   return (
     <>
       <h3 data-testid="source-title" style={{ margin: 0 }}>{view.title}</h3>
@@ -42,7 +44,9 @@ function OpenedHeader({ view }: { view: SourceView }) {
         {view.organiserName !== undefined && <><dt>Organiser</dt><dd>{view.organiserName}</dd></>}
         {view.documentType !== undefined && <><dt>Document type</dt><dd>{view.documentType}</dd></>}
       </dl>
-      {isHttps(view.openUrl) && <a href={view.openUrl} target="_blank" rel="noopener noreferrer">{`Open in ${opensIn}`}</a>}
+      {view.sourceType === "document"
+        ? isDocumentPagePath(view.openUrl) && <InAppLink path={view.openUrl}>Open document</InAppLink>
+        : isHttps(view.openUrl) && <a href={view.openUrl} target="_blank" rel="noopener noreferrer">Open in Outlook</a>}
     </>
   );
 }

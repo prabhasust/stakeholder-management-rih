@@ -13,7 +13,7 @@ import type {
 import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
 import { canSee, kindClassOf, type UserAccess } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
-import { listRecords, readOne } from "../access/access-reads";
+import { listRecords, readOne, type ReadOptions } from "../access/access-reads";
 import { createAccessRequest, failure, roleStep, userAccess, type AccessRequest } from "../access/access-request";
 import { logReturnedRows, refuse } from "../access/access-logging-steps";
 import type { AccessSettingsReader, SettingsListStore } from "../access/access-settings-reader";
@@ -56,9 +56,9 @@ export interface RegisterReader {
    */
   readSettingText(key: string): Promise<ReadResult<string | undefined>>;
   /** One read of the rows matching a query, following the store's pages up to the read limit. */
-  listAll(table: TableName, query: ListQuery, maxPages?: number): Promise<ReadResult<RowsRead>>;
+  listAll(table: TableName, query: ListQuery, maxPages?: number, options?: ReadOptions): Promise<ReadResult<RowsRead>>;
   /** The rows whose `field` is one of `values`, 100 values a call. */
-  listIn(table: TableName, field: string, values: readonly string[], query?: ListQuery): Promise<ReadResult<StoredRecord[]>>;
+  listIn(table: TableName, field: string, values: readonly string[], query?: ListQuery, options?: ReadOptions): Promise<ReadResult<StoredRecord[]>>;
   /** One record, or undefined when it is missing or the user may not open it. */
   readOne(table: TableName, id: string, fields: string[]): Promise<ReadResult<StoredRecord | undefined>>;
   /** The organisations above one that the user may open. */
@@ -189,12 +189,12 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
       const value = listed.value.records.find((row) => row.key === key)?.value;
       return { ok: true, value: typeof value === "string" ? value : undefined };
     },
-    async listAll(table, query, maxPages = MAX_PAGES_PER_READ) {
+    async listAll(table, query, maxPages = MAX_PAGES_PER_READ, options = {}) {
       await user();
       const rows: StoredRecord[] = [];
       let cursor: string | undefined;
       for (let page = 0; page < maxPages; page += 1) {
-        const listed = await listRecords(request, table, { ...query, pageSize: query.pageSize ?? STORE_PAGE_SIZE, cursor });
+        const listed = await listRecords(request, table, { ...query, pageSize: query.pageSize ?? STORE_PAGE_SIZE, cursor }, options);
         if (listed.status === "failure") return failed(listed);
         rows.push(...listed.value.records);
         cursor = listed.value.nextCursor;
@@ -202,10 +202,10 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
       }
       return { ok: true, value: { rows: onceEach(rows), complete: false } };
     },
-    async listIn(table, field, values, query = {}) {
+    async listIn(table, field, values, query = {}, options = {}) {
       const rows: StoredRecord[] = [];
       for (const batch of batchesOf(field, values)) {
-        const listed = await reader.listAll(table, { ...query, whereIn: { field, values: batch } });
+        const listed = await reader.listAll(table, { ...query, whereIn: { field, values: batch } }, undefined, options);
         if (!listed.ok) return listed;
         rows.push(...listed.value.rows);
       }

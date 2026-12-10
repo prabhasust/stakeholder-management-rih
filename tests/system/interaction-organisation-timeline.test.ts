@@ -6,7 +6,7 @@
 //   below a hidden level is shown under the nearest organisation the user may open.
 // - Above 300 visible people the reply says it is incomplete (`rollUpComplete: false`).
 // - Outside simulated mode the hierarchy queries are unavailable: 503 with the standard body and no partial page.
-// - One page costs at most 14 store calls (NFR-PERF-10).
+// - One page costs at most 11 store calls (NFR-PERF-10; 14 until F-021's commitments joined the timeline, ADR-F021-08).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RecordStoreConnector } from "../../connectors/record-store/record-store-connector";
@@ -16,15 +16,18 @@ import { createSimulatedAccessServices } from "../../scripts/simulated-access-se
 import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
-  expectedOrder, interactionContractErrors, interactionDoors, keyTimelines, problemWithoutRequestId, timelinePages,
+  expectedOrder, interactionContractErrors, interactionDoors, keyNow, keyTimelines, problemWithoutRequestId, timelinePages,
   type CaseTimeline, type KeyPerson,
 } from "../support/interaction-doors";
-import { seedTable, sweepProfilePath, userMayOpen } from "../support/register-doors";
+import { keySeedView } from "../support/interaction-pack";
+import { hubUser, seedTable, sweepProfilePath, userMayOpen } from "../support/register-doors";
 import { creationScopeOf, mayDo, newPersonBody, oneUserPerRoleSet, organisationUserMayOpen, proposedFacts, registerWrites } from "../support/register-writes";
 
-const MAX_STORE_CALLS_PER_PAGE = 14;
+// Was 14 before F-021's commitments joined the timeline. Measured 11 on 10 Dec 2026 after CR-F021-12 (ADR-F021-08).
+const MAX_STORE_CALLS_PER_PAGE = 11;
 const ROLL_UP_LIMIT = 300;
 
+const view = keySeedView(Date.parse(keyNow()));
 const organisationTimelines = () => keyTimelines().filter((timeline) => timeline.recordType === "organisation");
 const found = () => organisationTimelines().filter((timeline) => timeline.expect === "ok");
 const hidden = () => organisationTimelines().filter((timeline) => timeline.expect === "not_found");
@@ -52,7 +55,12 @@ describe("TS-06 an organisation's timeline equals the key (FR-008, FR-010)", () 
 
   it("fr_008 each timeline has the key's entries in the key's order, each interaction once, with its people and chips", async () => {
     for (const timeline of found()) {
-      const entries = (await timelinePages(system, await tokenOf(timeline), timeline, 100)).flat();
+      const shown = (await timelinePages(system, await tokenOf(timeline), timeline, 100)).flat();
+      // The commitments on the timeline are their own kind: the key's rule over the seed names which ones (`commitmentIds`,
+      // as in interaction-timeline-every-user.test.ts); the key file orders the interactions.
+      const named = view.timelineOfRecord(hubUser(timeline.seededUser), "organisation", view.byId.get(timeline.recordId)!).commitmentIds ?? [];
+      expect(shown.filter((entry) => entry.kind === "commitment").map((entry) => entry.id).sort(), `${label(timeline)} commitments`).toEqual(named);
+      const entries = shown.filter((entry) => entry.kind !== "commitment");
       const expected = expectedOrder(timeline.entries, runDay, new Date());
       expect(entries.map((entry) => entry.id), label(timeline)).toEqual(expected.map((entry) => entry.id));
       expect(new Set(entries.map((entry) => entry.id)).size, `${label(timeline)} each once`).toBe(entries.length);
@@ -130,7 +138,7 @@ describe("TS-06 an organisation's timeline equals the key (FR-008, FR-010)", () 
     }
   }, 120_000);
 
-  it("nfr_perf_10 one page of an organisation's timeline takes at most 14 store calls", async () => {
+  it("nfr_perf_10 one page of an organisation's timeline takes at most 11 store calls", async () => {
     const timeline = found().sort((a, b) => b.entries.length - a.entries.length)[0];
     const reply = await interactionDoors.getTimeline(system, await tokenOf(timeline), { recordType: "organisation", recordId: timeline.recordId, pageSize: 25 });
     expect(reply.status, reply.text).toBe(200);

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:answer-key/capture",
+  "title": "Capture answer key (F-018 FR-036; SYN-KEY-01, SYN-KEY-02, SYN-KEY-04, SYN-KEY-06). Test-side only: never loaded into the hub or a mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "simulated", "cases", "inboxAtT", "captureRates"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^2\\.(1[3-9]|[2-9][0-9])\\.[0-9]+$" },
+    "simulated": { "const": true },
+    "cases": {
+      "type": "array",
+      "minItems": 36,
+      "items": { "$ref": "#/$defs/case" }
+    },
+    "inboxAtT": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userId", "meetings", "emails"],
+      "properties": {
+        "userId": { "type": "string", "format": "uuid" },
+        "meetings": { "const": 3 },
+        "emails": { "const": 2 }
+      }
+    },
+    "captureRates": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["userId", "from", "to", "matched", "confirmed", "rate"],
+        "properties": {
+          "userId": { "type": "string", "format": "uuid" },
+          "from": { "type": "string", "pattern": "^T[+-][0-9]+d$" },
+          "to": { "type": "string", "pattern": "^T([+-][0-9]+d)?$" },
+          "matched": { "type": "integer", "minimum": 0 },
+          "confirmed": { "type": "integer", "minimum": 0 },
+          "rate": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "caseId": {
+      "type": "string",
+      "enum": [
+        "CAP-C01-letter-from-known-stakeholder", "CAP-C02-unknown-sender", "CAP-C03-recipient-in-hidden-scope",
+        "CAP-C04-email-returned-twice", "CAP-C05-automatic-reply", "CAP-C06-non-stakeholder-email",
+        "CAP-C07-unit-shared-address", "CAP-C08-email-saved-by-two", "CAP-C09-email-second-cannot-open-first",
+        "CAP-C10-inline-image-beside-file", "CAP-C11-meeting-saved-not-opted-in", "CAP-C12-private-meeting-offered-for-saving",
+        "CAP-C13-user-without-capture-role", "CAP-C14-it07-opted-in-and-not", "CAP-C15-private-confidential-personal-events",
+        "CAP-C16-two-opted-in-first-links-everyone", "CAP-C17-two-opted-in-first-does-not", "CAP-C18-declined-meeting",
+        "CAP-C19-meeting-between-opt-out-and-opt-in", "CAP-C20-no-external-attendee", "CAP-C21-only-hidden-external-match",
+        "CAP-C22-cancelled-meeting", "CAP-C23-rescheduled-meeting", "CAP-C24-series-with-changed-occurrence",
+        "CAP-C25-meeting-ends-while-signed-out", "CAP-C26-notes-three-qualities", "CAP-C27-injection-trap",
+        "CAP-C28-data-steward-without-profile", "CAP-C29-note-item-profile-lost", "CAP-C30-two-scopes-different-levels",
+        "CAP-C31-restricted-or-ring-fenced-items", "CAP-C32-access-lost-source-comes-again", "CAP-C33-email-left-mailbox",
+        "CAP-C34-capture-history-for-rate", "CAP-C35-se-lead-inbox-at-T", "CAP-C36-access-plant"
+      ]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "fr035Item", "seededInto", "users", "writtenBeforeText"],
+      "properties": {
+        "caseId": { "$ref": "#/$defs/caseId" },
+        "fr035Item": { "type": "string", "maxLength": 200 },
+        "sourceRefs": { "type": "array", "items": { "type": "string", "maxLength": 512 } },
+        "seededInto": { "type": "array", "minItems": 1, "items": { "enum": ["sys-002", "sys-021", "sys-006", "notes-fixture"] } },
+        "writtenBeforeText": { "const": true },
+        "users": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/userExpectation" } },
+        "connectorTests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["connector", "operation", "expected"],
+            "properties": {
+              "connector": { "enum": ["CON-02", "CON-03", "CON-05", "CON-08"] },
+              "operation": { "type": "string", "maxLength": 60 },
+              "expected": { "type": "string", "maxLength": 60 }
+            }
+          }
+        }
+      }
+    },
+    "userExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userId", "itemExpected"],
+      "properties": {
+        "userId": { "type": "string", "format": "uuid" },
+        "itemExpected": { "type": "boolean" },
+        "saveOutcome": { "enum": ["created", "already_saved", "already_confirmed", "source_not_found", "meeting_not_saved", "meeting_not_ended", "meeting_cancelled", "capture", "notes_not_allowed", "notes_too_long"] },
+        "matchedPeople": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["personId", "organisationId"], "properties": { "personId": { "type": "string", "format": "uuid" }, "organisationId": { "type": "string", "format": "uuid" } } } },
+        "unmatchedAddresses": { "type": "array", "items": { "type": "string", "maxLength": 320 } },
+        "marks": { "type": "array", "items": { "enum": ["automatic_reply", "no_known_stakeholder", "meeting_cancelled", "source_gone", "already_recorded_needs_owner", "note_masked"] } },
+        "confirmOutcome": { "enum": ["confirmed", "confirm_rule_role_missing", "confirm_rule_no_internal", "confirm_rule_no_external", "already_recorded", "note_masked", "source_gone", "not_offered"] },
+        "dismissOutcome": { "enum": ["dismissed", "not_offered"] },
+        "alreadyRecorded": { "enum": ["closed", "needs_owner", "none"] },
+        "itemScope": { "enum": ["network", "retail-facing", "network-and-retail-facing"] },
+        "itemSensitivity": { "enum": ["general", "sensitive", "restricted"] },
+        "groundTruth": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "SYN-KEY-02 fields as ground truth; F-018 extracts none of them by AI (Q4).",
+          "properties": {
+            "rolePerPerson": { "type": "object", "additionalProperties": { "type": "string", "maxLength": 60 } },
+            "interactionType": { "type": "string", "maxLength": 50 },
+            "topics": { "type": "array", "items": { "type": "string", "maxLength": 100 } },
+            "sentiment": { "enum": ["positive", "neutral", "negative"] },
+            "decisions": { "type": "array", "items": { "type": "string", "maxLength": 300 } },
+            "commitments": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["text", "ownerPersonId", "dueOffset"], "properties": { "text": { "type": "string", "maxLength": 300 }, "ownerPersonId": { "type": "string", "format": "uuid" }, "dueOffset": { "type": "string", "pattern": "^T[+-][0-9]+d$" } } } },
+            "issuesOrRisks": { "type": "array", "items": { "type": "string", "maxLength": 300 } },
+            "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+            "scope": { "enum": ["network", "retail-facing", "network-and-retail-facing"] }
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["attachmentRef", "expected"],
+            "properties": {
+              "attachmentRef": { "type": "string", "maxLength": 512 },
+              "expected": { "enum": ["stored", "not_saved_attached_item", "not_saved_link", "not_saved_too_large", "not_ticked", "email_gone"] },
+              "folder": { "type": "string", "maxLength": 200 },
+              "label": { "type": "string", "maxLength": 100 }
+            }
+          }
+        },
+        "calendarReadsExpected": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

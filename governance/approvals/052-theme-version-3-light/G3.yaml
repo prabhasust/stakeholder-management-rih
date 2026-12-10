@@ -1,0 +1,24 @@
+gate: G3
+feature: 052-theme-version-3-light
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/052-theme-version-3-light/cost-model.md
+    sha256: "761652381cdb0826c3d25f0a2e79fd5e7e0fa9b463778459c352224b2bbe1493"
+  - path: specs/052-theme-version-3-light/data-model.md
+    sha256: "8d5b8e04ea139a289f683616c1e08bc0400dbd65eb3652106b1828a4c656e6e1"
+  - path: specs/052-theme-version-3-light/plan.md
+    sha256: "da6822c0957f41c96b55b724a4b8f68ba39a59fbfcd2556923c06f622031f21e"
+  - path: specs/052-theme-version-3-light/quickstart.md
+    sha256: "58e570d861c197f0481b3828fd7edff4ff3a3bc1f2f2856a1378c3f6c36313fe"
+  - path: specs/052-theme-version-3-light/research.md
+    sha256: "fbe2e6114c152307abf4f084d99425b8979ca10cab05ad14cb2c60e5cfc67921"
+  - path: specs/052-theme-version-3-light/threat-model.md
+    sha256: "d8da8455176faf8edc6aa7f0d64104043a7212277986b0cd789fe385ed66ebe7"
+  - path: specs/052-theme-version-3-light/contracts/theme-v3-ui.md
+    sha256: "3b84adfbc26e2de77b4248f9c1a19fc174db0fed0f392408a8be8d96d08a4597"
+notes: "G3 (plan) approved for F-052 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 8 Dec 2026.\n\nReview pass 2: 0 blocking, and no security finding (E03). All five pass 1 blocking findings are fixed. The version 3 design target is accepted; its Home panel matches the owner's reference.\n\nOI-F052-04: option (a). Error text on surface.alt is recorded as not drawn. V3-F fails if it ever is.\n\nCarried to the tasks stage: in task 7, the selected timeline entry's summary and people names take body text (#596779), not the toggle-selected navy (timeline.css line 63)."

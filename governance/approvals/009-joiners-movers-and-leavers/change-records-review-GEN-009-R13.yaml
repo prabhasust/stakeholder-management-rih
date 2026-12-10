@@ -1,0 +1,9 @@
+generationId: GEN-009-R13
+outcome: approved
+seedSha256: 7e107f7c30f29b0cb1dc18ad00b50c5a71431d7d49cc8d4a7feb7ae00b25eafd
+feature: 009-joiners-movers-and-leavers
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the synthetic directory change records (FR-019, FR-020), under WVR-001"
+date: "2026-12-10"
+checked: "Version-only regeneration for pack 2.17.0 (F-026 Accountability view, built on the base with F-021 at 2.16.0). The coordinator compared seeds/sys-001-changes.json with chore/sdd-factory-setup (GEN-009-R12, pack 2.16.0): identical apart from the pack version and the generation id. The same planned directory changes."

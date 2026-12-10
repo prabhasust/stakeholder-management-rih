@@ -1,7 +1,7 @@
 // F-051 T014 (TS-08; FR-041; ADR-F051-01; SC-019): the Home card registry and its one rule for what a read's outcome
 // draws. A refused read draws nothing and no text; an unavailable one gives a general problem for that row only.
 import { afterEach, describe, expect, it } from "vitest";
-import { homeCardsOf, isCompleteRiskGrid, loadHomeRow, registerHomeCard, type HomeCardItem } from "./home-card-registry";
+import { homeCardsOf, isDrawableRiskGrid, loadHomeRow, registerHomeCard, type HomeCardItem } from "./home-card-registry";
 import { RecordsProblem, type ProblemKind, type TrustFacts } from "./records-client";
 
 const trust: TrustFacts = { whoCanSee: "Your team", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] };
@@ -49,12 +49,18 @@ describe("what a load draws", () => {
 });
 
 describe("a risk grid", () => {
-  const levels = ["low", "medium", "high"] as const;
-  const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "low" as const, count: 1 })));
+  const scale = [1, 2, 3, 4, 5];
+  const cells = scale.flatMap((likelihood) => scale.map((consequence) => ({ likelihood, consequence, count: 1, bandWord: "Low", tone: "good" as const })));
+  const grid = (changes: object = {}) => ({ cells, href: "/risks", notes: [], ...changes });
 
-  it("needs all nine cells", () => {
-    expect(isCompleteRiskGrid({ cells, trust })).toBe(true);
-    expect(isCompleteRiskGrid({ cells: cells.slice(1), trust })).toBe(false);
-    expect(isCompleteRiskGrid({ cells: [...cells.slice(1), cells[1]], trust })).toBe(false);
+  it("needs each of the 25 cells once and a link inside the hub", () => {
+    expect(isDrawableRiskGrid(grid())).toBe(true);
+    expect(isDrawableRiskGrid(grid({ cells: cells.slice(1) }))).toBe(false);
+    expect(isDrawableRiskGrid(grid({ cells: [...cells.slice(1), cells[1]] }))).toBe(false);
+    expect(isDrawableRiskGrid(grid({ href: "https://example.invalid/risks" }))).toBe(false);
+  });
+
+  it("is not drawn when every count is zero, so a user with no risk to open sees no number", () => {
+    expect(isDrawableRiskGrid(grid({ cells: cells.map((cell) => ({ ...cell, count: 0 })) }))).toBe(false);
   });
 });

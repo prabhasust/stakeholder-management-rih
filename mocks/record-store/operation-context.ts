@@ -3,8 +3,10 @@ import type { IncomingHttpHeaders } from "node:http";
 import type { FaultMode } from "../shared/fault-modes";
 import type { SeededHubUser } from "../shared/persona";
 import { canSeeRow } from "./access-rules";
+import { isAnotherUsersRow } from "./capture-owner-rule";
 import type { Sensitivity } from "./columns";
 import { isAnotherUsersDraft } from "./draft-rule";
+import type { Reply } from "./reply";
 import { accessOf, type RecordStore, type StoredRow } from "./store";
 
 export const API_BASE = "/api/data/v9.2";
@@ -23,6 +25,8 @@ export interface OperationContext {
   query: URLSearchParams;
   headers: IncomingHttpHeaders;
   faultMode: FaultMode;
+  /** Inside a change set: the rules that can only be judged once every write of it is in. */
+  atCommit?: Array<() => Reply | undefined>;
 }
 
 /** The text of a header the caller sent once, or nothing. */
@@ -41,6 +45,8 @@ export function etagOf(row: StoredRow): string {
  * who sees it.
  */
 export function canSeeStoredRow(context: Pick<OperationContext, "store" | "user">, row: StoredRow): boolean {
+  // RS-21 (F-018), before scope and level: a capture row is its owner's alone.
+  if (isAnotherUsersRow(context.user, row)) return false;
   if (!canSeeRow(context.user, accessOf(row))) return false;
   // RS-20 (F-016): another user's draft interaction, and a link to it, are not seen at all.
   if (isAnotherUsersDraft(context.store, context.user, row)) return false;

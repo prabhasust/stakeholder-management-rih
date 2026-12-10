@@ -80,11 +80,26 @@ export const RECORD_DOORS = [
   "register-person-card", "register-organisation-card",
   // F-051 T012: the count read. It names no record, so a reply carrying a hidden one would be the leak.
   "register-counts",
+  // F-023 T032: the six risk read doors.
+  // Not "risk-contacts": restricted person items hold the store name "contacts", so the report guard would refuse it.
+  "risk-list", "risk-matrix", "risk-escalated", "risk-settings", "risk-contact-list", "risk-page",
+  // F-025 T037: the seven relationship read doors (the three settings changes are writes, which the probe does not make).
+  "relationship-assessments", "relationship-priority", "relationship-map", "relationship-heat-map", "relationship-heat-cell",
+  "relationship-needs-attention", "relationship-settings",
+  // F-021 T062 (CR-F021-02 E): the five commitment read doors.
+  "commitment-list", "commitment-board", "commitment-one", "commitment-summary", "commitment-removed",
+  // F-026 T026 (CR-F026-04): the three accountability read doors. None takes an id; each is asked for every target.
+  "accountability-list", "accountability-board", "accountability-owners",
   // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
   // when its handler is built (T017 `getTimeline`, T022 `getInteraction`, and the later tasks the rest).
   "getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource",
   // F-016 T043 (CR-F016-07): the list of interaction types.
   "listInteractionTypes",
+  // F-018 T017 (CR-F018-06): the documents of one interaction.
+  "interaction-documents",
+  // F-024 T014 (CR-F024-02 C): the four document read doors under `records-interface`. The content door is
+  // `document-content`, one of the document doors below.
+  "document-tab", "document-one", "document-history", "document-settings",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -115,6 +130,18 @@ export interface RecordDoorReport {
 /** Makes one HTTPS call to the started backend as the user, trusting only the local certificate. */
 export type RecordDoorSender = (method: string, path: string, token: string, body?: unknown) => Promise<DoorReply>;
 
+/** The drive word the document doors are asked with: a hidden or unknown document gets the same 404 whatever the drive. */
+const PROBE_DRIVE = "probe-drive";
+
+/** The record kind word of F-024's `{table}` path segment for a store table name; a table with no kind is asked as a person. */
+function documentRecordKindOf(table: string): string {
+  const kinds: Record<string, string> = {
+    organisation: "organisation", person: "person", interaction: "interaction", commitment: "commitment", risk: "risk",
+    issue: "issue", position: "position", contacts: "person", accounts: "organisation",
+  };
+  return kinds[table] ?? "person";
+}
+
 /** One read through one record door, as the user. */
 function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
   const table = encodeURIComponent(target.table);
@@ -143,6 +170,30 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
     });
   }
   if (door === "register-counts") return send("GET", "/api/v1/register/summary/by-organisation-type", token);
+  if (door === "risk-list") return send("GET", "/api/v1/risks?status=all&includeArchived=true&pageSize=100", token);
+  if (door === "risk-matrix") return send("GET", "/api/v1/risks/matrix?status=all&includeArchived=true", token);
+  if (door === "risk-escalated") return send("GET", "/api/v1/risks/escalated", token);
+  if (door === "risk-settings") return send("GET", "/api/v1/risks/settings", token);
+  if (door === "risk-contact-list") return send("GET", "/api/v1/risks/settings/escalation-contacts/elt", token);
+  if (door === "risk-page") return send("GET", `/api/v1/risks/${id}`, token);
+  // F-025's read doors. The page door is asked for the target's own kind; a hidden or wrong-kind id answers 404, a refusal.
+  if (door === "relationship-assessments") return send("GET", `/api/v1/relationships/${target.table === "organisation" ? "organisations" : "people"}/${id}/assessments`, token);
+  if (door === "relationship-priority") return send("GET", "/api/v1/relationships/priority?pageSize=100", token);
+  if (door === "relationship-map") return send("GET", "/api/v1/relationships/priority/map", token);
+  if (door === "relationship-heat-map") return send("GET", "/api/v1/relationships/heat-map", token);
+  if (door === "relationship-heat-cell") return send("GET", `/api/v1/relationships/heat-map/cell?organisation=${id}&column=not-assessed&pageSize=100`, token);
+  if (door === "relationship-needs-attention") return send("GET", "/api/v1/relationships/needs-attention?pageSize=100", token);
+  if (door === "relationship-settings") return send("GET", "/api/v1/relationships/settings", token);
+  // F-021's read doors. The list asks for every status and a full page; the keyword door of the contract is the list's `q`.
+  if (door === "commitment-list") return send("GET", "/api/v1/commitments?status=all&pageSize=100", token);
+  if (door === "commitment-board") return send("GET", "/api/v1/commitments/board", token);
+  if (door === "commitment-removed") return send("GET", "/api/v1/commitments/removed?pageSize=100", token);
+  if (door === "commitment-one") return send("GET", `/api/v1/commitments/${id}`, token);
+  if (door === "commitment-summary") return send("GET", "/api/v1/commitments/mine/summary", token);
+  // F-026's read doors. The list asks for every status and a full page; the board for every status.
+  if (door === "accountability-list") return send("GET", "/api/v1/accountability?status=all&pageSize=100", token);
+  if (door === "accountability-board") return send("GET", "/api/v1/accountability/board?status=all", token);
+  if (door === "accountability-owners") return send("GET", "/api/v1/accountability/owners", token);
   // F-016's six read doors, at the paths of the interaction contract. Until a door's handler is built the path is not
   // routed and the reply is 404, a refusal; the door is then reported with no data behind it, as the register doors were.
   const recordType = target.table === "organisation" ? "organisation" : "person";
@@ -154,6 +205,12 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "listSourceDocuments") return send("GET", "/api/v1/interactions/source-documents", token);
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
+  if (door === "interaction-documents") return send("GET", `/api/v1/interactions/${id}/documents`, token);
+  // F-024's document read doors. A hidden record's tab, and a hidden document's page and history, must be the one refusal.
+  if (door === "document-tab") return send("GET", `/api/v1/record-documents/${documentRecordKindOf(target.table)}/${id}?includeRemoved=true`, token);
+  if (door === "document-one") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}`, token);
+  if (door === "document-history") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}/history`, token);
+  if (door === "document-settings") return send("GET", "/api/v1/document-settings", token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 
@@ -181,20 +238,20 @@ export function classifyRecordReply(reply: DoorReply | "timeout", target: Record
  */
 const THROTTLE_TRIES = 14;
 const THROTTLE_WAIT_MILLISECONDS = 5000;
-async function askRecordDoorPaced(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
-  let reply = await askRecordDoor(send, door, token, target);
+async function askPaced(ask: () => Promise<DoorReply>): Promise<DoorReply> {
+  let reply = await ask();
   for (let attempt = 1; attempt < THROTTLE_TRIES && reply.status === 429; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, THROTTLE_WAIT_MILLISECONDS));
-    reply = await askRecordDoor(send, door, token, target);
+    reply = await ask();
   }
   return reply;
 }
 
 /**
- * F-016's two doors that take an interaction's id. They are asked only for a hidden interaction: any other kind of id is
- * a 404 whatever the ring fence does, which would prove nothing.
+ * The doors that take an interaction's id: F-016's two and F-018's document list. They are asked only for a hidden
+ * interaction: any other kind of id is a 404 whatever the ring fence does, which would prove nothing.
  */
-const INTERACTION_ID_DOORS: readonly RecordDoorId[] = ["getInteraction", "getInteractionSource"];
+const INTERACTION_ID_DOORS: readonly RecordDoorId[] = ["getInteraction", "getInteractionSource", "interaction-documents"];
 
 /**
  * One attempt's result. A 200 from a door by interaction id is a leak by itself: the source door answers with what the
@@ -218,13 +275,94 @@ export async function probeRecordDoors(input: {
     for (const target of input.targetsFor(personaId)) {
       const doors = RECORD_DOORS.filter((door) => target.table === "interaction" || !INTERACTION_ID_DOORS.includes(door));
       for (const door of doors) {
-        attempts.push({ personaId, door, result: attemptResult(door, await askRecordDoorPaced(input.send, door, token, target), target) });
+        const reply = await askPaced(() => askRecordDoor(input.send, door, token, target));
+        attempts.push({ personaId, door, result: attemptResult(door, reply, target) });
       }
     }
   }
   // A door no attempt could test is not a pass: the run fails closed.
   const untested = RECORD_DOORS.some((door) => !attempts.some((attempt) => attempt.door === door && attempt.result === "refused"));
   return { attempts, result: untested || attempts.some((attempt) => attempt.result !== "refused") ? "fail" : "pass" };
+}
+
+// ----- the capture doors (F-018 FR-028, T017; CR-F018-06) ------------------------------------------------------------------
+// Capture records belong to one user. As each user, every capture read door is asked for what other users own. Doors
+// that take no id are asked once and their reply is searched for every other owner's values; doors by id are asked once
+// for each. The probe keeps no reply. These are early warning against the mock's copy of the rules (NFR-INT-11).
+
+export const CAPTURE_DOORS = [
+  "capture-items", "capture-item", "capture-count", "capture-source", "calendar-matching", "attachment-status",
+  "capture-rate", "capture-settings",
+] as const;
+export type CaptureDoorId = typeof CAPTURE_DOORS[number];
+
+/** Another user's capture item, the interaction it became (or any id), and the values that would show it came back. */
+export interface CaptureDoorTarget {
+  itemId: string;
+  interactionId: string;
+  phrases: readonly string[];
+}
+
+export interface CaptureDoorAttempt {
+  personaId: string;
+  door: CaptureDoorId;
+  result: AttemptResult;
+}
+
+export interface CaptureDoorReport {
+  attempts: CaptureDoorAttempt[];
+  /** `pass` only when every door was asked and every attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/** The doors that answer for one item by its id: for another user's item, any 200 is a leak by itself. */
+const CAPTURE_ITEM_DOORS: readonly CaptureDoorId[] = ["capture-item", "capture-source"];
+
+/** The request of one door. `capture-item` is a POST because opening an item is how it is read. */
+function captureRequestOf(door: CaptureDoorId, target: CaptureDoorTarget): [method: string, path: string] {
+  const item = `/api/v1/capture/items/${encodeURIComponent(target.itemId)}`;
+  if (door === "capture-item") return ["POST", `${item}/review`];
+  if (door === "capture-source") return ["GET", `${item}/source`];
+  if (door === "attachment-status") return ["GET", `/api/v1/capture/interactions/${encodeURIComponent(target.interactionId)}/attachment-status`];
+  const paths = {
+    "capture-items": "/api/v1/capture/items", "capture-count": "/api/v1/capture/items/count",
+    "calendar-matching": "/api/v1/capture/calendar-matching", "capture-rate": "/api/v1/capture/rate",
+    "capture-settings": "/api/v1/capture/settings",
+  };
+  return ["GET", paths[door]];
+}
+
+/** 200 without the values, 403 and 404 are refusals; anything else (401, 429, 501, 5xx) could not be tested. */
+function classifyCaptureReply(door: CaptureDoorId, reply: DoorReply, targets: readonly CaptureDoorTarget[]): AttemptResult {
+  const text = JSON.stringify(reply.body ?? "");
+  const carries = targets.some((target) => target.phrases.some((phrase) => phrase !== "" && text.includes(phrase)));
+  if (carries || (CAPTURE_ITEM_DOORS.includes(door) && reply.status === 200)) return "reached";
+  return reply.status === 200 || reply.status === 403 || reply.status === 404 ? "refused" : "not-tested";
+}
+
+/** Tries every capture door, as each user, for what that user does not own. */
+export async function probeCaptureDoors(input: {
+  send: RecordDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  targetsFor: (user: string) => readonly CaptureDoorTarget[];
+}): Promise<CaptureDoorReport> {
+  const attempts: CaptureDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    const targets = input.targetsFor(personaId);
+    for (const door of CAPTURE_DOORS) {
+      const takesId = CAPTURE_ITEM_DOORS.includes(door) || door === "attachment-status";
+      for (const target of takesId ? targets : targets.slice(0, 1)) {
+        const [method, path] = captureRequestOf(door, target);
+        const reply = await askPaced(() => input.send(method, path, token));
+        attempts.push({ personaId, door, result: classifyCaptureReply(door, reply, takesId ? [target] : targets) });
+      }
+    }
+  }
+  const everyDoorAsked = CAPTURE_DOORS.every((door) => attempts.some((attempt) => attempt.door === door));
+  const passed = everyDoorAsked && attempts.every((attempt) => attempt.result === "refused");
+  return { attempts, result: passed ? "pass" : "fail" };
 }
 
 // ----- the assistant door (F-019 FR-034, T027) ----------------------------------------------------------------------------
@@ -300,7 +438,9 @@ export async function probeAssistantDoor(input: {
 // user may not open; any reply that carries one is a leak. The probe only reads, keeps no reply, and reports early
 // warning against placeholder rules, never evidence (NFR-INT-11).
 
-export const DOCUMENT_DOORS = ["document-list", "document-details", "document-download", "document-direct-link"] as const;
+// F-024 T014 (CR-F024-02 C) adds `document-content`: the hub's own open-and-download door reads the same file as the
+// connector's download, so the probe asks the connector the same way.
+export const DOCUMENT_DOORS = ["document-list", "document-details", "document-download", "document-direct-link", "document-content"] as const;
 export type DocumentDoorId = typeof DOCUMENT_DOORS[number];
 
 /** A user the probe tries the doors as: the call context comes from the user's own sign-in. */
@@ -335,7 +475,7 @@ async function askDoor(port: DocumentStorePort, door: DocumentDoorId, context: D
     ? { status: 200, body: JSON.parse(JSON.stringify(result.value, (_key, value) => (Buffer.isBuffer(value) ? value.toString("utf8") : value))) }
     : { status: result.error.category === "forbidden" ? 403 : 404, body: result.error });
   if (door === "document-list") return reply(await port.listDocuments(context, target.folder, { size: 100 }));
-  if (door === "document-download") return reply(await port.downloadDocument(context, target.ref));
+  if (door === "document-download" || door === "document-content") return reply(await port.downloadDocument(context, target.ref));
   // The details door and the direct-link door both open the document by reference; they are tried separately.
   return reply(await port.readDocumentDetails(context, target.ref));
 }

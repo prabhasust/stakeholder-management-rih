@@ -75,21 +75,24 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
 /** Every item, in the order shown. Home is built in F-010; Stakeholders and Organisations in F-014 (CR-F014-03). */
 export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "my-work", itemKey: "home", title: "Home", path: "/", built: true },
-  { groupKey: "my-work", itemKey: "capture-inbox", title: "Capture inbox", path: "/capture-inbox", built: false },
-  { groupKey: "my-work", itemKey: "my-commitments", title: "My commitments", path: "/my-commitments", built: false },
+  { groupKey: "my-work", itemKey: "capture-inbox", title: "Capture inbox", path: "/capture-inbox", built: true },
+  { groupKey: "my-work", itemKey: "my-commitments", title: "Commitments", path: "/my-commitments", built: true },
   { groupKey: "relationships", itemKey: "stakeholders", title: "Stakeholders", path: "/stakeholders", built: true },
   { groupKey: "relationships", itemKey: "organisations", title: "Organisations", path: "/organisations", built: true },
-  { groupKey: "relationships", itemKey: "priority-map", title: "Priority map", path: "/priority-map", built: false },
+  { groupKey: "relationships", itemKey: "priority-map", title: "Priority map", path: "/priority-map", built: true },
   { groupKey: "engagement", itemKey: "interactions", title: "Interactions", path: "/interactions", built: true },
   { groupKey: "engagement", itemKey: "issues", title: "Issues", path: "/issues", built: false },
   { groupKey: "engagement", itemKey: "positions", title: "Positions", path: "/positions", built: false },
-  { groupKey: "engagement", itemKey: "risks", title: "Risks", path: "/risks", built: false },
-  { groupKey: "engagement", itemKey: "accountability", title: "Accountability", path: "/accountability", built: false },
+  { groupKey: "engagement", itemKey: "risks", title: "Risks", path: "/risks", built: true },
+  { groupKey: "engagement", itemKey: "accountability", title: "Accountability", path: "/accountability", built: true },
   { groupKey: "insight", itemKey: "dashboards", title: "Dashboards", path: "/dashboards", built: false },
   { groupKey: "insight", itemKey: "briefings", title: "Briefings", path: "/briefings", built: false },
   { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: false },
   { groupKey: "care", itemKey: "admin", title: "Admin", path: "/admin", built: false },
 ];
+
+/** F-018 (CR-F018-05): a page reached from the user menu, not from the navigation, so it is not a catalogue item. */
+export const PROFILE_PAGE = { pageKey: "profile", title: "Your profile", path: "/profile" } as const;
 
 /** The item keys in catalogue order. */
 export const NAVIGATION_ITEM_KEYS: readonly NavigationItemKey[] = NAVIGATION_CATALOGUE.map((item) => item.itemKey);

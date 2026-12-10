@@ -18,12 +18,16 @@ export const DISCARD_REASON_CATEGORIES: readonly DiscardReasonCategory[] = [
 ];
 const FREE_TEXT_LIMIT = 500;
 
-/** Moves an item out of the run and raises one support alert for it. The alert holds ids and a category only (BE-20). */
+/**
+ * Moves an item out of the run and raises one support alert for it. The alert holds ids and a category only (BE-20);
+ * the item's id only for a job that asks for it.
+ */
 export async function holdAside(
   deps: { items: WorkItemStore; alerts: SupportAlertSink; clock: Clock },
   item: WorkItem,
   runId: string,
   category: FailureCategory,
+  alertNamesItem = false,
 ): Promise<void> {
   const now = deps.clock.now().toISOString();
   await deps.items.put({
@@ -34,7 +38,10 @@ export async function holdAside(
     heldAsideAt: now,
     heldAsideRunId: runId,
   });
-  await deps.alerts.raise({ alertId: randomUUID(), jobId: item.jobId, runId, occurredAt: now, failureCategory: category });
+  await deps.alerts.raise({
+    alertId: randomUUID(), jobId: item.jobId, runId, occurredAt: now, failureCategory: category,
+    ...(alertNamesItem ? { itemRef: item.itemRef } : {}),
+  });
 }
 
 export type Refusal =
@@ -87,6 +94,7 @@ export class HeldAsideActions {
     const { auditRecordId } = await this.deps.policy.write({
       action: "held-aside.send-back", jobId: item.jobId, itemRef, callerKind: caller.callerKind, userId: caller.userId,
     });
+    await job.onSentBack?.(item);
     await this.deps.items.put(this.pendingAgain(item));
     const started = await this.deps.runner.start(job, { startedBy: "send-back", auditRecordRef: auditRecordId });
     const action = { action: "send-back" as const, at: this.deps.clock.now().toISOString(), auditRecordRef: auditRecordId, itemRef };
@@ -123,6 +131,7 @@ export class HeldAsideActions {
       discardReasonCategory: reasonCategory,
       ...(freeText === undefined ? {} : { discardReason: freeText as string }),
     });
+    await this.deps.runner.getJob(item.jobId)?.onDiscarded?.(item);
     const discarded: WorkItem = { ...item, state: "discarded", discarded: true };
     await this.deps.items.put(discarded);
 

@@ -5,6 +5,7 @@
 // - organisation-type and organisation-status are the category rows under two parent categories, "Organisation type"
 //   and "Organisation status" (DEC-F014-05, a Proposal the client may rename as settings).
 // - category is every other category row. The two parent rows themselves are values of no list (ASSUMPTION, T015).
+//   Risk categories are the rows under "Risk category" (F-023): they belong to the risk register, not to this list.
 import type { TableName } from "../../../../packages/canonical-model/types";
 
 // F-016 CR-F016-03 B: `topic` is the sixth list, the topics an interaction can be on (its own table, retired by `active`).
@@ -14,6 +15,8 @@ export type ReferenceList = typeof REFERENCE_LISTS[number];
 /** The names of the two parent categories that hold the organisation types and statuses (DEC-F014-05). */
 export const ORGANISATION_TYPE_PARENT = "Organisation type";
 export const ORGANISATION_STATUS_PARENT = "Organisation status";
+/** The parent category of the risk categories (F-023 CR-F023-05); the one definition of the name. */
+export const RISK_CATEGORY_PARENT = "Risk category";
 
 /** A reference row as read from its table: a stakeholder group, a role or a category. */
 export interface ReferenceRow {
@@ -57,10 +60,10 @@ export function tableOfList(list: ReferenceList): TableName {
   return "category";
 }
 
-/** The ids of the two parent categories, found by name among the top-level categories. */
-function parentIdsOf(categories: readonly ReferenceRow[]): { type?: string; status?: string } {
+/** The ids of the parent categories that hold a list of their own, found by name among the top-level categories. */
+function parentIdsOf(categories: readonly ReferenceRow[]): { type?: string; status?: string; risk?: string } {
   const topNamed = (name: string) => categories.find((row) => row.parent === null && row.name === name)?.id;
-  return { type: topNamed(ORGANISATION_TYPE_PARENT), status: topNamed(ORGANISATION_STATUS_PARENT) };
+  return { type: topNamed(ORGANISATION_TYPE_PARENT), status: topNamed(ORGANISATION_STATUS_PARENT), risk: topNamed(RISK_CATEGORY_PARENT) };
 }
 
 /** The rows of one list, from every row of its table. */
@@ -69,8 +72,8 @@ export function rowsOfList(list: ReferenceList, rows: readonly ReferenceRow[]): 
   const parents = parentIdsOf(rows);
   if (list === "organisation-type") return rows.filter((row) => parents.type !== undefined && row.parent === parents.type);
   if (list === "organisation-status") return rows.filter((row) => parents.status !== undefined && row.parent === parents.status);
-  const organisationLists = [parents.type, parents.status].filter((id): id is string => id !== undefined);
-  return rows.filter((row) => !organisationLists.includes(row.id) && !(row.parent !== null && organisationLists.includes(row.parent)));
+  const otherLists = [parents.type, parents.status, parents.risk].filter((id): id is string => id !== undefined);
+  return rows.filter((row) => !otherLists.includes(row.id) && !(row.parent !== null && otherLists.includes(row.parent)));
 }
 
 /** The list's values, by name then id; retired ones only when asked for. */

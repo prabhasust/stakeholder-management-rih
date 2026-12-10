@@ -11,14 +11,16 @@ interface SecondaryButtonProps {
   onClick: () => void;
   /** True while the action cannot be taken. */
   disabled?: boolean;
+  /** The name read aloud, where a short label needs more words ("Remove" for "Remove Ana Smith"). Starts with them. */
+  name?: string;
 }
 
 /** An outlined action in sentence case. */
-export function SecondaryButton({ label, onClick, disabled = false }: SecondaryButtonProps) {
+export function SecondaryButton({ label, onClick, disabled = false, name }: SecondaryButtonProps) {
   return (
     // The two keywords are also set here, not only in the stylesheet: F-013's component test reads them from the element
     // itself, and a keyword is neither a colour nor a length, so the token-use check allows it.
-    <button type="button" className="button-secondary" data-button="secondary" style={{ borderStyle: "solid", textTransform: "none" }} onClick={onClick} disabled={disabled}>
+    <button type="button" className="button-secondary" data-button="secondary" style={{ borderStyle: "solid", textTransform: "none" }} onClick={onClick} disabled={disabled} aria-label={name}>
       {label}
     </button>
   );

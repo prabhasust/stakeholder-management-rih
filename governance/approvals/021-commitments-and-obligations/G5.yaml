@@ -1,0 +1,14 @@
+gate: G5
+feature: 021-commitments-and-obligations
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner and security lead
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/021-commitments-and-obligations/tasks.md
+    sha256: "e01eb803d3b7b12eabab8f0b6345c1d14e713a92a826550866a5ab0fd6d6dd7e"
+  - path: governance/packs/021-commitments-and-obligations/G5-pack.md
+    sha256: "9e2c8bb500146169e017ae691e41bfe30b7af2b7c6508ed2588986d51abfade2"
+notes: "F-021 code gate (G5) approved by the product owner as product owner and security lead, 10 Dec 2026.\n\nEvidence: independent review pass 4, 0 blocking. Due-state Canberra-day fix confirmed by the coordinator at 21:58 UTC, inside the old failing window (31 of 31). Register list smoke 7 of 7 on the laptop (base and F-021). Base merged into sdd/F-021 (3d4fe5cd). Pictures check (T113): see the coordinator's result of 10 Dec. Secret scan (T114): one finding, a fixed synthetic UUID test key in wip commit 47f8d959ae, a false positive; F-021 is squash-merged so it leaves history.\n\nSecurity decisions: CR-F021-12 accepted (skip the interaction read for commitment links, single caller). Two access-log read entries per commitment open accepted.\nAccepted as follow-ups: T120 start time before F-021 (a person runs it); stakeholder list speed (~6 s locally; contactOf per-row reads and three pageSize=100 filter reads); started-system port-race retry; commit messages squashed into one.\n"

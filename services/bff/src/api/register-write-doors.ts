@@ -85,7 +85,7 @@ export function versionOf(call: Pick<RegisterDoorCall, "headers">): string | und
 /** A reply worth keeping for a repeat: a success, or a refusal a repeat would get again. Not one a retry may change. */
 function isFinal(outcome: RegisterDoorOutcome): boolean {
   if (outcome.kind !== "problem") return true;
-  return !["unavailable", "throttled", "log_unavailable", "outcome_unknown", "not_signed_in"].includes(outcome.problem.kind);
+  return !["unavailable", "throttled", "source_throttled", "log_unavailable", "outcome_unknown", "not_signed_in"].includes(outcome.problem.kind);
 }
 
 /**

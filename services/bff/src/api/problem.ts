@@ -8,10 +8,14 @@ import type { ServerResponse } from "node:http";
 // F-019 adds timeout, bad_data and auto_not_available (CR-F019-04), so the caller is told which of them happened.
 export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "throttled" | "identity_unavailable"
   | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings" | "outcome_unknown"
-  | "token_predates_change" | "timeout" | "bad_data" | "auto_not_available" | "count_limit_reached";
+  | "token_predates_change" | "timeout" | "bad_data" | "auto_not_available" | "count_limit_reached"
+  // F-041 (CR-F041-03): a send that sent nothing, and the webhook entry point's two input refusals.
+  | "not_sent" | "payload_too_large" | "unsupported_media_type"
+  // F-018: Outlook throttled the hub. The contract's `throttled` type, but 503: the caller did not send too much.
+  | "source_throttled";
 
 interface ProblemText {
-  status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 502 | 503 | 504;
+  status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 502 | 503 | 504;
   title: string;
   detail: string;
   /** The contract's problem type, when it is not the kind itself. */
@@ -40,13 +44,19 @@ const PROBLEMS: Record<ProblemKind, ProblemText> = {
   not_allowed: { status: 403, title: "Your account does not have access.", detail: "Ask your administrator if you need access to the hub." },
   bad_request: { status: 400, title: "The request could not be understood.", detail: "Please try again." },
   throttled: { status: 429, title: "There are too many requests.", detail: "Please wait a moment and try again." },
+  source_throttled: { status: 503, type: "throttled", title: "Outlook is busy right now.", detail: "Please try again in a minute." },
   // F-009 (CR-F009-01, product owner): one text for every backend 503 identity_unavailable, whether the issuer's keys
   // or the directory membership could not be confirmed.
   identity_unavailable: { status: 503, title: "We can't confirm your access right now.", detail: "Try again in a few minutes." },
-  // F-019 (CR-F019-04): the assistant gave no complete answer inside the question budget, after its one retry.
-  timeout: { status: 504, title: "The assistant took too long to answer.", detail: "Nothing was shown. Please try again later." },
-  // F-019 (CR-F019-04): the assistant's reply could not be read, so nothing from it is shown.
-  bad_data: { status: 502, title: "The assistant's answer could not be read.", detail: "Nothing was shown. Please try again later." },
+  // F-019 (CR-F019-04): no complete answer inside the time budget. F-041 (CR-F041-03) made these two titles neutral,
+  // because the SaaS routes give them too.
+  timeout: { status: 504, title: "The service took too long to answer.", detail: "Nothing was shown. Please try again later." },
+  // F-019 (CR-F019-04): the reply could not be read, so nothing from it is shown.
+  bad_data: { status: 502, title: "The answer could not be read.", detail: "Nothing was shown. Please try again later." },
+  // F-041: the reason is in the log only.
+  not_sent: { status: 422, title: "The record was not sent.", detail: "Nothing left the hub." },
+  payload_too_large: { status: 413, title: "The request is too large.", detail: "Nothing was kept." },
+  unsupported_media_type: { status: 415, title: "The request is not in a format the hub reads.", detail: "Nothing was kept." },
   // F-019 (CR-F019-04; manifest decision 1): the Auto field mode is held as a value but never set in this build.
   auto_not_available: { status: 422, title: "This mode cannot be set.", detail: "Auto is not available in this build." },
   // F-051 (CR-F051-04): more records than the count read walks, so no count is given rather than a partial one.

@@ -7,6 +7,7 @@
 // Nothing here can see a row the user may not open: the store and F-006 drop it before it gets here.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { TableName } from "../../../../packages/canonical-model/types";
+import { rememberDraftOwners } from "../access/access-reads";
 import { lastContactOf, type ArtefactRow, type ArtefactRows, type InteractionRow, type LinkRow } from "./linked-records";
 import type { RegisterReader } from "./register-reads";
 import type { HubUserRef } from "./register-views";
@@ -27,17 +28,47 @@ function linkRowOf(row: StoredRecord): LinkRow {
   return { id: row.id, person: String(row.person), artefact: String(row.artefact), role: text(row.role), linkDate: dateOf(row.linkDate) };
 }
 
+/** People in one read of their interactions: the same cap as a read of links by person (see `register-reads.ts`). */
+const PEOPLE_PER_INTERACTION_READ = 30;
+
+/**
+ * CR-F025-08 (F-014's contactOf, internal; no public interface change): the interactions the people are linked to,
+ * read first and in batches of people. F-006 checks every link it returns against the interaction it points at (is it
+ * another user's draft?), and with nothing known it reads that interaction once per link, one store call each. Reading
+ * the interactions first tells F-006 who owns each draft (`rememberDraftOwners`, as F-016 does), so those per-link
+ * reads do not happen. What the user may not open is not in the reply and is still read as before.
+ */
+async function linkedInteractionsOf(reader: RegisterReader, personIds: readonly string[]): Promise<ReadResult<StoredRecord[]>> {
+  const rows: StoredRecord[] = [];
+  for (let start = 0; start < personIds.length; start += PEOPLE_PER_INTERACTION_READ) {
+    const batch = personIds.slice(start, start + PEOPLE_PER_INTERACTION_READ);
+    const read = await reader.listAll("interaction", { linkedPersonIn: batch, fields: ["status", "responsiblePerson"] });
+    if (!read.ok) return read;
+    rows.push(...read.value.rows);
+  }
+  rememberDraftOwners(reader.request, rows.map((row) => ({ id: row.id, status: row.status, responsiblePerson: row.responsiblePerson })));
+  return { ok: true, value: rows };
+}
+
 /** The people's links the user may open, and the interactions among the linked records the user may open. */
 export async function contactOf(reader: RegisterReader, personIds: readonly string[]): Promise<ReadResult<ContactRows>> {
   if (personIds.length === 0) return { ok: true, value: { links: [], interactions: [] } };
-  const links = await reader.listIn("link", "person", personIds, { fields: LINK_FIELDS });
+  const unique = [...new Set(personIds)];
+  const known = await linkedInteractionsOf(reader, unique);
+  if (!known.ok) return known;
+  const links = await reader.listIn("link", "person", unique, { fields: LINK_FIELDS });
   if (!links.ok) return links;
   const linkRows = links.value.map(linkRowOf);
-  const artefactIds = [...new Set(linkRows.map((link) => link.artefact))];
-  if (artefactIds.length === 0) return { ok: true, value: { links: linkRows, interactions: [] } };
-  const interactions = await reader.listIn("interaction", "id", artefactIds, { fields: ["status"] });
-  if (!interactions.ok) return interactions;
-  return { ok: true, value: { links: linkRows, interactions: interactions.value.map((row) => ({ id: row.id, status: text(row.status) })) } };
+  const knownIds = new Set(known.value.map((row) => row.id));
+  const interactions = known.value.map((row) => ({ id: row.id, status: text(row.status) }));
+  // A link to an interaction the first read did not return (or to another kind of record) is asked for by id, as before.
+  const unknownIds = [...new Set(linkRows.map((link) => link.artefact))].filter((id) => !knownIds.has(id));
+  if (unknownIds.length > 0) {
+    const rest = await reader.listIn("interaction", "id", unknownIds, { fields: ["status"] });
+    if (!rest.ok) return rest;
+    interactions.push(...rest.value.map((row) => ({ id: row.id, status: text(row.status) })));
+  }
+  return { ok: true, value: { links: linkRows, interactions } };
 }
 
 /** Last contact per person: the latest link date on a confirmed interaction the user may open. */
@@ -53,8 +84,12 @@ const ARTEFACT_TABLES: ReadonlyArray<{ table: TableName; list: keyof ArtefactRow
   { table: "issue", list: "issues", fields: ["title", "status", "modifiedOn"], rowOf: (row) => ({ id: row.id, title: text(row.title), status: text(row.status), date: dateOf(row.modifiedOn) }) },
   { table: "risk", list: "risks", fields: ["title", "status", "modifiedOn"], rowOf: (row) => ({ id: row.id, title: text(row.title), status: text(row.status), date: dateOf(row.modifiedOn) }) },
   {
-    table: "document", list: "documents", fields: ["title", "documentType", "documentDate"],
-    rowOf: (row) => ({ id: row.id, title: text(row.title), documentType: text(row.documentType), documentDate: dateOf(row.documentDate), date: dateOf(row.documentDate) }),
+    table: "document", list: "documents", fields: ["title", "documentType", "documentDate", "driveId", "driveItemId"],
+    rowOf: (row) => ({
+      id: row.id, title: text(row.title), documentType: text(row.documentType), documentDate: dateOf(row.documentDate), date: dateOf(row.documentDate),
+      // F-024 CR-F024-06: where the file is, so the row can open the document page.
+      driveId: text(row.driveId), driveItemId: text(row.driveItemId),
+    }),
   },
 ];
 

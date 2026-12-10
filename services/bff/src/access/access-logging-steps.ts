@@ -89,6 +89,65 @@ export async function loggedAsOneRead<Reply>(
   }
 }
 
+/** What a derived read tells the log about itself: the opinion field names it used and how many it returned. */
+export interface OpinionReadSummary {
+  fieldNames: readonly string[];
+  count: number;
+}
+
+/**
+ * Runs a read door whose reply is derived from opinion fields (F-025 FR-008) and writes exactly one entry for the request:
+ * the caller, the time, the summary's field names and count, and the ids of any restricted record it read. No value is in it.
+ * The per-page entries the store reads would write are not written. When the entry cannot be written nothing is sent
+ * (fail closed): the reply is `log_unavailable` even for a general read, as FR-008 says.
+ * A reply with no summary, or a count of 0, writes no entry. With `keepGenericEntry` such a reply still gets the one
+ * entry the rows it read call for (F-016 FR-011), so a door that also lists restricted records keeps its older logging.
+ */
+export async function loggedAsOpinionRead<Reply>(
+  request: AccessRequest, operation: string, read: () => Promise<Reply>, isSent: (reply: Reply) => boolean,
+  summaryOf: (reply: Reply) => OpinionReadSummary | undefined, keepGenericEntry = false,
+): Promise<Reply | ConnectorFailureResult> {
+  const gathered: GatheredRow[] = [];
+  request.gathered = gathered;
+  try {
+    const reply = await read();
+    if (!isSent(reply) || request.user === undefined) return reply;
+    const summary = summaryOf(reply);
+    if (summary !== undefined && summary.count > 0) return (await writeSummaryEntry(request, operation, request.user, summary, gathered)) ?? reply;
+    if (keepGenericEntry && gathered.length > 0) return (await writeEntry(request, { operation, action: "read", user: request.user, returned: onceEachRecord(gathered) })) ?? reply;
+    return reply;
+  } finally {
+    request.gathered = undefined;
+  }
+}
+
+async function writeSummaryEntry(
+  request: AccessRequest, operation: string, user: UserAccess, summary: OpinionReadSummary, gathered: readonly GatheredRow[],
+): Promise<ConnectorFailureResult | undefined> {
+  const { caller, dependencies } = request;
+  // One entry only: the restricted records are named (a read of one logs user, time and record), up to what one entry holds.
+  const restricted = onceEachRecord(gathered).filter((row) => row.facts.sensitivity === "restricted").slice(0, IDS_PER_ENTRY);
+  const entry: AccessLogEntryInput = {
+    caller: { objectId: caller.objectId }, requestId: caller.requestId, action: "read", outcome: "allowed", receipt: "field",
+    recordTable: restricted.length > 0 ? tableOfEntry(restricted) : SEVERAL_TABLES, recordIds: restricted.map((row) => row.id),
+    recordCount: summary.count, fieldNames: summary.fieldNames, detail: entryDetailOf(caller.requestId, adminRoleOf(user)),
+  };
+  const written = await dependencies.accessLog.write(entry);
+  if (!written.written) {
+    dependencies.diagnostics.record("log_unavailable", caller.requestId);
+    return failure(operation, "log_unavailable");
+  }
+  for (const part of written.parts) {
+    const records: EventRecord[] = restricted.map((row) => ({ table: row.facts.table, id: row.id, scope: row.facts.scope, sensitivity: row.facts.sensitivity }));
+    await sendEventsOf(request, {
+      logEntryId: part.logEntryId, partNumber: part.partNumber, actingUser: caller.objectId, action: "read", outcome: "allowed",
+      receipt: "field", recordCount: summary.count, door: BFF_DOOR, requestId: caller.requestId,
+      target: { kind: "records", records }, adminRole: adminRoleOf(user),
+    });
+  }
+  return undefined;
+}
+
 /** Each record once, with every opinion field any of its reads opened. */
 function onceEachRecord(rows: readonly GatheredRow[]): GatheredRow[] {
   const byRecord = new Map<string, GatheredRow>();

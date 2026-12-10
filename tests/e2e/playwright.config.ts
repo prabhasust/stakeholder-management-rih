@@ -24,7 +24,8 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   use: {
-    baseURL: "https://127.0.0.1:5173",
+    // The web app's address for this run, set by global-setup.ts (free ports) before the test workers load this file.
+    baseURL: process.env.SRIH_E2E_WEB_ORIGIN ?? "https://127.0.0.1:5173",
     // The local certificate is self-signed.
     ignoreHTTPSErrors: true,
     channel: browserChannel(),

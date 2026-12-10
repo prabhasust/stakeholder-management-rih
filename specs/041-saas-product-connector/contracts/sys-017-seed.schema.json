@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/sys-017-seed",
+  "title": "SaaS seed (sys-017) - a profile of F-003's mock-seed schema for the SaaS mock (F-041, data-model section 8)",
+  "description": "Root fields are F-003's, unchanged. Webhook events are items of `records` (no new root array), told apart by itemId prefix SAAS-EVT-. realInterfaceForm uses the product names of contracts/saas-product.openapi.yaml (Record) or the WebhookDelivery body of contracts/saas-webhook.openapi.yaml; mockSeedForm holds the same content in hub terms (SIM-DAT-10). Dates are offsets in days from T (dateOffset, changedAtOffsetMinutes) re-based when the mock starts (SYN-SEED-03, SYN-TIM-01).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "const": "sys-017" },
+    "targetSysId": { "const": "SYS-017" },
+    "targetConId": { "const": "CON-23" },
+    "records": {
+      "type": "array",
+      "minItems": 30,
+      "items": { "oneOf": [
+        { "$ref": "#/$defs/saasRecord" },
+        { "$ref": "#/$defs/webhookEvent" },
+        { "$ref": "#/$defs/filterPlant" },
+        { "$ref": "#/$defs/faultFixture" }
+      ] }
+    }
+  },
+  "$defs": {
+    "accessFields": {
+      "type": "object",
+      "required": ["scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dataClass", "simulatedMarking", "dateOffset", "rebasingRuleId"],
+      "properties": {
+        "scope": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+        "responsiblePersonId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "permittedViewers": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "dataClass": { "enum": ["general", "general-personal", "opinion", "restricted"] },
+        "simulatedMarking": { "const": true },
+        "dateOffset": { "type": "integer", "minimum": -3650, "maximum": 3650 },
+        "rebasingRuleId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sentiment": { "type": ["string", "null"] }
+      }
+    },
+    "recordHub": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["productId", "title", "dateOffset", "linkedStakeholderRef", "changedAtOffsetMinutes", "simulatedMarking"],
+      "properties": {
+        "productId": { "type": "string", "pattern": "^SAAS-REC-[0-9]{3}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "dateOffset": { "type": "integer" },
+        "linkedStakeholderRef": { "type": "string", "pattern": "^GOV-[0-9]{3}$" },
+        "changedAtOffsetMinutes": { "type": "integer", "minimum": -525600, "maximum": 0 },
+        "madeIn": { "type": "string", "pattern": "^INT-[0-9]{3}$" },
+        "owner": { "type": "string", "maxLength": 64 },
+        "body": { "type": "string", "maxLength": 500 },
+        "simulatedFooter": { "type": "string" },
+        "simulatedMarking": { "const": "SIMULATED DATA" }
+      }
+    },
+    "recordReal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "subject", "occursOnOffsetDays", "contactRef", "modifiedAtOffsetMinutes", "simulatedMarking"],
+      "properties": {
+        "simulatedMarking": { "const": "SIMULATED DATA" },
+        "id": { "type": "string", "pattern": "^SAAS-REC-[0-9]{3}$" },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "occursOnOffsetDays": { "type": "integer" },
+        "contactRef": { "type": "string", "pattern": "^GOV-[0-9]{3}$" },
+        "modifiedAtOffsetMinutes": { "type": "integer", "minimum": -525600, "maximum": 0 }
+      }
+    },
+    "saasRecord": {
+      "allOf": [ { "$ref": "#/$defs/accessFields" } ],
+      "type": "object",
+      "required": ["itemId", "mockSeedForm", "realInterfaceForm"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^COM-[0-9]{3}$" },
+        "dataClass": { "const": "general" },
+        "sensitivity": { "const": "general" },
+        "mockSeedForm": { "$ref": "#/$defs/recordHub" },
+        "realInterfaceForm": { "$ref": "#/$defs/recordReal" }
+      }
+    },
+    "webhookEvent": {
+      "allOf": [ { "$ref": "#/$defs/accessFields" } ],
+      "type": "object",
+      "required": ["itemId", "mockSeedForm", "realInterfaceForm"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^SAAS-EVT-[0-9]{3}$" },
+        "dataClass": { "const": "general" },
+        "mockSeedForm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["eventId", "recordId", "changedAtOffsetMinutes", "deliveryOrder", "simulatedMarking"],
+          "properties": {
+            "eventId": { "type": "string", "pattern": "^SAAS-EVT-[0-9]{3}$" },
+            "recordId": { "type": "string", "pattern": "^SAAS-REC-[0-9]{3}$" },
+            "changedAtOffsetMinutes": { "type": "integer", "minimum": -525600, "maximum": 0 },
+            "deliveryOrder": { "type": "integer", "minimum": 1, "maximum": 1000 },
+            "outOfOrderPairOf": { "type": "string", "pattern": "^SAAS-EVT-[0-9]{3}$", "description": "Set on the older event of an out-of-order pair: the newer event it arrives after." },
+            "simulatedMarking": { "const": "SIMULATED DATA" }
+          }
+        },
+        "realInterfaceForm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["eventId", "recordId", "changedAtOffsetMinutes", "eventType", "simulatedMarking"],
+          "properties": {
+            "simulatedMarking": { "const": "SIMULATED DATA" },
+            "eventId": { "type": "string" },
+            "recordId": { "type": "string" },
+            "changedAtOffsetMinutes": { "type": "integer" },
+            "eventType": { "const": "record.changed" }
+          }
+        }
+      }
+    },
+    "filterPlant": {
+      "allOf": [ { "$ref": "#/$defs/accessFields" } ],
+      "type": "object",
+      "required": ["itemId", "mockSeedForm", "realInterfaceForm"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^PLANT-FILTER-[0-9]{3}$" },
+        "dataClass": { "enum": ["restricted", "opinion"] },
+        "mockSeedForm": { "$ref": "#/$defs/recordHub" },
+        "realInterfaceForm": { "$ref": "#/$defs/recordReal" }
+      }
+    },
+    "faultFixture": {
+      "allOf": [ { "$ref": "#/$defs/accessFields" } ],
+      "type": "object",
+      "required": ["itemId", "mockSeedForm", "realInterfaceForm"],
+      "properties": {
+        "itemId": { "enum": ["FAULT-SYS-017-DUPLICATE", "FAULT-SYS-017-MALFORMED"] },
+        "mockSeedForm": {
+          "type": "object",
+          "required": ["fault", "faultFixtureId", "simulatedMarking"],
+          "properties": { "fault": { "enum": ["duplicate", "malformed"] }, "faultFixtureId": { "type": "string" }, "simulatedMarking": { "const": "SIMULATED DATA" } }
+        },
+        "realInterfaceForm": { "type": "object" }
+      }
+    }
+  }
+}
