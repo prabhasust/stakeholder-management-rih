@@ -34,7 +34,19 @@ approval). Each task names its test: read the test first (it says what a caller 
 | T001, T002 | done, tested |
 | T003, T004 | done (written, seen failing, now passing) |
 | T005, T006, T007, T008 | done, tested (see "Open points" for T006's wording) |
-| T009 to T048 | **not started** (pack and answer key, lens rule and doors, web lens, person and organisation pages, coverage check, ring-fencing proof, suggestion save and confirm rule, door fault/served/budget proof, closing documents) |
+| T009 | **not started** (no `tests/unit/role-lens-pack.test.ts`) |
+| T010 | **partly built, not ticked**: `data/synthetic/config/role-lens-plan.json` exists (plan only). Still missing: `data/synthetic/role-lens-answer-key.ts`, `data/synthetic/answer-key/role-lens-answer-key.json`, `tests/helpers/role-lens-key.ts` |
+| T011 | **partly built, not ticked**: `data/synthetic/role-lens-items.ts` (layout and items, type-checks) exists but is **not wired** into `generate-pack.ts`, no seed update, no pack version bump, `npm run generate` not run |
+| T012 | **built, not ticked**: `data/synthetic/role-lens-volume.ts` type-checks; it has no test yet (T009's volume part) |
+| T013 to T048 | **not started** (lens rule and doors, web lens, person and organisation pages, coverage check, ring-fencing proof, suggestion save and confirm rule, door fault/served/budget proof, closing documents) |
+
+Why nothing from T009 on is ticked: a task is ticked only when its test failed first and now passes. T010's key must give the
+expected list of each surface LS-01 to LS-08 for each seeded user, worked out from the seed under F-006's rule; it was not
+written, and a key without those lists would not meet T010. The note under "Open points" about the earlier run stands.
+
+**Next run starts at T009**: write `tests/unit/role-lens-pack.test.ts` and see it fail, then T010 (key and helper, key written
+before the items), then wire `role-lens-items.ts` after the document items in `generate-pack.ts` (the layout needs the rows of
+every earlier step, as F-025's does), bump the pack version, run `npm run generate`, `validate`, `reconcile`.
 
 ## Progress
 
@@ -82,6 +94,10 @@ The first `tests/unit` plus `tests/integration` run was stopped at its time limi
 timeouts. Rerun with `--maxWorkers=2 --testTimeout=120000`: 22 of 23 files passed. The one failure,
 `tests/unit/design-words.test.ts` (HomeBoard.tsx wording), is in files this change does not touch (HomeBoard last changed by
 the F-025 merge), so it is not caused by F-015. The full `npm test` is still for the G5 round.
+
+## Verification failure (fix-failures round, 2026-12-10)
+
+`.sdd-verify/verify.log` is cut off with no summary (no failed test is printed). Re-run on its own, `npx vitest run tests/contract/served-contracts.test.ts` fails 1 of 4: "no OpenAPI file under specs/ is left unlisted" (the F-015 contract). This is the first open point below and is fixed by T016 (door and serving entry together). Changed nothing: listing the contract as served before its door exists, or as excluded, would weaken the check. `npx vitest run --changed main` finds no test files. Next run: do T009 to T016.
 
 ## Open points
 
