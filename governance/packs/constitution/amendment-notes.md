@@ -1,4 +1,4 @@
-# Constitution Amendment Notes: F-021 Replanning (Commitments and obligations)
+# Constitution Amendment Notes: F-025 Replanning (Priority, relationship status and heat map)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
@@ -13,42 +13,45 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed (Observed by reading the files)
 
-- `tasks.md`: Phase 12 (T110 to T116) and Phase 13 (T117 to T120), both Convergence. T113, T114
-  and T120 are unticked in the merged file.
-- `implementation-notes.md`, `analysis.md`, `reviews/pr-review.md` (pass 4, 0 blocking) and
-  `review/pr-feedback-1.md` to `-3.md`.
-- A text search of other features' notes, to count earlier test-first gaps, store-call budget
-  breaches and clock faults.
+- `tasks.md`, Phase 12: Convergence (T098 to T104), and `analysis.md`.
+- `implementation-notes.md`, `evidence/defects.md`, `review/` (tasks feedback 1, PR feedback 1,
+  impact) and `reviews/pr-review.md` (pass 2, 1 blocking).
+- `governance/approvals/025-priority-relationship-status-and/G5.yaml` and the G5 pack.
+- A text search of other features' notes for test-first gaps and answer-key changes.
+
+Test results quoted below are from those files (**Inferred**); no test was run in this stage.
 
 ## Lessons looked at
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| Tests written after the code (browser specs, page door, reading-level check, T111 unit test, T119) | T115; notes "Test-first gap" | Recurring: also F-005, F-006, F-009, F-010, F-023, F-028, F-051. P10 already forbids it and says to report it as a gap, which F-021 did each time. The rule is clear; it is not kept, so more wording would not help. **PROPOSAL** (control, for a person): G4 refuses a screen task whose browser spec has no earlier failing-test task |
-| Due state a day off between about 13:00 and 24:00 UTC: the mock used the UTC day, the doors the Canberra day | pr-feedback-3 item 1 | One earlier clock fault (F-016 T049, the form's time zone), with a different cause. The baseline already sets Canberra time (SYN-TIM-02; Functional Specification 9.6). `canberraDateOf` is now shared, and P3's reuse rule makes later features use it |
-| Timelines over F-016's store-call budgets (16 against 8; 33 against 14) after F-021 added an entry kind | T111; ADR-F021-08 | Recurring (F-014 list, F-016). The budget tests failed before merge, so P12's control **worked**. The owner raised the budgets to the measured 10 and 11, with a change request and an ADR. **PROPOSAL:** a plan that adds reads to a merged page states that page's new store-call count |
-| The plan assumed `hasHiddenLinks` took a commitment, so "None recorded" showed as "Hidden" | T117; CR-F021-13 | One feature's plan error. The build failed closed (P7) until it was fixed. **The rule worked** |
-| F-048's local-pack schema lacked `commitment-history`; stale F-009 generation log | T110, T112 | Failing tests caught both. Coordination across features, settled by change request |
-| Some named screen states had no picture | T113 | P21 caught it, and convergence raised it as a gap. **The rule worked** |
-| Spec, pack and answer-key checks | T019 to T026 | P10's answer-key rule (1.6.0): the tests read the key and differences were recorded. **The rule worked** |
+| Tests written after the code (guard tests, browser specs, form, pill) | T102; notes "Gap (P10)" | Recurring, F-021 included. P10 already forbids it and says to report it as a gap, which F-025 did; most guard tests were then shown to fail on a planted fault. More wording would not help. **PROPOSAL** (control, for a person; repeats F-021's): G4 refuses a screen task whose browser spec has no earlier failing-test task |
+| The answer-key builder was changed to agree with the door, in four places | Notes, ASSUMPTION (T061) | Other features also corrected key generators (F-014, F-016). Correcting a wrong key is right when the spec shows it is wrong, and the notes cite the contract and spec. P10's answer-key rule was followed: the tests read the key. One thing to watch, see follow-up 1 |
+| `listNeedsAttention` over its store-call budget (232 against 62) | T098; CR-F025-08 | Recurring (F-014, F-016, F-021), but the budget test caught it before merge and the code was fixed to 39 calls with the budget kept. P12's control **worked**. F-021's PROPOSAL (a plan states the new count for a merged page) still stands |
+| Two approved rules clashed on the access log (F-025 FR-008, F-051 T-51-07) | T099; CR-F025-09 | The build changed neither and raised it for a person, as A4 rule 4 asks. **The rule worked** |
+| New pack records and ids clashed with merged features (F-016 timelines; RS-22 and link ids against F-021) | T100; CR-F025-10; G5 notes | Failing tests and the base merge caught them. P3's reuse rule already names rule ids. Parallel branches cannot see each other's ids, so wording would not prevent it. **PROPOSAL** (control): reserve id ranges per feature on the roadmap |
+| A heat map cell had no colour though tests passed | `evidence/defects.md` item 1 | Found from a picture, as P21 intends. **The rule worked**; but see follow-up 2 |
 
 ## Decisions every later feature must follow
 
-The due-date rules in `packages/commitment-rules`, the reminder read through `dueRemindersOn` only,
-the Home hero registry, and the shared `Board`, `PinnedGroups` and `WorkRecordHighlights` parts are
-reused through P3. None needs constitution text. CR-F021-12's skipped interaction read is accepted
-for a single caller only; it is not a general rule.
+The shared `changeSetting` door code, the one-entry opinion-read log (`loggedAsOpinionRead`), the
+batched `contactOf` read and design-system section 12.6 are reused through P3. Append-only,
+owner-recorded assessments (ADR-F025-02) are F-025's data rule, not a general one. None needs
+constitution text.
 
 ## Outcome
 
 - No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md` is
   left as it is, as in the earlier no-change replannings; it still describes F-041's amendment.
 - Follow-ups for a person, not this file:
-  - T113, T114 and T120 are unticked in the merged `tasks.md`, and F-021's approvals folder holds
-    G2 to G4 but no G5 record. The merge commit cites a product owner decision. Please confirm the
-    pictures, secret scan and start time were settled.
-  - OI-F021-10 (`features.yml`: F-032 depends on F-021) is for the roadmap replanning.
-  - The two PROPOSALS above.
+  1. The notes ask a person to review T061's answer-key change, and the G5 record does not mention
+     that review.
+  2. P21 asks for each picture to be compared. `evidence/defects.md` says only some of the 84 were
+     opened; G5 says the heat map and priority map match. The rest have no recorded comparison.
+  3. T002, T090, T091 and T095 to T104 are unticked in the merged `tasks.md`.
+  4. G5's accepted follow-ups stay open: T104's flaky spec, the RS-24 and 9601 notes, the
+     design-words and access-mock-parity base fixes, and the count-door entry (security lead).
+  5. The two PROPOSALS above.
 - Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
   checkout" (a patch-level fix, for a person).
 
@@ -59,10 +62,12 @@ for a single caller only; it is not a general rule.
 | `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
 | `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/021-commitments-and-obligations/tasks.md` | As merged (`c729b7c7d`) | `e8169bcbd3bd` |
-| `specs/021-commitments-and-obligations/analysis.md` | As merged | `9e36eb45b6f0` |
-| `specs/021-commitments-and-obligations/implementation-notes.md` | As merged | `e651c71413d4` |
-| `specs/021-commitments-and-obligations/reviews/pr-review.md` | Pass 4, as merged | `3e4f4f9d95e4` |
-| `specs/021-commitments-and-obligations/review/pr-feedback-1.md` | As merged | `2abd9bd29db9` |
-| `specs/021-commitments-and-obligations/review/pr-feedback-2.md` | As merged | `45226ec9a871` |
-| `specs/021-commitments-and-obligations/review/pr-feedback-3.md` | As merged | `3283623f6cf7` |
+| `specs/025-priority-relationship-status-and/tasks.md` | As merged (`c0a7a8215`) | `fe908d7fe9d4` |
+| `specs/025-priority-relationship-status-and/analysis.md` | As merged | `236958dc18a6` |
+| `specs/025-priority-relationship-status-and/implementation-notes.md` | As merged | `c9f6ef6434c5` |
+| `specs/025-priority-relationship-status-and/reviews/pr-review.md` | Pass 2, as merged | `b4743e147237` |
+| `specs/025-priority-relationship-status-and/review/tasks-feedback-1.md` | As merged | `e2ed2e0e1966` |
+| `specs/025-priority-relationship-status-and/review/pr-feedback-1.md` | As merged | `3dc29ad0c05e` |
+| `specs/025-priority-relationship-status-and/review/impact.md` | As merged | `ee105445ea93` |
+| `specs/025-priority-relationship-status-and/evidence/defects.md` | As merged | `34617edf1999` |
+| `governance/approvals/025-priority-relationship-status-and/G5.yaml` | 2026-12-10 | `ecad7f6a823a` |
