@@ -75,6 +75,6 @@ timeouts: {heavy: 24h, light: 6h}          # spec Q11
 slots: {total: 3, heavy: 2}                # spec Q11
 records: []                                # owner-record destinations: the owner names them (plan section 3)
 nightly: {command: "npm ci --silent && npm run test:e2e", schedule: "0 1 * * *", timezone: Australia/Sydney}  # spec Q12
-coordination: {mode: draft, features_from: governance/decisions/agent-delegation.yaml}  # spec Q8; drafts when DLG-001 does not cover
+coordination: {mode: delegated, features_from: governance/decisions/agent-delegation.yaml}  # spec Q8; drafts when DLG-001 does not cover
 image_extra_tools: [bicep]                 # npm run test:infra needs it
 laptop_only: []                            # spec FR-58, Q13: empty since the owner accepted cloud pictures (8 Dec 2026); a laptop check runs at each pr gate (tasks T071, T072)
