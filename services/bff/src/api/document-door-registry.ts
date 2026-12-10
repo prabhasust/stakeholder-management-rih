@@ -7,7 +7,7 @@ import {
   addDocumentPersonLinkDoor, addDocumentRecordLinkDoor, endDocumentPersonLinkDoor, endDocumentRecordLinkDoor,
 } from "./document-link-doors";
 import { changeDocumentSettingDoor } from "./document-settings-doors";
-import { retryDocumentLabelDoor, uploadDocumentDoor } from "./document-write-doors";
+import { changeDocumentDoor, retryDocumentLabelDoor, uploadDocumentDoor } from "./document-write-doors";
 
 const BUILT_DOCUMENT_DOORS: Partial<Record<DocumentOperation, DocumentDoor>> = {
   listRecordDocuments: listRecordDocumentsDoor,
@@ -16,6 +16,7 @@ const BUILT_DOCUMENT_DOORS: Partial<Record<DocumentOperation, DocumentDoor>> = {
   getDocumentSettings: getDocumentSettingsDoor,
   uploadDocument: uploadDocumentDoor,
   retryDocumentLabel: retryDocumentLabelDoor,
+  changeDocument: changeDocumentDoor,
   addDocumentRecordLink: addDocumentRecordLinkDoor,
   endDocumentRecordLink: endDocumentRecordLinkDoor,
   addDocumentPersonLink: addDocumentPersonLinkDoor,

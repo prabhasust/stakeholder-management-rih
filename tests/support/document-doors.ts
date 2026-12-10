@@ -23,7 +23,7 @@ export const UPLOAD_FOLDER = "data/synthetic/generated/uploads";
  * F-013's door inventory allows exactly these; the list only shrinks, and is empty when T091 is done.
  */
 export const DOCUMENT_DOORS_NOT_BUILT: readonly string[] = [
-  "changeDocument", "listDocumentHistory", "changeDocumentResponsiblePerson",
+  "listDocumentHistory", "changeDocumentResponsiblePerson",
   "removeDocument",
 ];
 

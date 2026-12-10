@@ -1,6 +1,7 @@
 // F-024 (FR-001 to FR-005, FR-021, FR-024; contracts/document-bff.openapi.yaml): the document doors that change things.
 //   POST /api/v1/documents                                     uploadDocument (T065)
 //   POST /api/v1/documents/{driveId}/{itemId}/label-retry      retryDocumentLabel (T066)
+//   PATCH /api/v1/documents/{driveId}/{itemId}                 changeDocument (T080)
 //
 // An upload takes these steps, in the contract's order:
 //   1 the body's shape, then size, file name and required fields: before the store is asked anything;
@@ -21,6 +22,7 @@ import type { TableName } from "../../../../packages/canonical-model/types";
 import { factsOf } from "../access/record-facts";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { kindWordOfTable, RECORD_KIND_WORDS, tableOfKindWord, type RecordKindWord } from "../documents/document-kinds";
+import { checkChangeAgainstLists, documentChangeOf, documentChangeWrites, heldValuesOf } from "../documents/document-change";
 import { historyWrite } from "../documents/document-history";
 import { documentViewOf, PAGE_DOCUMENT_FIELDS } from "../documents/document-page";
 import { readDocumentSettings } from "../documents/document-settings";
@@ -32,7 +34,7 @@ import {
   notFound, problemOfRead, refusedField, refusedFor, unavailable, UUID, type DocumentDoorCall, type DocumentDoorOutcome,
   type DocumentDoorServices,
 } from "./document-door-call";
-import { changeStoredDocument, EDIT_RULE, keptReplyOf, replyWithPage, writeDocumentChange } from "./document-write-call";
+import { changeStoredDocument, EDIT_RULE, keptReplyOf, pageReply, replyWithPage, writeDocumentChange } from "./document-write-call";
 import { keyOf, once, problem, readyReader, refusedAndLogged } from "./register-write-doors";
 
 // ---- POST /api/v1/documents: upload ----------------------------------------------------------------------------------
@@ -267,5 +269,36 @@ export async function retryDocumentLabelDoor(services: DocumentDoorServices, cal
       historyWrite(row.id, String(row.version), { action: "label-retried" }, user.hubUserId, new Date()),
     ]);
     return failed ?? replyWithPage(services, call, address, { outcome: "labelled" });
+  });
+}
+
+// ---- PATCH /api/v1/documents/{driveId}/{itemId}: change title, type, date or topics ---------------------------------
+
+/**
+ * F-006 `edit` on the document, on its version (If-Match). The body is checked before the store is asked anything;
+ * the type and topics against their lists once the change is allowed. The record and one history row per changed
+ * field are written in one change set. The reply is the document page as the user now sees it.
+ */
+export async function changeDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  const parsed = documentChangeOf(call.body);
+  if (!parsed.ok) {
+    const { reason, field } = parsed.refusal;
+    return reason === "bad_request" ? refusedField(field) : refusedFor(reason, { field });
+  }
+  const change = parsed.value;
+  return changeStoredDocument(services, call, EDIT_RULE, async ({ reader, row, address }) => {
+    const needsSettings = change.documentType !== undefined && change.documentType !== heldValuesOf(row).documentType;
+    const settings = needsSettings ? await readDocumentSettings(reader) : { ok: true as const, value: null };
+    if (!settings.ok) return problemOfRead(reader, settings.failure, "one");
+    const topics = await topicsNamed(reader, change.topicIds ?? []);
+    if (!topics.ok) return problemOfRead(reader, topics.failure, "one");
+    const refusal = checkChangeAgainstLists(change, heldValuesOf(row), settings.value, topics.value);
+    if (refusal) return refusedFor(refusal.reason, { field: refusal.field });
+
+    const writes = documentChangeWrites(row, change, (await reader.user()).hubUserId, new Date());
+    // Nothing differs from what the document holds: nothing is written, and the page is the reply.
+    if (writes.length === 0) return pageReply(services, call, address);
+    const failed = await writeDocumentChange(reader, call.route.operation, row.id, writes);
+    return failed ?? pageReply(services, call, address);
   });
 }
