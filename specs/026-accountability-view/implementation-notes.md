@@ -129,3 +129,27 @@ Phase 2 onward is not started in this session (see the status block). `tasks.md`
 **Not fixed, needs a decision (not a key matter):** `commitment-faults.test.ts` "duplicate: listCommitments / getCommitmentBoard give the same reply as a well store" fails. With 108 commitments the table is over one page of 100. In `duplicate` mode `mocks/record-store/faults.ts` `withDuplicateRow` makes room for the extra row by cutting the page's last row (`slice(0, MAX_PAGE_ROWS)`), but the next page starts at row 100, so row 100 is lost and the overdue total reads 12 where 13 is right. The 132 issues were already over 100, but no earlier test ran duplicate mode on issues. The cause is the mock, which `connector-impact.md` says F-026 does not change. Options: (1) a person lets F-026 fix the mock (in duplicate mode, cut the page to 99 rows so the next link and the page agree), with a G3 note; (2) keep the table at or below 100 rows (conflicts with FR-018's 108 commitments). I recommend (1). T011 and the fault tests of this feature (T019) will meet the same limit on the issues and risks reads.
 
 **Not built:** T011 to T063. T010 and T064 stay unticked: T010 names the full `npm test`, which is the coordinator's at the code gate. No task is committed in this round: the apply-feedback rule says not to commit, so the key and test changes above are in the working tree for one commit by the driver.
+
+### Build round 2 (feedback #4), 10 Dec 2026: the mock fix, then T011 onward
+
+**Gate check (Observed):** `check_gate.py --gate G4` reports G4 STALE for `tasks.md`. The only change after approval, apart from
+ticks, is the empty "Phase 9: Convergence" heading and the T064 line an earlier convergence step appended. AGENTS.md lets the
+build carry on for that; a person re-approves `tasks.md` at the code gate. `check_gate.py --feature 026 --gate G3` and
+`--baseline` pass.
+
+**Mock fix (coordinator decision under DLG-001; tasks.md says "No mock change", so a person should note it at the code gate):**
+`mocks/record-store/faults.ts` `withDuplicateRow` made room for the extra row by cutting the page last row, while the next
+link still started after it, so in duplicate mode the row at each page boundary was lost. Now `pageSizeForFault` gives a
+page at most 99 real rows in duplicate mode, the duplicate is added on top (still within the 100-row limit), and the next
+link starts after the last real row shown. Used by both paging callers (`operations.ts`, `reminder-read.ts`).
+
+## Decisions taken by default
+
+- None yet in this round.
+
+## Progress (round 2)
+
+- MOCK — 10 Dec — `npx vitest run tests/system/commitment-faults.test.ts` (old code) — **Observed** fail first: 2 failed, 71 passed;
+  "duplicate: listCommitments / getCommitmentBoard" overdue total 12 where the well store gives 13.
+- MOCK — 10 Dec — `npx vitest run tests/system/commitment-faults.test.ts -t duplicate` — 28 passed. The duplicate cases of the 12
+  other record-store fault files (contract, integration and system) — 119 passed, 0 failed.
