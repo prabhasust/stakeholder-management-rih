@@ -1,45 +1,42 @@
 # Independent review: plan gate
 
-Pass: 3
-Blocking findings: 1
+Pass: 4
+Blocking findings: 0
 
-Pass 3 checks the five items of `review/plan-feedback-2.md`, what the fixes changed, and the pass 2 findings. It does not re-review text that did not change. I relied on the G0 and G1 records and did not run the G3 check. G2 is expected to be STALE (the checklist step refined `spec.md`); the person re-approves the spec at this gate. **Spec changes to re-approve:** `checklists/spec-changes.md` row 5 now narrows FR-023, Story 5 sc. 2 and 3 and SC-005. Outside simulation, Suggest is refused in this build whatever sign-off is entered. The spec diff (`spec.md` lines 134, 135, 318, 398) matches that row.
+Pass 4 checks the pass 3 findings and what the third revision changed (`review/plan-feedback-3.md`). I relied on the G0 and G1 records and did not run the G3 check. G2 is expected to be STALE (the checklist step refined `spec.md`); the person re-approves the spec at this gate. **Spec changes to re-approve:** `checklists/spec-changes.md` row 5 narrows FR-023, Story 5 sc. 2 and 3 and SC-005. Outside simulation, Suggest is refused in this build whatever sign-off is entered. This round did not touch `spec.md`.
 
-Observed: I read the diffs of the revision and grepped every plan document for the removed wording. I did not parse the contracts or run Spectral (deferral accepted earlier, T-CTR-01).
+Observed: I read the diffs of `architecture.md`, `clarifications-pending.md`, `test-strategy.md` and the G3 pack, searched `architecture.md` for the old wording, and compared the pack's hashes with `sha256sum`. The revision changed only those four files plus the feedback file; human-owned files are untouched.
 
-## Pass 2 findings: fixed or not
+## Pass 3 findings: fixed or not
 | # | Finding | State |
 |---|---|---|
-| Blocking 1 | Undefined released sign-off register | Fixed in `data-model.md` SM-02/SM-03, `plan.md` line 17, `connector-specification-update.md` line 124, the contract (`privacySignOff`, `privacy_sign_off_required`), `research.md`, `privacy-assessment.md`, `threat-model.md`. T-SEN-07 now tests any sign-off, outside simulation, refused. **But see Blocking 1 below: `architecture.md` S5 was not updated.** |
-| WF 1 | RS-24e and a user-token write | Fixed: `data-model.md` RS-24e, T-LOG-11 |
-| WF 2 | Who reads the `CON11_` settings | Fixed: connector update line 123 (start-up check in `connectors/assistant/`; the BFF reads neither). `CON11_SENTIMENT_CLASS_DECIDED` is removed |
-| WF 3 | Threat model order | Fixed: T-07 and R-03 now sit in order |
-| WF 4a | Discarded unlogged against the AI query entry | Fixed: data-model §1.4, contract, plan, T-WAIT-02 (no suggestion row, exactly one AI query entry) |
-| WF 4b | Vague-date draft can only be edited | Fixed: contract, plan AC-03, T-CNF-02, T-CNF-05, T-DRF-02 |
-| WF 4c | Duplicate `valueId` | Fixed: plan AC-02, contract, T-CNF-04 |
-| WF 4d | Contract lint not run | Not fixed; accepted by the coordinator (T-CTR-01) |
+| Blocking 1 | `architecture.md` S5 allowed Suggest outside simulation on typed text | **Fixed.** Lines 5187 to 5191 now say: in simulation the administrator records the sign-off, any empty part is 400 (SM-03), otherwise allowed and stored (SM-02); outside simulation 422 `privacy_sign_off_required` whatever is entered, nothing changes, refusal logged. No "present and non-empty -> allowed" wording remains. It matches SM-02/SM-03, the contract and T-SEN-07 |
+| WF 1 | Pack hashes stale | **Partly fixed.** See Worth fixing 1 |
+| WF 1b | Pack's list of spec changes should name row 5 | **Not fixed.** See Worth fixing 2 |
+| WF 2 | Q4 note that plan feedback 2 narrowed the rule | Fixed: `clarifications-pending.md` line 89 |
+| WF 3 | Order and scope of T-SEN-05/06/07 | Fixed: now in order, each says what it covers, with no overlap |
+| WF 4 | Contract lint not run | Not fixed; accepted by the coordinator (T-CTR-01) |
 
 ## Blocking
-- `docs/architecture/architecture.md` S5, lines 5186 to 5188 (sentiment field mode change): the flow still reads "otherwise privacySignOff {signer, date, reference} present and non-empty -> allowed; stored on the row (SM-02)". That allows Suggest outside simulation on typed text alone. It contradicts SM-02/SM-03, the contract, the spec change and T-SEN-07. It is the system view that the plan names for this flow, and an implementer or the security lead reading it would build the control the feedback removed. Fix: change S5 to: simulation environment -> allowed, with the sign-off recorded and not checked; otherwise -> 422 `privacy_sign_off_required` whatever is entered, nothing changes, refusal logged (SM-03). Add the outside-simulation refusal to its failure paths.
+None.
 
 ## Worth fixing
-1. `governance/packs/020-ai-capture-inbound/G3-pack.md` hashes are stale. `plan.md`, `data-model.md`, `research.md` and the BFF contract differ from the pack's table now (for example `plan.md` is `52dc3b520f06…`; the pack records `544ba5834ae7…`), and `architecture.md` will change with the fix above. Regenerate the table after the last edit, so the approver compares true values. The pack's list of spec changes should name the row 5 narrowing too.
-2. `clarifications-pending.md` line 85 (Q4 option A) still describes the old rule ("refused unless a privacy sign-off is recorded"). It is the record of the question, so it is not wrong, but add a note that plan feedback 2 narrowed it.
-3. `test-strategy.md` lines 92 to 94 list T-SEN-05, T-SEN-07, T-SEN-06 out of order, and T-SEN-05 and T-SEN-07 overlap. Reorder, or say T-SEN-05 covers the simulation versus sandbox split and T-SEN-07 covers the "any sign-off" cases.
-4. Contract lint is still not run (P5, accepted by the coordinator).
+1. `governance/packs/020-ai-capture-inbound/G3-pack.md` section 2 hashes. Only `clarifications-pending.md`, `test-strategy.md` and `architecture.md` were refreshed, and those three now match `sha256sum`. These still differ from the files: `plan.md` (pack `544ba5834ae7…`, file `52dc3b520f06…`), `research.md` (`c361dce3d913…` vs `8c208cd8fa97…`), `data-model.md` (`14a5b46b9b13…` vs `c897e16b2084…`), the BFF contract (`357cc180f9a6…` vs `73d86277f663…`), `connector-specification-update.md` (`166d370766fe…` vs `f7452cc4b985…`), `threat-model.md` (`de2e62d3bcf1…` vs `8fd6aac977c8…`), `privacy-assessment.md` (`7f8d1cf7d5f0…` vs `ecf251a138cf…`) and `spec.md` (`2551466407ce…` vs `a56f837ce105…`). The feedback asked for the table to be regenerated. Fix: regenerate every row in one pass with `sha256sum`.
+2. `G3-pack.md` section 6 (lines 96 to 102) lists spec-change rows 1 to 4 and says "No requirement, scenario or success criterion changes". That is false: row 5 narrows FR-023, Story 5 sc. 2 and 3 and SC-005. An approver who reads only the pack would re-approve the spec without seeing the narrowing. Fix: add row 5 and reword the closing sentence. It is not blocking only because this review and `checklists/spec-changes.md` both state it.
+3. Contract lint is still not run (T-CTR-01, accepted by the coordinator). Keep it as an open item for the implement stage.
 
 ## Checked and found sound
-- The new SM-02 is the smallest thing that can be built. It needs no register, no new setting and no new data source. The "empty part in simulation is 400" rule (SM-03) is stated and tested (T-SEN-06).
-- Spec, plan, data model, contract, privacy assessment, research and threat model agree on the narrowed rule. The narrowing is stricter than the old spec text, not weaker, and `spec-changes.md` shows it for re-approval.
-- The four compensating controls for DEC-F020-02 and the sandbox preconditions from pass 2 are unchanged and consistent. The decision is recorded as decided; the product owner files WVR-F020-01.
-- Human-owned files are untouched by the revision (the diff shows only `specs/020-ai-capture-inbound/` files).
+- All five documents that carry the sentiment Suggest rule (spec, plan, data model, contract, system view in `architecture.md`) now agree: simulation records the sign-off and checks nothing beyond non-empty parts; outside simulation is refused in every case.
+- The narrowing is stricter than the old spec text, so it does not weaken a control.
+- T-SEN-05, T-SEN-06 and T-SEN-07 together cover no sign-off, the simulation record and log entry, an empty part, `auto`, and any sign-off outside simulation, each with a fail condition.
+- The four compensating controls for DEC-F020-02 and the sandbox preconditions are unchanged.
 
 ## Assumed defaults and items for the approver
 | Item | State | Contradicts a source? |
 |---|---|---|
-| Sentiment Suggest refused outside simulation in this build | Decided by the coordinator under DLG-001; the spec is narrowed (row 5) | No; stricter than FS-AIC-05, so approving the spec re-approves it |
+| Sentiment Suggest refused outside simulation in this build | Decided by the coordinator under DLG-001; spec narrowed (row 5) | No; stricter than FS-AIC-05, so approving the spec re-approves it |
 | DEC-F020-16 | Open; a later feature defines the sign-off record | No |
 | PA-01 to PA-05, OI-08, WVR-F020-01 | Open or owned, with gates | No |
 | DEC-F020-14 (summary over 4,000 characters dropped) | Proposed | No |
 
-Verdict: one small round more, for Blocking 1 (one flow in `architecture.md`). Then regenerate the pack hashes.
+Verdict: nothing blocks approval. Fix the pack (items 1 and 2) before the approver reads it, because it is the document they compare hashes against.

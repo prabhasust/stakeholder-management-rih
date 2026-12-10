@@ -86,6 +86,8 @@ A capture item is unconfirmed, and its email or meeting is not a hub record, so 
 | B | Sentiment is never proposed in this build, even in simulation. | Nothing to gate. FS-AIC-01's sentiment part and the §10.3 sentiment score are untested until a later feature. |
 | C | Follow F-019's default (Suggest), and rely on the F-036 go-live checklist alone. | Sentiment would be on by default wherever AI is on, which is weaker than FS-AIC-05's intent. |
 
+**Note (plan feedback 2, item 1)**: option A is narrowed in this build. Outside a simulation environment Suggest is refused whatever sign-off is entered, because no approved source defines a sign-off record yet (DEC-F020-16). In simulation the administrator records the sign-off, and an empty part is a 400. The sign-off no longer unlocks Suggest elsewhere.
+
 **Recommended default**: A. It is the most restrictive option that still lets FS-AIC-01 and §10.3 be tested, and it is cheap to reverse. Applied in FR-023. Note for the plan: this overrides F-019 FR-019's default of Suggest for the sentiment field only.
 
 ## Q5 — What does a log row keep when its item is dismissed? (assumed - pending review)

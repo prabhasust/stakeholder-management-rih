@@ -11,7 +11,7 @@ Hashes from `check_gate.py --hash` / `sha256sum` (same values), taken after the 
 | File | SHA-256 |
 |---|---|
 | `specs/020-ai-capture-inbound/spec.md` (changed after G2; `checklists/spec-changes.md`) | `2551466407ce60d0fcf10704f50310c283b4564a7417f76625df341a7e4ff2c9` |
-| `specs/020-ai-capture-inbound/clarifications-pending.md` (Q2 sentence) | `f64af6a4cb73db9ccfd66dbd93538e3abc391f38006bf18eb2ceaa85c5745477` |
+| `specs/020-ai-capture-inbound/clarifications-pending.md` (Q2 sentence) | `4d6fd46c62660f3c62a60dbb6788787b398bf0307f7dcdd4c25c529c9fa88c93` |
 | `specs/020-ai-capture-inbound/checklists/spec-changes.md` | `932933b79ebc6ce3c890808aebaeb2b2d39e773288c254c0f80e83e049fddbf1` |
 | `specs/020-ai-capture-inbound/checklists/requirements.md` (unchanged since G2) | `2c8f69c3745dff004a183288d194130fb75511f78d9d6d91063849791510fd45` |
 | `specs/020-ai-capture-inbound/plan.md` | `544ba5834ae7b4a3816feb2829f2ed1efa4c34a67c55a199277a8d09d566ef65` |
@@ -37,9 +37,9 @@ Hashes from `check_gate.py --hash` / `sha256sum` (same values), taken after the 
 | `specs/020-ai-capture-inbound/privacy-assessment.md` (D12) | `7f8d1cf7d5f028df82b8322451d77bc73a421b5f700e5c9b94664c24a2661fe2` |
 | `specs/020-ai-capture-inbound/ring-fencing-residency.md` (D14) | `82e7cc567eff89f4c5acd6eb2347a451e957749858f9ebbbe86780af2b916f23` |
 | `specs/020-ai-capture-inbound/nfr-verification-plan.md` (D05) | `bfb0e5a0d4befb54b985005b437fbe69b3c010fd85816e5f770ba89c2453b48d` |
-| `specs/020-ai-capture-inbound/test-strategy.md` (D07) | `2d1ff0ed984bfa488c5bde15e4b3893a3d53b5474d7e1bb8fb541c53b75ae75e` |
+| `specs/020-ai-capture-inbound/test-strategy.md` (D07) | `89885e0acc255e9ecb91ba070ffe8176f30718d7b12a9061bfca6fd4d40b39b9` |
 | `specs/020-ai-capture-inbound/cost-model.md` (D13) | `c10872c01523b52fef44e51a412a39d193d3370acd7f7af57bd037ca502c409b` |
-| `docs/architecture/architecture.md` (§20 added; before: `20a67d51a043…`) | `b702cf084bec83ddab5e759b510a2eb8ed548352cd704f151aa74595976485b1` |
+| `docs/architecture/architecture.md` (§20 added; before: `20a67d51a043…`) | `470f7716410e9070657947b8bedf1d17e071d0d9f7387260b8dd6086fa344109` |
 | `governance/approvals/020-ai-capture-inbound/G2.yaml` (input) | `29148bd193c01db764c39ab0cd3afaa9e5c7a127fca258465e2b259abc14c6c3` |
 | `specs/020-ai-capture-inbound/review/spec-feedback-1.md`, `review/impact.md`, `reviews/spec-review.md` (inputs) | `1aa3fc8212bd…`, `626f7afc0dda…`, `ab599b6409dd…` |
 

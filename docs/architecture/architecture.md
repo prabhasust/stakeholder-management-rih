@@ -5184,9 +5184,11 @@ Item not new -> 409 item_closed; nothing written
 Hub administrator -> Backend: PUT /api/v1/ai/field-modes/capture-item/sentiment {mode, privacySignOff?}
 Backend: F-019 role check (hub administrator only); auto -> 422 auto_not_available (SM-05)
 Backend: mode suggest:
-  simulation environment (profile mode simulated and environment developer or simulation) -> allowed (SM-02)
-  otherwise privacySignOff {signer, date, reference} present and non-empty -> allowed; stored on the row (SM-02)
-  otherwise -> 422 privacy_sign_off_required, nothing changes, refusal logged (SM-03)
+  simulation environment (profile mode simulated and environment developer or simulation):
+    privacySignOff {signer, date, reference} recorded by the administrator; any empty part -> 400 (SM-03);
+    all parts non-empty -> allowed; stored on the row (SM-02)
+  outside simulation (sandbox, live) -> 422 privacy_sign_off_required whatever is entered or left out;
+    nothing changes, refusal logged (SM-02, SM-03; narrowed by plan feedback 2)
 Backend -> CON-08: update srih_aifieldmode row, as the user; settings-change entry with old and new value hashes and
          signOffReference (SM-04)
 Backend --> 200; the next proposal request reads the new mode (no release)
