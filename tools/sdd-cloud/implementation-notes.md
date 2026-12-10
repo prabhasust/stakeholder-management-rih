@@ -560,6 +560,212 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### Item 8: `sdd seed-record F-NNN` under WVR-SEED-01, as a patch (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38), once the owner committed the
+  waiver.
+  - WVR-SEED-01 is on the base branch (08ad4f58ab). It says the coordinator writes a version-only
+    seed's record "through the driver".
+- **Why a patch:** the waiver asks for a driver command, and this session cannot write
+  `tools/sdd.py`. The patch adds `tools/sdd_seed_record.py` and wires `seed-record` into the
+  driver. The proposal is `docs/proposals/seed-record-command.md`.
+- **How it decides:**
+  - It follows `regenerationOf` back to the newest approved generation, and checks that
+    generation's record as the seed-review check (T-30) does.
+  - It finds that seed's bytes by hash, on the base branch or in the repository's history.
+  - It compares the bytes with only `packVersion` and the generation or review id masked. Each
+    must appear exactly once.
+  - Every seed is checked before anything is written. Then it writes the records, sets the log
+    entry's review as `readReviewAt` would, and commits only those files.
+- **Observed on the base's real seed (scratch copy):**
+  - GEN-024 regenerated with only the version and id changed got its record.
+  - With one more byte changed, it was refused.
+- **Tests:** `test_seed_record_proposal.py`, 9 tests, on a patched copy of the driver.
+  - **Written after the module's first draft, not before it.** The refusal paths were also checked
+    on the real seed, where a one-byte change was refused.
+
+### Item 7: checkpoints after each build round and at a crash (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): "periodic repository
+  checkpoints during a stage: upload a bundle every N minutes or after each build round".
+- **Already there (T043, Observed in `progress.py`):** a checkpoint every 15 minutes
+  (`SDD_CHECKPOINT_SECONDS`), scanned for secrets before upload. Until now only `peek` used it.
+- **Added:**
+  - **After each build round:** the progress watch brings the next checkpoint forward at once when
+    the driver logs a new round in `.sdd-verify/build-rounds.log`. Rounds logged before the watch
+    began bring none.
+  - **At a crash:** `hand_back_after_crash` writes one last checkpoint first, scanned like the
+    others; one holding a secret is never uploaded. F-034 crashed after its whole stage had run,
+    so this copy would have held all of it.
+  - **`pull` after a crash:** it fetches the checkpoint into the peek ref, as `peek` does, and names
+    the one command that keeps it: `git -C .sdd/worktrees/F-NNN merge --ff-only refs/sdd-cloud/peek/F-NNN`.
+    It keeps nothing by itself: the checkpoint is the worktree mid-way, and a person, or the
+    coordinator, decides. The driver state stays as it was sent, so the next run repeats the
+    stage, starting from the kept work.
+- **Deploy:** the job half needs the image rebuild, and the `pull` half arrives with the base merge.
+- **Tests:** `test_checkpoint_rounds_and_crash.py`, 4 tests. 3 failed before the change; the
+  secret test held because nothing was uploaded yet.
+
+### Item 5(b): the driver reads DLG-001 from the base branch, as a patch (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner's OK (about 05:00).
+  - On 10 Dec, F-040's `sdd approve --by claude-coordinator` was refused as "a bot or agent
+    account": its worktree had no copy of DLG-001.
+- **Why a patch:** the repository's guard hook does not let this session write
+  `tools/sdd_governed.py`, and an OK relayed by another session does not lift a hook.
+  - The proposal is `docs/proposals/delegation-from-base-branch.md`, with its patch beside it.
+- **The change:** `delegated_agent` reads DLG-001 as committed at HEAD of the main checkout that the
+  folder belongs to (`git rev-parse --git-common-dir`, then `git show HEAD:<path>`). Outside git, it
+  reads the file as it is. The rest of the bot check is unchanged.
+- **Observed:** a scratch copy of the unpatched module gives `False` for a worktree older than
+  DLG-001. The patched module gives `True`.
+- **Not changed (human-owned, outside the OK):** `governance/scripts/check_gate.py`
+  `is_delegated_agent` reads the same way, from the folder it checks (Inferred risk, not seen).
+- **Tests:** `test_delegation_from_base.py`, 6 tests. They apply the patch to a copy of the module.
+  Once the owner has applied it, they run on the module as it is.
+
+### Item 5(a): `sdd-cloud decide --accept-blocking` (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner's OK (about 05:00).
+  - `sdd approve` refuses a reviewed gate with blocking checks unless given `--accept-blocking`,
+    and `decide` had no way to pass it on.
+- **The change:** `decide` passes `--accept-blocking` to `sdd approve` unchanged. It refuses the
+  flag on a rejection.
+- **In a Claude Code session,** the flag also needs `-m`. DLG-001 lets the coordinator approve past
+  blocking findings only "after recording a written decision for each" (lines 23 and 24), and `-m`
+  is that decision's text on the approval.
+  - **ASSUMPTION:** the coordinator still keeps the fuller entry in its decision log; `-m` is the
+    minimum the command can check.
+- **Tests:** `test_decide_accept_blocking.py`, 4 tests, which record the arguments handed to the
+  driver.
+
+### Phase 2 finding 2, built: `sdd-cloud release-quarantine` (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 4 of the overnight
+  retrospective.
+  - The night before, fetching a quarantined bundle by hand failed with "couldn't find remote ref
+    HEAD", because the bundle holds only the feature branch.
+- **The command:** `sdd-cloud release-quarantine F-NNN --reason "..."` (`cli.release_quarantine`).
+  - It refuses with no reason, with a lease that is not `held`, and with a result that is not
+    `secret-found` (it says to use `pull` instead).
+  - It shows each finding (rule, file, commit) and asks `[y/N]`.
+  - It is a person-only command, like `lease break`: `ask` answers no when there is no terminal,
+    so an agent or a script cannot release.
+  - On a yes, it brings the quarantined outputs back the way `pull` does (`bring_back`, now shared
+    by both). It fetches `refs/heads/sdd/F-NNN` from the bundle by name, not HEAD.
+  - It writes `quarantine_released` to the laptop's audit trail, with `by`, `reason`, `run_id` and
+    the findings.
+- **`pull`'s refusal** for a `secret-found` result now names `release-quarantine` as well as
+  `lease break`.
+- **ASSUMPTION:** releasing is a person's decision that FR-34 did not name. The owner asked for it
+  through the coordinator (finding 2's PROPOSAL). It is not in DLG-001's command list for the
+  delegate, and the code refuses without a terminal anyway.
+- **Tests:** `test_release_quarantine.py`, 4 tests. The quarantine comes from the job's own
+  credential check, which is reliable; the gitleaks rule is not, because its key is random.
+- **A laptop command:** it reaches the main checkout when this branch is merged into the base. No
+  image rebuild is needed.
+
+#### After a lease break: `--run RUN_ID` (11 Dec 2026)
+
+- **Asked by** the coordinator, for F-040 (run `F-040-20261210T112900-bbac`) and F-035 (run
+  `F-035-20261210T105944-a1e9`).
+  - At about 04:20 the owner broke both leases and fetched the quarantined bundles by hand. They
+    fast-forwarded both branches, but the driver state was still as sent.
+- **Before this change:** `release-quarantine` refused, because a lease break deletes the lease.
+- **Now:** `--run` names the run when there is no lease.
+  - It still checks that run's result is `secret-found`, and it still asks first.
+  - The question says the laptop's driver state will be replaced by the run's.
+  - It brings the outputs back as `pull` does: the branch moves only by fast-forward, which is a
+    no-op when it is already there.
+  - It refuses before any state changes if the worktree is dirty or the branch has laptop-only
+    commits.
+- **With a lease,** `--run` must match the lease's run.
+- **The audit event** records `after_lease_break`.
+- **Tests:** 4 more in `test_release_quarantine.py`, which failed before the change.
+
+### T036 finding 13: a crashed job gives the feature back (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 3 of the overnight
+  retrospective.
+  - After F-034's crash (finding 11), the lease was marked `failed`. Only a person's
+    `sdd-cloud lease break` could give the feature back.
+- **What the job does now** (`entrypoint.hand_back_after_crash`), on an unexpected exception after
+  it holds the lease:
+  - It keeps nothing from the stage, because a crash can stop it half way through a commit or a
+    merge.
+  - It uploads the stage log, with the error and traceback added, as the attempt's outputs.
+  - It writes a result with `result: infrastructure-error` and `as_sent: true`, and moves the lease
+    `running` → `held`, a move the lease rules already allow ("the job wrote its result").
+  - It exits 0, because a retry would meet the same fault. If the hand-back itself fails, it exits
+    1 as before.
+- **A crash before the job holds the lease** changes nothing: exit 1, as before.
+- **`pull`** (`cli.give_back_after_crash`): for an `as_sent` result, it keeps the log and gives the
+  feature back with its branch and driver state as they were sent. The coordinator can run it
+  under DLG-001, with no lease break.
+- **Deploy both halves together (Inferred).** `pull` runs from the base branch's copy of sdd-cloud
+  on the laptop, while the job runs the image. An older `pull` expects a `repo.bundle` that a crash
+  result does not have, and stops with an error. So merge this change into the base when the image
+  is rebuilt.
+- **Tests:** `test_crash_hand_back.py`, 3 tests. The job runs in the test's own process, with the
+  commit step made to fail as F-034's did.
+
+### T036 finding 12: a build stage ends at once when its agent stops for a person (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 2 of the overnight
+  retrospective. F-033 ran build rounds 8 and 9 after its agent had stopped on a refused command,
+  and neither round changed anything.
+- **What the job does now** (`sdd_cloud/stop_watch.py`, `entrypoint.run_stage`):
+  - It applies to heavy stages only, the ones that build or test.
+  - The job checks the stage every 60 s (`WATCH_SECONDS`). A person is needed when either is true
+    since the stage began:
+    - the agent wrote a new stop note;
+    - an agent's status block says `STATUS: stopped`, and the worktree has not changed since the
+      status block before it.
+  - The job then presses Ctrl-C (SIGINT) on the driver's process group, as a person would on the
+    laptop. Spec Kit records the run as `paused` at its step, which the driver shows as
+    `failed <step>`.
+  - The result is `stopped` at that step, with the stop note if there is one. The job log says
+    why. The work so far goes back as usual, and after the person acts, `sdd retry` or a cloud run
+    resumes from that step.
+  - After 120 s (`INTERRUPT_GRACE_SECONDS`) with the driver still running, the job sends SIGKILL.
+- **Choices (PROPOSAL):**
+  - Any new stop note counts, whatever its reason. A1 makes a stop note a request for a person, so
+    a refused command, a missing approval and a missing seed record are all covered. Telling an
+    environment stop from a code stop would mean reading the note's text.
+  - A stop after a change lets the stage go on, because the next round may build on that change.
+  - Light stages (specify, plan, tasks) are not watched: their stretch ends at a gate anyway.
+- **Checked on the real engine (Observed, laptop, Spec Kit 0.12.11, 11 Dec 2026):**
+  - A throwaway two-step workflow got Ctrl-C to its process group during step 1. It was saved as
+    `paused` at that step, and `specify workflow resume` re-ran step 1 and step 2, ending
+    `completed`.
+  - In the code, `run` and `resume` both catch `KeyboardInterrupt` and save `PAUSED`.
+  - The committed tests use a stand-in driver and child. They check that Ctrl-C reaches the whole
+    group; they do not run Spec Kit itself.
+- **Tests:** `test_stop_watch.py`, 10 tests.
+
+### T036 finding 11: a builder-mode merge crashed with "Argument list too long" (11 Dec 2026)
+
+- **Reported by the coordinator:** F-034's run `F-034-20261210T111148-1f0e` (builder mode, a
+  606-commit merge of the base) crashed after the revise round succeeded:
+  `OSError: [Errno 7] Argument list too long: git`, from `finish_builder_merge` in `commit_wip`.
+- **Cause (Observed in the code):** `commit_wip` gave git the commit message as one argument
+  (`-m <message>`), and the message named every changed file. About 1,960 names went over Linux's
+  limit of 128 KiB on a single argument. macOS has no such limit, so the laptop tests passed.
+- **Fix:**
+  - The message goes to git on stdin (`commit -F -`), so its length has no limit.
+  - It names at most 200 files (`MESSAGE_FILE_LIMIT`), then "and N more". Git itself still
+    records every file.
+  - No code reads the list back.
+- **Test (failing first, with F-034's own error):**
+  `test_fr14_a_wip_commit_of_thousands_of_files_names_200_and_keeps_them_all`.
+  - It commits 3,000 files, about 240 KB of names.
+  - A fixture makes `subprocess.run` refuse an argument over the Linux limit, as the job's Linux
+    does.
+- **Not recovered:** F-034's revise work existed only in that job's container. The progress thread
+  uploads logs, not the repository.
+- **Needs an image rebuild** (owner). Until then, the coordinator merges big bases on the laptop and
+  sends no cloud run with `--merge`.
+
 ### T036 finding 6: an exported SDD_HOME (10 Dec 2026)
 
 - **What happened (Observed by the coordinator):** `SDD_HOME=/private/tmp/sdd-cloud-probe`,
