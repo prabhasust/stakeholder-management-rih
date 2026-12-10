@@ -103,9 +103,9 @@ async function openStakeholders(page: Page): Promise<void> {
 
 /** Saves a view of the list as it is, and returns the step that deletes it again. */
 async function savedView(page: Page, chart: string): Promise<() => Promise<void>> {
-  const name = `Active people ${Date.now() % 100_000}`;
+  const name = `Cooling relationships ${Date.now() % 100_000}`;
   await openStakeholders(page);
-  await list(page).getByTestId("list-filters").getByLabel("Filter by status").selectOption("active");
+  await list(page).getByTestId("list-filters").getByLabel("Filter by relationship status").selectOption("cooling");
   await openViewsMenu(page);
   await page.getByRole("menuitem", { name: "Save current filters…" }).click();
   const dialog = page.getByRole("dialog", { name: "Save current filters" });

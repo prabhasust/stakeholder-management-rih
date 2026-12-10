@@ -5,6 +5,8 @@ import { FIXED_VIEWERS } from "../../data/synthetic/reports-answer-key";
 import { moveTo, signInAsSeeded } from "./framework-support";
 
 const list = (page: Page) => page.getByTestId("stakeholder-list");
+// F-025 (CR-F025-03 part B) put the relationship status filter in place of the record status filter, so these tests filter
+// by relationship status. The signed-in engager holds the column profile, so the filter is offered.
 const filter = (page: Page, name: string) => page.getByTestId("list-filters").getByLabel(`Filter by ${name}`);
 
 async function openStakeholders(page: Page): Promise<void> {
@@ -54,16 +56,16 @@ async function listRowCount(page: Page): Promise<number> {
 
 test("fr_021 a view is saved, reopened with the same filters, renamed and deleted", async ({ page }) => {
   await openStakeholders(page);
-  await filter(page, "status").selectOption("active");
+  await filter(page, "relationship status").selectOption("cooling");
   await filter(page, "organisation").selectOption({ index: 1 });
   await filter(page, "role seen").selectOption({ index: 1 });
-  const chosen = await Promise.all(["status", "organisation", "role seen"].map((name) => filter(page, name).inputValue()));
-  await saveView(page, "Active in one organisation");
+  const chosen = await Promise.all(["relationship status", "organisation", "role seen"].map((name) => filter(page, name).inputValue()));
+  await saveView(page, "Cooling in one organisation");
 
   await list(page).getByRole("button", { name: "Clear filters" }).first().click();
-  await expect(filter(page, "status")).toHaveValue("");
-  await fromViewsMenu(page, "Active in one organisation", "menuitemradio");
-  await expect(filter(page, "status")).toHaveValue(chosen[0]);
+  await expect(filter(page, "relationship status")).toHaveValue("");
+  await fromViewsMenu(page, "Cooling in one organisation", "menuitemradio");
+  await expect(filter(page, "relationship status")).toHaveValue(chosen[0]);
   await expect(filter(page, "organisation")).toHaveValue(chosen[1]);
   await expect(filter(page, "role seen")).toHaveValue(chosen[2]);
   await expect(page.getByText("Some saved filter values are no longer available")).toHaveCount(0);
@@ -104,7 +106,7 @@ test("nfr_ux_04 the open Views menu is wholly on the screen", async ({ page }) =
 
 test("fr_022 the chart's total is the list's row count, every bar says its value and number, with a table", async ({ page }) => {
   await openStakeholders(page);
-  await filter(page, "status").selectOption("active");
+  await filter(page, "relationship status").selectOption("cooling");
   await saveView(page, "Chart by organisation", "Organisation");
 
   const chart = list(page).getByTestId("view-chart");
