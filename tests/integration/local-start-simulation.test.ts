@@ -29,8 +29,7 @@ const OUTLOOK_PART_FOR_SEED: Record<string, string> = {
 const partForSeed = (seed: string) => OUTLOOK_PART_FOR_SEED[seed] ?? `mock-${seed.toUpperCase()}`;
 const start = (lines: string[] = []) => startSystem({ write: (line) => lines.push(line), outputFolder: mkdtempSync(join(tmpdir(), "f043-start-")) });
 
-// F-037: starting every part, the two public-source mocks included, takes longer than the 5 s default (as in the sibling start tests).
-describe("F-043 local start", { timeout: 300_000 }, () => {
+describe("F-043 local start", () => {
   it("FR-030 prints a ready line for each part with every non-loopback connection refused, then the elapsed seconds, and succeeds", async () => {
     const attempted: string[] = [];
     const connect = net.Socket.prototype.connect;
