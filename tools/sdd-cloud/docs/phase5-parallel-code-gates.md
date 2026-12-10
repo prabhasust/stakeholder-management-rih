@@ -4,6 +4,8 @@
 
 **Decided (the owner, in this session's chat, 11 Dec 2026):** part A with 8 shards at the heavy size (DEC-SDDC-GATE-01). Part A is tasks T075 to T080 in `tasks.md`; parts B to E come back for review first.
 
+**Part B started (the owner, 11 Dec 2026: "Start part B").** Its inventory ([`phase5-numbers-inventory.md`](phase5-numbers-inventory.md), T081) proposes one change to row B below. Instead of building with provisional numbers, the merge step finds a collision after the fact and renumbers the feature's number, so agents' instructions do not change. That waits for the owner's OK.
+
 **Name:** `tasks.md` already has a "Phase 5: portability and hardening" (T053 to T058). In `tasks.md` this work is "Parallel code gates, part A (T075 to T080)", after Phase 5.
 
 ## The problem (Source: the brief)

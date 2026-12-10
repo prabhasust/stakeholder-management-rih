@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 80 tasks: six phases, then part A of the parallel code gates (T075 to T080, 11 Dec 2026). T059 to T074 were added after the first draft; they sit in their
+**Size:** 85 tasks: six phases, then parts A and B of the parallel code gates (T075 to T085, 11 Dec 2026). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -159,7 +159,16 @@ Plan: [`phase5-parallel-code-gates.md`](phase5-parallel-code-gates.md). DEC-SDDC
 - [x] T079 [FR-59, NFR-16] Terraform (tests first): the `sdd-gate-suite` job with `gate_suite_shards` + 1 tasks, all in parallel, at the heavy size, with its own identity, which uses the state bucket only and reads no secret. — `terraform/jobs.tf`, `terraform/iam.tf`, `terraform/variables.tf`, `terraform/tests/gate-suite.tftest.hcl` — verified by: `terraform test`
 - [ ] T080 **(owner)** Apply the Terraform, rebuild the image, check that 9 tasks at 8 vCPU fit the Cloud Run CPU quota in `australia-southeast1` with the 10 stage slots, then run one gate suite on a feature at its pr gate and compare it with that feature's own full `npm test`. — evidence: the report and the times — verified by: NFR-16, and the first of the five suites DEC-SDDC-GATE-01 re-checks
 
-## Traceability
+## Parallel code gates, part B (T081 to T085)
+
+Part B renumbers what collides when a feature merges the base (FR-61). The inventory is T081; the rest waits for the owner's OK of its two decisions (after-the-fact renumbering; a G3 made stale by renumbering is re-approved at the code gate).
+
+- [x] T081 [FR-61] Inventory each numbered thing: where it is set, where it is referenced, the collisions so far, and the renumbering rule. — `docs/phase5-numbers-inventory.md` — verified by: review
+- [ ] T082 [FR-61] Write the failing merge-step tests on synthetic repositories: two features that both took pack 2.19.0, RS-24, architecture section 22 and seed rule R10; the second gets 2.20.0, RS-25, section 23 and R11 in every line it added, and nowhere else; a human-owned file and a history line are left as they were and listed; an approved artifact that changed is listed; a change to an approved `spec.md` stops the step; a conflict that is not an append stops the step; running it twice changes nothing. — `tools/sdd-cloud/tests/test_merge_step.py` — verified by: the tests fail
+- [ ] T083 [FR-61] Build the `numbers` settings and the renumbering commit on the feature branch. — `sdd_cloud/config.py`, `sdd_cloud/merge_step.py`, `sdd-cloud.yaml` — verified by: T082's renumbering tests pass
+- [ ] T084 [FR-61] Build the merge of the base after renumbering: appends to a numbered list keep the base's entries, then the feature's; any other conflict stops for the builder. — `sdd_cloud/merge_step.py` — verified by: T082's merge tests pass
+- [ ] T085 [FR-61, NFR-15] Build `sdd-cloud merge-step F-NNN` on the laptop, with its report of what was renumbered, what must be re-approved and what a person must look at. — `sdd_cloud/cli.py` — verified by: T082's command tests pass
+
 
 | Requirement | Tasks |
 |---|---|
@@ -175,6 +184,7 @@ Plan: [`phase5-parallel-code-gates.md`](phase5-parallel-code-gates.md). DEC-SDDC
 | FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054 |
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
 | FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080 |
+| FR-61 (parallel code gates, part B) | T081 to T085 |
 | SC-01 | T017, T020 |
 | SC-02, SC-03, SC-05, SC-10 | T036, T047 |
 | SC-06, SC-07, SC-08 | T013, T058 |

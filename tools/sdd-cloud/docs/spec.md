@@ -290,6 +290,12 @@ the result back, as if it had run on the laptop.
 | FR-59 | `sdd-cloud gate-suite F-NNN` sends the head commit of the feature's branch and starts `sdd-gate-suite`, one execution of shards + 1 tasks. Task *i* (for *i* below the shard count) installs the packages and runs the unit and integration suite's shard *i+1* of *N*; the last task runs gitleaks over merge base..head and the feature's browser specs. `sdd-cloud gate-suite F-NNN --report <suite id>` joins the tasks' results into one report. The verdict is `passed` only when every task reported and nothing failed; a task with no result makes it `incomplete`, and any failure makes it `failed`. The commands and the shard count come from `gate_suite` in `sdd-cloud.yaml`. |
 | FR-60 | The gate suite's report is evidence a person can check: the commit tested and its merge base; each test file's result and time, with the failed tests named; the gitleaks range and findings; the browser specs run (the feature's new or changed specs under the browser test folder, and the always-run set); and where each task's log is kept in the state bucket. No Claude credential reaches the suite. |
 
+### Parallel code gates, part B (PROPOSAL until the owner's OK of the inventory, 11 Dec 2026)
+
+| ID | Requirement |
+|---|---|
+| FR-61 | A merge step brings the base into a feature branch. Each number of a numbered series that both the feature and the base added since their merge base (the series are listed under `numbers` in `sdd-cloud.yaml`: the pack version, architecture sections, record-store rules, seed-routing rules) gets the next free number after the base's. The step rewrites a number only in lines the feature added, never in a human-owned path or a generated folder. It lists every approved artifact it changed and every human-owned file that names a renumbered id. It stops for a person when a change would touch an approved `spec.md`, or a conflict is not an append to a numbered list. Running it twice changes nothing. Inventory: `docs/phase5-numbers-inventory.md`. |
+
 ## 6. Non-functional requirements
 
 | ID | Area | Requirement |
