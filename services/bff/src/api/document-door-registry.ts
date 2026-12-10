@@ -6,6 +6,7 @@ import { getDocumentDoor, getDocumentSettingsDoor, listRecordDocumentsDoor, open
 import {
   addDocumentPersonLinkDoor, addDocumentRecordLinkDoor, endDocumentPersonLinkDoor, endDocumentRecordLinkDoor,
 } from "./document-link-doors";
+import { changeDocumentSettingDoor } from "./document-settings-doors";
 import { retryDocumentLabelDoor, uploadDocumentDoor } from "./document-write-doors";
 
 const BUILT_DOCUMENT_DOORS: Partial<Record<DocumentOperation, DocumentDoor>> = {
@@ -19,6 +20,7 @@ const BUILT_DOCUMENT_DOORS: Partial<Record<DocumentOperation, DocumentDoor>> = {
   endDocumentRecordLink: endDocumentRecordLinkDoor,
   addDocumentPersonLink: addDocumentPersonLinkDoor,
   endDocumentPersonLink: endDocumentPersonLinkDoor,
+  changeDocumentSetting: changeDocumentSettingDoor,
 };
 
 export async function serveDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {

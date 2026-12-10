@@ -32,8 +32,15 @@ const NON_ADMIN_PERSONAS = ["lead", "steward", "engagerOwner", "engagerGeneral",
 
 const adminToken = () => system.tokenFor(userOf("admin"));
 
+/** A setting value as the tests read it: each key's one list. */
+interface SettingValue {
+  types: Array<{ code: string; name: string; active: boolean }>;
+  fileTypes: Array<{ extension: string; name: string; active: boolean; editInMicrosoft365: boolean }>;
+  mappings: Array<{ parentTable: string; retentionLabelName: string }>;
+}
+
 /** The stored value and version of one setting, as the settings door gives them. */
-async function current(key: string): Promise<{ value: any; version: string }> {
+async function current(key: string): Promise<{ value: SettingValue; version: string }> {
   const reply = await documentDoors.settings(system, await adminToken());
   return reply.body[SLOT_OF_KEY[key]];
 }

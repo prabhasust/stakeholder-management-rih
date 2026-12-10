@@ -35,7 +35,8 @@ describe("fr_008 document types", () => {
   });
 
   it("accepts any good list when there is no row yet", () => {
-    expect(typesProblem({ types: [{ code: "formal-letter", name: "Formal letter", active: true }] }, undefined)).toBeUndefined();
+    const onlyOne = { types: [{ code: "formal-letter", name: "Formal letter", active: true }] };
+    expect(settingValueProblem("documents.types", onlyOne, undefined, RETENTION_LIST)).toBeUndefined();
   });
 
   it("refuses a removed code, and names it", () => {
