@@ -751,6 +751,32 @@ def cmd_another_round(a) -> int:
     return 0 if verdict == ANOTHER_ROUND else 1
 
 
+def cmd_seed_record(a) -> int:
+    """WVR-SEED-01: for each seed the feature regenerated only for a new pack version, write the review
+    record for the coordinator agent and commit it with the generation log (tools/sdd_seed_record.py).
+    Any other seed is refused, nothing is written, and the product owner reviews it."""
+    import sdd_seed_record as seeds
+    refuse_if_cloud(a.id)
+    load_manifest()
+    st, detail = status_of(a.id, fdef(a.id))
+    if st == "running":
+        die(f"{a.id} is running ({detail}); record its seeds once it stops")
+    wt = Path(load_state(a.id).get("worktree") or "")
+    if not wt.is_dir():
+        die(f"{a.id} has no worktree")
+    try:
+        written = seeds.record_version_only_seeds(wt, a.id, base_branch(), dt.date.today())
+    except seeds.SeedRefused as refused:
+        die(f"{a.id}: no seed record written: {refused}")
+    if not written:
+        print(f"{a.id}: every seed has its approved review record; nothing to record")
+        return 0
+    audit("seed_record_written", a.id, records=written, reviewer=seeds.REVIEWER, waiver="WVR-SEED-01")
+    for path in written:
+        print(f"{a.id}: wrote and committed {path} (reviewer {seeds.REVIEWER}, WVR-SEED-01)")
+    return 0
+
+
 # --------------------------------------------------------------------------- run launching
 def launch(fid: str, workflow: str, inputs: dict, extra: dict) -> None:
     """Create the worktree + branch for a run and start its workflow (stops at the first open gate)."""
@@ -1595,6 +1621,9 @@ def main() -> int:
     p = add("open-tasks", cmd_open_tasks, "[workflow] exit 1 while tasks.md still has unticked tasks")
     p.add_argument("id")
     p = add("another-round", cmd_another_round, "[workflow] exit 0 when another build round should run")
+    p.add_argument("id")
+    p = add("seed-record", cmd_seed_record, "WVR-SEED-01: record a version-only seed regeneration "
+            "for the coordinator agent")
     p.add_argument("id")
 
     a = ap.parse_args()
