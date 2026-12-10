@@ -21,7 +21,7 @@ const TESTERS = ["engagerGeneral", "engagerOwner", "retailEngager", "execFull", 
 type Key = {
   pack: { packVersion: string; stakeholders: Record<string, { itemId: string }>; testers: Record<string, string> };
   items: Array<{ caseId: string; itemId: string; type: string; links: unknown[]; boardColumnAtT: string | null }>;
-  views: Array<{ viewId: string; tester: string; door: string; query: Record<string, string>; expected: Record<string, any> }>;
+  views: Array<{ viewId: string; tester: string; door: string; query: Record<string, string>; expected: Record<string, unknown> }>;
   ownerChoices: Record<string, string[]>; refusals: Array<{ method: string; expectedStatus: number }>;
   logged: Record<string, string[]>; connectorTests: Array<{ door: string; fault: string }>;
 };

@@ -45,6 +45,19 @@ export interface CommitmentAnswerKeyInputs {
   users: readonly SeededHubUserEntry[];
   /** The `access.hiddenFields` setting: a user without the column profile sees `commitment.description` empty when it is named. */
   hiddenFields: readonly string[];
+  /**
+   * Commitments a later feature seeded (F-026's) that sit on the same people's timelines. They are timeline entries and
+   * nothing else here: the list, the board and the pages still hold the named cases only. Cancelled ones are left out,
+   * because the page does not show them (UI-02).
+   */
+  otherFeatureCommitments?: readonly OtherFeatureCommitment[];
+}
+/** What the timeline needs of a commitment another feature seeded. */
+export interface OtherFeatureCommitment {
+  id: string; scope: string; sensitivity: Sensitivity; status: "open" | "in-progress" | "done"; removal: null; dueOffsetDays: number;
+  links: Array<{ personId: string; personNumber: number; scope: string; sensitivity: Sensitivity }>;
+  /** Where the link's person is held, for a person that is not one of F-021's placeholder people. */
+  personScope: string; personSensitivity: Sensitivity;
 }
 
 const TODAY = "2026-12-01";
@@ -72,8 +85,8 @@ export function createCommitmentAnswerKey(inputs: CommitmentAnswerKeyInputs): Co
   // -------------------------------------------------------------------------------------------
   // The due-date rules, written again here from data-model section 3 (never imported from the hub)
 
-  const isOpen = (one: LaidCommitment) => (one.status === "open" || one.status === "in-progress") && one.removal === null;
-  const dueState = (one: LaidCommitment): DueState => {
+  const isOpen = (one: Pick<LaidCommitment, "status" | "removal">) => (one.status === "open" || one.status === "in-progress") && one.removal === null;
+  const dueState = (one: Pick<LaidCommitment, "status" | "removal" | "dueOffsetDays">): DueState => {
     if (!isOpen(one)) return "none";
     if (one.dueOffsetDays < 0) return "overdue";
     return one.dueOffsetDays <= 7 ? "due-soon" : "none";
@@ -168,8 +181,13 @@ export function createCommitmentAnswerKey(inputs: CommitmentAnswerKeyInputs): Co
     const personLists = [...new Map(people.map((link) => [link.personId, link])).values()]
       .map((link) => ({ recordId: link.personId, listed, overdueMarked: listed && dueState(one) === "overdue" }));
     const first = people[0];
-    const onTimeline = first ? all.filter((other) => other.removal === null && sees(userId, other) && other.links.some((link) => link.personId === first.personId && personVisible(userId, link))) : [];
-    const groupOf = (other: LaidCommitment): "overdue" | "upcoming" | "history" => (dueState(other) === "overdue" ? "overdue" : isOpen(other) ? "upcoming" : "history");
+    const named = first ? all.filter((other) => other.removal === null && sees(userId, other) && other.links.some((link) => link.personId === first.personId && personVisible(userId, link))) : [];
+    // Another feature's commitments on the same person: seen when the commitment, the link and the person are all seen.
+    const others = first ? (inputs.otherFeatureCommitments ?? []).filter((other) => sees(userId, other)
+      && other.links.some((link) => link.personId === first.personId && seesOther(userId, "srih_links", link.scope, link.sensitivity)
+        && (link.personNumber < 3000 ? personVisible(userId, link as LaidCommitment["links"][number]) : seesOther(userId, "contacts", other.personScope, other.personSensitivity)))) : [];
+    const onTimeline: Array<Pick<LaidCommitment, "id" | "status" | "removal" | "dueOffsetDays">> = [...named, ...others];
+    const groupOf = (other: Pick<LaidCommitment, "status" | "removal" | "dueOffsetDays">): "overdue" | "upcoming" | "history" => (dueState(other) === "overdue" ? "overdue" : isOpen(other) ? "upcoming" : "history");
     const rank = { overdue: 0, upcoming: 1, history: 2 };
     const ordered = [...onTimeline].sort((a, b) => rank[groupOf(a)] - rank[groupOf(b)] || a.dueOffsetDays - b.dueOffsetDays || a.id.localeCompare(b.id));
     const timelineEntries = listed ? ordered.map((other, position) => ({ recordId: other.id, group: groupOf(other), position })) : [];

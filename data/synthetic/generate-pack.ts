@@ -490,12 +490,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const registerItemIds = new Set(registerItems.map((item) => item.itemId));
   const linkedRows = recordsSeedRows.filter((row) => ["srih_interactions", "srih_links"].includes(String(row.mockSeedForm["@srih.entitySet"]))
     && !registerItemIds.has(row.itemId) && !row.itemId.startsWith("FAULT-") && row.mockSeedForm.statecode !== 1);
+  // F-026: the commitments, issues and risks the pages list as linked. The pages list every one a user may open that a visible link
+  // joins to a person, so the key reads them from the seed rows too (the store leaves removed ones out, as statecode 1).
+  const linkedArtefactRows = recordsSeedRows.filter((row) => ["srih_commitments", "srih_issues", "srih_risks"].includes(String(row.mockSeedForm["@srih.entitySet"]))
+    && !registerItemIds.has(row.itemId) && !row.itemId.startsWith("FAULT-") && row.mockSeedForm.statecode !== 1);
   const registerKey = createRegisterAnswerKey({
     packVersion: pack.packVersion,
     recordsSeedSha256: sha256Of(frameworkInputs.recordsSeedText),
     identitySeedSha256: sha256Of(frameworkInputs.identitySeedText),
     users: access.seededHubUsers,
-    registerItems: [...registerItems, ...linkedRows],
+    registerItems: [...registerItems, ...linkedRows, ...linkedArtefactRows],
     allOrganisationItems: pack.items.filter((item) => item.mockSeedForm?.["@srih.entitySet"] === "accounts"),
     register: registerInputs,
     hubAccounts: directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active").map((item) => {
@@ -530,12 +534,22 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-023 (FR-027): the risk answer key, from the risk plan and the risks earlier features seeded; written before the items.
   const riskKey = createRiskAnswerKey({
     packVersion: pack.packVersion, layout: riskLayout, users: access.seededHubUsers,
-    earlierRiskItems: [...hubItems, ...designSystemItems].filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_risks"),
+    // F-026's six risks are in the register too, so the key lists them (F-026 added them to this key).
+    earlierRiskItems: [...hubItems, ...designSystemItems, ...accountabilityItems].filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_risks"),
+    earlierLinkItems: accountabilityItems.filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_links"),
     hiddenFields: access.settings["access.hiddenFields"],
   });
   // F-021 (FR-033): the commitment answer key, from the commitment plan; written before the commitment items.
   const commitmentKey = createCommitmentAnswerKey({
     packVersion: pack.packVersion, layout: commitmentLayout, users: access.seededHubUsers, hiddenFields: access.settings["access.hiddenFields"],
+    // F-026's commitments are on the same people's timelines, so the key names them as timeline entries (F-026 added this).
+    otherFeatureCommitments: accountabilityLayout.cases
+      .filter((one) => one.type === "commitment" && one.removal === null && one.status !== "cancelled")
+      .map((one) => ({
+        id: one.id, scope: one.scope, sensitivity: one.sensitivity, status: one.status as "open" | "in-progress" | "done", removal: null,
+        dueOffsetDays: one.dueOffsetDays!, links: one.links.map((link) => ({ personId: link.personId, personNumber: link.personNumber, scope: link.scope, sensitivity: link.sensitivity })),
+        personScope: accountabilityLayout.plan.stakeholders.placement.scope, personSensitivity: accountabilityLayout.plan.stakeholders.placement.sensitivity,
+      })),
   });
   const commitmentGenerationLog: CommitmentGenerationLog = {
     packVersion: pack.packVersion,

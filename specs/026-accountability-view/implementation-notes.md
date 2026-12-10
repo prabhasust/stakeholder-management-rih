@@ -103,3 +103,29 @@ Phase 2 onward is not started in this session (see the status block). `tasks.md`
   Fixing them means editing each of these earlier tests to leave out F-026's rows, or changing which people F-026's items link to (T007 fixed S1, S2 and S3). The first is many edits; the second changes an approved layout. I chose neither. **A person decides.**
 - The rest of the failed list looks like load timeouts (`*-offline`, `local-start*`, `start-*`, `proxy-log`, `start-token`, `supplied-list-*`, `root-quality-commands`). They need a re-run on their own, not a full re-run.
 - **Not built:** T011 to T063.
+
+### PR-feedback round 4 (feedback #3), 10 Dec 2026: the 29 files made key-driven; T011 to T063 not built
+
+**Decision applied (coordinator, DLG-001):** the approved layout stays (T007, S1 to S3). The earlier features' answer keys now name F-026's rows, written by `generate-pack.ts`; the earlier tests read the answer from the key.
+
+**Key changes (all in `data/synthetic/`; `npm run generate` rewrites the three key files and their logs):**
+- `risk-answer-key.ts`, `generate-pack.ts`: F-026's six risks and their links are passed as `earlierRiskItems` / `earlierLinkItems`; the key reads an earlier risk's escalation and links from the items. This fixes the totals, cells, lists and ring-fence figures.
+- `commitment-answer-key.ts`, `generate-pack.ts`: new input `otherFeatureCommitments`; F-026's commitments are timeline entries on the people they link to (cancelled and removed ones are not, as the page says in UI-02). The list, board and page parts of the key are unchanged.
+- `register-answer-key.ts`, `generate-pack.ts`: the linked lists (`commitments`, `issues`, `risks`) were fixed empty; they now come from the seed rows a visible link joins to a visible person (every status counts, Q2; removed rows are left out).
+- `interaction-answer-key.ts`: a timeline works out `commitmentIds` (the commitments on it); the keyword filter's `entryIds` add those whose title holds the word, because the commitment kind keeps that filter only (F-021 TB-01). `commitmentIds` is not written to the key file: its schema (F-016 contract) refuses extra properties and is not changed. Tests read it from `keySeedView`, as `interaction-timeline-every-user.test.ts` already does.
+
+**Earlier tests changed, one line each. None loosens a check:**
+- `tests/system/risk-escalation-once.test.ts`: the lead's escalated list is the key's `{escalated: true}` view (it now holds `ACV-RSK-ESC`); the three named risks must still all be in it.
+- `tests/integration/risk-pack.test.ts`: escalated risks are the three named ones plus the plan's escalated F-026 risk, found by its plan title.
+- `tests/system/interaction-organisation-timeline.test.ts`, `interaction-timeline-every-user.test.ts`: commitment entries are checked as their own kind against `commitmentIds`; interaction entries are checked as before.
+- `tests/system/interaction-filters.test.ts`: the keyword case adds the commitments whose title holds the word.
+- `tests/support/interaction-doors.ts`: the optional `commitmentIds` on `KeyTimeline`.
+- `tests/system/interaction-request-id.test.ts`: the store-call count for each door is taken when its reply comes. The mock keeps its latest 100 calls only, and later doors push the first doors' calls out once tables above 100 rows are paged. The check (more than 0 store calls carry the id) is the same.
+- `tests/system/commitment-reminder-read.test.ts` and `tests/system/risk-read.test.ts`: a 60-second timeout on one test each (it took longer than the default 5 seconds with 10 more commitments and 6 more risks). Checks unchanged.
+- `tests/integration/accountability-answer-key.test.ts`: `any` replaced by `unknown` (lint).
+
+**Observed (targeted runs, `npm test -- <files>`):** the 29 files now pass except `commitment-faults.test.ts` (below). The run of 21 files (the 12 listed, the pack and key tests, `interaction-answer-key`, `framework-pack-items`) gave 259 passed, 4 failed: two in `commitment-faults`, two in `interaction-timeline` that were a load timeout and a reset (ECONNRESET) and passed on their own. `npm run type-check` and `npm run lint` pass. The full suite was not run (as told).
+
+**Not fixed, needs a decision (not a key matter):** `commitment-faults.test.ts` "duplicate: listCommitments / getCommitmentBoard give the same reply as a well store" fails. With 108 commitments the table is over one page of 100. In `duplicate` mode `mocks/record-store/faults.ts` `withDuplicateRow` makes room for the extra row by cutting the page's last row (`slice(0, MAX_PAGE_ROWS)`), but the next page starts at row 100, so row 100 is lost and the overdue total reads 12 where 13 is right. The 132 issues were already over 100, but no earlier test ran duplicate mode on issues. The cause is the mock, which `connector-impact.md` says F-026 does not change. Options: (1) a person lets F-026 fix the mock (in duplicate mode, cut the page to 99 rows so the next link and the page agree), with a G3 note; (2) keep the table at or below 100 rows (conflicts with FR-018's 108 commitments). I recommend (1). T011 and the fault tests of this feature (T019) will meet the same limit on the issues and risks reads.
+
+**Not built:** T011 to T063. T010 and T064 stay unticked: T010 names the full `npm test`, which is the coordinator's at the code gate. No task is committed in this round: the apply-feedback rule says not to commit, so the key and test changes above are in the working tree for one commit by the driver.
