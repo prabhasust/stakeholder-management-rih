@@ -86,7 +86,7 @@ export function AccountabilityFilterBar({ address, applied, droppedFilters, owne
       <Toolbar>
         <FilterSelect label="Owner" value={address.owner} options={owners.map((owner) => ({ value: owner.id, label: owner.displayName }))}
           onChange={(owner) => onChange(owner === undefined ? without(address, "owner") : { ...address, owner })} />
-        <RecordSearch label="Stakeholder" search={search} chosen={chosen} onChoose={(record) => {
+        <RecordSearch label="Stakeholder" inline search={search} chosen={chosen} onChoose={(record) => {
           setChosen(record);
           if (record !== undefined) set({ stakeholder: record.id, stakeholderKind: kindOf.current.get(record.id) });
         }} />

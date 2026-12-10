@@ -24,10 +24,12 @@
 .risk-field { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-2); }
 .risk-field textarea { width: 100%; box-sizing: border-box; }
 .risk-search { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
-/* In a filter toolbar (the accountability view) the search lines up with the pickers beside it: it drops the spacing
-   it keeps between the fields of a dialog, and its label looks like a picker's label (.filter-select label). */
-.toolbar > .risk-field { margin-bottom: 0; gap: 0; }
-.toolbar > .risk-field > label { font-size: var(--component-type-label-size); line-height: var(--line-box-chip); }
+/* In a row of filter pickers (the accountability view's toolbar) the search lines up with the pickers beside it: it
+   drops the spacing it keeps between the fields of a dialog, and its label looks like a picker's label (.filter-select
+   label). The search marks itself inline, rather than this sheet naming the shared toolbar's class, because a risk
+   rule may not restyle a shared part (F-023 FR-030). */
+.risk-field.risk-field-inline { margin-bottom: 0; gap: 0; }
+.risk-field-inline > label { font-size: var(--component-type-label-size); line-height: var(--line-box-chip); }
 
 /* A card's list of linked people, records or history lines: the words on the left, the row's action on the right. */
 .risk-list { margin: 0; padding: 0; list-style: none; }
