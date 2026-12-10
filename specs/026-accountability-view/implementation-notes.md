@@ -161,3 +161,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
   `services/bff/src/accountability/accountability-rules` (T013 builds it).
 - T014 — 10 Dec — `npx vitest run apps/web/src/shared/records/PinnedGroups.test.tsx` — **Observed** fail first: heading
   "Overdue (3)" where "Overdue" is wanted with `showCount={false}`; the default case passes.
+- T016 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): fails to load, `accountability-door-registry` does not exist yet.
