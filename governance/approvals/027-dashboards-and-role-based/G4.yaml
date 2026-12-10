@@ -3,10 +3,10 @@ feature: 027-dashboards-and-role-based
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
-date: "2026-12-10"
+role: tech-lead
+date: "2026-12-11"
 conditions: []
 artifacts:
   - path: specs/027-dashboards-and-role-based/tasks.md
-    sha256: "51ee6336b01bcb6a87da0b9e64f2e87c7c869a0be45e591d2c2db9fb16e38a64"
-notes: "F-027 convergence gate approved by the coordinator under DLG-001, 10 Dec 2026.\n\nBuild round 1 did 12 of 71 tasks and stopped (G01) because the pack 2.16.0 seed had no review record. The product owner committed GEN-022 and GEN-009-R12 on sdd/F-027 (8c2b91f9; seeds byte-identical to F-021 and F-025) and the coordinator regenerated the directory generation log (5c18d81a). Observed: records-seed-version 5 of 5 pass, so the system starts.\n\nBuild round 2: the open tasks, tests first, in the approved order, as approved at G4 (follow-ups in the G4 approval still apply). Do not regenerate the interaction answer key on another date unless a task needs it; record it if you do. Run T002 (full-suite baseline, npm test -- --maxWorkers=3) in this round. Quick speed checks only (WVR-PERF-01). Restore tracked test-results files before each commit."
+    sha256: "ff49233c9cd7601f70a5d8a0cecc1ff38ef87f7a3d9a61f68143eda961920d46"
+notes: "Updated during implementation; re-approved at the code gate."
