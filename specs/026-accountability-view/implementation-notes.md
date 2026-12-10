@@ -171,3 +171,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
 - T023 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): fails to load, `accountability-reads` does not exist yet.
 - T063 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): 8 failed (404 for every door call), the count check passes only once replies are checked.
 - T013 — 10 Dec — `npx vitest run tests/unit/accountability-rules.test.ts` — 10 passed (fail first at T012). The commitment path reuses F-021's `dueFactsOf`, so a stored status F-021 does not know reads as open, as on the commitments list.
+- T015 — 10 Dec — `npx vitest run apps/web/src/shared/records/PinnedGroups.test.tsx tests/unit/shared-records-board.test.tsx` — 15 passed (fail first at T014; F-021's board and pinned-group tests unchanged and green).
