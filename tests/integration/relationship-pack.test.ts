@@ -11,8 +11,12 @@ import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
-/** The commit F-025 was built on, whose records seed holds the 6 placeholder assessments and every earlier row. */
-const BASE_COMMIT = "5b840f5e";
+/**
+ * The base F-025 was last merged with (chore/sdd-factory-setup at 667727dca5, the second parent of the merge before the
+ * code gate), whose records seed holds the 6 placeholder assessments and every earlier row, F-021's included. (It was
+ * 5b840f5e, the commit F-025 was first built on; F-021 merged after that and changed earlier rows, as its own test allows.)
+ */
+const BASE_COMMIT = "667727dca5";
 const T = Date.UTC(2026, 11, 1);
 const DAY = 24 * 60 * 60 * 1000;
 const PLAN_PATH = "data/synthetic/config/relationship-plan.json";

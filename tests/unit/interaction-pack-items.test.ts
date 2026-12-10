@@ -299,7 +299,7 @@ describe("TS-29 every confirmed interaction meets FR-021 (FS-DM-02)", () => {
     }
     // The first few only, so a failure names the rule without printing every interaction.
     expect({ count: failures.length, first: failures.slice(0, 5) }).toEqual({ count: 0, first: [] });
-    // F-025 (pack 2.16.0) adds some 700 rows to the seed this loop reads, so the default five seconds is not enough;
+    // F-025 (pack 2.17.0) adds some 700 rows to the seed this loop reads, so the default five seconds is not enough;
     // the check is unchanged, only the time it is given.
   }, 60_000);
 });
