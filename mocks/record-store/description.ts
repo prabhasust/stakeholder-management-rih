@@ -50,6 +50,10 @@ const RULES: MockRule[] = [
   { ruleId: "RS-21", summary: "Rows of srih_riskescalations and srih_escalationevents are created and read only: every change, archive and delete is refused with 403, for every user." },
   // F-021 CR-F021-01. RS-22 is the next free id after RS-21; the duplicate RS-20 in SPEC.md is left alone.
   { ruleId: "RS-22", summary: "Rows of srih_commitmenthistories are created and read only: every change, archive and delete is refused with 403, for every user. The closure note reads as null for a user without the column profile." },
+  // F-024 CR-F024-01. RS-24 is the next free id after RS-23.
+  { ruleId: "RS-24", summary: "A change to srih_parenttable or srih_parentrecord of a document is refused with 400 naming the column: the record a document is stored with is set when it is created." },
+  { ruleId: "RS-25", summary: "A srih_documentlinks row whose linked record has another scope or sensitivity than its document is refused with 400 naming srih_linkedrecord. A store copy of the backend's rule; early warning only." },
+  { ruleId: "RS-26", summary: "Rows of srih_documenthistories are created and read only: every change, archive and delete is refused with 403, for every user. A srih_documentlinks row ends only by archive (RS-12) and is never deleted." },
   // F-021 CR-F021-01 part F (DEC-F021-01, narrowed).
   { ruleId: "RS-23", summary: "The reminder check persona reads only the listed commitment facts, the informed people, the commitment.reminders setting and, for a general commitment only, the title; any other column, table or write is refused with 403." },
 ];

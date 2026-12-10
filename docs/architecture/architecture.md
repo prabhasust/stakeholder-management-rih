@@ -5085,12 +5085,14 @@ Backend -> CON-05: storeDocument (as the user; folder of the parent's scope and 
 CON-05 -> SYS-004: upload {hubDocumentId}--{fileName} (conflictBehavior=fail; same bytes = success)
 CON-05 -> CON-12: applyLabels {sensitivity label of the level, retention label} (as the user)
 Backend -> CON-08: change set {create Document, documentTopics, history uploaded, interaction association if any}
-Backend --> Web app: 201 UploadResult {outcome stored | stored_label_not_applied, document}
+Backend --> Web app: 201 UploadResult {outcome stored | stored_label_not_applied | already_stored, document}
+                     [already_stored: the stored values are returned and nothing new is applied (M-26)]
 
 Failure paths:
 Limits broken -> 400 (file_empty, file_too_large "4 MB", file_name_refused, required_missing) before any store call;
                  after the settings read: file_type_not_allowed, not_on_list, retired_value; nothing stored
 Body over 5,600,000 characters -> 413 payload_too_large; read no further
+Same file already stored and then archived or soft-deleted -> 400 document_removed (M-27); nothing stored, not brought back
 Parent hidden or missing -> 404 one body; Approver or Executive -> 403, logged
 No retention mapping for the kind -> 400 no_retention_label (M-10); no settings -> 400 no_document_settings; nothing stored
 Documents mock down / slow 10 s / 429 / bad data -> 503 store_unavailable (M-23); nothing saved, queued or kept (Q6)

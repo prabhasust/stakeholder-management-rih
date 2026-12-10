@@ -242,7 +242,26 @@
           "enum": ["changeDocument", "changeDocumentResponsiblePerson", "addDocumentRecordLink", "endDocumentRecordLink", "addDocumentPersonLink", "endDocumentPersonLink", "removeDocument", "retryDocumentLabel", "openDocumentContent", "changeDocumentSetting", "editInMicrosoft365"]
         },
         "documentId": { "type": ["string", "null"], "format": "uuid" },
-        "input": { "type": "object", "description": "The request body or target, as the contract defines it for the operation." },
+        "input": {
+          "type": "object",
+          "description": "The request body or target, as the contract defines it for the operation. Only the names the contract's request bodies and path parameters use are allowed.",
+          "additionalProperties": false,
+          "properties": {
+            "title": { "type": "string", "maxLength": 200 },
+            "documentType": { "type": "string", "maxLength": 100 },
+            "documentDate": { "type": "string", "format": "date" },
+            "topics": { "type": "array", "maxItems": 20, "items": { "type": "string", "format": "uuid" } },
+            "responsiblePerson": { "type": "string", "format": "uuid" },
+            "table": { "type": "string", "maxLength": 40 },
+            "recordId": { "type": "string", "format": "uuid" },
+            "personId": { "type": "string", "format": "uuid" },
+            "roleId": { "type": "string", "format": "uuid" },
+            "linkId": { "type": "string", "format": "uuid" },
+            "kind": { "type": "string", "enum": ["soft-deleted", "archived"] },
+            "key": { "type": "string", "maxLength": 60 },
+            "value": {}
+          }
+        },
         "expected": {
           "type": "object",
           "additionalProperties": false,

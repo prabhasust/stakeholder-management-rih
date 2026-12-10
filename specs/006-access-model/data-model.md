@@ -280,7 +280,7 @@ New table `srih_incompletemove` (table 27, F-005's table list and `table-rules.t
 | `state` | `held` \| `completed` | `completed` is set by F-007's call `completeMove(documentId)`; F-006 never sets it |
 
 Rules:
-1. The bound action (RS-14) creates one `held` row per Document the moved record links to, in the same transaction. A failed row write rolls back the whole change.
+1. The bound action (RS-14) creates one `held` row per Document that moves with the record, in the same transaction. A failed row write rolls back the whole change. **F-024 CR-F024-02 part A:** the Documents that move with a record are those whose `parentRecord` is the record. A person or further record a Document is only linked to moves nothing. A Document with no `parentRecord` (written before F-024) keeps the earlier selection: the artefact of a link whose person is the record.
 2. A read of a Document returns the derived field `moveStatus` = `moving` while a `held` row exists for it, and no `moveStatus` otherwise. It is derived, never typed in by a caller.
 3. **While `moving` the Document stays visible only where it was visible before the move and where the record now is: to users who can see both** (the narrower of old and new), so a move never widens visibility. This is the same stricter-of-the-two rule as the link rule (AM-06). *Reviewer note: this narrows access to a moving document; F-007 owns the final placement.*
 4. F-006 builds no move of the file and no `completeMove` caller; the test uses a stand-in that completes the row (T-SCH-06).

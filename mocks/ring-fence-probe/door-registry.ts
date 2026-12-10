@@ -92,6 +92,9 @@ export const RECORD_DOORS = [
   "listInteractionTypes",
   // F-018 T017 (CR-F018-06): the documents of one interaction.
   "interaction-documents",
+  // F-024 T014 (CR-F024-02 C): the four document read doors under `records-interface`. The content door is
+  // `document-content`, one of the document doors below.
+  "document-tab", "document-one", "document-history", "document-settings",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -121,6 +124,18 @@ export interface RecordDoorReport {
 
 /** Makes one HTTPS call to the started backend as the user, trusting only the local certificate. */
 export type RecordDoorSender = (method: string, path: string, token: string, body?: unknown) => Promise<DoorReply>;
+
+/** The drive word the document doors are asked with: a hidden or unknown document gets the same 404 whatever the drive. */
+const PROBE_DRIVE = "probe-drive";
+
+/** The record kind word of F-024's `{table}` path segment for a store table name; a table with no kind is asked as a person. */
+function documentRecordKindOf(table: string): string {
+  const kinds: Record<string, string> = {
+    organisation: "organisation", person: "person", interaction: "interaction", commitment: "commitment", risk: "risk",
+    issue: "issue", position: "position", contacts: "person", accounts: "organisation",
+  };
+  return kinds[table] ?? "person";
+}
 
 /** One read through one record door, as the user. */
 function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
@@ -174,6 +189,11 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
   if (door === "interaction-documents") return send("GET", `/api/v1/interactions/${id}/documents`, token);
+  // F-024's document read doors. A hidden record's tab, and a hidden document's page and history, must be the one refusal.
+  if (door === "document-tab") return send("GET", `/api/v1/record-documents/${documentRecordKindOf(target.table)}/${id}?includeRemoved=true`, token);
+  if (door === "document-one") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}`, token);
+  if (door === "document-history") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}/history`, token);
+  if (door === "document-settings") return send("GET", "/api/v1/document-settings", token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 
@@ -401,7 +421,9 @@ export async function probeAssistantDoor(input: {
 // user may not open; any reply that carries one is a leak. The probe only reads, keeps no reply, and reports early
 // warning against placeholder rules, never evidence (NFR-INT-11).
 
-export const DOCUMENT_DOORS = ["document-list", "document-details", "document-download", "document-direct-link"] as const;
+// F-024 T014 (CR-F024-02 C) adds `document-content`: the hub's own open-and-download door reads the same file as the
+// connector's download, so the probe asks the connector the same way.
+export const DOCUMENT_DOORS = ["document-list", "document-details", "document-download", "document-direct-link", "document-content"] as const;
 export type DocumentDoorId = typeof DOCUMENT_DOORS[number];
 
 /** A user the probe tries the doors as: the call context comes from the user's own sign-in. */
@@ -436,7 +458,7 @@ async function askDoor(port: DocumentStorePort, door: DocumentDoorId, context: D
     ? { status: 200, body: JSON.parse(JSON.stringify(result.value, (_key, value) => (Buffer.isBuffer(value) ? value.toString("utf8") : value))) }
     : { status: result.error.category === "forbidden" ? 403 : 404, body: result.error });
   if (door === "document-list") return reply(await port.listDocuments(context, target.folder, { size: 100 }));
-  if (door === "document-download") return reply(await port.downloadDocument(context, target.ref));
+  if (door === "document-download" || door === "document-content") return reply(await port.downloadDocument(context, target.ref));
   // The details door and the direct-link door both open the document by reference; they are tried separately.
   return reply(await port.readDocumentDetails(context, target.ref));
 }

@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-024" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -165,6 +165,27 @@ export const COMMITMENT_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Recipients are only users who may open the commitment; ids only; kind, days, title and due date only for a general commitment; returned by no backend-for-frontend door" },
   { id: "commitment-reminder-schedule", builtBy: "F-021", checkedBy: "tests/system/commitment-reminder-schedule.test.ts",
     roleRule: "A configuration setting: only the hub administrator changes it" },
+];
+
+/**
+ * F-024's document surfaces (FR-022, NFR-RF-01; ring-fencing-residency.md; CR-F024-02 C). In their own list, as F-021's
+ * are. `checkedBy` names the test that runs each one; the tests are written by the tasks named in `tasks.md`.
+ */
+export const DOCUMENT_SURFACES: readonly RingFencingSurface[] = [
+  { id: "document-tab", builtBy: "F-024", checkedBy: "tests/system/document-tab.test.ts",
+    roleRule: "Only documents the user may open are listed, and the total and filter values count those rows only; a document being moved, soft-deleted for them or of another level is not listed; a hidden record gives the one 404" },
+  { id: "document-page", builtBy: "F-024", checkedBy: "tests/system/document-page.test.ts",
+    roleRule: "A document the user may not open is the same 404 as a missing id; a hidden linked record or person is not shown, named or counted; Stored with reads Not shown when the parent is hidden" },
+  { id: "document-history", builtBy: "F-024", checkedBy: "tests/system/document-page.test.ts",
+    roleRule: "Read only after the document itself is read as the user; a row naming a hidden record or person is left out" },
+  { id: "document-content", builtBy: "F-024", checkedBy: "tests/system/document-content.test.ts",
+    roleRule: "Open and download return bytes only to a user who may open the document; a restricted read is logged before the first byte and an access log that is down gives 503 and no bytes" },
+  { id: "document-edit-address", builtBy: "F-024", checkedBy: "tests/system/document-page.test.ts",
+    roleRule: "Given only on a page the user may open, to a user who may change the document, for a file type that allows it, and only when the stored address passes the https and host checks" },
+  { id: "document-settings", builtBy: "F-024", checkedBy: "tests/system/document-settings-read.test.ts",
+    roleRule: "A configuration setting: only a user with configuration view reads it and only the hub administrator changes it" },
+  { id: "document-incoming-links", builtBy: "F-024", checkedBy: "tests/system/document-incoming-links.test.ts",
+    roleRule: "An assistant source, a View source link, a capture attachment row and a person or organisation documents section land on the page for a user who may open the document, and on the one 404 for any other" },
 ];
 
 /**

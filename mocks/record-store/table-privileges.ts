@@ -26,7 +26,10 @@ export function refuseUpdateByPrivilege(entitySet: string, body: ColumnValues): 
  * The tables that are created and read only: F-023's risk escalation history and escalation events (RS-21) and F-021's
  * commitment history (RS-22). Unlike F-008's tables, users write them, so no user at all may change, archive or delete a row.
  */
-const APPEND_ONLY_TABLES: readonly string[] = ["srih_riskescalations", "srih_escalationevents", "srih_commitmenthistories"];
+const APPEND_ONLY_TABLES: readonly string[] = ["srih_riskescalations", "srih_escalationevents", "srih_commitmenthistories", "srih_documenthistories"];
+
+/** F-024's link table: a link ends by archive (RS-12) and is never deleted (RS-26). */
+const NEVER_DELETED_TABLES: readonly string[] = ["srih_documentlinks"];
 
 /** RS-21 and RS-22 for a change or an archive. */
 export function refuseUpdateOfAppendOnly(entitySet: string): Reply | undefined {
@@ -35,6 +38,6 @@ export function refuseUpdateOfAppendOnly(entitySet: string): Reply | undefined {
 
 /** RS-14, RS-21 and RS-22 for a delete: nothing is deleted from any of these tables. */
 export function refuseDeleteByPrivilege(entitySet: string): Reply | undefined {
-  const isProtected = UPDATABLE_COLUMNS[entitySet] !== undefined || APPEND_ONLY_TABLES.includes(entitySet);
+  const isProtected = UPDATABLE_COLUMNS[entitySet] !== undefined || APPEND_ONLY_TABLES.includes(entitySet) || NEVER_DELETED_TABLES.includes(entitySet);
   return isProtected ? forbiddenReply("The role has no privilege to delete from this table.") : undefined;
 }

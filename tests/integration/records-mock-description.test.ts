@@ -44,6 +44,13 @@ describe("T-MCK-01 the records mock describes F-006's rules (FR-026)", () => {
     expect(ruleText("RS-12")).toMatch(/commitment that holds a removal/);
   });
 
+  it("fr_009 describes F-024's RS-24, RS-25 and RS-26 (the document's parent, its links and its history)", () => {
+    expect(ruleText("RS-24")).toMatch(/srih_parenttable or srih_parentrecord/);
+    expect(ruleText("RS-25")).toMatch(/srih_linkedrecord/);
+    expect(ruleText("RS-26")).toMatch(/srih_documenthistories/);
+    expect(ruleText("RS-26")).toMatch(/never deleted/);
+  });
+
   it("no longer lists the role and action model as left out, and names the role-rights copy as sandbox evidence", () => {
     const leftOut = description.leftOut.join(" ");
     expect(leftOut).not.toMatch(/role and action model/);

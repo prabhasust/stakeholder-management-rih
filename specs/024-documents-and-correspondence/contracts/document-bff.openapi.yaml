@@ -1039,26 +1039,32 @@ components:
       required: [types, allowedFileTypes, retentionMapping]
       properties:
         types:
-          allOf:
-            - {$ref: '#/components/schemas/SettingSlot'}
-            - properties:
-                value:
-                  oneOf:
-                    - {$ref: '#/components/schemas/DocumentTypesSetting'}
-                    - {type: 'null'}
+          type: object
+          additionalProperties: false
+          required: [value, version]
+          properties:
+            value:
+              oneOf:
+                - {$ref: '#/components/schemas/DocumentTypesSetting'}
+                - {type: 'null'}
+            version: {type: [string, 'null'], maxLength: 64, x-data-class: general}
         allowedFileTypes:
-          allOf:
-            - {$ref: '#/components/schemas/SettingSlot'}
-            - properties:
-                value:
-                  oneOf:
-                    - {$ref: '#/components/schemas/AllowedFileTypesSetting'}
-                    - {type: 'null'}
+          type: object
+          additionalProperties: false
+          required: [value, version]
+          properties:
+            value:
+              oneOf:
+                - {$ref: '#/components/schemas/AllowedFileTypesSetting'}
+                - {type: 'null'}
+            version: {type: [string, 'null'], maxLength: 64, x-data-class: general}
         retentionMapping:
-          allOf:
-            - {$ref: '#/components/schemas/SettingSlot'}
-            - properties:
-                value:
-                  oneOf:
-                    - {$ref: '#/components/schemas/RetentionMappingSetting'}
-                    - {type: 'null'}
+          type: object
+          additionalProperties: false
+          required: [value, version]
+          properties:
+            value:
+              oneOf:
+                - {$ref: '#/components/schemas/RetentionMappingSetting'}
+                - {type: 'null'}
+            version: {type: [string, 'null'], maxLength: 64, x-data-class: general}
