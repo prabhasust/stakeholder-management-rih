@@ -395,24 +395,29 @@ VERDICT_DONE = {"approve": "approved", "reject": "rejected"}
 
 def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudConfig, store, driver: Path,
            message: str | None = None, by: str | None = None, no_run: bool = False, environ=None,
-           runner=None) -> str:
+           runner=None, accept_blocking: bool = False) -> str:
     """Spec FR-46: record a gate decision on the laptop through `sdd approve` or `sdd reject`, with
-    `--by` and `-m` passed on unchanged, pulling the stage back first if the cloud holds it; then
-    queue the next stage unless `no_run`. Spec FR-47: in a Claude Code session, only the coordinator
-    within DLG-001, checked before anything changes. Returns a short report."""
+    `--by`, `-m` and `--accept-blocking` passed on unchanged, pulling the stage back first if the
+    cloud holds it; then queue the next stage unless `no_run`. Spec FR-47: in a Claude Code session,
+    only the coordinator within DLG-001, checked before anything changes. Returns a short report."""
     repo = Path(repo)
     environ = os.environ if environ is None else environ
+    if accept_blocking and verdict != "approve":
+        raise CliRefusal("--accept-blocking is for an approval only")
     if in_agent_session(environ):
         refusal = delegation_refusal(repo, driver, feature_id, gate, by)
         if refusal:
             raise CliRefusal(refusal)
+        if accept_blocking and not message:   # DLG-001: "after recording a written decision for each"
+            raise CliRefusal('approving past blocking checks needs the written decision for each: -m "..."')
     if verdict == "reject" and not message:
         raise CliRefusal('a rejection needs feedback: -m "what to change"')
 
     report = []
     if local_lease_copy(repo, feature_id).exists():
         report.append(pull(repo, feature_id, config, store, driver))
-    command = [verdict, feature_id, gate] + (["-m", message] if message else []) + (["--by", by] if by else [])
+    command = ([verdict, feature_id, gate] + (["-m", message] if message else []) + (["--by", by] if by else [])
+               + (["--accept-blocking"] if accept_blocking else []))
     if driver_command(repo, config, driver, command) != 0:
         raise CliRefusal(f"sdd {verdict} refused {feature_id} at the {gate} gate (its message is above). "
                          "Nothing was queued.")
@@ -546,7 +551,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     if args.command == "decide":
         return decide(repo, args.feature_id, args.verdict, args.gate, config, store, driver,
                       message=args.message, by=args.by, no_run=args.no_run,
-                      runner=None if args.no_run else open_runner(config.region))
+                      runner=None if args.no_run else open_runner(config.region),
+                      accept_blocking=args.accept_blocking)
     if args.command == "hold":
         return hold(repo, args.feature_id, store, who)
     if args.command == "release":
@@ -605,6 +611,8 @@ def command_line() -> argparse.ArgumentParser:
     decide_command.add_argument("-m", "--message", help="the approval's comment, or the rejection's feedback")
     decide_command.add_argument("--by", help="your GitHub login, passed to sdd approve or sdd reject")
     decide_command.add_argument("--no-run", action="store_true", help="record the decision only")
+    decide_command.add_argument("--accept-blocking", action="store_true", help="approve although the review "
+                                "pack lists blocking checks, as sdd approve --accept-blocking")
     records_command = commands.add_parser("records", help="put owner records into the feature's worktree and "
                                                           "commit them")
     records_command.add_argument("feature_id")

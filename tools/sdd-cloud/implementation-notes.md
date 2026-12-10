@@ -560,6 +560,21 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### Item 5(a): `sdd-cloud decide --accept-blocking` (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner's OK (about 05:00).
+  - `sdd approve` refuses a reviewed gate with blocking checks unless given `--accept-blocking`,
+    and `decide` had no way to pass it on.
+- **The change:** `decide` passes `--accept-blocking` to `sdd approve` unchanged. It refuses the
+  flag on a rejection.
+- **In a Claude Code session,** the flag also needs `-m`. DLG-001 lets the coordinator approve past
+  blocking findings only "after recording a written decision for each" (lines 23 and 24), and `-m`
+  is that decision's text on the approval.
+  - **ASSUMPTION:** the coordinator still keeps the fuller entry in its decision log; `-m` is the
+    minimum the command can check.
+- **Tests:** `test_decide_accept_blocking.py`, 4 tests, which record the arguments handed to the
+  driver.
+
 ### Phase 2 finding 2, built: `sdd-cloud release-quarantine` (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 4 of the overnight
