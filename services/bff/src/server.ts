@@ -48,6 +48,9 @@ import { riskOperationTakesBody, riskRouteOf, type RiskDoorServices } from "./ap
 import { serveCommitmentDoor } from "./api/commitment-door-registry";
 import { registerCommitmentFollowUp } from "./commitments/commitment-follow-up";
 import { commitmentOperationTakesBody, commitmentRouteOf, type CommitmentDoorServices } from "./api/commitment-doors";
+import { serveDocumentDoor } from "./api/document-door-registry";
+import { documentOperationTakesBody, documentRouteOf } from "./api/document-doors";
+import type { DocumentDoorServices } from "./api/document-door-call";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { groupsOfNamedUser } from "./directory-access/confirm-membership";
@@ -260,7 +263,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
-  | "commitment-read" | "commitment-write" | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write";
+  | "commitment-read" | "commitment-write" | "document-read" | "document-write" | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -287,6 +290,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   const riskRoute = riskRouteOf(method, path);
   if (riskRoute) return riskOperationTakesBody(riskRoute.operation) ? "risk-write" : "risk-read";
   // F-021's commitment doors, split the same way.
+  // F-024 T042: the document doors, split the same way.
+  const documentRoute = documentRouteOf(method, path);
+  if (documentRoute) return documentOperationTakesBody(documentRoute.operation) ? "document-write" : "document-read";
   const commitmentRoute = commitmentRouteOf(method, path);
   if (commitmentRoute) return commitmentOperationTakesBody(commitmentRoute.operation) ? "commitment-write" : "commitment-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
@@ -317,7 +323,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
-  "capture-write",
+  "capture-write", "document-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
 const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write"];
@@ -326,7 +332,7 @@ const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** A commitment body holds a description and a closure note of 4,000 characters each, and two lists of names (CR-F021-07). */
 const MAX_COMMITMENT_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "saas-changes", "capture-query"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "saas-changes", "capture-query", "document-read"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -390,6 +396,7 @@ export function createBackendServer(options: BackendOptions): Server {
   const riskReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const commitmentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const documentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const calendarMatchingSwitchedOn = isMatchingSwitchedOn(options.calendarMatchingTestSwitch);
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
@@ -677,6 +684,20 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale If-Match is 412 on the commitment doors, as on the register's and the risk register's.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
+    }
+    if (apiRoute === "document-read" || apiRoute === "document-write") {
+      const services: DocumentDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: documentReplies,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = documentRouteOf(request.method, url.pathname)!;
+      const served = await serveDocumentDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      // A stale If-Match is 412 on the document doors, as on the register's; a refusal carries its message words (M-03 to M-27).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412, detail });
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

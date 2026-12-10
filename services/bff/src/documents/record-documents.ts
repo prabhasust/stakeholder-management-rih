@@ -3,16 +3,17 @@
 // filter values. The first half is plain functions over rows (unit-tested); the second half reads the rows.
 // - A document belongs to a tab when the record is its parent, when it has an active record link to the record, and for
 //   a person when it has a person link to them. An organisation also takes those of its people and of its units.
-// - Documents being moved are never listed; soft-deleted and archived ones only when `includeRemoved` is true.
+// - Soft-deleted and archived documents are listed only when `includeRemoved` is true. A document in a held move is
+//   hidden by the record store itself (RS-16) from anyone who cannot see both its old and its new level; no route lists
+//   held moves, so the hub does not read them here (see implementation-notes.md, T042).
 // - Every row is read as the user (F-006), so total and filter values are worked out over rows the user may open only.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
-import type { TableName } from "../../../../packages/canonical-model/types";
 import { onceEach, STORE_PAGE_SIZE, type RegisterReader } from "../register/register-reads";
 import { rollUpOf } from "../register/roll-up";
 import type { ReadResult } from "../register/visible-organisation";
 import { rolesOf } from "../risks/risk-reference";
 import type { RecordKindWord } from "./document-kinds";
-import { readDocumentSettings, type DocumentSettings } from "./document-settings";
+import type { DocumentSettings } from "./document-settings";
 
 /** A tab shows at most this many documents. One more is read, so a tab can say "more than 500" (complete false). */
 export const TAB_LIMIT = 500;
@@ -88,20 +89,25 @@ export function cappedAt500<Row>(ordered: readonly Row[]): { rows: Row[]; total:
 }
 
 /** One batch of person links: the artefact (document id) and role of each, and whether the batch was read whole. */
-export interface LinkBatch { links: ReadonlyArray<{ artefact: string; role: string | null }>; complete: boolean }
+export interface LinkBatch { links: ReadonlyArray<{ artefact: string; role: string | null; person?: string }>; complete: boolean }
 export type ReadLinkBatch = (documentIds: string[]) => Promise<ReadResult<LinkBatch>>;
 
 /**
- * The documents among `documentIds` that hold a person link with `roleId`, asking for 100 documents a call. A batch the
- * store cut short makes the answer incomplete: a document may be missing from the result for that reason alone.
+ * The documents among `documentIds` that hold a person link with `roleId`, asking for 100 documents a call. On a person's
+ * tab `personId` is that person: only their own links count, since the role is held on the link (decision D2). A batch
+ * the store cut short makes the answer incomplete: a document may be missing from the result for that reason alone.
  */
-export async function documentsWithRole(readBatch: ReadLinkBatch, documentIds: readonly string[], roleId: string): Promise<ReadResult<{ ids: Set<string>; complete: boolean }>> {
+export async function documentsWithRole(
+  readBatch: ReadLinkBatch, documentIds: readonly string[], roleId: string, personId?: string,
+): Promise<ReadResult<{ ids: Set<string>; complete: boolean }>> {
   const ids = new Set<string>();
   let complete = true;
   for (let start = 0; start < documentIds.length; start += ROLE_BATCH_SIZE) {
     const batch = await readBatch(documentIds.slice(start, start + ROLE_BATCH_SIZE));
     if (!batch.ok) return batch;
-    for (const link of batch.value.links) if (link.role === roleId) ids.add(link.artefact);
+    for (const link of batch.value.links) {
+      if (link.role === roleId && (personId === undefined || link.person === personId)) ids.add(link.artefact);
+    }
     complete = complete && batch.value.complete;
   }
   return { ok: true, value: { ids, complete } };
@@ -122,7 +128,8 @@ export interface TabDocuments {
   complete: boolean;
 }
 
-function typeValuesOf(settings: DocumentSettings | null): Map<string, TypeValue> {
+/** The document types of the settings by code, with their names; an empty map when there are no settings. */
+export function typeValuesOf(settings: DocumentSettings | null): Map<string, TypeValue> {
   return new Map((settings?.types ?? []).map((type) => [type.code, { code: type.code, name: type.name, retired: !type.active }]));
 }
 
@@ -136,13 +143,6 @@ export function listedDocumentOf(row: StoredRecord, recordId: string, types: Rea
     labelState: row.labelState === "applied" ? "applied" : "not_applied", removal, isParent: row.parentRecord === recordId,
     topics: (Array.isArray(row.topics) ? row.topics as StoredRecord[] : []).map((topic) => ({ id: topic.id, name: textOf(topic.name), retired: topic.active === false })),
   };
-}
-
-/** The ids of the documents that held moves name: they are left out of every list and count (FR-020). */
-async function movingDocumentIds(reader: RegisterReader): Promise<ReadResult<Set<string>>> {
-  const held = await reader.listAll("incomplete-move", { where: { state: "held" }, fields: ["documentId", "state"] }, 1);
-  if (!held.ok) return held;
-  return { ok: true, value: new Set(held.value.rows.map((row) => textOf(row.documentId))) };
 }
 
 /** The ids of documents named by active record links to any of the given records. */
@@ -160,15 +160,12 @@ async function artefactsOfPeople(reader: RegisterReader, personIds: readonly str
 }
 
 /**
- * Every document of a record's tab the user may open, with no filter applied, and whether all were read. `recordTable` is
- * the store table of the record and `kind` its word. The record itself must already have been read as the user.
+ * Every document of a record's tab the user may open, with no filter applied, and whether all were read. `kind` is the
+ * record's word and `types` the settings' document types. The record itself must already have been read as the user.
  */
 export async function documentsOfRecord(
-  reader: RegisterReader, kind: RecordKindWord, recordTable: TableName, recordId: string, includeRemoved: boolean,
+  reader: RegisterReader, kind: RecordKindWord, recordId: string, includeRemoved: boolean, types: ReadonlyMap<string, TypeValue>,
 ): Promise<ReadResult<TabDocuments>> {
-  const settings = await readDocumentSettings(reader);
-  if (!settings.ok) return settings;
-  const types = typeValuesOf(settings.value);
   // The records whose documents count: the record, and for an organisation its units; the people whose links count.
   let recordIds = [recordId];
   let peopleIds: string[] = kind === "person" ? [recordId] : [];
@@ -195,11 +192,7 @@ export async function documentsOfRecord(
     : await reader.listIn("document", "id", others, { fields: TAB_DOCUMENT_FIELDS, expandTopics: true, includeArchived: includeRemoved });
   if (!linkedRead.ok) return linkedRead;
   const linkedRows = linkedRead.value;
-  const moving = await movingDocumentIds(reader);
-  if (!moving.ok) return moving;
-  const rows = onceEach([...parented.value.rows, ...linkedRows])
-    .filter((row) => !moving.value.has(row.id))
-    .map((row) => listedDocumentOf(row, recordId, types));
+  const rows = onceEach([...parented.value.rows, ...linkedRows]).map((row) => listedDocumentOf(row, recordId, types));
   complete = complete && parented.value.complete && recordLinked.value.complete && personLinked.value.complete;
   return { ok: true, value: { rows, complete } };
 }
@@ -207,19 +200,20 @@ export async function documentsOfRecord(
 /** The person links of up to 100 documents, read as the user, for the role filter and the role filter values. */
 export function linkBatchReaderOf(reader: RegisterReader): ReadLinkBatch {
   return async (documentIds) => {
+    // The store refuses an empty `whereIn`; no documents have no links.
+    if (documentIds.length === 0) return { ok: true, value: { links: [], complete: true } };
     const read = await reader.listAll("link", { whereIn: { field: "artefact", values: documentIds }, fields: ["person", "artefact", "role"], pageSize: STORE_PAGE_SIZE }, PAGES_FOR_LINKS);
     if (!read.ok) return read;
-    return { ok: true, value: { links: read.value.rows.map((row) => ({ artefact: textOf(row.artefact), role: typeof row.role === "string" ? row.role : null })), complete: read.value.complete } };
+    return { ok: true, value: { links: read.value.rows.map((row) => ({
+      artefact: textOf(row.artefact), role: typeof row.role === "string" ? row.role : null, person: textOf(row.person),
+    })), complete: read.value.complete } };
   };
 }
 
 /** The filter values a tab offers: the types, topics and roles found on the documents the user may open (FR-013). */
-export async function filterValuesOf(reader: RegisterReader, rows: readonly ListedDocument[]): Promise<ReadResult<{
+export async function filterValuesOf(reader: RegisterReader, rows: readonly ListedDocument[], named: ReadonlyMap<string, TypeValue>): Promise<ReadResult<{
   types: TypeValue[]; topics: TopicValue[]; roles: Array<{ id: string; name: string; retired: boolean }>;
 }>> {
-  const settings = await readDocumentSettings(reader);
-  if (!settings.ok) return settings;
-  const named = typeValuesOf(settings.value);
   const found = [...new Set(rows.map((row) => row.documentType))];
   const types = found.map((code) => named.get(code) ?? { code, name: code, retired: false }).sort((first, second) => first.name.localeCompare(second.name));
   const topics = new Map<string, TopicValue>();
