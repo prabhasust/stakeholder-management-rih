@@ -38,7 +38,8 @@ describe("T-LOG-02 the export entry", () => {
 
     const entry = entryOf(requestId);
     expect(counted.size).toBeGreaterThan(0);
-    expect(entry.parts.filter((part) => !/(^|;)part=([2-9]|\d\d)/.test(String(part.srih_detail)))).toHaveLength(1);
+    // One entry: a long list of record ids is split into numbered parts, and there is only one part 1.
+    expect(entry.parts.filter((part) => part.srih_partnumber === 1)).toHaveLength(1);
     expect(entry.recordIds).toEqual(counted);
     expect(entry.detail).toMatchObject({
       door: "dashboard-export", format, view: "board", filterFrom: filters.from, filterTo: filters.to, requestId,

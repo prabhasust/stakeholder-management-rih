@@ -4,18 +4,22 @@
 import { useState } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { Skeleton } from "../../shared/components/Skeleton";
+import { Callout } from "../../shared/theme-components/Callout";
 import { GhostButton } from "../../shared/theme-components/GhostButton";
 import { Page } from "../../shared/theme-components/Page";
+import { BoardPackButton } from "./BoardPackButton";
 import { DashboardAreas } from "./DashboardAreas";
-import { DashboardError } from "./DashboardError";
+import { DashboardError, wordsOf } from "./DashboardError";
 import { DashboardFilterBar } from "./DashboardFilterBar";
 import { DASHBOARD_WORDS, VIEW_PURPOSES } from "./dashboard-messages";
+import { ExportMenu } from "./ExportMenu";
 import { FigureRowsPanel } from "./FigureRowsPanel";
 import { filtersOf, isFiltered, todayInCanberra, type FilterChoice } from "./filter-choice";
 import { RefreshLine } from "./RefreshLine";
 import type { DashboardsAccess, Figure, FilterChoices, ReportsClient, ViewId } from "./reports-client";
 import { RestrictedNote } from "./RestrictedNote";
 import { useDashboardRead } from "./useDashboardRead";
+import { useReportDownload } from "./useReportDownload";
 import { useReportsClient } from "./useReportsClient";
 import { ViewTabs } from "./ViewTabs";
 import "../../shared/records/records.css";
@@ -42,17 +46,34 @@ function Views({ client, access, firstView }: { client: ReportsClient; access: D
     setChoices(value.filterChoices);
     return value;
   });
+  const downloads = useReportDownload();
 
-  const change = (next: FilterChoice) => { setChoice(next); setHasChanged(true); };
+  // A failed download belonged to the view and filters it was asked for, so a change takes its message away.
+  const change = (next: FilterChoice) => { setChoice(next); setHasChanged(true); downloads.clearProblem(); };
   const clearFilters = () => change({});
   // Whose records a view starts with differs between views, so the owner choice does not travel.
   const openView = (next: ViewId) => { setView(next); change({ ...choice, owner: undefined }); };
   const openRows = (figure: Figure) => setOpened({ figure, opener: document.activeElement as HTMLElement });
 
+  const offersBoardPack = view === "board" && access.mayProduceBoardPack;
+  const actions = (access.mayExport || offersBoardPack) && (
+    <>
+      {access.mayExport && (
+        <ExportMenu isBusy={downloads.busy === "export"}
+          onChoose={(format) => void downloads.download("export", () => client.exportDashboardView(view, format, filters))} />
+      )}
+      {offersBoardPack && (
+        <BoardPackButton isBusy={downloads.busy === "board-pack"}
+          onPress={() => void downloads.download("board-pack", () => client.produceBoardPack(filters))} />
+      )}
+    </>
+  );
+
   return (
-    <Page description={VIEW_PURPOSES[view]}>
+    <Page description={VIEW_PURPOSES[view]} actions={actions}>
       <ViewTabs views={access.views} view={view} onSelect={openView}>
         <div className="dashboard-view">
+          {downloads.problem && <Callout tone="amber">{wordsOf(downloads.problem).words}</Callout>}
           <DashboardFilterBar view={view} choice={choice} choices={choices} onChange={change} />
           {read.state.status === "ready" && (
             <>

@@ -172,6 +172,39 @@ test("nfr_ux_05 a drill-through row's link is reached by keyboard with a visible
   expect(focused.ringed).toBe(true);
 });
 
+for (const [width, height] of WIDTHS) {
+  test(`nfr_ux_05 the Export menu works by keyboard and has no violations at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openDashboards(page, "V4-EXEC-RES");
+    const button = page.getByRole("button", { name: "Export", exact: true });
+    await button.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Excel" })).toBeFocused();
+    await expect(page.getByRole("menuitem", { name: "PowerPoint" })).toBeInViewport({ ratio: 1 });
+    await expectNoViolations(page, "export menu");
+    await expectNoSidewaysScroll(page, "export menu");
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("menuitem", { name: "PowerPoint" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Excel" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+}
+
+test("nfr_ux_10 a failed export says why and saves nothing", async ({ page }) => {
+  await openDashboards(page, "V4-EXEC-RES");
+  await page.route("**/api/v1/dashboards/executive/exports", problem(503, "unavailable"));
+  let saved = 0;
+  page.on("download", () => { saved += 1; });
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Excel" }).click();
+  await expect(page.getByRole("note").filter({ hasText: "Dashboards are not available right now." })).toBeVisible();
+  await expect(areaCard(page, "Current risks")).toBeVisible();
+  await expectNoViolations(page, "export failed");
+  expect(saved).toBe(0);
+});
+
 test("nfr_ux_01 filters that match nothing have no violations", async ({ page }) => {
   await openDashboards(page, "V4-EXEC-RES");
   await page.getByLabel("Period").selectOption({ label: "Custom" });

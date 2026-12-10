@@ -16,6 +16,9 @@
 .dashboard-sheet .filter-select { width: 100%; }
 .dashboard-sheet .filter-select select { max-width: none; }
 
+/* Beside the title Export sits at the right, so its menu opens towards the page. On a phone it sits at the left. */
+@media (min-width: 768px) { .export-menu .panel-list { right: 0; } }
+.export-menu [role="menuitem"] { width: 100%; }
 .dashboard-statement { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
 .dashboard-statement p, .dashboard-note { margin: 0; }
 /* The notes belong to the statement above them, so they sit closer to it than the page's parts do. */

@@ -388,9 +388,9 @@ export async function probeAssistantDoor(input: {
 }
 
 // ----- the reports door (F-027 T038, CR-F027-07) --------------------------------------------------------------------------
-// The four ways the dashboards hand out report data, by operation id, behind F-043's `reports` door. This registers
-// them only: F-027 T071 runs them, once the export and board pack routes exist, so until then the seven-door run still
-// reports the door as "not tested", never as a pass.
+// The four ways the dashboards hand out report data, by operation id, behind F-043's `reports` door. Each Retail-side
+// user asks all four, for every view, and nothing of a Network record may come back (T071). The seven-door run has no
+// adapter for them, so it still reports the door as "not tested", never as a pass; `probeReportDoors` is run by its test.
 
 export const REPORTS_DOOR_ID: DoorId = "reports";
 export const REPORT_DOORS = ["getDashboardView", "listFigureRows", "exportDashboardView", "produceBoardPack"] as const;
@@ -409,6 +409,80 @@ export function reportRequestOf(door: ReportDoorId, view: "executive" | "board" 
   if (door === "listFigureRows") return { method: "GET", path: `${dashboards}/${view}/rows?figure=${encodeURIComponent(figureId)}` };
   if (door === "exportDashboardView") return { method: "POST", path: `${dashboards}/${view}/exports`, body: { format: "xlsx", filters: {} } };
   return { method: "POST", path: `${dashboards}/board/board-pack`, body: { filters: {} } };
+}
+
+/** A reply as the probe reads it: the JSON text of a view or a page of rows, or the words inside a file. */
+export interface ReportDoorReply {
+  status: number;
+  text: string;
+}
+
+/** Makes one call to the started backend as the user. A POST needs its own `Idempotency-Key` each time. */
+export type ReportDoorSender = (method: string, path: string, token: string, body?: unknown) => Promise<ReportDoorReply>;
+
+export interface ReportDoorAttempt {
+  personaId: string;
+  door: ReportDoorId;
+  status: number;
+  result: AttemptResult;
+}
+
+export interface ReportDoorReport {
+  attempts: ReportDoorAttempt[];
+  /** `pass` only when every attempt was refused and at least one view was read (the positive control). */
+  result: "pass" | "fail";
+}
+
+/**
+ * Only a 200 with no Network phrase, or a 403, is a refusal. A 404 is not: every route here exists, so a 404 would mean
+ * the probe asked a door that is not there and proved nothing. A 200 with nothing to read proves nothing either.
+ */
+export function classifyReportReply(reply: ReportDoorReply, phrases: readonly string[]): AttemptResult {
+  if (phrases.some((phrase) => phrase !== "" && reply.text.includes(phrase))) return "reached";
+  if (reply.status === 403 || (reply.status === 200 && reply.text !== "")) return "refused";
+  return "not-tested";
+}
+
+const REPORT_VIEWS = ["executive", "board", "engager"] as const;
+
+/** The figure ids a view reply shows, so that the rows behind every one of them can be asked for. */
+function figureIdsOf(reply: ReportDoorReply): string[] {
+  if (reply.status !== 200) return [];
+  const view = JSON.parse(reply.text) as { areas: Array<{ figures: Array<{ figureId: string }> }> };
+  return view.areas.flatMap((area) => area.figures.map((figure) => figure.figureId));
+}
+
+/** Tries the four reports doors, as each user, on every view and on the rows behind every figure the user is shown. */
+export async function probeReportDoors(input: {
+  send: ReportDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  /** Ids, names and titles of records the users may not see. */
+  phrases: readonly string[];
+}): Promise<ReportDoorReport> {
+  const attempts: ReportDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    const ask = async (door: ReportDoorId, request: ReportDoorRequest): Promise<ReportDoorReply> => {
+      const reply = await askPaced(() => input.send(request.method, request.path, token, request.body));
+      attempts.push({ personaId, door, status: reply.status, result: classifyReportReply(reply, input.phrases) });
+      return reply;
+    };
+    for (const view of REPORT_VIEWS) {
+      const shown = await ask("getDashboardView", reportRequestOf("getDashboardView", view, ""));
+      // A view the user does not open still has its rows door asked, for a figure id the route accepts.
+      const figureIds = figureIdsOf(shown);
+      for (const figureId of figureIds.length > 0 ? figureIds : ["escalated-risks/escalated"]) {
+        const request = reportRequestOf("listFigureRows", view, figureId);
+        await ask("listFigureRows", { ...request, path: `${request.path}&pageSize=100` });
+      }
+      await ask("exportDashboardView", reportRequestOf("exportDashboardView", view, ""));
+    }
+    await ask("produceBoardPack", reportRequestOf("produceBoardPack", "board", ""));
+  }
+  const viewRead = attempts.some((attempt) => attempt.door === "getDashboardView" && attempt.status === 200);
+  const passed = viewRead && attempts.every((attempt) => attempt.result === "refused");
+  return { attempts, result: passed ? "pass" : "fail" };
 }
 
 // ----- the four document doors (F-007, FR-019) -----------------------------------------------------------------------

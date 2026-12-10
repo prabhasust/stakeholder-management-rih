@@ -59,7 +59,7 @@ describe("T-RF-03 a record closed to the viewer after the refresh is gone from t
   // record's title is gone, and the counts are those of the view after the change, not before it.
   it("keeps the same records out of the xlsx, docx and board pack", async () => {
     const records = hub.system.records;
-    const shownTo = async (viewer: ViewerKey, view: string) => (await hub.get(viewer, viewPath(view, WIDEST_QUERY))).body as ShownView;
+    const shownTo = async (viewer: ViewerKey, view: "engager" | "executive" | "board") => (await hub.get(viewer, viewPath(view, WIDEST_QUERY))).body as ShownView;
     const before = { engager: await shownTo("V1-NET-ENG-GEN", "engager"), executive: await shownTo("V4-EXEC-RES", "executive") };
     const escalated = before.executive.areas.find((area) => area.area === "escalated-risks")!.escalated!;
     const [raisedRisk, controlRisk] = escalated as unknown as Array<{ riskId: string; title: string }>;

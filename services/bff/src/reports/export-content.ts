@@ -63,7 +63,8 @@ function relationshipTable(area: ShownArea): ExportTable {
 }
 
 function escalatedTable(area: ShownArea): ExportTable {
-  const rows = ("escalated" in area ? area.escalated : []).map((risk) => [
+  const risks = "escalated" in area ? area.escalated ?? [] : [];
+  const rows = risks.map((risk) => [
     risk.title, LEVEL_WORDS[risk.level] ?? risk.level, ESCALATING_ROLE_WORDS[risk.escalatingRole] ?? risk.escalatingRole,
     dayInWords(dayOfColumn(risk.escalatedOn)!),
   ]);

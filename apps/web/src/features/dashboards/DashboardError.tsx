@@ -5,7 +5,8 @@ import { problemMessage } from "../../shared/records/problem-messages";
 import type { RecordsProblem } from "../../shared/records/records-client";
 import { DASHBOARD_WORDS, throttledWords } from "./dashboard-messages";
 
-function wordsOf({ kind, retryAfterSeconds }: RecordsProblem): { words: string; canTryAgain: boolean } {
+/** The words of a refusal or failure, for the view's own state and for a download that failed (T051). */
+export function wordsOf({ kind, retryAfterSeconds }: RecordsProblem): { words: string; canTryAgain: boolean } {
   if (kind === "not_allowed") return { words: DASHBOARD_WORDS.notAllowed, canTryAgain: false };
   if (kind === "throttled") return { words: throttledWords(retryAfterSeconds), canTryAgain: true };
   if (kind === "unavailable" || kind === "no_answer") return { words: DASHBOARD_WORDS.unavailable, canTryAgain: true };
