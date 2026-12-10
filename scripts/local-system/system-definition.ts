@@ -53,7 +53,7 @@ import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlo
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
-import { createSimulatedReportsServices, startSimulatedReportsMock, type StartedReportsMock } from "../simulated-reports-services";
+import { createSimulatedReportsServices, startSimulatedReportsMock, type ReportsHarness, type StartedReportsMock } from "../simulated-reports-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
 import { createSimulatedSaasServices,type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
@@ -109,6 +109,8 @@ export interface SystemContext {
   backendExtras?: Record<string, unknown>;
   /** F-019 T030: the assistant part's fault-test seams a test harness adds; never set by the command. */
   assistantHarness?: AssistantHarness;
+  /** F-027 T058: the reports part's fault-test seams a test harness adds; never set by the command. */
+  reportsHarness?: ReportsHarness;
   // Filled in by the parts, in order.
   flows?: FlowsMock;
   manager?: MockRunManager;
@@ -349,6 +351,7 @@ const reportsMock: SystemPart = {
       identity,
       identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
       port: context.ports.reports,
+      harness: context.reportsHarness,
     });
     context.reportsMock = started;
     return {
@@ -541,7 +544,7 @@ const backend: SystemPart = {
       ),
       elevation: createSimulatedElevationServices(context.profile.mode),
       // F-027: CON-10 to the reports mock, with the viewer's own token.
-      reports: createSimulatedReportsServices(context.profile.mode, needed(context.reportsMock, "The reports mock")),
+      reports: createSimulatedReportsServices(context.profile.mode, needed(context.reportsMock, "The reports mock"), context.reportsHarness),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's.
       pickupDirectory: createPickupDirectory(context.profile, needed(context.secrets, "The identity mock"), context.tls.cert),

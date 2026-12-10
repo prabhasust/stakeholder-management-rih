@@ -36,7 +36,7 @@ import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { AssistantMock, PlantedAnswer } from "../../mocks/assistant/server";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
 import type { ReportsMock } from "../../mocks/reports/server";
-import type { StartedReportsMock } from "../../scripts/simulated-reports-services";
+import type { ReportsHarness, StartedReportsMock } from "../../scripts/simulated-reports-services";
 import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
@@ -70,6 +70,8 @@ export interface SystemOptions {
   calendarMatchingTestSwitch?: boolean;
   /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
   assistantHarness?: AssistantHarness;
+  /** F-027 T058: the reports part's fault-test seams (waits on the mock, connector limits). */
+  reportsHarness?: ReportsHarness;
   /**
    * F-041 (data-model §7.1): a test-only approved list, location and source reader. Giving it also stops the
    * background scheduler, so a test alone decides when the SaaS jobs run.
@@ -417,6 +419,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       ...(options.calendarMatchingTestSwitch === true ? { calendarMatchingTestSwitch: true } : {}),
     },
     assistantHarness: options.assistantHarness,
+    reportsHarness: options.reportsHarness,
     saas: options.saas,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },

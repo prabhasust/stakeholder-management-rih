@@ -23,6 +23,8 @@ export interface ReportsConnectorOptions {
   onDiagnostic?: (diagnostic: ReportsDiagnostic) => void;
   /** Test seam: a stub in place of the HTTPS client. */
   client?: PowerBiClient;
+  /** Test seam: the time the breaker and the request limit read. */
+  clock?: () => number;
 }
 
 /** Builds the connector for the mode, or throws ReportsSettingsError naming what is wrong. */
@@ -42,6 +44,6 @@ export function createReportsConnector(options: ReportsConnectorOptions): Report
     ? { path: "/_srih/health", healthyStatus: 200 }
     : { path: reportPath(settings.workspaceId, settings.reportId), healthyStatus: 401 };
   return new ReportsConnector({
-    settings, mapping: loadReportsMapping(), client, extraHeaderNames: Object.keys(extraHeaders), healthCheck, onDiagnostic: options.onDiagnostic,
+    settings, mapping: loadReportsMapping(), client, extraHeaderNames: Object.keys(extraHeaders), healthCheck, onDiagnostic: options.onDiagnostic, clock: options.clock,
   });
 }

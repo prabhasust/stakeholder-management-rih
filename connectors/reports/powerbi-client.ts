@@ -1,8 +1,9 @@
 // The three vendor reads over HTTPS, and the reachability check (contracts/reports-powerbi.openapi.yaml; FR-029,
 // FR-033). This file only sends and reads. It holds no mode check and imports no settings (CF-19): it sends every
 // header of the extra-headers map it is given, and the factory in index.ts decides what goes in that map. It never logs
-// a token or a reply. The limit on the length of a reply body is added in T060.
+// a token or a reply. A reply body is read only up to a limit.
 import { request as httpsRequest } from "node:https";
+import type { Readable } from "node:stream";
 import { rootCertificates } from "node:tls";
 import type { ReportTable } from "./mapping";
 
@@ -14,6 +15,8 @@ export interface PowerBiClientOptions {
   datasetId: string;
   /** One call is cut off after this. */
   attemptTimeoutMilliseconds: number;
+  /** A longer reply body is refused, and not read past this. */
+  maxReplyBytes: number;
   minTlsVersion: "TLSv1.2";
   /** The loopback certificate of the mock, trusted beside the usual roots (simulated mode only; given by index.ts). */
   trustedCertificatePem?: string;
@@ -29,9 +32,10 @@ export interface PowerBiAttempt {
   requestIdentifier: string;
 }
 
-/** What one call came back with: a reply (any status), no reply in time, or no connection. */
+/** What one call came back with: a reply (any status), a reply over the size limit, no reply in time, or no connection. */
 export type PowerBiResponse =
   | { kind: "reply"; status: number; headers: Readonly<Record<string, string | undefined>>; body: string }
+  | { kind: "too_large" }
   | { kind: "timeout" }
   | { kind: "connection_failed" };
 
@@ -52,6 +56,19 @@ export function queryBodyFor(table: ReportTable) {
   return { queries: [{ query: `EVALUATE '${table}'` }], serializerSettings: { includeNulls: true } };
 }
 
+/** The body as text, or undefined once it passes `maxBytes`: reading stops there and the stream is closed. */
+export async function readReplyBody(source: Readable, maxBytes: number): Promise<string | undefined> {
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of source as AsyncIterable<Buffer>) {
+    length += chunk.length;
+    // Returning from inside the loop closes the stream.
+    if (length > maxBytes) return undefined;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** Builds the client, or throws when the address is not https. */
 export function createPowerBiClient(options: PowerBiClientOptions): PowerBiClient {
   const origin = new URL(options.baseUrl);
@@ -69,10 +86,10 @@ export function createPowerBiClient(options: PowerBiClientOptions): PowerBiClien
         resolve(response);
       };
       const outgoing = httpsRequest(new URL(path, origin), { method, headers, ca, minVersion: options.minTlsVersion }, (incoming) => {
-        const chunks: Buffer[] = [];
-        incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
-        incoming.on("end", () => finish({ kind: "reply", status: incoming.statusCode ?? 0, headers: headersOf(incoming.headers), body: Buffer.concat(chunks).toString("utf8") }));
-        incoming.on("error", () => finish({ kind: "connection_failed" }));
+        readReplyBody(incoming, options.maxReplyBytes).then(
+          (body) => finish(body === undefined ? { kind: "too_large" } : { kind: "reply", status: incoming.statusCode ?? 0, headers: headersOf(incoming.headers), body }),
+          () => finish({ kind: "connection_failed" }),
+        );
       });
       const timer = setTimeout(() => {
         outgoing.destroy();

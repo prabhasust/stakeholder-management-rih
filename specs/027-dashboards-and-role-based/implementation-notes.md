@@ -56,6 +56,10 @@ One line per task: the task id, the time, the test command with its result.
 - T052 about 12:45, `npm test -- tests/contract/reports-personal-view-schema.test.ts tests/unit/reports-personal-view-access.test.ts` seen failing (11 failed, 4 passed).
 - T054, T055 about 12:52, the same two files: 15 passed; `tests/unit/{access,canonical,record-store,capture}`, `tests/contract/{record-store,access,classification,capture}` 1381 passed, 2 version pins moved to 1.5.0; `tests/security/access`, `ring-fencing`, `tests/integration/records` 1148 passed, 2 pins fixed; re-run of the fixed files 39 passed; `npm run generate` changes no data file.
 - T056 about 13:00, `npm test -- tests/system/reports-personal-views.test.ts tests/security/reports-personal-view-owner.test.ts tests/system/reports-personal-view-values.test.ts tests/system/reports-start.test.ts`: 22 passed (T-PV-01 to 03), then 5 passed (T-START-01 in full); `npm run type-check` clean.
+- T053, T057 about 13:12, `npm test -- tests/unit/reports-chart-counts.test.ts apps/web/src/shared/records/personal-views` seen failing (2 files could not load), then passing (11 passed); `npm test -- apps/web/src …` 423 passed; `npm run test:e2e -- dashboards-personal-views register-list-and-pages design-register-list` 21 passed; `-- framework-list dashboards` 98 passed, 1 skipped; bundle-size 2 passed; type-check and lint clean. The browser spec was written after the screens (see "First failing run").
+- T058 about 13:30, `npm test -- --maxWorkers=3 tests/system/reports-fault` seen failing (4 of 13 tests: down, slow, 1 s throttle, reply size), then passing after T060. T-FLT-05 and T-FLT-09 and the 30 s, row-cap and malformed cases passed at once (see "P10 gaps for the code gate").
+- T059 about 13:32, `npm test -- tests/unit/reports-retry-breaker.test.ts tests/unit/reports-limiter-breaker.test.ts tests/unit/reports-reply-size.test.ts` seen failing (9 failed, 10 passed), then passing after T060.
+- T060 about 13:40, `npm test -- --maxWorkers=3 tests/unit/reports- tests/system/reports-fault tests/system/reports-viewer-identity tests/system/reports-request-id tests/system/reports-mock tests/security/reports-data-class`: 220 passed, one file with a wrong import path then fixed (4 passed); type-check and lint clean.
 
 ## Contract parse and lint (T001)
 
@@ -130,6 +134,8 @@ Baseline commands (**Observed**, 2026-12-10):
 
 - T047: the browser case "an engager without the export right is offered neither" passed before the buttons existed.
 - T071: neither test file was seen failing for the missing behaviour (above).
+- T053: `dashboards-personal-views.spec.ts` was written after the screens; its unit and component tests were seen failing first.
+- T058: T-FLT-05 (duplicate rows) and T-FLT-09 (other screens) passed on their first run: T023 already counted a row once, and no other screen calls the reporting service. The 429, malformed and row-cap cases of T-FLT-03 and T-FLT-04 also passed at once (T023 and T028 behaviour).
 - T072: the sweeps are shown able to fail by their broken-content cases, not by a failing run before the product code.
 - T051: the export-menu keyboard and failed-export cases in `dashboards-accessibility.spec.ts` were written after the menu.
 - T001: the contract-parse test checks files that already exist, so it cannot have failed first. It is a gap, not a pass. The broken-copy case shows the check can fail.
@@ -164,6 +170,11 @@ For re-approval at the code gate.
 | `tests/unit/shell/navigation-catalogue.test.ts`, `tests/e2e/design-shell-theme.spec.ts` | Dashboards is now built (CR-F027-04), so it leaves the unbuilt list | T041 |
 | `mocks/ring-fence-probe/door-registry.ts` | `probeReportDoors` and `classifyReportReply` (code of another feature); `askPaced` takes any reply with a status | T071 |
 | `tests/security/ring-fencing-surfaces.ts` | `checkedBy` of the export and board-pack surfaces no longer says "not yet built" | T072 |
+| `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` | CR-F027-01: entity set `srih_personalviews`; version 1.4.0 → 1.5.0 | T054 |
+| `packages/canonical-model/` (`personal-view.schema.json`, `types.ts`, `table-rules.ts`), `mocks/record-store/` (`capture-owner-rule.ts`, `SPEC.md`) | CR-F027-01, additive: the personal view table, narrowed to its owner | T054 |
+| `packages/access-model/`, `mocks/record-store/role-rights-copy.ts` | CR-F027-02, additive: grant condition `personal-view`, which covers that table only (a class-level check ignores it, so no role gains a business-class right) | T055 |
+| `specs/013-record-screens-framework/contracts/building-blocks-ui.md` | CR-F027-05, additive: `personalViewsClient` and the `ListFilterBar` prop `personalViews` | T057 |
+| `apps/web/src/shared/records/backend-door.ts`, `shared/components/useMenuButton.ts`, `features/dashboards/ExportMenu.tsx` | A 204 reply has no body; the menu's keyboard behaviour moved into a shared hook used by both menus | T057 |
 
 Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
 
@@ -210,7 +221,13 @@ Differences between the mock and what the specifications say:
 - ASSUMPTION (T019): `/_srih/status` needs the run credential; `/_srih/health` and `/_srih/description` do not.
 
 - ASSUMPTION (T023): a status the error table does not name is `bad_data` and is not retried (fail closed). A field the data-class filter would drop stops the whole call (`forbidden`), as F-019 does.
+- ASSUMPTION (T057): CR-F027-05 sketches the prop as `{ listId; currentFilters; applyFilters; columns; readAllRows }`. As built, those are the argument of one hook (`usePersonalViews`) and `ListFilterBar` takes its result, so the menu and the chart share one chosen view. `RecordList` opts in with `personalViewsClient` (every list already has a `listId`, so a `listId` alone cannot mean "offer views").
+- ASSUMPTION (T057): views are offered on the full stakeholder list only; the Organisations list has no filter bar to hold the menu. A view keeps the list's filters, not the search keyword or "Include archived".
+- ASSUMPTION (T057): the stakeholder chart columns are Organisation, Status and Primary owner; an empty value counts as "Not set". A name over 80 characters says "Use 80 characters or fewer.".
+- ASSUMPTION (T057): no screen today has a removed list page, so "This list is no longer available" is behind `listAvailable: false` and is tested as a component (T-PV-05), not in the browser.
 - ASSUMPTION (T023): until T060 there is no retry, breaker, request limit, view budget or reply size limit; `vendor-errors.ts` already says which failures may be retried and gives the Retry-After text.
+- ASSUMPTION (T060): "back-off 250 ms doubling" is read as a first wait of 250 ms (±20%), so F-002's helper, which doubles its base for the first wait, is given 125 ms. A 200 reply counts as a success for the breaker even when its body then fails the contract. The behaviour is in a new file, `connectors/reports/resilience.ts`, beside the three the task names.
+- ASSUMPTION (T058): the fault tests need a shorter or longer wait and lower limits than the product defaults, so the local system takes a test-only `reportsHarness` (refused outside the test harness, as `assistantHarness` is). It can change `CON10_MAX_ROWS`, `CON10_MAX_REPLY_BYTES` and `CON10_REQUEST_LIMIT` only, never the mode, address or credential.
 
 ## Phase 7: views, drill-through and filters
 

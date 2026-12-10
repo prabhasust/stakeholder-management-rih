@@ -23,13 +23,23 @@ export interface StartedReportsMock {
 }
 
 /**
+ * Test harness only: what the fault tests change. The waits are shortened or lengthened on the mock; the variables are
+ * connector limits (CON10_*) a test sets low to reach them. The mode, address and credential cannot be changed.
+ */
+export interface ReportsHarness {
+  retryAfterSeconds?: number;
+  slowDelayMilliseconds?: number;
+  variables?: Partial<Record<"CON10_MAX_ROWS" | "CON10_MAX_REPLY_BYTES" | "CON10_REQUEST_LIMIT", string>>;
+}
+
+/**
  * What the backend's dashboard routes reach the mock with: CON-10 in simulated mode, and the viewer's mock token. The
  * connector's payload-free diagnostics go to the backend's output.
  */
-export function createSimulatedReportsServices(mode: string, started: StartedReportsMock): ReportsServices | undefined {
+export function createSimulatedReportsServices(mode: string, started: StartedReportsMock, harness?: ReportsHarness): ReportsServices | undefined {
   if (mode !== "simulated") return undefined;
   const port = createReportsConnector({
-    variables: { CON10_MODE: "simulated", CON10_SIMULATED_URL: started.url, CON10_MOCK_RUN_CREDENTIAL: started.runCredential },
+    variables: { ...harness?.variables, CON10_MODE: "simulated", CON10_SIMULATED_URL: started.url, CON10_MOCK_RUN_CREDENTIAL: started.runCredential },
     trustedCertificatePem: started.certificatePem,
     onDiagnostic: (diagnostic) => process.stdout.write(`${JSON.stringify({ source: "reports-connector", ...diagnostic })}\n`),
   });
@@ -42,9 +52,11 @@ export async function startSimulatedReportsMock(input: {
   identity: IdentityMockServer;
   identityUrl: string;
   port: number;
+  harness?: ReportsHarness;
 }): Promise<StartedReportsMock> {
   const identity = identityOfIdentityMock(input.identity, input.identityUrl);
-  const mock = createReportsMock({ manager: input.manager, identity });
+  const { retryAfterSeconds, slowDelayMilliseconds } = input.harness ?? {};
+  const mock = createReportsMock({ manager: input.manager, identity, retryAfterSeconds, slowDelayMilliseconds });
   // Making the run loads and checks the seed, so a seed of another pack version stops the start (RPT-12).
   const run = mock.createRun();
   const listening = await mock.listen(input.port);

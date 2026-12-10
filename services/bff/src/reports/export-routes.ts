@@ -30,6 +30,7 @@ type ExportFormat = keyof typeof FORMATS;
 const VIEW_TITLES: Record<ViewId, string> = { executive: "Executive", board: "Board", engager: "Engager" };
 /** The contract's maxLength of a file (data-model section 7). */
 const MOST_FILE_BYTES = 20 * 1024 * 1024;
+const TOO_LARGE = "The file would be too large. Narrow the filters and try again.";
 
 export interface ExportRoute {
   operation: "exportDashboardView" | "produceBoardPack";
@@ -129,14 +130,15 @@ async function makeFile(context: ReportContext, route: ExportRoute, input: Expor
     sensitivity: markingOf(counted, report.live),
   });
   const bytes = FORMATS[format].write(content);
-  if (bytes.length > MOST_FILE_BYTES) return failedWith({ kind: "bad_data" });
+  const isTooLarge = bytes.length > MOST_FILE_BYTES;
 
-  // No file leaves without its entry (FR-014).
+  // No file leaves without its entry (FR-014), and a file that is not sent is on the record as failed.
   const failure = await writeReportEntry(context.reader.request, {
     door: isBoardPack ? "board-pack" : "dashboard-export", view, format, user: report.viewer, filters: report.filters,
-    leftOut: report.leftOut, counted, live: report.live,
+    leftOut: report.leftOut, counted, live: report.live, ...(isTooLarge ? { outcome: "failed" as const } : {}),
   });
   if (failure) return failedWith(problemOfStoreFailure(failure, "many"));
+  if (isTooLarge) return failedWith({ kind: "bad_data", detail: TOO_LARGE });
   const name = isBoardPack ? "board-pack" : view;
   const fileName = `srih-${name}-${canberraDayOf(context.now)}.${format}`;
   return succeeded({ bytes, format, fileName, sensitivity: content.sensitivity });

@@ -1,13 +1,14 @@
 // CON-10, the reports connector (connector specification §3 to §7; contracts/reports-port.md; FR-013, FR-029 to
 // FR-034). Three reads, each made with the signed-in viewer's own token and never with any other identity.
 // It keeps no row and no reply: every call asks the reporting service again.
-// One read goes: refuse a caller who is not a user -> data-class filter -> one call -> vendor failure or contract check
-// -> one payload-free diagnostic. Retry, the breaker and the request limit are added in T060.
+// One read goes: refuse a caller who is not a user -> data-class filter -> the call, behind the breaker and the user's
+// request limit and with one retry (resilience.ts) -> vendor failure or contract check -> one payload-free diagnostic.
 import { filterDataClasses } from "../shared/data-class-filter";
 import { createPayloadFreeDiagnostic, createRequestContext, type ConnectorDiagnostic } from "../shared/request-context";
 import { createFailureResult, createSuccessResult, type ConnectorResult } from "../shared/result";
 import { parseRetryAfter } from "../shared/retry";
 import type { SharedErrorCategory } from "../shared/types";
+import { createResilience } from "./resilience";
 import type { MapOutcome, ReportRow, ReportsMapping, ReportTable } from "./mapping";
 import {
   refusalForCaller, reportsCapabilities, type RefreshStatus, type ReportDetails, type ReportsHealth, type ReportsOperation,
@@ -31,6 +32,8 @@ export interface ReportsConnectorParts {
   /** How reachability is checked, chosen by the factory for the mode. */
   healthCheck: { path: string; healthyStatus: number };
   onDiagnostic?: (diagnostic: ReportsDiagnostic) => void;
+  /** The time the breaker and the request limit read; the computer's clock unless a test gives another. */
+  clock?: () => number;
 }
 
 /** What differs between the three reads. */
@@ -45,7 +48,11 @@ interface Read<T> {
 }
 
 export class ReportsConnector implements ReportsPort {
-  public constructor(private readonly parts: ReportsConnectorParts) {}
+  private readonly send: ReturnType<typeof createResilience>;
+
+  public constructor(private readonly parts: ReportsConnectorParts) {
+    this.send = createResilience(parts.settings, parts.clock);
+  }
 
   public capabilities(): ConnectorResult<readonly string[]> {
     return reportsCapabilities();
@@ -104,8 +111,23 @@ export class ReportsConnector implements ReportsPort {
     if (refusal) return refusal;
 
     const startedAt = Date.now();
-    const failure = (category: SharedErrorCategory, details: { fieldName?: string; omittedFieldNames?: string[]; retryAfterMilliseconds?: number } = {}) =>
-      createFailureResult({ operation: read.operation, category, durationMilliseconds: Date.now() - startedAt, retryCount: 0, ...details });
+    let retryCount = 0;
+    const failure = (category: SharedErrorCategory, details: { fieldName?: string; omittedFieldNames?: string[]; retryAfterMilliseconds?: number; ruleId?: string } = {}) =>
+      createFailureResult({ operation: read.operation, category, durationMilliseconds: Date.now() - startedAt, retryCount, ...details });
+
+    /** The result of a response the service gave: its failure, or the checked value. */
+    const resultOf = (response: PowerBiResponse): ConnectorResult<T> => {
+      const vendorFailure = vendorFailureOf(response);
+      if (vendorFailure) {
+        const retryAfterMilliseconds = vendorFailure.retryAfter === undefined ? undefined : parseRetryAfter(vendorFailure.retryAfter, 0);
+        return failure(vendorFailure.category, { retryAfterMilliseconds });
+      }
+      // `vendorFailureOf` gives a failure for everything but a 200 reply.
+      const mapped = read.interpret(JSON.parse((response as { body: string }).body));
+      return mapped.status === "ok"
+        ? createSuccessResult({ operation: read.operation, value: mapped.value, durationMilliseconds: Date.now() - startedAt, retryCount })
+        : failure("bad_data", { fieldName: mapped.fieldName });
+    };
 
     let result: ConnectorResult<T>;
     try {
@@ -113,18 +135,11 @@ export class ReportsConnector implements ReportsPort {
       if (omittedFieldNames.length > 0) {
         result = failure("forbidden", { omittedFieldNames });
       } else {
-        const response = await read.send({ userToken: caller.token, requestIdentifier: caller.requestId });
-        const vendorFailure = vendorFailureOf(response);
-        if (vendorFailure) {
-          const retryAfterMilliseconds = vendorFailure.retryAfter === undefined ? undefined : parseRetryAfter(vendorFailure.retryAfter, 0);
-          result = failure(vendorFailure.category, { retryAfterMilliseconds });
-        } else {
-          // `vendorFailureOf` gives a failure for everything but a 200 reply.
-          const mapped = read.interpret(JSON.parse((response as { body: string }).body));
-          result = mapped.status === "ok"
-            ? createSuccessResult({ operation: read.operation, value: mapped.value, durationMilliseconds: Date.now() - startedAt })
-            : failure("bad_data", { fieldName: mapped.fieldName });
-        }
+        const sent = await this.send(caller.hubUserId, () => read.send({ userToken: caller.token, requestIdentifier: caller.requestId }));
+        retryCount = sent.retryCount;
+        if (sent.kind === "breaker_open") result = failure("unavailable", { ruleId: "breaker_open" });
+        else if (sent.kind === "limited") result = failure("throttled", { retryAfterMilliseconds: sent.waitMilliseconds });
+        else result = resultOf(sent.response);
       }
     } catch {
       // A body that is not JSON, or anything unexpected: bad data, and no text from it is passed on.

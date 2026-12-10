@@ -20,6 +20,7 @@ export const DASHBOARD_WORDS = {
   unavailable: "Dashboards are not available right now. The rest of the hub still works.",
   badData: "Dashboards could not be shown because the report data was not as expected. Tell the hub administrator.",
   badDataFromMe: "Too many of your records to filter by Me. Clear the owner filter.",
+  fileTooLarge: "The file would be too large. Narrow the filters and try again.",
   exporting: "Exporting…",
   producing: "Producing board pack…",
 } as const;

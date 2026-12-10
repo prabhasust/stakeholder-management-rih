@@ -6,7 +6,7 @@ import type { PowerBiResponse } from "./powerbi-client";
 
 export interface VendorFailure {
   category: SharedErrorCategory;
-  /** Whether one more attempt may help. The retry itself is added in T060. */
+  /** Whether one more attempt may help. */
   retried: boolean;
   /** The service's Retry-After text, in seconds or as an HTTP date. */
   retryAfter?: string;
@@ -29,6 +29,8 @@ export function vendorFailureOf(response: PowerBiResponse): VendorFailure | unde
   if (response.kind === "timeout") return { category: "timeout", retried: true };
   // ASSUMPTION of the connector specification: a refused or reset connection is not retried.
   if (response.kind === "connection_failed") return { category: "unavailable", retried: false };
+  // A reply over the size limit is refused whole; asking again would bring the same one.
+  if (response.kind === "too_large") return { category: "bad_data", retried: false };
   if (response.status === 200) return undefined;
   // A status the specification does not name is a reply the hub cannot read.
   const failure = BY_STATUS[response.status] ?? { category: "bad_data" as const, retried: false };

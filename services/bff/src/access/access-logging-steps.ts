@@ -63,6 +63,8 @@ export interface ReturnedRows {
   moreRows?: ReadonlyArray<{ table: TableName; rows: readonly StoredRecord[] }>;
   /** F-027 CR-F027-03: the door this entry names in place of the backend-for-frontend's, and its further detail keys. */
   reportDetail?: { door: string; keys: ReadonlyArray<readonly [string, string]> };
+  /** F-027: the rows were read but nothing was given (a file too large to send). The entry says so; no event is sent. */
+  outcome?: "failed";
 }
 
 /**
@@ -71,7 +73,7 @@ export interface ReturnedRows {
  * the read is general and its entry could be held (AM-14).
  */
 export async function logReturnedRows(request: AccessRequest, returnedRows: ReturnedRows): Promise<ConnectorFailureResult | undefined> {
-  const { operation, action, user, table, rows, refusedRest, alwaysLogged, moreRows, reportDetail } = returnedRows;
+  const { operation, action, user, table, rows, refusedRest, alwaysLogged, moreRows, reportDetail, outcome } = returnedRows;
   const named = [{ table, rows }, ...(moreRows ?? [])].flatMap((group): GatheredRow[] => group.rows.map((row) => ({
     id: row.id, facts: factsOf(group.table, row), openedOpinionFields: openedOpinionFieldsOf(user, group.table, row),
     storeTable: storeTableOf(group.table),
@@ -85,7 +87,7 @@ export async function logReturnedRows(request: AccessRequest, returnedRows: Retu
   // An export of no rows still names the table it was of.
   return writeEntry(request, {
     operation, action, user, refusedRest, returned: named, tableWhenNoRows: storeTableOf(table), alwaysLogged,
-    severalTables: moreRows !== undefined, reportDetail,
+    severalTables: moreRows !== undefined, reportDetail, outcome,
   });
 }
 
@@ -130,6 +132,7 @@ interface EntryToWrite {
   /** The rows may be of several tables, so the entry's table is worked out from the rows it names. */
   severalTables?: boolean;
   reportDetail?: ReturnedRows["reportDetail"];
+  outcome?: ReturnedRows["outcome"];
 }
 
 /** The entry's detail: the usual keys, or a report's door and keys. A refused rest is named after them. */
@@ -157,7 +160,7 @@ async function writeEntry(request: AccessRequest, toWrite: EntryToWrite): Promis
   const loggedRows = action === "export" ? returned : returned.filter((row) => loggedIds.includes(row.id));
 
   const entry: AccessLogEntryInput = {
-    caller: { objectId: caller.objectId }, requestId: caller.requestId, action, outcome: "allowed",
+    caller: { objectId: caller.objectId }, requestId: caller.requestId, action, outcome: toWrite.outcome ?? "allowed",
     receipt: logged?.logged ? logged.receipt : "action",
     recordTable: severalTables && loggedRows.length > 0 ? tableOfEntry(loggedRows) : tableWhenNoRows ?? tableOfEntry(loggedRows),
     recordIds: loggedRows.map((row) => row.id), recordCount: loggedRows.length, fieldNames: logged?.fieldNames ?? [],
@@ -170,6 +173,8 @@ async function writeEntry(request: AccessRequest, toWrite: EntryToWrite): Promis
     if (action === "read" && alwaysLogged !== true && isGeneralReply(returned) && dependencies.accessLog.hold(entry).held) return undefined;
     return failure(operation, "log_unavailable");
   }
+  // Nothing was given, so there is no read or export for an event to tell of.
+  if (toWrite.outcome === "failed") return undefined;
   for (const part of written.parts) {
     const inPart = loggedRows.slice((part.partNumber - 1) * IDS_PER_ENTRY, part.partNumber * IDS_PER_ENTRY);
     const records: EventRecord[] = inPart.map((row) => ({ table: row.facts.table, id: row.id, scope: row.facts.scope, sensitivity: row.facts.sensitivity }));

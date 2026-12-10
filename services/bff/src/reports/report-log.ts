@@ -24,6 +24,8 @@ export interface ReportEntry {
   /** The ids of the records the reply counts, by kind. */
   counted: Record<RecordKind, Set<string>>;
   live: LiveRecords;
+  /** Set when nothing was given: the file was too large to send. */
+  outcome?: "failed";
 }
 
 export function noRecordsCounted(): Record<RecordKind, Set<string>> {
@@ -54,6 +56,6 @@ export function writeReportEntry(request: AccessRequest, entry: ReportEntry): Pr
   const action = entry.door === "dashboard-export" || entry.door === "board-pack" ? "export" : "read";
   return logReturnedRows(request, {
     operation: action === "export" ? "export" : "list", action, user: entry.user, table: first.table, rows: first.rows,
-    moreRows, alwaysLogged: true, reportDetail: { door: entry.door, keys: detailKeys(entry) },
+    moreRows, alwaysLogged: true, reportDetail: { door: entry.door, keys: detailKeys(entry) }, outcome: entry.outcome,
   });
 }

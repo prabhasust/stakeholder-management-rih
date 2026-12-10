@@ -5,8 +5,15 @@ import { problemMessage } from "../../shared/records/problem-messages";
 import type { RecordsProblem } from "../../shared/records/records-client";
 import { DASHBOARD_WORDS, throttledWords } from "./dashboard-messages";
 
+/** The two refusals of a report the viewer can put right: the hub's sentence is shown when it is one of these. */
+const CAN_BE_PUT_RIGHT: readonly string[] = [DASHBOARD_WORDS.fileTooLarge, DASHBOARD_WORDS.badDataFromMe];
+
 /** The words of a refusal or failure, for the view's own state and for a download that failed (T051). */
-export function wordsOf({ kind, retryAfterSeconds }: RecordsProblem): { words: string; canTryAgain: boolean } {
+export function wordsOf({ kind, retryAfterSeconds, typeName, detail }: RecordsProblem): { words: string; canTryAgain: boolean } {
+  if (typeName === "timeout") return { words: DASHBOARD_WORDS.timeout, canTryAgain: true };
+  if (typeName === "bad_data") {
+    return { words: detail !== undefined && CAN_BE_PUT_RIGHT.includes(detail) ? detail : DASHBOARD_WORDS.badData, canTryAgain: false };
+  }
   if (kind === "not_allowed") return { words: DASHBOARD_WORDS.notAllowed, canTryAgain: false };
   if (kind === "throttled") return { words: throttledWords(retryAfterSeconds), canTryAgain: true };
   if (kind === "unavailable" || kind === "no_answer") return { words: DASHBOARD_WORDS.unavailable, canTryAgain: true };
