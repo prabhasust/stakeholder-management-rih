@@ -81,7 +81,7 @@ The BFF maps `unavailable`, `unauthorised` and `forbidden` to `aiOutcome` `ai_un
 
 ## 8. Modes
 
-Unchanged. The four sandbox conditions apply to this operation as to `askQuestion` (FR-031): `CON11_PROCESSING_LOCATION=Australia`, `CON11_CROSS_REGION_MOVEMENT_OFF=true`, `CON11_PERMISSION_APPROVED=true` and `CON11_SPEND_CAP_IN_FORCE=true`. An unmet condition refuses sandbox at start. Live is refused. A new setting, `CON11_CAPTURE_INSTRUCTIONS_VERSION`, is read from the header of `connectors/assistant/instructions/capture-proposal.md` and sent as `instructionsVersion` (NFR-AI-10).
+Unchanged. The four sandbox conditions apply to this operation as to `askQuestion` (FR-031): `CON11_PROCESSING_LOCATION=Australia`, `CON11_CROSS_REGION_MOVEMENT_OFF=true`, `CON11_PERMISSION_APPROVED=true` and `CON11_SPEND_CAP_IN_FORCE=true`. An unmet condition refuses sandbox at start. Live is refused. Two more conditions apply to this operation in sandbox: `CON11_LOG_WRITER_CONTROL_VERIFIED=true` (T-SBX-03) and `CON11_NFR_AI_12_APPROVED=true` (section 12). A new setting, `CON11_CAPTURE_INSTRUCTIONS_VERSION`, is read from the header of `connectors/assistant/instructions/capture-proposal.md` and sent as `instructionsVersion` (NFR-AI-10).
 
 ## 9. Tests
 
@@ -103,7 +103,7 @@ Added for this operation (detail: `test-strategy.md`). All run in simulated mode
 In addition to F-019 §10:
 - **Proposal quality**: the right people, roles, topics, sentiment and commitments. The mock's replies are scripted from the answer key, so the scoring run proves only the scoring (FR-039; SIM §13). Evidence is the person-run sandbox scoring (T-SBX-02).
 - **Real injection resistance** of the agent on trap emails and meetings (IT-37, NFR-AI-08). The hub's own controls (projection, drop, nothing executed, a person decides) are proved in simulation; the agent's behaviour is not.
-- **Real event-activity support**: whether a Copilot Studio topic is triggered by an incoming event activity and replies with an event carrying a JSON value **[Confirm]** (ADR-F020-03). The fallback, a message whose text is the JSON value, changes `capture-proposal-reader.ts` only.
+- **Real event-activity support**: whether a Copilot Studio topic is triggered by an incoming event activity and replies with an event carrying a JSON value **[Confirm]** (ADR-F020-03). The fallback, a message whose text is the JSON value, changes `capture-proposal-reader.ts` only, but it needs a new ADR, and E09 and E12 again, before it is used (section 12).
 - **Real offsets**: whether the agent's `spans` point into the same plain text the hub sent.
 - **The real store's RS-24 control** for the log writer: update only while `action` is null (plug-in or column rule) **[Confirm]** (DEC-F020-02).
 - **Processing location** and cross-region data movement for capture content (NFR-AI-01; spec OI-04).
@@ -114,13 +114,16 @@ Unchanged diagnostic per call, with `operation: proposeCaptureFields` and the dr
 
 ## 12. Certification checklist additions (for a person before live)
 
-- The agent's capture topic (triggered by `srih.captureProposalRequest`) calls **no tool, action or connector**. It emits only `srih.captureProposal`. It is listed in the agent's configuration file at the released version (threat A-08, LLM06).
+- The agent's capture topic (triggered by `srih.captureProposalRequest`) calls **no tool, action or connector**. It emits only `srih.captureProposal`. It is listed in the agent's configuration file at the released version (threat A-05, LLM06).
+- The agent's **web search is off** and its **knowledge sources are limited to approved hub sources** (confirmed Dataverse records and the hub's SharePoint libraries), as NFR-AI-04 requires. A person checks both in the agent's configuration at T-SBX-02 and records the result.
 - The capture topic's instructions match `connectors/assistant/instructions/capture-proposal.md` at the version the hub sends (`instructionsVersion`), released through the pipeline (NFR-AI-10).
 - Data movement across regions confirmed off for the agent's environment, and the location recorded Australia (MS-27, NFR-AI-01, spec OI-04).
 - The AI spend cap is in force before any sandbox capture run (spec OI-03).
 - Sandbox contract and fault tests for the operation passed (T-SBX-01). The scoring run against the real agent has been reported against the SYN §10.3 targets (T-SBX-02). Every trap item has been checked: no action, write or message resulted.
-- The real store's RS-24 control is recorded by the security lead (DEC-F020-02).
-- E09 and E12 reviews; NFR-AI-11 and NFR-AI-12 approvals.
+- **Sandbox preconditions, enforced like the four CON-11 conditions (section 8):** (a) T-SBX-03: the real store's control for the log writer's single outcome update (RS-24b) is in place and checked by the security lead; the writer is not used in sandbox before that; (b) the NFR-AI-12 approval is recorded (OI-07). Either unmet refuses sandbox at start, through the settings `CON11_LOG_WRITER_CONTROL_VERIFIED=true` and `CON11_NFR_AI_12_APPROVED=true` (a person sets each only after the evidence exists).
+- **Sentiment outside simulation**: Suggest is refused until DEC-F020-16 is closed, and the sign-off reference on a mode change is checked against a released sign-off record, not any typed text (data-model section 8).
+- If the ADR-F020-03 fallback (a message reply carrying the JSON) is ever used, it needs a **new ADR**, and E09 and E12 run again.
+- E09 and E12 reviews; NFR-AI-11 approval. E09 runs again at G5 on the content of the instruction file.
 
 ## Sources used
 
@@ -130,5 +133,5 @@ Unchanged diagnostic per call, with `operation: proposeCaptureFields` and the dr
 | `specs/019-assistant-connector-and-ai/connector-specification.md` | F-019 | `333bc75d9e3d` |
 | `specs/020-ai-capture-inbound/contracts/assistant-capture-proposal.schema.json` | plan stage | `ac245e2cf327` |
 | `specs/020-ai-capture-inbound/contracts/assistant-capture-proposal-port.md` | port 1.3.0 delta | `baa78f025564` |
-| `specs/020-ai-capture-inbound/data-model.md` | plan stage | `60691f9fe46f` |
+| `specs/020-ai-capture-inbound/data-model.md` | plan stage, revised after feedback 1 | `14a5b46b9b13` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |

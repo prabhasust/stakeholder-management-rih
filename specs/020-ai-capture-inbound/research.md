@@ -23,7 +23,7 @@
 
 ## R-04 Who writes the log
 
-- **Decision**: proposed - a listed service identity `ai-suggestion-log-writer`, create plus one outcome update, no delete, refused to user tokens (records rule RS-24); needs the security lead (DEC-F020-02) and a waiver of P6's "create-only" (WVR-F020-01).
+- **Decision**: **decided** (product owner as security lead and owner of P6, 10 Dec 2026, about 11:50; DEC-F020-02, option 1 of ADR-F020-05) - a listed service identity `ai-suggestion-log-writer`, create plus one outcome update, no delete, refused to user tokens (records rule RS-24), with waiver WVR-F020-01 (the product owner files it under `governance/decisions/`). Compensating controls: RS-24b target only from the same confirm; every refused write raises an F-008 security event; T-SBX-03 before the first sandbox use; a row cannot be corrected and no delete for anyone, reconciled with PA-02 before sandbox (OI-08).
 - **Rationale**: FR-017 (no user may change a row), FR-016 and Q5 (one later update).
 - **Alternatives**: as the user (user could change the log); create-only with outcome rows (breaks FR-016, Q5) - ADR-F020-05.
 
@@ -47,7 +47,7 @@
 
 ## R-08 Sentiment gate
 
-- **Decision**: SM-01 to SM-05: default Off; Suggest in a simulation environment (profile `mode: simulated`, `environment` `developer` or `simulation`; **Observed** `ConnectorEnvironment`), or with a recorded sign-off; else 422 `privacy_sign_off_required`, logged.
+- **Decision**: SM-01 to SM-05: default Off; Suggest in a simulation environment (profile `mode: simulated`, `environment` `developer` or `simulation`; **Observed** `ConnectorEnvironment`), or, outside simulation, only once DEC-F020-16 is closed **and** the sign-off reference matches a released sign-off record (not any typed text); else 422 `privacy_sign_off_required`, logged (E09-02).
 - **Rationale**: Q4 (accepted at G2); FS-AIC-05.
 - **Alternatives**: a feature switch in code (needs a release; FS-AIG-01 says without a release).
 

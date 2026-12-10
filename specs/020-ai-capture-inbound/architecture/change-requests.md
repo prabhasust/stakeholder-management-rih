@@ -18,4 +18,4 @@
 **For a person (human-owned files; not changed by the agent):**
 - `governance/semantics/integration-catalogue.yaml` SYS-006: list the service use `ai-suggestion-log-writer` (create and one outcome update on `srih_aisuggestion`), as F-021's reminder read was listed (DEC-F020-02).
 - `governance/semantics/integration-catalogue.yaml` SYS-009: whether `data_classes` governs inbound values (sentiment, `opinion`) (DEC-F020-16); the residency placeholder (spec OI-04).
-- `governance/decisions/`: WVR-F020-01 if DEC-F020-02 chooses option 1 (`WVR-F020-01-draft.md`).
+- `governance/decisions/`: WVR-F020-01 (DEC-F020-02 chose option 1 on 10 Dec 2026; the product owner files it from `WVR-F020-01-draft.md`).

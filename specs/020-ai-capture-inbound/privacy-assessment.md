@@ -69,14 +69,14 @@ Does the feature score, rank, profile, classify or suggest something about a per
 - **User notice updated (NFR-PRV-06, DC-11)**: ☐ **Not yet.** The notice must mention AI capture. It joins F-018's open collection-notice decision (DEC-F018-26). No text is built here (DEC-F020-18).
 - **People outside the organisation** named in captured mail: their names and addresses go to SYS-009 for the item the user opened. Whether they need a collection notice is DEC-F018-26 (open, before G7).
 - **Find, correct and export (NFR-PRV-05)**: ☐ Log rows are not yet covered by a find or export procedure; the reading surface comes with F-034 (FR-017).
-- **Privacy review for sentiment (FS-AIC-05)**: sentiment is Off by default. Outside simulation it may be set to Suggest only with a recorded sign-off (signer, date, reference) (SM-01 to SM-04). The signed go-live checklist item is at F-036.
+- **Privacy review for sentiment (FS-AIC-05)**: sentiment is Off by default. Outside simulation it may be set to Suggest only once DEC-F020-16 is closed and with a sign-off (signer, date, reference) whose reference matches a released sign-off record (SM-01 to SM-04). The signed go-live checklist item is at F-036.
 
 ## 7. Open questions for the compliance owner
 
 | ID | Question | Owner | Answer | Date |
 |---|---|---|---|---|
 | PA-01 | After confirm, an **edited** row keeps the AI's original value and targets the interaction, link or commitment. Viewers of that record could read it from the store (no screen shows it). Accept, or empty `suggestedValue` for edited rows at confirm? (Agent's proposal: accept; FS-AIC-03 asks for the suggested value to be logged.) | Compliance owner | | |
-| PA-02 | How long are AI Suggestion log rows kept? No approved source sets it; NFR-AI-13's retention is for query logs | Compliance owner | | |
+| PA-02 | How long are AI Suggestion log rows kept? No approved source sets it; NFR-AI-13's retention is for query logs. A row cannot be corrected once written, and no delete exists for anyone (RS-24c): this must be reconciled with PA-02 and NFR-PRV-05 before sandbox (OI-08) | Compliance owner; product owner | | |
 | PA-03 | Do `REG-003` (privacy by design: sentiment, mailbox content to AI) and `REG-004` (automated-decision transparency) apply? | Compliance owner | | |
 | PA-04 | Inbound sentiment (`opinion`) comes from SYS-009, whose catalogue `data_classes` list no opinion (DEC-F020-16) | Compliance owner; catalogue owner | | |
 | PA-05 | The notice text for AI capture (DEC-F020-18, with DEC-F018-26) | Compliance owner | | |

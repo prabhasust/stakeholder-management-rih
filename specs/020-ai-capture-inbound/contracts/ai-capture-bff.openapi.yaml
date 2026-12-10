@@ -28,7 +28,7 @@ info:
     owner_cannot_own: 400 bad_request, field ai. F-021's words (reused). Nothing is saved.
     commitments_not_allowed: 403 not_allowed, field ai. "Your role cannot create commitments." A commitment sent by a user whose role may not create one. Nothing is saved. Logged.
     sentiment_masked: 403 not_allowed, field ai. "Your role cannot set sentiment." A sentiment sent by a user without the column profile. Nothing is saved. Logged.
-    privacy_sign_off_required: 422, field privacySignOff. "The privacy review must be signed before sentiment suggestions can be switched on." (data-model SM-03). Nothing changes. Logged.
+    privacy_sign_off_required: 422, field privacySignOff. "The privacy review must be signed before sentiment suggestions can be switched on." (data-model SM-02, SM-03). Sent outside simulation while DEC-F020-16 is open, or when the sign-off reference matches no released sign-off record. Nothing changes. Logged.
 servers:
   - url: https://localhost
 security:
@@ -324,7 +324,7 @@ components:
       type: object
       additionalProperties: false
       required: [signer, date, reference]
-      description: Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment.
+      description: Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment, and only when the reference matches a released sign-off record (SM-02). Typed text alone is refused.
       properties:
         signer: {type: string, minLength: 1, maxLength: 200, x-data-class: general-personal}
         date: {$ref: '#/components/schemas/Date'}

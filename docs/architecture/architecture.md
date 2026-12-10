@@ -5086,6 +5086,7 @@ Backend -> CON-08: claim aiProposal {state: requested, requestId} (If-Match), as
 Backend -> CON-02 readSavedMessage / CON-03 readEvent, as the user  (unreadable -> source_gone)
 Backend: requestedFields = Suggest-mode fields (no sentiment without the column profile); body plainTextOf, cut at 32,000
 Backend -> CON-11: proposeCaptureFields(request) as the user --> event srih.captureProposal
+  (sandbox: CON-11 first exchanges the user's hub token for a token for SYS-009 on the user's behalf, F-019 S-03)
 CON-11: projection (drop undeclared parts), validate; drop every other activity; de-duplicate
 Backend: PC-01..PC-09 as the user; caps (52 rows); dropped values leave no row; not-known names only if in the source text
 Backend -> CON-08: re-read item: still new and requestId mine?
@@ -5098,7 +5099,12 @@ Failure paths:
 Assistant down / slow (after the 28,000 ms budget) / throttled / bad data -> 200 not_available; aiOutcome ai_unavailable,
   timeout, throttled or bad_data; no row; aiProposal cleared; asked again at the next opening (FR-026)
 Duplicate reply (same value twice) -> one proposal; two different values -> bad_data, nothing stored
-Unmet sandbox condition (location, cross-region, permission, spend cap) -> refused before any call -> not_available
+Unmet sandbox condition (location, cross-region, permission, spend cap, log-writer control, NFR-AI-12 approval)
+  -> refused before any call -> not_available
+Token exchange fails (no consent, expired or refused user token) -> no call to SYS-009; CON-11 returns unauthorised
+  (or forbidden) -> 200 not_available; aiOutcome ai_unavailable; no row; no token or text in any log; asked again next opening
+SYS-009 answers 401 or 403 to the call -> the same result (unauthorised or forbidden, not retried); never falls back to
+  a service identity (a service identity is refused with forbidden and no call)
 Item confirmed or dismissed before the reply is stored -> reply discarded, no row -> 200 closed (discarded_item_closed)
 Second request while one runs -> 200 preparing, nothing done; claim If-Match stale (another process) -> preparing
 Access log or AI query entry not writable -> 503 log_unavailable; nothing stored

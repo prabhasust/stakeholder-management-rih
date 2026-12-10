@@ -2,7 +2,7 @@
 
 # G3 pack — F-020 AI capture (inbound) — prepared by agent for human review
 
-For the approver of G3 (the coordinator under DLG-001 for the product owner; the security lead for DEC-F020-02; the owner of P6 for WVR-F020-01). Two items must be decided **before** G3 can be approved (§8).
+For the approver of G3 (the coordinator under DLG-001 for the product owner; the security lead for DEC-F020-02; the owner of P6 for WVR-F020-01). Revised after plan feedback 1 (`review/plan-feedback-1.md`): DEC-F020-02 is decided; the product owner files WVR-F020-01 (§8).
 
 ## 1. What you are approving
 
@@ -14,11 +14,11 @@ Hashes from `check_gate.py --hash` / `sha256sum` (same values), taken after the 
 | `specs/020-ai-capture-inbound/clarifications-pending.md` (Q2 sentence) | `f64af6a4cb73db9ccfd66dbd93538e3abc391f38006bf18eb2ceaa85c5745477` |
 | `specs/020-ai-capture-inbound/checklists/spec-changes.md` | `932933b79ebc6ce3c890808aebaeb2b2d39e773288c254c0f80e83e049fddbf1` |
 | `specs/020-ai-capture-inbound/checklists/requirements.md` (unchanged since G2) | `2c8f69c3745dff004a183288d194130fb75511f78d9d6d91063849791510fd45` |
-| `specs/020-ai-capture-inbound/plan.md` | `4fe69e1a9188873ab019a038aa31e622ac7238cc0f558a26d1de9dcde7e50c9d` |
-| `specs/020-ai-capture-inbound/research.md` | `ba469cc5f0bf339b993465b05c0ad1edaa8250cfaa1abe9dc5e38adecf5fff67` |
-| `specs/020-ai-capture-inbound/data-model.md` | `60691f9fe46f62c0772dd1c7c85313b7a786cf5d03ad763af066b1311702b7d5` |
-| `specs/020-ai-capture-inbound/quickstart.md` | `443ca9f57c0f9cf34b2712906f32f7af381d355954b03e06eb24da4e4333428f` |
-| `specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml` (1.0.0) | `f7332062039c7b150321609c569b5f1dd489c46388d721f6c20f700beb404ad2` |
+| `specs/020-ai-capture-inbound/plan.md` | `544ba5834ae7b4a3816feb2829f2ed1efa4c34a67c55a199277a8d09d566ef65` |
+| `specs/020-ai-capture-inbound/research.md` | `c361dce3d91369a0aac5f9d65f68fafd5fa44954406de48d631f648e9e5ac9e0` |
+| `specs/020-ai-capture-inbound/data-model.md` | `14a5b46b9b1313098368c16b599ad6a4fc8053d8b993ff67a3cda1614801be82` |
+| `specs/020-ai-capture-inbound/quickstart.md` | `4fe8d2101664b3223de8344295e7255f0d4f53b76178e9ef1d5388a4580c1a94` |
+| `specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml` (1.0.0) | `357cc180f9a650c4c6aa86fbdc8fa215ccffa6cac2bad4a824804b57b7c99be2` |
 | `specs/020-ai-capture-inbound/contracts/assistant-capture-proposal-port.md` (port 1.3.0 delta) | `baa78f025564a8a5729f7037d400326a784d1c0554f042e66c28ef5f81d0b196` |
 | `specs/020-ai-capture-inbound/contracts/assistant-capture-proposal.schema.json` | `ac245e2cf3276f9b344a3121eb16ed6c70839cfb09d75d8fcf7db23041bb766f` |
 | `specs/020-ai-capture-inbound/contracts/ai-capture-seed.schema.json` | `eb3b766b1707a29bbb3b3c16ba90995ed7fea18e00fdbeca67708a5da8f9383b` |
@@ -26,20 +26,20 @@ Hashes from `check_gate.py --hash` / `sha256sum` (same values), taken after the 
 | `specs/020-ai-capture-inbound/contracts/ai-capture-screens-ui.md` | `637fc191dcd1f5f321d012c1fced1203e621a22539433a5d625f4744d2da9a82` |
 | `specs/020-ai-capture-inbound/architecture/ADR-F020-01-proposal-held-in-the-ai-suggestion-log.md` | `cae728b1e327127d09ed16ff2bf02e1f7e8e20a4621cea137e4625f6a7470f65` |
 | `specs/020-ai-capture-inbound/architecture/ADR-F020-02-proposal-door-asked-once-review-never-waits.md` | `e996bc4b14e1e107cbcd4c810bed3cf875dcb34e9e33b0a98f873c04427756ab` |
-| `specs/020-ai-capture-inbound/architecture/ADR-F020-03-capture-proposal-operation-on-con-11.md` | `cb12cc38abb4a7eaeb56b136fd86def9298404f9785dc61f4f37cf2e06b2d866` |
+| `specs/020-ai-capture-inbound/architecture/ADR-F020-03-capture-proposal-operation-on-con-11.md` | `78d8ae3d55714b9e3b5bc5df39f7650fac5a9650f7880e7f0e1ff50d420f48bf` |
 | `specs/020-ai-capture-inbound/architecture/ADR-F020-04-two-phase-confirm-for-commitments-and-log-outcomes.md` | `9b946b5e6db772a07e9d12d2be2d567d0eec395a5bfaf150865b50fb5092bd1e` |
-| `specs/020-ai-capture-inbound/architecture/ADR-F020-05-ai-suggestion-log-writer.md` | `6f64c06399ceacf5f30aecbe993d3586b543059054381f4bb9482595574b71c7` |
-| `specs/020-ai-capture-inbound/architecture/WVR-F020-01-draft.md` (F13 draft) | `ea56322b4cd33fecb9462024a158cdbc20c8dc567687bb6aeb430adb579b6151` |
-| `specs/020-ai-capture-inbound/architecture/change-requests.md` (CR-F020-01 to 08) | `90bd35769eabd0b5a9013384fcaf1c38575525f3d51f58f3886227b46612d16a` |
-| `specs/020-ai-capture-inbound/connector-specification-update.md` (D11 delta) | `8991791a171c364011ee04421e9e3039e593b539228231cbd7a56df3d58f58e4` |
+| `specs/020-ai-capture-inbound/architecture/ADR-F020-05-ai-suggestion-log-writer.md` | `f8f5f4cb8c63a132a074904971e41915de1a573f8f0d32906e0b6dfa1f36c5ef` |
+| `specs/020-ai-capture-inbound/architecture/WVR-F020-01-draft.md` (F13 draft) | `4bdd737f9371ce8673afcf5dddeb371087a3ab9af30d7cb1df991aa2d4575daf` |
+| `specs/020-ai-capture-inbound/architecture/change-requests.md` (CR-F020-01 to 08) | `a00a7493429724c232d57d069fd966cd0d7328719bd5787f9c218de4e64f539d` |
+| `specs/020-ai-capture-inbound/connector-specification-update.md` (D11 delta) | `166d370766fefed5298115a382da94ae022f310bb35070def3da84d9ac71d560` |
 | `specs/020-ai-capture-inbound/mock-specification-update.md` (D15 delta) | `f1f6918662e3d359c656ea897162f20705cc92048d71e70e56fed8ed5682b5db` |
-| `specs/020-ai-capture-inbound/threat-model.md` (D04) | `1566a38bf62704acf8441c2253f7c2c9bdb4d82b5df275aea9cd34b89cab29d9` |
-| `specs/020-ai-capture-inbound/privacy-assessment.md` (D12) | `19f3785edc06cc3c74fd361fe3dbfbb8594fd15bf016cd9db850eda57daa4ab3` |
-| `specs/020-ai-capture-inbound/ring-fencing-residency.md` (D14) | `ed26b247dd53ee430f536c9f342bf423fb2a592bd8a25bfb4a1e175d8988e499` |
+| `specs/020-ai-capture-inbound/threat-model.md` (D04) | `de2e62d3bcf1e8e96dc58e970648ebab4b7c26dff123b88ef1e511ae6c12dfb3` |
+| `specs/020-ai-capture-inbound/privacy-assessment.md` (D12) | `7f8d1cf7d5f028df82b8322451d77bc73a421b5f700e5c9b94664c24a2661fe2` |
+| `specs/020-ai-capture-inbound/ring-fencing-residency.md` (D14) | `82e7cc567eff89f4c5acd6eb2347a451e957749858f9ebbbe86780af2b916f23` |
 | `specs/020-ai-capture-inbound/nfr-verification-plan.md` (D05) | `bfb0e5a0d4befb54b985005b437fbe69b3c010fd85816e5f770ba89c2453b48d` |
-| `specs/020-ai-capture-inbound/test-strategy.md` (D07) | `35f449839508744d7b597202e5488291c2cfba21a4070d41c12b15a3874830b8` |
+| `specs/020-ai-capture-inbound/test-strategy.md` (D07) | `2d1ff0ed984bfa488c5bde15e4b3893a3d53b5474d7e1bb8fb541c53b75ae75e` |
 | `specs/020-ai-capture-inbound/cost-model.md` (D13) | `c10872c01523b52fef44e51a412a39d193d3370acd7f7af57bd037ca502c409b` |
-| `docs/architecture/architecture.md` (§20 added; before: `20a67d51a043…`) | `a8a76b9c250cac90d528bcbd9ee37db3931ad5f5a6ca0ed47d7c6d8c6cd9064c` |
+| `docs/architecture/architecture.md` (§20 added; before: `20a67d51a043…`) | `b702cf084bec83ddab5e759b510a2eb8ed548352cd704f151aa74595976485b1` |
 | `governance/approvals/020-ai-capture-inbound/G2.yaml` (input) | `29148bd193c01db764c39ab0cd3afaa9e5c7a127fca258465e2b259abc14c6c3` |
 | `specs/020-ai-capture-inbound/review/spec-feedback-1.md`, `review/impact.md`, `reviews/spec-review.md` (inputs) | `1aa3fc8212bd…`, `626f7afc0dda…`, `ab599b6409dd…` |
 
@@ -62,26 +62,23 @@ Hashes from `check_gate.py --hash` / `sha256sum` (same values), taken after the 
 
 ## 4. Review results
 
-- **Not run** (a builder does not arrange its own review):
-  - the independent plan review (E02, E03);
-  - E09, the AI feature safety review. The G2 note says E09 is due at this gate under WVR-002;
-  - E12, the connector review of the CON-11 change;
-  - E06.
-
-  The coordinator runs them, as for F-019.
+- **Run by the coordinator, 10 Dec 2026** (not by this author): the independent plan review (0 blocking), E09 and E12, both passed with conditions. The conditions are items 1 to 10 of `plan-feedback-1.md`; each is applied (`review/impact.md`). **E09 runs again at G5** on the instruction file content.
 - **Contract lint and parse: not run.** Spectral is not installed, and the parse command needed a permission that was not granted in this session. P5 is **not** marked passed. Under DEC-F020-17 the first implement task parses the five machine-readable contracts, and a person runs the lint by G5.
 - **Observed** (2026-12-10, this session):
   - `check_gate.py --baseline` passed.
   - `check_gate.py --gate G2` passed at the start of the session.
   - After the plan-stage spec edits, `check_gate.py --gate G2` reports **STALE**, because `spec.md` changed after approval. The edits are the two the G2 approval note carried to the plan, plus one edge case (`checklists/spec-changes.md` rows 1 to 4). They are for re-approval with this gate, as F-019 did.
-- Critical or High findings open: **DEC-F020-02 and WVR-F020-01** (§8). No other.
+- Critical or High findings open: none known. WVR-F020-01 is decided but still to be filed by the product owner (§8).
 
 ## 5. Assumptions and open questions, with owners
 
 | Item | Owner | Gate | Status |
 |---|---|---|---|
-| **DEC-F020-02** Log writer: listed service identity with create and one outcome update (ADR-F020-05 option 1), or the fallback (create-only, with a spec change to FR-016 and Q5) | Security lead | **Before G3 approval** | **Open** |
-| **WVR-F020-01** Waiver of P6's "create-only" for `srih_aisuggestion` only (`architecture/WVR-F020-01-draft.md`) | Owner of P6 (tech lead and architect; product owner under WVR-001) | **Before G3 approval** (only if option 1) | **Requested** |
+| **DEC-F020-02** Log writer: listed service identity with create and one outcome update (ADR-F020-05 option 1), or the fallback (create-only, with a spec change to FR-016 and Q5) | Security lead (product owner, 10 Dec 2026, about 11:50) | G3 | **Decided: option 1**, with four compensating controls; T-SBX-03 before the first sandbox use |
+| **WVR-F020-01** Waiver of P6's "create-only" for `srih_aisuggestion` only (`architecture/WVR-F020-01-draft.md`) | Owner of P6 (product owner under WVR-001) | Before sandbox | **Decided; the product owner files it** under `governance/decisions/` |
+| OI-08 (plan) A log row cannot be corrected and no delete exists for anyone; reconcile with PA-02 | Product owner; compliance owner | Before sandbox | **Open** |
+| PA-01 to PA-03 (original AI value on edited rows; log retention; REG-003 and REG-004) | Compliance owner | PA-01 before G5; PA-02 before sandbox; PA-03 before G7 | **Open** |
+| NFR-AI-12 approval | Product owner; compliance owner | Before sandbox (enforced in code) | **Open** |
 | ADR-F020-01 to 05; CR-F020-01 to 08 (CR-F020-02 (b) changes F-019's sentiment default, Q4) | Architect; each owner | G3 | Proposed |
 | IA-07 deviation (ADR-F020-02) | Architect | G3 | Proposed |
 | DEC-F020-03 to 15 (screen retry; event names [Confirm]; caps; phase-2 refusal; server-decided outcomes; not-known names; no row for dropped values; organisations; simulation environment; pack 2.17.0; test users; summary over 4,000 dropped; AI query entry scope) | As `plan.md` | G3 (DEC-F020-12 before implement) | Proposed |
@@ -122,15 +119,12 @@ No requirement, scenario or success criterion changes. Row 3 narrows a **Proposa
 
 ## 8. Recommendation (the agent's, not a decision)
 
-Do not approve G3 until:
-1. the security lead decides **DEC-F020-02**;
-2. if option 1, the owner of P6 decides **WVR-F020-01**.
+Ready for the G3 decision. Before or with it:
+1. the product owner files **WVR-F020-01** under `governance/decisions/` (DEC-F020-02 is decided);
+2. re-approve `spec.md` (spec-changes rows 1 to 4) with the plan;
+3. run `/speckit.checklist`.
 
-Then:
-
-3. Run `/speckit.checklist`.
-4. Have the coordinator run the independent plan review, E09 and E12.
-5. Re-approve `spec.md` (spec-changes rows 1 to 4) with the plan.
+Before sandbox: T-SBX-03, the NFR-AI-12 approval, OI-08 and the PA-02 answer. E09 runs again at G5.
 
 Particular attention:
 - CR-F020-02 (b), which changes F-019's sentiment default;

@@ -47,7 +47,7 @@
 | RR-01 | High (blocks sandbox) | SYS-009's processing location is a catalogue placeholder; a person must record it as Australia, and cross-region movement off, before any sandbox use | NFR-AI-01; OI-04 | catalogue 2.7.0; F-019 sandbox conditions; T-MODE-01 |
 | RR-02 | Medium | Simulated results are early warning only: the mock applies a copy of the access rules. Real evidence comes from the sandbox suite (F-036) | NFR-INT-11; P18 | T-SBX-01 |
 | RR-03 | Medium | Inbound sentiment (`opinion`) from SYS-009, whose catalogue `data_classes` list no opinion | DEC-F020-16 | `assistant-capture-proposal.schema.json` |
-| RR-04 | Medium | RS-24 (owner-only rows, writer-only writes, one outcome update) needs a server-side control in the real Dataverse | FR-017; DEC-F020-02 | T-SBX-03 (by a person) |
+| RR-04 | Medium | RS-24 (owner-only rows, writer-only writes, one outcome update, target only from the same confirm) needs a server-side control in the real Dataverse; T-SBX-03 is a precondition before the first sandbox use | FR-017; DEC-F020-02 | T-SBX-03 (by a person) |
 | RR-05 | Low | After confirm, an edited row's original AI value follows its record's access (PA-01 in `privacy-assessment.md`) | FR-012, FR-015 | data-model §3 |
 
 ## 5. Decision (compliance owner only)

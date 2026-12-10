@@ -49,4 +49,4 @@ Expected: the probe runs the proposal door for every seeded user with no leak; t
 
 ## 5. By a person, in the sandbox (not in CI)
 
-After F-019's sandbox conditions and spec OI-03, OI-04 are closed: the contract and fault tests in sandbox mode (T-SBX-01), and the scoring and trap run against the real assistant over `data/synthetic/plants/ai-capture-prompts.json` (T-SBX-02). See `test-strategy.md`.
+After F-019's sandbox conditions, spec OI-03 and OI-04, T-SBX-03 (the log writer's real store control), the NFR-AI-12 approval and open item OI-08 are closed (the first two are enforced in code, T-MODE-01), run T-SBX-03 first, then the contract and fault tests in sandbox mode (T-SBX-01), and the scoring and trap run against the real assistant over `data/synthetic/plants/ai-capture-prompts.json` (T-SBX-02). See `test-strategy.md`.
