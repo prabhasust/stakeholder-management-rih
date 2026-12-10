@@ -8,6 +8,20 @@
 - In the workflow, after the convergence gate, round 2 builds open tasks for at most 5 rounds. It stops early when a round ticks no task. Then `review-pr` and `gate-pr` run, whatever is left (Observed in the workflow, lines 154 to 290).
 - The engine cannot go back from a top-level gate. A loop cannot hold a gate either: the workflow's own comment at lines 150 to 152 explains why.
 
+### F-033's build rounds (the coordinator, 11 Dec, from the laptop copy after `pull`)
+
+```
+2026-12-10T15:10:11+00:00 round 1: ticked 33, tasks 33/107 done -> another round
+2026-12-10T15:45:31+00:00 round 2: ticked 0, tasks 33/107 done -> stop: this round ticked no task
+```
+
+- **Why round 2 ticked nothing (the coordinator):** every remaining task needed a started system, and the seed review records for GEN-024 and GEN-009-R14 were missing. The agent left a stop note, `governance/stops/2026-12-10-F-033-seed-review-records.md`.
+- **What would have happened with the fixes already built (Inferred):**
+  - **Item 2 (fail fast):** the job watches for a new stop note while a heavy stage runs. It would have ended the stage at that note, as `stopped`, held for a person, before `review-pr`.
+  - **Item 8 (`sdd seed-record`):** once applied, it lets the coordinator write version-only seed records without waiting for a person.
+- **So this rule is a backstop,** not F-033's fix: a third set of rounds would also have ticked nothing, and the run would have failed at `pr-ready` for a person.
+- **Two counts:** the log ends at 33 of 107, where the first report said 16 of 107. I have not reconciled the two.
+
 ## The change (PROPOSAL)
 
 1. **`sdd.py open-tasks F-NNN --at-least 80`:** exit 0 when at least 80% of the tasks are ticked, and 1 otherwise. Without the option, it behaves as today: every task ticked.
@@ -34,3 +48,8 @@
 
 1. OK to build this patch (`workflows/sdd-feature-governed.yml`, `tools/sdd.py`)?
 2. Is 80% counted over every task in `tasks.md`, including the ones converge added? (PROPOSAL: yes, as `task_counts` counts them now.)
+   - **The coordinator's view, for the owner to confirm with the OK:** yes, the same count `sdd status` shows, with no exemption in the tool for tasks held for a person.
+3. **Below 80% for a good reason,** for example tasks held for a person: the coordinator raises the pr gate by hand with a recorded reason (the coordinator's view). With the design above, the run fails at `pr-ready`, so it needs a way through.
+   - **PROPOSAL:** `sdd pr-ready F-NNN --below-80 -m "reason"` writes a recorded decision, `pr_ready_accepted` in the audit trail, which `pr-ready` then accepts.
+   - **Not yet known:** a retry may re-run the whole `round3` body, one more round included, before `pr-ready`. The engine probe settles this. If it does, the design weighs an extra round on each retry against putting `pr-ready` at the top level, where a retry re-runs only that step.
+   - This is part of the same `tools/sdd.py` patch, under the same OK.
