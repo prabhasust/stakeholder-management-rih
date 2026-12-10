@@ -6,7 +6,7 @@ the person who runs sandbox mode (the UST test tenant). Owners and gates are **P
 
 Before the first run: set CON08_MODE and CON05_MODE to `sandbox` in the sandbox profile, point the labels connector
 (CON-12) at the tenant as F-008's hand-off says, and set the backend's `sharePointTenantHost` to the UST tenant's
-SharePoint host (T084). Use the same synthetic pack (2.17.0) and its seeded users. Never copy a record, title or file
+SharePoint host (T084). Use the same synthetic pack (2.19.0 since the base merge) and its seeded users. Never copy a record, title or file
 into the evidence.
 
 | # | Item | Run | Expected result | Owner (Proposal) |
