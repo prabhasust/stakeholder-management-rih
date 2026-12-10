@@ -5,7 +5,8 @@ tasks are ticked. Browser checks left behind by earlier screen changes still fai
 
 Before you decide:
 
-1. **Commit the working-tree changes** (the commit command was refused to the builder, so "one task per commit" is not met).
+1. **Commits:** the commit command was refused to the builder, so "one task per commit" is not met. The changes are in the
+   driver's `wip` snapshot commits; commit anything still in the working tree.
 2. **Run the secret scan** (`gitleaks detect --source . --config .gitleaks.toml --no-banner`); the builder may not.
 3. **Run the Spectral lint** on the three contracts (DEC-F027-11); it is not installed here, so P5 is not marked passed.
 
@@ -18,7 +19,7 @@ The files of `sdd/F-027` with the working-tree changes committed. `S/` is `specs
 | `S/spec.md` | `ca88d6843ace` |
 | `S/plan.md` | `1072cebf59e4` |
 | `S/tasks.md` | `9d9a58e67331` |
-| `S/implementation-notes.md` | `2819e0b050e2` |
+| `S/implementation-notes.md` | `980d4d66ed21` |
 | `S/data-model.md` | `f256ae58079e` |
 | `S/quickstart.md` | `b30a27090166` |
 | `S/contracts/reports-bff.openapi.yaml` | `8a893a86ac3e` |
@@ -83,7 +84,8 @@ No independent E-review was run by the builder (A1 rule 11).
 | Check | Result |
 |---|---|
 | Build; type check; lint (`token-use: 0 findings`) | pass |
-| Tests affected since `main` (914 files) | 913 passed; 1 failed (`reports-equal-app-counts` still had the old period rule), updated, passes |
+| Full `npm test -- --maxWorkers=3`, once, after the last code change | **1,138 files passed** (10,499 tests passed, 19 skipped, 4 todo) |
+| Earlier, tests affected since `main` (914 files) | 1 failed (`reports-equal-app-counts` still had the old period rule); updated |
 | `foundation-scan`; `bundle-size` | pass |
 | Dashboards and smoke browser specs | 123 passed, 71 skipped |
 | Residency; Graph scopes; traceability scripts | **not run** this round (the builder may not run them); no region or Graph scope changed |

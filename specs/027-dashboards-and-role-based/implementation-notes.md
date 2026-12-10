@@ -554,8 +554,8 @@ T061), then the checks and records (T045, T062 to T069).
 
 ## PR feedback 1 (10 Dec): convergence tasks T073 to T079
 
-**One task per commit was not possible:** the commit command was refused in this session, so the changes are in the
-working tree, uncommitted (the driver's snapshot commits may hold parts of them).
+**One task per commit was not possible:** the commit command was refused in this session. The changes are in the
+driver's `wip` snapshot commits and the working tree.
 
 ### First failing run
 
