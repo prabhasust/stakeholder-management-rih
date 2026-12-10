@@ -1,0 +1,397 @@
+"""The merge step: bring the base into a feature branch, renumbering what collides (spec FR-61; tasks T082 to T085).
+
+Features built in parallel can take the same number of a numbered series: the same pack version, architecture
+section, record-store rule or seed-routing rule (docs/phase5-numbers-inventory.md). The series are settings
+(`merge_step.numbers` in sdd-cloud.yaml), so nothing here names this repository's files. On the laptop, in the
+feature's worktree, the step:
+
+1. finds each series where the base and the feature both added numbers since their merge base, and the
+   feature's do not all come after the base's highest. The feature's added numbers move, in order, after it;
+2. rewrites those numbers only in lines the feature added, never in a never-rewrite path (human-owned files,
+   packs) or a generated folder, and commits that as one commit;
+3. merges the base.
+
+It stops for a person, changing nothing, when the renumbering would change an artifact approved at a `stop_for`
+gate (the spec gate: AGENTS.md makes a stale spec approval a stop). Running it again renumbers nothing more,
+because the feature's numbers then come after the base's.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from sdd_cloud.gitops import is_ancestor, pathspec_without, run_git
+from sdd_cloud.layout import feature_branch, local_lease_copy
+from sdd_cloud.merge_refs import merge_in_progress
+
+# What a number looks like in each rule. Neither matches inside a longer number: RS-24 is found, but not the
+# 24 of RS-240; 2.19.0 is found at the end of a sentence, but not in 12.19.0 or 2.19.0.1.
+NUMBER_SHAPES = {
+    "integer": r"(?<!\d)\d+(?!\d)",
+    "minor": r"(?<![\d.])\d+\.\d+\.\d+(?!\.?\d)",
+}
+
+# A line of `git diff -U0` that starts a hunk: "@@ -12,3 +14,5 @@" means 5 lines from line 14 of the new file.
+HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+
+# Lines as git counts them: ended by a newline only, each keeping its ending. (str.splitlines also splits on
+# form feeds and other separators, which would shift git's line numbers.)
+GIT_LINE = re.compile(r"[^\n]*\n|[^\n]+$")
+
+
+class MergeStepStopped(RuntimeError):
+    """The step stopped for a person. The message says what it did and what to look at."""
+
+
+@dataclass(frozen=True)
+class Series:
+    """One numbered series from `merge_step.numbers`, with its patterns compiled."""
+    name: str
+    rule: str
+    set_in: tuple
+    set_as: re.Pattern
+    written_as: re.Pattern
+    last_taken_as: re.Pattern | None
+
+    @classmethod
+    def from_settings(cls, settings: dict) -> "Series":
+        rule = settings["rule"]
+        last_taken = settings.get("last_taken_as")
+        return cls(settings["series"], rule, tuple(settings["set_in"]), number_pattern([settings["set_as"]], rule),
+                   number_pattern(settings["written_as"], rule),
+                   number_pattern([last_taken], rule) if last_taken else None)
+
+
+@dataclass(frozen=True)
+class Renumbering:
+    """What moves in one series: old number to new, after the base's highest number."""
+    series: Series
+    moves: dict
+    base_highest: str
+
+
+@dataclass
+class Renumbered:
+    """What the renumbering commit did, for the report."""
+    commit: str | None = None
+    files: list = field(default_factory=list)
+    reapprove: list = field(default_factory=list)     # "path (G3)": approved artifacts it changed
+    look_at: list = field(default_factory=list)       # never-rewrite paths whose added lines name a moved number
+
+
+# --- Numbers and the renumbering rule ---------------------------------------------------------------------------
+
+
+def number_pattern(templates: list, rule: str) -> re.Pattern:
+    """One pattern for all of a series' templates ('RS-{n}', '§{n}'). The number of template 0 is group n0, of
+    template 1 group n1, and so on. A template that starts with a letter or digit must start a word, so
+    'RS-{n}' does not match inside 'CRS-24'."""
+    parts = []
+    for index, template in enumerate(templates):
+        before, after = template.split("{n}")
+        word_start = r"(?<![A-Za-z0-9_])" if before[:1].isalnum() else ""
+        parts.append(f"{word_start}{re.escape(before)}(?P<n{index}>{NUMBER_SHAPES[rule]}){re.escape(after)}")
+    return re.compile("|".join(parts))
+
+
+def found_number(match: re.Match) -> str:
+    """The number a match of number_pattern found, whichever template matched."""
+    return next(value for value in match.groupdict().values() if value is not None)
+
+
+def with_number(match: re.Match, number: str) -> str:
+    """The matched text with its number replaced by `number`."""
+    group = next(name for name, value in match.groupdict().items() if value is not None)
+    start, end = match.start(group) - match.start(), match.end(group) - match.start()
+    return match.group(0)[:start] + number + match.group(0)[end:]
+
+
+def sort_key(number: str) -> tuple:
+    """Numbers in order: 24 before 25, 2.9.0 before 2.10.0."""
+    return tuple(int(part) for part in number.split("."))
+
+
+def next_number(number: str, rule: str) -> str:
+    """The number after `number`: 24 gives 25; a minor version 2.19.0 gives 2.20.0."""
+    if rule == "integer":
+        return str(int(number) + 1)
+    major, minor, _ = number.split(".")
+    return f"{major}.{int(minor) + 1}.0"
+
+
+def renumber_plan(before: set, on_base: set, on_feature: set, rule: str) -> dict:
+    """Old number to new for the numbers the feature added, or {} when nothing collides. A collision: the base
+    added numbers since the merge base, and the feature's added numbers do not all come after the base's
+    highest. The feature's numbers then move as a block after the base's highest, so they keep their order and
+    cannot land on one another (the F-024 case: RS-24 to RS-26 became RS-25 to RS-27)."""
+    base_added, feature_added = on_base - before, on_feature - before
+    if not base_added or not feature_added:
+        return {}
+    highest = max(on_base, key=sort_key)
+    if min(sort_key(number) for number in feature_added) > sort_key(highest):
+        return {}
+    moves, number = {}, highest
+    for old in sorted(feature_added, key=sort_key):
+        number = next_number(number, rule)
+        moves[old] = number
+    return moves
+
+
+# --- The step ---------------------------------------------------------------------------------------------------
+
+
+def merge_step(repo: Path, feature_id: str, config) -> str:
+    """Renumber what collides, then merge the base into the feature's branch. Returns the report; raises
+    MergeStepStopped when a person must act."""
+    settings = config.merge_step
+    if settings is None:
+        raise MergeStepStopped("sdd-cloud.yaml has no merge_step settings. Add them (spec FR-61).")
+    worktree = ready_worktree(Path(repo), feature_id, config)
+    base = f"refs/heads/{config.base_branch}"
+    if is_ancestor(worktree, base, "HEAD"):
+        return f"{feature_id} already has {config.base_branch}: nothing to merge, nothing renumbered."
+    merge_base = run_git(worktree, "merge-base", "HEAD", base)
+    series = [Series.from_settings(entry) for entry in settings["numbers"]]
+    renumberings = find_renumberings(worktree, merge_base, base, series)
+    renumbered = renumber(worktree, feature_id, merge_base, renumberings, settings)
+    merged, stopped_on = merge_base_branch(worktree, feature_id, config.base_branch)
+    report = report_text(feature_id, config.base_branch, renumberings, renumbered, merged, stopped_on)
+    if stopped_on:
+        raise MergeStepStopped(report)
+    return report
+
+
+def ready_worktree(repo: Path, feature_id: str, config) -> Path:
+    """The feature's worktree, after refusing anything that could lose work or race the cloud."""
+    worktree = repo / ".sdd" / "worktrees" / feature_id
+    if local_lease_copy(repo, feature_id).exists():
+        raise MergeStepStopped(f"the cloud holds {feature_id}. Bring it back first: sdd-cloud pull {feature_id}")
+    if not worktree.is_dir():
+        raise MergeStepStopped(f"{feature_id} has no worktree at {worktree}: it has not started.")
+    if run_git(worktree, "rev-parse", "--abbrev-ref", "HEAD") != feature_branch(feature_id):
+        raise MergeStepStopped(f"{worktree} is not on {feature_branch(feature_id)}. Check it out there first.")
+    if merge_in_progress(worktree):
+        raise MergeStepStopped(f"a merge is in progress in {worktree}. Finish it or abort it first.")
+    changed = run_git(worktree, "status", "--porcelain", "--", *pathspec_without(config.snapshot_exclude))
+    if changed:
+        raise MergeStepStopped(f"{worktree} has uncommitted changes:\n{changed}\nCommit or remove them first.")
+    if not branch_exists(worktree, config.base_branch):
+        raise MergeStepStopped(f"{config.base_branch} is not a local branch of this repository.")
+    return worktree
+
+
+def branch_exists(cwd: Path, branch: str) -> bool:
+    done = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/heads/{branch}"], cwd=cwd,
+                          capture_output=True, text=True)
+    return done.returncode == 0
+
+
+# --- 1. What collides -------------------------------------------------------------------------------------------
+
+
+def find_renumberings(worktree: Path, merge_base: str, base: str, series: list) -> list:
+    """The series where the feature's numbers must move (renumber_plan), read from each series' set_in files at
+    the merge base, the base and the feature's head."""
+    found = []
+    for one in series:
+        on_base = numbers_at(worktree, base, one)
+        moves = renumber_plan(numbers_at(worktree, merge_base, one), on_base, numbers_at(worktree, "HEAD", one),
+                              one.rule)
+        if moves:
+            found.append(Renumbering(one, moves, max(on_base, key=sort_key)))
+    return found
+
+
+def numbers_at(worktree: Path, ref: str, series: Series) -> set:
+    """The numbers of `series` set at `ref`: every match of set_as in its set_in files (a missing file has none)."""
+    numbers = set()
+    for path in series.set_in:
+        shown = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=worktree, capture_output=True, text=True)
+        if shown.returncode == 0:
+            numbers.update(found_number(match) for match in series.set_as.finditer(shown.stdout))
+    return numbers
+
+
+# --- 2. The renumbering commit ----------------------------------------------------------------------------------
+
+
+def renumber(worktree: Path, feature_id: str, merge_base: str, renumberings: list, settings: dict) -> Renumbered:
+    """Rewrite the moved numbers in the lines the feature added, and commit them as one commit. Stops, writing
+    nothing, when a file approved at a stop_for gate would change."""
+    if not renumberings:
+        return Renumbered()
+    rewrites, look_at = {}, []
+    for path, lines in added_lines(worktree, merge_base).items():
+        if under(path, settings["generated"]):
+            continue                                   # part C regenerates generated folders from the merged code
+        text = read_text(worktree / path)
+        new_text = None if text is None else renumbered_text(text, lines, renumberings)
+        if new_text == text:
+            continue
+        if under(path, settings["never_rewrite"]):
+            look_at.append(path)                       # a person looks at it; the step never edits it
+        else:
+            rewrites[path] = new_text
+    approved = approved_artifacts(worktree, settings["approvals"], feature_id)
+    refuse_stop_gates(feature_id, rewrites, approved, settings["stop_for"])
+    for path, text in rewrites.items():
+        (worktree / path).write_bytes(text.encode("utf-8"))
+    commit = commit_renumbering(worktree, feature_id, renumberings, sorted(rewrites))
+    reapprove = [f"{path} ({', '.join(approved[path])})" for path in sorted(rewrites) if path in approved]
+    return Renumbered(commit, sorted(rewrites), reapprove, sorted(look_at))
+
+
+def added_lines(worktree: Path, merge_base: str) -> dict:
+    """For each file the feature changed since the merge base: the numbers (from 1) of the lines it added. A
+    file the feature created has every line added. Deleted and binary files have none."""
+    diff = run_git(worktree, "-c", "core.quotePath=false", "diff", "-U0", "--no-renames", "--no-color",
+                   "--no-ext-diff", merge_base, "HEAD")
+    added, path = {}, None
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            path = line[len("+++ b/"):] if line.startswith("+++ b/") else None
+            continue
+        hunk = HUNK_HEADER.match(line)
+        if hunk and path:
+            first, count = int(hunk.group(1)), int(hunk.group(2) or 1)
+            added.setdefault(path, set()).update(range(first, first + count))
+    return added
+
+
+def read_text(path: Path) -> str | None:
+    """The file as text, newlines untouched, or None for a file that is not UTF-8 text."""
+    try:
+        return path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def under(path: str, entries: list) -> bool:
+    """True when `path` is one of the entries, or inside one that is a folder (ends with /)."""
+    return any(path == entry or (entry.endswith("/") and path.startswith(entry)) for entry in entries)
+
+
+def renumbered_text(text: str, line_numbers: set, renumberings: list) -> str:
+    """`text` with the moved numbers rewritten in the given lines only (numbered from 1)."""
+    lines = GIT_LINE.findall(text)
+    for number in line_numbers:
+        if number <= len(lines):
+            lines[number - 1] = renumbered_line(lines[number - 1], renumberings)
+    return "".join(lines)
+
+
+def renumbered_line(line: str, renumberings: list) -> str:
+    """One line with each series' moved numbers rewritten, then any line naming the base's last number set to
+    it. That order matters: the base's last number must not be moved again as if it were the feature's."""
+    for renumbering in renumberings:
+        moves = renumbering.moves
+        line = renumbering.series.written_as.sub(
+            lambda match: with_number(match, moves.get(found_number(match), found_number(match))), line)
+        if renumbering.series.last_taken_as:
+            line = renumbering.series.last_taken_as.sub(
+                lambda match: with_number(match, renumbering.base_highest), line)
+    return line
+
+
+def approved_artifacts(worktree: Path, approvals: str, feature_id: str) -> dict:
+    """Path to the gates that approved it, from the feature's approval records: <approvals>/<NNN>-*/*.yaml,
+    where NNN is the number of F-NNN. Records without a gate and artifacts (seed reviews) are not approvals."""
+    number = feature_id.split("-", 1)[1]
+    gates = {}
+    for record in sorted((worktree / approvals).glob(f"{number}-*/*.yaml")):
+        data = yaml.safe_load(record.read_text()) or {}
+        if not isinstance(data, dict) or "gate" not in data:
+            continue
+        for artifact in data.get("artifacts") or []:
+            gates.setdefault(artifact["path"], []).append(data["gate"])
+    return gates
+
+
+def refuse_stop_gates(feature_id: str, rewrites: dict, approved: dict, stop_for: list) -> None:
+    """Stop, before anything is written, when the renumbering would change an artifact approved at a stop_for
+    gate: a person decides whether to change the approved artifact or merge by hand."""
+    stops = [f"- {path} (approved at {', '.join(approved[path])})" for path in sorted(rewrites)
+             if set(approved.get(path, [])) & set(stop_for)]
+    if stops:
+        raise MergeStepStopped(
+            f"{feature_id}: renumbering would change an artifact approved at {', '.join(stop_for)}, so the step "
+            "stopped and changed nothing:\n" + "\n".join(stops) + "\n"
+            "A person decides: change the approved artifact and approve it again, or merge the base by hand.")
+
+
+def commit_renumbering(worktree: Path, feature_id: str, renumberings: list, paths: list) -> str | None:
+    """Commit the rewritten files as one commit whose message says what moved. None when no line changed."""
+    if not paths:
+        return None
+    message = (f"chore({feature_id}): renumber after the base (sdd-cloud merge-step)\n\n"
+               + "\n".join(moves_lines(renumberings)) + "\n")
+    run_git(worktree, "add", "--", *paths)
+    run_git(worktree, "commit", "-q", "-F", "-", stdin=message)
+    return run_git(worktree, "rev-parse", "--short", "HEAD")
+
+
+def moves_lines(renumberings: list) -> list:
+    """'- record-store rules: 24 to 25, after the base's 24', one line per series."""
+    lines = []
+    for renumbering in renumberings:
+        moves = ", ".join(f"{old} to {new}" for old, new in renumbering.moves.items())
+        lines.append(f"- {renumbering.series.name}: {moves}, after the base's {renumbering.base_highest}")
+    return lines
+
+
+# --- 3. The merge -----------------------------------------------------------------------------------------------
+
+
+def merge_base_branch(worktree: Path, feature_id: str, base_branch: str) -> tuple:
+    """Merge the base into the feature's branch as a merge commit. Returns (the merge commit, []), or (None, the
+    conflicting files) after taking the merge back."""
+    message = f"Merge {base_branch} into {feature_branch(feature_id)} (sdd-cloud merge-step)"
+    done = subprocess.run(["git", "merge", "--no-ff", "-m", message, f"refs/heads/{base_branch}"], cwd=worktree,
+                          capture_output=True, text=True)
+    if done.returncode == 0:
+        return run_git(worktree, "rev-parse", "--short", "HEAD"), []
+    conflicted = run_git(worktree, "diff", "--name-only", "--diff-filter=U").splitlines()
+    if not conflicted:
+        raise MergeStepStopped(f"git merge {base_branch} failed without a conflict: {done.stderr.strip()}")
+    run_git(worktree, "merge", "--abort")
+    return None, conflicted
+
+
+# --- The report -------------------------------------------------------------------------------------------------
+
+
+def report_text(feature_id: str, base_branch: str, renumberings: list, renumbered: Renumbered, merged: str | None,
+                stopped_on: list) -> str:
+    """What the step did, what must be re-approved, and what a person looks at."""
+    branch = feature_branch(feature_id)
+    if stopped_on:
+        lines = [f"{feature_id} merge step stopped: merging {base_branch} into {branch} conflicted where the step "
+                 "cannot decide, so the merge was taken back. These files conflicted:",
+                 *[f"- {path}" for path in stopped_on]]
+    else:
+        lines = [f"{feature_id} merge step: merged {base_branch} into {branch} (commit {merged})."]
+    lines += renumbered_section(renumberings, renumbered)
+    if stopped_on:
+        lines.append(f"Next: merge {base_branch} by hand in the feature's worktree and resolve these files. "
+                     "Running the step again renumbers nothing more.")
+    else:
+        lines.append(f"Next: run the feature's checks on the merged branch: sdd-cloud gate-suite {feature_id}")
+    return "\n".join(lines)
+
+
+def renumbered_section(renumberings: list, renumbered: Renumbered) -> list:
+    if not renumberings:
+        return ["Renumbered: nothing; no number collided."]
+    lines = [f"Renumbered (commit {renumbered.commit or 'none: no line the feature added names them'}):",
+             *moves_lines(renumberings), f"Files renumbered: {len(renumbered.files)}"]
+    if renumbered.reapprove:
+        lines += ["Approved artifacts changed, to re-approve at the code gate:",
+                  *[f"- {entry}" for entry in renumbered.reapprove]]
+    if renumbered.look_at:
+        lines += ["Never rewritten, but lines the feature added there name a renumbered number "
+                  "(a person looks at these):", *[f"- {path}" for path in renumbered.look_at]]
+    return lines

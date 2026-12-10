@@ -90,3 +90,39 @@ gate_suite:
   browser_folder: tests/e2e/
   browser_always: [sign-in.spec.ts, shell-frame.spec.ts, shell-navigation.spec.ts, route-guard.spec.ts,
                    register-list-and-pages.spec.ts, framework-form.spec.ts, style-guide-access.spec.ts]
+# The merge step (spec FR-61; the owner approved tools/sdd-cloud/docs/phase5-numbers-inventory.md on 11 Dec 2026).
+# When the feature and the base both took numbers of a series since their merge base, the feature's move after the
+# base's, in lines the feature added only. {n} marks the number in each pattern; set_as finds the numbers a series
+# has taken, written_as finds every mention to rewrite, last_taken_as names the base's last number.
+# never_rewrite: the human-owned paths of AGENTS.md, packs (history), and the driver's files; the dependency files
+# too, because a dependency version can look like a pack version. generated: the regeneration step rebuilds them.
+merge_step:
+  never_rewrite: [AGENTS.md, CLAUDE.md, .specify/memory/constitution.md, .github/, .claude/, governance/, policy/,
+                  .gitleaks.toml, .spectral.yaml, .dependency-cruiser.cjs, features.yml, agent.env, workflows/,
+                  prompts/, tools/, package.json, package-lock.json]
+  generated: [data/synthetic/answer-key/, data/synthetic/generated/, data/synthetic/seeds/,
+              data/synthetic/directory/generation-log.json]
+  approvals: governance/approvals/
+  stop_for: [G2]
+  numbers:
+    - series: pack version                         # DEC-F028-01: the next minor version after the base's
+      rule: minor
+      set_in: [data/synthetic/config/pack.json]
+      set_as: '"packVersion": "{n}"'
+      written_as: ["{n}"]
+      last_taken_as: 'BASE_PACK_VERSION = "{n}"'   # tests/helpers/pack-version.ts
+    - series: architecture sections
+      rule: integer
+      set_in: [docs/architecture/architecture.md]
+      set_as: "## {n}. "
+      written_as: ["## {n}.", "§{n}"]
+    - series: record-store rules
+      rule: integer
+      set_in: [mocks/record-store/SPEC.md, mocks/record-store/description.ts]
+      set_as: "RS-{n}"
+      written_as: ["RS-{n}"]
+    - series: seed-routing rules
+      rule: integer
+      set_in: [data/synthetic/config/seed-routing.json]
+      set_as: '"ruleId": "R{n}"'
+      written_as: ['"ruleId": "R{n}"']

@@ -180,9 +180,9 @@ def test_fr61_nothing_moves_without_a_collision():
 def test_fr61_a_number_is_matched_whole():
     version = number_pattern(["{n}"], "minor")
     found = [match.group("n0") for match in version.finditer("pack 2.19.0. Not 12.19.0, 2.19.01 or 2.19.0.1.")]
-    assert found == ["2.19.0"]
+    assert found == ["2.19.0", "12.19.0", "2.19.01"]      # whole versions; 2.19.0 is never found inside another
     rule = number_pattern(["RS-{n}"], "integer")
-    assert [match.group("n0") for match in rule.finditer("RS-24's rule, RS-240")] == ["24", "240"]
+    assert [match.group("n0") for match in rule.finditer("RS-24's rule, RS-240, CRS-25")] == ["24", "240"]
     section = number_pattern(["## {n}.", "§{n}"], "integer")
     assert [match.group("n0") or match.group("n1") for match in section.finditer("### 22.1 see §22.1")] == ["22", "22"]
 

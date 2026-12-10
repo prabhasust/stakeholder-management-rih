@@ -15,7 +15,7 @@ import yaml
 REQUIRED_KEYS = ("base_branch", "driver", "manifest", "region", "driver_inputs",
                  "worktree_ignored_keep", "stage_classes")
 OPTIONAL_KEYS = ("snapshot_exclude", "timeouts", "slots", "records", "nightly", "coordination",
-                 "image_extra_tools", "laptop_only", "gate_suite")
+                 "image_extra_tools", "laptop_only", "gate_suite", "merge_step")
 
 # Defaults from plan section 3 (PROPOSAL values the owner accepted under spec Q11).
 DEFAULT_TIMEOUTS = {"heavy": "24h", "light": "6h"}
@@ -31,6 +31,14 @@ SECONDS_PER_UNIT = {"h": 3600, "m": 60}
 GATE_SUITE_KEYS = ("shards", "setup", "unit", "browser", "browser_folder", "browser_always")
 GATE_SUITE_PLACEHOLDERS = {"unit": ("{shard}", "{shards}", "{report}"), "browser": ("{specs}",)}
 DURATION_PATTERN = re.compile(r"^(\d+)([hm])$")
+
+# Spec FR-61: the merge step's settings, and each numbered series in its `numbers` list. {n} marks where the
+# number is in each pattern. An integer series counts up by one (RS-24, RS-25); a minor series is a version
+# x.y.z whose minor part counts up (2.19.0, 2.20.0).
+MERGE_STEP_KEYS = ("never_rewrite", "generated", "approvals", "stop_for", "numbers")
+SERIES_KEYS = ("series", "rule", "set_in", "set_as", "written_as")
+SERIES_OPTIONAL_KEYS = ("last_taken_as",)
+NUMBER_RULES = ("integer", "minor")
 
 
 class ConfigError(ValueError):
@@ -57,6 +65,7 @@ class CloudConfig:
     image_extra_tools: list
     laptop_only: list
     gate_suite: dict | None
+    merge_step: dict | None
 
 
 def load_config(path: Path) -> CloudConfig:
@@ -88,6 +97,7 @@ def load_config(path: Path) -> CloudConfig:
         image_extra_tools=list(raw.get("image_extra_tools") or []),
         laptop_only=list(raw.get("laptop_only") or []),
         gate_suite=read_gate_suite(raw.get("gate_suite")),
+        merge_step=read_merge_step(raw.get("merge_step")),
     )
 
 
@@ -152,3 +162,38 @@ def read_gate_suite(settings: dict | None) -> dict | None:
         if absent:
             raise ConfigError(f"gate_suite {key} must contain {', '.join(absent)}, which the job fills in.")
     return {**settings, "browser_always": list(settings["browser_always"])}
+
+
+def read_merge_step(settings: dict | None) -> dict | None:
+    """Spec FR-61: the merge step's settings, or None when the file has none. Refuses settings that could not
+    work, so a mistake shows before the step changes a branch."""
+    if settings is None:
+        return None
+    check_known_keys("merge_step", settings, MERGE_STEP_KEYS, MERGE_STEP_KEYS)
+    for series in settings["numbers"]:
+        check_series(series)
+    return settings
+
+
+def check_known_keys(where: str, settings: dict, required: tuple, allowed: tuple) -> None:
+    """Refuse a missing required key and any key not allowed (a misspelling would otherwise be ignored)."""
+    missing = [key for key in required if key not in settings]
+    if missing:
+        raise ConfigError(f"{where} in sdd-cloud.yaml is missing {', '.join(missing)}. Add it (spec FR-61).")
+    unknown = [key for key in settings if key not in allowed]
+    if unknown:
+        raise ConfigError(f"{where} in sdd-cloud.yaml has an unknown key '{unknown[0]}'. "
+                          "Remove it or fix its spelling.")
+
+
+def check_series(series: dict) -> None:
+    """One entry of merge_step.numbers: a known rule, and {n} exactly once in each pattern."""
+    where = f"merge_step series '{series.get('series', '?')}'"
+    check_known_keys(where, series, SERIES_KEYS, SERIES_KEYS + SERIES_OPTIONAL_KEYS)
+    if series["rule"] not in NUMBER_RULES:
+        raise ConfigError(f"{where} has rule '{series['rule']}': use {' or '.join(NUMBER_RULES)}.")
+    patterns = {"set_as": [series["set_as"]], "written_as": list(series["written_as"]),
+                "last_taken_as": [series["last_taken_as"]] if "last_taken_as" in series else []}
+    for key, templates in patterns.items():
+        if any(str(template).count("{n}") != 1 for template in templates):
+            raise ConfigError(f"{where}: {key} must contain {{n}} once, where the number is.")
