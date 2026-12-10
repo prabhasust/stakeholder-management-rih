@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 74 tasks in six phases. T059 to T074 were added after the first draft; they sit in their
+**Size:** 80 tasks: six phases, then part A of the parallel code gates (T075 to T080, 11 Dec 2026). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -147,6 +147,18 @@ probe executions (the owner's to read in the Cloud Run console). Phase 2 may sta
 - [ ] T057 [NFR-15] Write the runbook: set up, add and rotate secret values, build the image, break a lease, recover a failed run, restore an object from a bucket version, tear down. — `tools/sdd-cloud/docs/runbook.md` — verified by: the owner follows it once on the probe clone
 - [ ] T058 [SC-06, SC-07, SC-08] **(owner)** Final checks: `terraform plan -detailed-exitcode` returns 0 after apply; gitleaks finds nothing in the Terraform state, the image and a sample of run outputs; the T013 residency check passes. — `tools/sdd-cloud/docs/phase5-evidence.md` — verified by: the three results recorded
 
+## Parallel code gates, part A (T075 to T080)
+
+The owner's brief of 11 Dec 2026 calls this work Phase 5. It is a different list from Phase 5 above.
+Plan: [`phase5-parallel-code-gates.md`](phase5-parallel-code-gates.md). DEC-SDDC-GATE-01 (the owner, 11 Dec 2026): 8 shards. Parts B to E come back for the owner's review before they start.
+
+- [x] T075 [FR-59, FR-60, NFR-16] Add FR-59, FR-60 and NFR-16 to the spec and these tasks. — `docs/spec.md`, `docs/tasks.md` — verified by: review
+- [ ] T076 [FR-59, FR-60] Write the failing gate-suite tests: the `gate_suite` key in `sdd-cloud.yaml`; the part each task runs (shard *i* of *N*, the checks task, a spare task); the browser specs from merge base..head plus the always-run set; a task's result with a stand-in vitest; joining results, where a missing, failed or timed-out task gives `incomplete` or `failed`, never `passed`; the gitleaks range. — `tools/sdd-cloud/tests/test_gate_suite.py` — verified by: the tests fail
+- [ ] T077 [FR-59, FR-60] Build the `gate_suite` key, `sdd_cloud/gate_suite.py` and the `gate-suite` job kind until T076's job and report tests pass. — `sdd_cloud/config.py`, `sdd_cloud/gate_suite.py`, `sdd_cloud/layout.py`, `job/entrypoint.py`, `sdd-cloud.yaml` — verified by: the tests pass
+- [ ] T078 [FR-59, NFR-15] Build `sdd-cloud gate-suite F-NNN` (send the head and start the job) and `--report <suite id>` (join and write the report under `.sdd/coordinator/gate-suite/`), until T076's command tests pass. — `sdd_cloud/cli.py` — verified by: the tests pass
+- [ ] T079 [FR-59, NFR-16] Terraform (tests first): the `sdd-gate-suite` job with `gate_suite_shards` + 1 tasks, all in parallel, at the heavy size, with its own identity, which uses the state bucket only and reads no secret. — `terraform/jobs.tf`, `terraform/iam.tf`, `terraform/variables.tf`, `terraform/tests/gate-suite.tftest.hcl` — verified by: `terraform test`
+- [ ] T080 **(owner)** Apply the Terraform, rebuild the image, check that 9 tasks at 8 vCPU fit the Cloud Run CPU quota in `australia-southeast1` with the 10 stage slots, then run one gate suite on a feature at its pr gate and compare it with that feature's own full `npm test`. — evidence: the report and the times — verified by: NFR-16, and the first of the five suites DEC-SDDC-GATE-01 re-checks
+
 ## Traceability
 
 | Requirement | Tasks |
@@ -162,6 +174,7 @@ probe executions (the owner's to read in the Cloud Run console). Phase 2 may sta
 | FR-46 to FR-52 (coordination) | T031 to T034, T048 to T052 |
 | FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054 |
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
+| FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080 |
 | SC-01 | T017, T020 |
 | SC-02, SC-03, SC-05, SC-10 | T036, T047 |
 | SC-06, SC-07, SC-08 | T013, T058 |

@@ -1,8 +1,10 @@
 # Phase 5: parallel code gates — plan and cost note
 
-**Needs input.** This document holds the plan for the owner to review before any code, and a cost note that needs the owner's decision before part A is built. Coordinator's brief: 11 Dec 2026, about 04:55, relaying the owner.
+**Ready for review.** This document holds the plan and the cost note. Coordinator's brief: 11 Dec 2026, about 04:55, relaying the owner.
 
-**Name:** `tasks.md` already has a "Phase 5: portability and hardening" (T053 to T058). PROPOSAL: this work goes into `tasks.md` as "Phase 6: parallel code gates (the owner's Phase 5)", tasks T075 onward.
+**Decided (the owner, in this session's chat, 11 Dec 2026):** part A with 8 shards at the heavy size (DEC-SDDC-GATE-01). Part A is tasks T075 to T080 in `tasks.md`; parts B to E come back for review first.
+
+**Name:** `tasks.md` already has a "Phase 5: portability and hardening" (T053 to T058). In `tasks.md` this work is "Parallel code gates, part A (T075 to T080)", after Phase 5.
 
 ## The problem (Source: the brief)
 
