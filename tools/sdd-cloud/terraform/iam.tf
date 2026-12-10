@@ -115,3 +115,12 @@ resource "google_cloud_run_v2_job_iam_member" "scheduler_launches_nightly" {
   role     = google_project_iam_custom_role.job_launcher.id
   member   = google_service_account.scheduler.member
 }
+
+# The dispatcher may start the coordinator job too (plan section 7.1; tasks T049).
+resource "google_cloud_run_v2_job_iam_member" "dispatch_launches_coordinate" {
+  count    = length(google_cloud_run_v2_job.coordinate)
+  name     = google_cloud_run_v2_job.coordinate[0].name
+  location = google_cloud_run_v2_job.coordinate[0].location
+  role     = google_project_iam_custom_role.job_launcher.id
+  member   = google_service_account.dispatch.member
+}

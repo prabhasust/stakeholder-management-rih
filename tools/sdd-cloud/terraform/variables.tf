@@ -210,3 +210,15 @@ variable "nightly_timeout" {
     error_message = "nightly_timeout must be a number of seconds followed by s, for example 21600s."
   }
 }
+
+# The coordinator (phase 4; plan section 13).
+
+variable "coordinate_timeout" {
+  description = "Longest run of one coordinator draft, in seconds with an s. PROPOSAL: 1 hour."
+  type        = string
+  default     = "3600s"
+  validation {
+    condition     = can(regex("^[0-9]+s$", var.coordinate_timeout))
+    error_message = "coordinate_timeout must be a number of seconds followed by s, for example 3600s."
+  }
+}

@@ -217,3 +217,79 @@ resource "google_cloud_run_v2_job" "nightly" {
     google_storage_bucket_iam_member.nightly_uses_state_objects,
   ]
 }
+
+# The coordinator job ------------------------------------------------------------------------------
+# Plan sections 10.1 and 13; spec FR-49; tasks T049. It drafts a gate's decision with Claude Code,
+# so it runs as sdd-agent with the one credential, like the step jobs, at the light size. The
+# dispatcher starts it; the agent identity still cannot start any job.
+resource "google_cloud_run_v2_job" "coordinate" {
+  count    = var.create_jobs ? 1 : 0
+  name     = "sdd-coordinate"
+  location = var.region
+  labels   = var.labels
+
+  deletion_protection = true
+
+  template {
+    task_count = 1
+
+    template {
+      # A retry keeps any draft the first attempt wrote.
+      max_retries     = 1
+      timeout         = var.coordinate_timeout
+      service_account = google_service_account.agent.email
+
+      containers {
+        image = local.image
+
+        resources {
+          limits = {
+            cpu    = var.light_cpu
+            memory = var.light_memory
+          }
+        }
+
+        env {
+          name  = "SDD_JOB_KIND"
+          value = "coordinate"
+        }
+        env {
+          name  = "SDD_CLOUD_BUCKET"
+          value = google_storage_bucket.state.name
+        }
+        env {
+          name  = "SDD_CLOUD_PROJECT"
+          value = var.project_id
+        }
+
+        # The credential, read from Secret Manager when the task starts. Never a plain value.
+        dynamic "env" {
+          for_each = local.credential == null ? [] : [local.credential]
+          content {
+            name = env.value.variable
+            value_source {
+              secret_key_ref {
+                secret  = google_secret_manager_secret.credential[0].secret_id
+                version = "latest"
+              }
+            }
+          }
+        }
+
+        dynamic "env" {
+          for_each = var.auth_mode == "vertex" ? local.vertex_variables : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    google_project_service.api,
+    google_secret_manager_secret_iam_member.agent_reads_credential,
+    google_storage_bucket_iam_member.agent_uses_state_objects,
+  ]
+}
