@@ -40,6 +40,12 @@ interface KeyDocument {
 const MAX_BYTES = 4_194_304;
 const TAB_LIMIT = 500;
 const OFFICE_EXTENSIONS = ["docx", "xlsx", "pptx"];
+/**
+ * The edit address must be on a SharePoint host (the contract's `editAddress` pattern). The simulated store's host
+ * (`sharePoint.host` of the plan, `simulated.invalid`) is not one, and simulated mode configures no tenant host, so no
+ * document has an edit address in the started system (coordinator decision of 10 Dec 2026, T083 and T084).
+ */
+const SHAREPOINT_HOST = /^[A-Za-z0-9.-]+\.sharepoint\.com$/;
 const ALL_KINDS: readonly RecordKind[] = ["person", "organisation", "interaction", "commitment", "risk", "issue", "position"];
 const CLIENT_SIDE_ROLES = ["Distributor"];
 /** F-006's legacy Document row (a person link to person 1): earlier features' tests still list it. */
@@ -127,7 +133,7 @@ export function createDocumentAnswerKey(inputs: DocumentAnswerKeyInputs): Docume
     if (!OFFICE_EXTENSIONS.includes(document.extension) || !document.hasFile) return false;
     try {
       const address = new URL(document.url);
-      return address.protocol === "https:" && address.hostname === plan.sharePoint.host;
+      return address.protocol === "https:" && address.hostname === plan.sharePoint.host && SHAREPOINT_HOST.test(address.hostname);
     } catch {
       return false;
     }
@@ -137,14 +143,15 @@ export function createDocumentAnswerKey(inputs: DocumentAnswerKeyInputs): Docume
   function pageCase(caseId: string, persona: string, document: KeyDocument): Json {
     const base = { caseId, persona, documentId: document.id };
     if (!mayOpen(persona, "srih_documents", document.scope, document.sensitivity)) return { ...base, expected: { status: 404 } };
-    const editable = isEditableAddress(document);
     const removed = document.removal !== null;
     const user = userOf(persona);
     const mayChange = !removed && mayEdit(persona, document);
+    // FR-016: only a user who may update the document is offered "Edit in Microsoft 365".
+    const editable = mayChange && isEditableAddress(document);
     const mayDelete = !removed && userMayAct(user, "delete", "srih_documents", document.ownerId === user.hubUserId);
     const actions = [
       ...(document.hasFile ? ["open", "download"] : []),
-      ...(editable && !removed ? ["editInMicrosoft365"] : []),
+      ...(editable ? ["editInMicrosoft365"] : []),
       ...(mayChange ? ["change", "link", "handOver"] : []),
       ...(mayDelete && user.roles.includes("se_lead") ? ["softDelete"] : []),
       ...(mayDelete && user.roles.includes("data_steward") ? ["archive"] : []),
@@ -350,13 +357,15 @@ export function createDocumentAnswerKey(inputs: DocumentAnswerKeyInputs): Docume
   const retiredType = plan.settings.configurations.find((configuration) => configuration.configurationId === "SET-TYPE-RETIRED")!.retiredTypes.at(-1) as string;
   uploads.push(uploadCase({ ...fileNamed("UPL-TXT-OK"), caseId: "UPL-TYPE-RETIRED", documentType: retiredType }, "lead", "SET-TYPE-RETIRED", uploadParent));
 
-  // After a stored upload the user may open the file; an Office file may also be edited (FR-005).
+  // After a stored upload the user may open the file (FR-005). An Office file would also be offered for editing on a
+  // tenant's SharePoint host; the simulated store's address is not on one, so in simulated mode it is refused on `url`
+  // (SHAREPOINT_HOST above), and on `fileName` for any other type.
   for (const caseId of ["UPL-DOCX-OK", "UPL-XLSX-OK", "UPL-PPTX-OK", "UPL-PDF-OK", "UPL-TXT-OK", "UPL-EXACT-4MB"]) {
     attempts.push({ caseId, persona: "lead", operation: "openDocumentContent", documentId: null, expected: { result: "allowed", filesMoved: 0 } });
-    const editable = OFFICE_EXTENSIONS.includes(fileNamed(caseId).file.split(".").pop()!);
+    const officeFile = OFFICE_EXTENSIONS.includes(fileNamed(caseId).file.split(".").pop()!);
     attempts.push({
       caseId, persona: "lead", operation: "editInMicrosoft365", documentId: null,
-      expected: editable ? { result: "allowed", filesMoved: 0 } : { result: "refused", refusal: "not_allowed", field: "fileName", filesMoved: 0 },
+      expected: { result: "refused", refusal: "not_allowed", field: officeFile ? "url" : "fileName", filesMoved: 0 },
     });
   }
 
