@@ -615,3 +615,28 @@ failed after T074. Its rule for a request with no `to` date was changed to FR-00
 3. Settings: `reports/report-settings.ts`.
 4. Files: `export-content.ts` (headline totals, footer) and `ooxml/pptx.ts` (`pagesOf`).
 5. The probe: `mocks/ring-fence-probe/reports-door-run.ts`.
+
+## Base merge before the code gate (coordinator, 11 Dec 2026)
+
+- **Merged** `chore/sdd-factory-setup` (F-021, F-025, F-026 and the sdd-cloud code). Both sides kept: doors, served
+  contracts, Shell registrations, navigation (Accountability and Dashboards both built), list-routes rows, ring-fencing
+  surface lists, the record store entity sets (commitment history and personal views: 30 business tables) and tests.
+  F-027 adds no record-store rule of its own (personal views use the existing owner-only RS-21), so no rule id moved.
+- **Architecture section renumbered**: F-027 is now section 22 of `docs/architecture/architecture.md` (F-021 is 19,
+  F-025 20, F-026 21). The approved `plan.md` (P17 row) and `tasks.md` (T066 and the documents row) still say §19; they
+  are hashed in G3 and G4, so they are left for a person.
+- **Pack 2.20.0.** On the base F-026 holds 2.18.0, and F-024 merges into the base first and takes 2.19.0, so F-027 takes
+  2.20.0 (`BASE_PACK_VERSION` 2.18.0; `PACK_VERSION` skips F-024's version). Every generated file was rebuilt with
+  `npm run generate` from the merged code (2,741 items, under the schema's 3,000); a second run changed nothing.
+  **Observed**: the generator numbers the review ids from the generation log, which on this branch ends at the base's
+  GEN-024 and GEN-009-R14, so the directory seed is `GEN-025` and the F-009 change records `GEN-009-R15` (the config's
+  `reviewRecordId` matches, as the F-009 repeatability test needs). F-024 holds the same two ids; they become GEN-026
+  and GEN-009-R16 when this branch is regenerated over F-024's log at the second base merge. `sys-001.json` and
+  `sys-001-changes.json` are identical to the base apart from the pack version and the generation id. The two review
+  records are the product owner's to write; until then every test that starts the system refuses to start for that
+  reason only.
+- **Pack tests**: `accountability-pack`, `commitment-pack` and `relationship-pack` now drop F-027's FILTER-014 marker
+  (DEC-F027-01) before comparing earlier rows with their base commit, as `capture-pack` and `interaction-pack-items`
+  already did. `reports-seed.test.ts` reads the version from `tests/helpers/pack-version.ts`.
+- **Stale in hashed plan documents (for a person)**: `data-model.md`, `research.md`, `quickstart.md` and `tasks.md`
+  name pack 2.16.0; `plan.md` and `tasks.md` name architecture §19.

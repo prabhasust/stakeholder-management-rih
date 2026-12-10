@@ -10,10 +10,12 @@ import type { MockSeed } from "../../data/synthetic/seed-access";
 import { SIMULATED_DATASET_ID, SIMULATED_REPORT_ID, SIMULATED_WORKSPACE_ID } from "../../connectors/reports/settings";
 import { queryRows, rowsOf, startReportsMockAlone } from "../helpers/reports-mock-harness";
 import { columnsOf, ordinaryRows, packConfig, packPlants, recordsSeed, reportsKey, reportsSeed, tableOf } from "../support/reports-pack-files";
+import { PACK_VERSION } from "../helpers/pack-version";
 
 const SCHEMA_PATH = "specs/027-dashboards-and-role-based/contracts/reports-seed.schema.json";
-// DEC-F027-01: the base minor plus one (T002 read the base 2.15.0).
-const NEW_PACK_VERSION = "2.16.0";
+// DEC-F027-01: the base minor plus one (T002 read the base 2.15.0). Since the base merge it is the branch's version from
+// pack-version.ts (2.20.0: F-026 holds 2.18.0 on the base and F-024 takes 2.19.0 first).
+const NEW_PACK_VERSION = PACK_VERSION;
 
 function seedValidator() {
   const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: true });

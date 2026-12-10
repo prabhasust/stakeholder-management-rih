@@ -174,8 +174,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
 
   it("fr_034 every seed records the new pack version", () => {
     // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-025 merged after F-021 and took 2.17.0; F-026 merged after F-025
-    // and took 2.18.0 (pack-version.ts).
-    expect(PACK_VERSION).toBe("2.18.0");
+    // and took 2.18.0; F-024 merges after F-026 and takes 2.19.0, so F-027 takes 2.20.0 (pack-version.ts).
+    expect(PACK_VERSION).toBe("2.20.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }
