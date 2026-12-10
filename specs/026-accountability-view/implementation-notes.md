@@ -11,7 +11,7 @@ code it drives. Read the parts in this order:
    `apps/web/src/features/accountability/accountability-types.ts` are generated from it (`package.json` `generate:api-types`).
 2. **The synthetic pack** (Phase 2, CR-F026-05): `data/synthetic/accountability-layout.ts` (the 22 cases),
    `accountability-answer-key.ts` (written first, from the plan, never from the hub's code), `accountability-items.ts`, and
-   their wiring in `generate-pack.ts`; plan file `config/accountability-plan.json`; pack 2.17.0 in `config/pack.json`.
+   their wiring in `generate-pack.ts`; plan file `config/accountability-plan.json`; pack 2.18.0 in `config/pack.json` (2.17.0 until the base merge; F-025 holds 2.17.0).
    The earlier features' key builders (`commitment-`, `interaction-`, `register-`, `risk-answer-key.ts`) now take
    F-026's rows into account, so their tests read the answer from their key. `access-settings-seed.ts` exports
    `RING_FENCED_SCOPES` for the key's `logged` list (decision 18).
@@ -43,9 +43,9 @@ code it drives. Read the parts in this order:
    with `vitest.accountability-offline.config.ts`, `sandbox-handoff.md`, and the documents `docs/architecture/architecture.md`
    section 21 (section 20 until the base merge; F-025 holds 20), `docs/runbook-f026.md`, `docs/release-notes/F-026.md`.
 
-Also changed outside F-026's own files, each for the 2.17.0 pack: one line each in earlier tests (PR-feedback round 4),
+Also changed outside F-026's own files, each for the pack (2.17.0, raised to 2.18.0 at the base merge): one line each in earlier tests (PR-feedback round 4),
 the pack-version constant in `specs/006-access-model/contracts/access-answer-key.schema.json` and two F-009 schemas
-(round 1), and `data/synthetic/config/directory-changes.json` (review `GEN-009-R13`). A person should note the three
+(round 1), and `data/synthetic/config/directory-changes.json` (review `GEN-009-R13`, `GEN-009-R14` after the base merge). A person should note the three
 earlier contract files at the code gate.
 
 ## Plan documents updated
@@ -313,3 +313,4 @@ Each is the most cautious reading where the spec, plan or key did not settle it.
 - T062 — 10 Dec — `docs/architecture/architecture.md` section 20 moved from "proposal" to the built state: its four text sequences (A1 to A4) and failure paths kept, with the as-built differences marked (decisions 1, 5, 6 and 18; the shared web parts). New `docs/runbook-f026.md` (request id, access log, no new metric or alert and why, rollback) and `docs/release-notes/F-026.md` (draft; not built and its carrier: F-022, F-027, F-031, F-036, and OI-F026-04 for the F-014 owner). **Observed:** the rollback steps in all three match `plan.md` (revert with CR-F026-01 to 05, then `npm run generate` for pack 2.16.0 and its seeds); F-014, F-022, F-027, F-031 and F-036 each exist in `features.yml`.
 - Closing type check — 10 Dec — **Observed:** `npx tsc --noEmit` and `npx tsc --noEmit -p apps/web/tsconfig.json` (what `npm run type-check` runs) found 6 errors in F-026 files: `AccountabilityFilterBar.tsx` (`without` read a property of an empty rest object), its test (a role without `retired` and `side`), `tests/support/accountability-doors.ts` (an unknown link value), `accountability-faults.test.ts` (parameters type) and `accountability-offline.test.ts` (`import.meta` in a CommonJS build). Each fixed without changing behaviour; both projects now pass. Re-run after the fixes: the accountability web tests 27 passed, the duplicate fault cases 6 passed, the list tests 3 passed, the quick offline checks and the web offline run 4 passed, `accountability-states` 3 passed. **For a person:** the earlier "type check clean" lines in this file (Phases 4 to 6) came from `npm run -s type-check`, which in this worktree exits 1 with no message (T055 note), so they were not real evidence.
 - Closing lint — 10 Dec — **Observed:** ESLint over the `npm run lint` paths, 0 problems; F-050 token lint, 0 findings.
+- Base merge before the code gate — 10 Dec — chore/sdd-factory-setup (F-025, its replanning, sdd-cloud phases 3 and 4) merged in. F-025 is on the base first and keeps its ids: the architecture document's section 20 is F-025's, so F-026's is now section 21; F-025 holds pack 2.17.0, so F-026 takes 2.18.0 (`config/pack.json`, `BASE_PACK_VERSION` 2.17.0, the F-006 and two F-009 schema constants, `capture-pack.test.ts`, review `GEN-009-R14`). No record-store rule or link-row block collided: F-026 adds no store rule, and its rows start at 6101 while F-025's links start at 9601. F-026's items follow F-025's in the pack; F-025's layout is still laid out over the rows before its own, so its rows and answer key are unchanged but for the pack version. `accountability-pack.test.ts` now compares with the merged base (9b0cd8284); `relationship-pack.test.ts` drops F-026's rows (6101 and up) from both sides of its key comparison and compares the risk key with F-026's key before the merge (b4aca7fdc). The GEN-024 and GEN-009-R14 review records are the product owner's; until they exist, tests that start the system refuse to start.

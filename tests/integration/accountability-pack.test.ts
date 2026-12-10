@@ -13,8 +13,12 @@ import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { hubUsers, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
-/** The base just before F-026: F-021's squash merge on the main line, so it stays in every clone's history. */
-const BASE_COMMIT = "c729b7c7";
+/**
+ * The base F-026 was last merged with (chore/sdd-factory-setup at 9b0cd8284, the second parent of the merge before the
+ * code gate), whose records seed holds every earlier row, F-025's included. (It was c729b7c7, F-021's squash merge on the
+ * main line; F-025 merged into the base after that and added its own rows, as its own test allows.)
+ */
+const BASE_COMMIT = "9b0cd8284";
 const T = Date.UTC(2026, 11, 1);
 const DAY = 24 * 60 * 60 * 1000;
 const REMOVED = 1;

@@ -3,7 +3,7 @@
 For a person. Nothing here was run by the agent: it has no tenant. Mock results are early warning, not proof: the
 records mock applies a copy of the access rules, and only the real store's own row security is evidence (NFR-INT-11).
 
-The sandbox is the UST tenant, with synthetic data only and the same pack (2.17.0) loaded. CON-08's settings are in
+The sandbox is the UST tenant, with synthetic data only and the same pack (2.18.0) loaded. CON-08's settings are in
 `docs/runbook-f005.md`: `CON08_MODE=sandbox`, `CON08_SANDBOX_URL` and `CON08_REQUEST_LIMIT_PER_SECOND`. F-026 adds no
 store operation, no connector and no mock; it reads issues, commitments, risks, their links, people and organisations
 through CON-08 as the signed-in user.
