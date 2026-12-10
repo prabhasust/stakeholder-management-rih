@@ -66,6 +66,7 @@ One line per task: the task id, the time, the test command with its result.
 - T045 about 13:48, `npm run test:e2e:shots-dashboards`: 70 passed; the Views menu check seen failing (right edge 1372 of 1280), then `npm run test:e2e -- dashboards-personal-views register-list-and-pages design-register-list` 22 passed; `npm test -- tests/performance/bundle-size.test.ts` 2 passed.
 - T063 about 13:50, `npm run test:perf:dashboards` 3 passed; `npm test -- tests/system/reports-store-calls.test.ts` 3 passed.
 - T002, T013, T064 about 15:35, `npm test -- --maxWorkers=3` (once) 10,468 passed, 5 failed; after the fixes `npm test -- tests/system/door-inventory.test.ts tests/contract/served-contracts.test.ts tests/unit/design-screen-list.test.ts tests/contract/record-door-conventions.test.ts` 18 passed (see "Full suite").
+- T069 about 20:20, `npm run test:e2e` in batches, `npm run build`, `npm run type-check`, `npm run lint` (see "Full browser run and final checks").
 
 ## Contract parse and lint (T001)
 
@@ -453,6 +454,49 @@ no assertion changed. The four files (18 tests) pass together after these change
 ASSUMPTION (T002, T013, T064): "the full suite passes" is met by the one full run plus the failed files passing when run
 again (WVR-E2E-01), not by a second full run. The base alone was never counted (T002), so the code gate has no
 before-and-after test count.
+
+## Full browser run and final checks (T069)
+
+**Observed**, 2026-12-10, `npm run test:e2e`. One run of the whole suite does not finish: it was stopped at the 2-hour
+limit of a background command about half way, and after roughly an hour in one run the mocks refuse the sign-ins, so
+every later case fails (the known long-run problem). It was therefore finished in batches, each its own run:
+
+| Files | Result |
+|---|---|
+| `accessibility` to `dashboards-*` (from the first run, before the sign-in problem) | 1 failure (`capture-accessibility`) |
+| `design-accessibility` to `design-people-directory` (from a second long run, before the problem) | focus-ring failures and one capture axe (below); the six `register-organisation-cards` failures passed when run again (10 of 10) |
+| `design-theme`, `f009`, `f052`, `families`, `framework-`, `interaction-`, `register-` | 193 passed, 426 skipped, 1 failed |
+| `design-polish`, `design-register-*`, `design-motion-density`, `design-people-directory` | 242 passed |
+| `design-shell-theme`, `design-theme*`, `design-style-guide-theme`, `risk-`, `route-guard` | 366 passed, 47 skipped, 6 failed |
+| `shell-`, `sign-`, `style-guide*`, `theme-v3`, `timeline-` | 266 passed, 610 skipped, 11 failed |
+
+The Dashboards screen passed the accessibility, focus-ring, 320 px, 200% zoom and theme checks in all three colour sets.
+
+One failure was F-027's: `shell-requests` did not expect the stakeholder list's new `GET /api/v1/personal-views`. The
+call was added to its list, and it passes (1 of 1).
+
+The failures left are not from this feature (**Inferred**: `git diff 5c18d81a46` shows no change to the sidebar, header,
+tokens, list rows or capture screens that they read):
+
+| What fails | Cases |
+|---|---|
+| Sidebar and focus-ring colours expected from before F-052's navy sidebar | `design-accessibility` focus ring (every screen with the sidebar), `design-shell-theme` 4, `design-theme` 1 |
+| The header with F-018's Capture button: text weight, roles, overlap | `theme-v3-text-roles` 9, `shell-responsive` 1 |
+| Contrast of a selected row in F-018's capture review list | `capture-accessibility` 1, `design-accessibility` 1, `design-theme-checks` 1 |
+
+Checks run, all **Observed**:
+
+| Check | Result |
+|---|---|
+| `npm run build`, `npm run type-check`, `npm run lint` (security scan of the lint run: `token-use: 0 findings`) | pass, after the last change |
+| `npm test -- --maxWorkers=3` | once; see "Full suite" |
+| `check_traceability.py --stage implement` | passed (FS-RPT-02 and FS-RPT-07 added to the headers of the tests that already prove them) |
+| `check_residency.py`, `check_graph_scopes.py` | passed |
+| Security scan: `tests/security/foundation-scan` (in the full suite) | pass; `gitleaks` **not run** (a person's step) |
+| Spectral | **not run** (not installed) |
+
+`.sdd-tmp/` (copies of tracked result files and temporary logs) was committed by a driver snapshot; it is deleted in the
+working tree and the deletion goes in the next commit.
 
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
 

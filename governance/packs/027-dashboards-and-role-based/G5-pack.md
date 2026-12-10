@@ -1,6 +1,7 @@
 # G5 pack — F-027 dashboards and role-based views — prepared by agent for human review
 
-@@HEADLINE@@
+**Ready for review.** All tasks are ticked. The feature passes its own tests. The whole-product suites still have
+failures that are not from this feature (section 5), mostly browser checks left behind by earlier screen changes.
 
 Before you decide:
 
@@ -16,8 +17,8 @@ The files of `sdd/F-027` with the working-tree changes committed. `S/` is `specs
 |---|---|
 | `S/spec.md` | `ca88d6843ace` |
 | `S/plan.md` | `1072cebf59e4` |
-| `S/tasks.md` | `@@TASKS@@` |
-| `S/implementation-notes.md` | `@@NOTES@@` |
+| `S/tasks.md` | `0171eb7b292c` |
+| `S/implementation-notes.md` | `738af212d259` |
 | `S/data-model.md` | `f256ae58079e` |
 | `S/quickstart.md` | `b30a27090166` |
 | `S/contracts/reports-bff.openapi.yaml` | `8a893a86ac3e` |
@@ -64,9 +65,14 @@ No independent E-review was run by the builder (A1 rule 11).
 | ...two load failures (`reports-idempotency`, `record-store-fault-throttled`), run alone | pass |
 | ...two real gaps (contracts not listed; screen not on the theme list), fixed; the four related files | 18 of 18 pass |
 | Offline suite, outside connections blocked | 622 passed, 1 timeout under load; limit raised, passes alone |
-@@E2E@@
+| Full `npm run test:e2e`, finished in batches (one run cannot complete it, see the notes) | Dashboards specs and theme, accessibility and zoom checks pass; one F-027 expectation fixed (`shell-requests`) |
+| ...left failing: sidebar and focus-ring colours from before F-052's navy sidebar | `design-accessibility` focus ring (every screen with the sidebar), `design-shell-theme` 4, `design-theme` 1 |
+| ...left failing: the header with F-018's Capture button | `theme-v3-text-roles` 9, `shell-responsive` 1 |
+| ...left failing: contrast of a selected row in F-018's capture review | 3 checks |
+| Why "not this feature" | **Inferred**: no change here to the sidebar, header, tokens, list rows or capture screens. Not run on the base |
 | Quick speed check, `test:perf:dashboards` | 3 passed (views 0.8 to 1.8 s, limit 10 s); full timing is deferred (WVR-PERF-01) |
-@@CHECKS@@
+| Build; type check; lint (`token-use: 0 findings`) | pass |
+| `check_traceability.py --stage implement` | passed |
 | Residency; Graph scopes | pass (12 processing locations unrecorded, SYS-008 among them) |
 | Gates G3, G4 | pass (single-approver waiver WVR-001) |
 | Secret scan; Spectral | **not run** |
@@ -77,6 +83,8 @@ No independent E-review was run by the builder (A1 rule 11).
 |---|---|
 | Commit; secret scan; Spectral lint | coordinator; tech lead |
 | Decide the test-first gap (section 3) | code owners |
+| Fix the earlier features' failing browser checks (section 5); split the browser run so it can finish in one go | F-052's and F-018's owners; test lead |
+| `.sdd-tmp/` was committed by a driver snapshot; its deletion is in the working tree | coordinator |
 | E12-03 security review of the access, export and connector changes; E09 check of the pack text | security lead; reviewer |
 | Re-approve the plan documents the tasks changed ("Plan documents updated" in the notes) | coordinator |
 | OI-01, OI-02: reporting permissions and processing location; sandbox and live stay refused until recorded | security lead; compliance owner |
