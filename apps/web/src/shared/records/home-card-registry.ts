@@ -3,7 +3,7 @@
 // covers every outcome, so no feature can make Home hint at a record the user may not open.
 import { RecordsProblem, type ProblemKind, type TrustFacts } from "./records-client";
 
-export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks", "recent-interactions"] as const;
+export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks", "recent-interactions", "upcoming-engagement"] as const;
 export type HomeRow = (typeof HOME_ROWS)[number];
 export type HomeItemRow = Exclude<HomeRow, "open-risks">;
 
@@ -12,7 +12,7 @@ export interface HomeCardItem {
   /** A page of the hub, starting with one "/". */
   href: string;
   kind?: "interaction" | "commitment" | "issue" | "risk";
-  statusWord?: "Overdue" | "Due soon";
+  statusWord?: "Overdue" | "Due soon" | "Draft";
   dueDate?: string;
   occurredAt?: string;
   /** The record's level as the door returned it. Without it the strip shows the most restrictive level. */

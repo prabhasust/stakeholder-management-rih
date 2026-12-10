@@ -10,6 +10,7 @@ import { RegisterSessionProvider } from "../../../register/register-session";
 import { registerHomeCard } from "../../../../shared/records/home-card-registry";
 import { RecordsSessionProvider } from "../../../../shared/records/records-context";
 import { RecordsProblem, type ProblemKind, type RecordsClient, type TrustFacts } from "../../../../shared/records/records-client";
+import { formatDateTime } from "../../../../shared/format/date-time";
 import { greetingOf } from "./greeting";
 import { HomePage } from "./HomePage";
 
@@ -195,15 +196,19 @@ it("ends with the help line", async () => {
     .toBe("New here? Press Ctrl K to find a page or create a record. Ask your hub administrator if you can't see something you need.");
 });
 
-describe("Recent interactions", () => {
-  // design-system.md 10: the card lists the interactions the user may open, newest first, from the records door.
-  it("lists the interactions the records door returns, each linked to its page with its trust facts", async () => {
-    const records = [{
-      id: "00000000-0000-4000-8000-0000000000c1", table: "interaction", version: "1", displayName: "Briefing on the network plan",
-      state: "active", sensitivity: "general", fields: { subject: "Briefing on the network plan", occurredAt: "2026-12-09T03:00:00Z" },
-      maskedFields: [], allowedActions: [], trust,
-    }];
-    const listRecords = vi.fn(async () => ({ page: { records, pageSize: 5 }, startedAgain: false }));
+describe("Recent interactions and Upcoming engagement", () => {
+  // design-system.md 10: one read of the interactions the user may open feeds both cards; the past goes to Recent and what
+  // is still ahead goes to Upcoming, soonest first, with its date and time.
+  const interaction = (n: number, subject: string, occurredAt: string) => ({
+    id: `00000000-0000-4000-8000-0000000000c${n}`, table: "interaction", version: "1", displayName: subject,
+    state: "active", sensitivity: "general", fields: { subject, occurredAt, status: "confirmed" }, maskedFields: [], allowedActions: [], trust,
+  });
+  const AHEAD = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+  const BEFORE = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+
+  it("lists past interactions in Recent and future ones in Upcoming, from one read, each linked to its page", async () => {
+    const records = [interaction(2, "Planning meeting next week", AHEAD), interaction(1, "Briefing on the network plan", BEFORE)];
+    const listRecords = vi.fn(async () => ({ page: { records, pageSize: 25 }, startedAgain: false }));
     const client = { countsByOrganisationType: vi.fn(async () => COUNTS) } as unknown as RegisterClient;
     render(
       <RecordsSessionProvider session={{ client: { listRecords, getMyAccess: async () => ({ actions: {} }) } as unknown as RecordsClient, userId: "u" }}>
@@ -213,9 +218,13 @@ describe("Recent interactions", () => {
       </RecordsSessionProvider>,
     );
     await screen.findByRole("region", { name: "Open risks" });
-    const link = await within(card("Recent interactions")).findByRole("link", { name: "Briefing on the network plan" });
-    expect(link.getAttribute("href")).toBe("/interactions/00000000-0000-4000-8000-0000000000c1");
-    expect(listRecords).toHaveBeenCalledWith("interaction", expect.objectContaining({ sort: "occurredAt", order: "desc", pageSize: 5 }));
-    expect(within(card("Recent interactions")).queryByText("Your recent interactions with stakeholders will appear here.")).toBeNull();
+    const recent = await within(card("Recent interactions")).findByRole("link", { name: "Briefing on the network plan" });
+    expect(recent.getAttribute("href")).toBe("/interactions/00000000-0000-4000-8000-0000000000c1");
+    expect(within(card("Recent interactions")).queryByText("Planning meeting next week")).toBeNull();
+    const upcoming = await within(card("Upcoming engagement")).findByRole("link", { name: "Planning meeting next week" });
+    expect(upcoming.getAttribute("href")).toBe("/interactions/00000000-0000-4000-8000-0000000000c2");
+    expect(within(card("Upcoming engagement")).getByText(formatDateTime(AHEAD))).toBeTruthy();
+    expect(within(card("Upcoming engagement")).queryByText("Your next meetings with stakeholders will appear here.")).toBeNull();
+    expect(listRecords).toHaveBeenCalledTimes(1);
   });
 });

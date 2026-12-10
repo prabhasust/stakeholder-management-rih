@@ -56,8 +56,8 @@ for (const entry of answerKey.filter((candidate) => candidate.caseId === "FAM-HO
 test("cards of features that are not built say what will appear, with no number", async ({ page }) => {
   await signIn(page, "se-lead");
   // "To confirm" is F-018's and shows the capture count (capture-inbox.spec.ts).
-  // "Recent interactions" lists the interactions the user may open (its own test below).
-  for (const title of ["Needs your attention", "Due soon", "Recent changes", "Upcoming engagement", "Weekly digest"]) {
+  // "Recent interactions" and "Upcoming engagement" list the interactions the user may open (their own test below).
+  for (const title of ["Needs your attention", "Due soon", "Recent changes", "Weekly digest"]) {
     await expect(card(page, title)).toContainText(/will appear here|will be counted here/);
     await expect(card(page, title).getByRole("link")).toHaveCount(0);
   }
@@ -65,15 +65,20 @@ test("cards of features that are not built say what will appear, with no number"
   await expect(page.getByText("There is nothing on your Home page yet")).toHaveCount(0);
 });
 
-test("Recent interactions lists up to five interactions the user may open, each linked to its page", async ({ page }) => {
+test("Recent interactions and Upcoming engagement list the interactions the user may open, none in both", async ({ page }) => {
   await signIn(page, "se-lead");
-  const links = card(page, "Recent interactions").getByRole("link");
-  await expect(links.first()).toBeVisible({ timeout: 15_000 });
-  expect(await links.count()).toBeLessThanOrEqual(5);
-  for (const href of await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")))) {
-    expect(href).toMatch(/^\/interactions\/[0-9a-f-]{36}$/);
-  }
+  const hrefsOf = async (title: string) => {
+    const links = card(page, title).getByRole("link");
+    await expect(links.first()).toBeVisible({ timeout: 15_000 });
+    expect(await links.count()).toBeLessThanOrEqual(5);
+    return links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href") ?? ""));
+  };
+  const recent = await hrefsOf("Recent interactions");
+  const upcoming = await hrefsOf("Upcoming engagement");
+  for (const href of [...recent, ...upcoming]) expect(href).toMatch(/^\/interactions\/[0-9a-f-]{36}$/);
+  expect(recent.filter((href) => upcoming.includes(href))).toEqual([]);
   await expect(card(page, "Recent interactions")).not.toContainText("will appear here");
+  await expect(card(page, "Upcoming engagement")).not.toContainText("will appear here");
 });
 
 test("the two charts show the counts of the answer key, from one count read", async ({ page, request }) => {

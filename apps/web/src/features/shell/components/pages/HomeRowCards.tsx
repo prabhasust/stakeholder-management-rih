@@ -7,7 +7,7 @@ import { Skeleton } from "../../../../shared/components/Skeleton";
 import { StatusPill } from "../../../../shared/components/StatusPill";
 import { TruncatedText } from "../../../../shared/components/TruncatedText";
 import { TrustStrip } from "../../../../shared/components/TrustStrip";
-import { formatDate, formatRelative } from "../../../../shared/format/date-time";
+import { formatDate, formatDateTime, formatRelative } from "../../../../shared/format/date-time";
 import {
   homeCardsOf, isDrawableRiskGrid, loadHomeRow, problemToShow, RISK_SCALE,
   type HomeCardItem, type HomeItemRow, type HomeRiskCell, type HomeRiskGrid, type HomeRowResult, type HomeWaiting, type HomeWaitingLoad,
@@ -24,6 +24,7 @@ const ITEM_ROWS: Record<HomeItemRow, { title: string; icon: IconName; empty: str
   "recent-changes": { title: "Recent changes", icon: "refresh", empty: "Interactions, commitments, issues and risks that change will appear here." },
   "to-confirm": { title: "To confirm", icon: "question", empty: "Meetings and emails the hub captures for you to confirm will appear here." },
   "recent-interactions": { title: "Recent interactions", icon: "interactions", empty: "Your recent interactions with stakeholders will appear here." },
+  "upcoming-engagement": { title: "Upcoming engagement", icon: "interactions", empty: "Your next meetings with stakeholders will appear here." },
 };
 
 const TITLE_LENGTH = 200;
@@ -45,8 +46,11 @@ function ProblemLines({ kind }: { kind: ProblemKind }) {
 }
 
 function RowItem({ item, icon }: { item: HomeCardItem; icon: IconName }) {
+  const now = new Date().toISOString();
+  // Something still ahead (an upcoming interaction) says its date and time; "3 days" would read as if it had happened.
   const when = item.dueDate !== undefined ? `Due ${formatDate(item.dueDate)}`
-    : item.occurredAt !== undefined ? formatRelative(item.occurredAt, new Date().toISOString()) : undefined;
+    : item.occurredAt === undefined ? undefined
+      : new Date(item.occurredAt).getTime() > Date.parse(now) ? formatDateTime(item.occurredAt) : formatRelative(item.occurredAt, now);
   return (
     <li className="home-row">
       <div className="home-row-main">
