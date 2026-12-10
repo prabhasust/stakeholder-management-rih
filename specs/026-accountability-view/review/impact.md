@@ -1,11 +1,10 @@
-# Impact of plan feedback #1 (F-026, G3)
+# Impact of tasks feedback 1 on other artifacts
 
-Spec is unchanged. `spec.md` FR-009 and Story 3 sc. 3 already require that the n shown equals the rows opened; the plan now meets it.
+Only `tasks.md` and `analysis.md` changed. No change to `spec.md`, `plan.md`, `data-model.md`, `test-strategy.md` or `contracts/`, so G2 and G3 stay valid.
 
-| Downstream artifact | Effect |
-|---|---|
-| `tasks.md` (not yet written) | Write the tests of TS-09 (n equals rows under every `status`) and TS-25 (cursor, unknown or oversized parameter) before the door code. Add `package.json` to the tasks that add the perf script and extend `generate:api-types`. |
-| Answer key (FR-019, generated at implement) | Board views under `due-soon`, `all` and `closed` must list each column's `total` and the paired `arrange=column&column=<c>` rows, which must be equal. |
-| Gate hashes | A person re-approves G3 on this revision. The `Sources used` hashes in the plan documents cite inputs, not the files edited here, so they are unchanged. |
-
-Reviewer notes: item 5 (access log of up to 1,000 rows per table) is left as disclosed, for the product owner as security lead at the code gate. The pack version 2.17.0 is provisional; F-025 and F-027 also plan it.
+- `analysis.md`: revision note added; coverage rows for FR-017 (T063) and NFR-002 (T030) updated. Critical count stays 0.
+- `test-strategy.md`: unchanged. TS-01's reply-schema condition is now tasked in T001 and T063. TS-14 and TS-22 browser specs are now tasked in T030 and T029.
+- `contracts/`: unchanged. The answer-key schema needs no new field: paired column totals go in existing `views` entries (T008).
+- A contract defect found in T001 is listed in `implementation-notes.md` and re-approved with G3 at the code gate.
+- Reviewer note (point 10, NFR-002): done as a reading-level check in T030; a person may still list the wording as a code gate review item.
+- The tasks.md "Sources used" hash for `tasks.md` itself is not listed; the G4 pack hashes must be refreshed by the pack step.

@@ -13,6 +13,8 @@ Severity rule (`prompts/analyze-report.md`): CRITICAL means the change violates 
 
 Critical Issues Count: 0
 
+**Revision after G4 feedback 1 (10 Dec 2026).** `tasks.md` was changed in place; the critical count is still 0 (it was re-read, not re-run through the scripts). C1 to C3, C5, C6, I1 and A1 are now answered in `tasks.md`: T028 and T007 (three refused roles), T020 (hidden direct read pair), T044 and T008 (paired totals in `views`), T001 and new T063 (reply validator, undeclared properties refused), T030 (reading-level check), requirement ids of other features tagged with their feature, and T008 and T051 (`logged` defined per R-11). T020 and T026 now agree that T020 is green at T026. T030 and T029 carry the two browser specs of TS-14 and TS-22. T059 reports a threat with no run test as `not run`. C4, C7, C8 and I2 to I5 and the LOW findings are unchanged.
+
 ## Findings
 
 | ID | Severity | Location | Summary | Recommendation |
@@ -54,12 +56,12 @@ Critical Issues Count: 0
 | FR-014 | Yes | T014, T015, T027, T030, T044, T045 | |
 | FR-015 | Yes | T018, T030, T036 | |
 | FR-016 | Yes | T019, T023, T030, T033, T036 | C6 |
-| FR-017 | Yes | T001, T003, T011, T016, T017, T019, T026, T054, T058, T060 | C7 |
+| FR-017 | Yes | T001, T003, T011, T016, T017, T019, T026, T054, T058, T060, T063 | C7 |
 | FR-018 | Yes | T004, T006, T007, T009, T010 | |
 | FR-019 | Yes | T005, T008, T010 | C3 |
 | FR-020 | Yes | T004, T006, T009, T010 | |
 | NFR-001 | Yes | T003, T022, T057 | C4 |
-| NFR-002 | Yes | T046, T055, T056 | C6 |
+| NFR-002 | Yes | T030, T046, T055, T056 | C6 |
 | NFR-003 | Yes | T002, T010, T058 | |
 | SC-001 | Yes | T027 | |
 | SC-002 | Yes | T038, T039 | |
