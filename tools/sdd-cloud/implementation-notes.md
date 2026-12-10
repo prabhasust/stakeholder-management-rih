@@ -560,6 +560,32 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### T036 finding 13: a crashed job gives the feature back (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 3 of the overnight
+  retrospective.
+  - After F-034's crash (finding 11), the lease was marked `failed`. Only a person's
+    `sdd-cloud lease break` could give the feature back.
+- **What the job does now** (`entrypoint.hand_back_after_crash`), on an unexpected exception after
+  it holds the lease:
+  - It keeps nothing from the stage, because a crash can stop it half way through a commit or a
+    merge.
+  - It uploads the stage log, with the error and traceback added, as the attempt's outputs.
+  - It writes a result with `result: infrastructure-error` and `as_sent: true`, and moves the lease
+    `running` → `held`, a move the lease rules already allow ("the job wrote its result").
+  - It exits 0, because a retry would meet the same fault. If the hand-back itself fails, it exits
+    1 as before.
+- **A crash before the job holds the lease** changes nothing: exit 1, as before.
+- **`pull`** (`cli.give_back_after_crash`): for an `as_sent` result, it keeps the log and gives the
+  feature back with its branch and driver state as they were sent. The coordinator can run it
+  under DLG-001, with no lease break.
+- **Deploy both halves together (Inferred).** `pull` runs from the base branch's copy of sdd-cloud
+  on the laptop, while the job runs the image. An older `pull` expects a `repo.bundle` that a crash
+  result does not have, and stops with an error. So merge this change into the base when the image
+  is rebuilt.
+- **Tests:** `test_crash_hand_back.py`, 3 tests. The job runs in the test's own process, with the
+  commit step made to fail as F-034's did.
+
 ### T036 finding 12: a build stage ends at once when its agent stops for a person (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 2 of the overnight

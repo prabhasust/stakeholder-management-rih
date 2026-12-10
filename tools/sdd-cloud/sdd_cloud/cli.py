@@ -263,6 +263,8 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
                          f"{result['outputs']}/ and nothing was pulled. Its manifest.json there names each "
                          "finding. Nothing on this laptop changed; the feature stays with the cloud until: "
                          f"sdd-cloud lease break {feature_id}")
+    if result.get("as_sent"):   # T036 finding 13: the job crashed and kept nothing from the stage
+        return give_back_after_crash(repo, feature_id, store, lease, run_id, result)
     attempt = result["attempt"]
     feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
     with tempfile.TemporaryDirectory() as folder:
@@ -292,6 +294,20 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
         lines.append("laptop steps pending (run these on the laptop before deciding the gate):")
         lines += [f"  {command}" for command in outputs["laptop_steps_pending"]]
     return "\n".join(lines)
+
+
+def give_back_after_crash(repo: Path, feature_id: str, store, lease, run_id: str, result: dict) -> str:
+    """The job's own code failed during the run (T036 finding 13). Its outputs hold only the log,
+    which ends with the error; the laptop's branch and driver state stay as they were sent."""
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        outputs = download_with_manifest(store, result["outputs"], folder)
+        keep_log_and_audit(repo, feature_id, outputs, folder)
+    give_back_to_laptop(repo, feature_id)
+    release_lease(store, lease)
+    return (f"{feature_id}: run {run_id} crashed in the cloud ({outputs['detail']}). Nothing came back from "
+            "its stage: the laptop holds the feature again, with its branch as it was sent. The job's log, "
+            f"ending with the error, is at the end of .sdd/logs/{feature_id}.log.")
 
 
 def peek(repo: Path, feature_id: str, store, now: dt.datetime | None = None) -> str:
