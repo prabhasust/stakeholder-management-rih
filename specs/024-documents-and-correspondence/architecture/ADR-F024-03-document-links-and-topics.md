@@ -10,7 +10,7 @@ Only interaction-to-document exists for records (`srih_interaction_document`).
 ## Decision
 - New child table `srih_documentlink` (`document`, `linkedTable`, `linkedRecord`; `child-of:srih_document`; ended by
   archive), for organisation, interaction, commitment, risk, issue and position. Same scope and same sensitivity as the
-  document (backend rule; store copy RS-25).
+  document (backend rule; store copy RS-26).
 - A person is a parent kind but is linked afterwards **only** through `srih_link` with a role, never through
   `srih_documentlink`; the same scope-and-sensitivity rule applies to the person (FR-009, FR-010; SCH-01).
 - Topics: relationship `documentTopics` (`srih_document_topic` → `srih_topics`), the F-016 association pattern.

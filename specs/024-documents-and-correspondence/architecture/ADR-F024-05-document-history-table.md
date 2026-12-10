@@ -8,7 +8,7 @@ The document page shows a history with who, when and earlier and new values. F-0
 (compliance reviewers only) and cannot feed a page.
 
 ## Decision
-New child table `srih_documenthistory` (created and read, never changed or deleted; RS-26), written in the same change
+New child table `srih_documenthistory` (created and read, never changed or deleted; RS-27), written in the same change
 set as each change: upload, field change (one row per field), link, unlink, person link and unlink, hand over, soft
 delete, archive, label retry. Values are ids or plain values, never file content. Rows naming a record or person the
 user may not open are not shown or counted. Class `business` (CR-F024-02 B). Kept at least seven years (never

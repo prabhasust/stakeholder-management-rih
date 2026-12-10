@@ -51,10 +51,12 @@ function RowItem({ item, icon }: { item: HomeCardItem; icon: IconName }) {
   const when = item.dueDate !== undefined ? `Due ${formatDate(item.dueDate)}`
     : item.occurredAt === undefined ? undefined
       : new Date(item.occurredAt).getTime() > Date.parse(now) ? formatDateTime(item.occurredAt) : formatRelative(item.occurredAt, now);
+  // F-025 CR-F025-04: the reasons an item is on the row are words under the title, with no colour of their own.
+  const secondary = item.reasonWords === undefined ? when : [...item.reasonWords, ...(when === undefined ? [] : [when])].join(" · ");
   return (
     <li className="home-row">
       <div className="home-row-main">
-        <ListRow icon={item.kind === undefined ? icon : KINDS[item.kind].icon} secondary={when}
+        <ListRow icon={item.kind === undefined ? icon : KINDS[item.kind].icon} secondary={secondary}
           title={<InAppLink path={item.href}><TruncatedText text={item.title} maxCharacters={TITLE_LENGTH} /></InAppLink>}>
           {/* F-051 FR-051: the kind is also said in a word, so the icon is never the only signal. */}
           {item.kind !== undefined && <span className="kind-chip">{KINDS[item.kind].word}</span>}
@@ -72,6 +74,7 @@ export function HomeRowCard({ row }: { row: HomeItemRow }) {
   const { title, icon, empty } = ITEM_ROWS[row];
   const [cards] = useState(() => homeCardsOf(row));
   const result = useLoadedOnce<HomeRowResult>(() => loadHomeRow(cards));
+  const seeAll = cards.find((card) => card.seeAll !== undefined)?.seeAll;
   return (
     <Card title={title}>
       {result === undefined && cards.length > 0 ? <Skeleton shape="list" rows={2} /> : (
@@ -79,6 +82,7 @@ export function HomeRowCard({ row }: { row: HomeItemRow }) {
           {result?.items.length ? (
             <ul className="home-rows">{result.items.map((item) => <RowItem key={`${item.href} ${item.title}`} item={item} icon={icon} />)}</ul>
           ) : null}
+          {result !== undefined && result.items.length > 0 && seeAll !== undefined ? <InAppLink path={seeAll.href}>{seeAll.words}</InAppLink> : null}
           {result?.problem !== undefined && <ProblemLines kind={result.problem} />}
           {!result?.items.length && result?.problem === undefined && <EmptyNote icon={icon} text={empty} />}
         </>

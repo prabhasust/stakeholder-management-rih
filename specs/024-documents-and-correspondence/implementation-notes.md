@@ -11,7 +11,7 @@ The repository root also holds an `implementation-notes.md` that belongs to F-04
 
 1. **Contracts and the store (T001 to T014).** `specs/024-…/contracts/` (15 operations: 5 read, 10 write), then the records
    store changes of CR-F024-01 and CR-F024-02: `mocks/record-store/` (columns, `srih_documentlinks`,
-   `srih_documenthistories`, `documentTopics`, rules RS-24 to RS-26, cascade by parent), `connectors/record-store/`, and the
+   `srih_documenthistories`, `documentTopics`, rules RS-25 to RS-27, cascade by parent; RS-24 to RS-26 before the base merge), `connectors/record-store/`, and the
    documents connector of CR-F024-03 (`connectors/document-store/`: retention label in the store step, `relabelDocument`,
    port 1.1.0). `packages/access-model/` gains the two tables and `DOCUMENT_SURFACES`.
 2. **The pack and the answer key (T015 to T020).** `data/synthetic/` makes the document cases, the generated upload files and
@@ -68,7 +68,7 @@ above it.
   `contracts/document-screens-ui.md` (T097) and, after T107, `contracts/document-bff.openapi.yaml` again.
 - **For a person at G5:** the full `npm test` and gitleaks (coordinator at G5); RC-F024-RL reading level (named reviewer);
   the `tasks.md` minimum-table line "total 501" (DOC-CAP-501 keeps 500); T090 and FR-020 (owner decision, waits for F-049);
-  T002 (coordinator); the rule ids RS-24 to RS-26 at the base merge.
+  T002 (coordinator); the rule ids, renumbered RS-25 to RS-27 at the base merge (see Decisions).
 
 ## Plan documents updated
 
@@ -78,8 +78,8 @@ above it.
 - `specs/007-document-store-connector/contracts/document-store-port.md` (version 1.1.0), `specs/007-document-store-connector/connector-specification.md`, `connectors/document-store/SPEC.md` and `mocks/document-store/SPEC.md` (T012, T013).
 - T020 (pack work, specs that are not human-owned): `specs/005-record-store-connector-and/contracts/records-seed.schema.json` (entity-set enum gains `srih_documentlinks` and `srih_documenthistories`; the `itemId` pattern allows five digits, because `PACK-DOC-10001` has five), `specs/007-document-store-connector/contracts/documents-seed.schema.json` (the form allows `simulatedWatermark`, const "SIMULATED DATA"), and the pack-version const moved to 2.17.0 in `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json` and `specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json`.
 - `specs/024-documents-and-correspondence/contracts/document-screens-ui.md` (T097): the picture viewports read 1440 × 900, 1024 × 768 and 390 × 844; the "1280 × 800" was a slip (analysis C1).
-- T102 (as built): `docs/architecture/architecture.md` §20 status and new §20.7, `quickstart.md`, `test-strategy.md`, `connector-impact.md`.
-- `docs/architecture/architecture.md` §20.4 S1 (T003): the success line now lists `already_stored` with a note that nothing new is applied (M-26), and the failure list names `document_removed` (M-27). This was carried G3 item 1.
+- T102 (as built): `docs/architecture/architecture.md` §22 status and new §22.7 (§20 and §20.7 before the base merge; F-025 holds §20 and F-026 §21 on the base), `quickstart.md`, `test-strategy.md`, `connector-impact.md`.
+- `docs/architecture/architecture.md` §22.4 S1, §20.4 before the base merge (T003): the success line now lists `already_stored` with a note that nothing new is applied (M-26), and the failure list names `document_removed` (M-27). This was carried G3 item 1.
 
 ## Decisions taken by default
 
@@ -110,7 +110,7 @@ above it.
 - **ASSUMPTION (T017): `UPL-INJECTION-TITLE` is stored as given**, because a title is data; no instruction in it is followed.
 - **ASSUMPTION (T018): the key's tab "link" and "upload" actions use `own=true`** (the user's own record).
 - **Superseded (pr-gate review, 2026-12-10): the "checked" floor in `document-answer-key.test.ts`.** An earlier draft lowered it from more than 200 to more than 150. It is now an equality: the test computes the case-and-part pairs of the "Answer-key minimum" table (186), checks that the list of earlier files has 14 entries, and requires the check to have run over exactly that many pairs, so a short table fails.
-- **Rule ids RS-24 to RS-26 must be renumbered after the next base merge.** On the base, F-025 has since taken RS-24 for its own rule. F-024 keeps RS-24 (a document's parent is fixed), RS-25 (a document link matches its document's access level) and RS-26 (history rows are never changed) for now; the coordinator does the base merge, and the three ids then move to the next free ids in `mocks/record-store/description.ts`, `record-rules.ts`, `SPEC.md`, the test titles and `tests/unit/records-mock-rules.test.ts`.
+- **Rule ids renumbered at the base merge (RS-24 to RS-26 became RS-25 to RS-27).** On the base, F-025 had taken RS-24 for its own rule (the highest id on the base, governance and mocks included). At the base merge F-024's rules moved to the next free ids: RS-25 (a document's parent is fixed), RS-26 (a document link matches its document's access level) and RS-27 (history rows are never changed), in `mocks/record-store/description.ts`, `record-rules.ts`, `table-privileges.ts`, both `SPEC.md` files, `packages/canonical-model/types.ts`, the F-005 contract, the test titles and `tests/unit/records-mock-rules.test.ts`. Progress lines below keep the ids they had when written. The approved plan documents (`data-model.md`, `plan.md`, `research.md`, `tasks.md`, `threat-model.md`) still name RS-24 to RS-26; they are hashed in G3 and G4, so they are left for a person.
 - **ASSUMPTION (T019): the generated Office files are structurally minimal stored-zip packages** meant for size and type tests, not for opening in Word.
 - **ASSUMPTION (T020): later audit events (those of F-024's documents) are 10 minutes apart, not 30**, so every event stays inside the 24-hour window the audit mock tests and first query use.
 - **ASSUMPTION (T020): the pack-version bump to 2.17.0 raises two human-gated review needs.** The directory seed GEN-023 and the F-009 change records (GEN-009-R13) carry the pack version, so each needs a new review record under `governance/approvals/`, which an implementer may not write. Until a person writes them, tests that start the mocks with the real seeds and `tests/unit/f009-pack.test.ts` stay red.

@@ -1133,7 +1133,7 @@ components:
         srih_documenttype: {type: string, maxLength: 100, x-data-class: general, x-canonical: documentType}
         srih_sensitivitylabel: {type: string, maxLength: 100, x-data-class: general, x-canonical: sensitivityLabel}
         srih_documentdate: {type: string, format: date, x-data-class: general, x-canonical: documentDate}
-        # F-024 CR-F024-01 part A. The parent is set at create and never changed (RS-24).
+        # F-024 CR-F024-01 part A. The parent is set at create and never changed (RS-25).
         srih_parenttable: {type: string, enum: [contact, account, srih_interaction, srih_commitment, srih_risk, srih_issue, srih_position], x-data-class: general, x-canonical: parentTable}
         srih_parentrecord: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: parentRecord}
         srih_retentionlabel: {type: string, maxLength: 100, x-data-class: general, x-canonical: retentionLabel}
@@ -1158,7 +1158,7 @@ components:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
-      description: F-024 CR-F024-01 part B. One change of a document. Create and read only (RS-26).
+      description: F-024 CR-F024-01 part B. One change of a document. Create and read only (RS-27).
       x-required-on-create: ["srih_document@odata.bind", srih_action, "srih_actedby@odata.bind", srih_actedon]
       x-scope-rule: "child-of:srih_document"
       properties:

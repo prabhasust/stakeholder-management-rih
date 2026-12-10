@@ -7,7 +7,7 @@
 // - An entry naming a record or person the user may not open is left out and not counted. No seeded document has a
 //   linked record or person hidden from a user who may open the document (links need the same access level), so this
 //   is proved on the backend's filter itself, `historyEntriesShown`.
-// - RS-26 (history rows are never changed or deleted) is proved at the store by TS-27 in
+// - RS-27 (history rows are never changed or deleted) is proved at the store by TS-27 in
 //   tests/contract/record-store-f024.contract.test.ts; here no document door changes an existing row.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

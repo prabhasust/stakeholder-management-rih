@@ -18,8 +18,8 @@ the catalogue); CON-12 sends a document id and label ids (`general`; the catalog
 
 ## As built (T102, 10 Dec 2026)
 
-As planned, with two notes. The records mock rules keep the ids RS-24 to RS-26 on this branch; on the base F-025 has since
-taken RS-24, so the three move to the next free ids at the base merge (coordinator). No held-move read was added to CON-08
+As planned, with two notes. The records mock rules were RS-24 to RS-26 on this branch; on the base F-025 had taken
+RS-24, so at the base merge the three moved to the next free ids, RS-25 to RS-27 (coordinator). No held-move read was added to CON-08
 (owner decision of 10 Dec; FR-020 interim), so the documents tab and page rely on RS-16. CON-05 port 1.1.0, the
 retention label in the store step and `relabelDocument` are built as planned; F-018 capture now waits 1 s and stores once
 more when a label call is throttled (coordinator decision of 10 Dec, T048), with the label connector limit unchanged.

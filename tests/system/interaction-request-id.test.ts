@@ -10,7 +10,18 @@ import { creators, interactionWrites, newInteractionBody, storedVersionOf } from
 import { registerContractErrors, sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
-const replies = new Map<string, DoorReply>();
+/**
+ * How many store calls carried each door's request id, counted the moment the reply came. The mock keeps only its latest 100
+ * calls, and the later doors of this run (which read tables of more than 100 rows in pages) push the first doors' calls out.
+ */
+const storeCallCounts = new Map<string, number>();
+class Replies extends Map<string, DoorReply> {
+  override set(door: string, reply: DoorReply): this {
+    storeCallCounts.set(door, system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId).length);
+    return super.set(door, reply);
+  }
+}
+const replies = new Replies();
 
 beforeAll(async () => {
   system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined });
@@ -68,8 +79,7 @@ describe("the request id on every interaction door (NFR-INT-10)", () => {
     const reply = replies.get(door)!;
     expect(reply.status, reply.text).toBe(status);
     expect(reply.headers["x-request-id"]).toBe(reply.requestId);
-    const storeCalls = system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId);
-    expect(storeCalls.length, "store calls with this id").toBeGreaterThan(0);
+    expect(storeCallCounts.get(door), "store calls with this id").toBeGreaterThan(0);
     if (!LOGS_ONLY_REFUSALS.includes(door)) expect(accessLogOf(reply), "access log entries with this id").not.toEqual([]);
   });
 

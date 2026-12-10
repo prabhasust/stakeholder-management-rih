@@ -228,7 +228,7 @@ export interface Document extends RecordBase, Responsible {
   documentType?: string;
   sensitivityLabel?: string;
   documentDate?: string;
-  /** F-024 CR-F024-01 A: the record the document is stored with. Set at create and never changed (RS-24). */
+  /** F-024 CR-F024-01 A: the record the document is stored with. Set at create and never changed (RS-25). */
   parentTable?: DocumentParentTable;
   parentRecord?: string;
   /** The retention label's display name; empty when it was not applied. */
@@ -256,7 +256,7 @@ export interface DocumentLink extends RecordBase {
 export type DocumentHistoryAction =
   "uploaded" | "changed" | "linked" | "unlinked" | "person-linked" | "person-unlinked" | "responsible-changed" | "soft-deleted" | "archived" | "label-retried";
 
-/** One change of a document. Created and read, never changed (RS-26). */
+/** One change of a document. Created and read, never changed (RS-27). */
 export interface DocumentHistory extends RecordBase {
   document?: string;
   action?: DocumentHistoryAction;

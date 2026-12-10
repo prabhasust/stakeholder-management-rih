@@ -175,6 +175,8 @@ h4.register-panel-title { font-size: var(--component-type-heading-size); }
 }
 .register-roles-line { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-sm); align-items: center; }
 .register-roles-line p { margin: 0; }
+/* F-025: the relationship status pill takes the far right of the roles line (design-system.md 12.1). */
+.register-roles-status { margin-left: auto; }
 /* The explanation takes its own line under the roles. */
 .register-roles-line .register-roles-about { order: 1; flex-basis: 100%; color: var(--color-text-muted); font-size: var(--component-type-meta-size); line-height: var(--line-box-body); }
 

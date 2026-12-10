@@ -5,7 +5,7 @@ the gate by which it must be decided. Nothing here is marked passed.
 
 | ID | Item | Options | Recommendation (Proposal) | Owner | Gate |
 |---|---|---|---|---|---|
-| DEC-F024-01 | CR-F024-01: F-005 Document columns, `srih_documentlink`, `srih_documenthistory`, `documentTopics`, RS-24 to RS-26 | A approve; B reject (FR-002, FR-003, FR-009, FR-021 cannot be met) | A | architect (F-005 owner; WVR-001) | G3 |
+| DEC-F024-01 | CR-F024-01: F-005 Document columns, `srih_documentlink`, `srih_documenthistory`, `documentTopics`, RS-25 to RS-27 | A approve; B reject (FR-002, FR-003, FR-009, FR-021 cannot be met) | A | architect (F-005 owner; WVR-001) | G3 |
 | DEC-F024-02 | CR-F024-02: cascade by parent (A), classes for the new tables (B), `DOCUMENT_SURFACES` and probe ids (C) | A approve all; B approve B and C only (person links would move documents wrongly, T-20) | A | product owner as F-006 owner; security lead | G3 |
 | DEC-F024-03 | CR-F024-03: retention label in the store step, `relabelDocument`, type codes from settings; port 1.0.0 → 1.1.0 | A approve; B label call from F-024 (forbidden by F-007 D1) | A | architect (F-007 owner) | G3 |
 | DEC-F024-04 | CR-F024-04: Documents tab on five pages; quick link `onDocuments` | A approve; B a `/documents/for/{id}` page (collides with the page address) | A | product owner | G3 |

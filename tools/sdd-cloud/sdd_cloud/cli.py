@@ -7,6 +7,9 @@ the laptop picture check at the pr gate (pictures.py; spec NFR-14). `image build
 image build (image_build.py; tasks T064). `peek` and `logs` show a stage while it runs in the cloud
 (progress.py, cloud_logs.py; spec FR-35, FR-42, FR-45).
 
+`run` queues the stage and `send` (behind the `run` and `decide` commands) then makes one
+dispatcher pass, so it starts at once if a slot is free (dispatch.py; spec FR-36, FR-37).
+
 Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
 deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it, and
 the commit guard refuses commits in its worktree (commit_guard.py).
@@ -24,23 +27,27 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from sdd_cloud.actions import ActionRefused, choose_action, row_for
+from sdd_cloud.actions import ActionRefused, choose_action, ready_features, row_for
 from sdd_cloud.agent_context import delegation_refusal, in_agent_session
 from sdd_cloud.audit_trail import AuditReadError, merged_audit
 from sdd_cloud.backends import open_runner, open_store
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
+from sdd_cloud.coordinate import coordination_features, draft_feedback, newest_draft
+from sdd_cloud.dispatch import STEP_JOBS, dispatch as dispatch_queue, enqueue
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.backends.base import NotFound
 from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
-from sdd_cloud.layout import (attempt_folder, checkpoint_key, feature_branch, input_folder, local_lease_copy,
-                              peek_ref, progress_key, result_key)
+from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix, dispatch_settings_key,
+                              feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
+from sdd_cloud.monitoring import status_data, status_text, watch
+from sdd_cloud.nightly import pull_nightly, sync_base
 from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
 from sdd_cloud.progress import CHECKPOINT_REF, progress_text
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
@@ -104,12 +111,18 @@ def refuse_merge_settings(repo: Path, feature: FeatureState, choice, merge_refs:
             raise CliRefusal("--on-conflict builder takes one ref: one merge can be in progress at a time.")
 
 
+# A run's priority (spec FR-36): higher starts first. PROPOSAL: 0 to 999, 0 by default.
+PRIORITY_RANGE = range(0, 1000)
+
+
 def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, started_by: str = "owner",
-        merge_refs: list | tuple = (), on_conflict: str = "stop") -> str:
+        merge_refs: list | tuple = (), on_conflict: str = "stop", priority: int = 0) -> str:
     """Send the feature's next stage to the cloud, first merging `merge_refs` into its branch in
-    the job (spec FR-33). Returns the run ID."""
+    the job (spec FR-33). The run is queued for the dispatcher (spec FR-36). Returns the run ID."""
     repo = Path(repo)
     merge_refs = list(merge_refs)
+    if priority not in PRIORITY_RANGE:
+        raise CliRefusal(f"--priority must be a whole number from 0 to 999, not {priority}.")
     choice = choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
     feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
     refuse_merge_settings(repo, feature, choice, merge_refs, on_conflict)
@@ -122,11 +135,34 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
                          "git config extensions.worktreeConfig true")
 
     run_id = new_run_id(feature_id)
+    upload_run_inputs(repo, feature, run_id, choice, config, store, started_by,
+                      f"wip({feature_id}): local changes before cloud run {run_id}", merge_refs, on_conflict)
+    sync_base(repo, config, store)   # the nightly suite's base, once per base commit (spec FR-40)
+    lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=priority, started_by=started_by)
+    enqueue(store, lease.data)
+    # The dispatch job has no checkout, so it reads the slot limits and the features open to
+    # coordination from here (spec FR-36, FR-37, FR-49).
+    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
+                                                         "coordinate": coordination_features(repo, config)}).encode())
+    copy = local_lease_copy(repo, feature_id)
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(json.dumps(lease.data, indent=2))
+    if feature.worktree.exists():   # before `start`, the laptop has no worktree yet
+        set_commit_guard(feature.worktree)
+    return run_id
+
+
+def upload_run_inputs(repo: Path, feature: FeatureState, run_id: str, choice, config: CloudConfig, store,
+                      started_by: str, title: str, merge_refs: list | tuple = (), on_conflict: str = "stop",
+                      identity: list | None = None) -> None:
+    """Commit the worktree's changes as `title`, then upload the run's inputs: the bundle, the driver
+    state and the manifest the job checks them against (spec FR-13 to FR-17). `run` on the laptop
+    uses its own git identity; the coordinator job (delegated.py) passes the run's `identity`."""
+    feature_id = feature.feature_id
     branches = [config.base_branch]
     feature_head = None
     if feature.worktree.exists():
-        commit_wip(feature.worktree, f"wip({feature_id}): local changes before cloud run {run_id}",
-                   config.snapshot_exclude)
+        commit_wip(feature.worktree, title, config.snapshot_exclude, identity=tuple(identity) if identity else None)
         branches.append(feature_branch(feature_id))
         feature_head = run_git(feature.worktree, "rev-parse", "HEAD")
 
@@ -141,21 +177,64 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
             "class": choice.stage_class, "base_branch": config.base_branch,
             "base_commit": run_git(repo, "rev-parse", config.base_branch), "feature_head": feature_head,
             "tree_hash": tree_hash(feature.worktree, config.snapshot_exclude) if feature_head else None,
-            "merge_refs": merge_refs, "merge_on_conflict": on_conflict,
-            "started_by": started_by, "git_identity": git_identity(repo), "sdd_cloud_version": SDD_CLOUD_VERSION,
+            "merge_refs": list(merge_refs), "merge_on_conflict": on_conflict,
+            "started_by": started_by, "git_identity": identity or git_identity(repo),
+            "sdd_cloud_version": SDD_CLOUD_VERSION,
             "settings": {"driver": config.driver, "manifest": config.manifest,
                          "snapshot_exclude": config.snapshot_exclude,
                          "worktree_ignored_keep": config.worktree_ignored_keep,
                          "laptop_only": config.laptop_only},
         })
 
-    lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=None, started_by=started_by)
-    copy = local_lease_copy(repo, feature_id)
-    copy.parent.mkdir(parents=True, exist_ok=True)
-    copy.write_text(json.dumps(lease.data, indent=2))
-    if feature.worktree.exists():   # before `start`, the laptop has no worktree yet
-        set_commit_guard(feature.worktree)
-    return run_id
+
+def send(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, runner, started_by: str = "owner",
+         merge_refs: list | tuple = (), on_conflict: str = "stop", priority: int = 0) -> str:
+    """`run`, then one dispatcher pass, so the run starts now if a slot is free (spec FR-37).
+    Without Cloud Run here (`runner` is None) the run stays queued for the scheduled dispatcher.
+    Returns a short report."""
+    run_id = run(repo, feature_id, config, store, driver, started_by=started_by, merge_refs=merge_refs,
+                 on_conflict=on_conflict, priority=priority)
+    lines = [f"{feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {feature_id}"]
+    if runner is None:
+        lines.append("No Cloud Run here, so the run stays queued until the scheduled dispatcher starts it.")
+    else:
+        lines.append(dispatch_queue(store, runner, config.slots,
+                                    coordinate_features=coordination_features(repo, config)).text())
+    return "\n".join(lines)
+
+
+def draft(feature_id: str, gate: str, store, feedback: bool = False) -> str:
+    """The coordinator's newest draft for the feature's gate, or only its feedback, which
+    `decide ... reject -m` passes to the builder (spec FR-50)."""
+    found = newest_draft(store, feature_id, gate)
+    if found is None:
+        raise CliRefusal(f"no draft for {feature_id} at the {gate} gate. Drafts come only for features open to "
+                         "coordination, once their gate waits in the cloud (sdd-cloud status).")
+    return draft_feedback(found[1]) if feedback else found[1]
+
+
+def run_ready(repo: Path, config: CloudConfig, store, driver: Path, runner) -> str:
+    """Spec FR-56: queue every feature `sdd status` shows as ready and that is not on hold, with
+    `run`'s own checks for each; then one dispatcher pass. A feature a check refuses is skipped
+    with the reason, and the others are still queued. Returns what was queued and skipped."""
+    lines, queued = [], 0
+    for feature_id in ready_features(driver_status(repo, config, driver)):
+        if on_hold(store, feature_id):   # spec FR-52
+            lines.append(f"{feature_id}: skipped: on hold (allow it with: sdd-cloud release {feature_id})")
+            continue
+        try:
+            run_id = run(repo, feature_id, config, store, driver)
+        except (CliRefusal, ActionRefused, LeaseError, GitRefusal) as refusal:
+            lines.append(f"{feature_id}: skipped: {refusal}")
+            continue
+        lines.append(f"{feature_id}: queued as run {run_id}")
+        queued += 1
+    if not lines:
+        return "nothing is ready to queue: sdd status shows no ready feature."
+    if queued and runner is not None:
+        lines.append(dispatch_queue(store, runner, config.slots,
+                                    coordinate_features=coordination_features(repo, config)).text())
+    return "\n".join(lines)
 
 
 def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) -> str:
@@ -192,6 +271,7 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
         bring_back_branch(repo, feature, folder / "repo.bundle", config)
         unpack_state(folder / "state.tar.gz", feature, TO_LAPTOP)
         keep_log_and_audit(repo, feature_id, outputs, folder)
+    keep_coordinator_decisions(repo, feature_id, store)
 
     give_back_to_laptop(repo, feature_id)
     release_lease(store, lease)
@@ -256,7 +336,8 @@ VERDICT_DONE = {"approve": "approved", "reject": "rejected"}
 
 
 def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudConfig, store, driver: Path,
-           message: str | None = None, by: str | None = None, no_run: bool = False, environ=None) -> str:
+           message: str | None = None, by: str | None = None, no_run: bool = False, environ=None,
+           runner=None) -> str:
     """Spec FR-46: record a gate decision on the laptop through `sdd approve` or `sdd reject`, with
     `--by` and `-m` passed on unchanged, pulling the stage back first if the cloud holds it; then
     queue the next stage unless `no_run`. Spec FR-47: in a Claude Code session, only the coordinator
@@ -284,8 +365,7 @@ def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudCo
         report.append(f"{feature_id} is on hold, so the next stage was not queued. Allow it with: "
                       f"sdd-cloud release {feature_id}, then sdd-cloud run {feature_id}")
     else:
-        run_id = run(repo, feature_id, config, store, driver, started_by=by or "owner")
-        report.append(f"{feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {feature_id}")
+        report.append(send(repo, feature_id, config, store, driver, runner, started_by=by or "owner"))
     return "\n".join(report)
 
 
@@ -371,12 +451,25 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     store, driver = open_store(), repo / config.driver
     name, email = git_identity(repo)
     who = f"{name} <{email}>"   # logged by the lease commands (FR-26: who broke a lease)
+    if args.command == "run" and args.ready:
+        if args.feature_id:
+            raise CliRefusal("run takes a feature or --ready, not both.")
+        return run_ready(repo, config, store, driver, open_runner(config.region))
     if args.command == "run":
-        run_id = run(repo, args.feature_id, config, store, driver, merge_refs=args.merge_refs,
-                     on_conflict=args.on_conflict)
-        return f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}"
+        if not args.feature_id:
+            raise CliRefusal("run needs a feature (run F-NNN), or --ready for every ready feature.")
+        return send(repo, args.feature_id, config, store, driver, open_runner(config.region),
+                    merge_refs=args.merge_refs, on_conflict=args.on_conflict, priority=args.priority)
+    if args.command == "pull" and args.nightly:
+        return pull_nightly(repo, store)
     if args.command == "pull":
+        if not args.feature_id:
+            raise CliRefusal("pull needs a feature (pull F-NNN), or --nightly for the nightly results.")
         return pull(repo, args.feature_id, config, store, driver)
+    if args.command == "sync-base":
+        return sync_base(repo, config, store)
+    if args.command == "draft":
+        return draft(args.feature_id, args.gate, store, feedback=args.feedback)
     if args.command == "peek":
         return peek(repo, args.feature_id, store)
     if args.command == "logs":
@@ -384,10 +477,18 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         if not project:
             raise CliRefusal("No project: set SDD_CLOUD_PROJECT.")
         return logs(args.feature_id, store, config.region, project, read_with_gcloud, follow=args.follow,
-                    out=lambda line: print(line, flush=True))
+                    out=lambda line: print(line, flush=True), execution=args.execution)
+    if args.command == "status":
+        data = status_data(store, open_runner(config.region), config.slots)
+        return json.dumps(data, indent=2) if args.json else status_text(data)
+    if args.command == "watch":
+        print("watching the bucket's events (Ctrl-C stops)", flush=True)
+        watch(store, out=lambda line: print(line, flush=True))
+        return ""
     if args.command == "decide":
         return decide(repo, args.feature_id, args.verdict, args.gate, config, store, driver,
-                      message=args.message, by=args.by, no_run=args.no_run)
+                      message=args.message, by=args.by, no_run=args.no_run,
+                      runner=None if args.no_run else open_runner(config.region))
     if args.command == "hold":
         return hold(repo, args.feature_id, store, who)
     if args.command == "release":
@@ -406,18 +507,36 @@ def command_line() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sdd-cloud", description="Run SDD feature stages as cloud jobs.")
     commands = parser.add_subparsers(dest="command", required=True)
     run_command = commands.add_parser("run", help="send the feature's next stage to the cloud")
-    run_command.add_argument("feature_id")
+    run_command.add_argument("feature_id", nargs="?")
+    run_command.add_argument("--ready", action="store_true",
+                             help="queue every feature sdd status shows as ready and not on hold")
     run_command.add_argument("--merge", action="append", default=[], metavar="BRANCH", dest="merge_refs",
                              help="merge this branch into the feature branch before the stage (repeatable)")
     run_command.add_argument("--on-conflict", choices=MERGE_MODES, default="stop",
                              help="stop (default): run no stage; builder: at a rejected gate, the revise round "
                                   "resolves the conflict")
-    commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
+    run_command.add_argument("--priority", type=int, default=0,
+                             help="0 to 999 (default 0); a higher priority starts first when slots are short")
+    pull_command = commands.add_parser("pull", help="bring a finished stage back")
+    pull_command.add_argument("feature_id", nargs="?")
+    pull_command.add_argument("--nightly", action="store_true",
+                              help="copy the nightly results to .sdd/coordinator/nightly/ instead")
+    commands.add_parser("sync-base", help="upload the base branch for the nightly suite")
+    draft_command = commands.add_parser("draft", help="the coordinator's draft decision for a gate")
+    draft_command.add_argument("feature_id")
+    draft_command.add_argument("gate")
+    draft_command.add_argument("--feedback", action="store_true",
+                               help="only the feedback, for: decide F-NNN reject <gate> -m \"$(...)\"")
     commands.add_parser("peek", help="how far the cloud's stage has got: its progress record, and its newest "
                                      "checkpoint in a ref that is not a branch").add_argument("feature_id")
-    logs_command = commands.add_parser("logs", help="the running execution's log, from the sdd-cloud log bucket")
+    logs_command = commands.add_parser("logs", help="the stage's log: Cloud Logging while it runs, the bucket after")
     logs_command.add_argument("feature_id")
     logs_command.add_argument("--follow", action="store_true", help="keep reading until the stage ends")
+    logs_command.add_argument("--execution", help="read Cloud Logging for this execution instead")
+    status_command = commands.add_parser("status", help="every feature in the cloud, what needs action first, "
+                                                        "and the slots in use")
+    status_command.add_argument("--json", action="store_true", help="the same data as JSON")
+    commands.add_parser("watch", help="print each event as it arrives, with the next command")
     decide_command = commands.add_parser("decide", help="record a gate decision on the laptop, then send the next "
                                                         "stage (pulls first if needed)")
     decide_command.add_argument("feature_id")
@@ -461,6 +580,25 @@ def bring_back_branch(repo: Path, feature: FeatureState, bundle: Path, config: C
         fast_forward(feature.worktree, cloud_ref, config.snapshot_exclude)
     else:
         run_git(repo, "worktree", "add", "-q", "-b", branch, str(feature.worktree), cloud_ref)
+
+
+def keep_coordinator_decisions(repo: Path, feature_id: str, store) -> None:
+    """Add each decision the coordinator job made in the cloud (delegated mode, spec FR-50) to the
+    laptop's decision log, once: each entry starts with a line naming its object. Its audit events
+    become one file in `.sdd/audit.d/`, which the driver merges when it reads the trail."""
+    log = Path(repo) / ".sdd" / "coordinator" / "overnight-decisions.md"
+    kept = log.read_text() if log.exists() else ""
+    for key in sorted(store.list(decisions_prefix(feature_id))):
+        entry = store.read(key)[0].decode()
+        if key.endswith(".audit.jsonl"):
+            audit = Path(repo) / ".sdd" / "audit.d" / f"coordinator-{PurePosixPath(key).name}"
+            audit.parent.mkdir(parents=True, exist_ok=True)
+            audit.write_text(entry)
+        elif entry.splitlines()[0] not in kept:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with open(log, "a") as out:
+                out.write(entry)
+            kept += entry
 
 
 def keep_log_and_audit(repo: Path, feature_id: str, outputs: dict, folder: Path) -> None:

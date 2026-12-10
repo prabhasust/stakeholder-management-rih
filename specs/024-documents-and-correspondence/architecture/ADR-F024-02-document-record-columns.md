@@ -9,7 +9,7 @@ retention label. The parent decides the folder (FS-ACC-07, F-007 FR-003) and the
 "Label not applied" (FR-003).
 
 ## Decision
-Add `parentTable`, `parentRecord` (set at create, never changed: RS-24), `retentionLabel`, `labelState`
+Add `parentTable`, `parentRecord` (set at create, never changed: RS-25), `retentionLabel`, `labelState`
 (`applied` | `not_applied`; absent read as `not_applied`), `fileName`, `fileSize`, `removal`
 (`soft-deleted` | `archived` | null, with `state = archived`, as interactions and commitments). All `general`
 (labels are general metadata, F-008 D-LBL; DC-02 proposed classification, the compliance owner confirms).

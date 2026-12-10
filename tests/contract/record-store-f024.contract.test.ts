@@ -1,7 +1,7 @@
 // F-024 T005 (TS-27 records part; FR-002, FR-007, FR-009, FR-021, FR-025, SC-011, NFR-DAT-01, SIM-CON-08, SIM-MCK-05,
 // SIM-MCK-15; CR-F024-01): CON-08 and the records mock for the document change. A Document row holds seven new columns;
-// its parent never changes (RS-24); a link to a record of another scope or level is refused (RS-25); history rows are
-// never changed (RS-26) and a link ends only by archive (RS-12); topics hang from a document; the change sets are all
+// its parent never changes (RS-25); a link to a record of another scope or level is refused (RS-26); history rows are
+// never changed (RS-27) and a link ends only by archive (RS-12); topics hang from a document; the change sets are all
 // or nothing; and each shape behaves under the five fault modes. A person runs this same file in sandbox mode.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ChangeSetWrite, RecordFields } from "../../connectors/record-store/port";
@@ -34,7 +34,7 @@ async function versionOf(store: RegisterStoreHarness, table: TableName, id: stri
   return read.value.version;
 }
 
-describe("TS-27 the Document row holds the seven new columns and keeps its parent (CR-F024-01 A, RS-24)", () => {
+describe("TS-27 the Document row holds the seven new columns and keeps its parent (CR-F024-01 A, RS-25)", () => {
   it("fr_002 reads back parentTable, parentRecord, retentionLabel, labelState, fileName, fileSize and removal unchanged", async () => {
     const parent = seededInteraction();
     const id = await create(harness, "document", newDocumentFields(parent));
@@ -45,11 +45,11 @@ describe("TS-27 the Document row holds the seven new columns and keeps its paren
     });
   });
 
-  it.each([["parentTable", "srih_risk"], ["parentRecord", newId()]])("fr_002 RS-24: a change of %s is refused bad_data naming the column", async (field, value) => {
+  it.each([["parentTable", "srih_risk"], ["parentRecord", newId()]])("fr_002 RS-25: a change of %s is refused bad_data naming the column", async (field, value) => {
     const id = await create(harness, "document", newDocumentFields());
     const result = await harness.connector.updateRecord(harness.as(LEAD), "document", id, await versionOf(harness, "document", id), { [field]: value });
     // The connector names the field in the hub's words and carries the rule that refused it.
-    expect(result.status === "failure" && result.error).toMatchObject({ category: "bad_data", fieldName: field, ruleId: "RS-24" });
+    expect(result.status === "failure" && result.error).toMatchObject({ category: "bad_data", fieldName: field, ruleId: "RS-25" });
   });
 
   it("fr_002 a parentTable outside the enum is bad_data", async () => {
@@ -65,7 +65,7 @@ describe("TS-27 the Document row holds the seven new columns and keeps its paren
   });
 });
 
-describe("TS-27 the document link table (CR-F024-01 B, RS-12, RS-25)", () => {
+describe("TS-27 the document link table (CR-F024-01 B, RS-12, RS-26)", () => {
   it("fr_009 takes a link whose record has the document's scope and level", async () => {
     const parent = seededInteraction();
     const documentId = await create(harness, "document", newDocumentFields(parent));
@@ -74,12 +74,12 @@ describe("TS-27 the document link table (CR-F024-01 B, RS-12, RS-25)", () => {
     expect(read.status === "success" && read.value).toMatchObject({ document: documentId, scope: parent.scope, sensitivity: parent.sensitivity });
   });
 
-  it("fr_009 RS-25: a link whose record has another scope or level is refused naming srih_linkedrecord, and nothing is stored", async () => {
+  it("fr_009 RS-26: a link whose record has another scope or level is refused naming srih_linkedrecord, and nothing is stored", async () => {
     const parent = seededInteraction();
     const documentId = await create(harness, "document", newDocumentFields(parent));
     const linkId = newId();
     const result = await harness.connector.createRecord(harness.as(LEAD), "document-link", documentLinkFields(documentId, seededOrganisationOtherThan(parent.scope, parent.sensitivity)), linkId);
-    expect(result.status === "failure" && result.error).toMatchObject({ category: "bad_data", fieldName: "linkedRecord", ruleId: "RS-25" });
+    expect(result.status === "failure" && result.error).toMatchObject({ category: "bad_data", fieldName: "linkedRecord", ruleId: "RS-26" });
     expect(stored("srih_documentlinks", linkId)).toBeUndefined();
   });
 
@@ -96,7 +96,7 @@ describe("TS-27 the document link table (CR-F024-01 B, RS-12, RS-25)", () => {
   });
 });
 
-describe("TS-27 history rows are never changed (CR-F024-01 B, RS-26)", () => {
+describe("TS-27 history rows are never changed (CR-F024-01 B, RS-27)", () => {
   it("fr_025 update and delete of a document history row get 403 for every seeded user, and the row stays", async () => {
     const documentId = await create(harness, "document", newDocumentFields());
     const rowId = await create(harness, "document-history", documentHistoryFields(documentId));

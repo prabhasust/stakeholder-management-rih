@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-024" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -186,6 +186,52 @@ export const DOCUMENT_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "A configuration setting: only a user with configuration view reads it and only the hub administrator changes it" },
   { id: "document-incoming-links", builtBy: "F-024", checkedBy: "tests/system/document-incoming-links.test.ts",
     roleRule: "An assistant source, a View source link, a capture attachment row and a person or organisation documents section land on the page for a user who may open the document, and on the one 404 for any other" },
+];
+
+/**
+ * F-026's accountability surfaces (FR-010, FR-012, NFR-RF-01; ring-fencing-residency.md "Surfaces where a record can be
+ * seen"; CR-F026-04). Every number on them counts returned rows only, and a hidden filter value is dropped as an unknown
+ * one is, never named.
+ */
+export const ACCOUNTABILITY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "accountability-list", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "Issues, commitments and risks read as the user, each judged again with view; removed ones left out; the total counts the rows returned" },
+  { id: "accountability-board", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "As the list: four columns of at most 25 visible items, each column total counts visible items only" },
+  { id: "accountability-board-table", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "As the list, for one column, in board order" },
+  { id: "accountability-owner-choices", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "Hub users who own an item the user may open; no count" },
+  { id: "accountability-stakeholder-filter", builtBy: "F-026", checkedBy: "tests/system/accountability-dropped-filters.test.ts",
+    roleRule: "The person or organisation is read as the user; a hidden one is dropped as an unknown one is, never named" },
+  { id: "accountability-role-filter", builtBy: "F-026", checkedBy: "tests/system/accountability-filters.test.ts",
+    roleRule: "Links are read as the user; a link the user may not open never makes a match" },
+];
+
+/**
+ * F-025's relationship surfaces (FR-019; CR-F025-01 part D), as `ring-fencing-residency.md` lists them. In their own list,
+ * as F-014's are. Some of the tests named are written by later tasks; each surface's test is added to the app canary
+ * sweep by T057 for the doors built by then.
+ */
+export const RELATIONSHIP_SURFACES: readonly RingFencingSurface[] = [
+  { id: "relationship-assessments", builtBy: "F-025", checkedBy: "tests/system/relationship-page-reads.test.ts",
+    roleRule: "The stakeholder is read as the user first (one 404 for hidden and missing); opinion values only for a column-profile holder; one access-log entry per read" },
+  { id: "relationship-record", builtBy: "F-025", checkedBy: "tests/system/relationship-record.test.ts",
+    roleRule: "Only a current primary or secondary owner holding the column profile records an assessment; no role edits or deletes one; one refusal body" },
+  { id: "relationship-priority", builtBy: "F-025", checkedBy: "tests/system/relationship-priority.test.ts",
+    roleRule: "Rows, positions, total and filters are worked out over stakeholders and assessments read as the user, for holders only" },
+  { id: "relationship-map", builtBy: "F-025", checkedBy: "tests/system/relationship-map.test.ts",
+    roleRule: "Points, counts and members cover only stakeholders the user may open, for holders only" },
+  { id: "relationship-heat-map", builtBy: "F-025", checkedBy: "tests/system/relationship-heat-map.test.ts",
+    roleRule: "Counts cover only people the user may open, in organisations the user may open" },
+  { id: "relationship-heat-cell", builtBy: "F-025", checkedBy: "tests/system/relationship-heat-map.test.ts",
+    roleRule: "As the heat map; a hidden organisation gives an empty list" },
+  { id: "relationship-needs-attention", builtBy: "F-025", checkedBy: "tests/system/relationship-needs-attention.test.ts",
+    roleRule: "Worked out over stakeholders, links and interactions read as the user; a status reason only for a holder" },
+  { id: "relationship-settings", builtBy: "F-025", checkedBy: "tests/system/relationship-settings.test.ts",
+    roleRule: "Configuration: every role holder reads; only the hub administrator changes" },
+  { id: "register-relationship-status", builtBy: "F-025", checkedBy: "tests/system/relationship-stakeholder-list.test.ts",
+    roleRule: "F-014's list rule unchanged; the status only for a holder; the status filter is 400 for anyone else" },
 ];
 
 /**

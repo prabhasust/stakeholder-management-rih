@@ -1,5 +1,5 @@
 // F-024 (FR-021; data-model §5): the history rows of a document. A row is written in the same change set as the change
-// it records, and is never changed or deleted (RS-26). One row per changed field.
+// it records, and is never changed or deleted (RS-27). One row per changed field.
 // A row's id is worked out from the document, what happened and the version it happened to, so a write that is sent
 // again (a lost reply, a retry) names the same row and cannot record one change twice.
 //

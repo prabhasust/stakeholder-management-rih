@@ -14,9 +14,11 @@ import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
 import { registerInteractionPages } from "../../interactions/interaction-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
+import { registerRelationshipPages } from "../../relationships/relationship-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
+import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -127,6 +129,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-023 (CR-F023-04): the risk pages, registered the same way.
   useState(registerRiskPages);
   useEffect(() => registerRiskPages(), []);
+  // F-025 (CR-F025-03, CR-F025-05): the Priority map pages and the relationship parts of a person's and an organisation's page.
+  useState(registerRelationshipPages);
+  useEffect(() => registerRelationshipPages(), []);
   // F-018 (CR-F018-05): the capture inbox's page, registered the same way.
   useState(registerCapturePages);
   useEffect(() => registerCapturePages(), []);
@@ -136,6 +141,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-024 (CR-F024-04): the Documents tab of five record pages, registered the same way.
   useState(registerDocumentPages);
   useEffect(() => registerDocumentPages(), []);
+  // F-026 (FR-011): the accountability page, registered the same way.
+  useState(registerAccountabilityPages);
+  useEffect(() => registerAccountabilityPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

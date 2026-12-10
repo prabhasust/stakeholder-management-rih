@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
-put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30).
+put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30). With SDD_JOB_KIND set to
+`dispatch` it is the `sdd-dispatch` job instead, which starts queued runs (dispatch.py; FR-37), with
+`nightly` the `sdd-nightly` job, which runs the nightly suite (nightly.py; FR-40), and with
+`coordinate` the `sdd-coordinate` job, which drafts a gate's decision (coordinate.py; FR-49).
 
 It has steps 1 to 15 of plan section 6. Step 6 watches the stage while it runs: it copies the
 stage log to Cloud Logging and writes a progress record and checkpoints (progress.py, FR-35,
-FR-42, FR-45). Step 7 merges the refs the owner named before the stage (merge_refs.py, FR-33).
-Step 10 classifies the stage's
-result (outcome.py, FR-29), and step 9 retries a failed step once when time allows (FR-31). Step 12
-removes the credential from the outputs and scans them for secrets; a finding sends them to
-quarantine (redact.py, FR-34). The
-job exits 0 for every classified result and 1 only for an infrastructure fault, so Cloud Run's
-single retry is used only for those (FR-30). That second attempt never replaces a finished result
-(FR-32).
+FR-42, FR-45). Step 7 merges the refs the owner named before the stage (merge_refs.py, FR-33),
+then installs the product's packages for a stage that builds or tests it. Step 10 classifies the
+stage's result (outcome.py, FR-29), and step 9 retries a failed step once when time allows
+(FR-31). Step 12 removes the credential from the outputs and scans them for secrets; a finding
+sends them to quarantine (redact.py, FR-34). The job exits 0 for every classified result and 1
+only for an infrastructure fault, so Cloud Run's single retry is used only for those (FR-30).
+That second attempt never replaces a finished result (FR-32).
 """
 from __future__ import annotations
 
@@ -27,16 +29,22 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
-from sdd_cloud.backends import open_store                                          # noqa: E402
-from sdd_cloud.backends.base import AlreadyExists                                  # noqa: E402
+from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
+from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
                                        trust_repository)
+from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
+from sdd_cloud.coordinate import write_draft                                       # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
+from sdd_cloud.delegated import decide_in_cloud                                   # noqa: E402
+from sdd_cloud.dispatch import dispatch                                            # noqa: E402
+from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
-from sdd_cloud.layout import (attempt_folder, feature_branch, input_folder, quarantine_folder,  # noqa: E402
-                              result_key)
+from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
+                              quarantine_folder, result_key)
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
+from sdd_cloud.nightly import run_nightly                                         # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
                                   merge_in_progress, merge_ref)
 from sdd_cloud.outcome import (STATUS_CHECK, Outcome, classify, laptop_steps, run_environment,  # noqa: E402
@@ -52,6 +60,12 @@ DEFAULT_PACKAGE_DIR = "/opt/sdd-cloud/sdd-package"
 # Cloud Run's form for a timeout, which Terraform passes as SDD_TASK_TIMEOUT: seconds and "s".
 TIMEOUT_FORM = re.compile(r"^([0-9]+)s$")
 
+# The install the build loop's test command starts with. The image's npm cache (FR-03) means it
+# fetches little; package scripts run, as they do in that command.
+PACKAGE_INSTALL = ("npm", "ci", "--no-audit", "--no-fund")
+PACKAGE_LOCK = "package-lock.json"
+PACKAGE_STEP = "package set-up"   # the step a failed install names in the result
+
 
 class InfrastructureError(Exception):
     """The job could not run the stage at all. Cloud Run may retry the task once."""
@@ -61,11 +75,78 @@ class StatusUnreadable(Exception):
     """`sdd status --json` failed, or did not list the feature, after the stage ran."""
 
 
+class AnotherExecution(Exception):
+    """The lease names a different execution: this run was started twice, and the other one has it."""
+
+
 def main() -> int:
+    """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
+    queued runs, `nightly` runs the nightly suite on the newest base (plan section 12)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
     sys.stderr.reconfigure(line_buffering=True)
+    kind = os.environ.get("SDD_JOB_KIND", "step")
+    if kind == "dispatch":
+        return dispatch_job()
+    if kind == "nightly":
+        return nightly_job()
+    if kind == "coordinate":
+        return coordinate_job()
+    return step_job()
+
+
+def coordinate_job() -> int:
+    """The `sdd-coordinate` job, which the dispatcher starts for a gate waiting in the cloud (spec
+    FR-49). It writes a draft; in delegated mode it may then approve the gate (delegated.py, FR-50).
+    A fault of the job itself exits 1, for Cloud Run's one retry; that retry keeps any draft the
+    first attempt wrote, and leaves the decision to the owner."""
+    run_id, feature_id, gate = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"], os.environ["SDD_GATE"]
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
+    store = open_store()
+    drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution)
+    print(f"sdd-cloud coordinate: {drafted.line}")
+    if drafted.repo is not None:   # a draft written now; delegated mode may act on it (spec FR-50)
+        driver = driver_path(drafted.repo, drafted.inputs)
+        print(f"sdd-cloud coordinate: {decide_in_cloud(store, drafted, feature_id, run_id, gate, driver, execution)}")
+    return 0
+
+
+def nightly_job() -> int:
+    """The `sdd-nightly` job, which Cloud Scheduler starts (spec FR-40). A failed suite is a result
+    and exits 0; only a fault of the job itself exits 1, for Cloud Run's one retry."""
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    print(f"sdd-cloud nightly: {run_nightly(open_store(), work, dict(os.environ), os.environ.get('CLOUD_RUN_EXECUTION', 'local'))}")
+    return 0
+
+
+def dispatch_job() -> int:
+    """The `sdd-dispatch` job, which Cloud Scheduler starts (spec FR-37). Terraform sets its region."""
+    runner = open_runner(os.environ["SDD_CLOUD_REGION"])
+    if runner is None:
+        print("sdd-cloud dispatch: no Cloud Run here (a folder store), so nothing can be started", file=sys.stderr)
+        return 1
+    run_dispatch(open_store(), runner)
+    return 0
+
+
+def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
+    """One dispatcher pass with the slot limits and the features open to coordination that `run`
+    recorded (the plan's defaults, and no drafts, before any run)."""
+    try:
+        settings = json.loads(store.read(dispatch_settings_key())[0])
+    except NotFound:
+        settings = {}
+    report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now,
+                      coordinate_features=settings.get("coordinate") or []).text()
+    print("sdd-cloud dispatch:")
+    print(report)
+    return report
+
+
+def step_job() -> int:
+    """One stage for one feature (plan section 6)."""
     started = time.monotonic()   # the task's clock, for the stage retry (FR-31)
     run_id, feature_id = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"]
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
@@ -73,7 +154,11 @@ def main() -> int:
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
     store = open_store()
     try:
-        lease = start_lease(store, feature_id, run_id, execution, attempt)
+        try:
+            lease = start_lease(store, feature_id, run_id, execution, attempt)
+        except AnotherExecution as other:
+            print(f"sdd-cloud job: {other}; this execution ({execution}) runs nothing")
+            return 0
         if store.list(result_key(feature_id, run_id)):
             hold_finished_run(store, lease, feature_id, run_id)
             return 0
@@ -84,6 +169,7 @@ def main() -> int:
         apply_repository_settings(repo, env)
         driver = driver_path(repo, inputs)
         print(f"sdd-cloud job: {feature_id} run {run_id}, attempt {attempt}: {inputs['action']} ({inputs['stage']})")
+        publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
         watch = start_watch(store, repo, inputs, env, execution, attempt)
         try:
             outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
@@ -92,8 +178,22 @@ def main() -> int:
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
     except InfrastructureError as error:
         print(f"sdd-cloud job: infrastructure-error: {error}", file=sys.stderr)
+        publish_quietly(store, "infrastructure-error", feature_id, run_id, execution, {"error": str(error)})
         return Outcome("infrastructure-error").exit_code()
     return outcome.exit_code()   # step 15: 0 for every classified result (FR-30)
+
+
+def publish_quietly(store, kind: str, feature_id: str, run_id: str, execution: str, details: dict) -> None:
+    """An event about a fault. Writing it must not hide the fault, so its own failure is only printed."""
+    try:
+        publish(store, kind, feature_id, run_id, execution, details)
+    except Exception as error:   # the bucket itself may be what failed
+        print(f"sdd-cloud job: the {kind} event could not be written: {error}", file=sys.stderr)
+
+
+def event_kind(outcome: Outcome) -> str:
+    """Spec FR-39: the event for a stage's result. `awaiting` is a gate reached."""
+    return "gate" if outcome.result == "awaiting" else outcome.result
 
 
 def start_lease(store, feature_id: str, run_id: str, execution: str, attempt: int):
@@ -106,7 +206,10 @@ def start_lease(store, feature_id: str, run_id: str, execution: str, attempt: in
         return move_lease(store, lease, "running", execution=execution, attempt=attempt,
                           job=os.environ.get("CLOUD_RUN_JOB", ""))
     if lease.data["state"] == "running":
-        return lease   # attempt 2 after a crash: the lease already says running
+        other = lease.data.get("execution")
+        if other and other != execution:
+            raise AnotherExecution(f"run {run_id} of {feature_id} belongs to execution {other}")
+        return lease   # started by the dispatcher, or attempt 2 after a crash
     raise InfrastructureError(f"the lease for {feature_id} is {lease.data['state']}, not queued or running")
 
 
@@ -202,13 +305,19 @@ def start_watch(store, repo: Path, inputs: dict, env: dict, execution: str, atte
 
 def merge_run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, downloads: Path,
                            started: float) -> tuple[Outcome, bool]:
-    """Steps 7 to 10: merge the refs the owner named, run the action, retry a failed step once if
-    time allows, and classify. Returns the outcome and whether the stage retry was used."""
+    """Steps 7 to 10: merge the refs the owner named, install the packages if the stage needs them,
+    run the action, retry a failed step once if time allows, and classify. Returns the outcome and
+    whether the stage retry was used."""
     notes_before = stop_notes_now(repo, inputs)
     conflict = merge_refs_first(repo, inputs)
     if conflict and inputs.get("merge_on_conflict", "stop") == "stop":
         put_back_as_it_arrived(repo, inputs, downloads)
         return Outcome("merge-conflict", conflict.ref, conflicting_files=conflict.files), False
+    if needs_packages(inputs):
+        install_failed = install_packages(repo, inputs, env)
+        if install_failed:   # no agent works without them, so nothing runs and nothing is kept
+            put_back_as_it_arrived(repo, inputs, downloads)
+            return install_failed, False
     outcome, stage_seconds = run_and_classify(repo, inputs, env, driver, inputs["action"], notes_before)
     retry_used = stage_retry_allowed(outcome, stage_seconds, seconds_left(started, os.environ, time.monotonic()))
     if retry_used:
@@ -237,6 +346,33 @@ def merge_refs_first(repo: Path, inputs: dict) -> Conflict | None:
                 gate = inputs["stage"][len("revise:"):]
                 add_conflict_to_feedback(feature.sdd / "approvals" / inputs["feature"] / f"{gate}.json", conflict)
             return conflict
+    return None
+
+
+def needs_packages(inputs: dict) -> bool:
+    """Step 7, T036 finding 4: `node_modules/` never travels, so a stage that builds or tests the
+    product installs it here. The build loop's test command does too, but a revise round's agent,
+    and a retry that starts after that command, would run before it. So every heavy stage (the
+    class that builds or tests) and every revise round, whose self-check runs the checks."""
+    return inputs["class"] == "heavy" or inputs["stage"].startswith("revise:")
+
+
+def install_packages(repo: Path, inputs: dict, env: dict) -> Outcome | None:
+    """`npm ci` in the feature's worktree. Returns a failed outcome if npm fails, otherwise None.
+    A worktree with no lock file has nothing to install (a feature before `start`, or no npm)."""
+    feature_id = inputs["feature"]
+    worktree = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"]).worktree
+    if not (worktree / PACKAGE_LOCK).exists():
+        return None
+    began = time.monotonic()
+    done = subprocess.run(PACKAGE_INSTALL, cwd=worktree, env=env, capture_output=True, text=True)
+    npm_said = redact_text(done.stdout + done.stderr, credential_values(env))
+    if done.returncode != 0:
+        print(npm_said, end="", file=sys.stderr)
+        print(f"sdd-cloud job: {feature_id}: npm ci exited {done.returncode}, so no stage ran", file=sys.stderr)
+        return Outcome("failed", f"{PACKAGE_STEP} (npm ci exited {done.returncode})")
+    print(npm_said, end="")
+    print(f"sdd-cloud job: {feature_id}: packages installed (npm ci) in {time.monotonic() - began:.0f} s")
     return None
 
 
@@ -357,6 +493,7 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
     except AlreadyExists:
         raise InfrastructureError(f"run {run_id} already has a result; this attempt's outputs are kept apart") from None
     move_lease(store, lease, "held", execution=execution, attempt=attempt)
+    publish(store, event_kind(outcome), feature_id, run_id, execution, {"result_text": outcome.text(), "attempt": attempt})
     print(f"sdd-cloud job: {feature_id} {outcome.text()} (run {run_id}, attempt {attempt})")
 
 

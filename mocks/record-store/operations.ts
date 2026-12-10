@@ -4,7 +4,7 @@
 import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
 import { isOwnerOnlyTable, prepareOwnedCreate, refuseOwnedChange, refuseOwnedDelete } from "./capture-owner-rule";
 import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
-import { malformedPage, withDuplicateRow } from "./faults";
+import { malformedPage, pageSizeForFault, withDuplicateRow } from "./faults";
 import {
   paginate, parseCounterToken, parseFilter, parseOrderBy, parsePrefer, parseSelect, QueryError, sortRows,
   withQueryParameter, withoutQueryParameters, type PreferOptions, type RowPredicate,
@@ -132,7 +132,7 @@ function changeEntries(context: OperationContext, entitySet: string, selected: s
 }
 
 function pageReply(context: OperationContext, entitySet: string, entries: ColumnValues[], prefer: PreferOptions): Reply {
-  const page = paginate(entries, parseCounterToken(context.query.get("$skiptoken")), prefer.pageSize);
+  const page = paginate(entries, parseCounterToken(context.query.get("$skiptoken")), pageSizeForFault(context.faultMode, prefer.pageSize));
   const linkTo = (query: string): string => `${context.origin}${context.pathname}?${query}`;
   const withoutSkip = withoutQueryParameters(context.rawQuery, ["$skiptoken"]);
   const body: Record<string, unknown> = {

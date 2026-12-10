@@ -14,7 +14,10 @@ import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms
 import { createInteractionItems } from "../../data/synthetic/interaction-items";
 import { createRiskItems } from "../../data/synthetic/risk-items";
 import { createCaptureItems } from "../../data/synthetic/capture-items";
+import { createRelationshipItems } from "../../data/synthetic/relationship-items";
 import { createCommitmentItems } from "../../data/synthetic/commitment-items";
+import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
+import { hubUsers } from "../support/register-pack";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -91,14 +94,22 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // `assistant.suggestedQuestions` setting row, F-016 its interaction items and F-023 its risk register rows, each
     // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
-    // those (FR-032; F-018 merged first, so F-021's items follow its capture cases).
+    // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
+    // owner assignments and the interactions its stale cases need, last again (F-021 merged first). F-026 then adds its
+    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first).
     const everyPackItem = builtLocalPack().pack.items;
-    const commitmentIds = createCommitmentItems().map((item) => item.itemId);
+    const accountabilityIds = createAccountabilityItems(hubUsers() as never).map((item) => item.itemId);
     // F-024 then appends its document items (files, their labels and audit events, and the hub records), last again; they
-    // all follow F-021's commitment items.
-    const lastCommitmentAt = everyPackItem.findIndex((item) => item.itemId === commitmentIds[commitmentIds.length - 1]);
-    expect(everyPackItem.length - (lastCommitmentAt + 1)).toBeGreaterThan(500);
-    const packItems = everyPackItem.slice(0, lastCommitmentAt + 1);
+    // all follow F-026's accountability items (F-025 and F-026 merged first).
+    const lastAccountabilityAt = everyPackItem.findIndex((item) => item.itemId === accountabilityIds[accountabilityIds.length - 1]);
+    expect(everyPackItem.length - (lastAccountabilityAt + 1)).toBeGreaterThan(500);
+    const allPackItems = everyPackItem.slice(0, lastAccountabilityAt + 1);
+    expect(allPackItems.slice(-accountabilityIds.length).map((item) => item.itemId)).toEqual(accountabilityIds);
+    const withRelationships = allPackItems.slice(0, -accountabilityIds.length);
+    const relationshipIds = createRelationshipItems().map((item) => item.itemId);
+    expect(withRelationships.slice(-relationshipIds.length).map((item) => item.itemId)).toEqual(relationshipIds);
+    const packItems = withRelationships.slice(0, -relationshipIds.length);
+    const commitmentIds = createCommitmentItems().map((item) => item.itemId);
     expect(packItems.slice(-commitmentIds.length).map((item) => item.itemId)).toEqual(commitmentIds);
     const withCapture = packItems.slice(0, -commitmentIds.length);
     const captureIds = createCaptureItems().map((item) => item.itemId);

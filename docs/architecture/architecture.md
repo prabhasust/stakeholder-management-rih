@@ -4982,14 +4982,390 @@ need the three regenerated statuses and the setting value set back.
 | `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |
 
-## 20. F-024 documents and correspondence (proposed at plan stage; G3)
+## 20. F-025 priority, relationship status and heat map (proposal, plan stage)
+
+**Source**: `specs/025-priority-relationship-status-and/plan.md`, ADR-F025-01 to ADR-F025-03, CR-F025-01 to CR-F025-07,
+contracts `relationship-bff.openapi.yaml` (13 operations) and `relationship-screens-ui.md`. **Status**: Proposal for
+G3; simulated mode only.
+
+### 20.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+```
+
+New for F-025: the relationship doors (7 read, 6 write) and one F-006 rule. No new table, column, external system,
+service identity or direct call from the browser. Power BI (SYS-008, CON-10) is **not** reached by F-025; the
+dashboard's relationship status area is F-027's.
+
+### 20.2 Containers (delta)
+
+```text
+Web app
+  features/relationships/* (priority list, power-against-interest map + table twin, heat map + table twin,
+                            needs-attention list, assessment form, relationship status pill, latest assessment,
+                            assessment history, trend via F-013 TrendChart)
+  features/relationships/use-needs-attention-row.tsx: Home "Needs your attention" row (F-051 registerHomeCard,
+                            reason words by CR-F025-04)
+  features/register/PersonRecordPage, OrganisationRecordPage, StakeholderCards, RegisterBadges: draw F-025's pill,
+                            header fact, sections and list chip (CR-F025-03 part B)
+  shared/components/status-tones.ts: + RELATIONSHIP_STATUS_TONES (CR-F025-06)
+  navigation item "priority-map": built (CR-F025-05)
+Backend-for-frontend
+  api/relationship-doors.ts, relationship-write-doors.ts, relationship-settings-doors.ts, relationship-problems.ts,
+  api/setting-change.ts (moved from F-023, CR-F025-07)
+    --> relationships/* (latest-assessment, relationship-status, assessment-rules, relationship-settings, priority-order,
+                         map-points, heat-map, needs-attention, relationship-reads)
+    --> F-006 access-reads / access-changes --> CON-08
+  api/register-doors.ts + register/stakeholder-cards.ts: relationship status chip and filter (CR-F025-03 part A)
+packages/access-model: + create on srih_assessment only with owned-stakeholder-assessment; no edit or delete on
+                       srih_assessment for any role (CR-F025-01)
+Mocks
+  records mock: + RS-24 (srih_assessments create and read only) (CR-F025-02; RS-22 and RS-23 are F-021)
+Settings rows: relationships.priorityWeights (new), relationships.attentionStatuses (new), stale.days (existing, reused)
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08 as
+the signed-in user (store row and column security on the eight opinion columns; the mock applies its copy). No new
+boundary. A caller without the column profile receives nothing derived from an assessment, decided in the backend
+before any assessment is read.
+
+### 20.3 Data flows
+
+1. Page parts: stakeholder read as the user → its assessments (≤ 200) → latest, history, trend; non-holder: no
+   assessment read, `assessmentAccess: false`.
+2. Priority list and map: weights setting → people, organisations, assessments (each ≤ 1,000) read as the user →
+   latest per stakeholder → integer weighted sum order, positions, points. No score leaves the backend.
+3. Heat map: people, organisations, assessments read as the user → each person counted in their current organisation by
+   relationship status; an organisation's own assessment not counted.
+4. Needs attention and Home row: settings → stakeholders, contact links and confirmed interactions (F-014
+   `lastContactOf`), assignments, and (holders only) assessments → reasons; owned first, then name.
+5. Record: stakeholder and assignments read as the user → F-006 create (owner rule) + column-profile check → change log
+   → create with a UUID v5 id.
+6. Settings: written by the hub administrator only (F-006 configuration rights), each with `If-Match`.
+
+### 20.4 Text sequences (each with its failure path)
+
+**S1 — Open a person's page parts**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/people/{id}/assessments (token, X-Request-Id)
+Backend -> F-006: decide view; read the person as the user
+Backend: hiddenFieldsOf(user, assessment) empty? (column profile)
+Backend -> CON-08: list assessments where stakeholder = id (as the user; fields needed; <= 200, newest first)
+Backend -> CON-08: assignments of the person (canRecord); hub user names of assessors
+Backend -> F-006: one access-log entry (field names, record count)
+Backend --> Web app: 200 StakeholderAssessmentsView -> pill "Owner-assessed: Cooling", sections, trend
+
+Failure paths:
+No column profile -> no assessment read -> assessmentAccess=false, maskedFields -> "Hidden" + M-06
+Person hidden or missing -> 404 (one body)
+No assessment -> relationshipStatus=not-assessed -> M-05 (+ action when canRecord)
+Access log write fails -> 503 log_unavailable -> nothing shown
+Store down / slow / bad data -> 503 unavailable; throttled -> 429 Retry-After
+```
+
+**S2 — Open the priority list (or the map)**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/priority?owner=&role=&organisation=&relationshipStatus=
+Backend -> F-006: decide view; column profile?
+Backend -> CON-08: read setting relationships.priorityWeights (as the user)
+Backend -> CON-08: list people, organisations, assessments (as the user; each <= 10 pages)
+Backend -> CON-08: with role, contact links and interactions (F-014 peopleSeenInRole); with owner, assignments
+Backend: latest per stakeholder; order by sum(weight x score) desc, then name, then id; positions; total
+Backend -> F-006: one access-log entry
+Backend --> Web app: 200 PriorityPage (rows without score)      [map: 200 PriorityMapView, points by power x interest]
+
+Failure paths:
+No column profile -> 200 assessmentAccess=false, no rows, no total -> M-07 (no assessment read)
+Weights row missing or unreadable -> 200 settingsReady=false, no rows -> M-12
+More than 1,000 rows in any table -> complete=false -> M-10
+Filter names a hidden or unknown id -> 200 with no rows
+Store failure -> 503 / 429 as S1
+```
+
+**S3 — Open the heat map and a cell**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/heat-map?role=&owner=
+Backend -> F-006: decide view; column profile?
+Backend -> CON-08: people, organisations, assessments (as the user)
+Backend: rows = organisations the user may open with >= 1 visible person; each person in their current organisation;
+         5 cells per row (strong .. at-risk, not-assessed); an organisation's own assessment not counted
+Backend --> Web app: 200 HeatMapView
+Web app -> Backend: GET /api/v1/relationships/heat-map/cell?organisation=&column=  -> 200 PeoplePage (total = cell count)
+
+Failure paths:
+No column profile -> 200 assessmentAccess=false, no rows -> M-07
+Cell's organisation hidden or unknown -> 200 empty page
+Store failure -> 503 / 429
+```
+
+**S4 — Needs attention (and Home's row)**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/needs-attention?pageSize=5   (Home row)  or ?pageSize=25 (full list)
+Backend -> CON-08: read stale.days; (holder) read relationships.attentionStatuses
+Backend -> CON-08: stakeholders; contact links + confirmed interactions (F-014 contactOf); assignments; (holder) assessments
+Backend: no-contact reason when a last confirmed contact exists and Canberra days > stale.days;
+         (holder) status reason when relationship status in attentionStatuses; owned first, then name, then id
+Backend --> Web app: 200 NeedsAttentionPage -> Home row items with reason words (CR-F025-04)
+
+Failure paths:
+stale.days missing, or (holder) attentionStatuses missing -> settingsReady=false -> M-12 (Home: the row's empty state)
+No column profile -> status never read; no-contact reason only
+Store failure -> 503 / 429; Home row says nothing (F-051 rule)
+```
+
+**S5 — Record an assessment (a retry, and two owners at once)**
+
+```text
+Web app A -> Backend: POST /api/v1/relationships/people/{id}/assessments {status, scores, ...}, Idempotency-Key kA
+Backend -> F-006: read the person as the user (404 if hidden); read its assignments as the user
+Backend -> F-006: decide create on srih_assessment with stakeholderOwners (owned-stakeholder-assessment)
+Backend: column profile? input checks (out_of_range, not_on_scale, required, too_long, not_settable)
+Backend: id = UUID v5 (person, caller, kA); assessedBy = caller; assessedOn = now
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: create srih_assessment (callerId = id), scope and sensitivity from the person (child-of)
+Backend --> Web app A: 201 StakeholderAssessmentsView
+Retry of A with kA -> F-006 decides again -> kept reply; after a restart -> create meets the existing id -> read back -> 201 same
+Owner B at the same moment (kB) -> a second assessment; latest = later assessedOn, then createdOn
+
+Failure paths:
+Not a current owner, a steward, ownership ended, or no column profile -> 403 assessment_not_allowed -> M-02, nothing saved
+Invalid input -> 400 naming the field -> M-03, entries kept
+Stakeholder archived -> 400 stakeholder_archived -> M-14
+PATCH or DELETE of an assessment -> 403 assessments_are_kept -> M-04 (and RS-24 in the store)
+Store times out after sending -> 503 outcome_unknown -> F-013's words; retry with kA gives the one assessment
+Store down before sending -> 503 unavailable -> nothing written; entries kept
+```
+
+**S6 — Change a setting (hub administrator)**
+
+```text
+Web app (F-034 later; tests now) -> Backend: PUT /api/v1/relationships/settings/priority-weights {power,..}, If-Match v3
+Backend (setting-change.ts): Idempotency-Key; If-Match (or "new"); F-006 decide edit on the configuration row
+Backend: checks (0..10 each, at least one > 0, exactly four keys)
+Backend -> F-006: change log entry
+Backend -> CON-08: update setting relationships.priorityWeights (as the user)
+Backend --> 200 RelationshipSettingsView; the next listPriority uses the new weights
+
+Failure paths:
+Not the hub administrator -> 403; setting unchanged
+All zero, 11 or -1 -> 400 weights_invalid naming the key; earlier weights kept
+Empty statuses -> statuses_invalid; days 0 -> days_invalid
+Stale If-Match -> 412 conflict
+Store failure -> 503; earlier setting kept
+```
+
+### 20.5 Processing locations added by F-025
+
+None new. Relationship screens are part of the web app and the doors run in the backend-for-frontend (both hosted by
+F-011). Assessments and settings are in SYS-006 (Dataverse, Australia per the catalogue). Locally everything runs on
+loopback.
+
+### 20.6 Rollback (F-025)
+
+Revert the F-025 merge commits (CR-F025-01 to CR-F025-07 with them); run `npm run generate` to rebuild the pack version
+that preceded F-025's. No migration: no table or column was added; saved assessments stay as ordinary rows; the two new
+setting rows are read by nothing. A person decides first whether F-006's earlier rights on assessments (edit and delete
+allowed for some roles) are acceptable again. Revert later readers (F-027, F-030, F-034) first if merged.
+
+### 20.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/025-priority-relationship-status-and/spec.md` | G2-approved | `917e7f28ce77` |
+| `specs/025-priority-relationship-status-and/plan.md` | plan stage | see G3 pack |
+| `specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+### 20.8 As built (T094, implement stage)
+
+**Status**: built in simulated mode; each sequence in 19.4 matches a passing system test.
+
+| Sequence | Passing test (**Observed**) |
+|---|---|
+| S1 open a person's page parts | `tests/system/relationship-page-reads.test.ts`, `tests/e2e/relationship-page.spec.ts` |
+| S2 priority list and map | `tests/system/relationship-priority.test.ts`, `relationship-map.test.ts`, `tests/e2e/relationship-priority.spec.ts` |
+| S3 heat map and a cell | `tests/system/relationship-heat-map.test.ts`, `tests/e2e/relationship-heat-map.spec.ts` |
+| S4 needs attention and Home's row | `tests/system/relationship-needs-attention.test.ts`, `relationship-home-log.test.ts`, `tests/e2e/relationship-needs-attention.spec.ts` |
+| S5 record an assessment (retry, two owners) | `tests/system/relationship-record.test.ts`, `relationship-retry.test.ts`, `relationship-refusals.test.ts` |
+| S6 change a setting | `tests/system/relationship-settings.test.ts` |
+| Failure paths of every sequence | `tests/system/relationship-faults.test.ts` (13 operations under five fault modes) |
+
+Differences from the plan-stage text:
+- **Opinion-read log:** the doors write one F-006 access-log entry per request that returns opinion fields, built in `services/bff/src/relationships/opinion-read-log.ts` (the table of field names and counts is in that file and in `implementation-notes.md`); a failed log write answers 503 `log_unavailable`.
+- **Store calls:** `listNeedsAttention` reads every stakeholder's contact links and interactions through F-014's `contactOf`; it makes 100 or more store calls in the Local pack against the plan's budget of 62, and Home with its row and the needs-attention page load in about 4 to 9 seconds. Not changed here: a person decides (see `implementation-notes.md`, T090).
+- **Heat map colour:** a cell with people takes its column's status-pill class; an empty cell and the "Not assessed" column are the plain card colour.
+
+## 21. F-026 accountability view (built; checked against the code at the implement stage, T062)
+
+**Source**: `specs/026-accountability-view/plan.md`, ADR-F026-01 to ADR-F026-03, CR-F026-01 to CR-F026-05, contracts
+`accountability-bff.openapi.yaml` (3 read operations), `accountability-screens-ui.md` and
+`accountability-answer-key.schema.json`. **Status**: Built in simulated mode (the implement stage); sandbox checks are a
+person's (`specs/026-accountability-view/sandbox-handoff.md`). Differences from the plan are marked "as built" below;
+each is a numbered decision in `specs/026-accountability-view/implementation-notes.md`.
+
+### 21.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user, read only--> SYS-006 Dataverse (records mock)
+```
+
+New for F-026:
+- three read doors that list issues, commitments and risks together;
+- the `accountability/` domain module in the backend;
+- the Accountability screens (list, board, board's table).
+
+No new external system, table, connector operation, mock rule, service identity or direct call. F-026 sends nothing
+and writes nothing. As built, one records-mock fix: in duplicate mode a page keeps the row at its edge (decision 1).
+
+### 21.2 Containers (delta)
+
+```text
+Web app
+  features/accountability/* (list grouped by owner, board, board's table, filter bar)
+    uses shared/records/Board.tsx (no drag, no move menu), PinnedGroups.tsx (showCount=false, CR-F026-01),
+         ViewToggle, ListPager; theme components; F-014 searchStakeholders and role list for the pickers
+    (as built: the shared ViewToggle is the list and board switch; Board takes two optional props, headingOf and emptyOf;
+     a card draws the shared KindLabel inside the board's own frame; owner and role use FilterSelect, the stakeholder
+     picker is F-023's RecordSearch; accountability-session-provider.tsx loads the page lazily)
+  Navigation item accountability: built (CR-F026-02)
+Backend-for-frontend
+  api/accountability-doors.ts, accountability-door-call.ts, accountability-door-registry.ts, accountability-query.ts
+    (route kind accountability-read, GET only, CR-F026-03)
+    --> accountability/* (accountability-rules, issue-state, accountability-filters, accountability-reads,
+                          accountability-order, accountability-board, owner-choices)
+    --> packages/commitment-rules (F-021: canberraDateOf, isOpenStatus, dueState, boardColumn)
+    --> F-014 rollUpOf, hubUserNamesOf; F-023 withRole
+    --> F-006 read sequence --> CON-08
+Connectors: unchanged. Mocks: no new mock or rule (as built: the records mock's duplicate fault fix, faults.ts)
+Registries (CR-F026-04): probe door ids accountability-list, -board, -owners; ring-fence surfaces; served contract
+Pack generator (CR-F026-05): accountability-layout, -answer-key (first), -items; pack 2.17.0
+```
+
+**Trust boundaries** (no new one):
+- **B1** browser ↔ backend: user token; every door decides with F-006 (role step `view` on the business class).
+- **B2** backend ↔ CON-08 as the signed-in user: store row and column security; the mock applies its copy.
+
+### 21.3 Data flows
+
+1. **List and board**: user → B1 → `listAccountabilityItems` / `getAccountabilityBoard`.
+   - Up to 1,000 rows each of issues, commitments and risks are read as the user (B2); removed rows are left out.
+   - Each row is checked again with F-006 `view`.
+   - Open, due state and column are worked out per row (`accountability-rules.ts`, F-021's rules for commitments).
+   - Filters, order, owner groups, columns and totals are worked out over returned rows only.
+2. **Stakeholder filter**: the person or organisation is read as the user; links of that person (or of the
+   organisation's roll-up people, F-014) are read as the user; the three tables are then read by id.
+3. **Role filter**: links in that role for the matching items, read as the user (F-023 `withRole`).
+4. **Owner choices**: the owners of the visible items, named from internal person records.
+5. **Logged reads**: F-006 writes an access-log entry per row returned that is restricted or in a ring-fenced scope,
+   also rows off the page shown, and fails closed (as built, the answer key lists both kinds: decision 18).
+
+### 21.4 Text sequences (each with its failure path)
+
+**A1 — Open the list for a stakeholder (person)**
+
+```text
+Web app -> Backend: GET /api/v1/accountability?stakeholder={S1}&stakeholderKind=person (token, X-Request-Id)
+Backend -> F-006: role step view (business)
+Backend -> CON-08: read person S1 (as the user)                       -- hidden or missing -> filter dropped
+Backend -> CON-08: links where person = S1 (as the user, up to 10 pages) -> artefact ids
+                  (as built: read with F-021's CR-F021-12, so a link costs no interaction read; decision 6)
+Backend -> CON-08: issue / commitment / risk whereIn id (as the user, 100 a call); restricted and ring-fenced rows logged
+Backend: second view check per row; drop removed; today = Canberra date; open, dueState, boardColumn per row
+Backend: status all-open; order by owner name, then overdue, due soon, due date, title
+Backend -> CON-08: internal persons whereIn owners (names)
+Backend --> Web app: 200 AccountabilityPage (rows, total, complete, droppedFilters 0, appliedFilters)
+
+Failure paths:
+S1 hidden or unknown -> filter dropped, droppedFilters=1 -> "One filter could not be applied, so it was left out."
+stakeholder without stakeholderKind -> 400 bad_request field=stakeholderKind
+Role without business view (hub administrator) -> 403 not_allowed -> the shell's refusal page
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Access log not written for a restricted row -> 503 log_unavailable -> no rows shown
+More than 1,000 rows in a table -> complete=false -> "This list may not show everything..."
+Nothing visible matches -> 200 with no rows, total 0 -> one-sentence empty state, "Clear filters"
+```
+
+**A2 — Open the board, then "Show all" for a column**
+
+```text
+Web app -> Backend: GET /api/v1/accountability/board?status=all-open
+Backend -> F-006: role step; read the three tables as A1 (no stakeholder: up to 10 pages each)
+Backend: boardColumn per row (commitment: F-021 boardColumn, done shown as closed; cancelled on none)
+Backend: 4 columns open, in-progress, overdue, closed; first 25 each in board order; total per column; closed empty under all-open
+Backend --> Web app: 200 AccountabilityBoard
+User: "Show all 31 in the table" (Open) -> GET /api/v1/accountability?arrange=column&column=open&status=all-open&pageSize=25
+     (the board's status is sent; under any status other than all-open both apply, so the rows opened equal the n shown)
+Backend --> Web app: 200 AccountabilityPage (board order, column open only)
+
+Failure paths:
+column without arrange=column -> 400 bad_request field=column
+Store failure -> 503 / 429 as A1
+User tries to drag a card -> no drag handle, nothing happens (no request)
+```
+
+**A3 — A move or change sent to the view**
+
+```text
+Client -> Backend: PUT /api/v1/accountability/board (or POST, PATCH, DELETE under /api/v1/accountability)
+Backend router: accountabilityRouteOf -> undefined (GET only)
+Backend --> Client: 404 not_found; no store call, nothing changed
+
+Failure path: none can change a record; a status change is made on the commitment or risk page (F-021, F-023)
+```
+
+**A4 — Organisation filter with a role**
+
+```text
+Web app -> Backend: GET /api/v1/accountability?stakeholder={org}&stakeholderKind=organisation&role={Regulator}
+Backend -> CON-08: read the organisation (as the user)
+Backend -> F-014 rollUpOf: units under it (hierarchy query) and their people (as the user; at most 300)
+Backend -> CON-08: links whereIn person (100 a call) -> artefact ids; three tables whereIn id
+Backend -> CON-08: links where role = Regulator and artefact in the matching ids (100 a call)  [F-023 withRole]
+Backend: each item once; order; totals
+Backend --> Web app: 200 AccountabilityPage
+
+Failure paths:
+Organisation hidden or unknown -> filter dropped (droppedFilters=1); role still applied
+Role id not a role -> dropped (droppedFilters counts it; as built, the role row is read once to tell: decision 5)
+Hierarchy query not available (outside simulated mode) -> 503 unavailable (OI-F026-04)
+Roll-up past 300 people or a link read cut off -> complete=false
+```
+
+### 21.5 Processing locations added by F-026
+
+None new. The screens are part of the web app; the doors and the `accountability/` module run in the
+backend-for-frontend; F-011 hosts both. Items stay in SYS-006 (Dataverse, in Australia per the catalogue). Locally,
+everything runs on loopback.
+
+### 21.6 Rollback (F-026)
+
+1. Revert the F-026 merge commits, which include CR-F026-01 to CR-F026-05.
+2. Run `npm run generate` to rebuild the pack version that preceded F-026's (2.17.0) and its seeds.
+
+No data migration: nothing is stored.
+
+### 21.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/026-accountability-view/spec.md` | G2-approved | `8278dd7878a7` |
+| `specs/026-accountability-view/plan.md` | plan stage | see G3 pack |
+| `specs/026-accountability-view/contracts/accountability-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `14193be7f1d5` |
+
+## 22. F-024 documents and correspondence (proposed at plan stage; G3)
 
 **Source**: `specs/024-documents-and-correspondence/plan.md`, ADR-F024-01 to ADR-F024-07, CR-F024-01 to CR-F024-06,
 contracts `document-bff.openapi.yaml` (15 operations), `document-settings.schema.json`, `document-screens-ui.md`.
-**Status**: Built in simulated mode (implement stage, 10 Dec 2026). Section 20.7 lists where the code differs from the text
-below, and who decided each; where they differ, 20.7 wins.
+**Status**: Built in simulated mode (implement stage, 10 Dec 2026). Section 22.7 lists where the code differs from the text
+below, and who decided each; where they differ, 22.7 wins.
 
-### 20.1 Context (delta)
+### 22.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
@@ -5011,7 +5387,7 @@ New for F-024:
 No new external system and no direct call: "Edit in Microsoft 365" is a navigation (ADR-F024-07). F-024 sends nothing
 outside the hub.
 
-### 20.2 Containers (delta)
+### 22.2 Containers (delta)
 
 ```text
 Web app
@@ -5031,7 +5407,7 @@ Backend-for-frontend
     --> F-006 access-reads / access-changes / logged read --> CON-08
 Connectors and mocks
   CON-08 + records mock (CR-F024-01): Document columns; srih_documentlink; srih_documenthistory; documentTopics;
-           RS-24 (parent fixed), RS-25 (link at the same scope and level), RS-26 (history create and read only);
+           RS-25 (parent fixed), RS-26 (link at the same scope and level), RS-27 (history create and read only);
            RS-14 cascade selection by parentRecord (CR-F024-02 A)
   CON-05 (CR-F024-03): retentionLabelName in storeDocument; relabelDocument; any type code; port 1.1.0
 packages/access-model (CR-F024-02 B, C): class business for the two tables; DOCUMENT_SURFACES; probe door ids
@@ -5046,7 +5422,7 @@ Settings rows: documents.types, documents.allowedFileTypes, documents.retentionM
 - **B4** CON-05 ↔ CON-12 as the signed-in user, inside the store and relabel steps only (F-007 D1).
 - **B5** browser ↔ SharePoint for "Edit in Microsoft 365": the user's own sign-in; the hub is not on this path.
 
-### 20.3 Data flows
+### 22.3 Data flows
 
 1. **Documents tab**: the record is read as the user, then documents by parent, by record link and by person link
    (an organisation adds its roll-up), then the documents by `whereIn` (≤ 500). Held moves are left out. Filters,
@@ -5065,7 +5441,7 @@ Settings rows: documents.types, documents.allowedFileTypes, documents.retentionM
    change set with its history row.
 6. **Settings**: hub administrator only; the value is validated; the row applies to the next upload or tag.
 
-### 20.4 Text sequences (each with its failure path)
+### 22.4 Text sequences (each with its failure path)
 
 **S1 — Upload a document to a record**
 
@@ -5155,7 +5531,7 @@ Backend --> Web app: 201 DocumentPageView
 
 Failure paths:
 Commitment hidden or missing -> 400 record_not_found (M-12, the same words for both)
-Other scope or level -> 400 different_access_level (M-13; never "scope"); the store copy RS-25 refuses it too
+Other scope or level -> 400 different_access_level (M-13; never "scope"); the store copy RS-26 refuses it too
 The parent or an existing link -> 400 already_linked; table person -> 400 (people are linked with a role)
 Not allowed to edit -> 403, logged; stale version on an end -> 412; store down -> 503, nothing changed
 ```
@@ -5189,28 +5565,28 @@ Invalid value -> 400 setting_invalid (M-21); stale If-Match -> 412
 Store down -> 503, nothing changed
 ```
 
-### 20.5 Processing locations added by F-024
+### 22.5 Processing locations added by F-024
 
 | Component | Data classes | Location |
 |---|---|---|
 | Document screens and doors | general, general-personal; file bytes in memory only during a call | loopback; hosted by F-011 in Australia |
 | SYS-004 via CON-05; SYS-010 via CON-12; SYS-006 via CON-08 | as the catalogue | the client's tenant and environment (REG-002) |
 
-### 20.6 Rollback (F-024)
+### 22.6 Rollback (F-024)
 
 1. Revert the F-024 merge commits, with CR-F024-01 to CR-F024-06.
 2. Run `npm run generate` to rebuild the pack version before F-024's.
 3. No data migration in simulated mode: the new columns and tables hold only F-024 rows; F-018 attachments return to
    the sensitivity label only.
 
-### 20.7 As built (implement stage, 10 Dec 2026)
+### 22.7 As built (implement stage, 10 Dec 2026)
 
 **Source**: `specs/024-documents-and-correspondence/implementation-notes.md` (Decisions, Progress) and `evidence/defects.md`.
-Where the code differs from 20.1 to 20.6, this list wins. Each line names who decided.
+Where the code differs from 22.1 to 22.6, this list wins. Each line names who decided.
 
 | # | What is built | Differs from | Decided by |
 |---|---|---|---|
-| 1 | Held moves are **not read**: no record-store route lists them (RS-16). The tab and the page rely on RS-16, which hides a document in a held move from anyone who cannot see both its old and new level. `state: moving` (M-19) is not answered by the backend; the web app still shows M-19 when a page reply carries it. | 20.3 flows 1 and 2; S2 "held moves whereIn ids"; S3 "held move for it"; S5 | Owner, 10 Dec (interim kept for the pilot; post-pilot change request on F-005 and F-006); T090 left open |
+| 1 | Held moves are **not read**: no record-store route lists them (RS-16). The tab and the page rely on RS-16, which hides a document in a held move from anyone who cannot see both its old and new level. `state: moving` (M-19) is not answered by the backend; the web app still shows M-19 when a page reply carries it. | 22.3 flows 1 and 2; S2 "held moves whereIn ids"; S3 "held move for it"; S5 | Owner, 10 Dec (interim kept for the pilot; post-pilot change request on F-005 and F-006); T090 left open |
 | 2 | The three document settings come from the settings read every request already makes (`readDocumentSettings` over `readSettingText`), not from a second `whereIn` read. | S1 "read the three settings"; NFR-PERF-02 budget line | Builder (T091, to stay inside the budget) |
 | 3 | Store calls are counted as the approved verification plan counts `openDocumentContent`: one change set is one call, and access-log writes are counted on their own line. `uploadDocument` makes 8 store calls and 2 log writes (budget 9). | — (counting rule only; no budget changed) | Coordinator under DLG-001 (T091, T031) |
 | 4 | Soft delete (S&E Lead) and archive (Data Steward) are told apart by F-024's own `mayRemoveDocument` (`documents/removal-rights.ts`) after F-006's decision; F-006 is unchanged. | — (where the rule lives) | Builder (T008, T014); a person may move it into F-006 at G5 |
@@ -5218,13 +5594,13 @@ Where the code differs from 20.1 to 20.6, this list wins. Each line names who de
 | 6 | "Link a document" (UI-05 B) finds the document through the record it is stored with (kind, record search, then that record's documents). There is no document search door. | UI-05 B "choose a document" | Coordinator under DLG-001 (follow-up for the code gate) |
 | 7 | In simulated mode `editAddress` is null for every user (the pack's stored host is `simulated.invalid`), so "Edit in Microsoft 365" is hidden. The real link is proven in sandbox by a person (`sandbox-handoff.md`). | — | Coordinator under DLG-001 (T083, T084) |
 | 8 | The document page header holds Open, Download and "Edit in Microsoft 365"; the changes (Change details, Link a record, Link a person, Hand over, Soft delete or Archive) sit in an action bar under it, as UI-02 says. "Try the label again" is in the Labels section. | — (matches UI-02) | Builder (T098 picture review) |
-| 9 | The records mock rules RS-24 (parent fixed), RS-25 (link at the same level) and RS-26 (history create and read only) keep these ids on this branch; on the base F-025 has since taken RS-24, so they move to the next free ids at the base merge. | 20.2 CON-08 line | Coordinator (base merge) |
+| 9 | The records mock rules RS-25 (parent fixed), RS-26 (link at the same level) and RS-27 (history create and read only). They were RS-24 to RS-26 on this branch; on the base F-025 took RS-24, so at the base merge they moved to the next free ids. This section was 20 on this branch; F-025 (20) and F-026 (21) merged first, so it is 22. | 22.2 CON-08 line | Coordinator (base merge) |
 
-Built files (as in 20.2, plus): `services/bff/src/api/document-door-call.ts`, `document-write-call.ts`,
+Built files (as in 22.2, plus): `services/bff/src/api/document-door-call.ts`, `document-write-call.ts`,
 `document-door-registry.ts`; `services/bff/src/documents/document-address.ts`, `document-change.ts`, `edit-address.ts`,
 `label-pacing.ts`, `removal-rights.ts`, `responsible-person.ts`, `documents-gateway.ts`.
 
-### 20.8 Sources
+### 22.8 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

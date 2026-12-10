@@ -50,7 +50,7 @@ describe("T030 the risk page (FR-008, FR-019)", () => {
       expect(asKeyPage(reply.body as unknown as RiskRecordView),`${entry.caseId} ${entry.seededUser}`).toEqual(expected);
     }
     expect(checked).toBeGreaterThan(20);
-  });
+  }, 60_000); // one page read for each user and named risk: more than the default 5 seconds once the pack holds F-026's rows.
 
   it("fr_008 counts are the list lengths and the actions follow the user's rights", async () => {
     const risk = laidRisk("RSK-READY");

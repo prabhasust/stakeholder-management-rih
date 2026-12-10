@@ -22,6 +22,10 @@ export interface RecordPageSlots {
    * the interaction page draws it after F-018's card, and the commitment and risk pages below their related lists.
    */
   documentsTab?: (record: Pick<RecordView, "id">) => ReactNode;
+  /** F-025 (CR-F025-03 part B): a mark at the far right of a person's roles line, and in an organisation's header. */
+  headerMark?: (record: Pick<RecordView, "id">) => ReactNode;
+  /** F-025 (CR-F025-03 part B): sections after the linked records in the Summary tab of a person or organisation. */
+  summarySections?: (record: Pick<RecordView, "id">) => ReactNode;
   tabs?: readonly RecordPageTab[];
 }
 
