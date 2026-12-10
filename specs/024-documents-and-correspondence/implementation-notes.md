@@ -341,3 +341,7 @@ Verify log had two failing tests; no code or test was changed.
 
 No code or test changed. **Cause unchanged** from the stop note above: `startSystem()` refuses to start without `governance/approvals/004-sign-in-with-entra/directory-review-GEN-023.yaml` and `change-records-review-GEN-009-R13.yaml` (human-owned). In the verify log this shows as the many `skipped` system, security and integration suites, plus the pack-version tests (`f008-pack`, `f009-pack`, `answer-key-isolation`, `access-mock-parity`, `local-start`, `*-faults`) that follow the 2.17.0 bump. I could not re-run tests in this round (the command needed approval and was not given), so this is **Inferred** from the log, not re-observed.
 - **Next human action:** write the two review records after comparing the GEN-023 seeds with the base, then re-run verification.
+
+### Decision CR-F024-07 (coordinator under DLG-001, 10 Dec 2026): pack item limit 3,000 to 10,000
+
+After the base merge the pack holds 3,473 items (base 2,741 plus 732 from F-024, 501 of them the DOC-CAP-501 case), over the 3,000 in F-048 contracts/local-pack.schema.json. The 3,000 has no source in the baseline or in the F-048 spec, plan or research, and every later feature adds pack items. The limit is raised to 10,000 in that schema (a change to an approved F-048 contract, re-approved at the F-024 code gate with CR-F024-06), and syn_chk_11 now reads the limit from the schema instead of a typed copy. The DOC-CAP-501 case is kept whole. npm run validate and reconcile pass.

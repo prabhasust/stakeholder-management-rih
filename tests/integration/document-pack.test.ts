@@ -283,9 +283,13 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
     expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST);
   });
 
-  it("syn_chk_11 the pack stays within the schema's 3,000 items and the Local pack counts reconcile (npm run reconcile)", () => {
+  it("syn_chk_11 the pack stays within the schema item limit and the Local pack counts reconcile (npm run reconcile)", () => {
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: unknown[] };
-    expect(pack.items.length).toBeLessThanOrEqual(3000);
+    // The limit is read from the F-048 schema, so the test and the schema cannot drift apart (CR-F024-07).
+    const schema = JSON.parse(readFileSync("specs/048-local-data-pack-at/contracts/local-pack.schema.json", "utf8")) as
+      { properties: { items: { maxItems: number } } };
+    expect(schema.properties.items.maxItems).toBe(10000);
+    expect(pack.items.length).toBeLessThanOrEqual(schema.properties.items.maxItems);
     const run = spawnSync(process.execPath, ["--import", "tsx", "data/synthetic/reconcile-local-pack.ts", "--pack", GENERATED, "--seeds", "data/synthetic/seeds",
       "--required-values", "data/synthetic/reconciliation/local-required-values.json"], { encoding: "utf8" });
     expect(run.status, run.stdout + run.stderr).toBe(0);
