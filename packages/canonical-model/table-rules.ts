@@ -34,6 +34,7 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   position: { kind: "no-parent" },
   "position-version": { kind: "child-of", parentField: "position", parentTables: ["position"] },
   commitment: { kind: "no-parent" },
+  "commitment-history": { kind: "child-of", parentField: "commitment", parentTables: ["commitment"] },
   risk: { kind: "no-parent" },
   "risk-escalation": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
   "escalation-event": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },

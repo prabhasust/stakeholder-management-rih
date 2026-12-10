@@ -28,6 +28,29 @@ paths:
         '404': {description: The caller may not open the interaction, or there is none.}
         '429': {description: Too many requests.}
         '503': {description: The store is not available.}
+  /api/data/v9.2/srih_commitments({id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks():
+    get:
+      operationId: hasHiddenLinksOfCommitment
+      summary: >
+        F-021 CR-F021-13. As hasHiddenLinks, for a commitment: whether it has a link in use that the caller may not read.
+        No name and no count.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The yes or no.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [HasHiddenLinks]
+                properties:
+                  HasHiddenLinks: {type: boolean}
+        '401': {description: No valid token.}
+        '404': {description: The caller may not open the commitment, or there is none.}
+        '429': {description: Too many requests.}
+        '503': {description: The store is not available.}
   /api/data/v9.2/srih_interactions:
     get:
       operationId: listInteractionsWithTopics

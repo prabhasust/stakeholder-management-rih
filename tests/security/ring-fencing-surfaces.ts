@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-023" | "F-027" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-025" | "F-026" | "F-027" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -129,6 +129,88 @@ export const RISK_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Every role holder reads the matrix and categories; only the hub administrator reads or changes contacts" },
   { id: "person-and-organisation-risks", builtBy: "F-023", checkedBy: "tests/e2e/risk-person-pages.spec.ts",
     roleRule: "The person and organisation pages list only risks the user may open, with no rating" },
+];
+
+/**
+ * F-021's commitment surfaces (FR-017, FR-027, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; CR-F021-02 D). In
+ * their own list for the same reason as F-014's. A surface whose test a later task writes names the file that task creates
+ * (`tests/security/commitment-ring-fence.test.ts` checks that every named file exists by the code gate).
+ */
+export const COMMITMENT_SURFACES: readonly RingFencingSurface[] = [
+  { id: "commitment-list", builtBy: "F-021", checkedBy: "tests/system/commitment-list.test.ts",
+    roleRule: "Only commitments the user may open are listed, and the total and group totals count those rows only; at most 1,000 are read; a filter value naming a hidden id gives an empty page" },
+  { id: "commitment-search", builtBy: "F-021", checkedBy: "tests/system/commitment-list.test.ts",
+    roleRule: "A keyword matches the titles of commitments already read as the user; the keyword is never logged" },
+  { id: "commitment-role-filter", builtBy: "F-021", checkedBy: "tests/system/commitment-role-filter.test.ts",
+    roleRule: "Links are read as the user, only for commitments already visible; a link the user may not open never makes a match; a cut read says so" },
+  { id: "commitment-board", builtBy: "F-021", checkedBy: "tests/system/commitment-board.test.ts",
+    roleRule: "As the list: four columns of at most 25 visible commitments, each column total counts visible commitments only" },
+  { id: "commitment-page", builtBy: "F-021", checkedBy: "tests/system/commitment-page.test.ts",
+    roleRule: "A commitment the user may not open is the same 404 as a missing id; each list on the page is filtered; a hidden field is null and named; a restricted read is logged first" },
+  { id: "commitment-removed-list", builtBy: "F-021", checkedBy: "tests/system/commitment-board.test.ts",
+    roleRule: "Only removal kinds the caller may restore, in scope; anyone else gets an empty page" },
+  { id: "commitment-write-requests", builtBy: "F-021", checkedBy: "tests/system/commitment-create.test.ts",
+    roleRule: "Each person, source, owner, consulted and informed id is read as the user first; a hidden one gets the reply of an unknown one" },
+  { id: "commitment-link-ends", builtBy: "F-021", checkedBy: "tests/system/commitment-links.test.ts",
+    roleRule: "Needs edit on the commitment; the link must be on that commitment, else the one 404" },
+  { id: "commitment-home", builtBy: "F-021", checkedBy: "tests/system/commitment-home.test.ts",
+    roleRule: "Counts the user's own open commitments that they may open; no view right gives mayOpenList false and zeros" },
+  { id: "person-and-organisation-commitments", builtBy: "F-021", checkedBy: "tests/system/commitment-register-lists.test.ts",
+    roleRule: "The person and organisation pages list only commitments the user may open; a removed one is left out" },
+  { id: "commitment-timeline-entries", builtBy: "F-021", checkedBy: "tests/system/commitment-timeline-kind.test.ts",
+    roleRule: "Read only through F-006 as the user; cancelled and removed commitments are not entries" },
+  { id: "commitment-follow-up", builtBy: "F-021", checkedBy: "tests/system/commitment-from-interaction.test.ts",
+    roleRule: "Offered only when the user may create a commitment; the hand-over holds only people the user may open" },
+  { id: "commitment-reminder-answer", builtBy: "F-021", checkedBy: "tests/security/commitment-reminder-content.test.ts",
+    roleRule: "Recipients are only users who may open the commitment; ids only; kind, days, title and due date only for a general commitment; returned by no backend-for-frontend door" },
+  { id: "commitment-reminder-schedule", builtBy: "F-021", checkedBy: "tests/system/commitment-reminder-schedule.test.ts",
+    roleRule: "A configuration setting: only the hub administrator changes it" },
+];
+
+/**
+ * F-026's accountability surfaces (FR-010, FR-012, NFR-RF-01; ring-fencing-residency.md "Surfaces where a record can be
+ * seen"; CR-F026-04). Every number on them counts returned rows only, and a hidden filter value is dropped as an unknown
+ * one is, never named.
+ */
+export const ACCOUNTABILITY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "accountability-list", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "Issues, commitments and risks read as the user, each judged again with view; removed ones left out; the total counts the rows returned" },
+  { id: "accountability-board", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "As the list: four columns of at most 25 visible items, each column total counts visible items only" },
+  { id: "accountability-board-table", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "As the list, for one column, in board order" },
+  { id: "accountability-owner-choices", builtBy: "F-026", checkedBy: "tests/security/accountability-ring-fence.test.ts",
+    roleRule: "Hub users who own an item the user may open; no count" },
+  { id: "accountability-stakeholder-filter", builtBy: "F-026", checkedBy: "tests/system/accountability-dropped-filters.test.ts",
+    roleRule: "The person or organisation is read as the user; a hidden one is dropped as an unknown one is, never named" },
+  { id: "accountability-role-filter", builtBy: "F-026", checkedBy: "tests/system/accountability-filters.test.ts",
+    roleRule: "Links are read as the user; a link the user may not open never makes a match" },
+];
+
+/**
+ * F-025's relationship surfaces (FR-019; CR-F025-01 part D), as `ring-fencing-residency.md` lists them. In their own list,
+ * as F-014's are. Some of the tests named are written by later tasks; each surface's test is added to the app canary
+ * sweep by T057 for the doors built by then.
+ */
+export const RELATIONSHIP_SURFACES: readonly RingFencingSurface[] = [
+  { id: "relationship-assessments", builtBy: "F-025", checkedBy: "tests/system/relationship-page-reads.test.ts",
+    roleRule: "The stakeholder is read as the user first (one 404 for hidden and missing); opinion values only for a column-profile holder; one access-log entry per read" },
+  { id: "relationship-record", builtBy: "F-025", checkedBy: "tests/system/relationship-record.test.ts",
+    roleRule: "Only a current primary or secondary owner holding the column profile records an assessment; no role edits or deletes one; one refusal body" },
+  { id: "relationship-priority", builtBy: "F-025", checkedBy: "tests/system/relationship-priority.test.ts",
+    roleRule: "Rows, positions, total and filters are worked out over stakeholders and assessments read as the user, for holders only" },
+  { id: "relationship-map", builtBy: "F-025", checkedBy: "tests/system/relationship-map.test.ts",
+    roleRule: "Points, counts and members cover only stakeholders the user may open, for holders only" },
+  { id: "relationship-heat-map", builtBy: "F-025", checkedBy: "tests/system/relationship-heat-map.test.ts",
+    roleRule: "Counts cover only people the user may open, in organisations the user may open" },
+  { id: "relationship-heat-cell", builtBy: "F-025", checkedBy: "tests/system/relationship-heat-map.test.ts",
+    roleRule: "As the heat map; a hidden organisation gives an empty list" },
+  { id: "relationship-needs-attention", builtBy: "F-025", checkedBy: "tests/system/relationship-needs-attention.test.ts",
+    roleRule: "Worked out over stakeholders, links and interactions read as the user; a status reason only for a holder" },
+  { id: "relationship-settings", builtBy: "F-025", checkedBy: "tests/system/relationship-settings.test.ts",
+    roleRule: "Configuration: every role holder reads; only the hub administrator changes" },
+  { id: "register-relationship-status", builtBy: "F-025", checkedBy: "tests/system/relationship-stakeholder-list.test.ts",
+    roleRule: "F-014's list rule unchanged; the status only for a holder; the status filter is 400 for anyone else" },
 ];
 
 /**

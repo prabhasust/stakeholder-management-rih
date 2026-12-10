@@ -110,9 +110,23 @@ const NOTES = [
   entryOf({ kind: "note", id: "note-f", group: "upcoming", date: "2026-12-10T00:00:00Z", subject: "Soon" }),
 ];
 
-/** The answer key's order of the commitments: overdue oldest due first, then upcoming soonest first. */
+/**
+ * The answer key's order of the commitments: overdue oldest due first, then upcoming soonest first. The key puts commitments due
+ * on the same day in id order; the block's own rule for entries on one date is subject, then id (FR-009), and since F-021's pack
+ * added many commitments due on the same day, the key's ties are put in the block's order here. The days stay the key's.
+ */
 function keyCommitmentOrder(): string[] {
-  return (JSON.parse(readFileSync("data/synthetic/answer-key/interaction-answer-key.json", "utf8")) as { commitmentOrder: string[] }).commitmentOrder;
+  const ids = (JSON.parse(readFileSync("data/synthetic/answer-key/interaction-answer-key.json", "utf8")) as { commitmentOrder: string[] }).commitmentOrder;
+  const byId = new Map(packCommitments().map((entry) => [entry.id, entry]));
+  const sameDay = (first: string, second: string) => byId.get(first)!.date === byId.get(second)!.date;
+  const ordered: string[] = [];
+  for (let start = 0; start < ids.length;) {
+    let end = start + 1;
+    while (end < ids.length && sameDay(ids[start], ids[end])) end += 1;
+    ordered.push(...ids.slice(start, end).sort((first, second) => compareSortKeys(sortKeyOf(byId.get(first)!), sortKeyOf(byId.get(second)!))));
+    start = end;
+  }
+  return ordered;
 }
 
 function pageOf(outcome: MergeOutcome) {
@@ -192,7 +206,9 @@ describe("the pack's commitments as a second entry kind (Story 8 scenario 1)", (
     const [ids] = await walk(callWith(), 100);
     const commitmentIds = keyCommitmentOrder();
     // The one upcoming note falls among the upcoming commitments by its date.
-    const dueBeforeNote = packCommitments().filter((entry) => entry.group === "upcoming" && entry.date < "2026-12-10").length;
+    // A commitment due the same day as the note is before it when its subject sorts first (FR-009), so the block's key decides.
+    const note = NOTES.find((entry) => entry.id === "note-f")!;
+    const dueBeforeNote = packCommitments().filter((entry) => entry.group === "upcoming" && compareSortKeys(sortKeyOf(entry), sortKeyOf(note)) < 0).length;
     const notePlace = overdueCount() + dueBeforeNote;
     const expected = [
       ...commitmentIds.slice(0, notePlace), // overdue, oldest due first, then those due before the note

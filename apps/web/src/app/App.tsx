@@ -12,7 +12,10 @@ import { createInteractionClient } from "../features/interactions/interaction-cl
 import { InteractionSessionProvider } from "../features/interactions/interaction-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
+import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
+import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
+import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
@@ -85,9 +88,16 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
         <TimelineSessionProvider client={timeline}>
           <InteractionSessionProvider client={interactions}>
             <RiskSessionProvider signIn={riskSignIn}>
-              <CaptureSignInProvider signIn={captureSignIn}>
-                <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
-              </CaptureSignInProvider>
+              {/* F-025: the relationship screens sign in the same way; their client is built when one of them is opened. */}
+              <RelationshipSessionProvider signIn={riskSignIn}>
+                <CaptureSignInProvider signIn={captureSignIn}>
+                  <CommitmentSessionProvider signIn={riskSignIn}>
+                    <AccountabilitySessionProvider signIn={riskSignIn}>
+                      <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                    </AccountabilitySessionProvider>
+                  </CommitmentSessionProvider>
+                </CaptureSignInProvider>
+              </RelationshipSessionProvider>
             </RiskSessionProvider>
           </InteractionSessionProvider>
         </TimelineSessionProvider>

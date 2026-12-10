@@ -30,15 +30,15 @@ function sampleValue(table: TableName, field: string): unknown {
 }
 
 describe("T-MAP-01 every table is mapped", () => {
-  it("knows the entity set of each of the 29 tables, and the table of each entity set", () => {
-    // The 25 tables of FS section 5.2, F-023's three (CR-F023-01) and F-027's saved views (CR-F027-01).
-    expect(TABLE_NAMES).toHaveLength(29);
+  it("knows the entity set of each of the 30 tables, and the table of each entity set", () => {
+    // The 25 tables of FS section 5.2, F-023's three that hang from a risk (CR-F023-01), F-021's commitment history (CR-F021-01) and F-027's saved views (CR-F027-01).
+    expect(TABLE_NAMES).toHaveLength(30);
     for (const table of TABLE_NAMES) expect(tableOfEntitySet(entitySetOf(table)), table).toBe(table);
   });
 
   it("agrees with the contract on which tables exist", () => {
     const sets = Object.keys(((loadContract().document.components.schemas.Record as Record<string, unknown>)["x-schema-by-entity-set"]) as object);
-    // The 28 business tables, the four security tables F-008 adds (CR-F008-03) and F-018's four (CR-F018-01).
+    // The 30 business tables, the four security tables F-008 adds (CR-F008-03) and F-018's four (CR-F018-01).
     expect([...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES].map((table) => entitySetOf(table)).sort()).toEqual(sets.sort());
   });
 });

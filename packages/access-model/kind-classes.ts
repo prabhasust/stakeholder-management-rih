@@ -13,6 +13,8 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_position: "business",
   srih_positionversion: "business",
   srih_commitment: "business",
+  // F-021 CR-F021-02 part B: without a class a table grants nothing (P7), so the history could not be read.
+  srih_commitmenthistory: "business",
   srih_risk: "business",
   srih_riskescalation: "business",
   srih_escalationevent: "business",

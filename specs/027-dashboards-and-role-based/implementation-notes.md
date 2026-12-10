@@ -189,7 +189,7 @@ For re-approval at the code gate.
 | `services/bff/src/access/access-logging-steps.ts` | F-006 code, additive: `ReturnedRows.outcome: "failed"` (the entry says nothing was given; no event is sent) | T061 |
 | `apps/web/src/shared/components/ErrorState.tsx`, `shared/records/records-client.ts` | Additive: `tryAgainDisabled`; `RecordsProblem.typeName` | T061 |
 
-| `docs/architecture/architecture.md` | New §19.8 "As built": sandbox sign-in not built, personal-view routes, file limit and repeat, `resilience.ts`, link rows | T066 |
+| `docs/architecture/architecture.md` | New §19.8 "As built" (§22.8 since the base merge): sandbox sign-in not built, personal-view routes, file limit and repeat, `resilience.ts`, link rows | T066 |
 
 Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
 
@@ -337,7 +337,7 @@ to `package.json`, as the other picture runs have). A normal browser run only ch
 
 ## Phase 12: documents against the code and the quickstart (T066)
 
-- `docs/architecture/architecture.md` §19: differences from the code added as §19.8 (see "Plan documents updated").
+- `docs/architecture/architecture.md` §19 (§22 since the base merge): differences from the code added as §19.8 (now §22.8) (see "Plan documents updated").
 - `connectors/reports/SPEC.md` still said the retry, breaker, limit and reply size limit were not built; corrected, and
   `resilience.ts` listed. `mocks/reports/SPEC.md` agrees with its specification.
 

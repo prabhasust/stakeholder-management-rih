@@ -560,6 +560,27 @@ screen is built. F-051 builds the parts its own screens use, and the owning feat
 
 Each is added to §8 when it is built, and reviewed in the browser like the first screen.
 
+### 12.6 Scatter map and count grid (F-025; CR-F025-06, accepted for build at G3 on 9 Dec 2026)
+
+Two patterns for the relationship screens. Both show status by icon and word, never by colour alone, and both have a
+table twin so no information is only in a picture.
+
+1. **Scatter map** (priority map; design reference §1.6 without rings). A square plot inside a §8 `Card`. Two axes with
+   numbered steps and axis words. Each point is a round button sized in five steps (`space` tokens) and drawn in the
+   category chart colour (`color.chart.category.1`), with a status marker beside it in the status pill style (icon and
+   word). Points that share a place merge into one button that says how many they are. Arrow keys move between points.
+   A "Show as a table" toggle swaps to a sortable table with the same content; under 768 px the table shows first. The
+   legend is in words.
+2. **Count grid** (heat map; the pattern F-023's risk matrix already follows). Rows are records (organisations), columns
+   are statuses. Each cell is a button with the count in words ("1 person", "3 people", "No people"). A cell with a count
+   of 1 or more is filled with its column's status tone; a cell with none, and every "Not assessed" cell, uses the
+   neutral card colour. Arrow keys move between cells, empty ones included. A "Show as a table" toggle swaps to a table
+   with the same content; under 768 px the table shows first.
+
+The relationship status words and tones come from one mapping, `RELATIONSHIP_STATUS_TONES` in
+`apps/web/src/shared/components/status-tones.ts` (strong is `good`, steady is `steady`, cooling is `cooling`, at-risk is
+`risk`), so the pill, chip, marker and heat cell never differ.
+
 ## 13. Rules for every later screen (after acceptance)
 
 1. Read this file and the design target before planning any screen.

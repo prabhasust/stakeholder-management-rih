@@ -28,7 +28,11 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_riskescalations: "business",
   srih_escalationevents: "business",
   srih_riskrelations: "business",
+  // F-021: likewise for a commitment's history rows.
+  srih_commitmenthistories: "business",
   srih_documents: "business",
+  // F-025 CR-F025-01 part C: the mock judges `view` only, so the owner rule for creating an assessment and the refusal of
+  // edit and delete are not copied here; the refusal of a change at the store is RS-24 (table-privileges.ts).
   srih_assessments: "business",
   // F-018: the five capture tables. The owner-only rule (RS-21) is applied before this one.
   srih_captureitems: "business",

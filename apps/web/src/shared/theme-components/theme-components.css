@@ -81,6 +81,8 @@
   font-size: var(--component-type-chip-size);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-box-chip);
+  /* The type word is one word: in a narrow card it must not break into a letter a line (F-026 picture review). */
+  white-space: nowrap;
 }
 
 .icon-tile {

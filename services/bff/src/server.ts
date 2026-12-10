@@ -45,6 +45,14 @@ import { registerOperationTakesBody, registerRouteOf, serveRegisterDoor, type Re
 import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-call";
 import { serveRiskDoor } from "./api/risk-door-registry";
 import { riskOperationTakesBody, riskRouteOf, type RiskDoorServices } from "./api/risk-doors";
+import { serveRelationshipDoor } from "./api/relationship-door-registry";
+import { relationshipOperationTakesBody, relationshipRouteOf, type RelationshipDoorServices } from "./api/relationship-doors";
+import { serveCommitmentDoor } from "./api/commitment-door-registry";
+import { registerCommitmentFollowUp } from "./commitments/commitment-follow-up";
+import { commitmentOperationTakesBody, commitmentRouteOf, type CommitmentDoorServices } from "./api/commitment-doors";
+import { serveAccountabilityDoor } from "./api/accountability-door-registry";
+import type { AccountabilityDoorServices } from "./api/accountability-door-call";
+import { accountabilityRouteOf, isUnderAccountabilityBase } from "./api/accountability-doors";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { groupsOfNamedUser } from "./directory-access/confirm-membership";
@@ -136,6 +144,12 @@ export interface BackendOptions {
    * and the test harness variable is set, so no other build can read a calendar before DEC-F018-27 is decided.
    */
   calendarMatchingTestSwitch?: boolean;
+  /**
+   * Test only (F-025): the clock the relationship doors count days with. The records mock moves the pack's dates to the
+   * day the system started, so a test that compares day counts with the answer key fixes the time of day too. Refused at
+   * start unless the mode is `simulated` and the test harness variable is set.
+   */
+  relationshipClock?: () => Date;
 }
 
 /** What a test route is given after the request steps passed: the caller, the request id and the parsed URL. */
@@ -166,6 +180,14 @@ function assertMatchingTestSwitchAllowed(options: BackendOptions): void {
   if (options.calendarMatchingTestSwitch !== true) return;
   if (options.profile.mode !== "simulated"|| process.env.SRIH_TEST_HARNESS !== "1") {
     throw new Error("The backend refuses the calendar matching test switch outside a simulated test harness.");
+  }
+}
+
+/** F-025: the same rule for the relationship clock. */
+function assertRelationshipClockAllowed(options: BackendOptions): void {
+  if (options.relationshipClock === undefined) return;
+  if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
+    throw new Error("The backend refuses the relationship test clock outside a simulated test harness.");
   }
 }
 
@@ -263,8 +285,8 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
-  | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write" | "dashboards" | "dashboard-export"
-  | "personal-view-read" | "personal-view-write" | "personal-view-delete";
+  | "commitment-read" | "commitment-write" | "accountability-read" | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write"
+  | "relationship-read" | "relationship-write" | "dashboards" | "dashboard-export" | "personal-view-read" | "personal-view-write" | "personal-view-delete";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -296,6 +318,15 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-023's risk doors, split the same way.
   const riskRoute = riskRouteOf(method, path);
   if (riskRoute) return riskOperationTakesBody(riskRoute.operation) ? "risk-write" : "risk-read";
+  // F-025's relationship doors, split the same way.
+  const relationshipRoute = relationshipRouteOf(method, path);
+  if (relationshipRoute) return relationshipOperationTakesBody(relationshipRoute.operation) ? "relationship-write" : "relationship-read";
+  // F-021's commitment doors, split the same way.
+  const commitmentRoute = commitmentRouteOf(method, path);
+  if (commitmentRoute) return commitmentOperationTakesBody(commitmentRoute.operation) ? "commitment-write" : "commitment-read";
+  // F-026's accountability doors (CR-F026-03): GET on the three paths only. Any other method is not claimed, so it is the
+  // router's 404 with no store call (FR-008).
+  if (accountabilityRouteOf(method, path)) return "accountability-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
   if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
   if (method === "POST" && INTERACTION_REMOVAL_PATH.test(path)) return "interaction-removal";
@@ -323,15 +354,22 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 /** The routes that take a JSON body; every other route refuses one. */
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
-  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "saas-send",
-  "capture-write", "dashboard-export", "personal-view-write",
+  "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
+  "capture-write", "relationship-write", "dashboard-export", "personal-view-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "capture-write", "dashboard-export", "personal-view-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write"];
+/** A relationship body holds a comment of 4,000 characters and a few short fields; over this is 413 (contract TooLarge). */
+const MAX_RELATIONSHIP_BODY_CHARACTERS = 8_000;
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
 const MAX_RISK_BODY_CHARACTERS = 20_000;
+/** A commitment body holds a description and a closure note of 4,000 characters each, and two lists of names (CR-F021-07). */
+const MAX_COMMITMENT_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "saas-changes", "capture-query", "dashboards", "personal-view-read"];
+const QUERY_ROUTES: readonly ApiRoute[] = [
+  "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "accountability-read", "saas-changes",
+  "capture-query", "relationship-read", "dashboards", "personal-view-read",
+];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
 
@@ -384,7 +422,10 @@ function serveAiControl(apiRoute: ApiRoute, services: AiControlServices, call: A
 
 export function createBackendServer(options: BackendOptions): Server {
   assertTestRoutesAllowed(options);
+  // F-021: "Add commitment" on an interaction's page. Registering again replaces the same place, so a restart in one process is safe.
+  registerCommitmentFollowUp();
   assertMatchingTestSwitchAllowed(options);
+  assertRelationshipClockAllowed(options);
   const { profile } = options;
   const verifier = options.verifier
     ?? new JoseTokenVerifier(profile, { trustedCertificate: profile.mode === "simulated" ? options.trustedCertificate : undefined });
@@ -401,6 +442,8 @@ export function createBackendServer(options: BackendOptions): Server {
   // F-016's interaction writes keep theirs the same way, apart from the register's.
   const interactionReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const riskReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const commitmentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const relationshipReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const viewReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // F-027's export routes keep the first status and request identifier for a repeat, never the file.
@@ -469,7 +512,12 @@ export function createBackendServer(options: BackendOptions): Server {
     }
     // A test route exists only when the test harness mounted one (LS-08); the command's backend has none.
     const isTestRoute = options.testRoutes !== undefined && url.pathname.startsWith(TEST_PATH_PREFIX);
-    if (apiRoute === undefined && relayRoute === undefined && !isTestRoute) return sendNotFound(response, requestId);
+    if (apiRoute === undefined && relayRoute === undefined && !isTestRoute) {
+      // F-026 (FR-008, data-model section 9): the view is read only, so any other method or path under its base is the
+      // not_found problem, answered here with no store call.
+      if (isUnderAccountabilityBase(url.pathname)) return sendProblem(response, "not_found", requestId);
+      return sendNotFound(response, requestId);
+    }
 
     const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile, options.membership);
     if (outcome.kind === "unavailable") return refuse(response, "identity_unavailable", "identity_unavailable", requestId);
@@ -499,12 +547,18 @@ export function createBackendServer(options: BackendOptions): Server {
     if (BODY_ROUTES.includes(apiRoute)) {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS
         : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS
-        : apiRoute === "personal-view-write" ? MAX_PERSONAL_VIEW_BODY_CHARACTERS
+          : apiRoute === "commitment-write" ? MAX_COMMITMENT_BODY_CHARACTERS
+          : apiRoute === "relationship-write" ? MAX_RELATIONSHIP_BODY_CHARACTERS
+          : apiRoute === "personal-view-write" ? MAX_PERSONAL_VIEW_BODY_CHARACTERS
           : captureRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
       // naming `question`) and writes its one AI query entry (FR-007).
       if (!read.ok && apiRoute !== "assistant-ask") {
+        // The commitment contract answers a body over its limit with 413 and a body that is not JSON with 400 (CR-F021-07).
+        if (apiRoute === "commitment-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
+        // F-025's contract declares a 413 for a body over its limit; nothing has been read past the limit or saved.
+        if (apiRoute === "relationship-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
       }
       body = read.ok ? read.value : undefined;
@@ -676,6 +730,43 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale If-Match is 412 on the risk doors, as on the register's.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
+    }
+    if (apiRoute === "commitment-read" || apiRoute === "commitment-write") {
+      const services: CommitmentDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: commitmentReplies,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = commitmentRouteOf(request.method, url.pathname)!;
+      const served = await serveCommitmentDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // A stale If-Match is 412 on the commitment doors, as on the register's and the risk register's.
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
+    }
+    if (apiRoute === "accountability-read") {
+      // The view only reads, so its doors get no kept replies for writes.
+      const services: AccountabilityDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const route = accountabilityRouteOf(request.method, url.pathname)!;
+      const served = await serveAccountabilityDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+    if (apiRoute === "relationship-read" || apiRoute === "relationship-write") {
+      const services: RelationshipDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: relationshipReplies, now: options.relationshipClock,
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = relationshipRouteOf(request.method, url.pathname)!;
+      const served = await serveRelationshipDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // A stale settings If-Match is 412; a reused Idempotency-Key names itself in `field` and stays 409 (contract KeyReused).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: field === undefined ? 412 : undefined });
     }
     if (apiRoute === "dashboards") {
       // A hosted backend with no shared cursor key serves no paged read (F-013 R-09).

@@ -138,14 +138,36 @@ export interface PositionVersion extends RecordBase {
   approvedOn?: string;
 }
 
+/** The four statuses a commitment may hold (F-021 FR-007). "Overdue" is worked out from the due date and never stored. */
+export type CommitmentStatus = "open" | "in-progress" | "done" | "cancelled";
+
 export interface Commitment extends RecordBase, Responsible {
   title?: string;
   madeBy?: "client" | "stakeholder";
   description?: string;
   closureNote?: string;
   dueDate?: string;
-  status?: string;
+  status?: CommitmentStatus;
   sourceInteraction?: string;
+  /** Why the commitment is out of the default lists; empty while it is active. Written with `state` (CR-F021-01 part A). */
+  removal?: "archived" | "soft-deleted" | null;
+  /** The date the current due date was set, so a reminder date before it is never due. Written by the backend only. */
+  dueDateSetOn?: string;
+  /** Who closed the commitment (Done or Cancelled), and when; both empty again on a reopen. */
+  closedBy?: string | null;
+  closedOn?: string | null;
+}
+
+/** One change of a commitment's due date, owner or status. Created and read, never changed (RS-22). */
+export interface CommitmentHistory extends RecordBase {
+  commitment?: string;
+  field?: "due-date" | "owner" | "status";
+  fromValue?: string | null;
+  toValue?: string | null;
+  /** The note given when the status became Done or Cancelled; kept after a reopen. */
+  closureNote?: string | null;
+  actedBy?: string;
+  actedOn?: string;
 }
 
 export interface Risk extends RecordBase, Responsible {
@@ -480,6 +502,7 @@ export interface TableTypes {
   position: Position;
   "position-version": PositionVersion;
   commitment: Commitment;
+  "commitment-history": CommitmentHistory;
   risk: Risk;
   "risk-escalation": RiskEscalation;
   "escalation-event": EscalationEvent;
@@ -520,6 +543,8 @@ export const TABLE_NAMES = [
   "migration-batch", "migration-row", "topic", "category", "setting", "ai-field-mode",
   // F-023 CR-F023-01: three business tables that hang from a risk.
   "risk-escalation", "escalation-event", "risk-relation",
+  // F-021 CR-F021-01 part C: one table that hangs from a commitment.
+  "commitment-history",
   // F-027 CR-F027-01: a user's saved list filters.
   "personal-view",
 ] as const satisfies readonly TableName[];
@@ -534,7 +559,7 @@ export const CAPTURE_TABLE_NAMES = [
   "calendar-opt-in", "calendar-read-point", "capture-rate", "waiting-attachment",
 ] as const satisfies readonly TableName[];
 
-/** Every table the record store port knows: the 29, the four security tables and F-018's four. */
+/** Every table the record store port knows: the 30, the four security tables and F-018's four. */
 export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES];
 
 /**
@@ -566,7 +591,8 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   issue: fieldsOf<Issue>()([...BASE_FIELDS, "responsiblePerson", "title", "issueType", "category", "stateOfPlay", "description", "status"]),
   position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate"]),
   "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
-  commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction"]),
+  commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction", "removal", "dueDateSetOn", "closedBy", "closedOn"]),
+  "commitment-history": fieldsOf<CommitmentHistory>()([...BASE_FIELDS, "commitment", "field", "fromValue", "toValue", "closureNote", "actedBy", "actedOn"]),
   risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedBy", "escalatedOn"]),
   "risk-escalation": fieldsOf<RiskEscalation>()([...BASE_FIELDS, "risk", "entryType", "level", "actedBy", "actedOn", "note"]),
   "escalation-event": fieldsOf<EscalationEvent>()([...BASE_FIELDS, "risk", "riskTitle", "riskRating", "level", "flaggedBy", "flaggedOn", "recipients", "notNotifiedCount"]),

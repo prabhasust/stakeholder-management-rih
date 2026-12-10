@@ -223,7 +223,7 @@ test.describe("narrower screens", () => {
 
 // F-051 T020 (TS-11; FR-056): every menu address that is not built, or not allowed, and an unknown one, is a themed card.
 const UNBUILT_PATHS = [
-  "/my-commitments","/priority-map", "/interactions", "/issues", "/positions",
+  "/my-commitments", "/interactions", "/issues", "/positions",
   "/accountability", "/briefings", "/data-quality", "/admin", "/no-such-page",
 ];
 

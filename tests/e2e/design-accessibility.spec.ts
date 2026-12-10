@@ -23,8 +23,9 @@ async function walkWithKeyboard(page: Page, limit: number) {
       const computed = getComputedStyle(element);
       return {
         label: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? element.tagName,
-        // The token as it applies where the control sits: the style guide's preview has its own value set.
-        ring: computed.getPropertyValue("--color-focus-ring").trim(),
+        // The token as it applies where the control sits: the style guide's preview has its own value set. On the
+        // dark sidebar the ring takes the sidebar text colour instead, so it shows (design-system.md 0.8 and 0.9).
+        ring: computed.getPropertyValue(element.closest(".shell-sidebar") ? "--component-sidebar-text" : "--color-focus-ring").trim(),
         outlineColor: computed.outlineColor,
         outlineWidth: computed.outlineWidth,
         outlineOffset: computed.outlineOffset,
@@ -52,7 +53,7 @@ for (const screen of DESIGN_SCREENS) {
         expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
       });
 
-      // F-052 theme version 3: the sidebar is pale, so its controls take the same 2px ring as every other control.
+      // F-052 theme version 3: every control takes the 2px ring; inside the navy sidebar its colour is the sidebar text.
       test("every focused control shows the focus ring: token colour, 2px wide, 2px offset", async ({ page }) => {
         await showScreen(page, screen, set);
         const ring = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-focus-ring").trim());

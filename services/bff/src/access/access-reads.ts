@@ -49,9 +49,23 @@ export function rememberDraftOwners(request: AccessRequest, interactions: Readon
 }
 const draftOwnersAsked = new WeakMap<AccessRequest, Map<string, { owner: string | undefined }>>();
 
+/**
+ * F-021 CR-F021-12: a caller that reads links only to get commitment ids says so, and the second check then skips the
+ * `srih_interactions(<id>)` read for each link's artefact (a commitment is never a draft interaction).
+ *
+ * What the check still covers for those links: the role step, the store as the user (scope, clearance), the hub's own
+ * scope and sensitivity rule, owner-only rows, masking and the access log. What it does not cover: that the artefact is
+ * not another user's draft interaction. The caller must therefore use the artefact only as a commitment id and read the
+ * commitment as the user, which has its own check; the id of a draft interaction finds no commitment.
+ */
+export interface ReadOptions {
+  artefactsAreCommitmentIds?: boolean;
+}
+
 /** The facts of one stored row; a link's facts also say whose draft it points at, if it does. */
-async function factsWithDraft(request: AccessRequest, table: TableName, row: RecordFields): Promise<RecordFacts> {
-  return factsOf(table, row, table === "link" ? await draftOwnerOfArtefact(request, row.artefact) : undefined);
+async function factsWithDraft(request: AccessRequest, table: TableName, row: RecordFields, options: ReadOptions = {}): Promise<RecordFacts> {
+  const readsDraft = table === "link" && options.artefactsAreCommitmentIds !== true;
+  return factsOf(table, row, readsDraft ? await draftOwnerOfArtefact(request, row.artefact) : undefined);
 }
 
 /**
@@ -59,11 +73,13 @@ async function factsWithDraft(request: AccessRequest, table: TableName, row: Rec
  * Another user's draft, and a link to one, are dropped like a row out of scope (CR-F016-02 A, the second check), and
  * so is another user's row of an owner-only table (F-018 CR-F018-02 A).
  */
-async function secondCheck<Row extends RecordFields>(request: AccessRequest, user: UserAccess, table: TableName, rows: readonly Row[]): Promise<Row[]> {
+async function secondCheck<Row extends RecordFields>(
+  request: AccessRequest, user: UserAccess, table: TableName, rows: readonly Row[], options: ReadOptions = {},
+): Promise<Row[]> {
   const hidden = hiddenFieldsOf(user, table);
   const kept: Row[] = [];
   for (const row of rows) {
-    const facts = await factsWithDraft(request, table, row);
+    const facts = await factsWithDraft(request, table, row, options);
     const mayShow = canSee(user, facts.scope, facts.sensitivity) && !isAnotherUsersDraft(user, facts) && !isAnotherUsersRow(user, facts);
     if (mayShow) kept.push(masked(row, hidden));
     else request.dependencies.diagnostics.record("access.mismatch", request.caller.requestId);
@@ -122,13 +138,13 @@ export async function readOne(request: AccessRequest, table: TableName, id: stri
 
 /** Lists the records of one table the user may see, masked and logged. */
 export async function listRecords(
-  request: AccessRequest, table: TableName, query: ListQuery,
+  request: AccessRequest, table: TableName, query: ListQuery, options: ReadOptions = {},
 ): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>> {
   const checked = await beforeManyRows(request, "list", "view", table, query);
   if ("status" in checked) return checked;
   const listed = await request.store.listRecords(table, { ...asTheUserMaySearch(table, checked, query), fields: withFactFields(table, query.fields) });
   if (listed.status === "failure") return listed;
-  const records = await secondCheck(request, checked, table, listed.value.records);
+  const records = await secondCheck(request, checked, table, listed.value.records, options);
   return (await logReturnedRows(request, { operation: "list", action: "read", user: checked, table, rows: records }))
     ?? { ...listed, value: { ...listed.value, records } };
 }

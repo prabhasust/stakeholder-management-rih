@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { hubRowId } from "../../data/synthetic/hub-records";
 import {
-  lastContactOf, linkedListsOf, rollUpPeople, ROLL_UP_PEOPLE_LIMIT, type InteractionRow, type LinkRow,
+  lastContactOf, linkedListsOf, rollUpPeople, ROLL_UP_PEOPLE_LIMIT, type ArtefactRow, type ArtefactRows, type InteractionRow, type LinkRow,
 } from "../../services/bff/src/register/linked-records";
 import {
   isArchived, keyEntries, organisationOfPerson, parentOf, seedTable, userMayOpen, type KeyEntry, type SeedRow,
@@ -40,6 +40,16 @@ function visibleRowsFor(entry: KeyEntry) {
   const links = seedTable("srih_links").filter((row) => people.includes(String(row.row._srih_person_value)) && userMayOpen(entry.seededUser, row)).map(asLink);
   const interactions = seedTable("srih_interactions").filter((row) => userMayOpen(entry.seededUser, row)).map(asInteraction);
   return { links, interactions };
+}
+
+/**
+ * The commitments, issues and risks the user may open, as the page's door reads them: removed rows left out. Only the
+ * id matters to the lists' contents. No document is seeded, so that list is empty, as in the key.
+ */
+function openableArtefactsFor(entry: KeyEntry): ArtefactRows {
+  const openable = (entitySet: string): ArtefactRow[] => seedTable(entitySet)
+    .filter((row) => !isArchived(row) && userMayOpen(entry.seededUser, row)).map((row) => ({ id: row.id, title: null, date: null }));
+  return { commitments: openable("srih_commitments"), issues: openable("srih_issues"), risks: openable("srih_risks"), documents: [] };
 }
 
 const recordEntries = () => keyEntries().filter((entry) => entry.record !== undefined && entry.record.found !== false);
@@ -78,10 +88,14 @@ describe("TS-06, TS-07 last contact (FR-003, FR-004)", () => {
 
 describe("TS-06, TS-07 linked lists (FR-003, FR-004)", () => {
   it("fr_003 for every key record and seeded user, commitments, issues, risks and documents equal the key", () => {
+    // Some list in the key is not empty, so an empty answer cannot pass.
+    expect(recordEntries().some((entry) => entry.record!.commitments.length > 0)).toBe(true);
     const differences = recordEntries().flatMap((entry) => {
       const { links } = visibleRowsFor(entry);
-      const lists = linkedListsOf(links, { commitments: [], issues: [], risks: [], documents: [] });
-      const shown = { commitments: lists.commitments.map((row) => row.id), issues: lists.issues.map((row) => row.id), risks: lists.risks.map((row) => row.id), documents: lists.documents.map((row) => row.id) };
+      const lists = linkedListsOf(links, openableArtefactsFor(entry));
+      // The module lists latest first and the key by id, so the ids are compared sorted (as the page tests do).
+      const idsOf = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id).sort();
+      const shown = { commitments: idsOf(lists.commitments), issues: idsOf(lists.issues), risks: idsOf(lists.risks), documents: idsOf(lists.documents) };
       const expected = { commitments: entry.record!.commitments, issues: entry.record!.issues, risks: entry.record!.risks, documents: entry.record!.documents };
       return JSON.stringify(shown) === JSON.stringify(expected) ? [] : [`${entry.caseId} ${entry.seededUser}`];
     });

@@ -41,14 +41,14 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // A lookup points at a row in another table. Most lookups always point at the same table.
 const USER_LOOKUPS = [
   "responsiblePerson", "steward", "hubUser", "approver", "submittedBy", "approvedBy", "assessedBy",
-  "escalatedBy", "actedBy", "flaggedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
+  "escalatedBy", "actedBy", "flaggedBy", "closedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
   organisation: "accounts", person: "contacts", role: "srih_roles", category: "srih_categories",
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
-  risk: "srih_risks", interaction: "srih_interactions",
+  risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
@@ -393,12 +393,16 @@ export function archiveBody(table: TableName): Json {
   return toWriteBody(table, { state: "archived" });
 }
 
+/** The tables whose removal is written with `state`, so a restore clears it in the same update (RS-12). */
+const TABLES_WITH_REMOVAL: readonly TableName[] = ["interaction", "commitment"];
+
 /**
- * The value a write sets to restore a removed interaction (F-016 CR-F016-01 part B): active again, with `removal`
- * cleared in the same update. Any other table is sent the state alone, and the store refuses it (RS-12).
+ * The value a write sets to restore a removed interaction (F-016 CR-F016-01 part B) or commitment (F-021 CR-F021-01
+ * part D): active again, with `removal` cleared in the same update. Any other table is sent the state alone, and the
+ * store refuses it (RS-12).
  */
 export function restoreBody(table: TableName): Json {
-  return toWriteBody(table, table === "interaction" ? { state: "active", removal: null } : { state: "active" });
+  return toWriteBody(table, TABLES_WITH_REMOVAL.includes(table) ? { state: "active", removal: null } : { state: "active" });
 }
 
 /** The canonical field a column belongs to, for a refusal that names a column (`SRIH:<rule>:<column>`). */

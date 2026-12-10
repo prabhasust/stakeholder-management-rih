@@ -146,7 +146,15 @@ function shareValues(row: RequiredValue, pack: SyntheticDataPack): string[] {
   if (dimension === "sentiment") return interactions.map((item) => item.sentiment ?? "");
   if (dimension === "sensitivity") return interactions.map((item) => item.sensitivity);
   if (dimension === "scope") return interactions.map((item) => item.scope);
-  if (dimension === "status") return commitments.map((item) => item.commitment?.status ?? "");
+  // "Overdue" is not stored: an open or in-progress commitment due before T counts as overdue, and the rest keep their
+  // status word, so each target of SYN 9.3 is read as before (F-021 CR-F021-10).
+  if (dimension === "status") {
+    return commitments.map((item) => {
+      const commitment = item.commitment;
+      if (!commitment) return "";
+      return commitment.status !== "done" && commitment.dueOffsetDays < 0 ? "overdue" : commitment.status;
+    });
+  }
   return commitments.map((item) => item.commitment?.madeBy ?? "").map((madeBy) => (rest.join(" ").endsWith(madeBy) ? madeBy : ""));
 }
 

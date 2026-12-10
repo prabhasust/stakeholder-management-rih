@@ -32,10 +32,19 @@ function nameOf(door: Door): string {
 // F-023 T001 (TS-01): the risk contract likewise, from the first task.
 const RISK_CONTRACT = "specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml";
 
-/** The contracts to check: every one the backend serves, and the records, register, interaction and risk contracts always. */
+// F-025 T001 (TS-01): the relationship contract likewise, from the first task.
+const RELATIONSHIP_CONTRACT = "specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml";
+
+// F-021 T001 (TS-01): the commitment contract likewise, from the first task.
+const COMMITMENT_CONTRACT = "specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml";
+
+// F-026 T001 (TS-01): the accountability contract likewise, from the first task.
+const ACCOUNTABILITY_CONTRACT = "specs/026-accountability-view/contracts/accountability-bff.openapi.yaml";
+
+/** The contracts to check: every one the backend serves, and the records, register, interaction, risk, commitment, relationship and accountability contracts always. */
 function contractsToCheck(): string[] {
   const served = SERVED_CONTRACTS.filter((contract) => contract.servedBy === "backend").map((contract) => contract.path);
-  return [...new Set([...served, RECORDS_CONTRACT, REGISTER_CONTRACT, INTERACTION_CONTRACT, RISK_CONTRACT])];
+  return [...new Set([...served, RECORDS_CONTRACT, REGISTER_CONTRACT, INTERACTION_CONTRACT, RISK_CONTRACT, COMMITMENT_CONTRACT, RELATIONSHIP_CONTRACT, ACCOUNTABILITY_CONTRACT])];
 }
 
 function recordDoorsOf(file: string): Door[] {

@@ -13,7 +13,7 @@ describe("navigation catalogue (FS §9.3)", () => {
     expect(NAVIGATION_CATALOGUE.map((item) => [item.groupKey, item.itemKey, item.title, item.path])).toEqual([
       ["my-work", "home", "Home", "/"],
       ["my-work", "capture-inbox", "Capture inbox", "/capture-inbox"],
-      ["my-work", "my-commitments", "My commitments", "/my-commitments"],
+      ["my-work", "my-commitments", "Commitments", "/my-commitments"],
       ["relationships", "stakeholders", "Stakeholders", "/stakeholders"],
       ["relationships", "organisations", "Organisations", "/organisations"],
       ["relationships", "priority-map", "Priority map", "/priority-map"],
@@ -31,10 +31,10 @@ describe("navigation catalogue (FS §9.3)", () => {
   });
 
   // F-014 CR-F014-03 builds Stakeholders and Organisations, F-016 CR-F016-04 builds Interactions, F-023 CR-F023-04
-  // builds Risks, F-018 CR-F018-05 builds the Capture inbox, F-027 CR-F027-04 builds Dashboards; every other item is
-  // still not built.
-  it("marks home, capture inbox, stakeholders, organisations, interactions, risks and dashboards as built, and nothing else", () => {
-    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "stakeholders", "organisations", "interactions", "risks", "dashboards"]);
+  // builds Risks, F-018 CR-F018-05 builds the Capture inbox, F-021 CR-F021-04 builds Commitments, F-025 CR-F025-05 builds
+  // Priority map, F-026 builds Accountability, F-027 CR-F027-04 builds Dashboards; every other item is still not built.
+  it("marks home, capture inbox, commitments, stakeholders, organisations, priority map, interactions, risks, accountability and dashboards as built, and nothing else", () => {
+    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "priority-map", "interactions", "risks", "accountability", "dashboards"]);
   });
 });
 

@@ -394,6 +394,19 @@ function profileForSeed(identitySeedPath: string | undefined): string | undefine
   return identitySeedPath === undefined ? undefined : TEST_SEED_PROFILE;
 }
 
+/**
+ * The start picks free ports by opening and closing a probe, so two test workers starting at once can be given the same
+ * port. The loser answers "already in use"; it is started again (up to three tries) instead of failing the test. Any other
+ * refusal is returned at once.
+ */
+async function startWhenPortsAreFree(startOptions: StartOptions): Promise<Awaited<ReturnType<typeof startLocalSystem>>> {
+  let result = await startLocalSystem(startOptions);
+  for (let retry = 0; retry < 2 && !result.ok && /already in use/i.test(result.reason); retry += 1) {
+    result = await startLocalSystem(startOptions);
+  }
+  return result;
+}
+
 /** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
 export async function startSystem(options: SystemOptions = {}): Promise<StartedSystem> {
   // The backend runs in this process and checks the harness marker in this process's environment before it mounts a
@@ -424,7 +437,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
   };
-  const result = await startLocalSystem(startOptions);
+  const result = await startWhenPortsAreFree(startOptions);
   if (!result.ok) throw new SystemStartFailed(result.reason, result.failedPart);
 
   const { context } = result.system;
