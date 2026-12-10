@@ -149,6 +149,7 @@ A ministerial letter is about a commitment, came out of a meeting and concerns t
 5. **Given** a user who tries to link a document to a record they may not open, **When** they save, **Then** the hub refuses with the same message it gives for a record that does not exist. **Source**: FS-ACC-04 @ Functional Specification v1.5; **Proposal**.
 6. **Given** a document's links, **When** a user who may update it ends one, **Then** the record no longer lists it. **And when** they try to end the link to the parent, **Then** the hub refuses: the parent link stays while the document exists. **Source**: F-007 FR-003 ("exactly one parent"); **Proposal**.
 7. **Given** a document linked to a record, **When** a user who may open the record may not open the document (for example, it is soft-deleted or being moved), **Then** the record's Documents tab does not list it and no count includes it. **Source**: F-007 Q5 ("must not make a document visible to anyone who may not open its folder"); FS-ACC-04 @ Functional Specification v1.5.
+8. **Given** a document and a person in another scope, or at another sensitivity level, than the document, **When** a user who may update the document links that person with a valid role, **Then** the hub refuses with the same message as for a record of another access level, and nothing changes. **Source**: FR-009, FR-010; BRU-11, FS-ACC-07 @ Functional Specification v1.5; Q3 (assumed - pending review); G2 approval record note (carried to the plan).
 
 ---
 
@@ -308,7 +309,7 @@ Every scenario above runs on data the pack generator produces, with a known righ
 **Linking**
 
 - **FR-009**: Users who may update a document MUST be able to link it to further records they may open of the kinds in FR-001. A further record MUST have the same scope and the same sensitivity as the document (Q3).
-  - A person is not a further record. A link to a person follows FR-010 (a role) and also this rule: the person MUST have the same scope and the same sensitivity as the document, or the link is refused. A restricted document therefore cannot be linked to a general person, and cannot reach a general record through a person.
+  - A person is a parent kind (FR-001), but after upload a person is linked only as a person with a role (FR-010), never as a further record. The kinds of further record are organisation, interaction, commitment, risk, issue and position. A link to a person follows FR-010 (a role) and also this rule: the person MUST have the same scope and the same sensitivity as the document, or the link is refused. A restricted document therefore cannot be linked to a general person, and cannot reach a general record through a person.
   - Any other link MUST be refused with a plain-English reason that does not use the word "scope".
   - A link to a record the user may not open MUST be refused with the same message as a record that does not exist.
   - The document MUST stay in its parent's folder; linking never moves or copies the file.
@@ -392,9 +393,9 @@ Every scenario above runs on data the pack generator produces, with a known righ
   1. **Document records for the existing files**: a Document record in the records seed for each of the 17 files already in the documents seed, with its parent, type, date, labels and links. The files themselves are unchanged.
   2. **A parent of every kind**: at least one new document whose parent is each of person, organisation, interaction, commitment, risk, issue and position, spread across both scopes (Network, Retail-facing) and all three sensitivity levels.
   3. **Correspondence**: formal letters and ministerial correspondence in both scopes, with at least one Ministerial – restricted letter in each scope (SYN 12.2 "restricted letters"; SYN 6.2 beat A4). Papers and schedules (briefing note, board paper extract, technical document) are already in the documents seed.
-  4. **`DOC-MULTI`**: one document linked to at least one record of every other kind in FR-001, all with the same scope and sensitivity.
+  4. **`DOC-MULTI`**: one document linked to at least one record of every further kind (organisation, interaction, commitment, risk, issue, position; a person is linked with a role under item 6), all with the same scope and sensitivity.
   5. **Link refusal inputs**: for `DOC-MULTI`, a record in the other scope and a record at another sensitivity level (Q3), and a record the test user may not open.
-  6. **Person links**: people in two or more roles, of both sides; a person the test user may not open; a link holding a retired role.
+  6. **Person links**: people in two or more roles, of both sides; a person the test user may not open; a person in another scope or at another sensitivity level than the document (Story 3 scenario 8); a link holding a retired role.
   7. **Tags**: every document type of the synthetic list; a document with a retired type; a document with several topics, one of them retired.
   8. **`DOC-LABEL-MISSING`**: a document whose label step failed ("Label not applied").
   9. **`DOC-FILE-MISSING`**: a Document record whose file is not in the documents seed (SYN 12.2 "missing attachments").

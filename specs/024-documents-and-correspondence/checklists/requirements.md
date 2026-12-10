@@ -37,4 +37,5 @@
   - FS-ACC-10, NFR-AI-04, NFR-INT-13, NFR-ARC-02 and NFR open item N9 were cited without a scope-coverage row. Rows were added.
 - Iteration 2: all items pass.
 - Product and system names that come from the baseline are kept because they are the subject of the requirement, not a technology choice: SharePoint (FS-DOC-01), Microsoft 365 co-authoring (FS-DOC-03), labels (FS-DOC-04). Connector and system ids appear only in the governance sections.
+- Plan stage (10 Dec 2026): three changes carried by the G2 record (SCH-01 to SCH-03, `spec-changes.md`). Every item above still passes for the changed text; 0 markers added.
 - 0 `[NEEDS CLARIFICATION]` markers. Five questions have a default applied and marked `(assumed - pending review)` (`clarifications-pending.md`, `assumed=5 open=0`). The reviewer decides them at G2.

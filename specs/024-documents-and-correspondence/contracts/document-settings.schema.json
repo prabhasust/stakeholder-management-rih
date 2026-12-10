@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f024/document-settings",
+  "title": "F-024 document settings (FR-007, FR-008): the value of each srih_setting row, held as JSON text of at most 4,000 characters. Real values are the client's (P-01); this build uses the pack's synthetic values.",
+  "$defs": {
+    "TypeCode": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+    "DocumentTypes": {
+      "description": "Key documents.types. Codes are unique and never removed; a type is retired with active false.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["types"],
+      "properties": {
+        "types": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "name", "active"],
+            "properties": {
+              "code": { "$ref": "#/$defs/TypeCode" },
+              "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "active": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "AllowedFileTypes": {
+      "description": "Key documents.allowedFileTypes. Extensions are unique and never removed; editInMicrosoft365 is true only for docx, xlsx and pptx.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fileTypes"],
+      "properties": {
+        "fileTypes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["extension", "name", "active", "editInMicrosoft365"],
+            "properties": {
+              "extension": { "type": "string", "pattern": "^[a-z0-9]{1,10}$" },
+              "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "active": { "type": "boolean" },
+              "editInMicrosoft365": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "RetentionMapping": {
+      "description": "Key documents.retentionMapping. One retention label per parent kind, each on F-008's retention list (retentionLabels setting); a kind with no entry refuses uploads (no_retention_label).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mappings"],
+      "properties": {
+        "mappings": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["parentTable", "retentionLabelName"],
+            "properties": {
+              "parentTable": { "type": "string", "enum": ["person", "organisation", "interaction", "commitment", "risk", "issue", "position"] },
+              "retentionLabelName": { "type": "string", "minLength": 1, "maxLength": 100 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

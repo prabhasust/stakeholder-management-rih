@@ -4981,3 +4981,221 @@ need the three regenerated statuses and the setting value set back.
 | `specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml` | plan stage | see G3 pack |
 | `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |
+
+## 20. F-024 documents and correspondence (proposed at plan stage; G3)
+
+**Source**: `specs/024-documents-and-correspondence/plan.md`, ADR-F024-01 to ADR-F024-07, CR-F024-01 to CR-F024-06,
+contracts `document-bff.openapi.yaml` (15 operations), `document-settings.schema.json`, `document-screens-ui.md`.
+**Status**: Proposed. Nothing is built yet; the implement stage checks this section against the code.
+
+### 20.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+        |                                          |
+        |                                          +--CON-05 as the user--> SYS-004 SharePoint (documents mock)
+        |                                                                       |
+        |                                                                       +--CON-12 inside the store step, as the user
+        |                                                                          --> SYS-010 Purview labels (labels mock)
+        +--"Edit in Microsoft 365": top-level navigation, the user's own SharePoint sign-in --> SYS-004 (sandbox and live only)
+```
+
+New for F-024:
+- the document doors (5 read, 10 write) and the document screens (Documents tab, document page, upload form, dialogs);
+- seven Document columns and two new Dataverse tables (`srih_documentlink`, `srih_documenthistory`), and a topics
+  association (CR-F024-01);
+- the retention label in F-007's store step and a `relabelDocument` operation (CR-F024-03);
+- the parent-change cascade selects documents by their parent (CR-F024-02 A).
+
+No new external system and no direct call: "Edit in Microsoft 365" is a navigation (ADR-F024-07). F-024 sends nothing
+outside the hub.
+
+### 20.2 Containers (delta)
+
+```text
+Web app
+  features/documents/* (DocumentsTab, DocumentPage with WorkRecordHighlights, UploadForm, ChangeDetailsDialog,
+                        LinkDialogs, HandOverDialog, RemovalDialog, DocumentLabels; document-client, document-messages,
+                        document-registrations)
+  Page /documents/{driveId}/{itemId} (registerFeaturePage "documents"; the address F-019 already writes)
+  Documents tab: person and organisation tabs; interaction, commitment and risk "documents" slot; quick link through
+                 onDocuments (CR-F024-04)
+Backend-for-frontend
+  api/document-doors.ts (tab, page, history, content, settings read), document-write-doors.ts (upload, change, hand
+    over, removal, label retry), document-link-doors.ts (record and person links), document-settings-doors.ts,
+    document-problems.ts
+    --> documents/* (upload-id, upload-checks, document-settings, record-documents, document-page, document-links,
+                     document-history, responsible-person, document-kinds, content-reply)
+    --> documents/documents-gateway.ts (F-007, extended with relabel) --> CON-05 --> CON-12
+    --> F-006 access-reads / access-changes / logged read --> CON-08
+Connectors and mocks
+  CON-08 + records mock (CR-F024-01): Document columns; srih_documentlink; srih_documenthistory; documentTopics;
+           RS-24 (parent fixed), RS-25 (link at the same scope and level), RS-26 (history create and read only);
+           RS-14 cascade selection by parentRecord (CR-F024-02 A)
+  CON-05 (CR-F024-03): retentionLabelName in storeDocument; relabelDocument; any type code; port 1.1.0
+packages/access-model (CR-F024-02 B, C): class business for the two tables; DOCUMENT_SURFACES; probe door ids
+Settings rows: documents.types, documents.allowedFileTypes, documents.retentionMapping (topics: F-014 reference list)
+```
+
+**Trust boundaries**:
+- **B1** browser ↔ backend: user token; every door decides with F-006; file bytes up to 4 MB in a body of at most
+  5,600,000 characters; content sent back with CSP `sandbox` and `nosniff`.
+- **B2** backend ↔ CON-08 as the signed-in user.
+- **B3** backend ↔ CON-05 as the signed-in user (folder permissions per scope and level, NFR-SEC-A10).
+- **B4** CON-05 ↔ CON-12 as the signed-in user, inside the store and relabel steps only (F-007 D1).
+- **B5** browser ↔ SharePoint for "Edit in Microsoft 365": the user's own sign-in; the hub is not on this path.
+
+### 20.3 Data flows
+
+1. **Documents tab**: the record is read as the user, then documents by parent, by record link and by person link
+   (an organisation adds its roll-up), then the documents by `whereIn` (≤ 500). Held moves are left out. Filters,
+   order and counts are worked out over the returned rows.
+2. **Document page**: the document is read by drive and item id as the user. A held move answers `moving` only.
+   Links, people, roles and names are read as the user; hidden ones are not shown or counted. `editAddress` is set only
+   after F-006 `edit` on an Office file.
+3. **Upload**: limits, parent as the user, F-006 `create`, retention mapping, UUID v5 id, CON-05 store (both labels
+   through CON-12), then one change set (record, topics, history, interaction association).
+4. **Open and Download**: document as the user, restricted read logged, CON-05 download as the user, bytes sent and
+   nothing kept.
+5. **Links and changes**: F-006 `edit` on the document, target read as the user at the same scope and level, then a
+   change set with its history row.
+6. **Settings**: hub administrator only; the value is validated; the row applies to the next upload or tag.
+
+### 20.4 Text sequences (each with its failure path)
+
+**S1 — Upload a document to a record**
+
+```text
+Web app -> Backend: POST /api/v1/documents {parentTable, parentId, title, documentType, documentDate, topics, fileName, content}
+                    (token, X-Request-Id, Idempotency-Key)
+Backend: body ≤ 5,600,000 chars; content 1..4,194,304 bytes; fileName rule; extension active; type and topics active
+Backend -> CON-08: read the parent (as the user); read the three settings
+Backend -> F-006: decide create (the parent's scope and level; responsiblePerson = caller)
+Backend: retention label for the parent kind; hubDocumentId = UUIDv5(user|parent|title|sha256)
+Backend -> CON-08: read Document hubDocumentId (as the user)      [exists and allowed -> answered as this upload]
+Backend -> CON-05: storeDocument (as the user; folder of the parent's scope and level; retentionLabelName)
+CON-05 -> SYS-004: upload {hubDocumentId}--{fileName} (conflictBehavior=fail; same bytes = success)
+CON-05 -> CON-12: applyLabels {sensitivity label of the level, retention label} (as the user)
+Backend -> CON-08: change set {create Document, documentTopics, history uploaded, interaction association if any}
+Backend --> Web app: 201 UploadResult {outcome stored | stored_label_not_applied, document}
+
+Failure paths:
+Limits broken -> 400 (file_empty, file_too_large "4 MB", file_type_not_allowed, file_name_refused, required_missing,
+                 not_on_list, retired_value); nothing called
+Body over 5,600,000 characters -> 413 payload_too_large; read no further
+Parent hidden or missing -> 404 one body; Approver or Executive -> 403, logged
+No retention mapping for the kind -> 400 no_retention_label (M-10); no settings -> 400 no_document_settings; nothing stored
+Documents mock down / slow 10 s / 429 / bad data -> 503 store_unavailable (M-23); nothing saved, queued or kept (Q6)
+Labels mock down or monthly cap reached -> file stored; 201 stored_label_not_applied (M-02); "Label not applied"
+Records mock fails after the store -> 503 record_not_saved (M-24); listed nowhere; the same upload again -> 1 file, 1 record
+Same upload twice (same or new Idempotency-Key, or after a restart) -> one file, one record (UUID v5)
+```
+
+**S2 — Open a record's Documents tab with a role filter**
+
+```text
+Web app -> Backend: GET /api/v1/record-documents/person/{id}?role={roleId}
+Backend -> CON-08: read the person (as the user)
+Backend -> CON-08: documents where parentRecord = id; active documentlinks where linkedRecord = id;
+                   active links where person = id and the artefact is a document
+Backend -> CON-08: documents whereIn ids (100 a call, ≤ 500, topics expanded); held moves whereIn ids
+Backend -> CON-08: person links whereIn artefact = visible ids with role = roleId (as the user)
+Backend: filter, order (date desc, title, id), total and filterValues over returned rows
+Backend --> Web app: 200 RecordDocumentsPage
+
+Failure paths:
+Person hidden or missing -> 404 one body
+More than 500 documents, or a link read cut off -> complete=false -> "Showing the first 500 documents…"
+Store down / slow / bad data -> 503 unavailable -> F-013's words; throttled -> 429 with Retry-After
+A role, type or topic the user's rows never hold -> 200 with no rows
+```
+
+**S3 — Open the document page, then open the file**
+
+```text
+Web app -> Backend: GET /api/v1/documents/{driveId}/{itemId}
+Backend -> CON-08: Document where driveId, driveItemId (as the user); held move for it
+Backend -> CON-08: parent, record links, linked records whereIn per kind, person links, people, roles, names (as the user)
+Backend -> F-006: decide edit (actions, editAddress); log the read if restricted
+Backend --> Web app: 200 DocumentPageView (4 highlights, sections, actions, editAddress or null)
+Web app -> Backend: GET /api/v1/documents/{driveId}/{itemId}/content?disposition=inline
+Backend -> CON-08: Document (as the user); Backend -> F-006 access log: restricted read (user, time, document)
+Backend -> CON-05: downloadDocument (as the user)
+Backend --> Web app: 200 bytes (CSP sandbox, nosniff, no-store, Content-Disposition)
+
+Failure paths:
+Hidden, missing or unknown address -> 404 one body (incoming links too)
+Held move -> 200 {id, state: moving} -> M-19 only; content -> 400 document_moving
+Access log down -> 503 log_unavailable, 0 bytes
+File no longer in the store -> 404 field=file -> M-22 "This file can't be found…"; the page is unchanged
+Documents mock down / slow / 429 / bad data on content -> 503 or 429; nothing kept
+```
+
+**S4 — Link a document to a further record**
+
+```text
+Web app -> Backend: POST /api/v1/documents/{d}/{i}/record-links {table: commitment, recordId} (Idempotency-Key)
+Backend -> CON-08: Document (as the user); F-006 decide edit on it
+Backend -> CON-08: the commitment (as the user)
+Backend: same scope and same sensitivity as the document? not already linked? not the parent?
+Backend -> CON-08: change set {create srih_documentlink, history linked}
+Backend --> Web app: 201 DocumentPageView
+
+Failure paths:
+Commitment hidden or missing -> 400 record_not_found (M-12, the same words for both)
+Other scope or level -> 400 different_access_level (M-13; never "scope"); the store copy RS-25 refuses it too
+The parent or an existing link -> 400 already_linked; table person -> 400 (people are linked with a role)
+Not allowed to edit -> 403, logged; stale version on an end -> 412; store down -> 503, nothing changed
+```
+
+**S5 — The parent's sensitivity changes (F-006 cascade; F-007 move)**
+
+```text
+Data steward -> Backend: F-006 scope-change door on the parent (existing)
+Records mock RS-14: documents to move = srih_documents with parentRecord = the parent (CR-F024-02 A); held moves written
+Later, F-006 and F-007 move: CON-05 moveDocument as the user; the label follows the new level
+Web app -> Backend: GET /api/v1/documents/{d}/{i} during the move -> 200 {id, state: moving} (M-19)
+After the move: GET -> the new sensitivity and labels; the document is back in lists
+
+Failure paths:
+A linked person's or further record's scope changes -> no held move for the document; its folder unchanged
+Move incomplete -> F-007's IncompleteMove held by F-006; the page keeps saying "being moved"; nothing from the old folder
+```
+
+**S6 — The hub administrator changes a setting**
+
+```text
+Admin -> Backend: PUT /api/v1/document-settings/documents.types {value} (If-Match: version or new)
+Backend -> F-006: decide create or edit on the setting row (configuration: hub administrator only)
+Backend: validate against document-settings.schema.json; codes never removed; labels on F-008's list
+Backend -> CON-08: create or update the row (as the user, logged)
+Backend --> Admin: 200 DocumentSettingsView; the next upload or tag uses it
+
+Failure paths:
+Any other user -> 403, logged; the row unchanged
+Invalid value -> 400 setting_invalid (M-21); stale If-Match -> 412
+Store down -> 503, nothing changed
+```
+
+### 20.5 Processing locations added by F-024
+
+| Component | Data classes | Location |
+|---|---|---|
+| Document screens and doors | general, general-personal; file bytes in memory only during a call | loopback; hosted by F-011 in Australia |
+| SYS-004 via CON-05; SYS-010 via CON-12; SYS-006 via CON-08 | as the catalogue | the client's tenant and environment (REG-002) |
+
+### 20.6 Rollback (F-024)
+
+1. Revert the F-024 merge commits, with CR-F024-01 to CR-F024-06.
+2. Run `npm run generate` to rebuild the pack version before F-024's.
+3. No data migration in simulated mode: the new columns and tables hold only F-024 rows; F-018 attachments return to
+   the sensitivity label only.
+
+### 20.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/024-documents-and-correspondence/spec.md` | plan stage (SCH-01 to SCH-03) | `db7bce26723d` |
+| `specs/024-documents-and-correspondence/plan.md` | plan stage | see G3 pack |
+| `specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |

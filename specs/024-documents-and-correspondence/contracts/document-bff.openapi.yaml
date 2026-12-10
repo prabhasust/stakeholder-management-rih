@@ -1,0 +1,1050 @@
+openapi: 3.1.0
+info:
+  title: SRIH documents and correspondence doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-024 FR-001 to FR-026. The doors the document screens use: a record's Documents tab, one document's page, its
+    history, opening and downloading the file, the document settings, and the writes (upload, change, hand over, links
+    to further records, links to people with a role, soft delete or archive, label retry, and the hub administrator's
+    settings change). Served by services/bff (research R-01, ADR-F024-01). Every door follows F-013's record-door
+    conventions RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not
+    copied. Every request is decided by F-006's access decision against the current settings, a repeat included
+    (constitution P7); reads run F-006's read sequence and writes F-006's change sequence (decide, log, store call as the
+    signed-in user), failing closed with log_unavailable. A document or record the user may not open is 404, the same
+    body as a missing one (FS-ACC-04). Every list, count, filter value and linked list is worked out only over
+    documents, records and people the user may open (FR-022). Scope is never returned (FS 9.6). The caller's identity
+    and roles come only from the validated token (BE-08, BE-09). File content is never interpreted to build a reply
+    (FR-006). Problem replies, the request identifier, the idempotency key, the security scheme, If-Match, HubUserRef
+    and ReferenceValueRef are F-006's, F-013's and F-014's definitions, referenced (constitution P3); F-024 adds no
+    problem type. A refusal's reason (data-model.md section 7) is carried as the problem type, field and, for a 400,
+    detail holding the message words of document-screens-ui.md. Every object schema sets additionalProperties false.
+    A soft-deleted or archived document takes no further change (document_removed); a document being moved takes none
+    (document_moving).
+  x-srih-feature: F-024
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store throttle that
+  outlasts the connector's retries is also 429 with Retry-After (reads) or 503 store_unavailable (upload: nothing was
+  stored, the user is told to try again; Q6).
+paths:
+  /api/v1/record-documents/{table}/{recordId}:
+    get:
+      operationId: listRecordDocuments
+      summary: One page of a record's Documents tab - the documents linked to it that the signed-in user may open (FR-011, FR-013, FR-022)
+      description: >
+        The record is read as the user first; hidden and missing give one 404 body. Documents are those whose parent is
+        the record, those with an active record link to it, and for a person those with an active person link; for an
+        organisation also those of its people and of the units below it (F-014 rollUpOf, 300 cap). At most 500
+        documents are read; complete is false beyond that, or when a link read for the role filter is cut off, and the
+        screen says so. Documents being moved, soft-deleted or archived are left out unless includeRemoved is true
+        (being moved: always left out). Order: documentDate newest first, then title, then id. Filters are matched over
+        the documents read; q matches every word of the title, ignoring case, never file content. total and every
+        filterValues entry count only documents in rows the user may open. A filter value naming a hidden or unknown
+        type, topic or role gives an empty page, never a different status.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RecordTable'
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/TypeFilter'
+        - $ref: '#/components/parameters/TopicFilter'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateTo'
+        - $ref: '#/components/parameters/Keyword'
+        - $ref: '#/components/parameters/IncludeRemoved'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The page.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordDocumentsPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/documents:
+    post:
+      operationId: uploadDocument
+      summary: Upload a file to a record the user may open; the record becomes its parent (FR-001 to FR-006)
+      description: >
+        Order (research R-05, plan "Access design"): (1) input limits, before any store call - body at most 5,600,000
+        characters; content decodes to 1 to 4,194,304 bytes (file_empty, file_too_large); fileName matches F-007's rule
+        (file_name_refused) and its extension is active on documents.allowedFileTypes (file_type_not_allowed); title,
+        documentType, documentDate present (required_missing); documentType and each topic active on their lists
+        (not_on_list, retired_value); (2) the parent is read as the user - hidden and missing give one 404 body; (3) F-006
+        create on the proposed Document with the parent's scope and sensitivity and the caller as responsiblePerson -
+        otherwise 403; (4) documents.retentionMapping has a label for the parent's kind (no_retention_label) and the
+        settings exist (no_document_settings); (5) hubDocumentId is UUID v5 of user, parent, title and content hash;
+        an existing Document with that id, allowed to the caller, is answered as this upload (no second file or
+        record); (6) F-007 storeDocument as the user with the parent's folder, the sensitivity label of the parent's
+        level and the retention label (CR-F024-03); the store down, slow, throttled or bad data gives 503
+        store_unavailable and nothing is saved, queued or kept (Q6); (7) one change set - the Document record, its
+        topics, its uploaded history row, and for an interaction parent F-016's documents association; failure gives
+        503 record_not_saved and a retry finishes it without a second file. A repeat of the same Idempotency-Key is
+        decided again before any kept reply.
+      x-srih-door-kind: write
+      x-srih-body-limit: 5600000
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UploadRequest'}
+      responses:
+        '201':
+          description: Stored. outcome says whether both labels were applied.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UploadResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/documents/{driveId}/{itemId}:
+    get:
+      operationId: getDocument
+      summary: One document's page as the signed-in user sees it (FR-014, FR-015, FR-016, FR-017, FR-020)
+      description: >
+        The Document record is found by driveId and driveItemId as the user; hidden, missing and unknown give one 404
+        body (FR-017). A document with a held move answers state moving and nothing else (FR-020). Otherwise the
+        highlights (exactly four facts), details, labels, linked records (parent marked), linked people with roles and
+        actions, each linked record or person shown only if the user may open it and counted only then. editAddress is
+        set only for a Word, Excel or PowerPoint file when F-006 allows edit (FR-016). A restricted document's read is
+        logged by F-006 before the reply, failing closed.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: The document.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: changeDocument
+      summary: Change a document's title, type, date or topics (FR-007, FR-018)
+      description: >
+        F-006 edit on the Document read as the user; If-Match is its version. Only the properties sent change; at least
+        one is required. documentType and new topics must be active on their lists; a retired value already held may be
+        kept. One history row per changed field in the same change set (FR-021).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DocumentChange'}
+      responses:
+        '200': {$ref: '#/components/responses/DocumentChanged'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/documents/{driveId}/{itemId}/history:
+    get:
+      operationId: listDocumentHistory
+      summary: The document's history, newest first (FR-021)
+      description: >
+        Entries naming a linked record or person the user may not open are left out and not counted (FR-022). Never
+        file content.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of history.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentHistoryPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/documents/{driveId}/{itemId}/content:
+    get:
+      operationId: openDocumentContent
+      summary: Open or download the file through the hub (FR-015)
+      description: >
+        The Document record is read and decided as the user first (404 one body). A restricted document's read is
+        logged before any byte is sent (log_unavailable fails closed). Then F-007 downloadDocument as the user. A file
+        the store no longer has is 404 with field file (file_missing, "This file can't be found"); a document being
+        moved is 400 document_moving. The bytes are sent with Content-Security-Policy sandbox, X-Content-Type-Options
+        nosniff and Cache-Control no-store; the hub never interprets them (FR-006) and keeps no copy (FR-002).
+      x-srih-door-kind: read
+      x-srih-access-probe: documents-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+        - name: disposition
+          in: query
+          required: false
+          schema: {type: string, enum: [inline, attachment], default: attachment, x-data-class: general}
+      responses:
+        '200':
+          description: The file. Content-Type is the stored type; Content-Disposition carries the stored file name.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+            Content-Disposition: {schema: {type: string, maxLength: 300}}
+            Content-Security-Policy: {schema: {type: string, const: sandbox}}
+            X-Content-Type-Options: {schema: {type: string, const: nosniff}}
+          content:
+            application/octet-stream:
+              schema: {type: string, contentEncoding: binary, maxLength: 4194304, x-data-class: restricted}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/documents/{driveId}/{itemId}/responsible-person:
+    put:
+      operationId: changeDocumentResponsiblePerson
+      summary: Hand the document to another hub user (FR-018)
+      description: >
+        F-006 edit on the Document as the caller. The named user must be a hub user who may open the document and whose
+        roles give edit on documents in its scope (F-014 accessOfNamedUser and mayOpen); otherwise
+        responsible_cannot_hold and the earlier person is kept. A responsible-changed history row in the same change set.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResponsiblePersonChange'}
+      responses:
+        '200': {$ref: '#/components/responses/DocumentChanged'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/documents/{driveId}/{itemId}/record-links:
+    post:
+      operationId: addDocumentRecordLink
+      summary: Link the document to a further record (FR-009, FR-012)
+      description: >
+        Decided by F-006 edit on the document alone, read as the user (the F-023 B1 pattern); the target is read as the
+        user - hidden and missing give record_not_found with the same words. table person is refused (a person is
+        linked with a role, addDocumentPersonLink). The target's scope and sensitivity must equal the document's
+        (different_access_level; the message never says "scope"). The parent, or an existing active link, is
+        already_linked. Never moves or copies the file. A linked history row in the same change set.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordLinkRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/DocumentChangedCreated'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/documents/{driveId}/{itemId}/record-links/{linkId}/end:
+    post:
+      operationId: endDocumentRecordLink
+      summary: End a link to a further record (archives the link; FR-009)
+      description: >
+        Decided by F-006 edit on the document alone. The link is read as the user and must belong to this document;
+        missing, hidden, already ended or on another document is the one 404. The parent is not a link row and cannot
+        be ended (parent_link_cannot_end when linkId names the parent record). If-Match is the link's version.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/LinkId'
+      responses:
+        '200': {$ref: '#/components/responses/DocumentChanged'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/documents/{driveId}/{itemId}/people:
+    post:
+      operationId: addDocumentPersonLink
+      summary: Link a person to the document with one role (FR-010)
+      description: >
+        Decided by F-006 edit on the document alone. The person is read as the user (record_not_found, same words as
+        missing). The person's scope and sensitivity must equal the document's (different_access_level). The role's
+        side must match the person's type (wrong_side_role); a retired role is refused (retired_value); a second active
+        link for the same person and role is already_linked. A person-linked history row in the same change set.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PersonLinkRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/DocumentChangedCreated'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/documents/{driveId}/{itemId}/people/{linkId}/end:
+    post:
+      operationId: endDocumentPersonLink
+      summary: End a person link (archives the link; FR-010)
+      description: >
+        Decided by F-006 edit on the document alone. The link's artefact must be this document; otherwise the one 404.
+        If-Match is the link's version. A person-unlinked history row in the same change set.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/LinkId'
+      responses:
+        '200': {$ref: '#/components/responses/DocumentChanged'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/documents/{driveId}/{itemId}/removal:
+    post:
+      operationId: removeDocument
+      summary: Soft delete (S&E Lead) or archive (Data Steward) a document; never a delete (FR-019)
+      description: >
+        F-006 delete on the Document with the condition soft-delete or archive, read as the user; otherwise 403. Sets
+        removal and state archived in one change set with its history row; links, labels and history are kept; the file
+        stays in the store (F-007 has no delete). No door brings a document back in this build (DEC-F024-05).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RemovalRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/DocumentChanged'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/documents/{driveId}/{itemId}/label-retry:
+    post:
+      operationId: retryDocumentLabel
+      summary: Try the labels again on a document whose label step failed (FR-003)
+      description: >
+        F-006 edit on the Document. Only when labelState is not_applied (label_already_applied otherwise). F-007
+        relabelDocument as the user (CR-F024-03) with the parent kind's retention label; F-024 makes no label call of its
+        own. The Document's labels and labelState are written from the outcome with a label-retried history row. A
+        failure leaves labelState not_applied and answers 200 with outcome label_not_applied.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/DriveId'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: The outcome and the document as it is now.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LabelRetryResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/document-settings:
+    get:
+      operationId: getDocumentSettings
+      summary: The document type list, allowed file types and retention mapping (FR-007, FR-008)
+      description: >
+        Any signed-in hub user whose roles give F-006 view on configuration. A missing or unreadable row is value null
+        and version null (uploads are then refused, no_document_settings). Read on every call; nothing cached.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSettingsView'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/document-settings/{key}:
+    put:
+      operationId: changeDocumentSetting
+      summary: The hub administrator changes one document setting, with no code release (FR-008)
+      description: >
+        F-006 create (no row yet) or edit on the setting row - configuration class, the hub administrator alone; anyone
+        else 403, logged, the setting unchanged. The value is checked against document-settings.schema.json and the
+        rules of data-model.md section 6 (setting_invalid): codes unique and never removed (retire with active false);
+        editInMicrosoft365 only for docx, xlsx, pptx; every retention label on F-008's retention list. Applies to the
+        next upload or tag.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SettingIfMatch'
+        - name: key
+          in: path
+          required: true
+          schema: {type: string, enum: [documents.types, documents.allowedFileTypes, documents.retentionMapping], x-data-class: general}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingChange'}
+      responses:
+        '200':
+          description: Changed; the settings as they are now.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentSettingsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    RecordTable:
+      name: table
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/RecordKind'}
+    RecordId:
+      name: recordId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    DriveId:
+      name: driveId
+      in: path
+      required: true
+      description: F-007's identifier rule (GRAPH_ID).
+      schema: {type: string, pattern: '^[A-Za-z0-9!_-]{1,128}$', x-data-class: general}
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9!_-]{1,128}$', x-data-class: general}
+    LinkId:
+      name: linkId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    IfMatch:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+    SettingIfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: >
+        The setting row's version as last read (DocumentSettingsView.*.version), or the literal value new when no row
+        exists yet. Any other value, or new when a row exists, is 412 and nothing changes (F-023's SettingIfMatch rule).
+      schema: {type: string, minLength: 1, maxLength: 100, x-data-class: general}
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    TypeFilter:
+      name: type
+      in: query
+      required: false
+      schema: {$ref: '#/components/schemas/TypeCode'}
+    TopicFilter:
+      name: topic
+      in: query
+      required: false
+      schema: {type: string, format: uuid, x-data-class: general}
+    RoleFilter:
+      name: role
+      in: query
+      required: false
+      description: A role id (stakeholder or client side). A document matches when any person link the user may open holds it (FR-011).
+      schema: {type: string, format: uuid, x-data-class: general}
+    DateFrom:
+      name: from
+      in: query
+      required: false
+      description: documentDate on or after this date. After to is 400 naming from.
+      schema: {type: string, format: date, x-data-class: general}
+    DateTo:
+      name: to
+      in: query
+      required: false
+      schema: {type: string, format: date, x-data-class: general}
+    Keyword:
+      name: q
+      in: query
+      required: false
+      description: Every word appears in the title, ignoring case; matched over the documents already read; never file content; never logged (BE-20).
+      schema: {type: string, minLength: 2, maxLength: 100, x-data-class: general-personal}
+    IncludeRemoved:
+      name: includeRemoved
+      in: query
+      required: false
+      description: Also list soft-deleted and archived documents (FR-019).
+      schema: {type: boolean, default: false, x-data-class: general}
+  responses:
+    BadRequest:
+      description: An input outside the limits, an undeclared property, or a refusal of data-model.md section 7; field names it and detail holds the message words.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No valid token (urn:srih:problem:not_signed_in). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: F-006 refused the action (urn:srih:problem:not_allowed), logged. Nothing changed. One body for every reason.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: >
+        The record, document or link is missing or the user may not open it - one body for both (FS-ACC-04). The one
+        exception, field file, is sent only after the document itself was allowed: the store no longer has the file.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Stale If-Match (412, urn:srih:problem:conflict). Nothing changed; the other change is kept.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TooLarge:
+      description: The request body is over 5,600,000 characters (urn:srih:problem:payload_too_large); read no further, nothing stored.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the rate limit or the store throttled (urn:srih:problem:throttled). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: A store is down, slow past the time-out, or sent bad data; or the access log could not be written (unavailable, log_unavailable). No partial reply.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: >
+        Nothing written (unavailable, log_unavailable; for an upload store_unavailable - nothing stored, saved or
+        queued), or the file was stored and the record was not (record_not_saved - a retry finishes it without a second
+        file), or the store timed out after a change set was sent (outcome_unknown). A change set is never half applied.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    DocumentChanged:
+      description: Changed; the document as the caller now sees it.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/DocumentView'}
+    DocumentChangedCreated:
+      description: Linked; the document as the caller now sees it.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/DocumentView'}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    ReferenceValueRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/ReferenceValueRef'
+    DocumentTypesSetting:
+      $ref: 'document-settings.schema.json#/$defs/DocumentTypes'
+    AllowedFileTypesSetting:
+      $ref: 'document-settings.schema.json#/$defs/AllowedFileTypes'
+    RetentionMappingSetting:
+      $ref: 'document-settings.schema.json#/$defs/RetentionMapping'
+    RecordKind:
+      type: string
+      enum: [person, organisation, interaction, commitment, risk, issue, position]
+      x-data-class: general
+    FurtherRecordKind:
+      description: A person is not a further record; it is linked with a role (addDocumentPersonLink).
+      type: string
+      enum: [organisation, interaction, commitment, risk, issue, position]
+      x-data-class: general
+    TypeCode:
+      type: string
+      pattern: '^[a-z][a-z0-9-]{0,39}$'
+      description: Same rule as document-settings.schema.json TypeCode.
+      x-data-class: general
+    TypeRef:
+      type: object
+      additionalProperties: false
+      required: [code, name, retired]
+      properties:
+        code: {$ref: '#/components/schemas/TypeCode'}
+        name: {type: string, minLength: 1, maxLength: 60, x-data-class: general}
+        retired: {type: boolean, x-data-class: general}
+    LabelState:
+      type: string
+      enum: [applied, not_applied]
+      x-data-class: general
+    Removal:
+      type: [string, 'null']
+      enum: [soft-deleted, archived, null]
+      x-data-class: general
+    RecordRef:
+      type: object
+      additionalProperties: false
+      required: [table, recordId, title]
+      properties:
+        table: {$ref: '#/components/schemas/RecordKind'}
+        recordId: {type: string, format: uuid, x-data-class: general}
+        title: {type: string, maxLength: 200, x-data-class: general}
+    RecordLinkRef:
+      type: object
+      additionalProperties: false
+      required: [linkId, isParent, record]
+      properties:
+        linkId: {type: [string, 'null'], format: uuid, description: null for the parent, x-data-class: general}
+        version: {type: string, maxLength: 64, x-data-class: general}
+        isParent: {type: boolean, x-data-class: general}
+        record: {$ref: '#/components/schemas/RecordRef'}
+    PersonLinkRef:
+      type: object
+      additionalProperties: false
+      required: [linkId, version, person, role]
+      properties:
+        linkId: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 64, x-data-class: general}
+        person: {$ref: '#/components/schemas/RecordRef'}
+        role:
+          type: object
+          additionalProperties: false
+          required: [id, name, side, retired]
+          properties:
+            id: {type: string, format: uuid, x-data-class: general}
+            name: {type: string, maxLength: 200, x-data-class: general}
+            side: {type: string, enum: [stakeholder, client], x-data-class: general}
+            retired: {type: boolean, x-data-class: general}
+    DocumentRow:
+      type: object
+      additionalProperties: false
+      required: [id, driveId, itemId, title, documentType, documentDate, sensitivity, labelState, removal, isParent]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        driveId: {type: string, maxLength: 128, x-data-class: general}
+        itemId: {type: string, maxLength: 128, x-data-class: general}
+        title: {type: string, minLength: 1, maxLength: 200, description: Plain text; never markup (FR-006)., x-data-class: general}
+        documentType: {$ref: '#/components/schemas/TypeRef'}
+        documentDate: {type: string, format: date, x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        labelState: {$ref: '#/components/schemas/LabelState'}
+        removal: {$ref: '#/components/schemas/Removal'}
+        isParent: {type: boolean, description: This record is the document's parent ("Stored with")., x-data-class: general}
+    FilterValues:
+      type: object
+      additionalProperties: false
+      required: [types, topics, roles]
+      properties:
+        types:
+          type: array
+          maxItems: 40
+          items: {$ref: '#/components/schemas/TypeRef'}
+        topics:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/ReferenceValueRef'}
+        roles:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/ReferenceValueRef'}
+    RecordDocumentsPage:
+      type: object
+      additionalProperties: false
+      required: [rows, total, complete, filterValues, actions]
+      properties:
+        rows:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/DocumentRow'}
+        total: {type: integer, minimum: 0, maximum: 500, x-data-class: general}
+        complete: {type: boolean, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+        filterValues: {$ref: '#/components/schemas/FilterValues'}
+        actions:
+          type: object
+          additionalProperties: false
+          required: [upload, link]
+          properties:
+            upload: {type: boolean, x-data-class: general}
+            link: {type: boolean, x-data-class: general}
+    DocumentLabels:
+      type: object
+      additionalProperties: false
+      required: [labelState, sensitivityLabel, retentionLabel]
+      properties:
+        labelState: {$ref: '#/components/schemas/LabelState'}
+        sensitivityLabel: {type: [string, 'null'], maxLength: 100, x-data-class: general}
+        retentionLabel: {type: [string, 'null'], maxLength: 100, x-data-class: general}
+    DocumentActions:
+      type: object
+      additionalProperties: false
+      required: [open, download, editInMicrosoft365, change, link, handOver, softDelete, archive, retryLabel]
+      properties:
+        open: {type: boolean}
+        download: {type: boolean}
+        editInMicrosoft365: {type: boolean}
+        change: {type: boolean}
+        link: {type: boolean}
+        handOver: {type: boolean}
+        softDelete: {type: boolean}
+        archive: {type: boolean}
+        retryLabel: {type: boolean}
+    DocumentView:
+      oneOf:
+        - {$ref: '#/components/schemas/DocumentPageView'}
+        - {$ref: '#/components/schemas/DocumentMovingView'}
+    DocumentMovingView:
+      description: A held move; nothing from the old folder is shown (FR-020).
+      type: object
+      additionalProperties: false
+      required: [id, state]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        state: {type: string, const: moving, x-data-class: general}
+    DocumentPageView:
+      type: object
+      additionalProperties: false
+      required: [id, driveId, itemId, version, state, sensitivity, highlights, details, labels, linkedRecords, linkedRecordsCount, linkedPeople, linkedPeopleCount, actions, editAddress]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        driveId: {type: string, maxLength: 128, x-data-class: general}
+        itemId: {type: string, maxLength: 128, x-data-class: general}
+        version: {type: string, maxLength: 64, x-data-class: general}
+        state: {type: string, enum: [active, soft-deleted, archived], x-data-class: general}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        highlights:
+          type: object
+          additionalProperties: false
+          required: [documentType, documentDate, storedWith, responsiblePerson]
+          properties:
+            documentType: {$ref: '#/components/schemas/TypeRef'}
+            documentDate: {type: string, format: date, x-data-class: general}
+            storedWith:
+              description: The parent; null only when the user may not open the parent (it is then not named).
+              oneOf:
+                - {$ref: '#/components/schemas/RecordRef'}
+                - {type: 'null'}
+            responsiblePerson: {$ref: '#/components/schemas/HubUserRef'}
+        details:
+          type: object
+          additionalProperties: false
+          required: [title, documentType, documentDate, topics, fileName, fileSize]
+          properties:
+            title: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
+            documentType: {$ref: '#/components/schemas/TypeRef'}
+            documentDate: {type: string, format: date, x-data-class: general}
+            topics:
+              type: array
+              maxItems: 20
+              items: {$ref: '#/components/schemas/ReferenceValueRef'}
+            fileName: {type: string, minLength: 1, maxLength: 120, x-data-class: general}
+            fileSize: {type: integer, minimum: 1, maximum: 4194304, x-data-class: general}
+        labels: {$ref: '#/components/schemas/DocumentLabels'}
+        linkedRecords:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/RecordLinkRef'}
+        linkedRecordsCount: {type: integer, minimum: 0, x-data-class: general}
+        linkedPeople:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/PersonLinkRef'}
+        linkedPeopleCount: {type: integer, minimum: 0, x-data-class: general}
+        actions: {$ref: '#/components/schemas/DocumentActions'}
+        editAddress:
+          type: [string, 'null']
+          maxLength: 2100
+          description: The file's own SharePoint address for editing, only for docx, xlsx and pptx and only when F-006 allows edit (FR-016, ADR-F024-07).
+          x-data-class: general
+    HistoryEntry:
+      type: object
+      additionalProperties: false
+      required: [action, field, from, to, linked, by, on]
+      properties:
+        action: {type: string, enum: [uploaded, changed, linked, unlinked, person-linked, person-unlinked, responsible-changed, soft-deleted, archived, label-retried], x-data-class: general}
+        field: {type: [string, 'null'], enum: [title, documentType, documentDate, topics, responsiblePerson, null], x-data-class: general}
+        from: {type: [string, 'null'], maxLength: 400, x-data-class: general}
+        to: {type: [string, 'null'], maxLength: 400, x-data-class: general}
+        linked:
+          oneOf:
+            - {$ref: '#/components/schemas/RecordRef'}
+            - {type: 'null'}
+        by: {$ref: '#/components/schemas/HubUserRef'}
+        on: {type: string, format: date-time, x-data-class: general}
+    DocumentHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [entries, total]
+      properties:
+        entries:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/HistoryEntry'}
+        total: {type: integer, minimum: 0, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    UploadRequest:
+      type: object
+      additionalProperties: false
+      required: [parentTable, parentId, title, documentType, documentDate, fileName, content]
+      properties:
+        parentTable: {$ref: '#/components/schemas/RecordKind'}
+        parentId: {type: string, format: uuid, x-data-class: general}
+        title: {type: string, maxLength: 200, description: 1 to 200 characters after trimming (required_missing when empty)., x-data-class: general}
+        documentType: {type: string, maxLength: 100, x-data-class: general}
+        documentDate: {type: string, format: date, x-data-class: general}
+        topics:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, format: uuid, x-data-class: general}
+        fileName: {type: string, maxLength: 120, x-data-class: general}
+        content:
+          type: string
+          contentEncoding: base64
+          maxLength: 5592408
+          description: The file bytes, base64. Decoded 1 to 4,194,304 bytes (file_empty, file_too_large). Never logged.
+          x-data-class: restricted
+    UploadResult:
+      type: object
+      additionalProperties: false
+      required: [outcome, document]
+      properties:
+        outcome: {type: string, enum: [stored, stored_label_not_applied], x-data-class: general}
+        document: {$ref: '#/components/schemas/DocumentPageView'}
+    DocumentChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: {type: string, maxLength: 200, x-data-class: general}
+        documentType: {type: string, maxLength: 100, x-data-class: general}
+        documentDate: {type: string, format: date, x-data-class: general}
+        topics:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, format: uuid, x-data-class: general}
+    ResponsiblePersonChange:
+      type: object
+      additionalProperties: false
+      required: [responsiblePerson]
+      properties:
+        responsiblePerson: {type: string, format: uuid, x-data-class: general-personal}
+    RecordLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [table, recordId]
+      properties:
+        table: {$ref: '#/components/schemas/FurtherRecordKind'}
+        recordId: {type: string, format: uuid, x-data-class: general}
+    PersonLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [personId, roleId]
+      properties:
+        personId: {type: string, format: uuid, x-data-class: general}
+        roleId: {type: string, format: uuid, x-data-class: general}
+    RemovalRequest:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [soft-deleted, archived], x-data-class: general}
+    LabelRetryResult:
+      type: object
+      additionalProperties: false
+      required: [outcome, document]
+      properties:
+        outcome: {type: string, enum: [labelled, label_not_applied], x-data-class: general}
+        document: {$ref: '#/components/schemas/DocumentPageView'}
+    SettingChange:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          description: The new value in the shape of the key's definition in document-settings.schema.json.
+          oneOf:
+            - {$ref: '#/components/schemas/DocumentTypesSetting'}
+            - {$ref: '#/components/schemas/AllowedFileTypesSetting'}
+            - {$ref: '#/components/schemas/RetentionMappingSetting'}
+    SettingSlot:
+      type: object
+      additionalProperties: false
+      required: [value, version]
+      properties:
+        value: {description: The stored value, or null when there is no row or it cannot be read.}
+        version: {type: [string, 'null'], maxLength: 64, x-data-class: general}
+    DocumentSettingsView:
+      type: object
+      additionalProperties: false
+      required: [types, allowedFileTypes, retentionMapping]
+      properties:
+        types:
+          allOf:
+            - {$ref: '#/components/schemas/SettingSlot'}
+            - properties:
+                value:
+                  oneOf:
+                    - {$ref: '#/components/schemas/DocumentTypesSetting'}
+                    - {type: 'null'}
+        allowedFileTypes:
+          allOf:
+            - {$ref: '#/components/schemas/SettingSlot'}
+            - properties:
+                value:
+                  oneOf:
+                    - {$ref: '#/components/schemas/AllowedFileTypesSetting'}
+                    - {type: 'null'}
+        retentionMapping:
+          allOf:
+            - {$ref: '#/components/schemas/SettingSlot'}
+            - properties:
+                value:
+                  oneOf:
+                    - {$ref: '#/components/schemas/RetentionMappingSetting'}
+                    - {type: 'null'}
