@@ -116,7 +116,7 @@ A person runs it in a sandbox or client environment; agents run it only against 
 | Step | Identity | Named owner | What it does |
 |---|---|---|---|
 | `--step prepare` | the signed-in hub administrator, through CON-08 | tech lead | items 1 to 5 below |
-| `--step check` | **the listed backend service identity, count-only query** (P6) | **tech lead** | "nothing lost" check, item 6 |
+| `--step check` | **the listed backend service identity, count-only query** (P6). It runs **where the backend already holds that identity, never from a workstation**, and the identity's credential is not copied anywhere (G3 item 4, T004) | **tech lead** | "nothing lost" check, item 6 |
 | `--step archive --check-report <file>` | the signed-in hub administrator | tech lead | item 7; refuses to run without a passing report from step 2 |
 
 1. Read `statusRating.scale` and `sentiment.scale`. Each must hold exactly 4 and 3 comma-separated names. Read `commitment.reminders`: it must be the FS §5.4 prose or already `[7,1,0]`. Otherwise stop with "row not as expected" and change nothing.
@@ -128,6 +128,7 @@ A person runs it in a sandbox or client environment; agents run it only against 
    - count the records with the field set;
    - count the records holding each known code (the codes of items 2 and 3), and add them;
    - the two totals must be equal. If they differ, a record holds a code with no row: report the field and the two numbers, and fail. No content or id is read.
+   - **Column read permission (G3 item 3, T003).** `interaction.sentiment`, `assessment.sentiment` and `assessment.statusRating` are secured columns: F-006's `access.hiddenFields` hides every `opinion` field (`specs/006-access-model/data-model.md`, setting `access.hiddenFields`; confirmed against `packages/access-model/settings.ts`) from a role without the column profile. The service identity therefore needs **read permission on the columns `srih_sentiment` and `srih_statusrating`** for the count to see them. **Without it, both totals read as zero and match falsely.** Before `archive`, the tech lead compares the report's totals with the answer key's expected **non-zero** `codeCounts` and stops if they are zero or differ (T021 asserts the report totals equal the key's non-zero `codeCounts`).
 7. Archive (`state: archived`) the two scale setting rows, so there is one definition of each scale (P3).
 
 A second run of any step changes nothing. No interaction or assessment is written. The script is a deployment step: it writes no F-006 log entry, and the store's own audit records its writes. The answer key's count of records per code (Story 8 scenario 1) is compared before and after (T-AMIG-01).
@@ -391,7 +392,8 @@ The page shows F-008's `AccessReport` exactly as `GET /bff/v1/security/access-re
 - `measures`: each measure's target, value and status, before and after the scripted target change and manual result;
 - `doorOutcomes`: each seeded user × each F-034 door, `allowed` or `refused`;
 - `navigation`: Admin and Access report shown or not, per seeded user;
-- `accessReportPeriods`: `fromOffsetMinutes`, `toOffsetMinutes` (§5.1a) and the expected entries or refusal per period.
+- `accessReportPeriods`: `fromOffsetMinutes`, `toOffsetMinutes` (§5.1a) and the expected entries or refusal per period;
+- `retiredRoleFilter` (threat I-34-09, T014): the hidden-link case. The pack holds a retired role carried **only** on one interaction's link to a person. One named seeded engager cannot open that interaction and another can; both see the person in the register list. The entry names the person (`personId`), the role (`roleId`) and both engagers with `expected`: `absent` for the first (the retired role is not offered in the register's role filter, so nothing shows that a hidden link exists) and `offered` for the second.
 
 Each entry names its `seedItemIds` and `testIds`. The key is written before the items, with a generation log (SYN-KEY-01), and is never loaded into the hub (T-ADKEY-03).
 

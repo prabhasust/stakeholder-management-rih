@@ -92,7 +92,8 @@
       { "itemKey": "dashboards", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "briefings", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "data-quality", "roles": ["se_lead", "data_steward"] },
-      { "itemKey": "admin", "roles": ["hub_administrator"] }
+      { "itemKey": "admin", "roles": ["hub_administrator"] },
+      { "itemKey": "access-report", "roles": ["compliance_reviewer"] }
     ]
   }
 }

@@ -26,7 +26,7 @@ const EXPECTED: Record<HubRoleId, string[]> = {
   data_steward: ["home", ...BUSINESS_ITEMS, "data-quality"],
   executive: ["home", ...BUSINESS_ITEMS],
   hub_administrator: ["home", "admin"],
-  compliance_reviewer: ["home"],
+  compliance_reviewer: ["home", "access-report"], // F-034 (CR-07): the access report is the reviewer's page
   support_admin: ["home"],
 };
 
@@ -41,8 +41,8 @@ describe("allowedItemKeys", () => {
     expect(allowedItemKeys(["hub_administrator", "data_steward"], rows)).toEqual([...EXPECTED.data_steward, "admin"]);
   });
 
-  it("gives Compliance Reviewer and Support Admin Home only, and Hub Administrator Home and Admin", () => {
-    expect(allowedItemKeys(["compliance_reviewer"], rows)).toEqual(["home"]);
+  it("gives Support Admin Home only, Compliance Reviewer Home and Access report, and Hub Administrator Home and Admin", () => {
+    expect(allowedItemKeys(["compliance_reviewer"], rows)).toEqual(["home", "access-report"]);
     expect(allowedItemKeys(["support_admin"], rows)).toEqual(["home"]);
     expect(allowedItemKeys(["hub_administrator"], rows)).toEqual(["home", "admin"]);
   });

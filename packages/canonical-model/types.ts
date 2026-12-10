@@ -91,7 +91,8 @@ export interface Interaction extends RecordBase, Responsible {
   outcomes?: string;
   notes?: string | null;
   stakeholderViews?: string | null;
-  sentiment?: "positive" | "neutral" | "negative" | null;
+  /** F-034 CR-03: a code of an active `rating-value` row of scale `sentiment` (RS-21), no longer a fixed three. */
+  sentiment?: string | null;
   /** Why the interaction is out of the default lists; empty while it is active (FR-035). Written with `state`. */
   removal?: "archived" | "soft-deleted" | null;
   /** F-018: a SHA-256 of the meeting's or email's own identity, so a second capture of it is recognised. */
@@ -241,7 +242,8 @@ export interface RelationshipAssignment extends RecordBase {
 export interface Assessment extends RecordBase {
   stakeholder?: string;
   statusRating?: "strong" | "steady" | "cooling" | "at-risk" | null;
-  sentiment?: "positive" | "neutral" | "negative" | null;
+  /** F-034 CR-03: a code of an active `rating-value` row of scale `sentiment` (RS-21), no longer a fixed three. */
+  sentiment?: string | null;
   power?: number | null;
   proximity?: number | null;
   interest?: number | null;
@@ -376,6 +378,39 @@ export interface Category extends RecordBase {
   active?: boolean;
 }
 
+/** F-034 CR-03 (data-model 2.1): the code is what an interaction holds, the name is what a person reads. */
+export interface InteractionType extends RecordBase {
+  code?: string;
+  name?: string;
+  internalOnly?: boolean;
+  active?: boolean;
+}
+
+/** F-034 CR-03 (data-model 2.2): one value of the status-rating scale or the sentiment scale. */
+export interface RatingValue extends RecordBase {
+  scale?: "status-rating" | "sentiment";
+  code?: string;
+  name?: string;
+  order?: number;
+  active?: boolean;
+}
+
+/** F-034 CR-04 (data-model 6): a manual success measure result; create only (RS-22). */
+export interface MeasureResult extends RecordBase {
+  measure?: "six-week-question" | "ai-trust-permission-tests";
+  met?: boolean;
+  checkedOn?: string;
+  checkedBy?: string;
+  note?: string;
+}
+
+/** F-034 CR-04 (data-model 5.2): one mark per week, user and kind; created only by the service identity (RS-23). */
+export interface WeeklyActivity extends RecordBase {
+  weekStart?: string;
+  user?: string;
+  mark?: "held-business-role" | "opened";
+}
+
 export interface Setting extends RecordBase {
   key?: string;
   value?: string;
@@ -452,6 +487,9 @@ export interface AccessLogEntryRow {
   partCount?: number;
   fieldNames?: string;
   settingKey?: string;
+  /** F-034 CR-05: the values of a configuration or totals change, cut at 4,000 characters (data-model 8). */
+  oldValue?: string;
+  newValue?: string;
   oldValueHash?: string;
   newValueHash?: string;
   oldScope?: Scope;
@@ -510,6 +548,10 @@ export interface TableTypes {
   "migration-row": MigrationRow;
   topic: Topic;
   category: Category;
+  "interaction-type": InteractionType;
+  "rating-value": RatingValue;
+  "measure-result": MeasureResult;
+  "weekly-activity": WeeklyActivity;
   setting: Setting;
   "ai-field-mode": AiFieldMode;
   "elevation-request": ElevationRequestRow;
@@ -531,6 +573,8 @@ export const TABLE_NAMES = [
   "position-version", "commitment", "risk", "document", "relationship-assignment", "assessment",
   "capture-item", "briefing-pack", "briefing-source", "ai-suggestion", "knowledge-session",
   "migration-batch", "migration-row", "topic", "category", "setting", "ai-field-mode",
+  // F-034 CR-03: the two reference tables that replace the fixed lists of interaction types, status ratings and sentiments.
+  "interaction-type", "rating-value",
   // F-023 CR-F023-01: three business tables that hang from a risk.
   "risk-escalation", "escalation-event", "risk-relation",
   // F-021 CR-F021-01 part C: one table that hangs from a commitment.
@@ -547,8 +591,11 @@ export const CAPTURE_TABLE_NAMES = [
   "calendar-opt-in", "calendar-read-point", "capture-rate", "waiting-attachment",
 ] as const satisfies readonly TableName[];
 
-/** Every table the record store port knows: the 28, the four security tables and F-018's four. */
-export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES];
+/** The two tables F-034 adds for usage and manual results (CR-04). They are not business records, so they are not in `TABLE_NAMES`. */
+export const ADMIN_TABLE_NAMES = ["measure-result", "weekly-activity"] as const satisfies readonly TableName[];
+
+/** Every table the record store port knows: the business tables, the four security tables, F-018's four and F-034's two. */
+export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES, ...ADMIN_TABLE_NAMES];
 
 /**
  * The two tables F-006 adds (data-model sections 8 and 13). They are not in `ALL_TABLE_NAMES`: no user operation of
@@ -597,6 +644,10 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "migration-row": fieldsOf<MigrationRow>()([...BASE_FIELDS, "migrationBatch", "status", "matchResult", "verified", "rowData"]),
   topic: fieldsOf<Topic>()([...BASE_FIELDS, "name", "parent", "active"]),
   category: fieldsOf<Category>()([...BASE_FIELDS, "name", "parent", "active"]),
+  "interaction-type": fieldsOf<InteractionType>()([...BASE_FIELDS, "code", "name", "internalOnly", "active"]),
+  "rating-value": fieldsOf<RatingValue>()([...BASE_FIELDS, "scale", "code", "name", "order", "active"]),
+  "measure-result": fieldsOf<MeasureResult>()([...BASE_FIELDS, "measure", "met", "checkedOn", "checkedBy", "note"]),
+  "weekly-activity": fieldsOf<WeeklyActivity>()([...BASE_FIELDS, "weekStart", "user", "mark"]),
   setting: fieldsOf<Setting>()([...BASE_FIELDS, "key", "value", "description"]),
   "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn"]),
   "elevation-request": fieldsOf<ElevationRequestRow>()([...BASE_FIELDS, "requestId", "requesterId", "role", "scopesOpened", "levelsOpened", "reason", "requestedMinutes", "submittedAt"]),
@@ -605,7 +656,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "read-cursor": fieldsOf<ReadCursorRow>()([...BASE_FIELDS, "feed", "cursor", "updatedAt"]),
   "access-log-entry": fieldsOf<AccessLogEntryRow>()([
     "id", "time", "writer", "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds",
-    "recordCount", "partNumber", "partCount", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope",
+    "recordCount", "partNumber", "partCount", "fieldNames", "settingKey", "oldValue", "newValue", "oldValueHash", "newValueHash", "oldScope",
     "newScope", "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "documentsHeld", "queryRecord",
     "queryFrom", "queryTo", "entriesReturned", "detail", "page",
   ]),

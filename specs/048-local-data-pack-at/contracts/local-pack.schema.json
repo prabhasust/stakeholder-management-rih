@@ -33,7 +33,8 @@
       "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
       "properties": {
         "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "commitment-history", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate"]},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "commitment-history", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate", "interaction-type", "rating-value", "weekly-activity", "ai-suggestion", "measure-result"]},
+        "migratedLegacy": {"type": "boolean", "const": true, "description": "F-034 (FS-MIG-01, FS-MIG-03): the one commitment with no due date that the pack says came from the old system. Not a store column."},
         "hubRecord": {
           "type": "object",
           "additionalProperties": false,

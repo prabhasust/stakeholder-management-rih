@@ -54,6 +54,11 @@ const RULES: MockRule[] = [
   { ruleId: "RS-23", summary: "The reminder check persona reads only the listed commitment facts, the informed people, the commitment.reminders setting and, for a general commitment only, the title; any other column, table or write is refused with 403." },
   // F-025 CR-F025-02: the next free id after F-021's RS-22 and RS-23 (F-021 merged first, so F-025's rule moved from RS-22).
   { ruleId: "RS-24", summary: "Rows of srih_assessments are created and read only: every change, archive and delete is refused with 403, for every user; a create with an id that exists is refused with 412." },
+  // F-034 CR-03, CR-04. The plan named these RS-20 to RS-23; those ids were taken, so F-034 uses the next free ones.
+  { ruleId: "RS-25", summary: "Nothing is deleted from a reference table, by any caller: a delete is refused with 403 and the value is retired instead." },
+  { ruleId: "RS-26", summary: "A code on an interaction (type, sentiment) or an assessment (sentiment, status rating) must name an active row of its reference table; a retired row is refused with the RS-07 wording. The row's internalOnly decides whether a type needs an external person (FS-DM-02)." },
+  { ruleId: "RS-27", summary: "Rows of srih_measureresults are created and read only: every change, archive and delete is refused with 403, for every user." },
+  { ruleId: "RS-28", summary: "No user token reads or writes srih_weeklyactivities; the backend service identity only creates a mark (If-None-Match: *, a repeat is 412) and may count them; no update and no delete." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

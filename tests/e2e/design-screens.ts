@@ -39,7 +39,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-028" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-028" | "F-034" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */
@@ -346,13 +346,25 @@ const RISK_DIALOG_ENTRIES: readonly DesignScreen[] = RISK_DIALOGS.map((entry): D
   },
 }));
 
+/** F-034's two screens (CR-16): rows 28 and 29 of F-051's Screens table, each opened by the one role that may see it. */
+const ADMIN_ENTRIES: readonly DesignScreen[] = [
+  {
+    id: "admin-area", row: 28, states: ["admin area"], feature: "F-034", user: userWithRole("hub_administrator"),
+    open: async (page) => { await moveTo(page, "/admin"); await expect(page.getByTestId("admin-area")).toBeVisible(); },
+  },
+  {
+    id: "access-report", row: 29, states: ["access report"], feature: "F-034", user: userWithRole("compliance_reviewer"),
+    open: async (page) => { await moveTo(page, "/access-report"); await expect(page.getByTestId("access-report")).toBeVisible(); },
+  },
+];
+
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
   ...INTERACTION_ENTRIES, ...REGISTER_STATE_ENTRIES, ...INTERACTION_STATE_ENTRIES, ...RISK_ENTRIES,
-  ...RISK_DIALOG_ENTRIES, ...CAPTURE_ENTRIES,
+  ...RISK_DIALOG_ENTRIES, ...CAPTURE_ENTRIES, ...ADMIN_ENTRIES,
 ];
 
 /**

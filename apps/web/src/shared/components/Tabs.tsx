@@ -18,12 +18,16 @@ interface TabsProps {
   tabs: readonly TabSpec[];
   /** The features that are merged. */
   registered: ReadonlySet<string>;
+  /** The tab that is selected first (F-034: the admin area opens on the section the address names); the first tab when absent or not shown. */
+  initialTabId?: string;
+  /** When given, each tab button carries `data-testid="<prefix><tab id>"`. */
+  testIdPrefix?: string;
 }
 
-export function Tabs({ label, tabs, registered }: TabsProps) {
+export function Tabs({ label, tabs, registered, initialTabId, testIdPrefix }: TabsProps) {
   const base = useId();
   const shown = tabs.filter((tab) => tab.requires === undefined || registered.has(tab.requires));
-  const [selectedId, setSelectedId] = useState(shown[0]?.id);
+  const [selectedId, setSelectedId] = useState(initialTabId ?? shown[0]?.id);
   const selected = shown.find((tab) => tab.id === selectedId) ?? shown[0];
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -48,6 +52,7 @@ export function Tabs({ label, tabs, registered }: TabsProps) {
             id={`${base}-tab-${tab.id}`}
             type="button"
             role="tab"
+            {...(testIdPrefix === undefined ? {} : { "data-testid": `${testIdPrefix}${tab.id}` })}
             className="tabs-tab"
             aria-selected={tab.id === selected.id}
             aria-controls={`${base}-panel`}

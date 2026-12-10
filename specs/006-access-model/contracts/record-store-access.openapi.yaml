@@ -206,6 +206,8 @@ components:
         srih_recordcount: {type: integer, minimum: 0, x-data-class: security}
         srih_fieldnames: {type: string, maxLength: 2000, x-data-class: security}
         srih_settingkey: {type: string, maxLength: 100, x-data-class: security}
+        srih_oldvalue: {type: string, maxLength: 4000, description: 'F-034 CR-05 (D-05): the old value of a configuration or totals change; a stored value over 4000 characters is cut and ends "…(cut)". Never set for an access setting.', x-data-class: security}
+        srih_newvalue: {type: string, maxLength: 4000, description: 'F-034 CR-05 (D-05): the new value, with the same limit and the same rule.', x-data-class: security}
         srih_oldvaluehash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
         srih_newvaluehash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
         srih_oldscope: {type: string, enum: [network, retail-facing, hub-wide, network-and-retail-facing], x-data-class: security}

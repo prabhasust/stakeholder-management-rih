@@ -191,7 +191,7 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
   if (door === "interaction-documents") return send("GET", `/api/v1/interactions/${id}/documents`, token);
-  return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
+  return send("GET", "/api/v1/register/reference-values/category?pageSize=100", token);
 }
 
 /**

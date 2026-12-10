@@ -1,0 +1,18 @@
+{
+  "$id": "srih:canonical/rating-value",
+  "title": "Rating value",
+  "description": "F-034 CR-03 (data-model 2.2): one row per value of the status-rating scale or the sentiment scale.",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_ratingvalue",
+  "x-scope-rule": "reference",
+  "x-includes": ["common"],
+  "x-required-on-create": ["scale", "code", "name", "order", "active"],
+  "properties": {
+    "scale": { "type": "string", "enum": ["status-rating", "sentiment"], "x-data-class": "general" },
+    "code": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,49}$", "x-data-class": "general" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+    "order": { "type": "integer", "minimum": 0, "maximum": 1000, "x-data-class": "general" },
+    "active": { "type": "boolean", "x-data-class": "general" }
+  }
+}

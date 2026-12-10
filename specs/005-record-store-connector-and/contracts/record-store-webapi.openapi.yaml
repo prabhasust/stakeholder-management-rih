@@ -1,13 +1,23 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.4.0
+  version: 1.5.0
   description: |
+    1.5.0 (F-034 CR-03, CR-04; D-03 and D-04 of the F-034 cross-feature deltas, taking the next free version because
+    F-016 already holds 1.4.0): four new entity sets, `srih_interactiontypes` and `srih_ratingvalues` (reference rows
+    that replace the fixed lists of interaction types and sentiments) and `srih_measureresults` and
+    `srih_weeklyactivities` (manual success measure results and usage marks). An interaction's and an assessment's
+    `srih_sentiment` becomes a code pattern, as `srih_interactiontype` already is, and names a row of
+    `srih_ratingvalues`. The mock refuses a delete on a reference table (RS-25), an unknown or retired code (RS-26),
+    a change of a measure result (RS-27) and any user token or update on weekly activity (RS-28). The plan called
+    these RS-20 to RS-23; those ids were already taken (RS-20 to RS-24 are F-023's, F-016's and others'), so F-034
+    uses the next free ids.
+
     F-016 (CR-F016-01, version 1.4.0 as the change request says): the interaction type is a code checked against the setting `interaction.types` (an
     enum becomes a pattern, `x-default-types` holds the six defaults used while the setting is absent); the optional
     `srih_removal` column; a restore of a removed interaction (a `statecode` 0 change that also clears
     `srih_removal`); `$filter` forms for people, topics, text, a time range and drafts; a two-column `$orderby`;
-    `GET` of a record's related rows and `DELETE` of one association; and change sets of 2 to 60 writes that may
+    `GET` of a record's related rows and `DELETE` of one association; and change sets of 2 to 200 writes (F-034 CR-06; F-016 allowed 60) that may
     also associate and disassociate. [Confirm, OI-F016-01, OI-F016-02] each of these against the vendor in the
     sandbox run.
 
@@ -451,7 +461,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_interactiontypes, srih_ratingvalues, srih_measureresults, srih_weeklyactivities]
     RecordId:
       name: id
       in: path
@@ -634,6 +644,10 @@ components:
         - $ref: "#/components/schemas/MigrationRow"
         - $ref: "#/components/schemas/Topic"
         - $ref: "#/components/schemas/Category"
+        - $ref: "#/components/schemas/InteractionType"
+        - $ref: "#/components/schemas/RatingValue"
+        - $ref: "#/components/schemas/MeasureResult"
+        - $ref: "#/components/schemas/WeeklyActivity"
         - $ref: "#/components/schemas/Setting"
         - $ref: "#/components/schemas/AiFieldMode"
         - $ref: "#/components/schemas/ElevationRequest"
@@ -672,6 +686,10 @@ components:
         srih_migrationrows: MigrationRow
         srih_topics: Topic
         srih_categories: Category
+        srih_interactiontypes: InteractionType
+        srih_ratingvalues: RatingValue
+        srih_measureresults: MeasureResult
+        srih_weeklyactivities: WeeklyActivity
         srih_settings: Setting
         srih_aifieldmodes: AiFieldMode
         srih_elevationrequests: ElevationRequest
@@ -735,7 +753,7 @@ components:
         requests:
           type: array
           minItems: 2
-          maxItems: 60
+          maxItems: 200
           items:
             type: object
             additionalProperties: false
@@ -770,7 +788,7 @@ components:
       properties:
         responses:
           type: array
-          maxItems: 60
+          maxItems: 200
           items:
             type: object
             additionalProperties: false
@@ -915,7 +933,7 @@ components:
       properties:
         srih_interactionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
         srih_subject: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: subject}
-        srih_interactiontype: {type: string, pattern: "^[a-z][a-z0-9-]{0,49}$", x-default-types: [meeting, email, call, briefing, workshop, informal], x-data-class: general, x-canonical: interactionType, x-setting: true}
+        srih_interactiontype: {type: string, pattern: "^[a-z][a-z0-9-]{0,49}$", x-default-types: [meeting, email, call, briefing, workshop, informal], x-reference: "srih_interactiontype.srih_code", x-data-class: general, x-canonical: interactionType}
         srih_occurredat: {type: string, format: date-time, x-data-class: general, x-canonical: occurredAt}
         srih_sourcetype: {type: string, maxLength: 50, x-data-class: general, x-canonical: sourceType}
         srih_sourcelink: {type: string, maxLength: 2000, x-data-class: general, x-canonical: sourceLink}
@@ -925,7 +943,7 @@ components:
         srih_outcomes: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: outcomes}
         srih_notes: {$ref: "#/components/schemas/Text4000", x-data-class: opinion, x-secured: true, x-canonical: notes}
         srih_stakeholderviews: {$ref: "#/components/schemas/Text4000", x-data-class: opinion, x-secured: true, x-canonical: stakeholderViews}
-        srih_sentiment: {type: [string, "null"], enum: [positive, neutral, negative, null], x-data-class: opinion, x-secured: true, x-canonical: sentiment, x-setting: true}
+        srih_sentiment: {type: [string, "null"], pattern: "^[a-z][a-z0-9-]{1,49}$", x-reference: "srih_ratingvalue.srih_code (scale sentiment)", x-data-class: opinion, x-secured: true, x-canonical: sentiment}
         srih_removal: {type: [string, "null"], enum: [archived, soft-deleted, null], x-data-class: general, x-canonical: removal}
         srih_sharedidentity: {type: string, pattern: "^[0-9a-f]{64}$", x-data-class: general, x-canonical: sharedIdentity}
     Link:
@@ -1159,7 +1177,7 @@ components:
         _srih_stakeholder_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: stakeholder}
         "srih_stakeholder@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: stakeholder}
         srih_statusrating: {type: [string, "null"], enum: [strong, steady, cooling, at-risk, null], x-data-class: opinion, x-secured: true, x-canonical: statusRating, x-setting: true}
-        srih_sentiment: {type: [string, "null"], enum: [positive, neutral, negative, null], x-data-class: opinion, x-secured: true, x-canonical: sentiment, x-setting: true}
+        srih_sentiment: {type: [string, "null"], pattern: "^[a-z][a-z0-9-]{1,49}$", x-reference: "srih_ratingvalue.srih_code (scale sentiment)", x-data-class: opinion, x-secured: true, x-canonical: sentiment}
         srih_power: {type: [integer, "null"], minimum: 1, maximum: 5, x-data-class: opinion, x-secured: true, x-canonical: power}
         srih_proximity: {type: [integer, "null"], minimum: 1, maximum: 5, x-data-class: opinion, x-secured: true, x-canonical: proximity}
         srih_interest: {type: [integer, "null"], minimum: 1, maximum: 5, x-data-class: opinion, x-secured: true, x-canonical: interest}
@@ -1370,6 +1388,55 @@ components:
         _srih_parent_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: parent}
         "srih_parent@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: parent}
         srih_active: {type: boolean, x-data-class: general, x-canonical: active}
+    InteractionType:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_code, srih_name, srih_internalonly, srih_active]
+      x-scope-rule: reference
+      properties:
+        srih_interactiontypeid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_code: {type: string, pattern: "^[a-z][a-z0-9-]{1,49}$", x-data-class: general, x-canonical: code}
+        srih_name: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: name}
+        srih_internalonly: {type: boolean, x-data-class: general, x-canonical: internalOnly}
+        srih_active: {type: boolean, x-data-class: general, x-canonical: active}
+    RatingValue:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_scale, srih_code, srih_name, srih_order, srih_active]
+      x-scope-rule: reference
+      properties:
+        srih_ratingvalueid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_scale: {type: string, enum: [status-rating, sentiment], x-data-class: general, x-canonical: scale}
+        srih_code: {type: string, pattern: "^[a-z][a-z0-9-]{1,49}$", x-data-class: general, x-canonical: code}
+        srih_name: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: name}
+        srih_order: {type: integer, minimum: 0, maximum: 1000, x-data-class: general, x-canonical: order}
+        srih_active: {type: boolean, x-data-class: general, x-canonical: active}
+    MeasureResult:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_measure, srih_met, srih_checkedon, srih_checkedby]
+      x-scope-rule: reference
+      properties:
+        srih_measureresultid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_measure: {type: string, enum: [six-week-question, ai-trust-permission-tests], x-data-class: general, x-canonical: measure}
+        srih_met: {type: boolean, x-data-class: general, x-canonical: met}
+        srih_checkedon: {type: string, format: date, x-data-class: general, x-canonical: checkedOn}
+        srih_checkedby: {type: string, minLength: 1, maxLength: 200, x-data-class: general-personal, x-canonical: checkedBy}
+        srih_note: {type: string, maxLength: 1000, x-data-class: general, x-canonical: note}
+    WeeklyActivity:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_weekstart, srih_user, srih_mark]
+      x-scope-rule: reference
+      properties:
+        srih_weeklyactivityid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_weekstart: {type: string, format: date, x-data-class: general, x-canonical: weekStart}
+        srih_user: {$ref: "#/components/schemas/Uuid", x-data-class: general-personal, x-canonical: user}
+        srih_mark: {type: string, enum: [held-business-role, opened], x-data-class: general-personal, x-canonical: mark}
     Setting:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]

@@ -3,6 +3,7 @@
 // tables, only the four delivery columns of the outbox and only `srih_cursor` and `srih_updatedat` of the cursor
 // table, and it may delete nothing. A copy of the security role, so early warning only (NFR-INT-11): the evidence
 // that the real role refuses these changes comes from the real store.
+import { scopeRuleOf } from "./columns";
 import { forbiddenReply, type Reply } from "./reply";
 import type { ColumnValues } from "./store";
 
@@ -24,18 +25,25 @@ export function refuseUpdateByPrivilege(entitySet: string, body: ColumnValues): 
 
 /**
  * The tables that are created and read only: F-023's risk escalation history and escalation events (RS-21), F-021's
- * commitment history (RS-22) and F-025's stakeholder assessments (RS-24), which are kept for ever. Unlike F-008's
- * tables, users write them, so no user at all may change, archive or delete a row.
+ * commitment history (RS-22), F-025's stakeholder assessments (RS-24) and F-034's success measure results (RS-27), which
+ * are kept for ever. Unlike F-008's tables, users write them, so no user at all may change, archive or delete a row.
  */
-const APPEND_ONLY_TABLES: readonly string[] = ["srih_riskescalations", "srih_escalationevents", "srih_commitmenthistories", "srih_assessments"];
+const APPEND_ONLY_TABLES: readonly string[] = [
+  "srih_riskescalations", "srih_escalationevents", "srih_commitmenthistories", "srih_assessments", "srih_measureresults",
+];
 
-/** RS-21, RS-22 and RS-24 for a change or an archive. */
+/** RS-21, RS-22, RS-24 and RS-27 for a change or an archive. */
 export function refuseUpdateOfAppendOnly(entitySet: string): Reply | undefined {
   return APPEND_ONLY_TABLES.includes(entitySet) ? forbiddenReply("The role has no privilege to change rows of this table.") : undefined;
 }
 
-/** RS-14, RS-21, RS-22 and RS-24 for a delete: nothing is deleted from any of these tables. */
+/**
+ * RS-14, RS-21, RS-22, RS-24 and RS-27 for a delete: nothing is deleted from any of these tables. RS-25 (F-034): nor from
+ * a reference table, whoever asks. A reference value is retired, never removed, so a record that holds it still reads.
+ */
 export function refuseDeleteByPrivilege(entitySet: string): Reply | undefined {
   const isProtected = UPDATABLE_COLUMNS[entitySet] !== undefined || APPEND_ONLY_TABLES.includes(entitySet);
-  return isProtected ? forbiddenReply("The role has no privilege to delete from this table.") : undefined;
+  if (isProtected) return forbiddenReply("The role has no privilege to delete from this table.");
+  return scopeRuleOf(entitySet) === "reference"
+    ? forbiddenReply("SRIH:RS-25:srih_active A reference value is retired, never deleted.") : undefined;
 }

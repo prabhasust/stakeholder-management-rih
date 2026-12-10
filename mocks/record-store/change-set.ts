@@ -1,5 +1,5 @@
 // F-014 CR-F014-01 A (FR-010, FR-012, FR-014; ADR-F014-02) and F-016 CR-F016-01 F (FR-013, FR-017): the records mock's
-// `$batch`, one change set of 2 to 60 writes applied all together or not at all, as the signed-in user. A write is a
+// `$batch`, one change set of 2 to 200 writes applied all together or not at all, as the signed-in user. A write is a
 // PATCH of one record (a create or a change), or, for F-016, a POST that associates two records or a DELETE that
 // disassociates them. Each write is judged by the same rules as the single call (writeRecord, associateRecords,
 // disassociateRecords). The run's store is copied before the first write and put back if any write fails, so none of
@@ -13,7 +13,8 @@ import { badRequestReply, type Reply } from "./reply";
 import type { ColumnValues } from "./store";
 
 export const MIN_CHANGE_SET_WRITES = 2;
-export const MAX_CHANGE_SET_WRITES = 60;
+// F-034 CR-06: 200, so a migration or a reorder of a long list is one all-or-none change (F-016 allowed 60).
+export const MAX_CHANGE_SET_WRITES = 200;
 
 const ID = "[0-9a-fA-F-]{36}";
 // A record's address as a request of a change set names it, as a path (the host is dropped before this is applied).
@@ -85,7 +86,7 @@ function runWrite(context: OperationContext, write: ChangeSetWrite): Reply {
 }
 
 /**
- * applyChangeSet: every write applied, or none. A malformed change set (not 2 to 60 writes of the three kinds) is 400
+ * applyChangeSet: every write applied, or none. A malformed change set (not 2 to 200 writes of the three kinds) is 400
  * before any write. A write that fails ends the change set with that write's status and error, and nothing is kept.
  * `onWrite` is told the status of each write tried, so the request log shows every store call (SIM-CON-08).
  */

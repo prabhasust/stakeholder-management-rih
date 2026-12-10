@@ -97,6 +97,7 @@
           "approverPersonId": { "type": "string", "maxLength": 64 },
           "approvalOffsetMinutes": { "type": "integer", "minimum": 0, "description": "Minutes after submission; absent when no approval arrives" },
           "endEarlyOffsetMinutes": { "type": "integer", "minimum": 0 },
+          "submittedOffsetMinutes": { "type": "integer", "maximum": -2880, "description": "F-034 CR-08: minutes from 00:00 UTC on the run week's Monday; always at least two days in the past" },
           "pamFault": { "enum": ["none", "approval_never_arrives", "removal_fails", "approval_check_off"] },
           "siemFault": { "enum": ["none", "down", "slow", "throttled", "bad_data", "duplicate"] },
           "expectedOutcome": { "enum": ["refused_at_submission", "awaiting_approval", "approved", "refused", "approval_refused_by_hub", "lapsed"] },

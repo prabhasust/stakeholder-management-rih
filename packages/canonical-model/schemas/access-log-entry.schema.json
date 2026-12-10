@@ -29,6 +29,8 @@
     "partCount": { "type": "integer", "minimum": 1, "x-data-class": "security" },
     "fieldNames": { "type": "string", "maxLength": 2000, "x-data-class": "security" },
     "settingKey": { "type": "string", "maxLength": 100, "x-data-class": "security" },
+    "oldValue": { "type": "string", "maxLength": 4000, "x-data-class": "security" },
+    "newValue": { "type": "string", "maxLength": 4000, "x-data-class": "security" },
     "oldValueHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "x-data-class": "security" },
     "newValueHash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "x-data-class": "security" },
     "oldScope": { "type": "string", "enum": ["network", "retail-facing", "hub-wide", "network-and-retail-facing"], "x-data-class": "security" },

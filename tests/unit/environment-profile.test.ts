@@ -133,7 +133,7 @@ describe("environment profile loader, version 1.1.0 (F-010)", () => {
     const profile = parseEnvironmentProfile(fixture("simulated"));
     expect(profile.schemaVersion).toBe("1.4.0"); // 1.4.0 since F-050 (CR-F050-01 C)
     expect(profile.identity.hubGroupRoles).toHaveLength(profile.identity.hubGroupIds.length);
-    expect(profile.shell.navigation).toHaveLength(15);
+    expect(profile.shell.navigation).toHaveLength(16); // 16 since F-034 (CR-07: Access report)
   });
 
   it("refuses a 1.0.0 profile with a plain message", () => {

@@ -18,6 +18,7 @@ import { registerRelationshipPages } from "../../relationships/relationship-regi
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
+import { registerAdminPages } from "../../admin/admin-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -140,6 +141,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-026 (FR-011): the accountability page, registered the same way.
   useState(registerAccountabilityPages);
   useEffect(() => registerAccountabilityPages(), []);
+  // F-034 (CR-07): the admin area and the access-report page, registered the same way.
+  useState(registerAdminPages);
+  useEffect(() => registerAdminPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

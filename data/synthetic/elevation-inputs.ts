@@ -64,6 +64,13 @@ function stepsFor(scenario: Scenario): ElevationStepName[] {
   return [...AWAITING_STEPS, "approved", "started", end, ...removal];
 }
 
+// F-034 CR-08 (data-model 5.1a): the request is submitted this many minutes from 00:00 UTC on the run week's Monday.
+// The first is two days before that Monday and each later one is a further two hours earlier, so every request is in
+// the past on any start day and the access report periods of the administration answer key can tell them apart.
+const FIRST_SUBMITTED_OFFSET_MINUTES = -2880;
+const SUBMITTED_STEP_MINUTES = 120;
+export const submittedOffsetMinutesOf = (index: number): number => FIRST_SUBMITTED_OFFSET_MINUTES - index * SUBMITTED_STEP_MINUTES;
+
 function toInput(scenario: Scenario, index: number): ElevationScenarioInput {
   const minutes = scenario.minutes ?? DEFAULT_MINUTES;
   const input: ElevationScenarioInput = {
@@ -75,6 +82,7 @@ function toInput(scenario: Scenario, index: number): ElevationScenarioInput {
       reason: scenario.reason ?? simulatedReason(`support work ${index + 1}`),
       minutes,
     },
+    submittedOffsetMinutes: submittedOffsetMinutesOf(index),
     pamFault: scenario.pamFault ?? "none",
     siemFault: scenario.siemFault ?? "none",
     expectedOutcome: scenario.outcome,

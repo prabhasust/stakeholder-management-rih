@@ -28,7 +28,11 @@ export interface PackItem {
     // F-018: the capture records.
     | "capture-item" | "calendar-opt-in" | "calendar-read-point" | "capture-rate"
     // F-021 (T024): a commitment's history of due date, owner and status changes.
-    | "commitment-history";
+    | "commitment-history"
+    // F-034 (T015): the administration tables of CR-03 and CR-04.
+    | "interaction-type" | "rating-value" | "weekly-activity" | "ai-suggestion" | "measure-result";
+  /** F-034 (FS-MIG-01, FS-MIG-03): set on the one commitment with no due date, which the pack says came from the old system. Not a store column. */
+  migratedLegacy?: true;
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
   hubRecord?: HubRecordMeta;
   /** The seeded hub user accountable for a hub-only record (FR-021). */

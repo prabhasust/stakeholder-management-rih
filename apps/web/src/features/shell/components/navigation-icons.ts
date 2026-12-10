@@ -18,4 +18,6 @@ export const NAVIGATION_ICONS: Record<NavigationItemKey, IconName> = {
   briefings: "briefings",
   "data-quality": "data-quality",
   admin: "admin",
+  // The shared lock: the report is about who opened what, and no new drawing is needed (F-034 CR-07).
+  "access-report": "lock",
 };

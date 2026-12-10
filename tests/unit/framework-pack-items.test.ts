@@ -96,8 +96,9 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
     // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
     // owner assignments and the interactions its stale cases need, last again (F-021 merged first). F-026 then adds its
-    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first).
-    const allPackItems = builtLocalPack().pack.items;
+    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first). F-034 then adds its administration
+    // items (PACK-ADM-nnnn, FR-033), last again, so they are set aside here and the order of everything before them is checked.
+    const allPackItems = builtLocalPack().pack.items.filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
     const accountabilityIds = createAccountabilityItems(hubUsers() as never).map((item) => item.itemId);
     expect(allPackItems.slice(-accountabilityIds.length).map((item) => item.itemId)).toEqual(accountabilityIds);
     const withRelationships = allPackItems.slice(0, -accountabilityIds.length);

@@ -11,7 +11,7 @@ export const BUSINESS_AREAS = [
   "data-quality", "migration-review", "activity-feed",
 ] as const;
 
-const CLASSES: readonly KindClass[] = ["business", "report", "configuration", "technical"];
+const CLASSES: readonly KindClass[] = ["business", "report", "configuration", "technical", "totals"];
 const ACTIONS: readonly Action[] = ["view", "create", "edit", "approve", "export", "delete"];
 
 export interface AllowedAreas {
@@ -37,7 +37,7 @@ export function areasFor(user: UserAccess): AllowedAreas {
  * `while-elevated` grant counts only while the request is elevated (CR-F009-04).
  */
 function actionsByClass(user: UserAccess): Record<KindClass, Action[]> {
-  const result = { business: [], report: [], configuration: [], technical: [] } as Record<KindClass, Action[]>;
+  const result = { business: [], report: [], configuration: [], technical: [], totals: [] } as Record<KindClass, Action[]>;
   for (const kindClass of CLASSES) {
     result[kindClass] = ACTIONS.filter((action) =>
       user.roles.some((role) => ROLE_RIGHTS[role][action].some((grant) => grant.kindClass === kindClass && grantHeld(grant, user))));

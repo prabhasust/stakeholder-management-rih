@@ -130,7 +130,7 @@
 
 ## What is not tested here, and why
 
-- **Real Dataverse security roles** (no delete on reference rows, create-only on measure results): no tenant. This is a sandbox check by a person after DEC-F005-02's solution feature (P18).
+- **Real Dataverse security roles** (no delete on reference rows, create-only on measure results, create only on `srih_weeklyactivity` with no update and no delete): no tenant. This is a sandbox check by a person after DEC-F005-02's solution feature (P18).
 - **Sending notifications under the new defaults:** F-032.
 - **Names on assessments and topics** (parts of FR-003, FR-005): no door or screen shows them (F-025, F-016).
 - **The spec edge case on unreadable access settings:** not met; T-ASET-11 asserts the refusal instead.

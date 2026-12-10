@@ -178,7 +178,7 @@
 
 ## D-13 F-014 retired values: administrator only (CR-13; G02 option B)
 
-**Files:** `register-bff.openapi.yaml` (in 1.2.0 with D-06); `services/bff/src/api/register-doors.ts`, `register/roles-seen.ts`; `apps/web/src/features/register/StakeholderListPage.tsx`, `register-client.ts`, `register-types.ts` (generated). **F-014's code owner reviews it.**
+**Files:** `register-bff.openapi.yaml` (in 1.2.0 with D-06); `services/bff/src/api/register-doors.ts`, `register/roles-seen.ts`; `mocks/ring-fence-probe/door-registry.ts` (the probe asks the reference-values door without `includeRetired`, DEC-F034-23, T001); `apps/web/src/features/register/StakeholderListPage.tsx`, `register-client.ts`, `register-types.ts` (generated). **F-014's code owner reviews it.**
 
 1. `listReferenceValues` with `includeRetired=true` decides `edit` on the list's `configuration` table. Any caller but the hub administrator gets 403 `not_allowed`, logged, with `access.denied`. The contract's description and responses say so. `includeRetired=false` is unchanged.
 2. `listStakeholders` reply (the card page) gains optional `retiredRolesSeen`: an array of `ReferenceValueRef` (`retired: true`), at most 100. It holds the retired roles seen on the people of that page, worked out with `roles-seen.ts` over the links and interactions the user may open. It is left out when there are none.
@@ -197,6 +197,6 @@
 
 **Files:** `specs/013-record-screens-framework/contracts/records-bff.openapi.yaml`; `services/bff/src/api/record-doors.ts`; `apps/web/src/shared/records/FieldValue.tsx`, `records-types.ts` (generated); `apps/web/src/features/framework-proving/ProvingRecordPage.tsx`.
 
-1. `RecordView` gains optional `referenceNames`: an object of at most 3 properties, keys `interactionType`, `sentiment`, `category`, each `{name (maxLength 200), retired (boolean)}`, `additionalProperties: false`, `x-data-class: general` (as every new property in these deltas, unless one states another class).
+1. `RecordView` gains optional `referenceNames`: an object of at most 3 properties, keys `interactionType`, `sentiment`, `category`, each `{name (maxLength 200), retired (boolean)}`, `additionalProperties: false`, `x-data-class: general` (as every new property in these deltas, unless one states another class). **Exception (G3 item 2, T002):** `referenceNames.sentiment` is `x-data-class: opinion`, because the name of a sentiment code is an opinion about a person; `interactionType`, `category` and every other new property stay `general`.
 2. `getRecord` and `listRecords` fill it for `interaction` and `issue`, only for a field asked for and not masked, reading the reference rows as the signed-in user. A failed reference read leaves it out; the record is still returned.
 3. The proving record pages show the name and "(Retired)"; the issue page gains a "Category" field.

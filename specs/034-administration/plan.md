@@ -46,6 +46,7 @@ Each is stated here and in the G3 pack, and none is claimed.
 | FR-009 for `ai.enabled`: not changeable in the admin area | Plan feedback 1: the screen only shows it. F-019 has no screen yet, so there is nothing to link to | DEC-F034-15 (the AI controls screen) |
 | FR-003 and FR-005 display on **assessments** (renamed or retired status rating and sentiment) | No door or screen returns assessments | F-025 |
 | The same display for **topics** on interactions, and on a product interaction screen (types and sentiment show only on F-013's simulated-mode record page) | No such door or screen yet | F-016 |
+| FR-003, FR-005, FR-029, FR-030, FR-036: a renamed or retired **issue category** | It shows only on F-013's simulated-mode record page, with no product screen | F-022 (Issues, positions and message library, `docs/roadmap.md`) |
 | Story 9 scenario 4, "refused and logged (F-006)" | F-008's door queues an `access.denied` event and writes no F-006 log entry; F-034 does not change that door | Product owner, if wanted: a change request on F-008 |
 | FR-024 for the Use measure: its target cannot be lowered | Plan feedback 1: 100% until the product owner sets a lower value in writing | Product owner (DEC-F034-09) |
 | SC-008 (95% speed run) | Deferred to the end-to-end pass | DEC-F034-16 |
@@ -122,14 +123,14 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
 
 ## Constitution Check
 
-*A gate before Phase 0, checked again after Phase 1.* Every principle of `.specify/memory/constitution.md` 1.4.0 (`973481983343`) is mapped to its control in `governance/gates/gate-catalogue.yaml` 2.7.0 (`06b04dc70974`) and to where the evidence is. "No catalogue control" is stated where the catalogue has none.
+*A gate before Phase 0, checked again after Phase 1.* Every principle of `.specify/memory/constitution.md` 1.5.0 (`b181f3125d7d`, **Observed** 10 Dec 2026; the file's sync report also lists a proposed 1.6.0 that changes P10 only) is mapped to its control in `governance/gates/gate-catalogue.yaml` 2.7.0 (`06b04dc70974`) and to where the evidence is. "No catalogue control" is stated where the catalogue has none.
 
 | Principle | Control(s) | How the plan meets it | Evidence | Status |
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Every FR and SC maps to a design element and a named test | "Requirement-to-design map"; `test-strategy.md` | PASS at G3; GTE-SPEC-02 at G4 |
 | P2 Readable by the pair | GTE-READ-01 | One web feature folder per page; one catalogue; glossary names; rule ids (RS-20 to RS-23) and DEC ids in code comments | Project Structure; `data-model.md` | PASS at plan; confirmed at G5 (E06) |
 | P3 Simplest approved solution (reuse rule) | No catalogue control | See the three lists below this table | "Simplicity check"; `architecture/change-requests.md` | PASS (E06 at G5) |
-| P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Web app → BFF → CON-08 only; the access report through the same BFF (`/bff/` path); no direct call | "Integration decisions"; architecture §15 | PASS |
+| P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Web app → BFF → CON-08 only; the access report through the same BFF (`/bff/` path); no direct call | "Integration decisions"; architecture §22 | PASS |
 | P5 Contracts before implementation | GTE-ARCH-03 | `admin-bff.openapi.yaml` 1.0.0, `setting-definition.schema.json`, `admin-answer-key.schema.json` and the deltas D-01 to D-15 written before code; a contract test first for each (T-ACTR-01, T-ACTR-02) | `contracts/` | **Condition**: **Spectral lint not run** (DEC-F034-20); TS-06 red until the first implement task (DEC-F034-23) |
 | P6 Identity and security by default | GTE-SEC-03 (G3); GTE-SEC-01, -02, -04 (G5) | See "P6 service-identity uses" below this table | `threat-model.md`; T-AUSE-09, T-ACTR-01 | GTE-SEC-03: evidence ready for the security lead |
 | P7 One access rule on every surface | GTE-RF-01 | Every request decided by F-006, a repeat included; five new ring-fencing surfaces; fail closed for unclassed tables and unreadable settings; totals only; access settings refused to all | `ring-fencing-residency.md`; T-AACC-01 to -05 | **Condition**: simulated early warning only (P18); real store roles in the sandbox. FR-008 met by CR-13 (G02 option B) |
@@ -142,10 +143,25 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
 | P14 Cost is a design input | GTE-COST-01 | No licence; run cost zero beyond existing LIC-003 capacity; the AI spend cap is **not** in this spec (DEC-F034-14) | `cost-model.md` | PASS for F-034's scope; the cap carrier is open |
 | P15 Approved technology only | GTE-ARCH-04 | Only pinned radar items | `package.json` (no change to dependencies) | PASS |
 | P16 Client-neutral core | GTE-ARCH-02 | Client values are settings and reference rows; definitions are code; nothing client-specific in code | `data-model.md` §3, §4 | PASS |
-| P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` gains §15 (context, containers, boundaries, ten sequences with failure paths), a §1 paragraph and §3 rows | architecture §15 | PASS |
+| P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` gains §22 (F-034 Administration: context, containers, boundaries, ten sequences with failure paths), a §1 paragraph and §3 rows | architecture §22 | PASS |
 | P18 Connector and mock for every backend | GTE-INT-01, -02, -03, -06 | No new backend; CON-08 and its mock change together (D11 and D15 deltas); access evidence from real services by a person | `connector-and-mock-changes.md` | PASS for simulated scope |
 | P19 Nothing leaves on its own | GTE-INT-04 | Notification defaults are settings only; sending is F-032 | — | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | New tables in Dataverse; no copy of business records; the access report is not stored | `data-model.md` | PASS |
+| P21 A screen is built when it is seen | No catalogue control; reviewed at G5 | F-051's families are merged and used (`Card`, `ListRow`, `FilterPills`, `ModalCard`, `FormSection`, `KpiStrip`, `EmptyNote`, `GhostButton`). T039 pictures the started system and compares each picture with `design/design-system.md` and the F-051 target. Screens and states: rows 1 to 9 of the table below. Sizes: every row at 1440×900 and 390×844 in light; rows 1 to 6 also in dark and contrast. Each difference is fixed or kept with its reason | T039; `S/evidence/screens/`; the comparison table in `implementation-notes.md` | Condition: reviewed at G5 |
+
+**P21 screens (as T039 lists them):**
+
+| Screen | States pictured |
+|---|---|
+| 1. Reference lists | loading; empty list; read error; list with a retired value; Status scale (no "Add value"); form with a field refusal; save failed with the input kept |
+| 2. Settings | loading; read error; all cards, the read-only AI switch included; a "cannot be read" setting; editor with a refused value; save failed |
+| 3. Usage | loading; read error; week with activity; empty week |
+| 4. Success measures | loading; read error; Met, Not met and Not measured yet rows; result form with a refusal |
+| 5. Access report | before a period is chosen; loading; rows; empty period; refused period; read error |
+| 6. Admin area and access report without the role | refused |
+| 7. Changed: shell menu (CR-07) | "Admin" for the administrator and "Access report" for the reviewer (sidebar; the More panel at 390) |
+| 8. Changed: register list filter (CR-13) | a retired role offered, "(no longer in use)" |
+| 9. Changed: record page (CR-15) | a retired name with "(Retired)"; a masked field; the issue page with "Category"; a failed reference read showing the stored value |
 
 **P3 reuse:**
 - **Reused:**
@@ -199,7 +215,7 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
   - `countRecords` and `ServiceCallContext`;
   - the records mock.
 - **Changed through:** CR-03, CR-04 and CR-14.
-- **Needed and missing:** the real Dataverse solution (DEC-F005-02). Real security roles (no delete on reference rows, create-only results) are set there; a person checks them in the sandbox.
+- **Needed and missing:** the real Dataverse solution (DEC-F005-02). Real security roles (no delete on reference rows, create-only results, **create only on `srih_weeklyactivity` (no update, no delete)**) are set there; a person checks them in the sandbox. The mock's copy of the last rule is RS-23 (T009).
 
 **F-006 Access model:**
 - **Consumed:**
@@ -253,7 +269,7 @@ No hub component keeps a copy of a business record (P20). In simulated mode, the
 
 **F-003 / F-048 Generator:** `generate-pack.ts`, `derive-seeds.ts`, name screening, reconcile, the seeded users, and the pack version rule (DEC-F028-01, applied as DEC-F034-01). **Changed through CR-12.**
 
-**F-050 Design system:** components and tokens. The F-051 theme families are not merged here. The screens use F-050's components and are checked by screenshot (DEC-F034-19).
+**F-050 Design system:** components and tokens. **F-051's families are merged and used** (T006; base `chore/sdd-factory-setup`). The screens use F-050's components and F-051's families and are checked by screenshot (DEC-F034-19, P21).
 
 **Features that will read what F-034 defines** (nothing is built for them):
 - F-016 reads interaction types from `srih_interactiontype`, and shows topic and type names with "Retired".
@@ -408,14 +424,14 @@ This step also adds a §1 scope paragraph and §3 processing-location rows.
 
 | Touchpoint | Target | Connector | Pattern | IA-01 row(s) that decided it | Mock exists? | Sandbox | Contract file | Sequence |
 |---|---|---|---|---|---|---|---|---|
-| Reference values: list, add, change, reorder | SYS-006 | CON-08 (F-005) | BFF + connector (F-014 doors) | "hub access rules applied to the result" (configuration class); "token audience other than the service" | Yes (records mock) | By a person, after the solution feature (DEC-F005-02) | F-014 `register-bff.openapi.yaml` 1.2.0 (CR-06) | §15 S1, S2 |
-| Settings: list, change, read | SYS-006 | CON-08 | BFF + connector | the same two rows | Yes | as above | `admin-bff.openapi.yaml` | §15 S3 |
-| Usage and measure counts | SYS-006 | CON-08 `countRecords` (service, count-only) | BFF + connector | "hub access rules applied" (totals class); "Sensitive or higher, or ring-fenced" (counts span every scope); "application-only permission" (service identity) | Yes | as above | `admin-bff.openapi.yaml`; D-04 | §15 S5, S6 |
-| Usage marks | SYS-006 | CON-08 `markWeeklyActivity` (service) | BFF + connector | "application-only permission" | Yes | as above | D-04 | §15 S4 |
-| Manual results | SYS-006 | CON-08 (as the user) | BFF + connector | "hub access rules applied" | Yes | as above | `admin-bff.openapi.yaml` | §15 S6 |
-| Register filter and record names | SYS-006 | CON-08 (as the user) | BFF + connector (F-014 and F-013 doors) | "hub access rules applied" | Yes | as above | D-13, D-15 | §15 S9, S10 |
-| Access report | SYS-006 (F-008 elevation records) | CON-08 through F-008 | BFF + connector (F-008's door, unchanged) | "Sensitive or higher" (security class); "hub access rules applied" | Yes (simulated store, CR-08) | By a person | F-008 `elevation-api.openapi.yaml` 1.1.0 | §15 S7 |
-| Change log entries and events | SYS-006 log; SYS-011 via outbox | CON-08 (service writer); CON-13 (F-008) | existing | "application-only permission" | Yes | as F-006 and F-008 | F-006 (D-05) | §15 S1 |
+| Reference values: list, add, change, reorder | SYS-006 | CON-08 (F-005) | BFF + connector (F-014 doors) | "hub access rules applied to the result" (configuration class); "token audience other than the service" | Yes (records mock) | By a person, after the solution feature (DEC-F005-02) | F-014 `register-bff.openapi.yaml` 1.2.0 (CR-06) | §22 S1, S2 |
+| Settings: list, change, read | SYS-006 | CON-08 | BFF + connector | the same two rows | Yes | as above | `admin-bff.openapi.yaml` | §22 S3 |
+| Usage and measure counts | SYS-006 | CON-08 `countRecords` (service, count-only) | BFF + connector | "hub access rules applied" (totals class); "Sensitive or higher, or ring-fenced" (counts span every scope); "application-only permission" (service identity) | Yes | as above | `admin-bff.openapi.yaml`; D-04 | §22 S5, S6 |
+| Usage marks | SYS-006 | CON-08 `markWeeklyActivity` (service) | BFF + connector | "application-only permission" | Yes | as above | D-04 | §22 S4 |
+| Manual results | SYS-006 | CON-08 (as the user) | BFF + connector | "hub access rules applied" | Yes | as above | `admin-bff.openapi.yaml` | §22 S6 |
+| Register filter and record names | SYS-006 | CON-08 (as the user) | BFF + connector (F-014 and F-013 doors) | "hub access rules applied" | Yes | as above | D-13, D-15 | §22 S9, S10 |
+| Access report | SYS-006 (F-008 elevation records) | CON-08 through F-008 | BFF + connector (F-008's door, unchanged) | "Sensitive or higher" (security class); "hub access rules applied" | Yes (simulated store, CR-08) | By a person | F-008 `elevation-api.openapi.yaml` 1.1.0 | §22 S7 |
+| Change log entries and events | SYS-006 log; SYS-011 via outbox | CON-08 (service writer); CON-13 (F-008) | existing | "application-only permission" | Yes | as F-006 and F-008 | F-006 (D-05) | §22 S1 |
 
 ### Direct calls (NFR-INT-06)
 
@@ -444,7 +460,7 @@ No reply is cached (`Cache-Control: no-store` on every door).
 | CON-08 and records mock | F-005 rows | as above | BFF process; loopback 3443 | Yes |
 | New Dataverse tables and log columns | SYS-006 (Australia geography) | general, general-personal, security | Australia | Yes (sandbox by a person; never live in this build) |
 | Simulated elevation store (CR-08) | F-008 | security (synthetic) | BFF process, workstation | Yes |
-| Migration script | repository; run by a person | general | a person's workstation against the sandbox | Yes (a person confirms) |
+| Migration script | repository; run by a person | general | `prepare` and `archive`: a person's workstation against the sandbox; `check`: where the backend holds the service identity, never a workstation (G3 item 4) | Yes (a person confirms) |
 | Generator, answer key | F-003 / F-048 | synthetic | workstation, CI | Yes |
 
 ## Access design
@@ -530,6 +546,8 @@ Owners are roles. Under WVR-001 the product owner holds the tech lead, architect
 | ADR-F034-06 | Append-only manual results | Architect | G3 | Proposed |
 | ADR-F034-07 | Access-report page through the shared client; simulated elevation seed | Architect; security lead | G3 | Proposed |
 | CR-01 to CR-15 | Changes to F-003, F-004, F-005, F-006, F-008, F-009, F-010, F-013, F-014, F-043, F-048 artefacts | Architect (G3); each owner accepts at G5 (F-014's code owner for CR-13) | G3, G5 | CR-03 accepted; CR-13 decided (option B); the rest Proposed |
+| CR-16 | F-051 `plan.md` "Screens" table, `scripts/list-routes.ts`, `tests/e2e/design-screens.ts`: rows and entries for the admin area and the access report (P21) | Product owner, owner of F-051 | Tasks stage; G5 | **Accepted** (tasks feedback 2) |
+| CR-17 | F-051 `tests/unit/design-banned-patterns.test.ts`: the scan lets through the exact quoted list key `"status-rating"` and nothing else | F-051's owner | G4; G5 | Proposed (approving G4 accepts it) |
 | DEC-F034-01 | Pack version: the next free minor at rebase (DEC-F028-01 rule). The first generator task re-reads the base `pack.json` (**Observed** 2.10.0 today) and tests never hard-code the new version | Coordinator under DLG-001 | Before implement; G5 | Proposed (the coordinator's standing rule) |
 | DEC-F034-04 | Setting kinds: FR-010's eight plus `whole-number` and `on-off` (P-03); limits table `data-model.md` §4 | Product owner | G3 | **Accepted** (plan feedback 1) |
 | DEC-F034-05 | `commitment.reminders` stored as `[7,1,0]`; "then weekly while overdue" fixed | Product owner | G3 | **Accepted** (plan feedback 1) |

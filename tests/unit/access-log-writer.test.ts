@@ -12,7 +12,7 @@ const VERIFIED_USER = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b12";
 const OTHER_USER = "6f1c1c2e-8f43-4d57-9a1e-0a6a6a2f9b99";
 const SECTION_8_FIELDS = [
   "id", "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds", "recordCount",
-  "partNumber", "partCount", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope", "newScope",
+  "partNumber", "partCount", "fieldNames", "settingKey", "oldValue", "newValue", "oldValueHash", "newValueHash", "oldScope", "newScope",
   "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "documentsHeld", "queryRecord", "queryFrom", "queryTo",
   "entriesReturned", "detail", "page",
 ];

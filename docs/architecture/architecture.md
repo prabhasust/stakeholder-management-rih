@@ -5594,8 +5594,8 @@ Person -> script: f034-existing-environment.ts --target <sandbox|mock> --step pr
 script -> CON-08: read statusRating.scale (4), sentiment.scale (3), commitment.reminders      => as expected
 script -> CON-08: create srih_ratingvalue and srih_interactiontype rows ; the 14 new setting rows ; skip existing
 script -> CON-08: set commitment.reminders to [7,1,0]
-Person -> script: --step check
-script -> CON-08 (service identity, count-only): per field, count(set) and the sum of count(code) over known codes => equal
+Person -> script: --step check (run where the backend holds the service identity, never from a workstation; the credential is copied nowhere)
+script -> CON-08 (service identity, count-only; needs column read on srih_sentiment and srih_statusrating, else both totals read zero): per field, count(set) and the sum of count(code) over known codes => equal
 script -> Person: report of field names and numbers
 Person -> script: --step archive --check-report <file> (as the hub administrator)
 script -> CON-08: archive the two scale setting rows

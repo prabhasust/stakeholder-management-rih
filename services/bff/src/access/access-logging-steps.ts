@@ -9,7 +9,7 @@ import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
 import {
-  loggedReadOf, type Action, type Decision, type Receipt, type ReturnedRow, type UserAccess,
+  kindClassOf, loggedReadOf, type Action, type Decision, type Receipt, type ReturnedRow, type UserAccess,
 } from "../../../../packages/access-model";
 import type { AccessLogEntryRow, TableName } from "../../../../packages/canonical-model/types";
 import { IDS_PER_ENTRY, SEVERAL_TABLES, type AccessLogEntryInput } from "./access-log";
@@ -216,23 +216,69 @@ export interface ChangeToLog<T> {
   /** The changed record; undefined for a create, whose record does not exist yet. */
   id: string | undefined;
   call: () => Promise<ConnectorResult<T>>;
-  /** For a create: the new record's id in the store's reply. */
+  /** For a create: the new record's id in the store's reply. Not used when `id` is given: that door chose the id itself (D-05 item 5). */
   newIdOf?: (created: T) => string;
+  /**
+   * F-034 CR-05: the changed fields before and after, as text, and the setting key. The writer accepts them only for a
+   * configuration or totals table and never for an access setting (access-log.ts); a door of any other table leaves them out.
+   */
+  oldValue?: string;
+  newValue?: string;
+  settingKey?: string;
+}
+
+/** The part of a change that its entry carries: which table and record, and the values when there are any. */
+interface EntryOfChange {
+  action: Action;
+  storeTable: string;
+  id: string | undefined;
+  oldValue?: string;
+  newValue?: string;
+  settingKey?: string;
+}
+
+/** The `allowed` entry of one change; fields a change does not have are left off, as the writer expects. */
+function allowedEntryOf(request: AccessRequest, change: EntryOfChange): AccessLogEntryInput {
+  const { caller } = request;
+  const { action, storeTable, id, oldValue, newValue, settingKey } = change;
+  return {
+    caller: { objectId: caller.objectId }, requestId: caller.requestId, action: LOG_ACTION[action], outcome: "allowed",
+    receipt: "action", recordTable: storeTable, recordIds: id === undefined ? [] : [id], recordCount: id === undefined ? 0 : 1,
+    detail: entryDetailOf(caller.requestId, adminRoleOf(request.user)),
+    ...(oldValue === undefined ? {} : { oldValue }), ...(newValue === undefined ? {} : { newValue }),
+    ...(settingKey === undefined ? {} : { settingKey }),
+  };
+}
+
+/**
+ * F-034 CR-02 (data-model section 8): after a create or edit of a configuration or totals row succeeded, one
+ * `admin.action` event for the entry that was written before it. Any other change sends none. A failed send is a
+ * diagnostic only, as for every event (sendEventsOf).
+ */
+async function sendAdminAction(request: AccessRequest, change: EntryOfChange, recordId: string | undefined, logEntryId: string): Promise<void> {
+  const kindClass = kindClassOf(change.storeTable);
+  const isAdminKind = kindClass === "configuration" || kindClass === "totals";
+  if (!isAdminKind || recordId === undefined || (change.action !== "create" && change.action !== "edit")) return;
+  const { caller } = request;
+  await sendEventsOf(request, {
+    logEntryId, partNumber: 1, actingUser: caller.objectId, action: LOG_ACTION[change.action], outcome: "allowed", receipt: "action",
+    recordCount: 1, door: BFF_DOOR, requestId: caller.requestId, adminRole: adminRoleOf(request.user), adminAction: change.action,
+    // A configuration or totals row has no scope or level of its own: it is hub-wide and general (record-facts.ts).
+    target: { kind: "records", records: [{ table: change.storeTable, id: recordId, scope: "hub-wide", sensitivity: "general" }] },
+  });
 }
 
 /**
  * A change with its entries: the `allowed` entry before the store call (if it cannot be written, nothing is
- * sent to the store, FR-017), and a `failed` entry if the store call then fails.
+ * sent to the store, FR-017), and a `failed` entry if the store call then fails. After a successful create or edit of a
+ * configuration or totals row it sends one `admin.action` (F-034 CR-02).
  */
 export async function withChangeLogged<T>(request: AccessRequest, change: ChangeToLog<T>): Promise<ConnectorResult<T>> {
   const { operation, action, storeTable, id, call, newIdOf } = change;
   const { caller, dependencies } = request;
-  const entry: AccessLogEntryInput = {
-    caller: { objectId: caller.objectId }, requestId: caller.requestId, action: LOG_ACTION[action], outcome: "allowed",
-    receipt: "action", recordTable: storeTable, recordIds: id === undefined ? [] : [id], recordCount: id === undefined ? 0 : 1,
-    detail: entryDetailOf(caller.requestId, adminRoleOf(request.user)),
-  };
-  if (!(await dependencies.accessLog.write(entry)).written) {
+  const entry = allowedEntryOf(request, change);
+  const written = await dependencies.accessLog.write(entry);
+  if (!written.written) {
     dependencies.diagnostics.record("log_unavailable", caller.requestId);
     return failure(operation, "log_unavailable");
   }
@@ -243,16 +289,60 @@ export async function withChangeLogged<T>(request: AccessRequest, change: Change
     if (!(await dependencies.accessLog.write({ ...entry, outcome: "failed" })).written) {
       dependencies.diagnostics.record("log_unavailable", caller.requestId);
     }
-  } else if (newIdOf !== undefined) {
-    // A create's first entry was written before the record existed, so it names none. Once the store gives the
-    // new id, a second entry names it (pr feedback 1 item 9). The record already exists, so if this entry cannot
-    // be written now it is held and written later with lateWrite=true (AM-14), never dropped.
-    const named: AccessLogEntryInput = { ...entry, recordIds: [newIdOf(result.value)], recordCount: 1 };
-    if (!(await dependencies.accessLog.write(named)).written) {
-      dependencies.diagnostics.record("log_unavailable", caller.requestId);
-      dependencies.accessLog.hold(named);
+  } else {
+    let recordId = id;
+    if (newIdOf !== undefined) {
+      // A create's first entry was written before the record existed, so it names none. Once the store gives the
+      // new id, a second entry names it (pr feedback 1 item 9). The record already exists, so if this entry cannot
+      // be written now it is held and written later with lateWrite=true (AM-14), never dropped.
+      recordId = newIdOf(result.value);
+      const named: AccessLogEntryInput = { ...entry, recordIds: [recordId], recordCount: 1 };
+      if (!(await dependencies.accessLog.write(named)).written) {
+        dependencies.diagnostics.record("log_unavailable", caller.requestId);
+        dependencies.accessLog.hold(named);
+      }
     }
+    await sendAdminAction(request, change, recordId, written.parts[0].logEntryId);
   }
+  return result;
+}
+
+/** One change of several that one store call makes together, such as the new order of a list (D-05 item 6). */
+export type EntryToLog = EntryOfChange & { id: string };
+
+/**
+ * Several changes with one store call (a reorder): every `allowed` entry is written first, in order. If one cannot be
+ * written the store is not called and each entry already written gets a `failed` entry. If the store call fails, each
+ * entry gets a `failed` entry. If it succeeds, each create or edit of a configuration or totals row sends its `admin.action`.
+ */
+export async function withChangesLogged<T>(
+  request: AccessRequest, changes: { operation: string; entries: readonly EntryToLog[]; call: () => Promise<ConnectorResult<T>> },
+): Promise<ConnectorResult<T>> {
+  const { operation, entries, call } = changes;
+  const { caller, dependencies } = request;
+  const written: Array<{ entry: AccessLogEntryInput; change: EntryToLog; logEntryId: string }> = [];
+  /** A `failed` entry for each one written. A lost `failed` entry is reported and does not stop the others (RD-23). */
+  const writeFailedEntries = async (): Promise<void> => {
+    for (const { entry } of written) {
+      if (!(await dependencies.accessLog.write({ ...entry, outcome: "failed" })).written) dependencies.diagnostics.record("log_unavailable", caller.requestId);
+    }
+  };
+  for (const change of entries) {
+    const entry = allowedEntryOf(request, change);
+    const result = await dependencies.accessLog.write(entry);
+    if (!result.written) {
+      dependencies.diagnostics.record("log_unavailable", caller.requestId);
+      await writeFailedEntries();
+      return failure(operation, "log_unavailable");
+    }
+    written.push({ entry, change, logEntryId: result.parts[0].logEntryId });
+  }
+  const result = await call();
+  if (result.status === "failure") {
+    await writeFailedEntries();
+    return result;
+  }
+  for (const { change, logEntryId } of written) await sendAdminAction(request, change, change.id, logEntryId);
   return result;
 }
 

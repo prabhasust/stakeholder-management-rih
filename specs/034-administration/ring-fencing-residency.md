@@ -40,7 +40,7 @@
 | F-034 doors, settings catalogue, totals counter | `services/bff`, same as above | Yes |
 | New tables `srih_interactiontype`, `srih_ratingvalue`, `srih_measureresult`, `srih_weeklyactivity`; log columns | SYS-006 Dataverse, Australia geography (sandbox by a person; never live in this build) | Yes |
 | Records mock, simulated elevation store | Loopback on the workstation or CI runner | Yes |
-| Migration script | Run by a person against the sandbox from an Australian workstation | Yes (a person confirms) |
+| Migration script | `prepare` and `archive`: run by a person against the sandbox from an Australian workstation. `check`: run where the backend holds the service identity, never from a workstation; the credential is copied nowhere (G3 item 4) | Yes (a person confirms) |
 
 No new region, service, SaaS product or model. No data leaves the hub.
 

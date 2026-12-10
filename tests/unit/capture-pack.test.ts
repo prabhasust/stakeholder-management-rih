@@ -147,7 +147,9 @@ describe("TS-42 the seeded capture records (data-model sections 2 to 5)", () => 
     const meeting = captureItems().find((row) => row.srih_status === "new" && row.srih_sourcetype === "calendar-event")!;
     const tenDaysAfterT = new RecordStore(seed, new Date(T + 10 * DAY));
     const stored = tenDaysAfterT.find("srih_captureitems", String(meeting.srih_captureitemid))!;
-    const later = (value: unknown) => new Date(Date.parse(String(value)) + 10 * DAY).toISOString();
+    // F-034 CR-14: capture items are a usage table, so they move by whole weeks. Ten days after T is Friday 11 December,
+    // in the week that began Monday 7 December: one week after the pack week.
+    const later = (value: unknown) => new Date(Date.parse(String(value)) + 7 * DAY).toISOString();
     const seeded = JSON.parse(String(meeting.srih_proposedsummaryandfields)) as { occurredAt: string; endsAt: string };
     expect(fieldsOf(stored.columns)).toMatchObject({ occurredAt: later(seeded.occurredAt), endsAt: later(seeded.endsAt) });
   });
@@ -174,8 +176,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
 
   it("fr_034 every seed records the new pack version", () => {
     // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-025 merged after F-021 and took 2.17.0; F-026 merged after F-025
-    // and took 2.18.0 (pack-version.ts).
-    expect(PACK_VERSION).toBe("2.18.0");
+    // and took 2.18.0; F-034 merged after F-026 and took 2.19.0 (pack-version.ts).
+    expect(PACK_VERSION).toBe("2.19.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }
