@@ -27,6 +27,15 @@ function recordViewOf(table: "person" | "organisation", page: PageRecord): Recor
   };
 }
 
+/**
+ * F-024 (CR-F024-04 A): the Documents tab, as a list so a page can spread it among its own; empty when F-024 has not
+ * filled the slot.
+ */
+export function documentsTabsOf(table: "person" | "organisation", recordId: string): RecordTab[] {
+  const { documentsTab } = recordPageSlotsOf(table);
+  return documentsTab === undefined ? [] : [{ id: "documents", label: "Documents", content: documentsTab({ id: recordId }) }];
+}
+
 /** The tab, as a list so a page can spread it among its own: empty when no feature fills the slot. */
 export function interactionTabsOf(table: "person" | "organisation", record: PageRecord): RecordTab[] {
   const { timeline } = recordPageSlotsOf(table);

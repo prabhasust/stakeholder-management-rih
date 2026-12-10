@@ -28,7 +28,7 @@ import type { OrganisationRecordView } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { ORGANISATIONS_PATH, recordPathOf } from "./register-paths";
 import { useRegisterClient } from "./register-session";
-import { interactionTabsOf } from "./RecordHistory";
+import { documentsTabsOf, interactionTabsOf } from "./RecordHistory";
 import { useRegisterRead } from "./useRegisterRead";
 
 const referenceWords = (value: { name: string; retired: boolean } | null) => (value === null ? "" : `${value.name}${value.retired ? " (no longer in use)" : ""}`);
@@ -114,6 +114,8 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
     { id: "summary", label: "Summary", content: summary },
     { id: "commitments", label: "Commitments", content: <LinkedCommitments commitments={organisation.linked.commitments} /> },
     ...interactionTabsOf("organisation", organisation),
+    // F-024: the Documents tab, only while F-024 fills the slot.
+    ...documentsTabsOf("organisation", organisation.id),
   ];
   return (
     <article data-testid="organisation-page" className="register-record">
@@ -127,7 +129,10 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
         {details.earlierName !== null && details.nameChangedOn !== null && (
           <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>
         )}
-        <QuickLinkRow recordId={organisation.id} onNextSteps={() => setChosenTab("commitments")} />
+        <QuickLinkRow
+          recordId={organisation.id} onNextSteps={() => setChosenTab("commitments")}
+          {...(tabs.some((tab) => tab.id === "documents") ? { onDocuments: () => setChosenTab("documents") } : {})}
+        />
       </RecordPageHeader>
       <div className="register-columns">
         <div className="register-column-main">

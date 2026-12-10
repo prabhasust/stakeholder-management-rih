@@ -38,6 +38,8 @@ function plainTab(kind: string, status: number, extra: (entry: KeyTab) => boolea
 }
 
 const documentsTab = (page: Page): Locator => page.getByTestId("documents-tab");
+/** The shared Switch says its state after its label ("Include archived Off"), so it is found by role and its first words. */
+const includeArchived = (tab: Locator): Locator => tab.getByRole("switch", { name: /^Include archived/ });
 
 /**
  * The Retail-facing canary is one of the earlier files, which the support layout leaves out, so its title is read from the
@@ -98,9 +100,10 @@ test.describe("UI-01 the Documents tab on each record page", () => {
 
   test("fr_013 the filters are type, topic, role, date range, title search and include archived, with no Open filter", async ({ page }) => {
     const tab = await openTab(page, plainTab("interaction", 200));
-    for (const name of ["Document type", "Topic", "Role", "Document date from", "Document date to", "Search titles", "Include archived"]) {
+    for (const name of ["Document type", "Topic", "Role", "Document date from", "Document date to", "Search titles"]) {
       await expect(tab.getByLabel(name, { exact: true })).toBeVisible();
     }
+    await expect(includeArchived(tab)).toBeVisible();
     await expect(tab.getByLabel(/^Open/)).toHaveCount(0);
   });
 
@@ -109,7 +112,7 @@ test.describe("UI-01 the Documents tab on each record page", () => {
     expect(entry, "the key has an include-archived tab for DOC-ARCHIVED").toBeDefined();
     const tab = await openTab(page, { ...entry!, filter: {} });
     await expect(tab.getByTestId("document-row").filter({ hasText: "Stored here" }).first()).toBeVisible();
-    await tab.getByLabel("Include archived", { exact: true }).check();
+    await includeArchived(tab).check();
     const archived = documentLayout().documents.find((document) => document.caseId === "DOC-ARCHIVED")!;
     await expect(tab.getByTestId("document-row").filter({ hasText: archived.title })).toContainText("Archived");
   });
@@ -125,14 +128,18 @@ test.describe("UI-01 the Documents tab on each record page", () => {
     await expect(row).toContainText("Label not applied");
   });
 
-  test("fr_001 Upload and Link a document show exactly when the key's actions allow them", async ({ page }) => {
+  test("fr_001 Upload and Link a document show when the key's actions allow them", async ({ page }) => {
     const allowed = plainTab("interaction", 200, (entry) => entry.expected.actions?.upload === true);
-    let tab = await openTab(page, allowed);
+    const tab = await openTab(page, allowed);
     await expect(tab.getByRole("button", { name: "Upload" })).toBeVisible();
     await expect(tab.getByRole("button", { name: "Link a document" })).toHaveCount(allowed.expected.actions?.link ? 1 : 0);
+  });
+
+  test("fr_001 Upload is not offered when the key's actions refuse it", async ({ page }) => {
     const refused = plainTab("interaction", 200, (entry) => entry.expected.actions?.upload === false);
-    tab = await openTab(page, refused);
+    const tab = await openTab(page, refused);
     await expect(tab.getByRole("button", { name: "Upload" })).toHaveCount(0);
+    await expect(tab.getByRole("button", { name: "Link a document" })).toHaveCount(refused.expected.actions?.link ? 1 : 0);
   });
 });
 

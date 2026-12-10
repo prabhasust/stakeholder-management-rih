@@ -1,0 +1,38 @@
+/* F-024 document screens. Tokens only (FR-026): no colour, size or spacing literal. */
+
+.documents-tab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.documents-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-sm);
+}
+
+.documents-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.documents-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.documents-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}

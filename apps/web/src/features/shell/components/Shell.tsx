@@ -16,6 +16,7 @@ import { registerInteractionPages } from "../../interactions/interaction-registr
 import { registerRegisterPages } from "../../register/register-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
+import { registerDocumentPages } from "../../documents/document-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -132,6 +133,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-021 (CR-F021-04): the commitment pages, "Add commitment" and "New commitment", registered the same way.
   useState(registerCommitmentPages);
   useEffect(() => registerCommitmentPages(), []);
+  // F-024 (CR-F024-04): the Documents tab of five record pages, registered the same way.
+  useState(registerDocumentPages);
+  useEffect(() => registerDocumentPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
