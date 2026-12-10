@@ -30,14 +30,6 @@ test("fr_015 nothing visible (S3) looks like nothing at all", async ({ page }) =
   expect(await page.getByTestId("accountability-empty").innerText()).toBe(hidden);
 });
 
-test("fr_016 the store down shows the unavailable words and Try again", async ({ page, request }) => {
-  await signInAsSeeded(page, accountabilityKey().pack.testers.engagerGeneral);
-  await setRecordsFault(request, "down");
-  await moveTo(page, "/accountability");
-  await expect(page.getByText("Something went wrong getting these records. Try again.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-});
-
 test("nfr_ux_10 a reply cut short says the list may not show everything", async ({ page }) => {
   await page.route("**/api/v1/accountability?**", async (route) => {
     const reply = await route.fetch();
@@ -49,4 +41,14 @@ test("nfr_ux_10 a reply cut short says the list may not show everything", async 
   });
   await openAsEngager(page, "/accountability");
   await expect(page.getByText("This list may not show everything: there were too many items to read. Add a filter to narrow it.")).toBeVisible();
+});
+
+// Last in the file: after the store has been down, the backend takes a moment to trust it again, which a following
+// test would meet as an error.
+test("fr_016 the store down shows the unavailable words and Try again", async ({ page, request }) => {
+  await signInAsSeeded(page, accountabilityKey().pack.testers.engagerGeneral);
+  await setRecordsFault(request, "down");
+  await moveTo(page, "/accountability");
+  await expect(page.getByText("Something went wrong getting these records. Try again.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
