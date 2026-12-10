@@ -560,6 +560,76 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### T081 to T085: parallel code gates, part B, the merge step (11 Dec 2026)
+
+- **Decision:** the owner in this session's chat, "Approve both", on the inventory's two points
+  (`docs/phase5-numbers-inventory.md`):
+  - numbers are renumbered after the fact, with no provisional numbers, so `prompts/**` is unchanged;
+  - a G3 made stale by renumbering is re-approved at the code gate.
+- **Command:** `sdd-cloud merge-step F-NNN`, on the laptop, in the feature's worktree. It uses no
+  bucket and no job. It refuses a worktree with uncommitted changes, a merge in progress, a feature
+  the cloud holds (the local lease copy), and a base that is not a local branch.
+- **The renumbering rule** (`renumber_plan`):
+  - It reads each series' numbers from its `set_in` files at three points: the merge base, the base
+    and the feature's head.
+  - It acts when the base added numbers, and the feature's added numbers do not all come after the
+    base's highest.
+  - The feature's added numbers then move **as a block**, in order, after the base's highest. FR-61's
+    first wording said only the shared numbers move. Moving just RS-24 would have landed it on the
+    feature's own RS-25. The F-024 hand merge moved all three rules (RS-24..26 to RS-25..27), and
+    FR-61 now says this.
+  - A minor series takes the next minor version (DEC-F028-01). `last_taken_as` sets the line that
+    names the base's last version (`BASE_PACK_VERSION`) to it.
+- **What is rewritten:**
+  - only lines the feature added (`git diff -U0` merge base..HEAD);
+  - never a path under `never_rewrite` (the human-owned paths of AGENTS.md, `governance/` with its
+    packs, the driver's files, and `package.json` and `package-lock.json`). Dependency versions can
+    look like a pack version. A never-rewrite file whose added lines name a moved number is listed
+    for a person;
+  - never a `generated` folder: part C regenerates them.
+  - The rewrite is one commit, `chore(F-NNN): renumber after the base (sdd-cloud merge-step)`, whose
+    message lists the moves.
+- **Approvals:** the feature's records `governance/approvals/<NNN>-*/G*.yaml`.
+  - A changed artifact approved at a `stop_for` gate (G2) stops the step before anything is written.
+  - Others are listed for re-approval at the code gate.
+- **The merge** uses diff3 markers, so each conflict also shows the merge base's lines. Two rules
+  only:
+  - **the feature's newer number:** the three sides differ only in one series' numbers, and the
+    feature's are higher;
+  - **appends to a numbered list** (a `set_in` file): the base's entries, then the feature's. A JSON
+    list's old last entry gains a comma on both sides; that change stays, and the base's last new
+    entry gets the comma too. A JSON file must still parse.
+  - Any other conflict takes the whole merge back. The report lists what a person resolves and what
+    the step would have resolved.
+- **Replay on real history** (Observed, in a throwaway `--shared` clone in the scratchpad):
+  - F-024 before its base merge (`e0fd59d0a5^1`) and the base it merged (`e0fd59d0a5^2`).
+  - The step moved pack 2.17.0 to 2.19.0, section 20 to 22, and RS-24..26 to RS-25..27, as the
+    coordinator did by hand (`e0fd59d0a5`, `0a4af41ea8`). It changed 43 files and listed 6 G3/G4
+    artifacts to re-approve.
+  - It would have resolved 6 conflicts: `pack.json`, two input files, two schemas and
+    `architecture.md`.
+  - It stopped on 23 others: code both sides changed, and prose lines both sides rewrote. Examples
+    of prose: the doc comment above `BASE_PACK_VERSION`, a schema `description` that lists pack
+    history, a test comment that names features. 56 generated files are left to part C.
+  - A second run renumbered nothing and left the head as it was.
+  - **One difference from the hand merge:** the coordinator left the G3-approved `plan.md` with the
+    old numbers. The step rewrites it and lists it for re-approval, as the owner's second decision
+    says.
+- **Limits a person should know:**
+  - Prose that discusses the old numbers is rewritten like any other mention ("they were RS-24 to
+    RS-26 on this branch" would read RS-25 to RS-27). The renumbering commit is one commit to read.
+  - `§{n}` also matches a feature line that names section 22 of another document. Only the colliding
+    numbers move, and such lines are rare (Inferred). The same commit shows them.
+  - Paths that git quotes in a diff (tabs or quotes in the name) are not renumbered. This repository
+    has none (Inferred).
+- **Proposals, not built:**
+  - The doc comment above `BASE_PACK_VERSION` (`tests/helpers/pack-version.ts`) names features and
+    versions, so it conflicts at every base merge. If it named none, the step would merge that file
+    on its own. That is a product file for a feature or the coordinator to change.
+  - **For part C:** regeneration has to run while the merge is in progress. So part C should keep the
+    merge open with the step's resolutions applied, rather than take it back, and regenerate before
+    the merge commit.
+
 ### T075 to T079: parallel code gates, part A, the gate suite (11 Dec 2026)
 
 - **Decision:** DEC-SDDC-GATE-01, the owner in this session's chat: 8 shards at the heavy size.

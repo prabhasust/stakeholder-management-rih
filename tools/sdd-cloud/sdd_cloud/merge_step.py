@@ -156,7 +156,8 @@ def merge_step(repo: Path, feature_id: str, config) -> str:
     worktree = ready_worktree(Path(repo), feature_id, config)
     base = f"refs/heads/{config.base_branch}"
     if is_ancestor(worktree, base, "HEAD"):
-        return f"{feature_id} already has {config.base_branch}: nothing to merge, nothing renumbered."
+        return (f"{feature_id} already has {config.base_branch}: nothing to merge, nothing renumbered.\n"
+                f"Next: run the feature's checks if they have not run on this head: sdd-cloud gate-suite {feature_id}")
     merge_base = run_git(worktree, "merge-base", "HEAD", base)
     series = [Series.from_settings(entry) for entry in settings["numbers"]]
     renumberings = find_renumberings(worktree, merge_base, base, series)

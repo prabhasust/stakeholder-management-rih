@@ -47,6 +47,7 @@ from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
+from sdd_cloud.merge_step import MergeStepStopped, merge_step
 from sdd_cloud.monitoring import status_data, status_text, watch
 from sdd_cloud.nightly import pull_nightly, sync_base
 from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
@@ -524,7 +525,8 @@ def main(argv: list[str]) -> int:
         if report:   # image build prints as it goes, and an empty audit has nothing to show
             print(report)
     except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
-            ImageBuildRefusal, AuditReadError, PicturesRefused, LogsRefused, SuiteRefused) as refusal:
+            ImageBuildRefusal, AuditReadError, PicturesRefused, LogsRefused, SuiteRefused,
+            MergeStepStopped) as refusal:
         print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
         return 1
     return 0
@@ -541,6 +543,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return "\n".join(json.dumps(event) for event in merged_audit(repo, args.feature_id))
     if args.command == "pictures":
         return check_pictures(repo, args.feature_id, config, scripts=args.scripts)
+    if args.command == "merge-step":   # on the laptop only: no bucket, no job
+        return merge_step(repo, args.feature_id, config)
     store, driver = open_store(), repo / config.driver
     name, email = git_identity(repo)
     who = f"{name} <{email}>"   # logged by the lease commands (FR-26: who broke a lease)
@@ -627,6 +631,8 @@ def command_line() -> argparse.ArgumentParser:
     gate_suite.add_argument("feature_id")
     gate_suite.add_argument("--report", nargs="?", const="", metavar="SUITE_ID",
                             help="join a suite's results into .sdd/coordinator/gate-suite/ (default: the newest suite)")
+    commands.add_parser("merge-step", help="merge the base into the feature's branch on the laptop, after "
+                        "renumbering what both took since their merge base (spec FR-61)").add_argument("feature_id")
     draft_command = commands.add_parser("draft", help="the coordinator's draft decision for a gate")
     draft_command.add_argument("feature_id")
     draft_command.add_argument("gate")
