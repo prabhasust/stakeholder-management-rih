@@ -545,6 +545,21 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   sdd-cloud's.
 - **Nothing was changed.** The rules are human-owned, and live runs use them.
 
+### T036 finding 10: cloud build stages refused shell commands (10 Dec 2026)
+
+- **Reported by the coordinator:** F-033's implement stage built nothing (0 of 107). Its
+  prerequisites script, gate check and checks were refused with "This command requires approval".
+  F-020's fix stage was also refused commands.
+- **Cause (Observed in the files):** the 17:54 image changed nothing for step jobs. The stage
+  instructions lead to commands that neither `agent.env` nor `.claude/settings.json` allows:
+  - `bash .specify/...`, after the direct run fails because the script is not executable;
+  - `uv run governance/scripts/check_gate.py`;
+  - `npx vitest run --changed`.
+  The settings also lack `agent.env`'s patterns, which matters for a subagent (finding 9).
+- **Proposal for the owner:** `docs/proposals/agent-rules-cloud-builds.md` and `.patch`, which add
+  12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
+  Nothing human-owned was changed.
+
 ### T036 finding 6: an exported SDD_HOME (10 Dec 2026)
 
 - **What happened (Observed by the coordinator):** `SDD_HOME=/private/tmp/sdd-cloud-probe`,
