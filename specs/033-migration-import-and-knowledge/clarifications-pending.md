@@ -1,10 +1,10 @@
 # Clarifications pending — F-033 Migration, import and knowledge capture
 
-**Needs input.** Seven questions have no answer in an approved source. For six of them, a recommended default is applied in `spec.md` and marked `(assumed - pending review)`. Each default is the most restrictive option, the cheapest to reverse and the closest to the baseline. **None of them is a person's decision.** The person approving G2 confirms or changes each one.
+**Needs input.** Seven questions have no answer in an approved source. For six of them, a recommended default is applied in `spec.md` and marked `(assumed - pending review)`; Q5 has option A applied as an interim. Each default is the most restrictive option, the cheapest to reverse and the closest to the baseline. **None of them is a person's decision.** The person approving G2 confirms or changes each one.
 
-Q5 is left open with one `[NEEDS CLARIFICATION]` marker (FR-030), because two approved sources conflict and A4 rule 4 says the author must not choose between them.
+Q5 is a conflict between two approved sources. The coordinator (spec feedback 1, 10 Dec 2026) directed option A as the interim, labelled "interim, owner to decide A or B". No open marker remains in `spec.md`. The final decision is the product owner's, with the catalogue and compliance owners, and is not delegated.
 
-Counts as written: assumed = 6, open = 1.
+Counts as written: assumed = 6, interim = 1, open markers = 0.
 
 ## Q1: When is a OneNote page's content kept as a document?
 
@@ -45,7 +45,7 @@ Counts as written: assumed = 6, open = 1.
 | C | As A, and SRIH Engager may export any list | Wider export; more data can leave the screens |
 
 **Recommended default**: A.
-**What changes if another option is picked**: FR-010, FR-029 and FR-031 and the Actors table change.
+**What changes if another option is picked**: FR-010, FR-029 and FR-031 and the Actors table change. Under A, an Engager is offered no export until F-027 saved views merge; C would change that.
 **Applied in**: Clarifications; Story 1 sc. 13; Story 4 sc. 1; Story 5 sc. 1; FR-010, FR-029, FR-031; Actors and access.
 
 ## Q4: Which data classes may the notes and workbooks connectors read, and the seeds hold?
@@ -62,7 +62,7 @@ Counts as written: assumed = 6, open = 1.
 **What changes if another option is picked**: B adds restricted and Retail-facing items and canaries to the seeds and changes FR-034, FR-049 and the SIM-DAT-06 row.
 **Applied in**: Clarifications; Story 6 sc. 9, 16; FR-034, FR-049; coverage row SIM-DAT-06; OI-04.
 
-## Q5: What may an Excel export and refresh carry? — OPEN
+## Q5: What may an Excel export and refresh carry? — INTERIM A, owner to decide A or B
 
 **Why it matters**: two approved sources point different ways, and the author may not choose between them (A4 rule 4):
 
@@ -75,9 +75,10 @@ Counts as written: assumed = 6, open = 1.
 | B | Widen SYS-022 in the catalogue to `sensitive` (and `restricted` for cleared users); the export carries what the user sees, masked fields masked | Follows FS-MIG-06 in full. Needs the catalogue owner and the compliance owner |
 | C | Export is a download the hub produces without CON-07 and carries what the user sees; only refresh goes through CON-07 and is limited to SYS-022's classes | Export and refresh give different content for the same list; IT-108's export path differs from the baseline |
 
-**Recommended default (for the person to decide; not applied)**: A as an interim until the catalogue owner and compliance owner decide B. It is the most restrictive.
-**Owner**: product owner, with the catalogue owner and the compliance owner (OI-05).
-**Marker in spec.md**: FR-030. Story 4 sc. 5 depends on it.
+**Applied (interim, owner to decide A or B)**: A, on the coordinator's instruction in spec feedback 1. It is the most restrictive.
+**Owner**: product owner, with the catalogue owner and the compliance owner (OI-05). Not delegated.
+**What changes if B is picked**: FR-030, Story 4 sc. 2 and 5, SC-007 and the Data table row for exported contents change; the SYS-022 catalogue entry changes first.
+**Applied in**: Clarifications; FR-030; Story 4 sc. 2, 5, 6, 11; SC-007. No `[NEEDS CLARIFICATION]` marker remains.
 
 ## Q6: How is "refresh" offered?
 
@@ -118,4 +119,4 @@ Counts as written: assumed = 6, open = 1.
 | Q6 | User-started refresh only, through CON-07 as that user | Nothing leaves on its own (NFR-INT-13) | B: standing grant and ADR; C: no refresh |
 | Q7 | At least one of each kind in Local; pilot counts recorded | Product owner's earlier pattern (F-005, F-007, F-017) | A: exact counts now; cast grows |
 
-assumed=6 open=1
+assumed=6 interim=1 open=0

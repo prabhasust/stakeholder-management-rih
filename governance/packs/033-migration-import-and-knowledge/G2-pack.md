@@ -4,15 +4,15 @@ Needs input
 
 Addressed to the product owner. Q5 also needs the catalogue owner and the compliance owner, and OI-01 needs the security lead. Under waiver WVR-001, one person may hold all of these roles. This is the first version of the pack.
 
-**Please note before you sign**: one question (Q5) is left open, because two approved sources conflict. Six questions have a recommended default applied and marked `(assumed - pending review)`. **None of these is a person's decision.** Approving G2 confirms them; changing one changes the spec lines listed in `clarifications-pending.md`.
+**Please note before you sign**: one question (Q5) is applied as an interim, "interim, owner to decide A or B", on the coordinator's instruction (spec feedback 1), because two approved sources conflict. Six questions have a recommended default applied and marked `(assumed - pending review)`. **None of these is a person's decision.** Approving G2 confirms them; changing one changes the spec lines listed in `clarifications-pending.md`.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
-| `specs/033-migration-import-and-knowledge/spec.md` | `097e38dc4d9719040a358afd5e8b07f3a3a8f8123af02ec1fd5c6a276134fcfb` |
-| `specs/033-migration-import-and-knowledge/checklists/requirements.md` | `a543eaf3af46da1503116a3e2cfb3308007625f13c658c9dcf55fdc3d2e50944` |
-| `specs/033-migration-import-and-knowledge/clarifications-pending.md` | `235027ea1ccc7f587ce815d2152ece892a846037b417ad4d7c571d8dd1922267` |
+| `specs/033-migration-import-and-knowledge/spec.md` | `92cc668ae574293bddc5745ac6275160100dbc4d692583b35242c00e7758d09f` |
+| `specs/033-migration-import-and-knowledge/checklists/requirements.md` | `d9a9b9f4dca406d9137b0f07d7575092874d7f0655f83d4e93857d7a0fa4f505` |
+| `specs/033-migration-import-and-knowledge/clarifications-pending.md` | `874390e192e9fa62b48e900cc2e36b246c7f7f67e848c093c35e65b5984dfa15` |
 | `.specify/feature.json` | `bcd0d71db27c35bd86f38d8ac88cac10ab1a470c039ff8de38b4c419646002df` |
 
 The hashes come from `check_gate.py --hash`, run after the last edit to each file (**Observed**).
@@ -31,7 +31,7 @@ The hashes come from `check_gate.py --hash`, run after the last edit to each fil
 
 | Status | IDs |
 |---|---|
-| Covered | FS-MIG-01 to 06 (06 except Q5), FS-KCS-01, 02; FS workflow 8.8; S19; FS §9.8 export note; FS data-model rows Knowledge Session and Migration Batch and Row; SIM §5.16 Notes and Workbooks rows; SIM §5.8 rows; SIM-CON-01 to 08 and 10; SIM-MCK-01 to 18; SIM-M365-01 to 06; SIM-DAT-01 to 03 and 07 to 10; IT-21, 22, 107, 108, 40 to 42, 47 to 49, 101, 102; SYN types 14, 17 to 20; SYN §8.4; SYN-SEED-01 to 06; SYN-KEY-02, 04, 06; SYN §9.6 plants; SYN-CHK-15, 16, 19; SYN §13.2 step 6; NFR-INT-03, 05, 08, 09, 10, 13; NFR-SEC-D05, L03; NFR-DAT-01; NFR-PRV-02, 04; NFR-UX-01; MS-06, 09, 12, 33; CF-01 to 06 and 08 to 22 |
+| Covered | FS-MIG-01 to 06 (06 under the Q5 interim), FS-KCS-01, 02; FS workflow 8.8; S19; FS §9.8 export note; FS data-model rows Knowledge Session and Migration Batch and Row; SIM §5.16 Notes and Workbooks rows; SIM §5.8 rows; SIM-CON-01 to 08 and 10; SIM-MCK-01 to 18; SIM-M365-01 to 06; SIM-DAT-01 to 03 and 07 to 10; IT-21, 22, 107, 108, 40 to 42, 47 to 49, 101, 102; SYN types 14, 17 to 20; SYN §8.4; SYN-SEED-01 to 06; SYN-KEY-02, 04, 06; SYN §9.6 plants; SYN-CHK-15, 16, 19; SYN §13.2 step 6; NFR-INT-03, 05, 08, 09, 10, 13; NFR-SEC-D05, L03; NFR-DAT-01; NFR-PRV-02, 04; NFR-UX-01; MS-06, 09, 12, 33; CF-01 to 06 and 08 to 22 |
 | Covered in part | FS-MIG-07 (making ARIA read-only is the client's action); FS workflow 8.7 (client rehearsals and production load); FS-REG-10, FS-REG-02, FS-ACC-02/05/08, FS-AIC-01 to 03 and 05, FS-AIG-03, FS-CAP-04, FS-DM-07, BR-23, BI-18; CON-06 / SYS-005 and CON-07 / SYS-022 (sandbox run by a person; OI-01, OI-03); IT-115; SYN 9.4 and 9.5 migration rows (Q7); SYN-CHK-08; NFR-AI-06, 08, 09; NFR §15 migration rehearsal; CF-07 (headroom measured at F-036) |
 | Out of scope (with carrier) | SIM-CON-09 and NFR-INT-11, 12 (a person, at sandbox or client); NFR-INT-01 (live is the client's decision); NFR-AI-11, 12 (approvals by people); SIM-DAT-06 canaries in these seeds (Q4, OI-04); SYN 9.5 data-quality rows (F-031, F-022) |
 | Missing | None found (**Inferred**) |
@@ -47,11 +47,11 @@ Pass 1 found 6 gaps, and all 6 are fixed (`checklists/requirements.md`, Notes). 
 
 ## 5. Assumptions and open questions
 
-**Open, needs a decision (1 marker in `spec.md`)**
+**Interim applied, owner to decide A or B (0 markers in `spec.md`)**
 
 | Question | Owner | Detail |
 |---|---|---|
-| Q5: may an Excel export or refresh carry `sensitive`, `opinion` or `restricted` fields and rows the user can see? | Product owner, catalogue owner, compliance owner | FS-MIG-06 ("downloads the list the user can see") and IT-108 (export through CON-07) conflict with NFR-INT-08 and the SYS-022 classes (`general`, `general-personal`). Options and the agent's suggested interim (A, the most restrictive) are in `clarifications-pending.md`. Not applied |
+| Q5: may an Excel export or refresh carry `sensitive`, `opinion` or `restricted` fields and rows the user can see? | Product owner, catalogue owner, compliance owner | FS-MIG-06 ("downloads the list the user can see") and IT-108 (export through CON-07) conflict with NFR-INT-08 and the SYS-022 classes (`general`, `general-personal`). Option A is applied as the interim (the workbook carries only `general` and `general-personal` and says what was left out). Options are in `clarifications-pending.md`. The final decision is not delegated |
 
 **Assumed defaults, pending review (not decisions)**
 
@@ -88,7 +88,7 @@ Assumptions A-01 to A-11 and proposals P-01 to P-08 are in the spec's "Assumptio
 
 ## 6. Changes since last approval
 
-None. This is the first G2 pack for F-033.
+Spec feedback 1 applied: Q5 interim A and its marker removed (0 markers); SC-007, Story 4 sc. 2 and FR-030 marked as following Q5; leaver rule stated (A-12); Engager sees no export until F-027; simulated-data note (P-09); record source set from the batch source (FR-013); baseline IDs cited for FR-039 and FR-045; OI-02 noted, `features.yml` not edited. See `review/impact.md`.
 
 ## 7. Agent self-check
 
@@ -103,7 +103,7 @@ None. This is the first G2 pack for F-033.
 
 ## 8. Recommendation (agent's recommendation, not a decision)
 
-1. Decide Q5 first, with the catalogue owner and the compliance owner. The agent suggests option A as the interim.
+1. Confirm Q5 option A as the interim, or choose B, with the catalogue owner and the compliance owner.
 2. Confirm or change Q1 to Q4, Q6 and Q7.
 3. Assign OI-01 and OI-02 before G3.
 4. Run the independent spec review.
