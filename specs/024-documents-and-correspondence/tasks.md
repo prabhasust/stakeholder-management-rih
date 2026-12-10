@@ -332,5 +332,5 @@ Story and scenario map: Story 1 T056 to T068 · Story 2 T037 to T055 · Story 3 
 
 ## Phase 12: Convergence
 
-- [ ] T107 Remove the unused `SettingSlot` schema from `contracts/document-bff.openapi.yaml` (T001 left it in place once the settings slots became explicit objects), or record why it stays; re-run `npm test -- tests/contract/document-bff-contract.test.ts tests/contract/record-door-conventions.test.ts` per plan: contracts (unrequested)
+- [x] T107 Remove the unused `SettingSlot` schema from `contracts/document-bff.openapi.yaml` (T001 left it in place once the settings slots became explicit objects), or record why it stays; re-run `npm test -- tests/contract/document-bff-contract.test.ts tests/contract/record-door-conventions.test.ts` per plan: contracts (unrequested)
 - [ ] T108 Check whether `test-results/interaction-store-calls.json` and `test-results/register-duplicate-timing.json`, changed by test runs, belong in this feature's change; revert them if they are run output only, and note the decision in `implementation-notes.md` per NFR-003 (unrequested)

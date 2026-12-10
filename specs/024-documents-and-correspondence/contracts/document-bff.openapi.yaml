@@ -1026,13 +1026,6 @@ components:
             - {$ref: '#/components/schemas/DocumentTypesSetting'}
             - {$ref: '#/components/schemas/AllowedFileTypesSetting'}
             - {$ref: '#/components/schemas/RetentionMappingSetting'}
-    SettingSlot:
-      type: object
-      additionalProperties: false
-      required: [value, version]
-      properties:
-        value: {description: The stored value, or null when there is no row or it cannot be read.}
-        version: {type: [string, 'null'], maxLength: 64, x-data-class: general}
     DocumentSettingsView:
       type: object
       additionalProperties: false

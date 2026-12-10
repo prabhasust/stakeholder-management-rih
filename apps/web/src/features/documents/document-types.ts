@@ -534,11 +534,6 @@ export interface components {
             /** @description The new value in the shape of the key's definition in document-settings.schema.json. */
             value: components["schemas"]["DocumentTypes"] | components["schemas"]["AllowedFileTypes"] | components["schemas"]["RetentionMapping"];
         };
-        SettingSlot: {
-            /** @description The stored value */
-            value: unknown;
-            version: string | null;
-        };
         DocumentSettingsView: {
             types: {
                 value: components["schemas"]["DocumentTypes"] | null;
