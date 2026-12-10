@@ -77,6 +77,7 @@ import { isMatchingSwitchedOn } from "./capture/calendar-matching-switch";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
 import type { SaasBackendServices } from "./saas/settings";
 import { dashboardRouteOf, serveDashboards } from "./reports/dashboard-routes";
+import { exportRouteOf, sendExport, serveExport, type ExportReplies, type KeptExport } from "./reports/export-routes";
 import type { ReportsServices } from "./reports/report-types";
 import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
 
@@ -261,7 +262,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
-  | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write" | "dashboards";
+  | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write" | "dashboards" | "dashboard-export";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -271,6 +272,7 @@ const SAAS_HEALTH_PATH = "/api/v1/saas/health";
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
   // F-027's dashboard reads.
   if (dashboardRouteOf(method ?? "", path)) return "dashboards";
+  if (exportRouteOf(method ?? "", path)) return "dashboard-export";
   // F-018's capture doors, split by what the door takes: a body, a query, or neither.
   const captureRoute = captureRouteOf(method, path);
   if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
@@ -317,10 +319,10 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "saas-send",
-  "capture-write",
+  "capture-write", "dashboard-export",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "capture-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "capture-write", "dashboard-export"];
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
 const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
@@ -385,6 +387,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const interactionReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const riskReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  // F-027's export routes keep the first status and request identifier for a repeat, never the file.
+  const exportReplies: ExportReplies = { kept: createIdempotentReplies<KeptExport>(), inFlight: new Map() };
   const calendarMatchingSwitchedOn = isMatchingSwitchedOn(options.calendarMatchingTestSwitch);
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
@@ -667,6 +671,18 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field, detail } = served.problem;
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail });
+    }
+    if (apiRoute === "dashboard-export") {
+      if (!options.reports) return sendProblem(response, "unavailable", requestId);
+      const exported = await serveExport(
+        { access, settingsReader, diagnostics: accessDiagnostics, reports: options.reports },
+        exportReplies,
+        {
+          route: exportRouteOf(request.method ?? "", url.pathname)!, claims: outcome.claims, requestId,
+          idempotencyKey: headerOf(request, "idempotency-key"), body, now: options.membership.clock.now(),
+        },
+      );
+      return sendExport(response, exported, requestId);
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

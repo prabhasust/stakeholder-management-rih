@@ -12,7 +12,8 @@ import type { RiskMatrix } from "../risks/rating-bands";
 import { matrixInUse } from "../risks/risk-reference";
 import type { UserAccess } from "../../../../packages/access-model";
 import { areasOf, type Area, type CountingInput } from "./areas";
-import { dashboardsAccessOf, type DashboardsAccess } from "./dashboard-views";
+import { dashboardsAccessOf, viewsOf, type DashboardsAccess } from "./dashboard-views";
+import { mayExportView } from "./export-right";
 import { parseFilters, relationsOf, type OwnRecords, type ReportFilters } from "./filters";
 import { readOwnRecords } from "./owner-filter";
 import { countRestrictedLeftOut } from "./restricted-left-out";
@@ -45,8 +46,9 @@ export interface Report {
 }
 
 /** Records the refusal and gives the reply for it: 403, or log_unavailable when it cannot be recorded. */
-async function refused(request: AccessRequest): Promise<Result<never>> {
-  const failure = await refuse(request, "list", "view", undefined, { allowed: false, reason: "no_role", receipt: "role" });
+async function refused(request: AccessRequest, action: "view" | "export" = "view"): Promise<Result<never>> {
+  const operation = action === "view" ? "list" : "export";
+  const failure = await refuse(request, operation, action, undefined, { allowed: false, reason: "no_role", receipt: "role" });
   return failedWith(problemOfStoreFailure(failure, "many"));
 }
 
@@ -59,6 +61,14 @@ export async function openDashboards(reader: RegisterReader, view?: ViewId): Pro
   const access = dashboardsAccessOf(viewer);
   if (!access || (view !== undefined && !access.views.includes(view))) return refused(reader.request);
   return succeeded({ viewer, access });
+}
+
+/** Whether the viewer may export this view; a refusal, recorded as one of an export, when not (FR-017, FR-020). */
+export async function openExport(reader: RegisterReader, view: ViewId): Promise<Result<UserAccess>> {
+  const viewer = await reader.user();
+  if (reader.settingsStoreFailure()) return failedWith(UNAVAILABLE);
+  if (!mayExportView(viewer, viewsOf(viewer), view)) return refused(reader.request, "export");
+  return succeeded(viewer);
 }
 
 interface HubReads {

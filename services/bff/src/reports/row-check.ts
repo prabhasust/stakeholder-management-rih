@@ -101,14 +101,7 @@ export function keptRows(viewer: UserAccess, tables: ReportTables, live: LiveRec
   const kept = Object.entries(tables).map(([table, rows]) => {
     const checked = rows.flatMap((row) => {
       const current = checkedRow(viewer, table as ReportTable, row, live);
-      if (!current) {
-        onDrop();
-        const why = governingOf(table as ReportTable, row).map(({ kind, column }) => {
-          const r = live[kind].get(String(row[column]));
-          return `${kind}:${r ? `${r.scope}/${r.sensitivity}/${r.state}/${r.interactionStatus ?? ""}/${r.removed ?? ""}/${canSee(viewer, r.scope, r.sensitivity)}` : "ABSENT"}:${String(row[column])}`;
-        });
-        console.log("F027DROP " + JSON.stringify({ viewer: viewer.hubUserId.slice(-12), table, row: [row.scope, row.sensitivity, row.status, row.recordState, row.dataClass], why }));
-      }
+      if (!current) onDrop();
       return current ? [current] : [];
     });
     return [table, checked];

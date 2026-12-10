@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FIXED_VIEWERS, type ViewerKey } from "../../data/synthetic/reports-answer-key";
 import { captureOutput } from "../helpers/assistant-ask";
+import { allText, sectionsOf } from "../helpers/ooxml-package";
+import { boardPack, exportView, fileOf, fileTables, viewTables, type ShownView } from "../helpers/reports-export";
 import { everythingShown, startReportsSystem, viewPath, WIDEST_QUERY, type ReportsSystem } from "../helpers/reports-system";
 
 const INTERACTIONS = "srih_interactions";
@@ -52,6 +54,44 @@ describe("T-RF-03 a record closed to the viewer after the refresh is gone from t
     expect(afterOwn.interactions.length).toBeLessThan(before.interactions.length);
     records.reset();
   }, 120_000);
+
+  // T046: the export and board-pack parts. A file holds figures and escalated titles, so the proof is both: the raised
+  // record's title is gone, and the counts are those of the view after the change, not before it.
+  it("keeps the same records out of the xlsx, docx and board pack", async () => {
+    const records = hub.system.records;
+    const shownTo = async (viewer: ViewerKey, view: string) => (await hub.get(viewer, viewPath(view, WIDEST_QUERY))).body as ShownView;
+    const before = { engager: await shownTo("V1-NET-ENG-GEN", "engager"), executive: await shownTo("V4-EXEC-RES", "executive") };
+    const escalated = before.executive.areas.find((area) => area.area === "escalated-risks")!.escalated!;
+    const [raisedRisk, controlRisk] = escalated as unknown as Array<{ riskId: string; title: string }>;
+    const [raised] = (await interactionRows("V1-NET-ENG-GEN")).interactions;
+    records.changeRow("srih_risks", raisedRisk.riskId, { srih_sensitivity: 100000002 });
+    records.changeRow(INTERACTIONS, raised.id, { srih_sensitivity: 100000002 });
+
+    try {
+      const engager = await shownTo("V1-NET-ENG-GEN", "engager");
+      const executive = await shownTo("V4-EXEC-RES", "executive");
+      const board = await shownTo("V4-EXEC-RES", "board");
+      expect(viewTables(engager)).not.toEqual(viewTables(before.engager));
+      expect(viewTables(executive)).not.toEqual(viewTables(before.executive));
+
+      const files = [
+        ...(["xlsx", "docx"] as const).map((format) => ({ viewer: "V1-NET-ENG-GEN" as const, view: "engager" as const, format, shown: engager })),
+        ...(["xlsx", "docx"] as const).map((format) => ({ viewer: "V4-EXEC-RES" as const, view: "executive" as const, format, shown: executive })),
+      ];
+      for (const { viewer, view, format, shown } of files) {
+        const file = fileOf(await exportView(hub, viewer, view, format, WIDEST_QUERY));
+        expect(fileTables(sectionsOf(file, format)), `${viewer} ${format}`).toEqual(viewTables(shown));
+        expect(allText(file), `${viewer} ${format}`).not.toContain(raisedRisk.title);
+      }
+      const pack = fileOf(await boardPack(hub, "V4-EXEC-RES", WIDEST_QUERY));
+      expect(fileTables(sectionsOf(pack, "pptx"))).toEqual(viewTables(board));
+      expect(allText(pack)).not.toContain(raisedRisk.title);
+      // The control: the other escalated risk is still in the executive's file.
+      expect(allText(fileOf(await exportView(hub, "V4-EXEC-RES", "executive", "docx", WIDEST_QUERY)))).toContain(controlRisk.title);
+    } finally {
+      records.reset();
+    }
+  }, 180_000);
 
   it("answers 503 and no view when the records store cannot be read", async () => {
     hub.system.records.setFault("down");

@@ -2,7 +2,7 @@
 //   GET /api/v1/dashboards                    getDashboardsAccess
 //   GET /api/v1/dashboards/{view}             getDashboardView
 //   GET /api/v1/dashboards/{view}/rows        listFigureRows
-// Export and the board pack are added in T050.
+// Export and the board pack are in export-routes.ts.
 import type { RegisterStorePort } from "../../../../connectors/record-store/port";
 import { problemOfStoreFailure } from "../api/register-problems";
 import type { RegisterDoorOutcome } from "../api/register-door-call";

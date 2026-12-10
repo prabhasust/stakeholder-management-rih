@@ -1,6 +1,7 @@
 // F-027: which views each role opens, and which one a viewer lands on (data-model section 1.1; FR-001, FR-002). The
 // mapping is data: no code elsewhere branches on a role name.
-import { ROLE_RIGHTS, type RoleId, type UserAccess } from "../../../../packages/access-model";
+import type { RoleId, UserAccess } from "../../../../packages/access-model";
+import { mayExportBusiness, mayExportView } from "./export-right";
 import type { ViewId } from "./report-types";
 
 const VIEWS_OF_ROLE: Record<RoleId, readonly ViewId[]> = {
@@ -31,16 +32,10 @@ export function viewsOf(user: UserAccess): ViewId[] {
   return TAB_ORDER.filter((view) => opened.has(view));
 }
 
-/** The right to export business records, whoever's they are (data-model section 7; Q4). */
-function mayExportBusiness(user: UserAccess): boolean {
-  return user.roles.some((role) => ROLE_RIGHTS[role].export.some((grant) => grant.kindClass === "business" && grant.condition === "any"));
-}
-
 /** Undefined for a viewer whose roles open no dashboard: the caller refuses the request. */
 export function dashboardsAccessOf(user: UserAccess): DashboardsAccess | undefined {
   const views = viewsOf(user);
   const landingView = LANDING_ORDER.find((view) => views.includes(view));
   if (landingView === undefined) return undefined;
-  const mayExport = mayExportBusiness(user);
-  return { landingView, views, mayExport, mayProduceBoardPack: mayExport && views.includes("board") };
+  return { landingView, views, mayExport: mayExportBusiness(user), mayProduceBoardPack: mayExportView(user, views, "board") };
 }

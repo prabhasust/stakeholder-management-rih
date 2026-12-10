@@ -1,0 +1,102 @@
+// F-027: what an exported file says, in one model that the Excel, Word and PowerPoint writers all take (FR-017, FR-018,
+// FR-049; data-model section 7). It is made from the same view reply the screen is given, so a file cannot hold a figure
+// the screen does not. No person is named in it.
+import { dayInWords, LEVEL_WORDS, ESCALATING_ROLE_WORDS } from "./report-words";
+import { dayOfColumn } from "./filters";
+import type { LiveRecords, RecordKind } from "./row-check";
+import type { dashboardViewOf } from "./view-reply";
+
+export type ShownView = ReturnType<typeof dashboardViewOf>;
+type ShownArea = ShownView["areas"][number];
+
+export type Marking = "general" | "sensitive";
+
+export interface ExportTable {
+  title: string;
+  columns: string[];
+  rows: Array<Array<string | number>>;
+}
+
+export interface ExportContent {
+  title: string;
+  /** The lines under the title: the filters in words, what is left out and when the figures were refreshed. */
+  notes: string[];
+  /** The words at the top and foot of every page, sheet or slide. */
+  header: string;
+  footer: string;
+  sensitivity: Marking;
+  tables: ExportTable[];
+}
+
+const MARKING_WORDS: Record<Marking, string> = { general: "Sensitivity: General", sensitive: "Sensitivity: Sensitive" };
+const SIMULATED_WORDS = "SIMULATED DATA";
+
+const AREA_TITLES: Record<ShownArea["area"], string> = {
+  "key-relationships": "Key relationships", "current-risks": "Current risks", "engagement-activity": "Engagement activity",
+  "outstanding-commitments": "Outstanding commitments", "escalated-risks": "Escalated risks",
+};
+
+/** The two columns of an area whose figures are one count each. */
+const COUNT_COLUMNS: Record<string, [string, string]> = {
+  "current-risks": ["Rating band", "Open risks"], "engagement-activity": ["Month", "Confirmed interactions"],
+  "outstanding-commitments": ["State", "Commitments"],
+};
+
+/**
+ * The highest level among the records the file counts, as they are now. A file that counts nothing is General. A
+ * restricted record is never counted, so there is no third level.
+ */
+export function markingOf(counted: Record<RecordKind, Set<string>>, live: LiveRecords): Marking {
+  const isSensitive = (Object.keys(counted) as RecordKind[])
+    .some((kind) => [...counted[kind]].some((id) => live[kind].get(id)?.sensitivity === "sensitive"));
+  return isSensitive ? "sensitive" : "general";
+}
+
+/** One line for each organisation: its three figures come one after another, as the view lists them. */
+function relationshipTable(area: ShownArea): ExportTable {
+  const rows: ExportTable["rows"] = [];
+  for (let at = 0; at < area.figures.length; at += 3) {
+    const [stakeholders, interactions, commitments] = area.figures.slice(at, at + 3);
+    rows.push([stakeholders.label, stakeholders.count, interactions.count, commitments.count]);
+  }
+  return { title: AREA_TITLES[area.area], columns: ["Organisation", "Stakeholders", "Interactions", "Outstanding commitments"], rows };
+}
+
+function escalatedTable(area: ShownArea): ExportTable {
+  const rows = ("escalated" in area ? area.escalated : []).map((risk) => [
+    risk.title, LEVEL_WORDS[risk.level] ?? risk.level, ESCALATING_ROLE_WORDS[risk.escalatingRole] ?? risk.escalatingRole,
+    dayInWords(dayOfColumn(risk.escalatedOn)!),
+  ]);
+  return { title: AREA_TITLES[area.area], columns: ["Risk", "Level", "Escalated by", "Escalated on"], rows };
+}
+
+function tableOfArea(area: ShownArea): ExportTable {
+  if (area.area === "key-relationships") return relationshipTable(area);
+  if (area.area === "escalated-risks") return escalatedTable(area);
+  return { title: AREA_TITLES[area.area], columns: COUNT_COLUMNS[area.area], rows: area.figures.map((figure) => [figure.label, figure.count]) };
+}
+
+/** "Figures last refreshed 3 Mar 2026, 9:00 am", in Canberra time, as the screen says it. */
+function refreshLine(lastRefreshAt: string | null): string {
+  if (lastRefreshAt === null) return "Refresh time not available";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(lastRefreshAt));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((candidate) => candidate.type === type)!.value;
+  const hour = Number(part("hour"));
+  const time = `${hour % 12 || 12}:${part("minute")} ${hour < 12 ? "am" : "pm"}`;
+  return `Figures last refreshed ${dayInWords(`${part("year")}-${part("month")}-${part("day")}`)}, ${time}`;
+}
+
+export function exportContentOf(shown: ShownView, facts: { title: string; sensitivity: Marking }): ExportContent {
+  const header = MARKING_WORDS[facts.sensitivity];
+  const refresh = shown.refresh.lastRefreshFailed ? ["Figures may be out of date: the last refresh failed."] : [];
+  return {
+    title: facts.title,
+    notes: [String(shown.filters.statement), shown.restrictedNote, refreshLine(shown.refresh.lastRefreshAt), ...refresh],
+    header,
+    footer: shown.simulated ? `${header} · ${SIMULATED_WORDS}` : header,
+    sensitivity: facts.sensitivity,
+    tables: shown.areas.map(tableOfArea),
+  };
+}

@@ -235,6 +235,24 @@ For the code gate:
 - With the synthetic data, engager V1 owns nothing counted in the last 12 months, so their view starts at zero ("Me"); "Everyone" shows figures. A product owner may want the seed to give V1 records.
 - The started system logs many `access.mismatch` lines while a dashboard is read (`services/bff/src/reports/report-builder.ts` drops rows the hub's rule refuses). Not looked into in this phase.
 
+## Open points from the screen builder, settled before T046
+
+**(a) `access.mismatch` lines on healthy seed data: expected, not a defect.** **Observed** with temporary logging in
+`row-check.ts` (removed afterwards), one view per viewer V1 to V6: every dropped row was in `InteractionLinks` or
+`ArtefactLinks`. The link row's own scope and level are open to the viewer (so the row rules give it, mock rule RPT-02),
+but it names a stakeholder or an interaction that is not: for example a Sensitive person on a General interaction (V1, V5),
+or a Retail-facing person on a hub link (V2). data-model section 4.3 (governing-id table) says to drop such a row; the
+mock applies row rules to the row's own values only (section 6). No access check was changed.
+For the code gate: because of this, `access.mismatch` fires on ordinary report reads, so an alert on that diagnostic
+(F-011) would be noisy for CON-10.
+
+**(b) The five smoke-set failures: none caused by F-027.** **Observed** `npm run test:e2e -- design-shell-theme
+register-list-and-pages`: 25 passed, 4 failed (all in `design-shell-theme.spec.ts`: white product mark and focus ring on
+the navy sidebar, and "Capture" in the phone bottom bar). **Inferred** from `git diff 5c18d81a46`: the tokens, shell CSS,
+product mark, navigation group and bottom bar those cases read are unchanged since that commit (F-027's CSS there adds new
+class names only), so the spec is behind F-052 and F-018. `register-list-and-pages` UI-03 passed this time; it fails only
+before 11:00 Canberra time (a date worked out in two time zones), in register code F-027 did not change.
+
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
 
 **Needs input.** Stopped after T015. T013 is open.
