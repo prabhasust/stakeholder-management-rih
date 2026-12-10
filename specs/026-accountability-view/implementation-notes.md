@@ -169,3 +169,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
 - T021 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): 7 failed, 1 passed; the pass was a weak check (the router's 400 body holds the word status as its status number). Tightened to `body.field`; re-run: repeated `status` fails (no field named).
 - T022 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): 9 failed, 404 with no store call.
 - T023 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): fails to load, `accountability-reads` does not exist yet.
+- T063 — 10 Dec — (fail-first run of the nine Phase 3 system files, 10 Dec, `npx vitest run --maxWorkers=3 <files>`, Observed): 8 failed (404 for every door call), the count check passes only once replies are checked.
