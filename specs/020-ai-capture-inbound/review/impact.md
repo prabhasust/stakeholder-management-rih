@@ -41,3 +41,13 @@ For the tasks stage:
 - `CON11_LOG_WRITER_CONTROL_VERIFIED` and `CON11_NFR_AI_12_APPROVED` are read only by the CON-11 start-up check in `connectors/assistant/`; the BFF reads neither.
 - New tests: T-CNF-04 (duplicate valueId), T-CNF-05 (vague-date or no-owner draft only edited), T-LOG-11 user-token case.
 - The "discarded" late reply writes no suggestion row and exactly one AI query entry.
+
+# Impact of tasks feedback 1
+
+Only `tasks.md` (and `analysis.md`, counts and a resolved-findings note) change. `spec.md`, `plan.md`, `data-model.md` and `contracts/` are untouched, so G2 and G3 are not made stale by this round.
+
+- Task count 82 → 87: new T016a (seed schema before the seed), T033a (mover test before T034 and T047), and T037 split into T037, T037a, T037b, T037c. Ids are lettered so no other id moves.
+- T019 and the T026 to T032 tests go green at T037c.
+- Plan documents the tasks will update, now listed in `tasks.md` "Dependencies and order": seed schema (T016a), port contract (T025), BFF contract (T057), connector and mock specification updates (T075), `nfr-verification-plan.md` (T078), `cost-model.md` (T081, confirm only) and architecture §20 (T075). G3 will show stale for these at the code gate, as the stale-approval rule allows.
+- Reviewer note: the reviewer asked for tasks, not a plan change, for item 5; no plan document was edited here.
+- Analysis C8 to C10 stay deferred as the report says.

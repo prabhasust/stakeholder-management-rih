@@ -62,11 +62,15 @@ No CRITICAL issue. Checked against 1.6.0:
 ## Metrics
 
 - Total requirements: 43 (39 FR, 4 NFR), plus 9 SC
-- Total tasks: 82
+- Total tasks: 87 (82 plus T016a, T033a, T037a, T037b, T037c added in review round 1)
 - Coverage: 100% (43 of 43; SC 9 of 9)
 - Ambiguity count: 1 (C6)
 - Duplication count: 0
 - Critical issues: 0 · High: 0 · Medium: 5 · Low: 8
+
+## Resolved in tasks review round 1 (`review/tasks-feedback-1.md`)
+
+Critical issues remain 0. In `tasks.md`: C1 (WVR-F020-01 recorded as filed, `d64ed02a`, now on this branch; the T-SBX-03 precondition stays open), C2 (`F-018 FR-040`, `F-018 FR-041`, `F-018 FR-044`), C3 (new T033a, before T034 and T047), C4 (seed schema moved to new T016a, before T017), C5 (full list of plan documents in "Dependencies and order"), C6 (four machine-readable contracts), C7 (`source_gone` case in T028), C12 (T003 checks `test:perf`) and C13 (T077 carries the FS-ACC-09 leaver part with F-009). Also from the reviewer: T019 goes green at T037c, and T037 is split into T037, T037a, T037b and T037c. C8 to C10 stay deferred. The counts above (87 tasks) are those of the file as it now stands; the finding rows above are the original ones.
 
 ## Next actions
 
