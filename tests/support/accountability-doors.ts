@@ -115,7 +115,7 @@ export async function allListRows(system: StartedSystem, token: string, paramete
 export function personWithNoItems(): string {
   const records = loadRecordsSeed().records.map((record) => record.mockSeedForm);
   const itemIds = new Set(records.flatMap((form) => [form.srih_issueid, form.srih_commitmentid, form.srih_riskid]).filter((id) => typeof id === "string"));
-  const linked = new Set(records.filter((form) => form["@srih.entitySet"] === "srih_links" && itemIds.has(form._srih_artefact_value)).map((form) => form._srih_person_value));
+  const linked = new Set(records.filter((form) => form["@srih.entitySet"] === "srih_links" && typeof form._srih_artefact_value === "string" && itemIds.has(form._srih_artefact_value)).map((form) => form._srih_person_value));
   const NETWORK = 100000000;
   const GENERAL = 100000000;
   const found = records.find((form) => form["@srih.entitySet"] === "contacts" && form.srih_persontype === "external"

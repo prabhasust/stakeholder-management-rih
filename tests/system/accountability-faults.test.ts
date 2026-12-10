@@ -68,7 +68,7 @@ describe("TS-15 the three doors in the bad-data and duplicate modes", () => {
   it.each(testsOf(["duplicate"]))("sim_mck_05 %s under %s gives 200, each item once, the same body as a well store", async (_door, _fault, test) => {
     const token = await system.tokenFor(testerId("engagerGeneral"));
     // The list is asked for a full page so the store's tables are read over their page boundary (138 issues, 108 commitments).
-    const parameters = test.door === "listAccountabilityItems" ? { status: "all", pageSize: "100" } : {};
+    const parameters: Record<string, string> = test.door === "listAccountabilityItems" ? { status: "all", pageSize: "100" } : {};
     const clean = await callDoor(system, token, test.door as AccountabilityDoor, parameters);
     system.records.setFault("duplicate");
     try {

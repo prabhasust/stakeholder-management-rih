@@ -47,7 +47,8 @@ function StatusSelect({ value, onChange }: { value: StatusFilter; onChange: (val
 
 /** The address with one filter taken away; the stakeholder goes with its kind. */
 function without(address: AccountabilityAddress, key: string): AccountabilityAddress {
-  const { [key as keyof AccountabilityAddress]: _removed, ...rest } = address;
+  const rest: Partial<AccountabilityAddress> = { ...address };
+  delete rest[key as keyof AccountabilityAddress];
   if (key === "stakeholder") delete rest.stakeholderKind;
   return rest as AccountabilityAddress;
 }

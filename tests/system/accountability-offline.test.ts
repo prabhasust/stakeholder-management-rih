@@ -21,7 +21,7 @@ const RUNS: ReadonlyArray<[string, readonly string[]]> = [
 ];
 
 /** Vitest's own entry point, found the way Node finds the package (this folder may have no node_modules of its own). */
-const VITEST = join(dirname(createRequire(import.meta.url).resolve("vitest/package.json")), "vitest.mjs");
+const VITEST = join(dirname(createRequire(join(process.cwd(), "package.json")).resolve("vitest/package.json")), "vitest.mjs");
 
 /** This process's settings without any tenant setting, so no run can reach a tenant even by mistake. */
 function settingsWithoutTenant(): NodeJS.ProcessEnv {

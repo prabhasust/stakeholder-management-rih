@@ -65,7 +65,7 @@ describe("the pickers (FR-005)", () => {
 describe("the applied filters in words (FR-006, FR-013)", () => {
   it("fr_006 each applied filter is a chip with a way to clear it; the default status has none", () => {
     const address: AccountabilityAddress = { view: "list", owner: OWNER.id, role: "r-1", status: "overdue" };
-    const { onChange } = showBar(address, { status: "overdue", owner: OWNER, role: { id: "r-1", name: "Regulator" } });
+    const { onChange } = showBar(address, { status: "overdue", owner: OWNER, role: { id: "r-1", name: "Regulator", retired: false, side: "stakeholder" } });
     const applied = screen.getByTestId("applied-filters");
     for (const words of ["Owner: Ari Lane", "Role: Regulator", "Overdue"]) expect(within(applied).getByText(words)).toBeTruthy();
     fireEvent.click(within(applied).getByRole("button", { name: "Remove filter: Owner: Ari Lane" }));
