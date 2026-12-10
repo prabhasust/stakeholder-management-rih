@@ -57,6 +57,34 @@ export function parseDocumentSettings(rows: ReadonlyArray<{ key?: unknown; value
   return types && fileTypes && mappings ? { types, fileTypes, mappings } : null;
 }
 
+/** A setting as the settings door gives it: the stored value with its version, or both null (data-model §6). */
+export interface SettingSlot { value: unknown; version: string | null }
+
+/** The check each key's stored value must pass to be given out. */
+const CHECK_OF_KEY: Readonly<Record<typeof DOCUMENT_SETTING_KEYS[number], (value: unknown) => unknown[] | undefined>> = {
+  "documents.types": typesOf,
+  "documents.allowedFileTypes": fileTypesOf,
+  "documents.retentionMapping": mappingsOf,
+};
+
+/**
+ * The three settings for the settings door (FR-008). Each is judged on its own: a row that is missing, or whose value
+ * does not pass its check, is `{value: null, version: null}`, the same "no setting" uploads are refused for.
+ */
+export function settingSlotsOf(rows: ReadonlyArray<{ key?: unknown; value?: unknown; version?: unknown }>): Record<"types" | "allowedFileTypes" | "retentionMapping", SettingSlot> {
+  const slotOf = (key: typeof DOCUMENT_SETTING_KEYS[number]): SettingSlot => {
+    const row = rows.find((candidate) => candidate.key === key);
+    const value = parseJson(row?.value);
+    if (row === undefined || CHECK_OF_KEY[key](value) === undefined) return { value: null, version: null };
+    return { value, version: String(row.version) };
+  };
+  return {
+    types: slotOf("documents.types"),
+    allowedFileTypes: slotOf("documents.allowedFileTypes"),
+    retentionMapping: slotOf("documents.retentionMapping"),
+  };
+}
+
 /** One read of the three rows as the signed-in user. A failed read is a failure, which is not the same as no settings. */
 export async function readDocumentSettings(reader: Pick<RegisterReader, "listIn">): Promise<ReadResult<DocumentSettings | null>> {
   const read = await reader.listIn("setting", "key", [...DOCUMENT_SETTING_KEYS], { fields: ["key", "value"] });

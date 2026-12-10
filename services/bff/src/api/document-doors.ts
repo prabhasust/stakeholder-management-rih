@@ -4,12 +4,13 @@
 import { decideAction, type UserAccess } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import type { StoredRecord } from "../../../../connectors/record-store/port";
-import { factsOf } from "../access/record-facts";
+import { refuse } from "../access/access-logging-steps";
+import { factsOf, storeTableOf } from "../access/record-facts";
 import { hubUserNamesOf } from "../register/register-facts";
 import { RECORD_KIND_WORDS, type RecordKindWord } from "../documents/document-kinds";
 import { contentReplyHeaders, mayServeFile, type Disposition } from "../documents/content-reply";
 import { documentViewOf, findDocument } from "../documents/document-page";
-import { readDocumentSettings } from "../documents/document-settings";
+import { DOCUMENT_SETTING_KEYS, readDocumentSettings, settingSlotsOf } from "../documents/document-settings";
 import {
   cappedAt500, documentsOfRecord, documentsWithRole, filteredBy, filterValuesOf, inTabOrder, linkBatchReaderOf, typeValuesOf,
   type ListedDocument, type TabFilters, type TypeValue,
@@ -227,4 +228,29 @@ export async function openDocumentContentDoor(services: DocumentDoorServices, ca
     return refusedFor("file_missing", { responsibleName });
   }
   return { kind: "file", bytes: content.value.bytes, headers: contentReplyHeaders(fileName, disposition as Disposition, content.value.contentType) };
+}
+
+// ---- GET /api/v1/document-settings: the three document settings -------------------------------------------------
+
+/**
+ * F-024 T064 (FR-008): the document types, the allowed file types and the retention mapping, each with its version,
+ * read fresh on every call. Any user whose roles give F-006 `view` on configuration may read them (every role holds it);
+ * a user with none is refused and the refusal logged. Topics are not here: they are F-014 reference values.
+ */
+export async function getDocumentSettingsDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  const { refusal } = checkedQuery(call.query, []);
+  if (refusal) return refusal;
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const user = await reader.user();
+  const settingsFailure = reader.settingsStoreFailure();
+  if (settingsFailure !== undefined) return problemOfRead(reader, settingsFailure, "one");
+  const decision = decideAction(user, "view", factsOf("setting", {}));
+  if (!decision.allowed) {
+    const logged = await refuse(reader.request, call.route.operation, "view", storeTableOf("setting"), decision);
+    return { kind: "problem", problem: { kind: logged.error.category === "log_unavailable" ? "log_unavailable" : "not_allowed" } };
+  }
+  const rows = await reader.listIn("setting", "key", [...DOCUMENT_SETTING_KEYS], { fields: ["key", "value"] });
+  if (!rows.ok) return problemOfRead(reader, rows.failure, "one");
+  return ok(settingSlotsOf(rows.value));
 }
