@@ -103,7 +103,7 @@ in the document store." Buttons "Soft delete" (S&E Lead) or "Archive" (Data Stew
 
 ## Viewports, themes and named states for the pictures (P21; FR-026; SC-012)
 
-- Viewports: 1440 × 900, 1280 × 800 and 390 × 844 (FS 9.7 three widths: ≥ 1200, 768 to 1199 tested at 1024 × 768,
+- Viewports: 1440 × 900, 1024 × 768 and 390 × 844 (FS 9.7 three widths: ≥ 1200, 768 to 1199 tested at 1024 × 768,
   < 768).
 - Themes: light for every F-024 screen (UI-01 to UI-07, M-02, M-10, M-13, M-19, M-22, M-23 shown); dark and contrast for
   UI-01 and UI-02.
