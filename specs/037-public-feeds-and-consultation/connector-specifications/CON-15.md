@@ -39,7 +39,7 @@ No other operation. The mock's `PUT /directory/feed-mode` is a test control that
 
 - **Sent** (FR-010, Decision Q3): `org`, `changedSince`, `since`, `status=open`, `limit`, all `public`. Any other field is dropped before sending by F-002's `filterDataClassFields`, and the drop is logged with the field name only. A person's name or a hub record is never sent.
 - **Read**, classed per DC v2.4.0: organisation names, branches, policy items, consultations and papers `public`; `personName`, `workEmail`, `positionTitle`, `acting` `general-personal` (`data-model.md` §1).
-- **Kept**: nothing. Items go to the caller in memory. Diagnostics are payload-free (F-002 `createPayloadFreeDiagnostic`): operation, source id, request id, category, duration and retry count per call (CF-11), counts. No item field (T-PRIV-01, T-SHR-01).
+- **Kept**: nothing. Items go to the caller in memory. Diagnostics are payload-free (F-002 `createPayloadFreeDiagnostic`): operation, source id, request id, category, duration and retry count per call (CF-11). As built, the counts of items, duplicates and rejected elements are not in the diagnostic (the shared type has no field for them); they are in the read's `report`. No item field (T-PRIV-01, T-SHR-01).
 
 ## 6. Limits and behaviour (**Proposal**, research R-08; confirmed by approving G3)
 
@@ -50,7 +50,7 @@ No other operation. The mock's `PUT /directory/feed-mode` is a test control that
 | Whole-call budget | 45,000 ms, limiter waits included |
 | `Retry-After` honoured | up to 30,000 ms, and only if it fits the budget left; otherwise `throttled` with the wait. The 30,000 ms cap is applied by the connector's `isEligible` function (ports contract) |
 | Circuit breaker | opens after 3 failed reads in a row, for 30,000 ms |
-| Limiter | 10 requests per second (test-only value; A-05; headroom F-036) |
+| Limiter | 10 requests per second (test-only value; A-05; headroom F-036). As built, a try the limiter gives no turn to sends nothing and counts as one of the three tries (a one-second wait), so a read that cannot get a turn in its three tries ends `throttled` before the 45,000 ms budget is used (`implementation-notes.md`, "Decisions taken by default (T041 to T054)") |
 | Page | 200 items; `hasMore` asks the caller to read again |
 | Reply ceiling | 1 MiB |
 | No progress | `bad_data` `no_progress` when every element of a page is rejected, or `hasMore` is true and nothing new arrived (ADR-F037-03) |
@@ -71,7 +71,7 @@ Mode and addresses are settings (`infra/profiles/proposed/public-sources.simulat
 
 ## 9. Tests
 
-Contract (T-CTR-00, T-CTR-01), mapping (T-MAP-01), reads (T-DIR-01 to T-DIR-06, T-POL-01, T-POL-02, T-CNS-01, T-CNS-02), position (T-POS-01 to T-POS-03), the five fault types (T-FLT-01 to T-FLT-05, T-FLT-07), data-class filter (T-DCF-01), request identifier (T-RID-01), approved list (T-SRC-01), modes (T-MODE-01, T-MODE-02), address (T-ADDR-01), location (T-LOC-01), shared interface (T-SHR-01), privacy of diagnostics (T-PRIV-01), instructions as data (T-INJ-01). Detail: `test-strategy.md`.
+Contract (T-CTR-00, T-CTR-01), mapping (T-MAP-01), reads (T-DIR-01 to T-DIR-06, T-POL-01, T-POL-02, T-CNS-01, T-CNS-02), position (T-POS-01 to T-POS-03, T-EDGE-01), the five fault types (T-FLT-01 to T-FLT-05, T-FLT-07), the limiter (T-RATE-01), the engine's plays (T-ENG-01, T-ENG-02), data-class filter (T-DCF-01), request identifier (T-RID-01), approved list (T-SRC-01), modes (T-MODE-01, T-MODE-02), address (T-ADDR-01), location (T-LOC-01), shared interface (T-SHR-01), privacy of diagnostics (T-PRIV-01), instructions as data (T-INJ-01). Detail: `test-strategy.md`.
 
 ## 10. What the simulation cannot prove (NFR-002, SIM §13 row "Real public sources")
 

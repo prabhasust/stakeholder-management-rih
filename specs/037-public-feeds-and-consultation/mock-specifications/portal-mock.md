@@ -36,9 +36,9 @@ Not the shared helper. On `lodgeSubmission` and `getSubmissionReceipt`: `down` 5
 
 | Simulation cast person | Seeded hub user |
 |---|---|
-| `sim.engager01@evo-sim.example` (`PERSON-002`, `MOCK-PERSON-002`) | the first seeded hub user, in the identity seed's order, whose only scope is Network and whose clearance is General: `0e5a1000-0000-5000-8000-716cdfc6d2b0` (**Observed** in `seeded-hub-users.json`, pack 2.10.0) |
+| `sim.engager01@evo-sim.example` (`PERSON-002`, `MOCK-PERSON-002`) | the first seeded hub user, in the identity seed's order, whose only scope is Network and whose clearance is General: `0e5a1000-0000-5000-8000-716cdfc6d2b0` (**Observed** in `seeded-hub-users.json`, pack 2.19.0; checked again at T002 f) |
 
-The event is accepted only when the address is in this table and the run's persona is the persona of that row. The lodging is then made as the mapped hub user under the rules PP-03 to PP-08, with the content of the step's `submission` item (`realInterfaceForm`). Anyone not in the table, including the hub's own identities and the fixed test personas, is refused with 422 `event_refused`.
+The event is accepted only when the address is in this table and the run's persona is the persona of that row. The lodging is then made as the mapped hub user under the rules PP-03 to PP-08, with the content of the step's `submission` item (`realInterfaceForm`). Anyone not in the table, including the hub's own identities and the fixed test personas, is refused with 422 `event_refused`. The reasons as built: `action-not-supported`, `person-not-mapped`, `persona-mismatch`, `item-not-in-seed`, `item-is-not-a-submission`, `item-already-served`, `item-already-played`, `marking-missing`, `unknown-consultation`, `item-missing`. A run whose mock is not running fails the intake with 500 (`target-error` for the engine). Each event, accepted or refused, is one entry of the log (path `intake:user.action`, origin `scenario_engine`, no receipt identifier).
 
 The receipt is held in the engine's run, so CON-16 reads it with the credential the engine gives its service identity (ADR-F037-05, US3-6). A test gets the receipt identifier from the mock in process; it is not written to the engine's run log.
 

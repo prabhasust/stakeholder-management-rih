@@ -5389,7 +5389,7 @@ No BFF route and no web-app call are added (NFR-INT-06). Nothing writes to the h
 
 ### 22.2 Containers of the started system (delta to §9.2)
 
-`scripts/local-system/system-definition.ts`: the readiness-only parts `mock-SYS-013` and `mock-SYS-023` are replaced by `public-feeds-mock` and `consultation-portal-mock` (ADR-F037-01). `startSimulationEnvironment` makes both mocks and registers their engine intake on `manager.intakeRegistry`. Each start part opens its mock's own loopback listener (ports 3448 and 3449), creates a run for its service persona (ADR-F037-02) and fails the start if the seed does not load. The shared mock-control router, request log and fault reply helper are not changed.
+`scripts/local-system/system-definition.ts`: the readiness-only parts `mock-SYS-013` and `mock-SYS-023` are replaced by `public-feeds-mock` and `consultation-portal-mock` (ADR-F037-01). `startSimulationEnvironment` registers the engine intake of both mocks on the environment's intake registry (built, T062); making both mocks on its run manager is T026 and the two start parts are T027, neither built yet (they wait for the identity seed's review records, H1). Each start part opens its mock's own loopback listener (ports 3448 and 3449), creates a run for its service persona (ADR-F037-02) and fails the start if the seed does not load. The shared mock-control router, request log and fault reply helper are not changed.
 
 ### 22.3 Trust boundaries and data flows
 
@@ -5485,7 +5485,8 @@ CON-15 read with that credential after S -> returns it ; read before S -> does n
 
 Failure paths:
 Wrong item kind, unknown person, or step person differs from the item's person -> 422 event_refused, nothing added
-Mock down -> engine records "target error" (F-043 FR-011)
+Mock not running (the run has no state) -> the intake fails, 500, the engine records "target error" (F-043 FR-011) and nothing is added ;
+  a `down` fault on the run does not stop the intake, as for every F-043 mock (it stops the reads)
 Credential of another run -> reads that run only, never this one ; expired -> 401 ; the grant is never logged
 ```
 

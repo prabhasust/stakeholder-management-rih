@@ -1,1 +1,1 @@
-{"entries":[{"order":1,"sha256":"34d40db3e99ed6ad82c1a5cb9cd85afd194bdf09940de78166a41b2ddb43c909","step":"capture-answer-key"},{"order":2,"sha256":"ee450ff44a544d2a2d402d9b134bfba63ff4bd44a615b0516334ecb3e0d719b6","step":"capture-items"}],"packVersion":"2.18.0"}
+{"entries":[{"order":1,"sha256":"d2d56deb4acc7bb56425b85f9537983456fa7133e7506bef24a7051ceab3de63","step":"capture-answer-key"},{"order":2,"sha256":"ee450ff44a544d2a2d402d9b134bfba63ff4bd44a615b0516334ecb3e0d719b6","step":"capture-items"}],"packVersion":"2.19.0"}

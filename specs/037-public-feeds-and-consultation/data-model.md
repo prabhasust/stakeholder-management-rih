@@ -72,7 +72,7 @@ A caller starts with `startPosition(feed, since, organisationName?)`. The connec
 
 `FeedPage<T>`: `items: T[]`, `nextPosition: ReadPosition`, `hasMore: boolean`, `report: ReadReport`. `ReadReport`: `duplicates: { itemId, position }[]` (FR-015), `rejected: { position, reason: "bad_data" }[]` (FR-016), `requestIdentifier`. `readOpenConsultations` returns `{ items: Consultation[], report }` with no position (a snapshot).
 
-## 2. Pack items added (F-003 generator, pack 2.11.0)
+## 2. Pack items added (F-003 generator, pack 2.19.0)
 
 Every item carries F-003's fields (**Observed** on pack items): `itemId`, `kind`, `dataClass`, `scope`, `sensitivity`, `permittedViewers`, `rebasingRuleId`, `dateOffsetDays`, `seedTargets`, `realInterfaceForm`, `mockSeedForm`, `simulatedMarking: true`, `sentiment: null`, `interaction: null`.
 
@@ -125,7 +125,7 @@ Exactly one scope per item (FS-ACC-03). The mocks return an item only to a calle
 
 ## 4. Seed minimums (FR-024; T-SEED-07 fails if any is short)
 
-Offsets are days from T. Counts are of `servedFrom: seed` items and exclude the 2 fault fixtures per seed. The five `engine` items (§2) are extra. The directory also holds the `new_arrival` of the one mapped simulation-cast official, `PERSON-004` (feeds mock specification), at −380 days.
+Offsets are days from T. Counts are of `servedFrom: seed` items and exclude the 2 fault fixtures per seed. The four `engine` items (§2) are extra. The directory also holds the `new_arrival` of the one mapped simulation-cast official, `PERSON-004` (feeds mock specification), at −380 days.
 
 | Seed | What | Minimum | Offsets |
 |---|---|---|---|

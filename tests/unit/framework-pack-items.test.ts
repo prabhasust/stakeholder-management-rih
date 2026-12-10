@@ -18,6 +18,7 @@ import { createRelationshipItems } from "../../data/synthetic/relationship-items
 import { createCommitmentItems } from "../../data/synthetic/commitment-items";
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { hubUsers } from "../support/register-pack";
+import { publicSourcePackItems } from "../helpers/public-sources-data";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -96,8 +97,12 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
     // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
     // owner assignments and the interactions its stale cases need, last again (F-021 merged first). F-026 then adds its
-    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first).
-    const allPackItems = builtLocalPack().pack.items;
+    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first). F-037 then adds its public-feed and
+    // consultation items, last again (SYN-SEED-01; F-026 merged first); they are the items of the four new kinds.
+    const everyPackItem = builtLocalPack().pack.items;
+    const publicSourceIds = publicSourcePackItems().map((item) => item.itemId);
+    expect(everyPackItem.slice(-publicSourceIds.length).map((item) => item.itemId)).toEqual(publicSourceIds);
+    const allPackItems = everyPackItem.slice(0, -publicSourceIds.length);
     const accountabilityIds = createAccountabilityItems(hubUsers() as never).map((item) => item.itemId);
     expect(allPackItems.slice(-accountabilityIds.length).map((item) => item.itemId)).toEqual(accountabilityIds);
     const withRelationships = allPackItems.slice(0, -accountabilityIds.length);

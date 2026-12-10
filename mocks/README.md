@@ -57,3 +57,17 @@ Run logs and reports go to `.sim-output/`, which is git-ignored; the control cre
 The two built mocks are mounted on the shared server through the backend router
 (`mountSecurityMonitoringMock`, `mountPrivilegedAccessMock`) and are used by the
 tests. `npm run start:local` does **not** yet mount them (task T099 is not done).
+
+## Public source mocks (F-037)
+
+| Mock | Stands in for | Specification | State |
+|---|---|---|---|
+| `sys-013-public-feeds` | SYS-013 (CON-15): directory changes, policy items, open consultations | [feeds mock specification](../specs/037-public-feeds-and-consultation/mock-specifications/feeds-mock.md) | Built; seed `sys-013`; port 3448 when started (the start part is not built yet, T027) |
+| `sys-023-consultation-portal` | SYS-023 (CON-16): lodge a submission, read its receipt | [portal mock specification](../specs/037-public-feeds-and-consultation/mock-specifications/portal-mock.md) | Built; seed `sys-023`; port 3449 when started (the start part is not built yet, T027) |
+
+Each has its own loopback listener, request log (names only) and five fault modes, and accepts only a credential issued on
+a run of its own seed. Only the reading connector's fixed service identity reads; the portal lodges only for a seeded hub
+user, and refuses every other identity. Tests start both on free ports (`tests/helpers/public-sources-harness.ts`). Their
+engine intakes are registered by `startSimulationEnvironment`: the engine plays a directory change, a consultation or a
+lodging into its own run, and `ScenarioRun.connectorAccess()` gives a connector a credential for that run. The environment
+does not yet make the two mocks (T026), so the F-043 samples for these two systems are not yet `pass` in the `local` profile.

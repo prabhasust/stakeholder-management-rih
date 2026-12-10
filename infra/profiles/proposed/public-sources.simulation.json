@@ -1,0 +1,27 @@
+{
+  "settingsVersion": "1.0.0",
+  "connectors": {
+    "CON-15": {
+      "mode": "simulated",
+      "approvedSources": [
+        {
+          "sourceId": "SYS-013-feeds-mock",
+          "baseAddress": "http://127.0.0.1:3448",
+          "processingLocation": "Australia",
+          "locationDescription": "loopback on the developer workstation or CI runner"
+        }
+      ]
+    },
+    "CON-16": {
+      "mode": "simulated",
+      "approvedSources": [
+        {
+          "sourceId": "SYS-023-portal-mock",
+          "baseAddress": "http://127.0.0.1:3449",
+          "processingLocation": "Australia",
+          "locationDescription": "loopback on the developer workstation or CI runner"
+        }
+      ]
+    }
+  }
+}

@@ -6,11 +6,12 @@
 
 ```sh
 npm ci
-npm run generate      # pack 2.11.0 (or the base minor + 1); all seeds re-derived, including sys-013 and sys-023
+npm run generate      # pack 2.19.0 (the base 2.18.0 + 1); all seeds re-derived, including sys-013 and sys-023
 npm run validate
+npm run reconcile     # added after the build: the pack and the seeds agree
 ```
 
-Expected: `data/synthetic/seeds/sys-013.json` and `sys-023.json` hold the items of `data-model.md` §4 plus 2 fault fixtures each, and record the new pack version. The identity seed needs a person's version-only review records (`GEN-017`, `GEN-009-R7`, DEC-F037-11) before `start:local` accepts it.
+Expected: `data/synthetic/seeds/sys-013.json` and `sys-023.json` hold the items of `data-model.md` §4 plus 2 fault fixtures each, and record the new pack version. The identity seed needs a person's version-only review records (`GEN-025` and `GEN-009-R15`, DEC-F037-11; the earlier `GEN-017` and `GEN-009-R7` are taken, so use the ids `data/synthetic/directory/generation-log.json` gives) before `start:local` accepts it.
 
 ## 2. Start everything with one command
 

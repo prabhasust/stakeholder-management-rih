@@ -71,7 +71,29 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-037 (CR-F037-01, ADR-F037-02): the identity CON-15 uses against the public feeds mock. It may read the three
+  // feeds and nothing on the consultation portal.
+  {
+    personaId: "MOCK-FEEDS-SERVICE-PERSONA",
+    scope: ["public-feeds:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
+  // F-037 (CR-F037-01, ADR-F037-02): the identity CON-16 uses against the consultation portal mock. It may read a
+  // receipt and nothing else; it can never lodge (FR-006).
+  {
+    personaId: "MOCK-PORTAL-SERVICE-PERSONA",
+    scope: ["submission-receipt:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
 ];
+
+/** The persona id of CON-15's service identity against the public feeds mock (F-037). */
+export const FEEDS_SERVICE_PERSONA_ID = "MOCK-FEEDS-SERVICE-PERSONA";
+
+/** The persona id of CON-16's service identity against the consultation portal mock (F-037). */
+export const PORTAL_SERVICE_PERSONA_ID = "MOCK-PORTAL-SERVICE-PERSONA";
 
 /** The persona id of the records mock's backend service identity (F-006). */
 export const RECORDS_SERVICE_PERSONA_ID = "MOCK-RECORDS-SERVICE-PERSONA";

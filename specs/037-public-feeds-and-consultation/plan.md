@@ -12,7 +12,7 @@
 
 1. **CON-15** (`PublicFeedsPort`) and **CON-16** (`ConsultationPortalPort`) in one new shared module `connectors/public-sources/`, on F-002's framework. They are read only, act as their own service identity, take a caller-held read position (ADR-F037-03), read only approved sources, send only `public` values, offer `simulated` and `live` modes (live refused here; no sandbox exists), and lose or double no item.
 2. **Two mocks**, each with its own loopback listener, request log, status view and fault behaviour (ADR-F037-01): the feeds mock `mocks/sys-013-public-feeds/` (`/directory`, `/policy`, SIM 5.4, port 3448) and the portal mock `mocks/sys-023-consultation-portal/` (`/gov`, SIM 5.5, port 3449). Both have engine intake (F-043), which accepts simulation-cast people only through an explicit mapping. Two fixed service personas (ADR-F037-02). The engine gives the connector's identity a credential on its own run, so what it plays can be read (ADR-F037-05).
-3. **Pack additions** by F-003's generator: four new item kinds (`directory-change`, `policy-item`, `consultation`, `submission`), their answer-key entries (written first), identifiers `PACK-ITEM-7nnnnn` (data-model §2), fixed templates, pack `2.10.0` → **`2.11.0`**, and all seeds re-derived.
+3. **Pack additions** by F-003's generator: four new item kinds (`directory-change`, `policy-item`, `consultation`, `submission`), their answer-key entries (written first), identifiers `PACK-ITEM-7nnnnn` (data-model §2), fixed templates, pack `2.18.0` → **`2.19.0`** (T002: the base moved after this plan was written), and all seeds re-derived.
 4. **One settings file** `infra/profiles/proposed/public-sources.simulation.json` (mode, approved source list, address, location).
 5. **Additive changes to merged features** by change request: two fixed personas (F-002, CR-F037-01), four probe sub-doors (F-043, CR-F037-02), three sample scenarios and the test that names their items (F-043, CR-F037-03), two start parts and ports (F-013, CR-F037-04), new kinds in F-003's pack (CR-F037-05) and the engine's credential grant (F-043, CR-F037-06).
 
@@ -81,6 +81,7 @@ Nothing is written to the hub, and no BFF route, screen, Graph scope, package, s
 | P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | CON-15, CON-16 and both mocks, mocks first; live refused; mocks never deployed; certification left for a person | connector and mock specifications | PASS for simulated scope; two modes only because no sandbox exists (SIM-SBX-03, IA-19 note) |
 | P19 Nothing leaves on its own | GTE-INT-04 | No lodge operation; portal refuses the hub identity; full-run log shows no hub write | T-OPS-01, T-LDG-01, T-LDG-03 | PASS (simulated); catalogue control `not_built` |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | Nothing stored; items go to the caller; F-044/F-045 create hub records through a person | data-model intro | PASS |
+| P21 A screen is built when it is seen | No catalogue control | F-037 adds and changes no screen, so there is no design reference, picture or state to compare | — | NOT APPLICABLE: no screen (F-044, F-045, F-047 add them) |
 
 **Catalogue controls not in the table**: GTE-AGT-01 and GTE-AGT-02 are agent controls that no product principle cites; no agent, model or server is added, and no human-owned file is written.
 
@@ -92,7 +93,7 @@ Nothing is written to the hub, and no BFF route, screen, Graph scope, package, s
 
 **F-002 Connector framework and mock framework** (merged). Consumed: `connectors/shared/` (`ConnectorResult`, `SharedErrorCategory`, `retryConnectorCall`, `withTimeout`, `parseRetryAfter`, `CircuitBreaker`, `createRequestContext`, `createPayloadFreeDiagnostic`, `filterDataClassFields`, `selectConnectorMode`, `createTargetRateLimiter`, `loadOpenApiContract`) and `mocks/shared/` (`MockRunManager` with `findRunByCredential` and `issueFixedPersonaCredential`, `FaultMode`, seed loader, `seed-rebase`, `filterByPermittedViewers`, `EngineIntakeRegistry`). **Needed and missing**: fixed personas for the two connectors → CR-F037-01 (additive).
 
-**F-003 / F-048 Synthetic data pack and Local pack** (merged). Consumed: generator, `deriveMockSeed` routing (`seed-routing.json`), safety checks, screened cast (`cast-plan.json`: 40 government people, with organisation, unit, position and acting flag, **Observed**), organisations, rebasing. **Extended here**: four item kinds (CR-F037-05 for the `PackItem.kind` union in `data/synthetic/types.ts`), templates, answer-key entries, pack 2.11.0. **Observed gap, not fixed here**: F-003's published `synthetic-pack.schema.json` `kind` enum lists 9 kinds while the pack holds 26; reported in `review/replanning-items.md` for F-003's owner.
+**F-003 / F-048 Synthetic data pack and Local pack** (merged). Consumed: generator, `deriveMockSeed` routing (`seed-routing.json`), safety checks, screened cast (`cast-plan.json`: 40 government people, with organisation, unit, position and acting flag, **Observed**), organisations, rebasing. **Extended here**: four item kinds (CR-F037-05 for the `PackItem.kind` union in `data/synthetic/types.ts`), templates, answer-key entries, pack 2.19.0. **Observed gap, not fixed here**: F-003's published `synthetic-pack.schema.json` `kind` enum lists 9 kinds while the pack holds 26; reported in `review/replanning-items.md` for F-003's owner.
 
 **F-008 Audit, labels and monitoring** (merged). Consumed: `ConnectorAnswerKeyEntry` shape.
 
@@ -102,7 +103,7 @@ Nothing is written to the hub, and no BFF route, screen, Graph scope, package, s
 
 **F-005 Record store** (merged). Consumed read-only: the records seed's verified government people (45 with a `gov-sim.example` address, **Observed**), to choose the contradiction and not-in-hub people (DEC-F037-05). No runtime call.
 
-**F-004 / F-009 identity seed reviews** (merged). The pack bump changes `sys-001.json`, which `seed-review-check.ts` accepts only with a person's review record: GEN-017 and GEN-009-R7 (DEC-F037-11).
+**F-004 / F-009 identity seed reviews** (merged). The pack bump changes `sys-001.json`, which `seed-review-check.ts` accepts only with a person's review record: `GEN-025` and `GEN-009-R15` (DEC-F037-11; the plan named `GEN-017` and `GEN-009-R7`, which F-051 and earlier features have since used).
 
 **Consumers that will build on this** (not dependencies): F-044 (contact updates) and F-045 (policy watch) call `PublicFeedsPort`; F-047 shows both connectors' health; F-012 runs their jobs; F-036 measures headroom. **F-045 note (OI-02)**: by Decision Q1, F-045 reads consultations through CON-15, not CON-16, until its `features.yml` description is changed.
 
@@ -161,7 +162,7 @@ scripts/local-system/system-definition.ts   # F-013; two start parts and ports r
 scripts/local-system/served-contracts.ts    # F-013; the two mock contracts listed as excluded (CR-F037-04)
 infra/profiles/proposed/public-sources.simulation.json  # NEW setting
 data/synthetic/                       # F-003; public-sources-items.ts, public-sources-answer-key.ts, types.ts (CR-F037-05),
-                                      #   content/public-sources-templates.json, config/pack.json 2.11.0, seeds re-derived
+                                      #   content/public-sources-templates.json, config/pack.json 2.19.0, seeds re-derived
 tests/{unit,contract,integration,security}/   # F-037 suites (test-strategy.md)
 ```
 
@@ -197,7 +198,7 @@ tests/{unit,contract,integration,security}/   # F-037 suites (test-strategy.md)
 | FR-024 | generator `public-sources-items.ts`; data-model §4 | T-SEED-07, T-CNS-02 |
 | FR-025 | access fields; rebasing; pack version; forms; identifier range | T-SEED-01 to T-SEED-05, T-SEED-09 |
 | FR-026 | `public-sources-answer-key.ts` | T-KEY-01 to T-KEY-03 |
-| FR-027 | templates; screened cast; pack 2.11.0; re-derivation | T-SEED-06, T-SEED-08 |
+| FR-027 | templates; screened cast; pack 2.19.0; re-derivation | T-SEED-06, T-SEED-08 |
 | NFR-001 | mode refusals; inventory | T-MODE-01, T-SEC-01 |
 | NFR-002 | connector spec §10; mock description | T-MCK-02, review |
 | NFR-003 | loopback; location setting | T-LOC-01, `check_residency.py` |
@@ -298,7 +299,7 @@ Full model: `threat-model.md`. Top items:
 - **Cost model (D13)**: build is engineering effort only; run cost is **0** (local and CI, synthetic data, no licence, no Azure resource, no AI). Detail: `cost-model.md`.
 - **Proposed class** (finance confirms): build; no run line. **Cost owner**: `cost-owner` in `licence-consumption-register.yaml`.
 - **Support**: health per connector; payload-free diagnostics with duration and retry count (CF-11); mock status views. Job alerting is F-012's.
-- **Rollback**: revert the feature's merge commit. This removes both connectors, both mocks, the settings file, the two personas, the four sub-doors, the engine's credential grant, the generator extension and the start parts, and restores pack 2.10.0, its 26 seeds and the F-043 samples in the same revert. The identity seed's earlier review records match the restored seed again. Nothing outside the repository changes. A partial rollback is not supported: seeds and code move together.
+- **Rollback**: revert the feature's merge commit. This removes both connectors, both mocks, the settings file, the two personas, the four sub-doors, the engine's credential grant, the generator extension and the start parts, and restores pack 2.18.0, its seeds and the F-043 samples in the same revert. The identity seed's earlier review records match the restored seed again. Nothing outside the repository changes. A partial rollback is not supported: seeds and code move together.
 
 ## Decisions and waivers
 
@@ -317,8 +318,8 @@ Owners are roles; under WVR-001 the product owner holds the tech lead, architect
 | DEC-F037-07 | Lodging rules, `RCPT-` format, one receipt per `Idempotency-Key` (API-08), statuses (P-07) | Architect; product owner (P-07) | G3 | Accepted as proposed (plan feedback 1); the key moved from the request id to `Idempotency-Key` to meet API-08 |
 | DEC-F037-08 | Limits: 5,000 ms per try, 2 retries, waits 1,000 and 2,000 ms ±20 %, whole call 45,000 ms, `Retry-After` ≤ 30,000 ms, breaker 3 / 30,000 ms, 10 per second (test-only), page 200, 1 MiB | Architect | G3 | Accepted (plan feedback 1); first wait corrected and budget value added as it asked |
 | DEC-F037-09 | Settings file and schema; `not_allowed` for unapproved sources and disabled connectors; `sandbox` refused; address parsed, `http` only for host 127.0.0.1 in simulated mode, no user information; location exactly `Australia` | Architect | G3 | Proposed |
-| DEC-F037-10 | Pack 2.11.0; T002 re-reads the base version and takes its minor + 1 | Product owner (rule D4) | Before implement | Proposed |
-| DEC-F037-11 | Version-only review records GEN-017 (identity seed) and GEN-009-R7 (change records) written by a person after re-derivation (human-owned `governance/approvals/`) | Product owner | Before G5 | **Open** (human action) |
+| DEC-F037-10 | Pack 2.19.0 (T002 re-read the base, 2.18.0, and took its minor + 1; the plan said 2.11.0) | Product owner (rule D4) | Before implement | Proposed |
+| DEC-F037-11 | Version-only review records `GEN-025` (identity seed) and `GEN-009-R15` (change records; the plan said GEN-017 and GEN-009-R7, now taken) written by a person after re-derivation (human-owned `governance/approvals/`) | Product owner | Before G5 | **Open** (human action) |
 | DEC-F037-12 | Engine intake on both mocks with explicit cast mappings (one official, one lodger); person and item mismatch refused; the three F-043 samples name F-037 pack items, whose identifiers are `PACK-ITEM-71nnnn` to `74nnnn` (`79nnnn` mock-made), a range the simulation cast (`001` to `031`) does not use, so F-043's contracts stay as merged | Tech lead; security lead | G3 | Proposed (CR-F037-03; plan feedback 1, B3). Identifier route decided in plan feedback 2, B5 |
 | DEC-F037-13 | Four probe sub-doors under `connector-endpoints` | Security lead; tech lead | G3 | Proposed (CR-F037-02) |
 | DEC-F037-14 | Answer-key entries in F-008's `ConnectorAnswerKeyEntry` shape, written before items | Test lead | G3 | Proposed |
@@ -346,7 +347,7 @@ AGENTS.md requires an ADR and a G3 change request for a schema change and a publ
 | CR-F037-02 | `mocks/ring-fence-probe/door-registry.ts` and `probe.ts`: `PUBLIC_SOURCE_DOORS` sub-doors, `probePublicSourceDoors`, and a run file `public-source-door-run.ts` that starts the two mocks for the probe | F-043 | P10 probe rule, FR-023 | — (pattern of CR-F017-02) |
 | CR-F037-03 | Item references only, no contract or schema. `tests/scenarios/samples/directory-change.yaml`: `PACK-ITEM-020` → `718001`, `021` → `718002`. `policy-publish.yaml`: `023` → `730003`. `user-action.yaml`: `024` → `740003`, and its comment. `tests/integration/government-side.test.ts`: line 61 → `730003`, line 67 → `740003`, and the local-profile lodge case at lines 70 to 74 (now `played`). The cast items stay as they are for F-043's other tests | F-043 | FR-021, US4-16 | ADR-F037-04 |
 | CR-F037-04 | New public interfaces: `PublicFeedsPort` and `ConsultationPortalPort` 1.0.0; settings schema 1.0.0; `scripts/local-system/system-definition.ts` replaces `mock-SYS-013`/`mock-SYS-023` with two start parts and adds two ports to `PortPlan` (with `tests/helpers/started-system.ts` where it lists ports); `scripts/local-system/served-contracts.ts` lists the two new mock contracts in `EXCLUDED_CONTRACTS` ("Mock contract"), without which its guard test fails | F-037 (new); F-013 (start file) | FR-011, FR-014, FR-022 | ADR-F037-01, ADR-F037-03 |
-| CR-F037-05 | `data/synthetic/types.ts` `PackItem.kind` gains `directory-change`, `policy-item`, `consultation`, `submission`; fault fixtures of SYS-013 and SYS-023 in `derive-seeds.ts`; pack version 2.11.0 | F-003 | FR-024 | ADR-F037-04 |
+| CR-F037-05 | `data/synthetic/types.ts` `PackItem.kind` gains `directory-change`, `policy-item`, `consultation`, `submission`; fault fixtures of SYS-013 and SYS-023 in `derive-seeds.ts`; pack version 2.19.0 | F-003 | FR-024 | ADR-F037-04 |
 | CR-F037-06 | `mocks/scenario-engine/run-controller.ts`: service credential on SYS-013 and SYS-023 runs, `connectorAccess()`; `local-environment.ts`: makes the two mocks and registers their intakes | F-043 | FR-021 | ADR-F037-05 |
 
 ## Simplicity check
