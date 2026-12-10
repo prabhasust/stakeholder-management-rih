@@ -1,6 +1,6 @@
 # Part B inventory: the numbers that collide when features merge
 
-**Needs input.** This is part B's first task (T081) of the parallel code gates plan ([`phase5-parallel-code-gates.md`](phase5-parallel-code-gates.md)). It lists each numbered thing, where it is set and where it is referenced, and what has already collided. From that it proposes how the merge step renumbers. The proposal changes the reviewed plan in one way, so it needs the owner's OK before T082.
+**Ready for review.** This is part B's first task (T081) of the parallel code gates plan ([`phase5-parallel-code-gates.md`](phase5-parallel-code-gates.md)). It lists each numbered thing, where it is set and where it is referenced, and what has already collided. From that it proposes how the merge step renumbers. The proposal changes the reviewed plan in one way. **The owner approved both decisions below on 11 Dec 2026 ("Approve both").**
 
 Everything below was read from the base branch, `chore/sdd-factory-setup` at `80931e4a98` (11 Dec 2026). It is **Observed** unless it is labelled otherwise.
 
@@ -122,12 +122,12 @@ Everything below was read from the base branch, `chore/sdd-factory-setup` at `80
 7. **The series are settings,** in a `numbers` list in `sdd-cloud.yaml`: each series' pattern, the files that set it, and its rule (next integer, or next minor version). So the module stays free of this repository's names (FR-53).
 8. **The existing RS-20 duplicate** is not the step's to fix. F-016 and F-023 have both merged. It is a follow-up for the coordinator and the owner.
 
-## The decision needed
+## The decisions (approved by the owner, 11 Dec 2026)
 
 1. **Is it OK to renumber afterwards, without provisional numbers** (points 1, 2 and 5)?
 2. **Is it OK that a G3 made stale by renumbering is re-approved at the code gate, as now** (point 3)?
 
-With both, T082 onward can start: failing tests first, then the step. Part C (regeneration) follows.
+Both approved, so T082 onward started: failing tests first, then the step. Part C (regeneration) follows.
 
 ## Sources used
 
