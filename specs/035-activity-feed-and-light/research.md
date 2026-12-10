@@ -75,9 +75,32 @@ id but not which fields changed, and it runs outside the change set (**Observed*
 **Decision** (**Proposal**): `confirmedInteractionWrites` adds one entry for each linked person and one for each
 distinct current organisation of those people, each naming the interaction as the related record. **Rationale**: links
 hold persons only (F-016 data-model §1.2); F-016's organisation timeline rolls people up to their organisation, so an
-organisation follower expects the same. A 60-write change set limits it: an interaction with at most 40 links
-(F-016 DEC-F016-08) gives at most 40 + 40 entries, so the entries are written in a **second change set** after the
-interaction's, when the total would pass 60. **Inferred**; tested TS-14.
+organisation follower expects the same. A change set is 2 to 60 writes (`connectors/record-store/port.ts:185`;
+`mocks/record-store/change-set.ts:16`, **Observed** by the plan review). An interaction has at most 40 links
+(F-016 DEC-F016-08) and at most 10 topics, so its own set is at most 1 + 40 + 10 = 51 writes, and its entries are at
+most 40 + 40 = 80. **Split rule** (decided, OI-F035-11):
+1. Let B be the writes of the interaction itself (the interaction, its links and its topics) and n the number of
+   entries. If B + n ≤ 60 the entries go in the interaction's set, all or nothing, as every other door.
+2. Otherwise the n entries go in **as many separate change sets as needed, each of 2 to 60 writes**: fill sets of 60
+   in order. If exactly one entry is left over, move one entry from the previous set into it, so the last two sets
+   are 59 and 2 (never a set of 1).
+3. The interaction's own set (B writes, no entries) is written **last**. Each set is written on its own and retried on
+   its own. Entry ids are deterministic (data-model §1.1), so a retried set that meets rows already written reads
+   them back and writes nothing twice.
+4. The feed shows the item only when every set is written: an `interaction-confirmed` entry names the interaction as
+   its `related` record, and FR-008 and FR-009 list an entry only if the user may open that record and it is not a
+   draft. The interaction is a draft, or does not exist, until its last set is written, so no entry is listed before
+   then. An entry set written before a failure stays hidden and is re-used by the retry.
+
+Worked case, 40 links, each linked person with a different organisation, 10 topics: B = 51, n = 40 + 40 = 80; 51 + 80
+> 60, so rule 2 applies: sets of 60 and 20 (80 = 60 + 20, no leftover of 1), then the interaction's set of 51. Three
+sets, none outside 2 to 60. Another case: n = 61 gives 59 and 2. If a set still fails after its retries the door
+gives its existing failure words, the interaction is not saved, and the hidden entries wait for the person's retry.
+**Inferred**; tested TS-14. **Reviewer note**: the coordinator's wording was "follow-on" sets; the sets with entries
+are written **before** the interaction's set, not after, because an entry cannot be changed or deleted once written
+(RS-25) and a reader may not be able to open every record's rows, so a count of "all sets present" cannot be read back
+safely. Written last, the interaction's own set is the one signal every reader already sees. The effect asked for is
+the same: nothing is shown until every set is written.
 
 ## R-04 Follows, mentions and noted marks: storage and who may read them (FR-012 to FR-020, FR-026)
 
@@ -103,7 +126,11 @@ breach); keep follows and marks in backend memory (P20 breach; lost at restart).
 **Decision**: deterministic ids (UUID v5 under one F-035 namespace) passed as `callerId` to `createRecord`
 (`port.ts:372-373`, **Observed**: "the new record's id, when the caller must be able to send the same create twice"):
 - follow id = v5(`follow`, follower, record table, record id) — two tabs and a retry give one row;
-- mention row id = v5(`mention`, author, `Idempotency-Key`, recipient) — a retry gives one notice per colleague;
+- mention row id = v5(`mention`, author, recipient, record table, record id, Canberra calendar day of sending) — one
+  notice per colleague per record per Canberra day (DEC-F035-11, decided 10 Dec 2026): a retry, a second tab and a
+  second send the same day give one row; the same colleague on the same record on a later Canberra day is a new row.
+  `mentionKey` stays v5(`mention`, author, `Idempotency-Key`) and groups the rows one send created. A retry that
+  crosses midnight after a restart (kept replies lost) can make a second row; accepted, one notice more at worst;
 - mark id = v5(`noted`, user, item kind, item id).
 
 A create that meets an existing id reads the row back (the F-025 R-06 pattern) and, for a follow or mark, sets it

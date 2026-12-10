@@ -27,7 +27,7 @@ One change of FR-003 to a person, organisation or issue, or the archive of a com
 | `occurredOn` | date-time | general | The backend's time of the change (R-07); the pack's offset from T |
 | `actor` | uuid (hub user) \| null | general-personal | From the validated token, never the body (R-13). Null = system entry (FR-028) |
 | `actorName` | string ≤ 200 \| null | general-personal | The actor's name at the time (edge "author has left"); null for a system entry |
-| `fieldNames` | string ≤ 400 (comma-separated canonical field names, ≤ 20) | general | `details-updated` and `text-updated` only. Never an `opinion` field (R-12); filtered at write and at read |
+| `fieldNames` | string ≤ 400 (comma-separated canonical field names, ≤ 20) | general | `details-updated` (person, organisation only) and `text-updated` (issue) only. Never an `opinion` field (R-12); filtered at write and at read |
 | `newValue` | string ≤ 100 \| null | general | Only: the new status code (`status-changed`), the new due date `YYYY-MM-DD` (`due-date-changed`) |
 | `person` | uuid (hub user) \| null | general-personal | The owner added or removed (`owner-added`, `owner-removed`), the new responsible person (`owner-changed`) |
 | `ownerRole` | `primary` \| `secondary` \| null | general | With `owner-added`, `owner-removed` |
@@ -41,6 +41,10 @@ Invariants:
 - A-INV-1: no row is ever updated or deleted (RS-25; F-006 refuses `edit` and `delete` for every role, CR-F035-02 B).
 - A-INV-2: `fieldNames` holds no `opinion` field; a change whose fields are all `opinion` writes no row (FR-003).
 - A-INV-3: `newValue` holds only a status code or a date.
+
+`id` is a uuid v5 of (`activity`, `record`, `change`, `occurredOn`, `related`, `person`) so that a set of a large
+interaction (R-03) that is written again reads its rows back and writes nothing twice. The `occurredOn` of all
+entries of one confirmation is the time the door was called, fixed before the first set.
 
 ### 1.2 Follow (`follow`, store `srih_follow`) — party-only (RS-26)
 
@@ -60,8 +64,8 @@ One row per colleague a mention **reached** (R-15). "Not sent" outcomes are in t
 
 | Field | Type | Class | Rule |
 |---|---|---|---|
-| `id` | uuid v5 of (`mention`, author, `Idempotency-Key`, recipient) | general | A retry gives the same row (FR-016) |
-| `mentionKey` | uuid v5 of (`mention`, author, `Idempotency-Key`) | general | The rows of one send share it |
+| `id` | uuid v5 of (`mention`, author, recipient, `recordTable`, `record`, Canberra day of `sentOn`) | general | One notice per colleague per record per Canberra calendar day (FR-016; DEC-F035-11): a retry, a second tab or a second send the same day gives the same row; a mention of the same colleague on the same record on a later Canberra day is a new row |
+| `mentionKey` | uuid v5 of (`mention`, author, `Idempotency-Key`) | general | The rows one send created share it. A colleague already reached the same day keeps the key of the first send |
 | `author` | uuid (hub user) | general-personal | **Party column**. The caller |
 | `authorName` | string ≤ 200 | general-personal | Name at sending (as `actorName`) |
 | `recipient` | uuid (hub user) | general-personal | **Party column**. A colleague who might open the record at sending |
@@ -118,8 +122,8 @@ OI-F035-04 (`privacy-assessment.md`).
 | `archived` | person, organisation, issue, commitment | — | no | `activity` |
 
 A soft-deleted record (`removal = soft-deleted`) gives **no** item, its earlier entries included (FR-009; edge case).
-Details updated on an issue: `title`, `issueType`, `category` → `details-updated` (an issue may have it too). Commitment
-`description`, `title` and other changes make no item (not in FR-003).
+`details-updated` is for a person or an organisation only. An issue's title, type and category make no item, and
+commitment `description`, `title` and other changes make no item (FR-003 is the list).
 
 ## 3. Feed item (worked out, never stored)
 

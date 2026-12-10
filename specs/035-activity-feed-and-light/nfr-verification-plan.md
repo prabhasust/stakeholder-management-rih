@@ -38,4 +38,4 @@ counted.
 | `sendMention` | ≤ 4 | record 1; colleagues `whereIn` 1; one change set of sent rows 1; read-back on a repeat 1 |
 | `markNoted` | ≤ 6 | item 1; record and related ≤ 2; create 1 (+ read-back 1, + update 1) |
 | `removeNotedMark` | ≤ 5 | item 1; record and related ≤ 2; mark 1; update 1 |
-| CR-F035-03 writers | + 0 calls | the entry is one more write inside the existing change set (+ 1 change set only for an interaction over 60 writes) |
+| CR-F035-03 writers | + 0 calls | the entry is one more write inside the existing change set (+ 1 or 2 more change sets, each of 2 to 60 writes, only for an interaction whose writes plus entries pass 60: R-03) |

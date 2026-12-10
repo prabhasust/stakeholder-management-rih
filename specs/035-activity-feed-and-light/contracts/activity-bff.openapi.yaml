@@ -245,8 +245,10 @@ paths:
         repeated ids; nothing sent to anyone). Each colleague is then checked separately (research R-10) - one who may
         open the record gets a mention row (sent); one who may not gets nothing and is listed in notSent, with no reason.
         Each not-sent outcome is written to the F-006 access log (FR-023). No free text is accepted. Row ids are UUID v5
-        of (author, Idempotency-Key, colleague), so a retry gives one notice per colleague. Nothing is sent by Teams,
-        mail or any other channel (FR-017).
+        of (author, colleague, record, Canberra calendar day of sending), so a retry, a second tab or a second mention of
+        the same colleague on the same record on the same Canberra day gives one notice per colleague (FR-016); the
+        colleague is listed in sent each time. A mention of the same colleague on the same record on a later Canberra
+        day is a new notice (DEC-F035-11). Nothing is sent by Teams, mail or any other channel (FR-017).
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -505,7 +507,10 @@ components:
       additionalProperties: false
       properties:
         fieldNames:
-          description: Canonical field names changed; never an opinion field. Only for details-updated and text-updated.
+          description: >
+            Canonical field names changed; never an opinion field. Only for details-updated and text-updated.
+            details-updated is for a person or an organisation only: an issue's title, type or category make no feed item
+            (FR-003). text-updated is for an issue only.
           type: array
           maxItems: 20
           items: {type: string, maxLength: 60, pattern: '^[a-zA-Z]+$', x-data-class: general}

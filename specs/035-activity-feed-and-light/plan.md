@@ -91,7 +91,7 @@ Every principle (constitution **1.6.0**), its control in `governance/gates/gate-
 | P8 Privacy and accountable AI | GTE-PRV-01 | **Open** for the compliance owner (OI-F035-01; G2 note 1); restrictive interim stands. AI: none runs; nothing unconfirmed shown | D12 drafted; no score, rank or count of a person; opinion never shown | `privacy-assessment.md` |
 | P9 Data stays in Australia | GTE-RES-01 | Pass (local only) | Loopback; Dataverse per catalogue; hosting F-011 | "Processing location" |
 | P10 Test first, synthetic, served when started, answer key | GTE-DATA-01, GTE-TEST-01, GTE-SPEC-02, GTE-ARCH-03 | Pass (plan) | Failing test first per TS row; pack by script; every door reached through `startSystem` (TS-02); every read door probed (TS-03); every seeded-record test takes expected values from the activity answer key, counts the cases it ran and fails on 0 | `test-strategy.md` |
-| P11 Resilience and clear failure | none in catalogue (E04/G6) | Pass (plan); one exception **Open** (OI-F035-11) | Five fault modes per door; entry and change all or nothing, except a large interaction's second change set (R-03, OI-F035-11); nothing shown as saved that was not; plain messages | "Performance and reliability"; TS-14, TS-20 |
+| P11 Resilience and clear failure | none in catalogue (E04/G6) | Pass (plan) | Five fault modes per door; entry and change all or nothing; a large interaction's entries go in separate sets of 2 to 60 written first, shown only when its own set is written last (R-03, OI-F035-11 decided); nothing shown as saved that was not; plain messages | "Performance and reliability"; TS-14, TS-20 |
 | P12 Performance within budget | GTE-PERF-01 | Pass for what F-035 measures; the 95% measure **waived to the end-to-end pass** (WVR-PERF-01), not passed | quick loads, planted delay, store-call budgets; 200 users to F-036 | `nfr-verification-plan.md`; TS-27 |
 | P13 Accessibility | GTE-A11Y-01 | Pass (plan) | WCAG 2.1 AA; keyboard picker, toggles, filters; icon and word on badge, system entry, noted state | TS-22, TS-23 |
 | P14 Cost is a design input | GTE-COST-01 | Pass | Zero new licence and cloud cost, with the reason; owner named | `cost-model.md` |
@@ -108,7 +108,7 @@ Additional controls: **GTE-SEC-03** (`threat-model.md`), **GTE-AGT-01** (approve
 
 **Post-design re-check**: no constitution breach. One waiver applies, WVR-PERF-01 (P12, speed measure). Open and not
 marked passed: P5 (first task), P6's writer and P20's fourth table (DEC-F035-05), P7's D14 confirmation, P8 (OI-F035-01),
-P11's exception (OI-F035-11), P21's new patterns, and the DEC rows still "Open" below.
+P21's new patterns, and the DEC rows still "Open" below.
 
 ## G2 notes applied
 
@@ -301,7 +301,7 @@ Detail: `contracts/activity-screens-ui.md`.
 | 3 Never appear | draft linked to a followed stakeholder; capture item for a followed stakeholder; soft-deleted commitment | `PACK-INT-7011`, `PACK-CAI-8001`, `PACK-COM-8035` |
 | 4 Follows | person, organisation, issue; owned and followed; refused (hidden); kept after a move (`CHG-SIM-004`); follow then stop; follow twice | seeded users |
 | 5 Ownership | primary, secondary, steward only; issue owner; commitment owner | relationship assignments |
-| 6 Mentions | four record kinds; sent; another scope, not cleared, leaver (`CHG-SIM-007`); 10 and 11; twice; sensitivity rises after sending | seeded users |
+| 6 Mentions | four record kinds; sent; another scope, not cleared, leaver (`CHG-SIM-007`); 10 and 11; twice (same colleague, record and Canberra day, two sends with different keys: one row, one notice; a later day: a second row); sensitivity rises after sending | seeded users |
 | 7 Noted | by one, several, none; noted then un-noted; system entry; a mention; `FEED-7-4` noter who lost access (G2 note 4) | — |
 | 8 Access | restricted record changes; Retail-facing changes; a new interaction whose **subject** carries `CANARY-FEED-RET-7F3A`; two levels on one item; column-profile holders and non-holders in each scope | `PACK-INT-7009` (`CANARY-INT-RET-7F3A`) |
 | 9 Volume | `FEED-9-1`: one user with ≥ 45 items under "all" (three pages of 20) — the measured user (TS-27) | — |
@@ -340,7 +340,7 @@ entry created directly in the store (T-17; DEC-F035-05 option b).
 | Store throttled | — | F-013's busy words with `Retry-After` |
 | Access log | nothing that needs a logged read or change | F-013's `log_unavailable` words |
 | A change set with an entry fails | — | the owning door's existing failure words; neither the change nor the entry saved |
-| The second change set of a large interaction fails (R-03) | the interaction is saved | the door's success words; the entries are missing (OI-F035-11, open) |
+| One of the sets of a large interaction fails after its own retries (R-03) | the interaction is not saved (its set is written last); entry sets already written stay hidden and are re-used on retry | the door's existing failure words; no item shown (OI-F035-11, decided) |
 | Backend | the shell's own pages | F-013's "not available" words |
 
 ## Cost, run and support impact
@@ -367,7 +367,9 @@ entry created directly in the store (T-17; DEC-F035-05 option b).
 | ADR-F035-03 | Follows, mentions, marks as party-only rows with deterministic ids | architect; security lead consulted | Proposed |
 | DEC-F035-01 to DEC-F035-09 | CRs, the fourth table and its writer, limits, wording, pack version, interaction entries on organisations | as `checklists/open-items.md` | **Open**, G3 (DEC-F035-04 before G4) |
 | DEC-F035-10 | Speed (**WVR-PERF-01**) | product owner | **Decided** (waiver approved 9 Dec 2026) |
-| OI-F035-01 to OI-F035-11 | D12; sandbox; design patterns; DC-10 and retention; E09; D14; hand-overs; spec text at next edit; glossary; roadmap brief; a large interaction's second change set | as `checklists/open-items.md` | Open, by the gate named there |
+| DEC-F035-11 | One mention notice per colleague per record per Canberra day (FR-016) | product owner | **Decided** 10 Dec 2026 (coordinator, DLG-001); G3 to re-approve |
+| OI-F035-11 | A large interaction's entries: sets of 2 to 60, each retried alone, shown only when every set is written (R-03) | architect | **Decided** 10 Dec 2026 (coordinator, DLG-001); G3 to re-approve |
+| OI-F035-01 to OI-F035-10 | D12; sandbox; design patterns; DC-10 and retention; E09; D14; hand-overs; spec text at next edit; glossary; roadmap brief | as `checklists/open-items.md` | Open, by the gate named there |
 | WVR-001 | Single approver (existing) | — | In force to 2027-03-31 |
 | WVR-002 | Build-time writer for pack text (existing) | — | Applies to `activity-plan.json` text (OI-F035-05) |
 | WVR-PERF-01 | Long speed runs in one end-to-end pass | product owner | In force (approved 9 Dec 2026) |

@@ -72,7 +72,7 @@ No two-line summary of the record's own text (FR-004; Q1, Q4).
 | `owner-removed` | "<actor> removed <person> as primary owner of <record>" / "…as a secondary owner of <record>" |
 | `moved-organisation` | "<actor> moved <record> to <organisation>" |
 | `interaction-confirmed` | "<actor> recorded a <type> with <record>: <subject>" |
-| `details-updated` | "<actor> updated <fields> on <record>" (fields joined "position title and work phone") |
+| `details-updated` | person and organisation only; "<actor> updated <fields> on <record>" (fields joined "position title and work phone") |
 | `status-changed` | "<actor> changed the status of <record> to <status word>" (commitment: Open, In progress, Done, Cancelled) |
 | `owner-changed` | "<actor> made <person> responsible for <record>" |
 | `due-date-changed` | "<actor> changed the due date of <record> to 27 Nov 2026" |
