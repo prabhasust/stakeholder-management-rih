@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 const renderRow = (caseId: string) => {
   const row = rowOfCase(caseId);
-  render(<ul><AccountabilityRow row={row} /></ul>);
+  render(<table><tbody><AccountabilityRow row={row} /></tbody></table>);
   return { row, shown: screen.getByTestId("accountability-row") };
 };
 
@@ -28,7 +28,7 @@ describe("AccountabilityRow (FR-001, FR-013)", () => {
     expect(shown.querySelector("svg")).not.toBeNull();
     expect(within(shown).getByText(row.title)).toBeTruthy();
     expect(within(shown).getByText(row.owner!.displayName)).toBeTruthy();
-    expect(shown.textContent).toMatch(/\b\d{1,2} [A-Z][a-z]{2} \d{4}\b/);
+    expect(within(shown).getByText(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/)).toBeTruthy();
     expect(within(shown).getAllByTestId("status-pill").map((pill) => pill.textContent)).toContain("Open");
   });
 
