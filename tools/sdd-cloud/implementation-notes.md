@@ -3,6 +3,62 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 3: scheduling and monitoring (started 10 Dec 2026)
+
+- **The owner's words** (via the coordinator, 10 Dec about 10:50): "are we ready to build the
+  phase 3 sdd-cloud? if so can we start that build on a separate sub session we have for
+  sdd-cloud?"
+- **Phase 2's state then:** the builder's tasks were done. The items left were the owner's
+  (`phase2-evidence.md`, part E). The coordinator asked to start phase 3 on that basis, and so it
+  started.
+- **Live runs:** four feature runs were live on the image of 10 Dec when phase 3 started, and none
+  of this reaches them.
+  - The T036 helper runs `run`, `pull` and `decide` from the main checkout, whose copy of sdd-cloud
+    changes only when `chore/sdd-cloud` is merged into the base.
+  - Jobs run the image they started with.
+
+### T037, T038: the dispatcher
+
+- **Slots in use** are the step jobs' running executions, as Cloud Run lists them, not the leases
+  in `running`. A run started by hand with `gcloud run jobs execute`, as the T036 helper does,
+  takes a slot too. Plan section 12, step 2.
+- **The queue entry drives a start, not the lease.**
+  - `run` writes `queue/<priority>-<queued at>-<run ID>.json` beside the lease.
+  - A queued lease with no entry, such as one made by the phase 2 `run` still in the main
+    checkout, is never started by the dispatcher.
+  - An entry whose lease is gone, names another run, or is no longer `queued` is removed. That
+    happens to the entry of a run the helper started by hand.
+- **The dispatcher moves the lease to `running`** with the execution's short name, the job and
+  attempt 1, as plan section 5.2 draws it.
+  - The image of 10 Dec already accepts this: its step 2 carries on with a `running` lease.
+  - If the job moves the lease first, the dispatcher's move is refused and it carries on.
+- **Two starts of one run.** Say the dispatcher and the helper both start the same run. A job
+  whose lease names another execution now prints so and runs nothing (exit 0).
+  - This is in the new image only. The image of 10 Dec would run the stage twice.
+  - So, until the owner rebuilds the image, start a run either through `sdd-cloud run` or with the
+    helper, not both.
+  - The scheduled dispatcher does not exist until T046 is applied, and that needs the new image
+    anyway.
+- **The lock** (`locks/dispatch.json`) is create-only. One left by a dispatcher that died is
+  taken over by generation after `LOCK_SECONDS` (600 s, PROPOSAL).
+- **Lease check (FR-38):**
+  - A `running` lease whose execution ended (`succeeded`, `failed` or `cancelled`) with no
+    `result.json` becomes `failed`. It gets a `failed_reason` and a `lease-failed` event.
+  - One that ended after writing its result becomes `held`, ready for `pull`. That is the stuck
+    lease of T036 finding 1, made safe.
+  - An execution Cloud Run no longer lists is left alone: nothing can be said about it.
+- **Priority (FR-36):** `run --priority N`, 0 to 999, 0 by default; higher starts first, then the
+  earliest queued. **PROPOSAL:** the spec says "by priority" but not where the number comes from.
+- **The slot limits** reach the `sdd-dispatch` job through `settings/dispatch.json`, which every
+  `run` writes from `sdd-cloud.yaml`. That job has no checkout to read them from. Before any run
+  it uses the plan's defaults (`DEFAULT_SLOTS`).
+- **Inline dispatch:** `run` and `decide` (unless `--no-run`) make one pass after queueing, with
+  the owner's own Cloud Run access. With a folder store there is no Cloud Run, so the run stays
+  queued. The tests use an in-memory Cloud Run (`tests/fake_cloud_run.py`).
+- **Not built:** step 5 of plan section 12 (queue a coordinate run on a gate event) is phase 4.
+  `run --retry-failed` (plan 5.2, failed to queued) is in no phase 3 task: a failed lease is given
+  back with `lease break`.
+
 ## Phase 3, pulled ahead: progress tracking (owner decision, 9 Dec 2026)
 
 - **The owner's words** (coordinator session, 9 Dec about 18:00): "need to add this as a

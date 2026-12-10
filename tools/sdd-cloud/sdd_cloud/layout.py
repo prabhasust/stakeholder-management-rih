@@ -42,6 +42,18 @@ def result_key(feature_id: str, run_id: str) -> str:
     return f"{run_folder(feature_id, run_id)}/result.json"
 
 
+def queue_key(priority: int, queued_at: str, run_id: str) -> str:
+    """A run waiting for a slot (written by `run`, removed by the dispatcher when it starts it).
+    `queued_at` is compact UTC, for example 20261210T104200."""
+    return f"queue/{priority:03d}-{queued_at}-{run_id}.json"
+
+
+def dispatch_settings_key() -> str:
+    """The slot limits from sdd-cloud.yaml, written by `run` for the dispatch job, which has no
+    checkout to read them from."""
+    return "settings/dispatch.json"
+
+
 def hold_key(feature_id: str) -> str:
     """Present while the owner has put the feature on hold: no automatic next run (spec FR-52)."""
     return f"features/{feature_id}/hold.json"

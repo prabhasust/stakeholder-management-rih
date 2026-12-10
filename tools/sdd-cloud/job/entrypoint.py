@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
-put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30).
+put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30). With SDD_JOB_KIND set to
+`dispatch` it is the `sdd-dispatch` job instead, which starts queued runs (dispatch.py; FR-37).
 
 It has steps 1 to 15 of plan section 6. Step 6 watches the stage while it runs: it copies the
 stage log to Cloud Logging and writes a progress record and checkpoints (progress.py, FR-35,
@@ -26,14 +27,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
-from sdd_cloud.backends import open_store                                          # noqa: E402
-from sdd_cloud.backends.base import AlreadyExists                                  # noqa: E402
+from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
+from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
                                        trust_repository)
+from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
+from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
-from sdd_cloud.layout import (attempt_folder, feature_branch, input_folder, quarantine_folder,  # noqa: E402
-                              result_key)
+from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
+                              quarantine_folder, result_key)
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
@@ -66,11 +69,47 @@ class StatusUnreadable(Exception):
     """`sdd status --json` failed, or did not list the feature, after the stage ran."""
 
 
+class AnotherExecution(Exception):
+    """The lease names a different execution: this run was started twice, and the other one has it."""
+
+
 def main() -> int:
+    """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
+    queued runs (plan section 12)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
     sys.stderr.reconfigure(line_buffering=True)
+    kind = os.environ.get("SDD_JOB_KIND", "step")
+    if kind == "dispatch":
+        return dispatch_job()
+    return step_job()
+
+
+def dispatch_job() -> int:
+    """The `sdd-dispatch` job, which Cloud Scheduler starts (spec FR-37). Terraform sets its region."""
+    runner = open_runner(os.environ["SDD_CLOUD_REGION"])
+    if runner is None:
+        print("sdd-cloud dispatch: no Cloud Run here (a folder store), so nothing can be started", file=sys.stderr)
+        return 1
+    run_dispatch(open_store(), runner)
+    return 0
+
+
+def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
+    """One dispatcher pass with the slot limits `run` recorded (the plan's defaults before any run)."""
+    try:
+        settings = json.loads(store.read(dispatch_settings_key())[0])
+    except NotFound:
+        settings = {}
+    report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now).text()
+    print("sdd-cloud dispatch:")
+    print(report)
+    return report
+
+
+def step_job() -> int:
+    """One stage for one feature (plan section 6)."""
     started = time.monotonic()   # the task's clock, for the stage retry (FR-31)
     run_id, feature_id = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"]
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
@@ -78,7 +117,11 @@ def main() -> int:
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
     store = open_store()
     try:
-        lease = start_lease(store, feature_id, run_id, execution, attempt)
+        try:
+            lease = start_lease(store, feature_id, run_id, execution, attempt)
+        except AnotherExecution as other:
+            print(f"sdd-cloud job: {other}; this execution ({execution}) runs nothing")
+            return 0
         if store.list(result_key(feature_id, run_id)):
             hold_finished_run(store, lease, feature_id, run_id)
             return 0
@@ -111,7 +154,10 @@ def start_lease(store, feature_id: str, run_id: str, execution: str, attempt: in
         return move_lease(store, lease, "running", execution=execution, attempt=attempt,
                           job=os.environ.get("CLOUD_RUN_JOB", ""))
     if lease.data["state"] == "running":
-        return lease   # attempt 2 after a crash: the lease already says running
+        other = lease.data.get("execution")
+        if other and other != execution:
+            raise AnotherExecution(f"run {run_id} of {feature_id} belongs to execution {other}")
+        return lease   # started by the dispatcher, or attempt 2 after a crash
     raise InfrastructureError(f"the lease for {feature_id} is {lease.data['state']}, not queued or running")
 
 

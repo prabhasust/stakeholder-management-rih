@@ -7,6 +7,9 @@ the laptop picture check at the pr gate (pictures.py; spec NFR-14). `image build
 image build (image_build.py; tasks T064). `peek` and `logs` show a stage while it runs in the cloud
 (progress.py, cloud_logs.py; spec FR-35, FR-42, FR-45).
 
+`run` queues the stage and `send` (behind the `run` and `decide` commands) then makes one
+dispatcher pass, so it starts at once if a slot is free (dispatch.py; spec FR-36, FR-37).
+
 Ownership moves to the cloud at `run` (the lease is created) and back at `pull` (the lease is
 deleted). Between the two, the driver shows the feature as `cloud` and refuses to change it, and
 the commit guard refuses commits in its worktree (commit_guard.py).
@@ -30,12 +33,13 @@ from sdd_cloud.audit_trail import AuditReadError, merged_audit
 from sdd_cloud.backends import open_runner, open_store
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
+from sdd_cloud.dispatch import STEP_JOBS, dispatch as dispatch_queue, enqueue
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.backends.base import NotFound
 from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
-from sdd_cloud.layout import (attempt_folder, checkpoint_key, feature_branch, input_folder, local_lease_copy,
-                              peek_ref, progress_key, result_key)
+from sdd_cloud.layout import (attempt_folder, checkpoint_key, dispatch_settings_key, feature_branch, input_folder,
+                              local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
@@ -104,12 +108,18 @@ def refuse_merge_settings(repo: Path, feature: FeatureState, choice, merge_refs:
             raise CliRefusal("--on-conflict builder takes one ref: one merge can be in progress at a time.")
 
 
+# A run's priority (spec FR-36): higher starts first. PROPOSAL: 0 to 999, 0 by default.
+PRIORITY_RANGE = range(0, 1000)
+
+
 def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, started_by: str = "owner",
-        merge_refs: list | tuple = (), on_conflict: str = "stop") -> str:
+        merge_refs: list | tuple = (), on_conflict: str = "stop", priority: int = 0) -> str:
     """Send the feature's next stage to the cloud, first merging `merge_refs` into its branch in
-    the job (spec FR-33). Returns the run ID."""
+    the job (spec FR-33). The run is queued for the dispatcher (spec FR-36). Returns the run ID."""
     repo = Path(repo)
     merge_refs = list(merge_refs)
+    if priority not in PRIORITY_RANGE:
+        raise CliRefusal(f"--priority must be a whole number from 0 to 999, not {priority}.")
     choice = choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
     feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
     refuse_merge_settings(repo, feature, choice, merge_refs, on_conflict)
@@ -149,13 +159,31 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
                          "laptop_only": config.laptop_only},
         })
 
-    lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=None, started_by=started_by)
+    lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=priority, started_by=started_by)
+    enqueue(store, lease.data)
+    # The dispatch job has no checkout, so it reads the slot limits from here (spec FR-36, FR-37).
+    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS}).encode())
     copy = local_lease_copy(repo, feature_id)
     copy.parent.mkdir(parents=True, exist_ok=True)
     copy.write_text(json.dumps(lease.data, indent=2))
     if feature.worktree.exists():   # before `start`, the laptop has no worktree yet
         set_commit_guard(feature.worktree)
     return run_id
+
+
+def send(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, runner, started_by: str = "owner",
+         merge_refs: list | tuple = (), on_conflict: str = "stop", priority: int = 0) -> str:
+    """`run`, then one dispatcher pass, so the run starts now if a slot is free (spec FR-37).
+    Without Cloud Run here (`runner` is None) the run stays queued for the scheduled dispatcher.
+    Returns a short report."""
+    run_id = run(repo, feature_id, config, store, driver, started_by=started_by, merge_refs=merge_refs,
+                 on_conflict=on_conflict, priority=priority)
+    lines = [f"{feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {feature_id}"]
+    if runner is None:
+        lines.append("No Cloud Run here, so the run stays queued until the scheduled dispatcher starts it.")
+    else:
+        lines.append(dispatch_queue(store, runner, config.slots).text())
+    return "\n".join(lines)
 
 
 def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) -> str:
@@ -256,7 +284,8 @@ VERDICT_DONE = {"approve": "approved", "reject": "rejected"}
 
 
 def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudConfig, store, driver: Path,
-           message: str | None = None, by: str | None = None, no_run: bool = False, environ=None) -> str:
+           message: str | None = None, by: str | None = None, no_run: bool = False, environ=None,
+           runner=None) -> str:
     """Spec FR-46: record a gate decision on the laptop through `sdd approve` or `sdd reject`, with
     `--by` and `-m` passed on unchanged, pulling the stage back first if the cloud holds it; then
     queue the next stage unless `no_run`. Spec FR-47: in a Claude Code session, only the coordinator
@@ -284,8 +313,7 @@ def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudCo
         report.append(f"{feature_id} is on hold, so the next stage was not queued. Allow it with: "
                       f"sdd-cloud release {feature_id}, then sdd-cloud run {feature_id}")
     else:
-        run_id = run(repo, feature_id, config, store, driver, started_by=by or "owner")
-        report.append(f"{feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {feature_id}")
+        report.append(send(repo, feature_id, config, store, driver, runner, started_by=by or "owner"))
     return "\n".join(report)
 
 
@@ -372,9 +400,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     name, email = git_identity(repo)
     who = f"{name} <{email}>"   # logged by the lease commands (FR-26: who broke a lease)
     if args.command == "run":
-        run_id = run(repo, args.feature_id, config, store, driver, merge_refs=args.merge_refs,
-                     on_conflict=args.on_conflict)
-        return f"{args.feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {args.feature_id}"
+        return send(repo, args.feature_id, config, store, driver, open_runner(config.region),
+                    merge_refs=args.merge_refs, on_conflict=args.on_conflict, priority=args.priority)
     if args.command == "pull":
         return pull(repo, args.feature_id, config, store, driver)
     if args.command == "peek":
@@ -387,7 +414,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
                     out=lambda line: print(line, flush=True))
     if args.command == "decide":
         return decide(repo, args.feature_id, args.verdict, args.gate, config, store, driver,
-                      message=args.message, by=args.by, no_run=args.no_run)
+                      message=args.message, by=args.by, no_run=args.no_run,
+                      runner=None if args.no_run else open_runner(config.region))
     if args.command == "hold":
         return hold(repo, args.feature_id, store, who)
     if args.command == "release":
@@ -412,6 +440,8 @@ def command_line() -> argparse.ArgumentParser:
     run_command.add_argument("--on-conflict", choices=MERGE_MODES, default="stop",
                              help="stop (default): run no stage; builder: at a rejected gate, the revise round "
                                   "resolves the conflict")
+    run_command.add_argument("--priority", type=int, default=0,
+                             help="0 to 999 (default 0); a higher priority starts first when slots are short")
     commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
     commands.add_parser("peek", help="how far the cloud's stage has got: its progress record, and its newest "
                                      "checkpoint in a ref that is not a branch").add_argument("feature_id")
