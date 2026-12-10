@@ -1,7 +1,8 @@
 # sdd-cloud phase 4 evidence (T050)
 
-**Needs input.** Delegated mode is **deployed and on** since 10 Dec 2026, 17:54 (section E). The
-owner compared no drafts before turning it on (sections C and D), so T050 stays open.
+**Closed: T050 waived by the owner.** Delegated mode is **deployed and on** since 10 Dec 2026,
+17:54 (section E). The owner compared no drafts before turning it on, then closed T050 as waived
+(section D).
 
 Draft mode (T048, T049) and delegated mode (T051, T052) were built and tested in simulation. The
 owner asked for delegated mode to be built before the T050 review and deployed only after it
@@ -70,8 +71,10 @@ Decide each gate yourself first, then read the draft.
 - Changes to the prompt or the rules first: none given.
 - Decided by, and date: the product owner, 10 Dec 2026.
 
-The drafts were never judged against the owner's own decisions, so T050 is left unticked. The first
-approvals the cloud job records can serve as that comparison instead. They reach
+- T050: **closed as waived** by the product owner, in chat on 10 Dec 2026: "Close it as waived".
+
+The drafts were never judged against the owner's own decisions. The first approvals the cloud job
+records can serve as that comparison instead. They reach
 `.sdd/coordinator/overnight-decisions.md` on `pull`, and DLG-001 already requires the owner to
 review every delegated decision before any push and before G7.
 
