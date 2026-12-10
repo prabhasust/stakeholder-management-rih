@@ -560,6 +560,68 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### T075 to T079: parallel code gates, part A, the gate suite (11 Dec 2026)
+
+- **Decision:** DEC-SDDC-GATE-01, the owner in this session's chat: 8 shards at the heavy size.
+- **What runs where:**
+  - **The laptop** sends the head of `sdd/F-NNN`. The suite tests only committed work, and the
+    report names the commit.
+  - **The job** has 9 tasks: tasks 0 to 7 run shards 1 to 8 of `npx vitest run`, and task 8 runs
+    gitleaks, then the browser specs.
+  - **The report** is written to `.sdd/coordinator/gate-suite/F-NNN/<suite>/`.
+- **vitest's JSON report** (Observed, vitest 4.0.15):
+  - shape: `testResults[]` with `name` (an absolute path), `status`, `startTime` and `endTime` in
+    ms, and `assertionResults[]` with `fullName` and `status`;
+  - the stand-in in the tests writes the same shape;
+  - `--shard=1/2 --reporter=default --reporter=json --outputFile.json=<path>` worked on two files.
+- **gitleaks** reuses `redact.scan_config` and `scan_commits`:
+  - the rules come from the merge base's `.gitleaks.toml`, so a feature cannot change the rules it
+    is checked by;
+  - a bare clone is scanned, and allow comments are ignored;
+  - the test uses its own rule and a synthetic marker, so it is not exposed to the random-key flake
+    of `test_redact`.
+- **The browser specs** are WVR-E2E-01's smoke set plus the feature's new or changed `*.spec.ts`
+  under `tests/e2e/` (merge base..head, deleted specs left out).
+  - **Not covered:** the full browser suite that WVR-E2E-01 asks of a feature that changes shared
+    screens. That still runs in the feature's own pack round, or nightly.
+- **Verdict:**
+  - `passed` only when all 9 tasks reported and nothing failed;
+  - `failed` when anything that reported failed;
+  - `incomplete` when a task has no result, or a shard wrote no vitest report.
+  - A task that hangs ends at the 30-minute task timeout and leaves no result, so the suite is
+    `incomplete`, never `passed`.
+- **The shard count is in two places:** `gate_suite.shards` in `sdd-cloud.yaml`, and
+  `gate_suite_shards` in the Terraform.
+  - If the job runs fewer tasks than the request needs, the report says so and gives the number
+    to set.
+- **No new launcher binding:** the laptop starts `sdd-gate-suite` with the owner's identity, as
+  it starts step jobs. The dispatcher cannot start it.
+- **Retention:** `gate-suite/` objects are deleted after `run_retention_days`.
+  - The full-history bundle is the largest object (Inferred).
+  - A later change could send only the commits after the base's bundle.
+- **Not done (T080, the owner):**
+  - apply the Terraform and rebuild the image (the new job kind is in the image);
+  - check the CPU quota: 9 × 8 vCPU = 72 vCPU for one suite, on top of the 10 stage slots;
+  - run the first suite. The 20 to 25 minute goal (NFR-16) is not yet measured.
+
+### Item 6: no pr gate below 80% of tasks ticked, as a patch (11 Dec 2026)
+
+- **Decision:** the product owner's own OK, in this session's chat: "OK, count all tasks"
+  (DEC-SDDC-PR80-01).
+- **What the patch adds:**
+  - in `tools/sdd.py`: `open-tasks --at-least 80`, the workflow step `pr-ready`, and
+    `pr-ready --below-80 -m` for a recorded reason;
+  - in the governed workflow: a third rounds block before `review-pr`.
+- **The proposal** is `docs/proposals/pr-gate-task-ratio.md`.
+- **Observed with Spec Kit 0.12.11** (a shell-only copy of the block):
+  - the run fails at `pr-ready`;
+  - a resume re-runs the block, so it builds again, unless a reason was recorded, in which case
+    it skips the rounds.
+- **The patch** has two lines of context, so it applies both to the base (which has
+  `seed-record`) and to this branch.
+- **Tests:** `test_pr_gate_ratio_proposal.py`, 14 tests, written after the patch's first draft. The
+  engine test runs only where the Spec Kit CLI is installed.
+
 ### Item 8: `sdd seed-record F-NNN` under WVR-SEED-01, as a patch (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner (11 Dec, 04:38), once the owner committed the

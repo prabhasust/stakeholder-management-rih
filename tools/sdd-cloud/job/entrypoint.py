@@ -42,6 +42,7 @@ from sdd_cloud.credentials import keep_only, mode_in                            
 from sdd_cloud.delegated import decide_in_cloud                                   # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
+from sdd_cloud.gate_suite import run_task                                         # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
@@ -91,7 +92,8 @@ class AnotherExecution(Exception):
 
 def main() -> int:
     """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
-    queued runs, `nightly` runs the nightly suite on the newest base (plan section 12)."""
+    queued runs, `nightly` runs the nightly suite on the newest base (plan section 12), `coordinate`
+    drafts a gate decision, and `gate-suite` runs one task's part of a feature's gate suite (FR-59)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
@@ -103,7 +105,18 @@ def main() -> int:
         return nightly_job()
     if kind == "coordinate":
         return coordinate_job()
+    if kind == "gate-suite":
+        return gate_suite_job()
     return step_job()
+
+
+def gate_suite_job() -> int:
+    """The `sdd-gate-suite` job, which `sdd-cloud gate-suite` starts (spec FR-59). Each of its tasks
+    runs one part of the suite. A failed test is a result and exits 0; only a fault of the job itself
+    exits 1, for Cloud Run's one retry of that task."""
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    print(f"sdd-cloud gate suite: {run_task(open_store(), work, dict(os.environ))}")
+    return 0
 
 
 def coordinate_job() -> int:

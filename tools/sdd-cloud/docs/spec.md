@@ -283,6 +283,13 @@ the result back, as if it had run on the laptop.
 | FR-54 | Cloud calls go through two small interfaces (object store and job runner). Google Cloud is one implementation. An Azure Container Apps jobs implementation can be added later without changing the CLI or the job entrypoint. |
 | FR-55 | The Terraform module takes no value from this repository except through its variables. |
 
+### Parallel code gates, part A (the owner's brief and DEC-SDDC-GATE-01, 11 Dec 2026)
+
+| ID | Requirement |
+|---|---|
+| FR-59 | `sdd-cloud gate-suite F-NNN` sends the head commit of the feature's branch and starts `sdd-gate-suite`, one execution of shards + 1 tasks. Task *i* (for *i* below the shard count) installs the packages and runs the unit and integration suite's shard *i+1* of *N*; the last task runs gitleaks over merge base..head and the feature's browser specs. `sdd-cloud gate-suite F-NNN --report <suite id>` joins the tasks' results into one report. The verdict is `passed` only when every task reported and nothing failed; a task with no result makes it `incomplete`, and any failure makes it `failed`. The commands and the shard count come from `gate_suite` in `sdd-cloud.yaml`. |
+| FR-60 | The gate suite's report is evidence a person can check: the commit tested and its merge base; each test file's result and time, with the failed tests named; the gitleaks range and findings; the browser specs run (the feature's new or changed specs under the browser test folder, and the always-run set); and where each task's log is kept in the state bucket. No Claude credential reaches the suite. |
+
 ## 6. Non-functional requirements
 
 | ID | Area | Requirement |
@@ -302,6 +309,7 @@ the result back, as if it had run on the laptop.
 | NFR-13 | Portability | The cloud-specific layer stays thin (FR-54), so an Azure adapter is a new file, not a rewrite. |
 | NFR-14 | Fidelity | A stage in the cloud follows the same tests-to-run rules as on the laptop (`prompts/implement-guardrails.md`, WVR-E2E-01 while it is in force, Q7) and the same screen rule (constitution P21: pictures of the started system compared with the design reference; Q13). Each run records the browser and fonts it ran with (FR-57), because they differ from the laptop's (Q14). |
 | NFR-15 | Operability | Every command prints what it did and the next command. Every refusal says why and how to fix it. |
+| NFR-16 | Speed | A gate suite finishes in 25 minutes or less from its start (the owner's brief: a code gate in 20 to 25 minutes). DEC-SDDC-GATE-01 sets 8 shards at the heavy size (8 vCPU, 16 GiB) in `australia-southeast1`, estimated at USD 1.34 to 1.65 a suite, re-checked after the first five suites. |
 
 ## 7. Out of scope
 
