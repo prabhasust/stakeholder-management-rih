@@ -7,7 +7,12 @@ import { describeRecordStoreMock } from "../../mocks/record-store/description";
 
 // RS-01 to RS-14, then F-023's two (CR-F023-01 part B and C). RS-15 to RS-19 are in SPEC.md only (see CR-F006-02).
 // F-021 adds RS-22 (a commitment's history, CR-F021-01 part C) and RS-23 (the reminder check persona, part F).
-const RULE_IDS = [...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`), "RS-20", "RS-21", "RS-22", "RS-23"];
+// F-024 adds RS-24 (a document's parent is fixed), RS-25 (a document link matches its document's access level)
+// and RS-26 (document history rows are never changed), CR-F024-01.
+const RULE_IDS = [
+  ...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`),
+  "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26",
+];
 
 function testFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -24,7 +29,7 @@ const titles = testFiles("tests").filter((path) => !path.endsWith("records-mock-
 describe("T-MCK-03 the rule list is complete and each rule has a named test", () => {
   const listed = describeRecordStoreMock().rules;
 
-  it("lists RS-01 to RS-14, RS-20 and RS-21, each once, with a summary", () => {
+  it("lists RS-01 to RS-14 and RS-20 to RS-26, each once, with a summary", () => {
     expect(listed.map((rule) => rule.ruleId).sort()).toEqual(RULE_IDS);
     for (const rule of listed) expect(rule.summary.length).toBeGreaterThan(20);
   });

@@ -34,7 +34,7 @@ async function versionOf(store: RegisterStoreHarness, table: TableName, id: stri
   return read.value.version;
 }
 
-describe("TS-27 the Document row holds the seven new columns (CR-F024-01 A)", () => {
+describe("TS-27 the Document row holds the seven new columns and keeps its parent (CR-F024-01 A, RS-24)", () => {
   it("fr_002 reads back parentTable, parentRecord, retentionLabel, labelState, fileName, fileSize and removal unchanged", async () => {
     const parent = seededInteraction();
     const id = await create(harness, "document", newDocumentFields(parent));
