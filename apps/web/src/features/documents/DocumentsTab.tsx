@@ -26,6 +26,7 @@ import type { DocumentFilters, DocumentRow, RecordDocumentsPage, RecordKind } fr
 import { documentTypeLook, labelStateLook } from "./document-messages";
 import { documentPagePathOf } from "./document-paths";
 import { useDocumentClient } from "./document-session";
+import { UploadForm } from "./UploadForm";
 import "./documents.css";
 
 /** Rows asked for at a time; "Show more" asks for the next ones. */
@@ -139,13 +140,12 @@ function ListOrState({ page, filtered, more, onMore }: {
 /**
  * @param kind the record's kind word, as the document doors name it
  * @param recordId the record whose documents are listed
- * @param onUpload opens the upload form (T068); the button shows only when the backend allows an upload
  * @param onLink opens "Link a document" (T075); the button shows only when the backend allows a link
+ * The "Upload" button, shown only when the backend allows an upload, opens the upload form over the tab (T068).
  */
-export default function DocumentsTab({ kind, recordId, onUpload, onLink }: {
-  kind: RecordKind; recordId: string; onUpload?: () => void; onLink?: () => void;
-}) {
+export default function DocumentsTab({ kind, recordId, onLink }: { kind: RecordKind; recordId: string; onLink?: () => void }) {
   const client = useDocumentClient();
+  const [uploading, setUploading] = useState(false);
   const [filters, setFilters] = useState<DocumentFilters>({});
   // Further pages for the current filters: the cursor of the next one, and the rows read so far.
   const [more, setMore] = useState<{ forKey: string; rows: DocumentRow[]; cursor: string | undefined }>({ forKey: "", rows: [], cursor: undefined });
@@ -163,7 +163,7 @@ export default function DocumentsTab({ kind, recordId, onUpload, onLink }: {
 
   const actions = page && (page.actions.upload || page.actions.link) ? (
     <span className="documents-tab-actions">
-      {page.actions.upload && <SecondaryButton label="Upload" onClick={() => onUpload?.()} />}
+      {page.actions.upload && <SecondaryButton label="Upload" onClick={() => setUploading(true)} />}
       {page.actions.link && <SecondaryButton label="Link a document" onClick={() => onLink?.()} />}
     </span>
   ) : undefined;
@@ -176,6 +176,7 @@ export default function DocumentsTab({ kind, recordId, onUpload, onLink }: {
       {page !== undefined && (
         <ListOrState page={page} filtered={filtered} more={extra.rows} onMore={extra.cursor === undefined ? undefined : () => void showMore()} />
       )}
+      {uploading && <UploadForm kind={kind} recordId={recordId} onClose={() => setUploading(false)} />}
     </Card>
   );
 }

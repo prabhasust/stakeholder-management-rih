@@ -7,7 +7,7 @@
 // - A document being moved shows only M-19 and a way back (FR-020).
 // Open and Download fetch the bytes as the user through the hub's content door, which sends them with the safe headers; the
 // hub keeps no copy. A title or file name is always text, never markup (FR-006).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -22,9 +22,11 @@ import { recordPathOf } from "../register/register-paths";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import { riskPathOf } from "../risks/risk-paths";
+import { arrivalWordsFor, dropArrivalWords } from "./document-arrival";
 import type { DocumentPageView, RecordKind } from "./document-client";
 import { DocumentLabels } from "./DocumentLabels";
 import { documentMessage, documentTypeLook } from "./document-messages";
+import { documentPagePathOf } from "./document-paths";
 import { useDocumentClient } from "./document-session";
 import "../register/register.css";
 import "./documents.css";
@@ -134,6 +136,10 @@ function DocumentContent({ view }: { view: DocumentPageView }) {
   // The file is known to be gone when the page offers no Open: anyone who may see the page may open its file (FR-015).
   const [fileGone, setFileGone] = useState(!view.actions.open);
   const [failed, setFailed] = useState<string>();
+  // The words an upload left for this page (M-01, M-02 or M-26), shown while the page is open.
+  const pagePath = documentPagePathOf(view.driveId, view.itemId);
+  const [arrival] = useState(() => arrivalWordsFor(pagePath));
+  useEffect(() => () => dropArrivalWords(pagePath), [pagePath]);
   const responsibleName = view.highlights.responsiblePerson.displayName;
 
   async function fetchFile(disposition: "inline" | "attachment") {
@@ -155,6 +161,7 @@ function DocumentContent({ view }: { view: DocumentPageView }) {
   return (
     <article data-testid="document-page" className="register-record">
       <WorkRecordHighlights title={view.details.title} kind="document" sensitivity={view.sensitivity} facts={factsOf(view)} actions={actions} />
+      {arrival !== undefined && <p role="status" data-testid="document-arrival">{arrival}</p>}
       {fileGone && <p role="status">{documentMessage("file_missing", { personName: responsibleName })}</p>}
       {failed !== undefined && <p role="alert">{failed}</p>}
       <div className="register-columns">

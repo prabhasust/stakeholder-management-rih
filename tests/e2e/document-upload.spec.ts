@@ -40,9 +40,9 @@ test.afterEach(async ({ request }) => {
 const letter = (): KeyUpload => uploadCase("UPL-TXT-OK");
 const fileOf = (entry: KeyUpload, name = entry.input.file) => ({ name, mimeType: "application/octet-stream", buffer: readFileSync(`${UPLOAD_FOLDER}/${entry.input.file}`) });
 
-/** Signs in as the lead, opens the parent interaction and the upload form from its Documents section. */
-async function openUploadForm(page: Page): Promise<Locator> {
-  await signInAsSeeded(page, userOf("lead"));
+/** Signs in as the lead (unless already signed in), opens the parent interaction and the upload form from its Documents section. */
+async function openUploadForm(page: Page, signIn = true): Promise<Locator> {
+  if (signIn) await signInAsSeeded(page, userOf("lead"));
   await moveTo(page, `/interactions/${letter().parent.recordId}`);
   const tab = page.getByTestId("documents-tab");
   await expect(tab.getByTestId("documents-loading")).toHaveCount(0);
@@ -78,13 +78,13 @@ test.describe("UI-03 what the form offers", () => {
     expect(types).toContain("Formal letter");
     expect(types).not.toContain("Internal memo");
     await expect(form).toContainText("Up to 4 MB. Allowed: Word document, Excel workbook, PowerPoint presentation, PDF document, Plain text.");
-    const topic = form.getByLabel("Topics");
-    const offered = await topic.locator("option").allTextContents();
-    expect(offered.length).toBeGreaterThan(1);
-    await topic.selectOption({ index: 1 });
-    await expect(form.getByRole("button", { name: `Remove ${offered[1]}` })).toBeVisible();
-    await form.getByRole("button", { name: `Remove ${offered[1]}` }).click();
-    await expect(form.getByRole("button", { name: `Remove ${offered[1]}` })).toHaveCount(0);
+    const topics = form.getByTestId("upload-topics");
+    const add = topics.getByRole("button", { name: /^Add / }).first();
+    const topicName = String(await add.getAttribute("aria-label") ?? await add.textContent()).replace(/^(Add |\+ )/, "");
+    await add.click();
+    await expect(topics.getByRole("button", { name: `Remove ${topicName}` })).toBeVisible();
+    await topics.getByRole("button", { name: `Remove ${topicName}` }).click();
+    await expect(topics.getByRole("button", { name: `Remove ${topicName}` })).toHaveCount(0);
   });
 
   test("fr_001 under 768 px the form is one column and the file box is the native picker", async ({ page }) => {
@@ -104,14 +104,14 @@ test.describe("UI-03 a stored upload opens its page", () => {
     await fillForm(form, letter(), { title: letter().input.title });
     await submit(form);
     await expect(page).toHaveURL(/\/documents\//);
-    await expect(page.getByRole("status")).toContainText("Document uploaded and labelled.");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(letter().input.title);
+    await expect(page.getByTestId("document-arrival")).toContainText("Document uploaded and labelled.");
+    await expect(page.getByTestId("document-page")).toContainText(letter().input.title);
 
-    form = await openUploadForm(page);
+    form = await openUploadForm(page, false);
     await fillForm(form, letter(), { title: letter().input.title });
     await submit(form);
     await expect(page).toHaveURL(/\/documents\//);
-    await expect(page.getByRole("status")).toContainText("This file is already in the hub for this record.");
+    await expect(page.getByTestId("document-arrival")).toContainText("This file is already in the hub for this record.");
   });
 });
 
@@ -123,7 +123,8 @@ test.describe("UI-03 a file stored without its labels", () => {
     await setFault(request, "LABELS", "down");
     await submit(form);
     await expect(page).toHaveURL(/\/documents\//, { timeout: 60_000 });
-    await expect(page.getByRole("status")).toContainText("Stored, but the label was not applied.");
+    // The page reads the labels too, which takes the label connector some seconds to give up on while the mock is down.
+    await expect(page.getByTestId("document-arrival")).toContainText("Stored, but the label was not applied.", { timeout: 60_000 });
   });
 });
 
@@ -151,7 +152,7 @@ test.describe("UI-03 refusals are shown at their field and the input is kept", (
 
   const REPLAYED: ReadonlyArray<{ reason: DocumentRefusal; field: string; label: string }> = [
     { reason: "not_on_list", field: "documentType", label: "Document type" },
-    { reason: "retired_value", field: "topics", label: "Topics" },
+    { reason: "retired_value", field: "topics", label: "" },
     { reason: "no_retention_label", field: "parentTable", label: "File" },
     { reason: "no_document_settings", field: "documentType", label: "Document type" },
   ];
@@ -165,7 +166,8 @@ test.describe("UI-03 refusals are shown at their field and the input is kept", (
       const form = await openUploadForm(page);
       await fillForm(form, letter(), { title: "Kept title" });
       await submit(form);
-      const field = form.getByTestId("form-field").filter({ has: page.getByLabel(refusal.label) });
+      // The topics are chosen with buttons and chips, so their refusal is under the topics block rather than one control.
+      const field = refusal.label === "" ? form.getByTestId("upload-topics") : form.getByTestId("form-field").filter({ has: page.getByLabel(refusal.label) });
       await expect(field.getByTestId("field-error")).toContainText(String(problem.detail));
       await expect(form.getByLabel("Title")).toHaveValue("Kept title");
     });
