@@ -5,6 +5,19 @@
 export const documentPagePathOf = (driveId: string, itemId: string): string =>
   `/documents/${encodeURIComponent(driveId)}/${encodeURIComponent(itemId)}`;
 
+const DOCUMENT_PAGE = /^\/documents\/([^/]+)\/([^/]+)$/;
+
+/** The drive and item a document page address names, or undefined when the address is not one. */
+export function documentPageOf(path: string): { driveId: string; itemId: string } | undefined {
+  const match = DOCUMENT_PAGE.exec(path);
+  if (!match) return undefined;
+  try {
+    return { driveId: decodeURIComponent(match[1]), itemId: decodeURIComponent(match[2]) };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether an address the backend gave is a hub document page, so it opens inside the app. */
 export const isDocumentPagePath = (address: unknown): address is string =>
   typeof address === "string" && address.startsWith("/documents/");

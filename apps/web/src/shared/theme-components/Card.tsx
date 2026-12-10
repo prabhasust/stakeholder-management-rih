@@ -6,7 +6,7 @@ import { IconTile } from "./IconTile";
 import { SectionTitle } from "./SectionTitle";
 import "./theme-components.css";
 
-export type RecordKind = "interaction" | "commitment" | "issue" | "risk";
+export type RecordKind = "interaction" | "commitment" | "issue" | "risk" | "document";
 
 /** The word and icon of each kind, also used by a list row that names its kind. */
 export const KINDS: Record<RecordKind, { word: string; icon: IconName }> = {
@@ -14,6 +14,8 @@ export const KINDS: Record<RecordKind, { word: string; icon: IconName }> = {
   commitment: { word: "Commitment", icon: "commitments" },
   issue: { word: "Issue", icon: "issues" },
   risk: { word: "Risk", icon: "risks" },
+  // F-024 (UI-02): the shared icon set has no document icon yet, so a document uses the briefings one, with its word.
+  document: { word: "Document", icon: "briefings" },
 };
 
 interface CardProps {

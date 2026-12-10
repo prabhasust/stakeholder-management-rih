@@ -16,7 +16,7 @@ import { registerInteractionPages } from "../../interactions/interaction-registr
 import { registerRegisterPages } from "../../register/register-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
-import { registerDocumentPages } from "../../documents/document-registrations";
+import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -182,7 +182,9 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
   // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
   const profile = captureProfilePage(path, useCaptureSignIn());
-  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? pageFor(decision, path, home);
+  // F-024 (FR-017): a document's page is not a menu item either; its address is answered here.
+  const documentView = decision.kind === "not_found" ? documentPage(path) : undefined;
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? documentView ?? pageFor(decision, path, home);
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
