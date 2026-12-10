@@ -560,6 +560,40 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### T036 finding 12: a build stage ends at once when its agent stops for a person (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 2 of the overnight
+  retrospective. F-033 ran build rounds 8 and 9 after its agent had stopped on a refused command,
+  and neither round changed anything.
+- **What the job does now** (`sdd_cloud/stop_watch.py`, `entrypoint.run_stage`):
+  - It applies to heavy stages only, the ones that build or test.
+  - The job checks the stage every 60 s (`WATCH_SECONDS`). A person is needed when either is true
+    since the stage began:
+    - the agent wrote a new stop note;
+    - an agent's status block says `STATUS: stopped`, and the worktree has not changed since the
+      status block before it.
+  - The job then presses Ctrl-C (SIGINT) on the driver's process group, as a person would on the
+    laptop. Spec Kit records the run as `paused` at its step, which the driver shows as
+    `failed <step>`.
+  - The result is `stopped` at that step, with the stop note if there is one. The job log says
+    why. The work so far goes back as usual, and after the person acts, `sdd retry` or a cloud run
+    resumes from that step.
+  - After 120 s (`INTERRUPT_GRACE_SECONDS`) with the driver still running, the job sends SIGKILL.
+- **Choices (PROPOSAL):**
+  - Any new stop note counts, whatever its reason. A1 makes a stop note a request for a person, so
+    a refused command, a missing approval and a missing seed record are all covered. Telling an
+    environment stop from a code stop would mean reading the note's text.
+  - A stop after a change lets the stage go on, because the next round may build on that change.
+  - Light stages (specify, plan, tasks) are not watched: their stretch ends at a gate anyway.
+- **Checked on the real engine (Observed, laptop, Spec Kit 0.12.11, 11 Dec 2026):**
+  - A throwaway two-step workflow got Ctrl-C to its process group during step 1. It was saved as
+    `paused` at that step, and `specify workflow resume` re-ran step 1 and step 2, ending
+    `completed`.
+  - In the code, `run` and `resume` both catch `KeyboardInterrupt` and save `PAUSED`.
+  - The committed tests use a stand-in driver and child. They check that Ctrl-C reaches the whole
+    group; they do not run Spec Kit itself.
+- **Tests:** `test_stop_watch.py`, 10 tests.
+
 ### T036 finding 11: a builder-mode merge crashed with "Argument list too long" (11 Dec 2026)
 
 - **Reported by the coordinator:** F-034's run `F-034-20261210T111148-1f0e` (builder mode, a

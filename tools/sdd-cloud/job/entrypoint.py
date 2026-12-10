@@ -8,7 +8,8 @@ put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30). With S
 It has steps 1 to 15 of plan section 6. Step 6 watches the stage while it runs: it copies the
 stage log to Cloud Logging and writes a progress record and checkpoints (progress.py, FR-35,
 FR-42, FR-45). Step 7 merges the refs the owner named before the stage (merge_refs.py, FR-33),
-then installs the product's packages for a stage that builds or tests it. Step 10 classifies the
+then installs the product's packages for a stage that builds or tests it. Step 8 runs the action;
+a heavy stage ends early once its agent has stopped for a person (stop_watch.py). Step 10 classifies the
 stage's result (outcome.py, FR-29), and step 9 retries a failed step once when time allows
 (FR-31). Step 12 removes the credential from the outputs and scans them for secrets; a finding
 sends them to quarantine (redact.py, FR-34). The job exits 0 for every classified result and 1
@@ -21,6 +22,7 @@ import datetime as dt
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -53,6 +55,7 @@ from sdd_cloud.progress import StageWatch, intervals_from, withdraw_progress    
 from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
                               redact_text, scan_archive, scan_commits, scan_config)
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
+from sdd_cloud.stop_watch import PersonNeeded, StopWatch                          # noqa: E402
 
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
 DEFAULT_PACKAGE_DIR = "/opt/sdd-cloud/sdd-package"
@@ -65,6 +68,12 @@ TIMEOUT_FORM = re.compile(r"^([0-9]+)s$")
 PACKAGE_INSTALL = ("npm", "ci", "--no-audit", "--no-fund")
 PACKAGE_LOCK = "package-lock.json"
 PACKAGE_STEP = "package set-up"   # the step a failed install names in the result
+
+# A heavy stage is checked this often for an agent that has stopped for a person (stop_watch.py).
+WATCH_SECONDS = 60
+# After Ctrl-C, how long the driver and the processes it started get to finish, and how long Spec
+# Kit gets to record the run as paused, before the job goes on without them.
+INTERRUPT_GRACE_SECONDS = 120
 
 
 class InfrastructureError(Exception):
@@ -400,35 +409,85 @@ def put_back_as_it_arrived(repo: Path, inputs: dict, downloads: Path) -> None:
     unpack_state(downloads / "state.tar.gz", feature, TO_JOB)
 
 
-def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str) -> None:
+def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str,
+              watch: StopWatch | None) -> PersonNeeded | None:
     """Step 8 (and step 9's `retry`): one driver action. Its own log goes to .sdd/logs/<F-NNN>.log
     as on the laptop, and step 6 copies that to Cloud Logging as it grows. The driver's few lines
-    of its own are printed when it ends, without the credential (FR-34)."""
-    done = subprocess.run([sys.executable, str(driver), action, feature_id], cwd=repo, env=env,
-                          capture_output=True, text=True)
+    of its own are printed when it ends, without the credential (FR-34).
+
+    With a `watch` (a heavy stage), the job checks it every WATCH_SECONDS. Once it says a person is
+    needed, the job presses Ctrl-C on the driver and everything it started, as a person would on the
+    laptop, and returns why. Spec Kit then records the run as paused at its step."""
+    # The driver leads its own process group, so Ctrl-C reaches Spec Kit and the agent below it.
+    running = subprocess.Popen([sys.executable, str(driver), action, feature_id], cwd=repo, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    needed, interrupted_at = None, None
+    while True:
+        try:
+            stdout, stderr = running.communicate(timeout=WATCH_SECONDS)
+            break
+        except subprocess.TimeoutExpired:   # still running; no output is lost by waiting again
+            if interrupted_at is None and watch is not None:
+                needed = watch.check()
+                if needed:
+                    print(f"sdd-cloud job: ending the stage early, a person is needed: {needed.why}")
+                    signal_group(running.pid, signal.SIGINT)
+                    interrupted_at = time.monotonic()
+            elif interrupted_at is not None and time.monotonic() - interrupted_at > INTERRUPT_GRACE_SECONDS:
+                signal_group(running.pid, signal.SIGKILL)
     credentials = credential_values(env)
-    print(redact_text(done.stdout, credentials), end="")
-    print(redact_text(done.stderr, credentials), end="", file=sys.stderr)
+    print(redact_text(stdout, credentials), end="")
+    print(redact_text(stderr, credentials), end="", file=sys.stderr)
+    return needed
+
+
+def signal_group(group: int, signal_number: int) -> None:
+    """Send a signal to every process left in a process group; a group already gone is fine."""
+    try:
+        os.killpg(group, signal_number)
+    except ProcessLookupError:
+        pass
 
 
 def run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, action: str,
                      notes_before: set[str]) -> tuple[Outcome, float]:
-    """Steps 8 and 10: run the action, then classify what it left. Also returns how long it took."""
+    """Steps 8 and 10: run the action, then classify what it left. Also returns how long it took.
+    A heavy stage is watched while it runs and may end early, `stopped` at its step (stop_watch.py)."""
     feature_id = inputs["feature"]
-    began = time.monotonic()
-    run_stage(repo, env, driver, action, feature_id)
-    seconds = time.monotonic() - began
     feature = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"])
     log = stage_log(repo, feature_id)
+    watch = None
+    if inputs["class"] == "heavy" and feature.worktree.exists():
+        watch = StopWatch(feature.worktree, notes_before, log, inputs["settings"]["snapshot_exclude"])
+    began = time.monotonic()
+    needed = run_stage(repo, env, driver, action, feature_id, watch)
+    seconds = time.monotonic() - began
     try:
-        status_row = stage_status(repo, env, driver, feature_id)
+        status_row = status_once_settled(repo, env, driver, feature_id) if needed else \
+            stage_status(repo, env, driver, feature_id)
     except StatusUnreadable as error:
+        if needed:
+            return Outcome("stopped", "", needed.stop_note), seconds
         # The stage ran; only reading its status failed. Its work still goes back to the laptop,
         # where `pull` reads the status again, and exit 0 keeps Cloud Run from running it twice.
         return Outcome("failed", f"{STATUS_CHECK} ({error})"), seconds
+    if needed:
+        return Outcome("stopped", status_row["detail"], needed.stop_note), seconds
     outcome = classify(status_row, log.read_text() if log.exists() else "",
                        sorted(stop_notes(feature.worktree) - notes_before))
     return outcome, seconds
+
+
+def status_once_settled(repo: Path, env: dict, driver: Path, feature_id: str) -> dict:
+    """The driver's status after Ctrl-C. Spec Kit records the run as paused as it handles the
+    interrupt, which the driver shows as `failed <step>`; until then the run still says running.
+    Waits up to INTERRUPT_GRACE_SECONDS for that."""
+    deadline = time.monotonic() + INTERRUPT_GRACE_SECONDS
+    status_row = stage_status(repo, env, driver, feature_id)
+    while status_row["status"] == "running" and time.monotonic() < deadline:
+        time.sleep(2)
+        status_row = stage_status(repo, env, driver, feature_id)
+    return status_row
 
 
 def seconds_left(started: float, environ: dict, now: float) -> float | None:
