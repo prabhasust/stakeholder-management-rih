@@ -24,8 +24,22 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_positionversions: "business",
   srih_commitments: "business",
   srih_risks: "business",
+  // F-023: without these the role step would be skipped on a risk's history, events and relations.
+  srih_riskescalations: "business",
+  srih_escalationevents: "business",
+  srih_riskrelations: "business",
+  // F-021: likewise for a commitment's history rows.
+  srih_commitmenthistories: "business",
   srih_documents: "business",
+  // F-025 CR-F025-01 part C: the mock judges `view` only, so the owner rule for creating an assessment and the refusal of
+  // edit and delete are not copied here; the refusal of a change at the store is RS-24 (table-privileges.ts).
   srih_assessments: "business",
+  // F-018: the five capture tables. The owner-only rule (RS-21) is applied before this one.
+  srih_captureitems: "business",
+  srih_calendaroptins: "business",
+  srih_calendarreadpoints: "business",
+  srih_capturerates: "business",
+  srih_waitingattachments: "business",
   // F-014 (T014): the register's owner assignments, which the records seed now holds.
   srih_relationshipassignments: "business",
   srih_stakeholdergroups: "configuration",
@@ -33,6 +47,8 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_settings: "configuration",
   // F-014 (T014): the classification values (organisation type and status), which the records seed now holds.
   srih_categories: "configuration",
+  // F-016: the interaction topics, a configuration list the records seed now holds.
+  srih_topics: "configuration",
 };
 
 /**
@@ -86,6 +102,25 @@ export function refusesDirectoryOwnedChange(action: string, personType: unknown)
  */
 export function mayConfirmUnverifiedStakeholder(roles: readonly string[], table: string, verified: unknown): boolean {
   return roles.includes("data_steward") && (table === "account" || table === "contact") && verified === false;
+}
+
+/**
+ * F-016 CR-F016-02 A: the mock's own reading of the draft rule. A draft interaction is its responsible person's alone.
+ * (RS-20 in `draft-rule.ts` applies it to the store's rows; this is the plain rule for the comparison test.)
+ */
+export function hidesDraftInteraction(status: unknown, responsiblePerson: unknown, hubUserId: string): boolean {
+  return status === "draft" && String(responsiblePerson ?? "").toLowerCase() !== hubUserId.toLowerCase();
+}
+
+/**
+ * F-016 CR-F016-02 B: the mock's own reading of the removal rights on an interaction. Soft delete is the S&E Lead's
+ * right and archive is the Data Steward's; a restore needs the right of the kind that removed it. Written here again,
+ * not imported, so the comparison test can catch a mistake in either copy.
+ */
+export function mayRemoveInteraction(roles: readonly string[], kind: string): boolean {
+  if (kind === "soft-delete") return roles.includes("se_lead");
+  if (kind === "archive") return roles.includes("data_steward");
+  return false;
 }
 
 /**

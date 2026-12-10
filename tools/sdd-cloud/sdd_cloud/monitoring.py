@@ -1,0 +1,217 @@
+"""`sdd-cloud status` and `sdd-cloud watch`: what the cloud is doing and what needs a person
+(spec FR-41, FR-43, FR-44, US-03, SC-10; plan section 12, "Monitoring"; tasks T042, T043).
+
+There are no push notifications (spec Q6). `status` reads the bucket (leases, queue, progress
+records, results and events) and Cloud Run's running executions, and lists first what needs
+action: a lease marked failed, a secret found, a stage that ended badly, a gate waiting for a
+decision. Each row says the next command. `--json` is the same data for the coordinator agent.
+`watch` reads the bucket's events as they arrive and prints each with its next command.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import time
+
+from sdd_cloud.agent_context import COORDINATOR
+from sdd_cloud.backends.base import NotFound
+from sdd_cloud.dispatch import STEP_JOBS, count_running, queue_entries
+from sdd_cloud.events import read_events
+from sdd_cloud.layout import draft_key, draft_request_key, input_folder, progress_key, result_key
+from sdd_cloud.coordinate import decide_command, draft_decision
+from sdd_cloud.lease import read_lease
+from sdd_cloud.nightly import latest_nightly, result_word
+
+# PROPOSAL: how long `watch` waits between reads of the bucket.
+WATCH_SECONDS = 30
+
+# Results that ended a stage badly; a person looks before anything else runs (spec FR-44).
+PROBLEM_RESULTS = ("failed", "usage-limit", "stopped", "merge-conflict", "infrastructure-error")
+
+# The order rows are listed in: what needs action first (spec FR-44).
+RANK = {"lease failed": 0, "secret found": 1, "problem": 2, "gate or done": 3, "running": 4, "queued": 5}
+
+
+def status_data(store, runner, slots: dict, now: dt.datetime | None = None, jobs: dict = STEP_JOBS) -> dict:
+    """Every feature in the cloud, needs-action first, and the slots in use."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    positions = {entry["run_id"]: number for number, (_, _, entry) in enumerate(queue_entries(store), start=1)}
+    infrastructure = {event["run_id"]: event["details"].get("error", "")
+                      for event in read_events(store) if event["kind"] == "infrastructure-error"}
+    leases = [lease.data for lease in all_leases(store)]
+    rows = [feature_row(store, lease, positions, infrastructure, now) for lease in leases]
+    rows.sort(key=lambda row: (row["rank"], row["queue_position"] or 0, row["feature"]))
+    for row in rows:
+        del row["rank"]   # only the order shows it
+    return {"features": rows, "slots": slots_in_use(runner, leases, slots, jobs), "nightly": latest_nightly(store),
+            "at": now.isoformat(timespec="seconds")}
+
+
+def all_leases(store) -> list:
+    leases = []
+    for key in store.list("features/"):
+        if key.endswith("/lease.json"):
+            lease = read_lease(store, key.split("/")[1])
+            if lease:
+                leases.append(lease)
+    return leases
+
+
+def feature_row(store, lease: dict, positions: dict, infrastructure: dict, now: dt.datetime) -> dict:
+    feature, run_id, state = lease["feature"], lease["run_id"], lease["state"]
+    row = {"feature": feature, "state": state, "stage": read_field(store, f"{input_folder(feature, run_id)}/manifest.json", "stage"),
+           "class": lease["class"], "run_id": run_id, "execution": lease.get("execution"),
+           "step": None, "tasks_ticked": None, "tasks_total": None, "last_outcome": None,
+           "age_minutes": minutes_since(lease["updated_at"], now), "queue_position": positions.get(run_id),
+           "needs_action": False, "next_command": "", "note": ""}
+    if state == "failed":
+        return {**row, "rank": RANK["lease failed"], "needs_action": True, "note": lease.get("failed_reason", ""),
+                "next_command": f"sdd-cloud lease break {feature}"}
+    if state == "held":
+        return {**row, **held_row(store, feature, run_id)}
+    if state == "running":
+        progress = read_json(store, progress_key(feature, run_id, lease.get("attempt") or 1)) or {}
+        row.update(step=progress.get("step"), tasks_ticked=progress.get("tasks_ticked"),
+                   tasks_total=progress.get("tasks_total"))
+        if run_id in infrastructure:   # Cloud Run retries once; if that fails too, the lease is marked failed
+            return {**row, "rank": RANK["problem"], "needs_action": True, "note": infrastructure[run_id],
+                    "next_command": f"sdd-cloud logs {feature} (if the lease is then marked failed: "
+                                    f"sdd-cloud lease break {feature})"}
+        return {**row, "rank": RANK["running"], "next_command": f"sdd-cloud peek {feature}"}
+    return {**row, "rank": RANK["queued"], "next_command": "none: it starts when a slot is free (sdd-cloud watch)"}
+
+
+def held_row(store, feature: str, run_id: str) -> dict:
+    """The fields of a held lease: the stage ended, or the run was cancelled before it wrote a result."""
+    result = read_json(store, result_key(feature, run_id))
+    if result is None:
+        return {"rank": RANK["problem"], "needs_action": True, "last_outcome": "cancelled",
+                "next_command": f"sdd-cloud pull {feature}"}
+    if result["result"] == "secret-found":
+        return {"rank": RANK["secret found"], "needs_action": True, "last_outcome": "secret-found",
+                "next_command": f"read {result['outputs']}/manifest.json (it names the finding), then: "
+                                f"sdd-cloud lease break {feature}"}
+    manifest = read_json(store, f"{result['outputs']}/manifest.json") or {}
+    outcome = manifest.get("result_text") or result["result"]
+    rank = RANK["problem"] if result["result"] in PROBLEM_RESULTS else RANK["gate or done"]
+    row = {"rank": rank, "needs_action": True, "last_outcome": outcome, "next_command": f"sdd-cloud pull {feature}"}
+    if result["result"] == "awaiting":
+        row.update(gate_row(store, feature, run_id, manifest.get("detail") or outcome.removeprefix("awaiting ")))
+    return row
+
+
+def gate_row(store, feature: str, run_id: str, gate: str) -> dict:
+    """A gate with a coordinator draft gives the draft's decide command (spec FR-50)."""
+    key = draft_key(feature, run_id, gate)
+    try:
+        text = store.read(key)[0].decode()
+    except NotFound:
+        if store.list(draft_request_key(feature, run_id, gate)):
+            return {"note": "a coordinator draft is being written (sdd-cloud watch)"}
+        return {}
+    return {"next_command": decide_command(feature, gate, draft_decision(text)), "note": f"draft: {key}"}
+
+
+def slots_in_use(runner, leases: list, slots: dict, jobs: dict) -> dict:
+    """Cloud Run's running executions of the step jobs; without Cloud Run here, the running leases."""
+    if runner is None:
+        heavy = sum(1 for lease in leases if lease["state"] == "running" and lease["class"] == "heavy")
+        total = sum(1 for lease in leases if lease["state"] == "running")
+    else:
+        heavy = count_running(runner.executions(jobs["heavy"]))
+        total = heavy + count_running(runner.executions(jobs["light"]))
+    return {"heavy": {"in_use": heavy, "limit": slots["heavy"]}, "total": {"in_use": total, "limit": slots["total"]}}
+
+
+def status_text(data: dict) -> str:
+    """The same data as a table, needs-action first, then the slots. A failed nightly suite comes
+    before everything (spec FR-44)."""
+    nightly = data.get("nightly")
+    lines = []
+    if nightly and not nightly["clean"]:
+        lines.append(f"nightly FAILED on {nightly['commit'][:12]} (exit {nightly['exit_code']}, {nightly['finished_at']}). "
+                     "Next: sdd-cloud pull --nightly, then read its log.txt in .sdd/coordinator/nightly/")
+    lines += [f"{'FEATURE':<8} {'STATE':<8} {'STAGE':<18} {'STEP':<12} {'TASKS':<7} {'OUTCOME':<22} {'AGE':>6} "
+             f"{'QUEUE':>5}  NEXT"]
+    for row in data["features"]:
+        tasks = f"{row['tasks_ticked']}/{row['tasks_total']}" if row["tasks_total"] is not None else "-"
+        lines.append(f"{row['feature']:<8} {row['state']:<8} {row['stage'] or '-':<18} {row['step'] or '-':<12} "
+                     f"{tasks:<7} {row['last_outcome'] or '-':<22} {str(row['age_minutes']) + 'm':>6} "
+                     f"{row['queue_position'] or '-':>5}  {row['next_command']}")
+        if row["note"]:
+            lines.append(f"         {row['note']}")
+    if not data["features"]:
+        lines.append("nothing is in the cloud")
+    slots = data["slots"]
+    lines.append(f"slots: heavy {slots['heavy']['in_use']}/{slots['heavy']['limit']}, "
+                 f"total {slots['total']['in_use']}/{slots['total']['limit']}")
+    if nightly and nightly["clean"]:
+        lines.append(f"nightly: {result_word(nightly)} on {nightly['commit'][:12]} at {nightly['finished_at']}")
+    return "\n".join(lines)
+
+
+def watch(store, out=print, sleep=time.sleep, polls: int | None = None) -> None:
+    """Print each event written after `watch` started, with its next command (spec FR-43).
+    Runs until stopped (Ctrl-C), or for `polls` reads."""
+    events = read_events(store)
+    last = events[-1]["key"] if events else None
+    done = 0
+    while polls is None or done < polls:
+        sleep(WATCH_SECONDS)
+        for event in read_events(store, after_key=last):
+            out(event_line(event))
+            last = event["key"]
+        done += 1
+
+
+def event_line(event: dict) -> str:
+    details = event.get("details") or {}
+    said = details.get("result_text") or details.get("reason") or details.get("error") or details.get("stage") or ""
+    if event["kind"] == "draft":
+        said = f"{details.get('decision')} at {details.get('gate')}"
+    if event["kind"] == "delegated-approval":   # delegated mode (spec FR-50)
+        said = (f"{details.get('gate')} approved by {COORDINATOR}; "
+                f"run {details.get('next_run')} ({details.get('stage')}) queued")
+    what = f"{event['kind']} ({said})" if said else event["kind"]
+    return f"{event['at']} {event['feature']} {what}. Next: {next_command(event)}"
+
+
+def next_command(event: dict) -> str:
+    """The command a person runs next for an event."""
+    feature, kind = event["feature"], event["kind"]
+    if kind == "started":
+        return f"sdd-cloud peek {feature}"
+    if kind == "secret-found":
+        return f"read quarantine/{event['run_id']}/ (its manifest.json names the finding), then: sdd-cloud lease break {feature}"
+    if kind == "lease-failed":
+        return f"sdd-cloud lease break {feature}"
+    if kind == "infrastructure-error":
+        return f"sdd-cloud status (Cloud Run retries once; if the lease is then marked failed: sdd-cloud lease break {feature})"
+    if kind == "usage-limit":
+        return f"sdd-cloud pull {feature}, then run it again once the limit resets: sdd-cloud run {feature}"
+    if kind == "nightly-failed":
+        return "sdd-cloud pull --nightly, then read the log in .sdd/coordinator/nightly/"
+    if kind == "nightly-passed":
+        return "none"
+    if kind in ("draft", "delegation-refused"):   # a refused delegation leaves the draft to the owner
+        details = event.get("details") or {}
+        return decide_command(feature, details.get("gate"), details.get("decision"))
+    if kind == "delegated-approval":
+        return "none: the dispatcher starts it (sdd-cloud status)"
+    return f"sdd-cloud pull {feature}"   # a gate reached, done, failed, stopped or a merge conflict
+
+
+def read_json(store, key: str) -> dict | None:
+    try:
+        return json.loads(store.read(key)[0])
+    except NotFound:
+        return None
+
+
+def read_field(store, key: str, field: str):
+    data = read_json(store, key)
+    return data.get(field) if data else None
+
+
+def minutes_since(timestamp: str, now: dt.datetime) -> int:
+    return int((now - dt.datetime.fromisoformat(timestamp)).total_seconds() // 60)

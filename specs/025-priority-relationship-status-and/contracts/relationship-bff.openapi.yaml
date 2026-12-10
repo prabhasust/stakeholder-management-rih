@@ -1,0 +1,824 @@
+openapi: 3.1.0
+info:
+  title: SRIH relationship assessments, priority, heat map and needs attention (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-025 FR-001 to FR-024. The doors the relationship screens use: a stakeholder's assessments (latest, history,
+    trend), recording an assessment, the two refusals of a change or delete, the priority list and map, the heat map
+    and the people of one cell, the needs-attention list (also Home's "Needs your attention" row) and the three
+    settings (priority weights, attention statuses, stale days). Served by services/bff (research R-01,
+    ADR-F025-01). Every door follows F-013's record-door conventions RDC-01 to RDC-13
+    (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not copied. Every request is
+    decided by F-006's access decision against the current settings, a repeat included (constitution P7); reads run
+    F-006's read sequence and writes F-006's change sequence (decide, log, store call as the signed-in user), failing
+    closed with log_unavailable. Every read that returns an assessment's opinion field writes one F-006 access-log
+    entry for the request with field names and record count, never a value (FR-008). A stakeholder the user may not
+    open is 404, the same body as a missing one (FS-ACC-04). Every list, count, point, cell and filter value is worked
+    out only over records the user may open (FR-019). A caller whose hidden fields for assessment are not empty (no
+    column profile, F-006 FR-010) gets assessmentAccess false and no value, count, order or placement derived from an
+    assessment (FR-007; research R-10). The priority score is never returned (Q3). Scope is never returned (FS 9.6).
+    The caller's identity and roles come only from the validated token (BE-08, BE-09). Problem replies, the request
+    identifier, the idempotency key, the security scheme, HubUserRef, Kind, PageSize, Cursor and SettingIfMatch are
+    F-006's, F-013's, F-014's and F-023's definitions, referenced (constitution P3); F-025 adds no problem kind, only
+    the refusal reasons of data-model.md section 5 in problem.reason. Every object schema sets additionalProperties
+    false.
+  x-srih-feature: F-025
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store throttle that
+  outlasts the connector's retries is also 429 with Retry-After.
+paths:
+  /api/v1/relationships/{kind}/{id}/assessments:
+    get:
+      operationId: getStakeholderAssessments
+      summary: A stakeholder's relationship status, latest assessment, history and trend (FR-017, FR-007)
+      description: >
+        For a column-profile holder: relationshipStatus (not-assessed when none), the latest assessment, the history
+        newest first (at most 200; complete false beyond) and the trend points oldest first. For anyone else:
+        assessmentAccess false, relationshipStatus null, latest null, history and trend empty, and maskedFields names
+        the opinion fields; no assessment is read. canRecord is true only when the caller may record one (FR-001). A
+        stakeholder the user may not open, or a missing one, is 404 with one body.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The stakeholder's assessments as the caller may see them.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StakeholderAssessmentsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: recordAssessment
+      summary: Record a new assessment of a stakeholder (FR-001 to FR-006)
+      description: >
+        Allowed only when F-006 create on srih_assessment allows it (owned-stakeholder-assessment, CR-F025-01: the
+        caller is a current primary or secondary owner) and the caller's hidden fields for assessment are empty (column
+        profile). Otherwise 403 with reason assessment_not_allowed and nothing saved; the same reason for both, so the
+        reply does not say which (Story 1 sc. 6, 7). assessedBy is the caller and assessedOn the backend's time of
+        saving; scope and sensitivity come from the stakeholder (store child-of rule). A request naming assessedBy,
+        assessedOn, priorityScore, scope, sensitivity or stakeholder is 400 with reason not_settable. The record id is
+        a UUID v5 of (stakeholder, caller, Idempotency-Key), so a repeat creates nothing new and answers the first
+        assessment (research R-06). An archived stakeholder is 400 stakeholder_archived. Every earlier assessment is
+        kept unchanged.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssessmentInput'}
+      responses:
+        '201':
+          description: Saved. The stakeholder's assessments, the new one first.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StakeholderAssessmentsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/relationships/{kind}/{id}/assessments/{assessmentId}:
+    patch:
+      operationId: refuseAssessmentChange
+      summary: Every change of a saved assessment is refused (FR-004)
+      description: >
+        Decided by F-006 view on the stakeholder first: a stakeholder the user may not open, or a missing one, is 404
+        with one body. Otherwise always 403 with reason assessments_are_kept, for every role; nothing is read from the
+        body and nothing changes. The refusal is logged as F-006 logs a refusal.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/AssessmentId'
+      responses:
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      operationId: refuseAssessmentDelete
+      summary: Every delete of a saved assessment is refused (FR-004)
+      description: As refuseAssessmentChange. Always 403 assessments_are_kept after the stakeholder is found; nothing changes.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/AssessmentId'
+      responses:
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/relationships/priority:
+    get:
+      operationId: listPriority
+      summary: One page of the priority list - assessed stakeholders the user may open, highest priority first (FR-011)
+      description: >
+        Order: the weighted sum of the four scores of each stakeholder's latest assessment with the weights in force
+        now (research R-04), high to low; then display name; then id. The score is never returned; position is the
+        1-based place in the whole filtered order. Only stakeholders with at least one assessment are listed; archived
+        ones are left out. At most 1,000 people, 1,000 organisations and 1,000 assessments are read; complete is false
+        beyond. total is the number listed (the heading number). With no column profile: assessmentAccess false and no
+        rows, total or complete (FR-007). With the weights row missing or unreadable: settingsReady false and no rows
+        (fail closed). A filter value naming a hidden or unknown record gives an empty page.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/OrganisationFilter'
+        - $ref: '#/components/parameters/AssessedStatusFilter'
+        - $ref: '#/components/parameters/PowerFilter'
+        - $ref: '#/components/parameters/InterestFilter'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of the priority list, or the access or settings state.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriorityPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/relationships/priority/map:
+    get:
+      operationId: getPriorityMap
+      summary: The map - power against interest, one point per place, sized by urgency (FR-012)
+      description: >
+        Same stakeholders and filters as listPriority (power and interest excepted). One point per (power, interest)
+        that holds at least one stakeholder; count is how many it holds; members are the first 20 in priority order;
+        urgencyStep is the highest urgency among its members (research R-11). With no column profile:
+        assessmentAccess false and no points or total. With the weights row missing: settingsReady false and no points.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/OrganisationFilter'
+        - $ref: '#/components/parameters/AssessedStatusFilter'
+      responses:
+        '200':
+          description: The map points, or the access or settings state.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriorityMapView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/relationships/heat-map:
+    get:
+      operationId: getHeatMap
+      summary: The heat map - organisations by relationship status, counting people (FR-013)
+      description: >
+        One row per organisation the user may open that has at least one person the user may open whose current
+        organisation it is; rows in organisation-name order. Five cells per row, in the order strong, steady, cooling,
+        at-risk, not-assessed. Each count is people only, each in their current organisation only; an organisation's
+        own assessment is not counted (research R-12). role keeps people seen in that role on a link the user may open
+        (F-014 peopleSeenInRole); owner keeps people of whom that hub user is a current primary or secondary owner.
+        With no column profile: assessmentAccess false and no rows. Needs no setting.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/RoleFilter'
+      responses:
+        '200':
+          description: The heat map, or the access state.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HeatMapView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/relationships/heat-map/cell:
+    get:
+      operationId: listHeatMapCell
+      summary: The people one heat-map cell counts (FR-013 "choosing a cell lists the people it counts")
+      description: >
+        organisation and column are required; the filters are getHeatMap's. People in name order, then id. total
+        equals the cell's count in getHeatMap for the same filters. An organisation the user may not open gives an
+        empty page (never a different status). With no column profile: assessmentAccess false and no people or total.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/CellOrganisation'
+        - $ref: '#/components/parameters/CellColumn'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of the cell's people, or the access state.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PeoplePage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/relationships/needs-attention:
+    get:
+      operationId: listNeedsAttention
+      summary: Stakeholders the user may open who need attention, those the user owns first (FR-014 to FR-016)
+      description: >
+        A stakeholder needs attention when its relationship status is in relationships.attentionStatuses (column-profile
+        holders only), or when it has a last confirmed interaction (F-014 lastContactOf) more than stale.days whole
+        Canberra days before today. Never-contacted stakeholders are not flagged for the second reason; drafts never
+        count. Order: owned by the caller (current primary or secondary) first, then display name, then id; no order
+        uses a status. Without the column profile only the no-contact reason is used and no status is read (FR-015).
+        Home's "Needs your attention" row calls this with pageSize 5 (FR-016). With stale.days missing or unreadable,
+        or (for a holder) relationships.attentionStatuses missing: settingsReady false and no items (fail closed).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of the needs-attention list, or the settings state.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NeedsAttentionPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/relationships/settings:
+    get:
+      operationId: getRelationshipSettings
+      summary: The priority weights, attention statuses and stale days, with their versions (FR-010, FR-014)
+      description: >
+        Readable by every role with view on configuration (F-006). Each setting and its version is null when its row is
+        missing or unreadable; no default is made up. A query parameter is 400.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationshipSettingsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/relationships/settings/priority-weights:
+    put:
+      operationId: changePriorityWeights
+      summary: Change the priority weights - hub administrator only (FR-010)
+      description: >
+        Decided by F-006 create (no row) or edit (row) on the configuration row: hub administrator only, else 403 and
+        the setting unchanged. Each weight an integer 0 to 10, at least one above 0, exactly the four keys; otherwise
+        400 weights_invalid naming the key and the earlier weights kept. Applies to the next read, with no release.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SettingIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: 'relationship-settings.schema.json#/$defs/PriorityWeights'}
+      responses:
+        '200':
+          description: Changed. The settings as now stored.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationshipSettingsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/relationships/settings/attention-statuses:
+    put:
+      operationId: changeAttentionStatuses
+      summary: Change the relationship statuses that need attention - hub administrator only (FR-014)
+      description: >
+        As changePriorityWeights. One to four distinct statuses; otherwise 400 statuses_invalid naming statuses and the
+        earlier statuses kept.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SettingIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: 'relationship-settings.schema.json#/$defs/AttentionStatuses'}
+      responses:
+        '200':
+          description: Changed. The settings as now stored.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationshipSettingsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/relationships/settings/stale-days:
+    put:
+      operationId: changeStaleDays
+      summary: Change the days without a confirmed interaction after which a stakeholder needs attention - hub administrator only (FR-014)
+      description: >
+        Writes the existing stale.days row (FS 5.4; reused, research R-08). As changePriorityWeights. A whole number 1 to
+        3,650; otherwise 400 days_invalid naming days and the earlier value kept.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SettingIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: 'relationship-settings.schema.json#/$defs/StaleDays'}
+      responses:
+        '200':
+          description: Changed. The settings as now stored.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationshipSettingsView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    Kind:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/Kind'
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    AssessmentId:
+      name: assessmentId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    SettingIfMatch:
+      $ref: '../../023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml#/components/parameters/SettingIfMatch'
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    OwnerFilter:
+      name: owner
+      in: query
+      required: false
+      description: A hub user id. Keeps stakeholders of whom that user is a current primary or secondary owner. An id that owns none the user may open gives an empty result.
+      schema: {type: string, format: uuid, x-data-class: general-personal}
+    RoleFilter:
+      name: role
+      in: query
+      required: false
+      description: A role id. Keeps people seen in that role on at least one link the user may open (F-014 peopleSeenInRole; FS-DM-05). Organisations are kept when one of their people is.
+      schema: {type: string, format: uuid, x-data-class: general}
+    OrganisationFilter:
+      name: organisation
+      in: query
+      required: false
+      description: An organisation id. Keeps the organisation and its people. A hidden or unknown id gives an empty result.
+      schema: {type: string, format: uuid, x-data-class: general}
+    AssessedStatusFilter:
+      name: relationshipStatus
+      in: query
+      required: false
+      description: Keeps stakeholders whose relationship status is this one (only assessed stakeholders are listed here).
+      schema: {$ref: '#/components/schemas/AssessedStatus'}
+    PowerFilter:
+      name: power
+      in: query
+      required: false
+      description: With interest, the stakeholders of one map point; one without the other is 400 naming the missing one.
+      schema: {type: integer, minimum: 1, maximum: 5, x-data-class: general}
+    InterestFilter:
+      name: interest
+      in: query
+      required: false
+      schema: {type: integer, minimum: 1, maximum: 5, x-data-class: general}
+    CellOrganisation:
+      name: organisation
+      in: query
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    CellColumn:
+      name: column
+      in: query
+      required: true
+      schema: {$ref: '#/components/schemas/RelationshipStatus'}
+  responses:
+    BadRequest:
+      description: An input outside the contract's limits, or a refusal of data-model.md section 5; field and reason name it.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No valid token (urn:srih:problem:not_signed_in). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: F-006 or an F-025 rule refused the action (urn:srih:problem:not_allowed; reason assessment_not_allowed or assessments_are_kept). Nothing changed.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: The stakeholder is missing or the user may not open it - one body for both (FS-ACC-04).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: Stale If-Match (412, urn:srih:problem:conflict). Nothing changed; the other change is kept.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    KeyReused:
+      description: The same Idempotency-Key was sent with a different body (urn:srih:problem:conflict, field Idempotency-Key). The first assessment is unchanged and nothing new is saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TooLarge:
+      description: Request body over the backend's body limit (urn:srih:problem:payload_too_large). Nothing saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the rate limit or the store throttled (urn:srih:problem:throttled). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: The store is down, slow past the time-out, or sent bad data; or the access log could not be written (unavailable, log_unavailable). No partial reply.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: Nothing written (unavailable, log_unavailable), or the store timed out after the write was sent (urn:srih:problem:outcome_unknown).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    AssessedStatus:
+      description: A stored relationship status (the assessment's statusRating; data-model.md 2.1).
+      type: string
+      enum: [strong, steady, cooling, at-risk]
+      x-data-class: opinion
+    RelationshipStatus:
+      description: An assessed status, or not-assessed when the stakeholder has no assessment (a view value, never stored).
+      type: string
+      enum: [strong, steady, cooling, at-risk, not-assessed]
+      x-data-class: opinion
+    Sentiment:
+      type: [string, 'null']
+      enum: [positive, neutral, negative, null]
+      x-data-class: opinion
+    Score:
+      type: integer
+      minimum: 1
+      maximum: 5
+      x-data-class: opinion
+    MaskedFields:
+      description: The opinion fields withheld from this caller (F-006 FR-010). Empty for a column-profile holder.
+      type: array
+      maxItems: 8
+      uniqueItems: true
+      items: {type: string, enum: [relationshipStatus, sentiment, power, proximity, interest, urgency, comment, priorityScore], x-data-class: general}
+    StakeholderRef:
+      type: object
+      additionalProperties: false
+      required: [kind, id, name, sensitivity]
+      properties:
+        kind: {type: string, enum: [person, organisation], x-data-class: general}
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, minLength: 1, maxLength: 200, x-data-class: general-personal}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    OrganisationRef:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
+    AssessmentInput:
+      description: >
+        The fields a relationship owner types. relationshipStatus and the four scores are required (DEC-F025-02);
+        sentiment and comment may be null or left out. No other property is accepted (not_settable for assessedBy,
+        assessedOn, priorityScore, scope, sensitivity, stakeholder; any other unknown property is 400).
+      type: object
+      additionalProperties: false
+      required: [relationshipStatus, power, proximity, interest, urgency]
+      properties:
+        relationshipStatus: {$ref: '#/components/schemas/AssessedStatus'}
+        sentiment: {$ref: '#/components/schemas/Sentiment'}
+        power: {$ref: '#/components/schemas/Score'}
+        proximity: {$ref: '#/components/schemas/Score'}
+        interest: {$ref: '#/components/schemas/Score'}
+        urgency: {$ref: '#/components/schemas/Score'}
+        comment: {type: [string, 'null'], maxLength: 4000, x-data-class: opinion}
+    AssessmentEntry:
+      type: object
+      additionalProperties: false
+      required: [id, relationshipStatus, sentiment, power, proximity, interest, urgency, comment, assessedBy, assessedOn]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        relationshipStatus: {$ref: '#/components/schemas/AssessedStatus'}
+        sentiment: {$ref: '#/components/schemas/Sentiment'}
+        power: {$ref: '#/components/schemas/Score'}
+        proximity: {$ref: '#/components/schemas/Score'}
+        interest: {$ref: '#/components/schemas/Score'}
+        urgency: {$ref: '#/components/schemas/Score'}
+        comment: {type: [string, 'null'], maxLength: 4000, x-data-class: opinion}
+        assessedBy: {$ref: '#/components/schemas/HubUserRef'}
+        assessedOn: {type: string, format: date-time, x-data-class: general-personal}
+    TrendPoint:
+      type: object
+      additionalProperties: false
+      required: [assessedOn, relationshipStatus]
+      properties:
+        assessedOn: {type: string, format: date-time, x-data-class: general-personal}
+        relationshipStatus: {$ref: '#/components/schemas/AssessedStatus'}
+    StakeholderAssessmentsView:
+      type: object
+      additionalProperties: false
+      required: [stakeholder, assessmentAccess, relationshipStatus, latest, history, trend, historyComplete, canRecord, maskedFields]
+      properties:
+        stakeholder: {$ref: '#/components/schemas/StakeholderRef'}
+        assessmentAccess: {type: boolean, description: False when the caller lacks the column profile (research R-10)., x-data-class: general}
+        relationshipStatus:
+          description: Null when assessmentAccess is false (the screen shows "Hidden" with a lock).
+          oneOf:
+            - {$ref: '#/components/schemas/RelationshipStatus'}
+            - {type: 'null'}
+        latest:
+          oneOf:
+            - {$ref: '#/components/schemas/AssessmentEntry'}
+            - {type: 'null'}
+        history: {type: array, maxItems: 200, description: Newest first (research R-03)., items: {$ref: '#/components/schemas/AssessmentEntry'}}
+        trend: {type: array, maxItems: 200, description: Oldest first; one point per assessment in history., items: {$ref: '#/components/schemas/TrendPoint'}}
+        historyComplete: {type: boolean, description: False when the stakeholder has more than 200 assessments; the screen says so., x-data-class: general}
+        canRecord: {type: boolean, description: True only when recordAssessment would be allowed (FR-001)., x-data-class: general}
+        maskedFields: {$ref: '#/components/schemas/MaskedFields'}
+    PriorityRow:
+      description: One row of the priority list. Never holds the priority score (Q3).
+      type: object
+      additionalProperties: false
+      required: [position, stakeholder, organisation, relationshipStatus, primaryOwner, latestAssessedOn]
+      properties:
+        position: {type: integer, minimum: 1, maximum: 2000, x-data-class: opinion}
+        stakeholder: {$ref: '#/components/schemas/StakeholderRef'}
+        organisation: {$ref: '#/components/schemas/OrganisationRef'}
+        relationshipStatus: {$ref: '#/components/schemas/AssessedStatus'}
+        primaryOwner:
+          oneOf:
+            - {$ref: '#/components/schemas/HubUserRef'}
+            - {type: 'null'}
+        latestAssessedOn: {type: string, format: date-time, x-data-class: general-personal}
+    PriorityPage:
+      type: object
+      additionalProperties: false
+      required: [assessmentAccess, settingsReady, rows, pageSize]
+      properties:
+        assessmentAccess: {type: boolean, x-data-class: general}
+        settingsReady: {type: boolean, description: False when the weights row is missing or unreadable (fail closed); rows is then empty., x-data-class: general}
+        rows: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/PriorityRow'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        total: {type: integer, minimum: 0, maximum: 2000, description: Absent when assessmentAccess or settingsReady is false. The heading number., x-data-class: general}
+        complete: {type: boolean, description: False when a 1,000-row read cap cut the result short. Absent with total., x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    MapMember:
+      type: object
+      additionalProperties: false
+      required: [stakeholder, relationshipStatus, urgency, position]
+      properties:
+        stakeholder: {$ref: '#/components/schemas/StakeholderRef'}
+        relationshipStatus: {$ref: '#/components/schemas/AssessedStatus'}
+        urgency: {$ref: '#/components/schemas/Score'}
+        position: {type: integer, minimum: 1, maximum: 2000, x-data-class: opinion}
+    MapPoint:
+      type: object
+      additionalProperties: false
+      required: [power, interest, urgencyStep, count, members]
+      properties:
+        power: {$ref: '#/components/schemas/Score'}
+        interest: {$ref: '#/components/schemas/Score'}
+        urgencyStep: {$ref: '#/components/schemas/Score'}
+        count: {type: integer, minimum: 1, maximum: 2000, x-data-class: opinion}
+        members: {type: array, minItems: 1, maxItems: 20, items: {$ref: '#/components/schemas/MapMember'}}
+    PriorityMapView:
+      type: object
+      additionalProperties: false
+      required: [assessmentAccess, settingsReady, points]
+      properties:
+        assessmentAccess: {type: boolean, x-data-class: general}
+        settingsReady: {type: boolean, x-data-class: general}
+        points: {type: array, maxItems: 25, items: {$ref: '#/components/schemas/MapPoint'}}
+        total: {type: integer, minimum: 0, maximum: 2000, description: Stakeholders placed. Absent when assessmentAccess or settingsReady is false., x-data-class: general}
+        complete: {type: boolean, x-data-class: general}
+    HeatCell:
+      type: object
+      additionalProperties: false
+      required: [column, count]
+      properties:
+        column: {$ref: '#/components/schemas/RelationshipStatus'}
+        count: {type: integer, minimum: 0, maximum: 1000, x-data-class: opinion}
+    HeatRow:
+      type: object
+      additionalProperties: false
+      required: [organisation, cells]
+      properties:
+        organisation: {$ref: '#/components/schemas/StakeholderRef'}
+        cells: {type: array, minItems: 5, maxItems: 5, description: In the order strong, steady, cooling, at-risk, not-assessed., items: {$ref: '#/components/schemas/HeatCell'}}
+    HeatMapView:
+      type: object
+      additionalProperties: false
+      required: [assessmentAccess, rows]
+      properties:
+        assessmentAccess: {type: boolean, x-data-class: general}
+        rows: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/HeatRow'}}
+        complete: {type: boolean, description: Absent when assessmentAccess is false., x-data-class: general}
+    PeoplePage:
+      type: object
+      additionalProperties: false
+      required: [assessmentAccess, people, pageSize]
+      properties:
+        assessmentAccess: {type: boolean, x-data-class: general}
+        people: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/StakeholderRef'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        total: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        complete: {type: boolean, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    AttentionReason:
+      description: >
+        One reason a stakeholder needs attention. A status reason carries relationshipStatus and no days; a no-contact
+        reason carries days and no relationshipStatus (T001 fix a).
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [kind, relationshipStatus]
+          properties:
+            kind: {type: string, const: status, x-data-class: general}
+            relationshipStatus: {$ref: '#/components/schemas/AssessedStatus'}
+        - type: object
+          additionalProperties: false
+          required: [kind, days]
+          properties:
+            kind: {type: string, const: no-contact, x-data-class: general}
+            days: {type: integer, minimum: 2, maximum: 100000, description: Whole Canberra days since the last confirmed interaction., x-data-class: general-personal}
+    AttentionItem:
+      type: object
+      additionalProperties: false
+      required: [stakeholder, owned, reasons]
+      properties:
+        stakeholder: {$ref: '#/components/schemas/StakeholderRef'}
+        owned: {type: boolean, description: The caller is a current primary or secondary owner., x-data-class: general}
+        reasons: {type: array, minItems: 1, maxItems: 2, items: {$ref: '#/components/schemas/AttentionReason'}}
+    NeedsAttentionPage:
+      type: object
+      additionalProperties: false
+      required: [settingsReady, items, pageSize]
+      properties:
+        settingsReady: {type: boolean, x-data-class: general}
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AttentionItem'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        total: {type: integer, minimum: 0, maximum: 2000, description: Absent when settingsReady is false., x-data-class: general}
+        complete: {type: boolean, x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    RelationshipSettingsView:
+      type: object
+      additionalProperties: false
+      required: [priorityWeights, priorityWeightsVersion, attentionStatuses, attentionStatusesVersion, staleDays, staleDaysVersion]
+      properties:
+        priorityWeights:
+          oneOf:
+            - {$ref: 'relationship-settings.schema.json#/$defs/PriorityWeights'}
+            - {type: 'null'}
+        priorityWeightsVersion: {type: [string, 'null'], maxLength: 100, x-data-class: general}
+        attentionStatuses:
+          oneOf:
+            - {$ref: 'relationship-settings.schema.json#/$defs/AttentionStatuses'}
+            - {type: 'null'}
+        attentionStatusesVersion: {type: [string, 'null'], maxLength: 100, x-data-class: general}
+        staleDays:
+          oneOf:
+            - {$ref: 'relationship-settings.schema.json#/$defs/StaleDays'}
+            - {type: 'null'}
+        staleDaysVersion: {type: [string, 'null'], maxLength: 100, x-data-class: general}

@@ -10,7 +10,8 @@ export type Route =
   | { kind: "probe" }
   | { kind: "mock-fault"; systemId: string }
   | { kind: "proxy-fault" }
-  | { kind: "direct-call" };
+  | { kind: "direct-call" }
+  | { kind: "hub" };
 
 export function routeFor(step: ScenarioStep, profile: TargetProfile): Route {
   const action = resolveAction(step.event, step.action);
@@ -18,7 +19,10 @@ export function routeFor(step: ScenarioStep, profile: TargetProfile): Route {
   if (step.event === "tick") return { kind: "tick" };
   if (step.event === "probe.attempt") return { kind: "probe" };
   if (step.event === "fault.set") return step.system === "direct-call-proxy" ? { kind: "proxy-fault" } : { kind: "mock-fault", systemId };
-  if (step.event === "user.action" && findUserAction(action)?.route === "proxy") return { kind: "direct-call" };
+  const userAction = step.event === "user.action" ? findUserAction(action) : undefined;
+  // F-018 (CR-F018-06): an action with hub calls goes to the hub's backend, not through the fault proxy.
+  if (userAction?.hubCalls) return { kind: "hub" };
+  if (userAction?.route === "proxy") return { kind: "direct-call" };
   return { kind: "intake", systemId };
 }
 

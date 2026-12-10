@@ -26,7 +26,7 @@ const graphEvent = {
   sensitivity: "normal",
 };
 
-const CALENDAR_EVENT_FIELDS = ["attendees", "body", "end", "eventRef", "isCancelled", "isOnlineMeeting", "location", "organiser", "seriesRef", "start", "subject"];
+const CALENDAR_EVENT_FIELDS = ["attendees", "body", "end", "eventRef", "isCancelled", "isOnlineMeeting", "location", "organiser", "seriesRef", "sharedIdentity", "start", "subject"];
 
 describe("T-MAP-02 a Graph event maps to a CalendarEvent", () => {
   it("maps every field of data-model §7, with attendee responses in the hub's words", () => {
@@ -50,6 +50,7 @@ describe("T-MAP-02 a Graph event maps to a CalendarEvent", () => {
       seriesRef: null,
       isCancelled: false,
       body: { format: "text", content: "Agenda. SIMULATED DATA" },
+      sharedIdentity: null,
     });
   });
 

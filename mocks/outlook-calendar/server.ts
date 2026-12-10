@@ -32,7 +32,7 @@ import { SubscriptionBook, addressEchoes, cappedExpiry, subscriptionReply } from
 const SEED_NAME = "sys-021";
 const SYSTEM_ID = "SYS-021";
 export const DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT = 3446;
-const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity";
+const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity,iCalUId";
 // Without a page-size preference a page holds up to the contract's 100 events, so a short read needs no second page.
 const DEFAULT_PAGE_SIZE = 100;
 const PAGE_SIZE_PREFERENCE = /odata\.maxpagesize=(\d{1,3})/;

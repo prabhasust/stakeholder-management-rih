@@ -46,6 +46,9 @@ describe("FR-023 answer-key audit completeness", () => {
       "risks",
       "seededBackends",
       "expectedConnectorResults",
+      // F-041: the SaaS results.
+      "saasTests",
+      "seededInto",
       "writingRunId",
       "promptText",
       "modelSetting",
@@ -102,8 +105,9 @@ describe("FR-023 answer-key audit completeness", () => {
       if (entry.isDirectory()) return entry.name === "node_modules" ? [] : sources(path);
       return /\.(ts|tsx)$/.test(entry.name) ? [path] : [];
     });
-    for (const folder of ["apps", "services", "connectors", "mocks"]) {
-      for (const path of sources(folder)) expect(readFileSync(path, "utf8"), `${path} names the identity answer key`).not.toMatch(/identity-answer-key|identity-answer-key\.json/);
+    // F-041 (T014, T-KEY-02): any answer key, the main `answer-key.json` included, and the shared packages too.
+    for (const folder of ["apps", "services", "connectors", "mocks", "packages"]) {
+      for (const path of sources(folder)) expect(readFileSync(path, "utf8"), `${path} names an answer key`).not.toMatch(/answer-key/);
     }
   });
 

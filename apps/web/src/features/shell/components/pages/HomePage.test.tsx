@@ -8,7 +8,9 @@ import type { RegisterClient } from "../../../register/register-client";
 import { registerRegisterPages } from "../../../register/register-registrations";
 import { RegisterSessionProvider } from "../../../register/register-session";
 import { registerHomeCard } from "../../../../shared/records/home-card-registry";
-import { RecordsProblem, type ProblemKind, type TrustFacts } from "../../../../shared/records/records-client";
+import { RecordsSessionProvider } from "../../../../shared/records/records-context";
+import { RecordsProblem, type ProblemKind, type RecordsClient, type TrustFacts } from "../../../../shared/records/records-client";
+import { formatDateTime } from "../../../../shared/format/date-time";
 import { greetingOf } from "./greeting";
 import { HomePage } from "./HomePage";
 
@@ -121,22 +123,30 @@ describe("a registered card", () => {
     expect(chip.classList).toContain("kind-chip");
   });
 
-  it("drops a risk grid whose reply has no trust facts, as a row item is dropped", async () => {
-    const levels = ["low", "medium", "high"] as const;
-    const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "medium" as const, count: 1 })));
-    const load = vi.fn(async () => ({ cells }) as unknown as { cells: typeof cells; trust: TrustFacts });
-    removers.push(registerHomeCard({ row: "open-risks", id: "risks", load }));
+  const scale = [1, 2, 3, 4, 5];
+  const riskCells = (count: number) => scale.flatMap((likelihood) => scale.map((consequence) => ({ likelihood, consequence, count, bandWord: "Medium", tone: "cooling" as const })));
+  const registerRisks = (count: number) => removers.push(registerHomeCard({ row: "open-risks", id: "risks", load: async () => ({ cells: riskCells(count), href: "/risks", notes: [] }) }));
+
+  it("draws the 5 by 5 risk grid with count, band and colour in each cell, and a link to the register", async () => {
+    registerRisks(1);
+    await renderHome();
+    const risks = card("Open risks");
+    await within(risks).findByText("Likelihood 1, consequence 5: 1 risk, Medium");
+    const cells = within(risks).getAllByRole("listitem");
+    expect(cells).toHaveLength(25);
+    // Likelihood runs across and consequence up, so the first cell is likelihood 1, consequence 5.
+    expect(cells[0].textContent).toContain("Likelihood 1, consequence 5");
+    expect(cells[0].classList).toContain("home-tone-cooling");
+    expect(within(cells[0]).getByText("Medium").getAttribute("aria-hidden")).toBe("true");
+    expect(within(risks).getByRole("link", { name: "Open the risk register" }).getAttribute("href")).toBe("/risks");
+  });
+
+  it("shows the empty state, no number and no link when the user may open no open risk", async () => {
+    registerRisks(0);
     await renderHome();
     await within(card("Open risks")).findByText("Risks you may open will be counted here by how likely and how serious they are.");
     expect(card("Open risks").textContent).not.toMatch(/\d/);
-  });
-
-  it("draws a complete risk grid in words, and the empty state for one with a cell missing", async () => {
-    const levels = ["low", "medium", "high"] as const;
-    const cells = levels.flatMap((likelihood) => levels.map((consequence) => ({ likelihood, consequence, band: "medium" as const, count: 1 })));
-    removers.push(registerHomeCard({ row: "open-risks", id: "risks", load: async () => ({ cells, trust }) }));
-    await renderHome();
-    await within(card("Open risks")).findByText("low likelihood, high consequence: 1 risk");
+    expect(within(card("Open risks")).queryByRole("link")).toBeNull();
   });
 });
 
@@ -184,4 +194,37 @@ it("ends with the help line", async () => {
   await renderHome();
   expect(screen.getByTestId("home-help").textContent)
     .toBe("New here? Press Ctrl K to find a page or create a record. Ask your hub administrator if you can't see something you need.");
+});
+
+describe("Recent interactions and Upcoming engagement", () => {
+  // design-system.md 10: one read of the interactions the user may open feeds both cards; the past goes to Recent and what
+  // is still ahead goes to Upcoming, soonest first, with its date and time.
+  const interaction = (n: number, subject: string, occurredAt: string) => ({
+    id: `00000000-0000-4000-8000-0000000000c${n}`, table: "interaction", version: "1", displayName: subject,
+    state: "active", sensitivity: "general", fields: { subject, occurredAt, status: "confirmed" }, maskedFields: [], allowedActions: [], trust,
+  });
+  const AHEAD = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+  const BEFORE = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+
+  it("lists past interactions in Recent and future ones in Upcoming, from one read, each linked to its page", async () => {
+    const records = [interaction(2, "Planning meeting next week", AHEAD), interaction(1, "Briefing on the network plan", BEFORE)];
+    const listRecords = vi.fn(async () => ({ page: { records, pageSize: 25 }, startedAgain: false }));
+    const client = { countsByOrganisationType: vi.fn(async () => COUNTS) } as unknown as RegisterClient;
+    render(
+      <RecordsSessionProvider session={{ client: { listRecords, getMyAccess: async () => ({ actions: {} }) } as unknown as RecordsClient, userId: "u" }}>
+        <RegisterSessionProvider client={client} user={{ id: "u", displayName: "Yumi Example" }}>
+          <HomePage allowedKeys={["stakeholders", "organisations"]} appName="Stakeholder hub" />
+        </RegisterSessionProvider>
+      </RecordsSessionProvider>,
+    );
+    await screen.findByRole("region", { name: "Open risks" });
+    const recent = await within(card("Recent interactions")).findByRole("link", { name: "Briefing on the network plan" });
+    expect(recent.getAttribute("href")).toBe("/interactions/00000000-0000-4000-8000-0000000000c1");
+    expect(within(card("Recent interactions")).queryByText("Planning meeting next week")).toBeNull();
+    const upcoming = await within(card("Upcoming engagement")).findByRole("link", { name: "Planning meeting next week" });
+    expect(upcoming.getAttribute("href")).toBe("/interactions/00000000-0000-4000-8000-0000000000c2");
+    expect(within(card("Upcoming engagement")).getByText(formatDateTime(AHEAD))).toBeTruthy();
+    expect(within(card("Upcoming engagement")).queryByText("Your next meetings with stakeholders will appear here.")).toBeNull();
+    expect(listRecords).toHaveBeenCalledTimes(1);
+  });
 });

@@ -116,15 +116,29 @@ const ID_COLUMN: Record<string, string> = {
   accounts: "accountid", contacts: "contactid", srih_links: "srih_linkid", srih_interactions: "srih_interactionid",
   srih_roles: "srih_roleid", srih_stakeholdergroups: "srih_stakeholdergroupid", srih_categories: "srih_categoryid",
   srih_relationshipassignments: "srih_relationshipassignmentid",
+  // The records a page lists as linked (F-026 put them in the register key).
+  srih_commitments: "srih_commitmentid", srih_issues: "srih_issueid", srih_risks: "srih_riskid",
 };
 
 export interface SeedRow { id: string; entitySet: string; row: Row; record: SeedRecord }
 
+// The seed does not change during a run, and F-016 made it several times larger, so each table is worked out once: tests
+// call this inside loops, and a slow loop between requests lets the started backend close an idle connection.
+const seedTables = new Map<string, SeedRow[]>();
+// F-025 grew the seed again (assessments, interactions, links), and reading the file once for each of the eight tables took
+// about 7 s on the first call of a test, longer than a test may take. The file is read once.
+let seedRecords: ReturnType<typeof recordsSeed>["records"] | undefined;
+
 /** The seed rows of one table (fault fixtures left out), each with its id. */
 export function seedTable(entitySet: string): SeedRow[] {
-  return recordsSeed().records
+  const known = seedTables.get(entitySet);
+  if (known) return known;
+  seedRecords ??= recordsSeed().records;
+  const rows = seedRecords
     .filter((record) => !record.itemId.startsWith("FAULT-") && record.mockSeedForm["@srih.entitySet"] === entitySet)
     .map((record) => ({ id: String(record.mockSeedForm[ID_COLUMN[entitySet]]), entitySet, row: record.mockSeedForm, record }));
+  seedTables.set(entitySet, rows);
+  return rows;
 }
 
 /** One seed row by id, from any of the tables above. */

@@ -1,0 +1,87 @@
+// The review of one capture item (F-018 FR-014 to FR-017; UI contract section 2; design-system.md 12.3): the headline
+// with "Not saved", the steps, then either the editor, "Saved as an interaction." or, for something already recorded,
+// who recorded it. There is no AI element here (F-020 adds those).
+import { useState } from "react";
+import { ErrorState } from "../../shared/components/ErrorState";
+import { InAppLink } from "../../shared/components/InAppLink";
+import { Skeleton } from "../../shared/components/Skeleton";
+import { StatusPill } from "../../shared/components/StatusPill";
+import { formatDate, formatTime } from "../../shared/format/date-time";
+import { Callout } from "../../shared/theme-components/Callout";
+import { Card } from "../../shared/theme-components/Card";
+import { Stepper } from "../../shared/theme-components/Stepper";
+import type { CaptureClient, CaptureReviewView } from "./capture-client";
+import { MARK_WORDS, REVIEW_WORDS } from "./capture-messages";
+import { ReviewEditor } from "./ReviewEditor";
+import { useReview } from "./useReview";
+
+interface CaptureReviewProps {
+  client: CaptureClient;
+  itemId: string;
+  matchingSwitchedOn: boolean;
+  onDiscarded: () => void;
+}
+
+/** The place of each step in the stepper. */
+const REVIEWING = 1;
+const ALL_DONE = 3;
+
+function subtitleOf(review: CaptureReviewView): string {
+  const day = formatDate(review.occurredAt);
+  if (review.sourceType === "note") return REVIEW_WORDS.noteSubtitle(day);
+  if (review.sourceType === "email") return REVIEW_WORDS.emailSubtitle(review.people.find((person) => person.part === "sender")?.displayName, day);
+  const end = review.endsAt ? `–${formatTime(review.endsAt)}` : "";
+  return REVIEW_WORDS.meetingSubtitle(`${day} ${formatTime(review.occurredAt)}${end}`);
+}
+
+/** Said in place of the form once there is an interaction, with the way to it. */
+function Recorded({ words, interactionId }: { words: string; interactionId: string }) {
+  return (
+    <Card>
+      <p role="status">{words}</p>
+      <InAppLink path={`/interactions/${interactionId}`}>{REVIEW_WORDS.openInteraction}</InAppLink>
+    </Card>
+  );
+}
+
+export function CaptureReview({ client, itemId, matchingSwitchedOn, onDiscarded }: CaptureReviewProps) {
+  const { load, readAgain, tryAgain } = useReview(client, itemId);
+  const [savedId, setSavedId] = useState<string | undefined>(undefined);
+
+  if (load.status === "loading") return <div aria-label={REVIEW_WORDS.loading}><Skeleton shape="list" rows={4} /></div>;
+  if (load.status === "failed") return <ErrorState message={REVIEW_WORDS.loadFailed} onTryAgain={tryAgain} />;
+  // A confirmed item is read as closed by a later look, but the user who just confirmed it is told it was saved.
+  if (load.status === "closed" && savedId === undefined) return <p role="status">{REVIEW_WORDS.closed}</p>;
+  if (load.status === "closed") return <Recorded words={REVIEW_WORDS.confirmed} interactionId={savedId!} />;
+
+  const { review, source } = load;
+  const recorded = review.alreadyRecorded;
+  const owner = recorded?.owner?.displayName ?? REVIEW_WORDS.unnamedOwner;
+  const closed = recorded?.kind === "closed";
+  return (
+    <div className="capture-review" data-testid="capture-review">
+      <div className="capture-review-head">
+        <div>
+          <h2 className="capture-review-title">{review.title}</h2>
+          <p className="capture-note">{subtitleOf(review)}</p>
+        </div>
+        <div className="capture-marks">
+          {review.marks.filter((mark) => MARK_WORDS[mark] !== undefined).map((mark) => <span key={mark} className="kind-chip">{MARK_WORDS[mark]}</span>)}
+          {savedId === undefined && !closed && <StatusPill tone="cooling" word={REVIEW_WORDS.notSaved} />}
+        </div>
+      </div>
+      <Stepper steps={REVIEW_WORDS.steps} current={savedId === undefined && !closed ? REVIEWING : ALL_DONE} />
+      {savedId !== undefined && <Recorded words={REVIEW_WORDS.confirmed} interactionId={savedId} />}
+      {savedId === undefined && closed && <Recorded words={REVIEW_WORDS.recordedClosed(owner)} interactionId={recorded.interactionId} />}
+      {savedId === undefined && !closed && (
+        <>
+          {recorded?.kind === "needs_owner" && <Callout tone="amber"><span role="status">{REVIEW_WORDS.recordedNeedsOwner(owner)}</span></Callout>}
+          <ReviewEditor
+            client={client} review={review} source={source} matchingSwitchedOn={matchingSwitchedOn}
+            readAgain={readAgain} onSaved={setSavedId} onDiscarded={onDiscarded}
+          />
+        </>
+      )}
+    </div>
+  );
+}

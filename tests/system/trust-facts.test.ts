@@ -57,7 +57,8 @@ describe("TS-05 the trust facts equal the answer key", () => {
     const entries = designSystemKey().trust;
     expect(new Set(entries.map((entry) => entry.trustStrip.source))).toEqual(new Set(["hub", "directory", "email", "calendar"]));
     expect(new Set(entries.map((entry) => entry.trustStrip.sensitivity))).toEqual(new Set(["general", "sensitive", "restricted"]));
-    expect(new Set(entries.map((entry) => entry.seededUser)).size).toBe(4);
+    // The AI-suggested cases are drafts, listed for their owner only (F-016 FR-020), who need not be one of the four.
+    expect(new Set(entries.filter((entry) => !isAiCase(entry)).map((entry) => entry.seededUser)).size).toBe(4);
   });
 
   it("fr_017 for every seeded user and trust case, the record view's trust equals the key", async () => {

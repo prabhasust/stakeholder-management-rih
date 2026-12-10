@@ -71,7 +71,10 @@ async function expectKeyboardReachesEveryAction(page: Page, regionTestId: string
   // WAI-ARIA tabs pattern says (shared/records/RecordPage.tsx RecordTabs), so it is not counted as an action Tab must reach.
   // The organisation chart opens as a tree on a narrow screen; its one item in the Tab order (the others take the arrow keys) is an action too.
   // F-051: the stakeholder list's rows or cards share one Tab stop (the arrow keys move between them); it is an action too.
-  const actions = region.locator("a[href], button:not([disabled]):not([role='tab'][tabindex='-1']), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='treeitem'][tabindex='0'], [data-stakeholder-id][tabindex='0'], [role='option'][tabindex='0']");
+  // F-016 locator change: the record page keeps its history drawn on a tab that is not chosen, so only what is shown counts.
+  // F-050's role chip takes focus to show when the role was last seen; seeded interactions now give this person one.
+  const actions = region.locator("a[href], button:not([disabled]):not([role='tab'][tabindex='-1']), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='treeitem'][tabindex='0'], [data-stakeholder-id][tabindex='0'], [role='option'][tabindex='0'], [data-testid='chip'][tabindex='0']")
+    .filter({ visible: true });
   const total = await actions.count();
   expect(total, `${label}: actions`).toBeGreaterThan(0);
   const reached = new Set<string>();
@@ -172,6 +175,10 @@ test.describe("TS-40 list and record pages (T017)", () => {
     await signInAsSeeded(page, personEntry().seededUser);
     await openPerson(page);
     await checkScreen(page, "person-page", "person page");
+    // Chosen by keyboard, for the same reason as the list's view buttons above.
+    await page.getByRole("tab", { name: "Interactions" }).press("Enter");
+    await expect(page.getByTestId("timeline-entry").first().or(page.getByText("No interactions yet."))).toBeVisible();
+    await checkScreen(page, "person-page", "person page, Interactions tab");
   });
 
   test("the organisation record page", async ({ page }) => {

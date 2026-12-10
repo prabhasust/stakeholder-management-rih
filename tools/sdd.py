@@ -24,7 +24,7 @@ Approval model
   re-executes exactly that step. A decision is a JSON file in .sdd/approvals/<id>/<gate>.json,
   so any channel (this CLI, a CI job on a PR review, a chat bot) can approve by writing one.
 
-`gate`, `finish` and `open-tasks` use only the standard library (they run inside the
+`gate`, `finish`, `open-tasks` and `another-round` use only the standard library (they run inside the
 workflows under plain python3). Every other command needs PyYAML: run via `uv run`.
 """
 from __future__ import annotations
@@ -84,8 +84,44 @@ def jwrite(path, data) -> None:
 
 def audit(event: str, fid: str, **kw) -> None:
     SDD.mkdir(exist_ok=True)
-    with _lock, open(SDD / "audit.jsonl", "a") as f:
+    with _lock, open(audit_file(), "a") as f:
         f.write(json.dumps({"at": now(), "event": event, "feature": fid, **kw}) + "\n")
+
+
+# sdd-cloud adapter (tools/sdd-cloud/docs/plan.md section 9). With none of SDD_AUDIT_FILE,
+# SDD_CLOUD_JOB and SDD_RUN_ENVIRONMENT set, the driver behaves exactly as before.
+def audit_file() -> Path:
+    """A1: a cloud job writes its audit events to its own file (SDD_AUDIT_FILE), one per execution,
+    so two executions never append to the same file. sdd-cloud merges the files when it reads them."""
+    named = os.environ.get("SDD_AUDIT_FILE")
+    if not named:
+        return SDD / "audit.jsonl"
+    path = Path(named) if Path(named).is_absolute() else ROOT / named
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def in_cloud_job() -> bool:
+    """True inside a sdd-cloud job, which sets SDD_CLOUD_JOB=1."""
+    return os.environ.get("SDD_CLOUD_JOB") == "1"
+
+
+def cloud_lease(fid) -> dict | None:
+    """A3: the laptop's copy of a cloud lease. While it exists the cloud holds the feature.
+    A job ignores it, because the job is the holder."""
+    return None if in_cloud_job() else jread(SDD / "cloud" / "leases" / f"{fid}.json")
+
+
+def refuse_if_cloud(fid) -> None:
+    """A5: for the commands that change a feature without checking its status first."""
+    if cloud_lease(fid):
+        die(f"{fid} is held by the cloud. Bring it back first: sdd-cloud pull {fid}")
+
+
+def run_environment_lines() -> list[str]:
+    """A6: a pack made in a cloud job states where it ran and with which browser (sdd-cloud FR-57)."""
+    named = os.environ.get("SDD_RUN_ENVIRONMENT")
+    return [f"- run environment: {named}"] if named else []
 
 
 def git(*args, cwd=ROOT, check=True) -> str:
@@ -267,7 +303,10 @@ def unmet_before_start(f: dict) -> list[str]:
 
 
 def status_of(fid, f) -> tuple[str, str]:
-    """(status, detail). blocked ready awaiting approved rejected failed running done replanning closed."""
+    """(status, detail). blocked ready awaiting approved rejected failed running done replanning closed cloud."""
+    lease = cloud_lease(fid)
+    if lease:   # sdd-cloud A4: the commands that need another status now refuse by themselves
+        return "cloud", f"{lease.get('state', '')} {lease.get('run_id', '')}".strip()
     s = load_state(fid)
     if s.get("closed"):
         return "closed", ""
@@ -393,6 +432,28 @@ def task_counts(text: str) -> tuple[int, int]:
     return sum(1 for i in items if i.strip()), len(items)
 
 
+def open_task_ids(text: str) -> list[str]:
+    return re.findall(r"^\s*[-*]\s*\[ \]\s*(T\d+)", text, re.M)
+
+
+# Build rounds (workflows/sdd-feature-governed.yml, sdd-revise.yml): implement, verify and repair repeat
+# while tasks are open. `another-round` writes one line per round here, and the review packs show them.
+ROUNDS_LOG = Path(".sdd-verify") / "build-rounds.log"
+ANOTHER_ROUND = "another round"
+
+
+def build_rounds_section(wt: Path) -> list[str]:
+    """The build-round log for a review pack, and whether the last build stopped at its round limit."""
+    lines = read(wt / ROUNDS_LOG).splitlines()
+    if not lines:
+        return []
+    out = ["## Build rounds", "```", *lines[-12:], "```"]
+    if lines[-1].endswith(ANOTHER_ROUND):
+        # The last round asked for another, yet the run reached a gate: the loop hit max_iterations.
+        out.append("The last build stopped at its round limit with tasks still open.")
+    return out + [""]
+
+
 def critical_count(text: str) -> int:
     m = re.search(r"critical issues? count\W+(\d+)", text, re.I)
     if m:
@@ -423,7 +484,7 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
     blocking: list[str] = []
     branch = git("rev-parse", "--abbrev-ref", "HEAD", cwd=wt, check=False)
     out = [f"# Review pack: {fid} / {gate} gate", "", f"- worktree: `{wt}`", f"- branch: `{branch}`",
-           f"- generated: {now()}", ""]
+           f"- generated: {now()}", *run_environment_lines(), ""]
     base = s.get("base_ref") or "HEAD"
 
     if gate in ("constitution", "replan"):
@@ -522,8 +583,17 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
             elif gate == "convergence":
                 done, total = task_counts(tasks)
                 added = tasks[tasks.lower().find("convergence"):] if "convergence" in tasks.lower() else ""
-                blocking.append(f"converge appended tasks ({total - done} open): a person must approve them before they are built")
-                out += ["Approving re-records gate G4 for the changed tasks.md; one more implement round then runs.", "",
+                approved = read(SDD / "approvals" / fid / "tasks.approved.md")
+                if approved:
+                    # The gate stops for any open task, so say which ones the build rounds left behind.
+                    left = len(set(open_task_ids(tasks)) & set(re.findall(r"\bT\d+\b", approved)))
+                    blocking.append(f"{total - done} task(s) open ({left} approved at the tasks gate that the build rounds "
+                                    f"did not finish, {total - done - left} added by converge): a person must approve "
+                                    "them before they are built")
+                else:
+                    blocking.append(f"converge appended tasks ({total - done} open): a person must approve them before they are built")
+                out += ["Approving re-records gate G4 for the changed tasks.md; round 2 then builds the open tasks, "
+                        "in build rounds.", "", *build_rounds_section(wt),
                         "## Tasks appended by converge", "```", *added.splitlines()[:60], "```", ""]
             elif gate == "pr":
                 if governed.enabled(wt):
@@ -539,12 +609,13 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 rounds = len(re.findall(r"^##\s+Phase\s+\d+:\s+Convergence", tasks, re.M | re.I))
                 if total == 0 or done < total:
                     blocking.append(f"{total - done} of {total} tasks not ticked (converge/implement did not settle)")
-                out += [f"## Tasks: {done}/{total} done; convergence rounds appended: {rounds}", ""]
+                out += [f"## Tasks: {done}/{total} done; convergence rounds appended: {rounds}", "",
+                        *build_rounds_section(wt)]
         if gate == "pr":
             rc = read(wt / ".sdd-verify" / "verify.exit").strip()
             if rc != "0":
                 blocking.append("verification failed" if rc else "verification did not run")
-            out += [f"## Verification exit code: `{rc or 'n/a'}`", "```",
+            out += [f"## Verification exit code: `{rc or 'n/a'}`", *run_environment_lines(), "```",
                     *read(wt / ".sdd-verify" / "verify.log").splitlines()[-25:], "```", "",
                     "## Changes since base", "```", git("diff", "--stat", base, cwd=wt, check=False) or "(none tracked)",
                     git("status", "--short", cwd=wt, check=False), "```", ""]
@@ -651,6 +722,33 @@ def cmd_open_tasks(a) -> int:
     done, total = task_counts(read(fd / "tasks.md")) if fd else (0, 0)
     print(f"tasks {done}/{total} done")
     return 0 if total and done == total else 1
+
+
+def cmd_another_round(a) -> int:
+    """Exit 0 when another build round should run, 1 when the build stops. Loop condition for the
+    governed build rounds. Another round runs only while tasks are open and the round that just
+    ended ticked at least one, so a stuck build stops and a person sees it at the next gate.
+    The log is also the memory: each round compares its count with the last line written."""
+    wt = Path.cwd()
+    fd = feature_dir(wt, load_state(a.id).get("number"))
+    done, total = task_counts(read(fd / "tasks.md")) if fd else (0, 0)
+    lines = read(wt / ROUNDS_LOG).splitlines()
+    earlier = re.search(r"tasks (\d+)/\d+ done", lines[-1]) if lines else None
+    ticked = done - (int(earlier.group(1)) if earlier else 0)
+    if not total:
+        verdict = "stop: tasks.md has no tasks"
+    elif done == total:
+        verdict = "stop: every task is ticked"
+    elif ticked <= 0:
+        verdict = "stop: this round ticked no task"
+    else:
+        verdict = ANOTHER_ROUND
+    line = f"{now()} round {len(lines) + 1}: ticked {ticked}, tasks {done}/{total} done -> {verdict}"
+    (wt / ROUNDS_LOG).parent.mkdir(parents=True, exist_ok=True)
+    with open(wt / ROUNDS_LOG, "a") as log:
+        log.write(line + "\n")
+    print(line)
+    return 0 if verdict == ANOTHER_ROUND else 1
 
 
 # --------------------------------------------------------------------------- run launching
@@ -799,6 +897,8 @@ def run_entry_check(wid: str, accept: bool = False) -> str:
 
 
 def entry_checks_due() -> list[str]:
+    if in_cloud_job():   # sdd-cloud A2: wave entry checks run on the laptop only
+        return []
     msgs = []
     ids = [w["id"] for w in _CTX["waves"]]
     for i, w in enumerate(_CTX["waves"]):
@@ -811,6 +911,8 @@ def entry_checks_due() -> list[str]:
 
 def reconcile() -> list[str]:
     """Close finished constitution/replan runs, then settle waves; repeat until nothing changes."""
+    if in_cloud_job():   # sdd-cloud A2: closing a run merges into the base, which stays on the laptop
+        return []
     msgs = []
     for _ in range(20):
         closed = []
@@ -1039,6 +1141,7 @@ def cmd_approve(a) -> int:
 
 
 def cmd_reject(a) -> int:
+    refuse_if_cloud(a.id)   # sdd-cloud A5
     load_manifest()
     gate = a.gate or awaiting_gate(a.id)
     if not a.message:
@@ -1073,7 +1176,9 @@ def revise(fid: str, gate: str, comment: str) -> int:
     audit("revise_start", fid, gate=gate, feedback=str(fb.relative_to(wt)))
     cmd = ["specify", "workflow", "run", str(ROOT / "workflows/sdd-revise.yml"),
            "-i", f"feature_id={fid}", "-i", f"gate={gate}", "-i", f"feedback_file={fb.relative_to(wt)}",
-           "-i", f"integration={integration_for(fdef(fid), _CTX['defaults'])}"]
+           "-i", f"integration={integration_for(fdef(fid), _CTX['defaults'])}",
+           # a rejected pr gate with open tasks builds them, and each build round runs the tests
+           "-i", f"test_cmd={fdef(fid).get('test_cmd', _CTX['defaults'].get('test_cmd', ''))}"]
     rc = run_logged(cmd, wt, child_env(fid, s), SDD / "logs" / f"{fid}.log")
     audit("revise_done", fid, gate=gate, rc=rc)
     return rc
@@ -1146,6 +1251,7 @@ def cmd_reset(a) -> int:
     """Throw away a run that has not been merged (its worktree, branch, decisions and review packs)
     so that it can be started again from nothing."""
     import shutil
+    refuse_if_cloud(a.id)   # sdd-cloud A5
     load_manifest()
     s = load_state(a.id)
     if not s:
@@ -1173,6 +1279,7 @@ REBIND = {"spec": "G2", "plan": "G3", "tasks": "G4"}
 def cmd_rebind(a) -> int:
     """Governed repository: re-approve an earlier gate for files that changed after you approved it,
     without re-running the stage. Shows what changed and asks first."""
+    refuse_if_cloud(a.id)   # sdd-cloud A5
     load_manifest()
     s = load_state(a.id)
     wt = Path(s.get("worktree", ""))
@@ -1214,6 +1321,7 @@ def cmd_merge(a) -> int:
 
 
 def mark_merged(fid: str) -> int:
+    refuse_if_cloud(fid)   # sdd-cloud A5
     load_manifest()
     s = load_state(fid)
     wt = Path(s.get("worktree", ""))
@@ -1485,6 +1593,8 @@ def main() -> int:
     p = add("finish", cmd_finish, "[workflow] commit the run's branch")
     p.add_argument("id")
     p = add("open-tasks", cmd_open_tasks, "[workflow] exit 1 while tasks.md still has unticked tasks")
+    p.add_argument("id")
+    p = add("another-round", cmd_another_round, "[workflow] exit 0 when another build round should run")
     p.add_argument("id")
 
     a = ap.parse_args()

@@ -1,0 +1,32 @@
+gate: G3
+feature: 023-risk-and-escalation-register
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/023-risk-and-escalation-register/cost-model.md
+    sha256: "6bfa853b47a5a207b76ef1dbd5570624b5bfdf5a89a64ba61e1246fbc1cf71a2"
+  - path: specs/023-risk-and-escalation-register/data-model.md
+    sha256: "38f16d8853993d2cbd20d32acccc890761e9e9b930693297ce88d85e23e276af"
+  - path: specs/023-risk-and-escalation-register/plan.md
+    sha256: "41caed86347a71fdd3c64cfb98cd36746ef33b426bd22102100ef60ac326b1a3"
+  - path: specs/023-risk-and-escalation-register/quickstart.md
+    sha256: "6ff02df58807af465166811dcbcc027513c3ab6de18644a60072cc3bcf627b9f"
+  - path: specs/023-risk-and-escalation-register/research.md
+    sha256: "4465bbf4f74b61e1abb779a14ae53d65284360f3184e7f87fe7b1009346e59ff"
+  - path: specs/023-risk-and-escalation-register/threat-model.md
+    sha256: "a716eb8324b752f746d842cf2a529b65f3a05cfc39acf9f8937a5868aea8d924"
+  - path: specs/023-risk-and-escalation-register/contracts/escalation-event.md
+    sha256: "4159ae5aa983c51b9cf707bf26da8a07d568fa704e2111de3de0c30e0252bffb"
+  - path: specs/023-risk-and-escalation-register/contracts/risk-answer-key.schema.json
+    sha256: "d60c96f7f20c3155cc8569ede6ba8af679677f171fd9a19816c2f8d5c3d660f8"
+  - path: specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml
+    sha256: "e24640e6265a87a263b24bbef2394731eff7390ac2d1c66f7db96396d6928dae"
+  - path: specs/023-risk-and-escalation-register/contracts/risk-screens-ui.md
+    sha256: "6e32b48f0cdbd7ad896a7a581beb07dbdbab227c7d28835d577f300aaf1c05ea"
+  - path: specs/023-risk-and-escalation-register/contracts/risk-settings.schema.json
+    sha256: "c1d760612ac5886bcb4803fce762ed458766667612772c44cbc56cd774e20e75"
+notes: "Updated during implementation; re-approved at the code gate."

@@ -54,7 +54,7 @@ The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's app
 | Retry-After | honoured, in seconds or as an HTTP date mapped to the seconds left (F-002 `parseRetryAfter`, **Observed** `connectors/shared/retry.ts:35`; plan feedback 2 item 11); when ≥ time left → `throttled` at once |
 | Breaker | opens after 5 failed questions in a row, for 30,000 ms; while open → `unavailable` at once (BFF: `ai_unavailable`). **Counts only** questions that end in `timeout`, `unavailable` or `throttled` (IA-10, plan feedback 2 item 5); `bad_data`, `unauthorised`, `forbidden` and successes do not count, and a success sets the count back to zero (T-FLT-08) |
 | Request limit | F-002 `createPerUserRateLimiter` (**Observed** `connectors/shared/rate-limiter.ts:36`; 50% of the configured limit per user, CF-07, plan feedback 2 item 8), built in `index.ts` from setting `CON11_REQUEST_LIMIT`. Simulated value: 1,000 per second (simulation only). Sandbox value: set by a person from the vendor's published Copilot Studio limits **[Confirm]** before the first sandbox run, and recorded in the sandbox evidence (NFR-PERF-10 headroom, F-036). Over the limit → `throttled` with the wait, no call made |
-| Input | question 1 to 2,000 characters; ≤ 50 citations; answer ≤ 20,000 characters |
+| Input | question 1 to 2,000 characters; ≤ 167 citations (CR-F016-10); answer ≤ 20,000 characters |
 | TLS | 1.2 or higher; https only |
 
 ## 7. Errors
@@ -72,7 +72,7 @@ The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's app
 | No complete reply in the attempt | `timeout` | Yes, once |
 | Stream not parsable, no end event, or an activity that fails the contract | `bad_data` | No |
 | The same message activity twice | de-duplicated by activity id (or identical text and citations); one message | — |
-| A message activity | `message` (success): text and the citations `mapping.ts` maps, 0 to 50. The connector does not decide what a message with no citation means; the BFF's `answer-view.ts` answers `no_sources_found` for it (plan feedback 2 item 10, CF-04) | — |
+| A message activity | `message` (success): text and the citations `mapping.ts` maps, 0 to 167. The connector does not decide what a message with no citation means; the BFF's `answer-view.ts` answers `no_sources_found` for it (plan feedback 2 item 10, CF-04) | — |
 | No message activity | `no_message` (success); the BFF answers `no_sources_found` | — |
 | Event `srih.writeRefused` | `write_refused` (success) | — |
 | Event `srih.declined` (F-028, CR-F028-02) | `declined` (success); the BFF answers `200 declined` and writes one AI query entry. Precedence: `srih.writeRefused` > `srih.declined` > message > no message. Text beside a decline event is dropped. A decline is a success for the breaker (not counted) | — |

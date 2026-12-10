@@ -22,6 +22,8 @@ export interface SeededHubUser {
   roles: string[];
   scopes: string[];
   clearance: Partial<Record<string, Sensitivity>>;
+  /** F-016 T010 reads it too: whether the user may read the opinion columns (notes, stakeholder views). */
+  holdsColumnProfile?: boolean;
 }
 
 export interface OrganisationReference {

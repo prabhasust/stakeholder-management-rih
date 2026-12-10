@@ -1,0 +1,235 @@
+/*
+ * Where capture's blocks sit (F-018; design-system.md 12.3). Layout only: every card, button, field and chip keeps the
+ * look the shared components give it. Tokens only.
+ */
+
+/* The inbox: one column on a narrow screen; the list beside the review from 1024 px (UI contract section 1). */
+.capture-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.capture-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .capture-columns {
+    grid-template-columns: calc(var(--space-unit) * 34) minmax(0, 1fr);
+  }
+}
+
+/* The review: headline, steps, the two cards, then the bar fixed at the foot (design-system.md 12.3). */
+.capture-review,
+.capture-fields,
+.capture-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.capture-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.capture-review-title {
+  margin: 0;
+  color: var(--component-title-text);
+  font-family: var(--component-type-display-family);
+  font-size: var(--font-size-title-2);
+  overflow-wrap: anywhere;
+}
+
+.capture-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* A saved item has no marks: the empty box must not leave a gap above the steps on a phone. */
+.capture-marks:empty {
+  display: none;
+}
+
+.capture-note {
+  display: block;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+}
+
+.capture-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+@media (min-width: 1280px) {
+  .capture-cards {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.capture-original {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.capture-subject {
+  font-weight: var(--font-weight-strong);
+}
+
+.capture-facts div {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.capture-facts dt {
+  flex: 0 0 calc(var(--space-unit) * 10);
+  color: var(--color-text-muted);
+}
+
+.capture-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+/* Plain text with its own line breaks. */
+.capture-body {
+  margin: var(--space-2) 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.capture-files,
+.capture-choices,
+.capture-unmatched {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-files {
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.capture-choices,
+.capture-unmatched {
+  flex-direction: column;
+}
+
+.capture-choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.capture-unmatched li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.capture-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-sm) var(--density-pad);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+
+.capture-action-bar .form-error {
+  flex-basis: 100%;
+}
+
+.capture-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* A control that takes focus is scrolled clear of the fixed bar. */
+.capture-fields :focus-visible {
+  scroll-margin-bottom: calc(var(--size-touch) * 3);
+}
+
+/*
+ * The browser moves focus into the date box's own parts, where the shared :focus-visible ring never matches, so the
+ * ring is drawn whenever the box holds focus (as on the interaction form).
+ */
+.capture-fields input[type="datetime-local"]:focus-within,
+.capture-period input[type="date"]:focus-within {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}
+
+/*
+ * On a phone the bar sits clear of the shell's bottom bar, and stays short: the three actions share one row, their
+ * words wrapping, so most of the screen is left for the review.
+ */
+@media (max-width: 767px) {
+  .capture-action-bar {
+    bottom: calc(var(--space-unit) * 8);
+    padding: var(--space-1);
+  }
+
+  .capture-action-buttons {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+  }
+
+  .capture-action-buttons > button {
+    flex: 1 1 auto;
+    padding-inline: var(--space-xs);
+  }
+}
+
+/* "Add notes": room to read what was pasted, with the buttons still in view. The area scrolls past that. */
+.capture-notes-box textarea {
+  min-height: calc(var(--space-unit) * 24);
+  max-height: calc(var(--space-unit) * 40);
+}
+
+/* The two days of the capture rate sit side by side, and wrap on a narrow screen. */
+.capture-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* One column of settings cards that stays easy to read on a wide screen. */
+.capture-profile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: calc(var(--space-unit) * 90);
+}

@@ -61,12 +61,12 @@ describe("component tokens (TS-03)", () => {
 describe("the generated token document (TS-04, T001)", () => {
   const document = () => buildTokenDocument();
 
-  it("validates against design-tokens schema 2.1.0", () => {
+  it("validates against design-tokens schema 2.2.0", () => {
     const ajv = new Ajv2020({ strict: true, strictTypes: false, strictRequired: false, allErrors: true });
     addFormats(ajv);
     const validate = ajv.compile(JSON.parse(readFileSync(SCHEMA_PATH, "utf8")));
     expect(validate(document()), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
-    expect(document().tokenSetVersion).toBe("2.1.0");
+    expect(document().tokenSetVersion).toBe("2.2.0");
   });
 
   it("sets only placeholder: true values (FS 9.1 caution 1)", () => {

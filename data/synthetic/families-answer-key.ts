@@ -1,6 +1,7 @@
 // F-051 (FR-030): the theme answer key. For each case and the seeded user who tests it, what Home, the header and the
 // count read must show, worked out under F-006's rule (access-answer-key.ts `userSeesRecord`) from the records seed.
 // Test material only: never loaded into the hub, the web bundle or a mock.
+import { ROLE_RIGHTS } from "../../packages/access-model/role-rights";
 import { allowedItemKeys, type HubRoleId, type NavigationSettingRow } from "../../packages/navigation-catalogue";
 import { userSeesRecord } from "./access-answer-key";
 import { familiesUser, type FamiliesPlan, type FamiliesProfileKey } from "./families-items";
@@ -40,10 +41,15 @@ const TILES = [
   ["find-a-stakeholder", "stakeholders"],
 ] as const;
 
-/** The pages merged features have registered a screen for: only the register's. */
-const MERGED_PAGES = ["stakeholders", "organisations"];
+/** The pages merged features have registered a screen for: the register's, and F-016's interactions. */
+const MERGED_PAGES = ["stakeholders", "organisations", "interactions"];
 
-const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks"] as const;
+/** Whether any of the user's roles may create business records, by F-006's rights table. */
+export function mayCreateRecords(user: { roles: readonly string[] }): boolean {
+  return user.roles.some((role) => ROLE_RIGHTS[role as keyof typeof ROLE_RIGHTS]?.create.some((grant) => grant.kindClass === "business"));
+}
+
+const HOME_ROWS =["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks"] as const;
 
 interface Held { row: Record<string, unknown>; scope: string; sensitivity: MockSeedItem["sensitivity"] }
 
@@ -92,7 +98,9 @@ export function createFamiliesAnswerKey(inputs: FamiliesKeyInputs): FamiliesAnsw
     const user = familiesUser(plan, profile, users);
     const allowed = new Set<string>(allowedItemKeys(user.roles as HubRoleId[], inputs.navigation));
     for (const registrations of ["merged-only", "all-four-test-pages"] as const) {
-      const shown = TILES.filter(([, item]) => allowed.has(item) && (registrations !== "merged-only" || MERGED_PAGES.includes(item))).map(([tile]) => tile);
+      // Logging is a create, so its tile is there only for a role that may create (FR-040).
+      const shown = TILES.filter(([tile, item]) => allowed.has(item) && (registrations !== "merged-only" || MERGED_PAGES.includes(item))
+        && (tile !== "log-an-interaction" || mayCreateRecords(user))).map(([tile]) => tile);
       const absent = TILES.map(([tile]) => tile).filter((tile) => !shown.includes(tile));
       const caseId = `FAM-HOME-TILES-${registrations === "merged-only" ? "MERGED" : "ALL"}`;
       add(caseId, profile, "home-tiles", { registrations, shown, absent, hero: shown.includes("log-an-interaction") });

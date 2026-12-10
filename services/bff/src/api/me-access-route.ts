@@ -11,6 +11,8 @@ import type { TableName } from "../../../../packages/canonical-model/types";
 import type { AccessSettingsReader } from "../access/access-settings-reader";
 import { logRefusal, type RefusalLogDependencies } from "../access/refusal-log";
 import type { VerifiedClaims } from "../auth/token-verifier";
+import type { SourceGateways } from "../interactions/source-gateways";
+import type { UserCalendar } from "../outlook/calendar-gateway";
 import type { RecordsGateway } from "../records/records-gateway";
 
 /** The access services the server is given. Absent, every F-006 route replies 503 (fail closed). */
@@ -37,6 +39,21 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * register doors that need them answer 503 (fail closed, CR-F014-01).
    */
   registerStore?: RegisterStorePort;
+  /**
+   * F-016: the mail and document gateways "View source" and the source chooser read through, as the signed-in user.
+   * Absent, those doors answer 503 (fail closed).
+   */
+  sources?: SourceGateways;
+  /**
+   * F-018: the document store as the signed-in user, able to label what it stores. Apart from `sources`, which only
+   * reads. Absent, a kept attachment stays waiting (fail closed).
+   */
+  documentStoreFor?: SourceGateways["documentsFor"];
+  /**
+   * F-018: the signed-in user's own calendar, for capture only (F-016 reads no calendar, DEC-F016-09). Absent, capture
+   * reads no meeting (fail closed).
+   */
+  calendarFor?: (claims: VerifiedClaims, requestId: string) => UserCalendar;
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

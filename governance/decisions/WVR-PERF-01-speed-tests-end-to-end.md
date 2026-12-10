@@ -1,6 +1,6 @@
 # Waiver WVR-PERF-01: long-running speed tests move to one end-to-end pass (was WVR-F051-01)
 
-**Needs input.** Drafted by the coordinator agent on 7 Dec 2026, 18:00, for the product owner. The owner's decisions are quoted below. The constitution (Part C, rule 5) requires a waiver to have an owner, a compensating control and an expiry date.
+**Approved** by the product owner (Prabha Periasamy, prabhasust) on 9 Dec 2026, recording the decisions of 7 Dec 2026 quoted below. Drafted by the coordinator agent on 7 Dec 2026, 18:00. Owner, compensating controls and expiry as below (constitution Part C, rule 5).
 
 - **Rule waived:** P12 (performance within budget), only in how it is tested inside a feature. Long-running speed tests are not run inside features:
   - runs over every screen of the list;
@@ -22,5 +22,3 @@
 - **Follow-up:**
   - The end-to-end performance pass goes into F-036's plan, or becomes its own item.
   - The coordinator steers each later feature's tasks to quick checks only, at its tasks gate.
-
-To record the waiver, the owner places this file where the project keeps waivers (the waiver register under `governance/`, human-owned), or tells the coordinator where it belongs.

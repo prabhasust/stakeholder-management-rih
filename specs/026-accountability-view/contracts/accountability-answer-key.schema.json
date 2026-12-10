@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:f026:accountability-answer-key",
+  "title": "F-026 accountability answer key (test only; never loaded into the hub or a mock)",
+  "description": "FR-019, SYN-KEY-01, SYN-KEY-04, SYN-KEY-06. Written by the generator before the items. data-model.md section 10.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "pack", "items", "views", "ownerChoices", "refusals", "logged", "connectorTests"],
+  "properties": {
+    "marker": { "type": "string", "const": "SYNTHETIC TEST DATA - F-026 accountability answer key. Not for loading into the hub or a mock." },
+    "pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packVersion", "calendarAnchorT", "stakeholders", "testers"],
+      "properties": {
+        "packVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "calendarAnchorT": { "type": "string", "format": "date" },
+        "stakeholders": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["S1", "S2", "S3", "organisationOfS1"],
+          "properties": {
+            "S1": { "$ref": "#/$defs/castRef" },
+            "S2": { "$ref": "#/$defs/castRef" },
+            "S3": { "$ref": "#/$defs/castRef" },
+            "organisationOfS1": { "$ref": "#/$defs/castRef" }
+          }
+        },
+        "testers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["engagerGeneral", "engagerOwner", "retailEngager", "execFull", "admin"],
+          "properties": {
+            "engagerGeneral": { "$ref": "#/$defs/hubUserId" },
+            "engagerOwner": { "$ref": "#/$defs/hubUserId" },
+            "retailEngager": { "$ref": "#/$defs/hubUserId" },
+            "execFull": { "$ref": "#/$defs/hubUserId" },
+            "admin": { "$ref": "#/$defs/hubUserId" }
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 22,
+      "maxItems": 22,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "itemId", "type", "ownerProfile", "scope", "sensitivity", "status", "dueOffsetDays", "links", "boardColumnAtT", "openAtT", "dueStateAtT", "removed", "backend"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^ACV-[A-Z-]{2,30}$" },
+          "itemId": { "type": "string", "format": "uuid" },
+          "type": { "enum": ["issue", "commitment", "risk"] },
+          "ownerProfile": { "type": "string", "maxLength": 40 },
+          "scope": { "enum": ["network", "retail-facing", "network-and-retail-facing"] },
+          "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+          "status": { "type": "string", "maxLength": 50 },
+          "dueOffsetDays": { "type": ["integer", "null"], "minimum": -365, "maximum": 365 },
+          "links": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["person", "role"],
+              "properties": {
+                "person": { "type": "string", "maxLength": 40 },
+                "role": { "type": "string", "maxLength": 60 }
+              }
+            }
+          },
+          "boardColumnAtT": { "enum": ["open", "in-progress", "overdue", "closed", null] },
+          "openAtT": { "type": "boolean" },
+          "dueStateAtT": { "enum": ["overdue", "due-soon", "none"] },
+          "removed": { "enum": [null, "soft-deleted", "archived"] },
+          "backend": { "const": "SYS-006" }
+        }
+      }
+    },
+    "views": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["viewId", "tester", "query", "door", "expected"],
+        "properties": {
+          "viewId": { "type": "string", "pattern": "^ACV-VIEW-[A-Z0-9-]{1,40}$" },
+          "tester": { "enum": ["engagerGeneral", "engagerOwner", "retailEngager", "execFull", "admin"] },
+          "door": { "enum": ["listAccountabilityItems", "getAccountabilityBoard"] },
+          "query": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "owner": { "type": "string", "maxLength": 40 },
+              "stakeholder": { "type": "string", "maxLength": 40 },
+              "stakeholderKind": { "enum": ["person", "organisation"] },
+              "role": { "type": "string", "maxLength": 60 },
+              "status": { "enum": ["all-open", "open", "in-progress", "overdue", "due-soon", "closed", "all"] },
+              "arrange": { "enum": ["owner", "column"] },
+              "column": { "enum": ["open", "in-progress", "overdue", "closed"], "description": "Replaces status only when status is all-open or absent; with any other status both apply (data-model section 5)." }
+            }
+          },
+          "expected": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["httpStatus"],
+            "properties": {
+              "httpStatus": { "enum": [200, 400, 403] },
+              "rows": { "type": "array", "maxItems": 3000, "items": { "type": "string", "format": "uuid" } },
+              "ownerGroupOrder": { "type": "array", "maxItems": 200, "items": { "type": ["string", "null"] } },
+              "pinnedGroupOf": { "type": "object", "maxProperties": 3000, "additionalProperties": { "enum": ["overdue", "due-soon", null] } },
+              "columns": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["column", "rows", "total"],
+                  "properties": {
+                    "column": { "enum": ["open", "in-progress", "overdue", "closed"] },
+                    "rows": { "type": "array", "maxItems": 25, "items": { "type": "string", "format": "uuid" } },
+                    "total": { "type": "integer", "minimum": 0, "maximum": 3000 }
+                  }
+                }
+              },
+              "total": { "type": "integer", "minimum": 0, "maximum": 3000 },
+              "droppedFilters": { "type": "integer", "minimum": 0, "maximum": 3 },
+              "complete": { "type": "boolean" },
+              "absentCaseIds": { "type": "array", "maxItems": 22, "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "ownerChoices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engagerGeneral", "engagerOwner", "retailEngager", "execFull"],
+      "properties": {
+        "engagerGeneral": { "$ref": "#/$defs/ownerList" },
+        "engagerOwner": { "$ref": "#/$defs/ownerList" },
+        "retailEngager": { "$ref": "#/$defs/ownerList" },
+        "execFull": { "$ref": "#/$defs/ownerList" }
+      }
+    },
+    "refusals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["refusalId", "tester", "method", "path", "expectedStatus", "storeChanged"],
+        "properties": {
+          "refusalId": { "type": "string", "pattern": "^ACV-REF-[A-Z0-9-]{1,40}$" },
+          "tester": { "enum": ["engagerGeneral", "engagerOwner", "retailEngager", "execFull", "admin"] },
+          "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+          "path": { "type": "string", "maxLength": 300 },
+          "expectedStatus": { "enum": [200, 400, 403, 404] },
+          "expectedDroppedFilters": { "type": "integer", "minimum": 0, "maximum": 3 },
+          "storeChanged": { "const": false }
+        }
+      }
+    },
+    "logged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engagerGeneral", "engagerOwner", "retailEngager", "execFull"],
+      "properties": {
+        "engagerGeneral": { "$ref": "#/$defs/caseList" },
+        "engagerOwner": { "$ref": "#/$defs/caseList" },
+        "retailEngager": { "$ref": "#/$defs/caseList" },
+        "execFull": { "$ref": "#/$defs/caseList" }
+      }
+    },
+    "connectorTests": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 60,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["door", "fault", "expectedStatus", "expectedProblem"],
+        "properties": {
+          "door": { "enum": ["listAccountabilityItems", "getAccountabilityBoard", "listAccountabilityOwners"] },
+          "fault": { "enum": ["down", "slow", "throttled", "bad_data", "duplicate"] },
+          "expectedStatus": { "enum": [200, 429, 503] },
+          "expectedProblem": { "enum": [null, "throttled", "unavailable"] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "castRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "recordId"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^PACK-(PER|ORG)-[0-9]{3,4}$" },
+        "recordId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "hubUserId": { "type": "string", "format": "uuid" },
+    "ownerList": { "type": "array", "maxItems": 200, "items": { "type": "string", "format": "uuid" } },
+    "caseList": { "type": "array", "maxItems": 22, "items": { "type": "string", "pattern": "^ACV-[A-Z-]{2,30}$" } }
+  }
+}

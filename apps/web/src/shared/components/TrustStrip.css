@@ -7,6 +7,8 @@
   padding: var(--space-1) 0;
   border-top: 1px solid var(--component-trust-border);
   color: var(--component-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-body);
 }
 
 .trust-strip-part {

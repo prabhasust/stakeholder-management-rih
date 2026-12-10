@@ -222,3 +222,51 @@ No code or test was changed. Each failure needs a decision from a person. Source
 | `tests/integration/records-offline.test.ts` "passes" (31 s) | The log shows CON-08 `listRecords` timing out (25.7 s, 2 retries) and an `appendAccessLogEntry` timeout of 8 s. Not diagnosed; probably load or timing, and the seed-review refusal may also play a part. Inferred. | Re-run after the GEN-012 record exists; if it still fails, investigate separately. |
 
 See `governance/stops/2026-12-05-014-seed-review.md` for the options.
+
+## Verify failure (fix-failures round)
+
+Not fixed: this needs a person.
+
+- Root cause: the synthetic seed changed in this feature, and the seed `GEN-022` has no review record. The
+  start-up check (`startSystem`, `tests/helpers/started-system.ts:401`) refuses with: "A person must review it and
+  write the record at governance/approvals/004-sign-in-with-entra/directory-review-GEN-022.yaml".
+  That path is human-owned, so I did not write it.
+- Effect: every suite that starts the local system fails at set-up and its tests are skipped
+  (risk-ring-fence, local-start*, access-started-backend, started-system-helper, register-pack-internal-people and others).
+- Second effect, same change: committed generated files differ from what the generator builds
+  (`tests/unit/f009-pack.test.ts`, `every-change-kind.yaml`). Regenerating them will change seed hashes, so do it
+  after the GEN-022 review decides what the seed should be.
+- Not checked: `use-shell-session.test.tsx` (1 failure) and `framework-pack-items.test.ts` (1 failure); I did not
+  find their causes. They may be separate.
+- Next: a person reviews GEN-022 and writes the record, then regenerate the synthetic pack and re-run verify.
+
+---
+
+# F-021 verification failure triage (fix-failures, one attempt)
+
+No code or test was changed. Source: `.sdd-verify/verify.log`. I could not re-run any test in this session, because the vitest command needed approval that was not given.
+
+**Observed in the log:** lint and type-check passed. The full `vitest run` failed in about 25 files, and the log ends without a summary line, so the run may have been cut short. The reporter shows failed test names only, with no error text.
+
+**Failed files include:**
+- Seed and generator checks: `f009-pack`, `framework-pack-items`, `flows-seed-reconcile` (byte-identical build), `identity-seed-review`, `supplied-list-build`, `timeline-merge`.
+- Started-system checks: `local-start*`, `start-command`, `started-system-helper`, `access-started-backend`, `local-smoke-start`.
+- Faults and access checks: `register-write-faults` (33 failed), `risk-faults` (57), `commitment-faults` (9), `access-mock-parity`, `access-role-matrix`, `f009-every-change-kind` (8 of 8).
+- Many other system and security files show only skipped tests, which fits a backend that did not start.
+
+**Inferred cause (not confirmed):** the working tree has about 150 uncommitted changes, mostly regenerated files under `data/synthetic/`, plus `connectors/record-store/` and the web app's record types. This matches the F-014 triage above: regenerated seeds with no recorded human review (GEN-009-R2, GEN-012) make the started system refuse to start and the byte-for-byte seed checks fail. The skipped system tests follow from that.
+
+**Who decides:** a person. The review records are under `governance/approvals/**`, which is human-owned. I cannot tie the regenerated data to an F-021 task. A person should decide whether to keep or discard those uncommitted changes, then re-run the failed files one at a time.
+
+## Update (fix-failures, later attempt)
+
+I again could not re-run any test, because `npx vitest` needs approval in this session. I changed no code or test.
+
+**Observed in the current `.sdd-verify/verify.log`:** the visible failures are few.
+- `f009-pack.test.ts`, 2 tests: the generator build is not byte-identical to the committed files. It fails fast (2.5 s and 5 ms), so this is a real mismatch and not a timeout. The working tree has uncommitted changes to `data/synthetic/answer-key/access-answer-key.json` and `data/synthetic/directory/generation-log.json`.
+- `commitment-pack.test.ts`, 1 test (`fr_032 each named case is in the seed...`): it stopped at 5012 ms, which is the default 5 s timeout. This is probably load, not logic.
+- Three started-system tests (`reports ready for mock-control...`, `writes the time taken...`, `a fixture hub user can be issued a token...`): each stopped at about 5 s. The cause is probably the same: the system start-up is slow under load, or the start refused to run.
+
+The log has no assertion text, so none of these causes is confirmed.
+
+**Next human action:** decide whether to keep the regenerated `data/synthetic/` files. Then re-run `f009-pack`, `commitment-pack` and the started-system file one at a time, with a longer timeout for the 5 s cases.

@@ -1,7 +1,28 @@
 // Who may see a record, and the scope a link takes (data-model section 6, AM-04, AM-06; FR-008, FR-009, FR-014).
-// The same rule as F-005's RS-09: the clearance test applies to every scope, hub-wide included. Pure.
+// The same rule as F-005's RS-09: the clearance test applies to every scope, hub-wide included. F-018 adds the
+// owner-only rule for tables whose canonical schema names an owner column. Nothing is read but the canonical schemas.
+import { loadTableSchema } from "../canonical-model/schemas";
+import { ALL_TABLE_NAMES } from "../canonical-model/types";
 import type { UserAccess } from "./user-access";
 import { higherOf, isAtLeast, type Scope, type Sensitivity } from "./vocabulary";
+
+// The owner field of each owner-only table, by the store's table name. Read once: the schemas do not change.
+let ownerFields: Map<string, string> | undefined;
+
+/** F-018 CR-F018-02 A: the field naming a row's owner, or nothing for a table that is not owner-only. */
+export function ownerFieldOf(storeTable: string): string | undefined {
+  ownerFields ??= new Map(ALL_TABLE_NAMES.map(loadTableSchema)
+    .flatMap((schema) => (schema["x-owner-column"] ? [[schema["x-table"], schema["x-owner-column"]] as const] : [])));
+  return ownerFields.get(storeTable);
+}
+
+/**
+ * F-018 FR-041: a row of an owner-only table that belongs to someone else. A row with no owner belongs to nobody, so
+ * it counts as another's (fail closed). The rule only narrows: the owner is still judged by role, scope and level.
+ */
+export function isAnotherUsersRow(user: UserAccess, record: { table: string; owner?: string }): boolean {
+  return ownerFieldOf(record.table) !== undefined && record.owner !== user.hubUserId;
+}
 
 /**
  * Whether the user may see a record of this scope and level. A record with no scope or no level is visible to

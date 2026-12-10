@@ -6,14 +6,18 @@
   "x-table": "srih_commitment",
   "x-scope-rule": "no-parent",
   "x-includes": ["common", "responsible"],
-  "x-required-on-create": ["title", "madeBy", "scope", "sensitivity", "responsiblePerson"],
+  "x-required-on-create": ["title", "madeBy", "dueDate", "status", "scope", "sensitivity", "responsiblePerson"],
   "properties": {
     "title": { "type": "string", "maxLength": 200, "x-data-class": "general" },
     "madeBy": { "type": "string", "enum": ["client", "stakeholder"], "x-data-class": "general" },
     "description": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
     "closureNote": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
     "dueDate": { "type": "string", "format": "date", "x-data-class": "general" },
-    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
-    "sourceInteraction": { "type": "string", "format": "uuid", "x-data-class": "general" }
+    "status": { "type": "string", "enum": ["open", "in-progress", "done", "cancelled"], "x-data-class": "general" },
+    "sourceInteraction": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "removal": { "type": ["string", "null"], "enum": ["archived", "soft-deleted", null], "x-data-class": "general" },
+    "dueDateSetOn": { "type": "string", "format": "date", "x-data-class": "general" },
+    "closedBy": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "closedOn": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general" }
   }
 }

@@ -12,7 +12,9 @@ export type Situation =
   | "duplicate"
   | "slow_notice"
   | "time_limit"
-  | "session_timeout";
+  | "session_timeout"
+  // F-018: single sign-on in the Teams tab did not work.
+  | "teams_failed";
 
 /** A sign-in that ended in one of the situations above, with the wait time when the identity service gave one. */
 export class SignInError extends Error {

@@ -89,14 +89,14 @@ describe("TS-36 feature pages (CR-F014-03)", () => {
   });
 
   it("fr_001 an item that is not built still shows the not-ready-yet page", () => {
-    expect(decide("/priority-map", ["engager"]).kind).toBe("not_ready_yet");
+    expect(decide("/issues", ["engager"]).kind).toBe("not_ready_yet");
   });
 
   it("fr_004 a sub-path of an item whose registration does not own sub-paths, or that has none, is still not found", () => {
     registerStakeholdersPage();
     unregisterAll.push(registerFeaturePage("organisations", { ownsSubPaths: false, render: () => ({ title: "Organisations", content: null }) }));
     expect(decide("/organisations/O-1", ["engager"]).kind).toBe("not_found");
-    expect(decide("/priority-map/X", ["engager"]).kind).toBe("not_found");
+    expect(decide("/issues/X", ["engager"]).kind).toBe("not_found");
   });
 
   it("T-16 a role that may not use Stakeholders never reaches a page under it, and gets one answer whatever the id", () => {
@@ -114,5 +114,63 @@ describe("TS-36 feature pages (CR-F014-03)", () => {
   it("fr_004 with no registration, sub-paths are decided exactly as F-010 decided them", () => {
     expect(decide("/stakeholders/people/P-1", ["engager"]).kind).toBe("not_found");
     expect(decideRoute("/stakeholders/ABC", ["engager"], NAVIGATION_CATALOGUE, rows).kind).toBe("not_found");
+  });
+});
+
+// T005 (TS-05 route part; FR-025, FR-026; CR-F016-04 part A): F-016 builds the Interactions item. Written first: it
+// fails until T009 makes `interactions` built in the catalogue. The page's own routes are decided the same way
+// F-014's are: an item that declares `ownsSubPaths` gets its sub-paths, and an item that is hidden does not.
+describe("TS-05 the Interactions item and its routes (CR-F016-04 A)", () => {
+  const INTERACTION_ID = "5eed0003-0000-4000-8000-000000000101";
+  const ROUTES = ["/interactions", `/interactions/${INTERACTION_ID}`, `/interactions/${INTERACTION_ID}/edit`, "/interactions/new", "/interactions/removed"];
+
+  /** Registers a test page for the Interactions item that owns every address under it. */
+  function registerInteractionsPage(ownsSubPaths = true): void {
+    unregisterAll.push(registerFeaturePage("interactions", {
+      ownsSubPaths,
+      render: (path) => ({ title: "Interactions", content: <p data-testid="test-interaction-page">{path}</p> }),
+    }));
+  }
+
+  it("fr_025 Interactions is built in the catalogue, and the items F-014 built still are", () => {
+    const built = NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey);
+    expect(built).toEqual(expect.arrayContaining(["home", "stakeholders", "organisations", "interactions"]));
+  });
+
+  it("fr_025 a registered interactions item shows its page, not the not-ready-yet page", () => {
+    registerInteractionsPage();
+    const decision = decide("/interactions", ["engager"]);
+    expect(decision).toMatchObject({ kind: "item_page", item: { itemKey: "interactions" } });
+    render(<>{pageFor(decision, "/interactions").content}</>);
+    expect(screen.getByTestId("test-interaction-page").textContent).toBe("/interactions");
+  });
+
+  it("fr_025 each of the five interaction addresses is decided item_page for an item that declares ownsSubPaths, and reaches the page", () => {
+    registerInteractionsPage();
+    for (const path of ROUTES) {
+      const decision = decide(path, ["engager"]);
+      expect(decision, path).toMatchObject({ kind: "item_page", item: { itemKey: "interactions" } });
+      render(<>{pageFor(decision, path).content}</>);
+      expect(screen.getByTestId("test-interaction-page").textContent, path).toBe(path);
+      cleanup();
+    }
+  });
+
+  it("fr_025 a sub-path of an interactions page that does not own sub-paths is not found", () => {
+    registerInteractionsPage(false);
+    for (const path of ROUTES.slice(1)) expect(decide(path, ["engager"]).kind, path).toBe("not_found");
+  });
+
+  it("fr_025 a sub-path for an item the role may not use is not found: the same refusal as the item, naming no interaction", () => {
+    registerInteractionsPage();
+    const item = decide("/interactions", ["compliance_reviewer"]);
+    expect(item.kind).toBe("refused");
+    for (const path of ROUTES.slice(1)) expect(decide(path, ["compliance_reviewer"]), path).toEqual(item);
+  });
+
+  it("fr_025 an address under an unrelated item is still not found", () => {
+    registerInteractionsPage();
+    expect(decide("/interactions-archive/1", ["engager"]).kind).toBe("not_found");
+    expect(decide("/issues/1", ["engager"]).kind).toBe("not_found");
   });
 });
