@@ -263,3 +263,11 @@ Only test-writing tasks that create new files are marked `[P]`:
 | `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` | the same | `a67fcde47a33` |
 | `design/design-system.md` | version 2 | `36081df7bf72` |
 | `specs/051-design-system-families-for/plan.md` | merged F-051 | `e9fecf067cea` |
+
+## Phase 13: Convergence
+
+Open work T018 to T040 is already listed above and is not repeated. These items are gaps no existing task covers (found at converge, 10 Dec 2026).
+
+- [ ] T041 [FR-009, FR-010, FR-001, US1-s10] CRITICAL-path decision first (a person decides, then build): `commitment.reminders` is stored by F-021 as `{"offsetsDays":[-7,-1,0],"overdueEveryDays":7}` but `data-model.md` §4, CR-12, T021, T022 and T028 say `[7,1,0]`; make the settings catalogue, the migration "already set" check and T021's expectations read the object form, or raise a CR to change F-021's contract — `data-model.md` §4, `packages/commitment-rules/reminder-schedule.ts`, `tests/unit/admin-migration.test.ts` (test: the migration check and the Settings editor accept the stored object and F-021's reminder tests stay green) per implementation-notes A-T015-01 (contradicts)
+- [ ] T042 [FR-003, FR-005, FR-008] Resolve the two red tests in `tests/system/interaction-types-topics.test.ts` (503 since RS-26 judges types against `srih_interactiontypes` rows while F-016's door still reads setting `interaction.types`); a person chooses (a) add the type through F-034's reference-value door, or (b) keep the setting as a second source in the mock; do not skip or loosen the tests; after T020 — `tests/system/interaction-types-topics.test.ts`, `mocks/record-store/record-rules.ts` (test: both tests pass) per plan: D-03 move of F-016 to the rows (contradicts)
+- [ ] T043 [NFR-INT-11, FR-031] Re-run the whole suite after the GEN-025 and GEN-009-R15 review records exist, because T015's roughly 80 reds were only sampled; list each remaining red, fix those F-034 caused, and record the rest in `implementation-notes.md` — `S/implementation-notes.md` (test: `npm run build`, `test`, `lint`, `type-check` and the security scan all pass, or each red is explained) per plan: verification (partial)

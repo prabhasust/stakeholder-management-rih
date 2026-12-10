@@ -47,8 +47,9 @@ describe("TS-30 the commitments of the pack (FR-032 items 1 to 10a)", () => {
     expect(counts).toEqual(COUNTS);
     expect(layout().commitments).toHaveLength(64);
     expect(newRecords()).toHaveLength(64);
-    // F-026 adds 10 commitments of its own (accountability-plan.json): 108 = 98 + 10 at pack 2.17.0.
-    expect(rowsOf("srih_commitments")).toHaveLength(108);
+    // F-026 adds 10 commitments of its own (accountability-plan.json): 108 = 98 + 10 at pack 2.17.0;
+    // F-034 adds 1 more (the migrated commitment with no due date, admin-items.ts): 109.
+    expect(rowsOf("srih_commitments")).toHaveLength(109);
     expect(new Set(layout().commitments.map((one) => one.caseId)).size).toBe(64);
   });
 
