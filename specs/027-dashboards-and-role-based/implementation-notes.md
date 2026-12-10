@@ -670,3 +670,7 @@ failed after T074. Its rule for a request with no `to` date was changed to FR-00
   the F-051 G3 and needs a change request, as CR-F024-07 did for the F-048 limit) and `design-words` (expects the Home
   "next meetings" words in `HomeBoard.tsx`; they moved to `HomeRowCards.tsx` on the base, and neither file changed on
   either side of this merge).
+
+### Decision CR-F027-05 (coordinator under DLG-001, 11 Dec 2026): F-051 families answer-key pack version pattern
+
+At pack 2.20.0 the F-051 schema specs/051-design-system-families-for/contracts/families-answer-key.schema.json refused the answer key, because its packVersion pattern only allowed 2.0 to 2.19. The pattern now allows any 2.x.y (^2\.[0-9]+\.[0-9]+$), so later pack raises do not hit the same wall. The pattern only checks the version shape; the families key content is unchanged. A change to an approved F-051 contract, re-approved at the F-027 code gate.
