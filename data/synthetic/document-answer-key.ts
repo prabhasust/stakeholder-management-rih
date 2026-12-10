@@ -167,7 +167,8 @@ export function createDocumentAnswerKey(inputs: DocumentAnswerKeyInputs): Docume
 
   const pages: Json[] = [];
   for (const document of [...own, ...earlier]) {
-    if (document.caseId.startsWith(`${plan.cap.caseId}-`)) continue;
+    // The 501 documents of the cap case are records only, with no file and so no page address: none of them has a page.
+    if (document.caseId === plan.cap.caseId || document.caseId.startsWith(`${plan.cap.caseId}-`)) continue;
     for (const persona of plan.personas) pages.push(pageCase(document.caseId, persona, document));
   }
   for (const [caseId, target] of Object.entries(layout.linkTargets)) {
