@@ -1,0 +1,381 @@
+openapi: 3.1.0
+info:
+  title: SRIH AI capture doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-020 FR-001 to FR-031. Two new doors and three shared shapes, served by services/bff (ADR-F020-02). Written before
+    code (P5). Names, states and limits are defined once in specs/020-ai-capture-inbound/data-model.md and are spelled
+    the same here. Every door follows F-018's capture conventions, reused, not copied (capture-bff.openapi.yaml 1.0.0
+    description): identity and roles come only from the validated token; the capture role check (FR-040 of F-018) runs
+    first and a user without it is refused 403 not_allowed (field capture) with nothing read; capture items are
+    owner-only, so another user's item is answered exactly as a missing one (404, one body); a reply that returns a
+    capture record at the restricted level or in a ring-fenced scope writes one access-log entry and is refused 503
+    log_unavailable if it cannot be written. Source content and the assistant's reply are data and are never acted on
+    (FR-029). Nothing here calls a Microsoft service or the assistant from the browser (NFR-INT-06, D14): the backend
+    reaches SYS-009 only through CON-11 as the signed-in user (FR-030). Every refusal is F-006's Problem with `field`
+    naming the reason below and `detail` in plain English.
+    Shapes used by other features' doors (by change request, not by editing their files) - ConfirmAiPart is added to
+    F-018's ConfirmRequest as the optional property `ai` (CR-F020-03); PrivacySignOff is added to F-019's
+    AiFieldModeChange as the optional property `privacySignOff` (CR-F020-02).
+  x-srih-feature: F-020
+  x-srih-reasons:
+    capture: 403 not_allowed. "Capture is not part of your role." (F-018's reason, reused)
+    item_closed: 409 conflict. "This item is no longer waiting. Open your capture inbox again." (F-018's reason, reused)
+    ai_values_unresolved: 400 bad_request, field ai. "Decide on each AI suggestion before saving - <names of the values still waiting>." Nothing is saved (FR-011).
+    ai_outcome_mismatch: 400 bad_request, field ai. "An AI suggestion changed on this page. Open the item again." Sent when an outcome does not match the values sent (data-model section 6; rules AC-02 to AC-05 in plan.md). Nothing is saved.
+    ai_value_unknown: 400 bad_request, field ai. "An AI suggestion on this page is no longer available. Open the item again." A valueId that is not a shown value of this item's stored proposal. Nothing is saved.
+    commitment_incomplete: 400 bad_request, field ai. "A commitment needs a title, who made it, an owner, a due date and a status before you accept it." (FR-020). Nothing is saved.
+    owner_cannot_own: 400 bad_request, field ai. F-021's words (reused). Nothing is saved.
+    commitments_not_allowed: 403 not_allowed, field ai. "Your role cannot create commitments." A commitment sent by a user whose role may not create one. Nothing is saved. Logged.
+    sentiment_masked: 403 not_allowed, field ai. "Your role cannot set sentiment." A sentiment sent by a user without the column profile. Nothing is saved. Logged.
+    privacy_sign_off_required: 422, field privacySignOff. "The privacy review must be signed before sentiment suggestions can be switched on." (data-model SM-03). Nothing changes. Logged.
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004): over the limit, 429 throttled with Retry-After of 1 to 60 seconds and no hub data. requestCaptureProposal
+  runs at most once at a time per item in this process (data-model section 5.2): a second request while one runs
+  answers 200 with proposalState preparing at once and does nothing. finishCaptureFollowUps runs at most once at a time
+  per user: a second request answers 200 with state running. CON-11's per-user request limit and the assistant's own
+  throttle are not passed through as 429: they give 200 with proposalState not_available (FR-024).
+paths:
+  /api/v1/capture/items/{id}/proposal:
+    post:
+      operationId: requestCaptureProposal
+      security:
+        - HubUserToken: []
+      summary: The AI proposal for one of the user's capture items, asked for once on first opening (FR-001 to FR-008, FR-015, FR-018, FR-022, FR-024 to FR-026)
+      description: >
+        Called by the review screen after openCaptureItem (F-018) has returned, so the review is usable at once and never
+        waits for this call (FR-008). POST because the first call may ask the assistant and write the proposal (not
+        safe). Order - (1) capture role check; own item (user eq me), else 404; item not new gives 200 closed.
+        (2) A stored proposal (aiProposal state stored) is returned after the check of data-model section 6, as the
+        user, with no assistant call and no new log row (FR-002, NFR-INT-03). (3) Otherwise this is a proposal request
+        and writes exactly one AI query entry (data-model section 9) - source type note gives not_for_notes (no note text
+        is sent, FR-004); AI switched off, or every capture field Off, gives switched_off; a matched meeting whose user
+        is not opted in gives opted_out; an email or meeting that cannot be read as the user gives source_gone; else the
+        hub claims the item (aiProposal requested, If-Match), reads the source as the user (F-018 rules), asks CON-11
+        proposeCaptureFields with only the fields in Suggest mode for this user (no sentiment without the column
+        profile), checks every value (PC-01 to PC-09), writes one log row per value kept in one change set by the
+        ai-suggestion-log-writer, marks the item stored, and returns the view. Any assistant failure or refusal gives
+        not_available, writes no row, and leaves the item to be asked again at the next opening (FR-026). A reply that
+        arrives after the item was confirmed or dismissed is discarded unlogged and gives closed (FR-008). A second call
+        while one runs gives preparing. The reply never holds a value of a field that is Off, a value that failed a check,
+        or anything the user may not open (FR-005, FR-025, FR-028). No kept reply - every call is decided and checked
+        again as the user (P7).
+      x-srih-door-kind: write
+      x-srih-access-probe: capture
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      requestBody:
+        required: false
+        description: No body. A body, if sent, must be empty JSON ({}); anything else is 400 (field body).
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmptyBody'}
+      responses:
+        '200':
+          description: The proposal view in one of the states of data-model section 1.3.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CaptureProposalView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/capture/ai-follow-ups/runs:
+    post:
+      operationId: finishCaptureFollowUps
+      security:
+        - HubUserToken: []
+      summary: Finish the second phase of the user's confirmed items (accepted commitments, log outcomes) (FR-016, FR-021)
+      description: >
+        Called by the web app's session tick (F-018 capture-ports.md section 5, after the attachment retries;
+        CR-F020-03) and once straight after a confirm. For each of the user's own items whose aiProposal state is
+        confirming (at most 10 a run, oldest first) - creates each pending commitment through F-021's rules as the user
+        with its fixed id (an existing one is not created again), then records the outcome of every log row in one
+        change set by the ai-suggestion-log-writer (a row already recorded is left as it is), then empties aiProposal.
+        A step that fails is left for the next run; nothing is doubled (NFR-INT-03). A commitment that F-021's rules now
+        refuse (for example the owner may no longer own it) is not created; its row is recorded rejected and the run
+        counts it in refused (plan.md DEC-F020-06). A second request while one runs answers running and does nothing.
+      x-srih-door-kind: write
+      x-srih-access-probe: capture
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      requestBody:
+        required: false
+        description: No body, or empty JSON ({}).
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmptyBody'}
+      responses:
+        '200':
+          description: What the run did.
+          headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FollowUpRun'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Date:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/Date'
+    Uuid:
+      type: string
+      format: uuid
+      x-data-class: general
+    EmptyBody:
+      type: object
+      additionalProperties: false
+      maxProperties: 0
+    ProposalState:
+      type: string
+      enum: [shown, preparing, switched_off, not_available, not_for_notes, opted_out, source_gone, closed]
+      description: data-model section 1.3. The screen's words for each are in contracts/ai-capture-screens-ui.md.
+      x-data-class: general
+    AiField:
+      type: string
+      enum: [summary, sentiment, topics, people, organisations, roles, deadlines]
+      description: The AI-enabled capture fields (F-019 AI_ENABLED_FIELDS; data-model section 1.1).
+      x-data-class: general
+    Span:
+      type: object
+      additionalProperties: false
+      required: [start, end]
+      description: Character offsets into the plain text of the original's body as the hub sent it (data-model section 3.2). No source text.
+      properties:
+        start: {type: integer, minimum: 0, maximum: 32000, x-data-class: general}
+        end: {type: integer, minimum: 1, maximum: 32000, x-data-class: general}
+    SummaryValue:
+      type: object
+      additionalProperties: false
+      required: [text, spans]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 4000, description: Plain text; rendered as text, never HTML or markdown links., x-data-class: restricted}
+        spans: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/Span'}}
+    SentimentValue:
+      type: object
+      additionalProperties: false
+      required: [sentiment]
+      description: Present only for a holder of the column profile (FR-022); for anyone else no sentiment value exists in any reply.
+      properties:
+        sentiment: {type: string, enum: [positive, neutral, negative], x-data-class: opinion}
+    TopicValue:
+      type: object
+      additionalProperties: false
+      required: [topicId, name]
+      properties:
+        topicId: {$ref: '#/components/schemas/Uuid'}
+        name: {type: string, maxLength: 200, description: The topic's name as read now., x-data-class: general}
+    PersonValue:
+      type: object
+      additionalProperties: false
+      required: [personId, name, personType]
+      properties:
+        personId: {$ref: '#/components/schemas/Uuid'}
+        name: {type: string, maxLength: 200, description: fullName as read as the user (hidden fields masked by F-006)., x-data-class: general-personal}
+        personType: {type: string, enum: [external, internal], x-data-class: general-personal}
+    OrganisationValue:
+      type: object
+      additionalProperties: false
+      required: [organisationId, name, personId]
+      properties:
+        organisationId: {$ref: '#/components/schemas/Uuid'}
+        name: {type: string, maxLength: 200, x-data-class: general}
+        personId: {$ref: '#/components/schemas/Uuid'}
+    RoleValue:
+      type: object
+      additionalProperties: false
+      required: [personId, roleId, roleName]
+      properties:
+        personId: {$ref: '#/components/schemas/Uuid'}
+        roleId: {$ref: '#/components/schemas/Uuid'}
+        roleName: {type: string, maxLength: 200, x-data-class: general}
+    DraftCommitment:
+      type: object
+      additionalProperties: false
+      required: [title, madeBy, dueDate, dateAsWritten, owner, status]
+      description: data-model section 4. Never a record before confirm (P-05).
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200, x-data-class: restricted}
+        madeBy: {type: string, enum: [client, stakeholder], x-data-class: general}
+        dueDate: {oneOf: [{$ref: '#/components/schemas/Date'}, {type: 'null', x-data-class: general}]}
+        dateAsWritten: {type: [string, 'null'], maxLength: 100, x-data-class: restricted}
+        owner:
+          oneOf:
+            - {$ref: '#/components/schemas/HubPersonRef'}
+            - {type: 'null', x-data-class: general}
+        status: {type: string, enum: [open], x-data-class: general}
+    HubPersonRef:
+      type: object
+      additionalProperties: false
+      required: [personId, name]
+      properties:
+        personId: {$ref: '#/components/schemas/Uuid'}
+        name: {type: string, maxLength: 200, x-data-class: general-personal}
+    ProposedValue:
+      type: object
+      additionalProperties: false
+      required: [valueId, field, valueState, aiSuggested, value]
+      description: >
+        One stored, unresolved value that passed every check for this user now. valueId is its log row's id. valueState
+        is always ai_suggested in a reply; the browser keeps accepted, edited and rejected until confirm (data-model
+        section 1.2). aiSuggested is always true and drives the AI label (FR-009). The shape of value follows field.
+      properties:
+        valueId: {$ref: '#/components/schemas/Uuid'}
+        field: {$ref: '#/components/schemas/AiField'}
+        valueState: {type: string, enum: [ai_suggested], x-data-class: general}
+        aiSuggested: {type: boolean, enum: [true], x-data-class: general}
+        value:
+          oneOf:
+            - {$ref: '#/components/schemas/SummaryValue'}
+            - {$ref: '#/components/schemas/SentimentValue'}
+            - {$ref: '#/components/schemas/TopicValue'}
+            - {$ref: '#/components/schemas/PersonValue'}
+            - {$ref: '#/components/schemas/OrganisationValue'}
+            - {$ref: '#/components/schemas/RoleValue'}
+            - {$ref: '#/components/schemas/DraftCommitment'}
+      allOf:
+        - if: {properties: {field: {const: summary}}}
+          then: {properties: {value: {$ref: '#/components/schemas/SummaryValue'}}}
+        - if: {properties: {field: {const: sentiment}}}
+          then: {properties: {value: {$ref: '#/components/schemas/SentimentValue'}}}
+        - if: {properties: {field: {const: topics}}}
+          then: {properties: {value: {$ref: '#/components/schemas/TopicValue'}}}
+        - if: {properties: {field: {const: people}}}
+          then: {properties: {value: {$ref: '#/components/schemas/PersonValue'}}}
+        - if: {properties: {field: {const: organisations}}}
+          then: {properties: {value: {$ref: '#/components/schemas/OrganisationValue'}}}
+        - if: {properties: {field: {const: roles}}}
+          then: {properties: {value: {$ref: '#/components/schemas/RoleValue'}}}
+        - if: {properties: {field: {const: deadlines}}}
+          then: {properties: {value: {$ref: '#/components/schemas/DraftCommitment'}}}
+    CaptureProposalView:
+      type: object
+      additionalProperties: false
+      required: [proposalState, values, notKnownNames, mayCreateCommitments]
+      properties:
+        proposalState: {$ref: '#/components/schemas/ProposalState'}
+        requestId: {oneOf: [{$ref: '#/components/schemas/Uuid'}, {type: 'null', x-data-class: general}], description: The stored proposal's request identifier; null unless proposalState is shown.}
+        values: {type: array, maxItems: 52, description: Empty unless proposalState is shown., items: {$ref: '#/components/schemas/ProposedValue'}}
+        notKnownNames: {type: array, maxItems: 10, description: Names the assistant found that match no person the user may open, each occurring in the source text (DEC-F020-08)., items: {type: string, maxLength: 80, x-data-class: restricted}}
+        mayCreateCommitments: {type: boolean, description: False when the user's role may not create commitments; then no deadlines value is in values (FR-020)., x-data-class: general}
+    ValueOutcome:
+      type: object
+      additionalProperties: false
+      required: [valueId, valueState]
+      properties:
+        valueId: {$ref: '#/components/schemas/Uuid'}
+        valueState: {type: string, enum: [accepted, edited, rejected], x-data-class: general}
+    AcceptedCommitment:
+      type: object
+      additionalProperties: false
+      required: [valueId, title, madeBy, owner, dueDate, status]
+      description: An accepted or edited draft commitment, complete (FR-020). Created only in the second phase of confirm, through F-021's rules.
+      properties:
+        valueId: {$ref: '#/components/schemas/Uuid'}
+        title: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
+        madeBy: {type: string, enum: [client, stakeholder], x-data-class: general}
+        owner: {$ref: '#/components/schemas/Uuid'}
+        dueDate: {$ref: '#/components/schemas/Date'}
+        status: {type: string, enum: [open, in-progress], x-data-class: general}
+    ConfirmAiPart:
+      type: object
+      additionalProperties: false
+      required: [requestId, outcomes]
+      description: >
+        Added to F-018's ConfirmRequest as the optional property `ai` (CR-F020-03). Required when the item holds a stored
+        proposal with at least one value shown; refused otherwise (ai_value_unknown). Every value shown must have exactly
+        one outcome (else ai_values_unresolved, naming each). The server, not the browser, decides each link's role source
+        and each log row's outcome from the stored rows (plan.md rules AC-01 to AC-07).
+      properties:
+        requestId: {$ref: '#/components/schemas/Uuid'}
+        outcomes: {type: array, maxItems: 52, uniqueItems: true, items: {$ref: '#/components/schemas/ValueOutcome'}}
+        sentiment:
+          description: The interaction's sentiment after the user's decision. Only a holder of the column profile may send it (else 403 sentiment_masked).
+          oneOf:
+            - {type: string, enum: [positive, neutral, negative], x-data-class: opinion}
+            - {type: 'null', x-data-class: general}
+        commitments: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/AcceptedCommitment'}}
+    PrivacySignOff:
+      type: object
+      additionalProperties: false
+      required: [signer, date, reference]
+      description: Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment.
+      properties:
+        signer: {type: string, minLength: 1, maxLength: 200, x-data-class: general-personal}
+        date: {$ref: '#/components/schemas/Date'}
+        reference: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
+    FollowUpRun:
+      type: object
+      additionalProperties: false
+      required: [state, finished, stillWaiting, refused]
+      properties:
+        state: {type: string, enum: [ran, running], x-data-class: general}
+        finished: {type: integer, minimum: 0, maximum: 10, description: Items whose second phase is now done., x-data-class: general}
+        stillWaiting: {type: integer, minimum: 0, description: Items still to finish (a step failed or the run limit was reached)., x-data-class: general}
+        refused: {type: integer, minimum: 0, description: Accepted commitments F-021's rules refused at this run (recorded rejected)., x-data-class: general}
+  responses:
+    BadRequest:
+      description: An undeclared property or a body that is not empty (field named). Type urn:srih:problem:bad_request.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No token, or one that fails F-004's checks. Nothing is read; no AI query entry (DEC-F020-15). Type urn:srih:problem:not_signed_in.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: capture (no capture role or no team scope; nothing read). Logged like every refusal (AM-13); no AI query entry. Another user's item is never 403, always 404. Type urn:srih:problem:not_allowed.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: One body for a missing item, another user's item and an id that is not a capture item (FS-ACC-04). No AI query entry. Type urn:srih:problem:not_found.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: The backend's own limit, or a record-store throttle after the connector's retries (never the assistant's throttle, which is 200 not_available). Type urn:srih:problem:throttled.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: urn:srih:problem:unavailable (the record store down, slow or bad data), or log_unavailable (an access-log entry or the AI query entry could not be written; nothing is stored or returned). Nothing partial is returned. The assistant being down is never 503 here (200 not_available).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

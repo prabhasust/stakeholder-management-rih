@@ -32,7 +32,7 @@ A capture item is unconfirmed, and its email or meeting is not a hub record, so 
 
 ## Q2 — May pasted note text be sent to the assistant? (decided: option C for this build, product owner as compliance owner, 10 Dec 2026)
 
-**Decision**: not now. No pasted note text is sent to SYS-009 (FR-004). Emails and meetings get proposals; pasted notes do not, and the screen says so in plain words. FS-AIC-01 (pasted note source) and the AI part of FS-CAP-07 stay Partial in the Scope coverage table. The integration catalogue and F-019 are not changed.
+**Decision**: not now. No pasted note text is sent to SYS-009 (FR-004). Emails and meetings get proposals; pasted notes do not, and the screen says so in plain words. FS-AIC-01 (pasted note source) and the AI part of FS-CAP-07 stay Partial in the Scope coverage table. The integration catalogue and F-019 are not changed. **Baseline change request**: none is raised by F-020. Raising one for FS-AIC-01's pasted note source (and the AI part of FS-CAP-07) is the product owner's choice, to make later if wanted (plan stage, G2 note; `checklists/spec-changes.md` row 2).
 
 **Question**: FS-AIC-01 asks for proposals from pasted notes. Who approves sending the note text to SYS-009, and on what terms?
 
@@ -52,7 +52,7 @@ A capture item is unconfirmed, and its email or meeting is not a hub record, so 
 |---|---|---|
 | A | The compliance owner approves SYS-009 as a target for capture note text only. The catalogue owner adds the class to SYS-009 for that purpose, and F-019 FR-015 is changed by a change request. | Notes get proposals like emails. Needs a written approval and a catalogue change (human-owned). |
 | B | The note text is classified differently (for example `sensitive`), with column security kept on the stored field. | Changes F-005 and F-018 classification, a data handling change for the compliance owner. |
-| C | No AI on pasted notes. FS-AIC-01 and FS-CAP-07 stay Partial, and a baseline change request is raised. | Smallest build. Storyline C2 ("AI capture on messy notes") is not shown. |
+| C | No AI on pasted notes. FS-AIC-01 and FS-CAP-07 stay Partial; a baseline change request may be raised by the product owner later (none is raised by F-020). | Smallest build. Storyline C2 ("AI capture on messy notes") is not shown. |
 
 **Recommended default**: A. It is **not applied**, because it needs an approval and would change a control (a target's approved classes). Until it is decided, no note text is sent (FR-004). That is the rule today, not a default.
 

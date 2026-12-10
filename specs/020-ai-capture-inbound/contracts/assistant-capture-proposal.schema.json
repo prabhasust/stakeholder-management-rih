@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/f020/assistant-capture-proposal",
+  "title": "CON-11 capture proposal: the event value sent to SYS-009 and the event value it returns (F-020, CR-F020-02; data-model sections 7 and 1.1)",
+  "description": "Every scalar carries x-data-class; F-019's mapping.ts builds the outgoing data-class map from it, and a field with no class stops the contract load. Unknown properties are refused everywhere. For the reply, the connector first projects the received value onto the declared properties (dropping and counting the rest, FR-029), then validates; only a declared property out of its type or limits makes the reply bad_data. Text is data and is never acted on (FR-029).",
+  "$defs": {
+    "Party": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "address"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 80, "x-data-class": "general-personal" },
+        "address": { "type": "string", "maxLength": 254, "x-data-class": "general-personal" }
+      }
+    },
+    "AiField": {
+      "type": "string",
+      "enum": ["summary", "sentiment", "topics", "people", "organisations", "roles", "deadlines"],
+      "x-data-class": "general"
+    },
+    "CaptureProposalRequestValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestIdentifier", "sourceKind", "requestedFields", "subject", "body", "bodyCut", "instructionsVersion"],
+      "properties": {
+        "requestIdentifier": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "sourceKind": { "type": "string", "enum": ["email", "meeting"], "x-data-class": "general" },
+        "requestedFields": { "type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": { "$ref": "#/$defs/AiField" } },
+        "subject": { "type": "string", "maxLength": 255, "x-data-class": "restricted" },
+        "from": { "$ref": "#/$defs/Party" },
+        "to": { "type": "array", "maxItems": 25, "items": { "$ref": "#/$defs/Party" } },
+        "sentAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+        "organiser": { "$ref": "#/$defs/Party" },
+        "attendees": { "type": "array", "maxItems": 25, "items": { "$ref": "#/$defs/Party" } },
+        "startsAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+        "endsAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+        "body": { "type": "string", "maxLength": 32000, "x-data-class": "restricted" },
+        "bodyCut": { "type": "boolean", "x-data-class": "general" },
+        "instructionsVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" }
+      },
+      "allOf": [
+        { "if": { "properties": { "sourceKind": { "const": "email" } } },
+          "then": { "required": ["from", "to", "sentAt"], "not": { "anyOf": [ { "required": ["organiser"] }, { "required": ["attendees"] }, { "required": ["startsAt"] }, { "required": ["endsAt"] } ] } } },
+        { "if": { "properties": { "sourceKind": { "const": "meeting" } } },
+          "then": { "required": ["organiser", "attendees", "startsAt", "endsAt"], "not": { "anyOf": [ { "required": ["from"] }, { "required": ["to"] }, { "required": ["sentAt"] } ] } } }
+      ]
+    },
+    "Span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0, "maximum": 32000, "x-data-class": "general" },
+        "end": { "type": "integer", "minimum": 1, "maximum": 32000, "x-data-class": "general" }
+      }
+    },
+    "CaptureProposalReplyValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "type": "object", "additionalProperties": false, "required": ["text", "spans"],
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 20000, "description": "Accepted up to 20,000 (F-019's answer limit) so a long summary is dropped by PC-07, not refused as bad data.", "x-data-class": "restricted" },
+            "spans": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Span" } }
+          }
+        },
+        "sentiment": { "type": "string", "maxLength": 20, "description": "Inbound only (never sent). Checked against the scale by PC-05; 'mixed' or any other word is dropped, not refused. The catalogue's SYS-009 data_classes list no opinion; whether that list governs inbound values is DEC-F020-16 (catalogue owner, compliance owner).", "x-data-class": "opinion" },
+        "topics": { "type": "array", "maxItems": 50, "items": { "type": "object", "additionalProperties": false, "required": ["topicId"], "properties": { "topicId": { "type": "string", "format": "uuid", "x-data-class": "general" } } } },
+        "people": { "type": "array", "maxItems": 50, "items": { "type": "object", "additionalProperties": false, "required": ["name"], "properties": { "personId": { "type": "string", "format": "uuid", "x-data-class": "general" }, "name": { "type": "string", "maxLength": 200, "x-data-class": "restricted" } } } },
+        "organisations": { "type": "array", "maxItems": 50, "items": { "type": "object", "additionalProperties": false, "required": ["organisationId", "personId"], "properties": { "organisationId": { "type": "string", "format": "uuid", "x-data-class": "general" }, "personId": { "type": "string", "format": "uuid", "x-data-class": "general" } } } },
+        "roles": { "type": "array", "maxItems": 100, "items": { "type": "object", "additionalProperties": false, "required": ["personId", "roleId"], "properties": { "personId": { "type": "string", "format": "uuid", "x-data-class": "general" }, "roleId": { "type": "string", "format": "uuid", "x-data-class": "general" } } } },
+        "deadlines": {
+          "type": "array", "maxItems": 50,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["title", "madeBy"],
+            "properties": {
+              "title": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "A title over 200 characters fails PC-06 and the deadline is dropped (never cut).", "x-data-class": "restricted" },
+              "madeBy": { "type": "string", "enum": ["client", "stakeholder"], "x-data-class": "general" },
+              "dueDate": { "type": ["string", "null"], "maxLength": 40, "description": "Checked by PC-06; an invalid date drops the deadline.", "x-data-class": "general" },
+              "dateAsWritten": { "type": ["string", "null"], "maxLength": 100, "x-data-class": "restricted" },
+              "ownerPersonId": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

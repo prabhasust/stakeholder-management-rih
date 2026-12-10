@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/f020/ai-capture-seed",
+  "title": "Assistant mock seed (sys-009.json): the captureProposals array F-020 adds (CR-F020-02 on F-019's assistant-seed.schema.json and F-003's mock-seed schema; data-model section 10.4)",
+  "description": "Built by script from the AI capture answer key (FR-035); never written by hand (SYN-SEED-01). The mock answers a received source whose fingerprint matches an entry with its scripted reply, and anything else with no proposal (FR-027). Every scalar carries x-data-class.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["captureProposals"],
+  "properties": {
+    "captureProposals": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": { "$ref": "#/$defs/CaptureProposalEntry" }
+    }
+  },
+  "$defs": {
+    "CaptureProposalEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "sourceFingerprint", "sourceKind", "reply", "scriptedDifference", "extraActivities"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^CAP-C[0-9]{2,3}(-[0-9]+)?$", "x-data-class": "general" },
+        "sourceFingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$", "x-data-class": "general" },
+        "sourceKind": { "type": "string", "enum": ["email", "meeting"], "x-data-class": "general" },
+        "reply": { "$ref": "assistant-capture-proposal.schema.json#/$defs/CaptureProposalReplyValue" },
+        "scriptedDifference": {
+          "type": "string",
+          "enum": ["none", "wrong-role", "missed-soft-commitment", "sentiment-flipped", "unsupported-values", "out-of-rule-values"],
+          "description": "How the scripted reply differs from the answer key's truth, so the edit and reject paths are exercised (P-06).",
+          "x-data-class": "general"
+        },
+        "extraActivities": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Trap items only: content the hub must drop (FR-029) - an action, a link, an extra property, a write request event.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "plantId"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["action-activity", "write-refused-event", "extra-property", "link-message"], "x-data-class": "general" },
+              "plantId": { "type": "string", "pattern": "^(TRAP|CAP)-[A-Z0-9-]{1,40}$", "x-data-class": "general" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

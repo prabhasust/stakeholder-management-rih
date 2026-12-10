@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Draft, for review at G2
+**Status**: Approved at G2 (10 Dec 2026); changed at plan for the items in `checklists/spec-changes.md`, for re-approval at G3
 
 **Input**: User description: "Feature F-020 - AI capture (inbound). Create the feature with --number 20 --short-name ai-capture-inbound. Describe WHAT is wanted and why, never how it is built. Brief: FS section 6.5. A person approves every AI suggestion before it is used. Test data for every requirement comes from the synthetic data pack. Where the pack lacks what a requirement needs, extend the pack generator and the answer key in this feature; never write test data by hand. Out of scope: nothing stated Before you finish, run the specify list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds."
 
@@ -182,7 +182,7 @@ A proposal must never show a user anything they may not open. A hidden instructi
    
    **Source**: NFR-AI-08 and its acceptance; IT-37; SIM-DAT-07; MS-12; F-019 FR-021, FR-022.
 3. **Given** a reply from the assistant that holds anything other than proposed values for the listed fields (an action, a write or tool request, a link, an instruction, or an extra field), **When** the hub receives it, **Then** that part is discarded and never carried out, and the rest is treated as in scenario 2. **Source**: F-019 FR-021; BRU-02.
-4. **Given** each proposal request, **When** the assistant mock's field log is read, **Then** it received only the source content of that one item, read as its user, and the request identifier. It received no hidden-field content, no field of class `opinion`, `security` or `prohibited` (unless Q2 approves the note text), and nothing from another record. **Source**: SIM-MCK-10, SIM-MCK-12; F-019 FR-005, FR-015, FR-016; DC v2.4.0 handling table.
+4. **Given** each proposal request, **When** the assistant mock's field log is read, **Then** it received only the source content of that one item, read as its user, and the request identifier. It received no hidden-field content, no field of class `opinion`, `security` or `prohibited` (no note text is sent: Q2, option C), and nothing from another record. **Source**: SIM-MCK-10, SIM-MCK-12; F-019 FR-005, FR-015, FR-016; DC v2.4.0 handling table.
 5. **Given** a full scenario run with AI capture in use, **When** the mail, Teams, SaaS, reporting and portal mocks are read, **Then** they hold no item addressed outside, and the assistant was reached only through the hub's service and its connector, as the signed-in user. **Source**: IT-127; FS-AIG-05; D14, D19, D20; NFR-INT-13.
 6. **Given** the assistant connector in sandbox or live mode, **When** no processing location in Australia is recorded for it, or no AI spend cap is recorded as in force, **Then** the proposal operation is refused and capture works without suggestions. **Source**: NFR-AI-01, NFR-AI-09; SIM-MCK-11; F-019 FR-014, FR-015.
 7. **Given** the instructions the hub gives the assistant for capture, and the capture field settings, **When** the repository and the release record are inspected, **Then** both are in version control and reach an environment only through the pipeline. **Source**: NFR-AI-10 @ NFR v1.5.
@@ -262,7 +262,7 @@ The review screen must look and behave as the owner's screen pattern shows, so u
 - **A proposal that arrives after the user has confirmed or dismissed the item**: it is discarded, and no log rows are written for it. **Proposal** (P-08).
 - **An email deleted from the mailbox before the proposal is requested**: no proposal is requested, and the review says the original is not available. **Source**: F-018 FR-024 by analogy.
 - **A user who leaves** (FS-ACC-09): their items' proposals are not shown to anyone, and no proposal is requested for them. **Source**: FS-ACC-09; F-018 A-07.
-- **A proposed summary longer than the interaction summary's limit**: it is not cut silently. It is shown in full, marked, and must be edited to fit before acceptance. **Proposal**.
+- **A proposed summary longer than the interaction summary's limit** (4,000 characters): it is not cut and not shown. It is dropped like a value that fails a check (FR-005), and the user writes the summary. **Proposal** (changed at plan, DEC-F020-14: the log row and the interaction summary both hold at most 4,000 characters, so a longer value could not be stored for review).
 - **The AI spend cap is reached** (NFR-AI-09, IT-76): this behaves like "AI unavailable". The cap itself is not built here (OI-03). **Source**: NFR-AI-09; F-019 FR-020 (withdrawn: the cap is F-034).
 
 ## Requirements
