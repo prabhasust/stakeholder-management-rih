@@ -389,8 +389,8 @@ export async function probeAssistantDoor(input: {
 
 // ----- the reports door (F-027 T038, CR-F027-07) --------------------------------------------------------------------------
 // The four ways the dashboards hand out report data, by operation id, behind F-043's `reports` door. Each Retail-side
-// user asks all four, for every view, and nothing of a Network record may come back (T071). The seven-door run has no
-// adapter for them, so it still reports the door as "not tested", never as a pass; `probeReportDoors` is run by its test.
+// user asks all four, for every view, and nothing of a Network record may come back (T071). The seven-door run tries them
+// with `--reports-door <plan>` (reports-door-run.ts, T077); without a plan the door is "not tested", never a pass.
 
 export const REPORTS_DOOR_ID: DoorId = "reports";
 export const REPORT_DOORS = ["getDashboardView", "listFigureRows", "exportDashboardView", "produceBoardPack"] as const;

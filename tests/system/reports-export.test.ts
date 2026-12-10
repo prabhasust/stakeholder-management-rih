@@ -47,10 +47,28 @@ describe("T-EXP-01 an export holds what the screen holds", () => {
     }
   }, 120_000);
 
-  it("puts a title slide and one slide for each area in the presentation", async () => {
+  it.each(CASES)("fr_017 %s on the %s view: each format holds the four headline totals of the screen", async (viewer, view, filters) => {
+    const shown = (await hub.get(viewer, viewPath(view, filters))).body as ShownView;
+    const figuresOf = (id: string) => shown.areas.find((area) => area.area === id)?.figures ?? [];
+    const sumOf = (id: string) => figuresOf(id).reduce((sum, figure) => sum + figure.count, 0);
+    const totals = [
+      ["Total", "Number"],
+      ["Organisations engaged", String(new Set(figuresOf("key-relationships").map((figure) => figure.figureId.split(":")[1])).size)],
+      ["Open risks", String(sumOf("current-risks"))],
+      ["Confirmed interactions", String(sumOf("engagement-activity"))],
+      ["Outstanding commitments", String(sumOf("outstanding-commitments"))],
+    ];
+
+    for (const format of EXPORT_FORMATS) {
+      const sections = sectionsOf(fileOf(await exportView(hub, viewer, view, format, filters)), format);
+      expect(sections.find((section) => section.title === "Headline totals")?.rows, format).toEqual(totals);
+    }
+  }, 120_000);
+
+  it("puts a title slide, the headline totals and one slide for each area in the presentation", async () => {
     const shown = (await hub.get("V4-EXEC-RES", viewPath("executive"))).body as ShownView;
     const file = fileOf(await exportView(hub, "V4-EXEC-RES", "executive", "pptx"));
 
-    expect(slideNames(partsOf(file))).toHaveLength(shown.areas.length + 1);
+    expect(slideNames(partsOf(file))).toHaveLength(shown.areas.length + 2);
   });
 });

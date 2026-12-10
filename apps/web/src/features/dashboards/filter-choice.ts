@@ -1,9 +1,10 @@
 // F-027 T042 (FR-004, FR-005): what the viewer has chosen in the filter bar, and the request that choice means. A part
-// left out is not sent, so the backend applies its own default (the Engager view starts on "Me"; twelve months).
+// left out is not sent, so the backend applies its own default (the Engager view starts on "Me"; the period is 12 months
+// unless the hub's setting says otherwise).
 import { canberraBoxValueOf } from "../../shared/format/date-time";
 import type { ViewFilters, ViewId } from "./reports-client";
 
-/** A period other than the last twelve months, which is the choice of choosing none. */
+/** A period other than the default one, which is the choice of choosing none. */
 export type Period = "this-quarter" | "last-quarter" | "custom";
 
 export interface FilterChoice {
@@ -23,6 +24,13 @@ export const defaultOwnerOf = (view: ViewId): "me" | "any" => (view === "engager
 export const todayInCanberra = (): string => canberraBoxValueOf(new Date().toISOString()).slice(0, 10);
 
 const dayAt = (year: number, monthIndex: number, day: number) => new Date(Date.UTC(year, monthIndex, day)).toISOString().slice(0, 10);
+
+/** How far back the hub's default period reaches, read from the dates of a reply that was asked for with no period. */
+export function defaultPeriodWords({ from, to }: { from: string; to: string }): string {
+  const monthNumber = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
+  const months = monthNumber(to) - monthNumber(from);
+  return months === 1 ? "Last month" : `Last ${months} months`;
+}
 
 /** The first and last day of the chosen period. A quarter is a calendar quarter; this one ends today. */
 function periodDays({ period, from, to }: FilterChoice, today: string): Pick<ViewFilters, "from" | "to"> {

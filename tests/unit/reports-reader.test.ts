@@ -20,7 +20,7 @@ function servicesWith(over: Partial<ReportsPort> = {}, token: string | null = "t
     getRefreshStatus: (caller: ReportsUserCaller) => { callers.push(caller); return succeed({ lastRefreshAt: null, lastRefreshFailed: false }); },
     ...over,
   } as unknown as ReportsPort;
-  const services: ReportsServices = { port, viewerToken: () => token ?? undefined, simulated: true };
+  const services: ReportsServices = { port, viewerToken: () => token ?? undefined, simulated: true, connectorMode: "simulated" };
   return { services, callers };
 }
 

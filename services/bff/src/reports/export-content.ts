@@ -2,6 +2,7 @@
 // FR-049; data-model section 7). It is made from the same view reply the screen is given, so a file cannot hold a figure
 // the screen does not. No person is named in it.
 import { dayInWords, LEVEL_WORDS, ESCALATING_ROLE_WORDS } from "./report-words";
+import type { ConnectorMode } from "../../../../connectors/shared/types";
 import { dayOfColumn } from "./filters";
 import type { LiveRecords, RecordKind } from "./row-check";
 import type { dashboardViewOf } from "./view-reply";
@@ -77,7 +78,25 @@ function tableOfArea(area: ShownArea): ExportTable {
   return { title: AREA_TITLES[area.area], columns: COUNT_COLUMNS[area.area], rows: area.figures.map((figure) => [figure.label, figure.count]) };
 }
 
-/** "Figures last refreshed 3 Mar 2026, 9:00 am", in Canberra time, as the screen says it. */
+/** The four totals the screen shows above its areas, counted the way the screen counts them (FR-017). */
+function headlineTable(shown: ShownView): ExportTable {
+  const figuresOf = (id: ShownArea["area"]) => shown.areas.find((area) => area.area === id)?.figures ?? [];
+  const totalOf = (id: ShownArea["area"]) => figuresOf(id).reduce((sum, figure) => sum + figure.count, 0);
+  // Each organisation has three figures, whose ids name it second: it is counted once.
+  const organisations = new Set(figuresOf("key-relationships").map((figure) => figure.figureId.split(":")[1]));
+  return {
+    title: "Headline totals",
+    columns: ["Total", "Number"],
+    rows: [
+      ["Organisations engaged", organisations.size],
+      ["Open risks", totalOf("current-risks")],
+      ["Confirmed interactions", totalOf("engagement-activity")],
+      ["Outstanding commitments", totalOf("outstanding-commitments")],
+    ],
+  };
+}
+
+/** "Figures last refreshed3 Mar 2026, 9:00 am", in Canberra time, as the screen says it. */
 function refreshLine(lastRefreshAt: string | null): string {
   if (lastRefreshAt === null) return "Refresh time not available";
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -89,15 +108,18 @@ function refreshLine(lastRefreshAt: string | null): string {
   return `Figures last refreshed ${dayInWords(`${part("year")}-${part("month")}-${part("day")}`)}, ${time}`;
 }
 
-export function exportContentOf(shown: ShownView, facts: { title: string; sensitivity: Marking }): ExportContent {
+export function exportContentOf(
+  shown: ShownView, facts: { title: string; sensitivity: Marking; connectorMode: ConnectorMode },
+): ExportContent {
   const header = MARKING_WORDS[facts.sensitivity];
   const refresh = shown.refresh.lastRefreshFailed ? ["Figures may be out of date: the last refresh failed."] : [];
   return {
     title: facts.title,
     notes: [String(shown.filters.statement), shown.restrictedNote, refreshLine(shown.refresh.lastRefreshAt), ...refresh],
     header,
-    footer: shown.simulated ? `${header} · ${SIMULATED_WORDS}` : header,
+    // Not the screen's `simulated` flag: a sandbox file also holds only synthetic data (SIM-DAT-09).
+    footer: facts.connectorMode === "live" ? header : `${header} · ${SIMULATED_WORDS}`,
     sensitivity: facts.sensitivity,
-    tables: shown.areas.map(tableOfArea),
+    tables: [headlineTable(shown), ...shown.areas.map(tableOfArea)],
   };
 }

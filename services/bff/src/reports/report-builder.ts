@@ -19,6 +19,7 @@ import { readOwnRecords } from "./owner-filter";
 import { countRestrictedLeftOut } from "./restricted-left-out";
 import { readReportData, type ReportData } from "./report-reader";
 import { shortened } from "./report-names";
+import { readPeriodMonths } from "./report-settings";
 import { failedWith, succeeded, UNAVAILABLE, type ReportsServices, type Result, type ViewId } from "./report-types";
 import { keptRows, readLiveRecords, type LiveRecords } from "./row-check";
 
@@ -101,7 +102,7 @@ export async function buildReport(context: ReportContext, view: ViewId, values: 
   if (!opened.ok) return opened;
   const { viewer } = opened.value;
   const today = canberraDayOf(now);
-  const parsed = parseFilters(values, view, today);
+  const parsed = parseFilters(values, view, today, await readPeriodMonths(reader));
   if ("field" in parsed) return failedWith({ kind: "bad_request", field: parsed.field });
   const { filters } = parsed;
 

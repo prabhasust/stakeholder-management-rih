@@ -35,21 +35,23 @@ function monthsAfter(day: string, months: number): string {
 
 const isDay = (text: string) => DAY.test(text) && monthsAfter(text, 0) === text;
 
-/** P-F027-02: the 12 whole months before the current month, and the current month up to today. */
-function defaultFrom(today: string): string {
+/** P-F027-02: the whole months (12 unless set otherwise) before the current month, and the current month up to today. */
+function defaultFrom(today: string, periodMonths: number): string {
   const [year, month] = today.split("-").map(Number);
-  return dayAt(year, month - 1 - 12, 1);
+  return dayAt(year, month - 1 - periodMonths, 1);
 }
 
 /** The filters of one request, or the name of the first parameter that is not allowed. */
-export function parseFilters(values: Record<string, string>, view: ViewId, today: string): { filters: ReportFilters } | { field: string } {
+export function parseFilters(
+  values: Record<string, string>, view: ViewId, today: string, periodMonths: number,
+): { filters: ReportFilters } | { field: string } {
   for (const name of ["role", "topic", "organisation"] as const) {
     if (values[name] !== undefined && !UUID.test(values[name])) return { field: name };
   }
   // The Engager view starts on the viewer's own records; the others start unfiltered (FR-004).
   const owner = values.owner ?? (view === "engager" ? "me" : "any");
   if (owner !== "me" && owner !== "any") return { field: "owner" };
-  const from = values.from ?? defaultFrom(today);
+  const from = values.from ?? defaultFrom(today, periodMonths);
   const to = values.to ?? today;
   if (!isDay(from)) return { field: "from" };
   if (!isDay(to)) return { field: "to" };

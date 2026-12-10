@@ -17,6 +17,7 @@ import { pptxOf } from "./ooxml/pptx";
 import { xlsxOf } from "./ooxml/xlsx";
 import { buildReport, openExport, type ReportContext } from "./report-builder";
 import { writeReportEntry } from "./report-log";
+import { readPeriodMonths } from "./report-settings";
 import { failedWith, succeeded, UNAVAILABLE, type ReportProblem, type Result, type ViewId } from "./report-types";
 import { dashboardViewOf, readFilterWords, recordsOfView } from "./view-reply";
 
@@ -97,7 +98,7 @@ const holdsOnly = (value: Record<string, unknown>, names: readonly string[]) => 
 const hasKey = <Key extends string>(record: Record<Key, unknown>, name: unknown): name is Key => typeof name === "string" && Object.hasOwn(record, name);
 
 /** The body and view of a request within the contract's limits, or the name of what is not. */
-function inputOf(route: ExportRoute, body: unknown, today: string): ExportInput | { field: string } {
+function inputOf(route: ExportRoute, body: unknown, today: string, periodMonths: number): ExportInput | { field: string } {
   if (!hasKey(VIEW_TITLES, route.view)) return { field: "view" };
   const isBoardPack = route.operation === "produceBoardPack";
   if (!isObject(body) || !holdsOnly(body, isBoardPack ? ["filters"] : ["format", "filters"])) return { field: "body" };
@@ -108,7 +109,7 @@ function inputOf(route: ExportRoute, body: unknown, today: string): ExportInput 
     return { field: "filters" };
   }
   const values = filters as Record<string, string>;
-  const parsed = parseFilters(values, route.view, today);
+  const parsed = parseFilters(values, route.view, today, periodMonths);
   return "field" in parsed ? { field: parsed.field } : { view: route.view, format, filters: values };
 }
 
@@ -129,6 +130,7 @@ async function makeFile(context: ReportContext, route: ExportRoute, input: Expor
   const content = exportContentOf(dashboardViewOf(view, report, words.value, context.reports.simulated), {
     title: isBoardPack ? "Board pack" : `Dashboards: ${VIEW_TITLES[view]} view`,
     sensitivity: markingOf(counted, report.live),
+    connectorMode: context.reports.connectorMode,
   });
   const bytes = FORMATS[format].write(content);
   const isTooLarge = bytes.length > MOST_FILE_BYTES;
@@ -176,7 +178,9 @@ async function serveFirst(services: ExportServices, call: ExportCall, input: Exp
 export async function serveExport(services: ExportServices, replies: ExportReplies, call: ExportCall): Promise<ExportOutcome> {
   const { route, claims, requestId, idempotencyKey, body, now } = call;
   if (!replies.kept.isValidKey(idempotencyKey)) return { kind: "problem", problem: { kind: "bad_request", field: "Idempotency-Key" } };
-  const input = inputOf(route, body, canberraDayOf(now));
+  const settings = readerOf(services, call);
+  if (!settings) return { kind: "problem", problem: UNAVAILABLE };
+  const input = inputOf(route, body, canberraDayOf(now), await readPeriodMonths(settings));
   if ("field" in input) return { kind: "problem", problem: { kind: "bad_request", field: input.field } };
 
   const address = `${route.operation} ${route.view}`;

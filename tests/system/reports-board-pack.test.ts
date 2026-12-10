@@ -27,7 +27,8 @@ describe("T-PACK-01 the board pack", () => {
     expect(reply.headers["content-disposition"]).toMatch(/^attachment; filename="srih-board-pack-\d{4}-\d{2}-\d{2}\.pptx"$/);
     expect(reply.headers["x-srih-sensitivity"]).toMatch(/^(general|sensitive)$/);
     expect(packageProblems(file, "pptx")).toEqual([]);
-    expect(slideNames(partsOf(file))).toHaveLength(shown.areas.length + 1);
+    // The title slide, the headline totals and one slide for each area.
+    expect(slideNames(partsOf(file))).toHaveLength(shown.areas.length + 2);
     expect(shown.areas).toHaveLength(5);
     expect(sectionsOf(file, "pptx")[0].title).toBe("Board pack");
     expect(fileTables(sectionsOf(file, "pptx"))).toEqual(viewTables(shown));

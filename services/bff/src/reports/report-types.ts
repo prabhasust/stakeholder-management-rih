@@ -1,6 +1,7 @@
 // F-027: the shapes the report modules share (data-model sections 1 and 4).
 import type { ReportsPort } from "../../../../connectors/reports/port";
 import { REPORT_TABLES, type ReportRow, type ReportTable } from "../../../../connectors/reports/mapping";
+import type { ConnectorMode } from "../../../../connectors/shared/types";
 import type { RegisterDoorOutcome } from "../api/register-door-call";
 import type { VerifiedClaims } from "../auth/token-verifier";
 
@@ -12,6 +13,8 @@ export interface ReportsServices {
   viewerToken(claims: VerifiedClaims): string | undefined;
   /** True in simulated mode: the page is then labelled "Simulated data" (FR-048). */
   simulated: boolean;
+  /** The connector's own mode. Every file made outside `live` says its data is simulated (FR-018, SIM-DAT-09). */
+  connectorMode: ConnectorMode;
 }
 
 export type ViewId = "executive" | "board" | "engager";

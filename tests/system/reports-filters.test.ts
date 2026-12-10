@@ -2,7 +2,7 @@
 // reply says in words what is applied, and a period the hub does not take is refused naming the field.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  caseQuery, figuresOfReply, keyFigures, queryOf, shownFigures, startReportsSystem, viewPath, type ReportsSystem, type ViewReply,
+  caseQuery, figuresOfReply, keyFigures, queryOf, rowsPath, shownFigures, startReportsSystem, viewPath, type ReportsSystem, type ViewReply,
 } from "../helpers/reports-system";
 import { reportsKey } from "../support/reports-pack-files";
 
@@ -52,6 +52,42 @@ describe("T-FILT-01 filters", () => {
     const empty = areas.filter((area) => ["key-relationships", "engagement-activity"].includes(area.area));
     expect(empty.map((area) => area.figures)).toEqual([[], []]);
     expect(figuresOfReply(reply.body)).toEqual(shownFigures(keyFigures("executive", "V4-EXEC-RES", "FC-NONE-MATCH").figures!));
+  });
+
+  // Settings the seed does not hold are written over two rows the reports do not read; the reset puts them back.
+  async function withReportSettings(settings: Record<string, string>, steps: () => Promise<void>): Promise<void> {
+    const spareRows = hub.system.records.readRows("srih_settings")
+      .filter((row) => row.srih_key === "ai.enabled" || row.srih_key === "assistant.suggestedQuestions");
+    Object.entries(settings).forEach(([key, value], index) => {
+      hub.system.records.changeRow("srih_settings", String(spareRows[index].srih_settingid), { srih_key: key, srih_value: value });
+    });
+    try {
+      await steps();
+    } finally {
+      hub.system.records.reset();
+    }
+  }
+
+  it("fr_005 takes the default period and the rows of a page from the hub's settings", async () => {
+    await withReportSettings({ "reports.periodMonths": "6", "reports.drillPageSize": "3" }, async () => {
+      const view = await hub.get("V4-EXEC-RES", viewPath("executive"));
+      expect(view.body.filters).toMatchObject({ from: "2026-06-01", to: "2026-12-01" });
+
+      const rows = await hub.get("V4-EXEC-RES", rowsPath("executive", "outstanding-commitments/state:open"));
+      expect(rows.status, rows.text).toBe(200);
+      expect(rows.body.pageSize).toBe(3);
+      expect(rows.body.rows).toHaveLength(3);
+    });
+  });
+
+  it("fr_005 keeps the defaults of 12 months and 25 rows for a setting that is not a whole number in range", async () => {
+    await withReportSettings({ "reports.periodMonths": "36", "reports.drillPageSize": "0" }, async () => {
+      const view = await hub.get("V4-EXEC-RES", viewPath("executive"));
+      expect(view.body.filters.from).toBe("2025-12-01");
+
+      const rows = await hub.get("V4-EXEC-RES", rowsPath("executive", "outstanding-commitments/state:open"));
+      expect(rows.body.pageSize).toBe(25);
+    });
   });
 
   it.each<[string, Record<string, string>, string]>([

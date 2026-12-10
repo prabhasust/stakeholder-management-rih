@@ -14,6 +14,7 @@ import { figureRowOf, inPageOrder } from "./figure-rows";
 import { FILTER_PARAMETERS, type ReportFilters } from "./filters";
 import { buildReport, openDashboards, type ReportContext } from "./report-builder";
 import { writeReportEntry, type ReportDoor, type ReportEntry } from "./report-log";
+import { MOST_PAGE_SIZE, readDrillPageSize } from "./report-settings";
 import type { ReportsServices, ViewId } from "./report-types";
 import { dashboardViewOf, readFilterWords, recordsOfRows, recordsOfView, RESTRICTED_NOTE } from "./view-reply";
 
@@ -49,8 +50,6 @@ const VIEWS: readonly string[] = ["executive", "board", "engager"];
 // The contract's FigureId.
 const FIGURE = /^(key-relationships\/org:[0-9a-f-]{36}:(stakeholders|interactions|commitments)|current-risks\/band:[a-z0-9-]{1,40}|engagement-activity\/month:[0-9]{4}-(0[1-9]|1[0-2])|outstanding-commitments\/state:(open|in-progress|overdue)|escalated-risks\/escalated)$/;
 const ESCALATED_FIGURE = "escalated-risks/escalated";
-const DEFAULT_PAGE_SIZE = 25;
-const MOST_PAGE_SIZE = 100;
 // The contract's maxItems of the escalated list.
 const MOST_ESCALATED = 1_000;
 
@@ -65,10 +64,10 @@ interface PageRequest {
   cursor?: string;
 }
 
-function pageRequestOf(values: Record<string, string>): PageRequest | { field: string } {
+function pageRequestOf(values: Record<string, string>, defaultSize: number): PageRequest | { field: string } {
   const figure = values.figure ?? "";
   if (!FIGURE.test(figure)) return { field: "figure" };
-  const pageSize = values.pageSize === undefined ? DEFAULT_PAGE_SIZE : Number(values.pageSize);
+  const pageSize = values.pageSize === undefined ? defaultSize : Number(values.pageSize);
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MOST_PAGE_SIZE) return { field: "pageSize" };
   return { figure, pageSize, cursor: values.cursor };
 }
@@ -107,7 +106,7 @@ async function getDashboardView(context: ReportContext, view: ViewId, query: URL
 async function listFigureRows(context: ReportContext, view: ViewId, query: URLSearchParams, cursorKey: CursorKey): Promise<RegisterDoorOutcome> {
   const { values, refusal } = checkedQuery(query, [...FILTER_PARAMETERS, "figure", "pageSize", "cursor"]);
   if (refusal) return refusal;
-  const page = pageRequestOf(values);
+  const page = pageRequestOf(values, await readDrillPageSize(context.reader));
   if ("field" in page) return refused(page.field);
   const built = await buildReport(context, view, values);
   if (!built.ok) return { kind: "problem", problem: built.problem };

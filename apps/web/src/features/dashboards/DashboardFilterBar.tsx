@@ -16,6 +16,8 @@ interface DashboardFilterBarProps {
   choice: FilterChoice;
   /** From the last reply; undefined before the first one. */
   choices?: FilterChoices;
+  /** The words of the default period, from the hub's reply: "Last 12 months". */
+  defaultPeriod: string;
   onChange: (choice: FilterChoice) => void;
 }
 
@@ -33,7 +35,7 @@ const PERIODS = [
   { value: "custom", label: "Custom" },
 ];
 
-function FilterFields({ view, choice, choices, onChange }: DashboardFilterBarProps) {
+function FilterFields({ view, choice, choices, defaultPeriod, onChange }: DashboardFilterBarProps) {
   // The view's own start is sent as no choice, so "Clear filters" appears only for a real change.
   const chooseOwner = (value: string) => onChange({ ...choice, owner: value === defaultOwnerOf(view) ? undefined : (value as "me" | "any") });
   return (
@@ -44,7 +46,7 @@ function FilterFields({ view, choice, choices, onChange }: DashboardFilterBarPro
           onChange={(value) => onChange({ ...choice, [key]: value })} />
       ))}
       <FilterPills label="Owner" value={choice.owner ?? defaultOwnerOf(view)} options={OWNERS} onChange={chooseOwner} />
-      <FilterSelect label="Period" anyLabel="Last 12 months" value={choice.period} options={PERIODS}
+      <FilterSelect label="Period" anyLabel={defaultPeriod} value={choice.period} options={PERIODS}
         onChange={(value) => onChange({ ...choice, period: value as Period | undefined })} />
       {choice.period === "custom" && (
         <>

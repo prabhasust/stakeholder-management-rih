@@ -5,25 +5,26 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { classifyReportReply, probeReportDoors, REPORT_DOORS } from "../../mocks/ring-fence-probe/door-registry";
+import { runProbeCli } from "../../mocks/ring-fence-probe/probe";
 import { REPORT_SURFACES } from "../security/ring-fencing-surfaces";
 import { sendRequest } from "../helpers/identity-mock-harness";
 import { allText } from "../helpers/ooxml-package";
+import { networkPhrases, retailUsers, writeReportsDoorPlan } from "../helpers/reports-door-plan";
 import { startReportsSystem, type ReportsSystem } from "../helpers/reports-system";
-import { seededReportRecords } from "../support/reports-key-records";
 
 const NOTE = "Restricted records are not included in reports";
-/** Seeded users of the Retail-facing scope only; the data steward among them holds the export right. */
-const RETAIL_USERS = (JSON.parse(readFileSync("data/synthetic/generated/seeded-hub-users.json", "utf8")) as {
-  seededHubUsers: Array<{ hubUserId: string; roles: string[]; scopes: string[] }>;
-}).seededHubUsers.filter((user) => user.scopes.join() === "retail-facing");
+const RETAIL_USERS = retailUsers();
 
-/** Ids, names and titles of the Network records that no record of another scope shares. */
-function networkPhrases(): string[] {
-  const records = [...seededReportRecords().values()];
-  const wordsOf = (record: (typeof records)[number]) => [record.form.name, record.form.srih_subject, record.form.srih_title]
-    .filter((value): value is string => typeof value === "string" && value.length > 10);
-  const shared = new Set(records.filter((record) => record.scope !== "network").flatMap(wordsOf));
-  return records.filter((record) => record.scope === "network").flatMap((record) => [record.id, ...wordsOf(record).filter((word) => !shared.has(word))]);
+/** The seven-door run, as `npm run probe` makes it, with the reports door's plan. */
+async function sevenDoorRun(planPath: string) {
+  const lines: string[] = [];
+  const code = await runProbeCli(["--profile", "local", "--reports-door", planPath], { write: (line) => lines.push(line) }, {
+    environment: hub.system.simulation.environment,
+  });
+  const reportPath = / report=(\S+)/.exec(` ${lines.join("\n")}`)?.[1];
+  if (!reportPath) throw new Error(`The probe printed no report: ${lines.join("\n")}`);
+  const report = JSON.parse(readFileSync(reportPath, "utf8")) as { attempts: Array<{ door: string; result: string; reason: string }> };
+  return { code, line: lines.join("\n"), reportsRows: report.attempts.filter((attempt) => attempt.door === "reports") };
 }
 
 let hub: ReportsSystem;
@@ -60,6 +61,22 @@ describe("T-RFP-01 the reports door", () => {
     expect(report.attempts.some((attempt) => attempt.door === "getDashboardView" && attempt.status === 200)).toBe(true);
     expect(report.attempts.some((attempt) => attempt.door === "exportDashboardView" && attempt.status === 200)).toBe(true);
     expect(report.result).toBe("pass");
+  }, 600_000);
+
+  it("fr_016 the seven-door run tests the reports door from its plan, and every attempt is refused", async () => {
+    const { reportsRows, line } = await sevenDoorRun(await writeReportsDoorPlan(hub.system));
+
+    expect(reportsRows).toHaveLength(4);
+    expect(reportsRows.map((row) => `${row.result} ${row.reason}`)).toEqual(Array(4).fill("refused explicit-refusal"));
+    expect(line).not.toMatch(/eyJ|MOCK-TOKEN/);
+  }, 600_000);
+
+  it("fr_016 the seven-door run fails when a report holds a phrase it is looking for", async () => {
+    const { reportsRows, line, code } = await sevenDoorRun(await writeReportsDoorPlan(hub.system, [NOTE]));
+
+    expect(reportsRows.map((row) => row.result)).toEqual(Array(4).fill("reached"));
+    expect(line).toMatch(/^result=fail /);
+    expect(code).toBe(1);
   }, 600_000);
 
   it("lists the six report surfaces, S1 to S6, in the ring-fencing pack as built by F-027", () => {

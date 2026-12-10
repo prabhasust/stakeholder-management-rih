@@ -43,7 +43,7 @@ export function createSimulatedReportsServices(mode: string, started: StartedRep
     trustedCertificatePem: started.certificatePem,
     onDiagnostic: (diagnostic) => process.stdout.write(`${JSON.stringify({ source: "reports-connector", ...diagnostic })}\n`),
   });
-  return { port, viewerToken: (claims) => started.identity.issueToken(claims.oid), simulated: true };
+  return { port, viewerToken: (claims) => started.identity.issueToken(claims.oid), simulated: true, connectorMode: "simulated" };
 }
 
 /** Starts the reports mock on the run manager every mock shares, with one run made from its seed. */

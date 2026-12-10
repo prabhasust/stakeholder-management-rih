@@ -14,7 +14,7 @@ import { DashboardFilterBar } from "./DashboardFilterBar";
 import { DASHBOARD_WORDS, VIEW_PURPOSES } from "./dashboard-messages";
 import { ExportMenu } from "./ExportMenu";
 import { FigureRowsPanel } from "./FigureRowsPanel";
-import { filtersOf, isFiltered, todayInCanberra, type FilterChoice } from "./filter-choice";
+import { defaultPeriodWords, filtersOf, isFiltered, todayInCanberra, type FilterChoice } from "./filter-choice";
 import { RefreshLine } from "./RefreshLine";
 import type { DashboardsAccess, Figure, FilterChoices, ReportsClient, ViewId } from "./reports-client";
 import { RestrictedNote } from "./RestrictedNote";
@@ -38,12 +38,15 @@ function Views({ client, access, firstView }: { client: ReportsClient; access: D
   const [hasChanged, setHasChanged] = useState(false);
   // Kept from the last reply, so the filters stay usable while the next one is on its way.
   const [choices, setChoices] = useState<FilterChoices>();
+  // The hub's default period is a setting; a reply asked for with no period says how long it is.
+  const [defaultPeriod, setDefaultPeriod] = useState("Last 12 months");
 
   const filters = filtersOf(choice, todayInCanberra());
   const filtered = isFiltered(filters);
   const read = useDashboardRead(JSON.stringify([view, filters]), async () => {
     const value = await client.getDashboardView(view, filters);
     setChoices(value.filterChoices);
+    if (choice.period === undefined) setDefaultPeriod(defaultPeriodWords(value.filters));
     return value;
   });
   const downloads = useReportDownload();
@@ -74,7 +77,7 @@ function Views({ client, access, firstView }: { client: ReportsClient; access: D
       <ViewTabs views={access.views} view={view} onSelect={openView}>
         <div className="dashboard-view">
           {downloads.problem && <Callout tone="amber">{wordsOf(downloads.problem).words}</Callout>}
-          <DashboardFilterBar view={view} choice={choice} choices={choices} onChange={change} />
+          <DashboardFilterBar view={view} choice={choice} choices={choices} defaultPeriod={defaultPeriod} onChange={change} />
           {read.state.status === "ready" && (
             <>
               <div className="dashboard-statement">

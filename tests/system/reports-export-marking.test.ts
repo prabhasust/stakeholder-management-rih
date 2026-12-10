@@ -2,6 +2,7 @@
 // records it counts, on every page, sheet and slide and as a document property, and says its data is simulated.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ViewerKey, ViewId } from "../../data/synthetic/reports-answer-key";
+import { exportContentOf, type ShownView } from "../../services/bff/src/reports/export-content";
 import { customProperty, headersAndFooters } from "../helpers/ooxml-package";
 import { EXPORT_FORMATS, exportView, fileOf } from "../helpers/reports-export";
 import { caseQuery, everythingShown, startReportsSystem, type Query, type ReportsSystem } from "../helpers/reports-system";
@@ -46,6 +47,18 @@ describe("T-EXP-03 the marking on every file", () => {
       }
     }
   }, 300_000);
+
+  // No sandbox reporting service can be started here, so the file's content is made from a real view reply as it would be
+  // with each connector mode, and with the screen's "Simulated data" label off.
+  it.each([["simulated", true], ["sandbox", true], ["live", false]] as const)(
+    "fr_018 with the connector in %s mode the footer says the data is simulated: %s", async (connectorMode, isSaid) => {
+      const reply = await hub.get("V4-EXEC-RES", "/api/v1/dashboards/executive");
+
+      const { footer } = exportContentOf({ ...(reply.body as ShownView), simulated: false },
+        { title: "Dashboards", sensitivity: "general", connectorMode });
+
+      expect(footer.includes("SIMULATED DATA")).toBe(isSaid);
+    }, 300_000);
 
   it("expects both levels among the cases, so a fixed marking would fail", async () => {
     const found = new Set<string>();
