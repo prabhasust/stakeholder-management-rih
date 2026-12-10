@@ -10,9 +10,9 @@ the gate by which it must be decided. Nothing here is marked passed.
 | DEC-F024-03 | CR-F024-03: retention label in the store step, `relabelDocument`, type codes from settings; port 1.0.0 → 1.1.0 | A approve; B label call from F-024 (forbidden by F-007 D1) | A | architect (F-007 owner) | G3 |
 | DEC-F024-04 | CR-F024-04: Documents tab on five pages; quick link `onDocuments` | A approve; B a `/documents/for/{id}` page (collides with the page address) | A | product owner | G3 |
 | DEC-F024-05 | Soft delete and archive one store action with `removal` kind; no restore door; removed document takes no change | A as proposed; B add a restore door (scope growth) | A | product owner | G3 |
-| DEC-F024-06 | Message wording M-01 to M-25 | A accept; B change named messages | A | product owner | G3 |
-| DEC-F024-07 | A-06 no malware scanning (store's own protection); A-07 Open and Download are reads, not exports | A accept both; B require scanning (new service, ADR and cost) | A | security lead | G3 |
-| DEC-F024-08 | "Edit in Microsoft 365" is a navigation, not a direct call (ADR-F024-07) | A accept; B drop the action (FR-016 not met) | A | security lead | G3 |
+| DEC-F024-06 | Message wording M-01 to M-27 | A accept; B change named messages | A | product owner | G3 |
+| DEC-F024-07 | **Decided 10 Dec 2026 (A-06 part)**: no malware scanning in the hub; SharePoint's built-in detection, sandboxed serving, risky types refused; a person confirms scanning in sandbox (OI-F024-09). Still open for G3: A-07 Open and Download are reads, not exports | A accept both; B require scanning (new service, ADR and cost) | A | security lead | G3 |
+| DEC-F024-08 | **Accepted at G3 feedback 1** with the editAddress checks (https, tenant SharePoint host, else null; `rel="noopener noreferrer"`; T-35): "Edit in Microsoft 365" is a navigation, not a direct call (ADR-F024-07) | A accept; B drop the action (FR-016 not met) | A | security lead | G3 |
 | DEC-F024-09 | CR-F024-05: F-018 attachments carry parent and both labels | A approve; B leave attachments without parent (FR-002 gap) | A | product owner (F-018 owner) | G3 |
 | DEC-F024-10 | CR-F024-06: incoming links (F-016 View source, F-014 rows, F-018 card) land on the page; F-019 unchanged | A approve; B keep SharePoint addresses (no hub access check, FR-017 gap) | A | product owner | G3 |
 | DEC-F024-12 | Pack version: next free minor at rebase (base `2.16.0`) | A as proposed | A | synthetic-data owner (product owner role) | G3 |

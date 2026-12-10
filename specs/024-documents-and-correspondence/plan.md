@@ -19,10 +19,18 @@ approach: follow the constitution tech stack." Planning context: `prompts/plan-c
 1. **Document doors** (ADR-F024-01): one contract, `document-bff.openapi.yaml`, 15 operations (5 read, 10 write) in the
    backend-for-frontend over F-006's read and change sequences, as the signed-in user, following F-013, F-014 and
    F-023 conventions. No new problem type, package, service, scope or licence.
-2. **Upload** (ADR-F024-04, ADR-F024-06): limits first; the parent read as the user; F-006 `create`; the file stored
-   once through F-007 in the parent's folder with **both labels in F-007's store step** (CR-F024-03); one change set for
-   the record. One id per "same upload" (UUID v5 of user, parent, title and content), so a retry never makes a second
-   file or record. **No queue**: when the store fails nothing is saved and the user tries again (Q6, decided).
+2. **Upload** (ADR-F024-04, ADR-F024-06): size and required-field limits first; then the settings are read (no rows →
+   `no_document_settings`, nothing else checked); then file type, type and topics against the settings; the parent read
+   as the user; F-006 `create`; the file stored once through F-007 in the parent's folder with **both labels in F-007's
+   store step** (CR-F024-03); one change set for the record. One id per "same upload" (UUID v5 of user, parent, title
+   and content), so a retry never makes a second file or record. **Repeats** (FR-005's sameness rule is unchanged, so no
+   spec change): (a) the same file sent again with a different type, date or topics matches the active document and is
+   answered `already_stored` with the stored values; the new values are not applied and M-26 says so; (b) a match that is
+   soft-deleted or archived is not brought back and not stored again: 400 `document_removed`, M-27; (c) the same file
+   sent to a second parent has a different id, so it is a new upload with its own file and record. **No queue**: when
+   the store fails nothing is saved and the user tries again (Q6, decided). **Risky types**: the allowed-list setting
+   refuses `html`, `htm`, `xhtml`, `svg`, `js`, `mjs`, `xml`, `xsl`, `swf`, `hta` with `setting_invalid`, a deny-list in
+   code that the administrator cannot override.
 3. **Where things are held** (ADR-F024-02, ADR-F024-03, ADR-F024-05): seven Document columns (parent, retention label,
    label state, file name, file size, removal); a record-link table; a history table; a topics association. A person is
    linked only with a role (SCH-01).
@@ -90,7 +98,7 @@ Every principle (constitution 1.6.0), its control in `governance/gates/gate-cata
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Pass (plan) | Every FR, NFR and SC maps to a component and a test | "Requirement-to-design map"; `test-strategy.md` |
 | P2 Readable by the human pair | GTE-READ-01 | Pass (plan) | Small modules named for their job (`upload-id.ts`, `upload-checks.ts`, `record-documents.ts`, `document-page.ts`, `document-links.ts`, `document-history.ts`, `responsible-person.ts`, `content-reply.ts`), glossary terms from the spec's Terms, a "How to read this change" note per PR | "Project Structure" |
-| P3 Simplest solution; one definition | none in catalogue (E06) | Pass (plan) | **Reused**: F-006 rights (no new grant; documents are class `business`), `Problem` kinds (none added), idempotent replies; F-007 gateway and exactly-once naming; F-008 label lists and rules; F-013 conventions, cursor, messages; F-014 `IfMatch`, refs, `rollUpOf`, `accessOfNamedUser`, `mayOpen`, the `topic` reference list and its doors; F-016 association pattern for topics; F-021 `WorkRecordHighlights` and history-table pattern; F-023 link-door, relation-table and settings-door patterns; F-019's page address; mock rule ids continue at RS-24 (highest in use RS-23, **Observed** `mocks/record-store/`). **First definitions**: the `documents.*` setting keys and shapes, `TypeCode`, `LabelState`, `RecordKind`/`FurtherRecordKind` words, the refusal reasons of `data-model.md` §7, messages M-01 to M-25, RS-24 to RS-26, two tables and seven columns, `relabelDocument`, `DOCUMENT_SURFACES`. **Changes to others' artifacts by CR only**: CR-F024-01 to CR-F024-06 | "Cross-feature dependencies"; "Simplicity check" |
+| P3 Simplest solution; one definition | none in catalogue (E06) | Pass (plan) | **Reused**: F-006 rights (no new grant; documents are class `business`), `Problem` kinds (none added), idempotent replies; F-007 gateway and exactly-once naming; F-008 label lists and rules; F-013 conventions, cursor, messages; F-014 `IfMatch`, refs, `rollUpOf`, `accessOfNamedUser`, `mayOpen`, the `topic` reference list and its doors; F-016 association pattern for topics; F-021 `WorkRecordHighlights` and history-table pattern; F-023 link-door, relation-table and settings-door patterns; F-019's page address; mock rule ids continue at RS-24 (highest in use RS-23, **Observed** `mocks/record-store/`). **First definitions**: the `documents.*` setting keys and shapes, `TypeCode`, `LabelState`, `RecordKind`/`FurtherRecordKind` words, the refusal reasons of `data-model.md` §7, messages M-01 to M-27, RS-24 to RS-26, two tables and seven columns, `relabelDocument`, `DOCUMENT_SURFACES`. **Changes to others' artifacts by CR only**: CR-F024-01 to CR-F024-06 | "Cross-feature dependencies"; "Simplicity check" |
 | P4 Deliberate system boundaries | GTE-ARCH-01, GTE-INT-05 | Pass | Web → backend only; backend → CON-08 and CON-05 (CON-12 inside CON-05) as the user; "Edit in Microsoft 365" is a navigation, listed below with its reason (DEC-F024-08 for the security lead) | "Integration decisions"; architecture §20 |
 | P5 Contracts before implementation | GTE-ARCH-03 | **Open** (first task) | `document-bff.openapi.yaml`, `document-settings.schema.json`, `document-answer-key.schema.json`, `document-screens-ui.md` and the six CR texts are written before code. A parse of the two JSON schemas and the OpenAPI file was **not run** at this stage (the command needed an approval this session did not have); parsing, cross-file `$ref` resolution and F-013's convention rules run in **TS-01, the first task** | `contracts/*`; TS-01 |
 | P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | Pass (plan) | Every read and write as the signed-in user, labels included (F-008 D-OD3-3); **no service identity used**; scope, sensitivity and responsible person never taken from a request body on upload; no secret in browser code; no new Graph scope (CON-05 and CON-12 delegated scopes are F-007's and F-008's, OI-01 there) | `connector-impact.md`; T-08, T-23 |
@@ -312,7 +320,7 @@ Detail: `contracts/document-screens-ui.md`.
 
 Residual risks for the security lead: sandbox evidence for folders, labels, cascade and co-authoring (OI-F024-03,
 OI-F024-04, TS-34); a file stored without its record (OI-F024-06); an address after a cross-scope move (OI-F024-07);
-no malware scanning (A-06, DEC-F024-07).
+no malware scanning in the hub (A-06; decided, DEC-F024-07: SharePoint's own detection, confirmed by a person in sandbox, OI-F024-09). The metered label cost is paid by the client and capped by F-008's setting; it is noted for the product owner as cost owner at the code gate.
 
 ## Performance and reliability
 
@@ -363,9 +371,9 @@ no malware scanning (A-06, DEC-F024-07).
 | DEC-F024-03 | CR-F024-03 (F-007 retention label, relabel, type codes; port 1.1.0) | architect (F-007 owner) | **Open**, G3 |
 | DEC-F024-04 | CR-F024-04 (Documents tab places on five pages; quick link `onDocuments`) | product owner | **Open**, G3 |
 | DEC-F024-05 | Soft delete and archive are one store action (`state = archived`, `removal` kind), no restore door in this build; a removed document takes no change | product owner | **Open**, G3 (Proposal) |
-| DEC-F024-06 | Message wording M-01 to M-25 (`document-screens-ui.md`) | product owner | **Open**, G3 (Proposal) |
-| DEC-F024-07 | A-06 no malware scanning (store's own protection); A-07 opening or downloading is a read, not an export | security lead | **Open**, G3 |
-| DEC-F024-08 | "Edit in Microsoft 365" is a navigation, not a direct call (ADR-F024-07) | security lead | **Open**, G3 |
+| DEC-F024-06 | Message wording M-01 to M-27 (`document-screens-ui.md`) | product owner | **Open**, G3 (Proposal) |
+| DEC-F024-07 | A-06 **decided**: no malware scanning in the hub for this build; the hub relies on Microsoft 365's built-in malware detection in SharePoint, serves files sandboxed and refuses risky types (fixed deny-list, T-06); a person confirms the SharePoint scanning in sandbox mode (OI-F024-09, TS-35). A-07 opening or downloading is a read, not an export | product owner as security lead | **Decided** 10 Dec 2026 (about 11:45, in chat); A-07 part still for G3 |
+| DEC-F024-08 | "Edit in Microsoft 365" is a navigation, not a direct call (ADR-F024-07), with the `editAddress` checks (https, tenant SharePoint host, else null; `rel="noopener noreferrer"`; T-35) | security lead | **Accepted** at G3 feedback 1 (10 Dec 2026, coordinator under DLG-001), with those checks |
 | DEC-F024-09 | CR-F024-05 (F-018 attachments carry parent and both labels) | product owner (F-018 owner) | **Open**, G3 |
 | DEC-F024-10 | CR-F024-06 (incoming links land on the page; F-019 unchanged) | product owner | **Open**, G3 |
 | DEC-F024-11 | Speed (**WVR-PERF-01**): NFR-001 and SC-009 keep their budget; this feature runs quick checks only; the 95% measure is the end-to-end pass | product owner | **Decided** (standing rule; waiver approved 9 Dec 2026) |
@@ -379,6 +387,7 @@ no malware scanning (A-06, DEC-F024-07).
 | OI-F024-05 | E09: agent-written pack content logged in the writing audit and screened. At G3 only the provision can be checked (R-13, TS-31) | reviewer | Open: provision at G3, text at G5 |
 | OI-F024-06 | A file stored whose record was never saved (user never retried) is reported by F-033 | product owner (F-033) | Open, at F-033 G3 |
 | OI-F024-07 | An address made before a cross-scope move answers 404 after it (F-016 stored sources; F-019 links) | product owner (F-049, F-016) | Open, at F-049 G3 |
+| OI-F024-09 | Sandbox: a person confirms that Microsoft 365's built-in malware detection in SharePoint is on for the document libraries (DEC-F024-07; TS-35); listed in the sandbox hand-off | a person runs sandbox; security lead | Open, before the first sandbox run |
 | OI-F024-08 | IT-122: the baseline still says "queued" until the product owner raises, and the baseline owner accepts, the change request (Q6) | product owner | Open, before G7 |
 | OI-F024-09 | Proposed glossary terms (document, correspondence, parent, linked record, tag, document type, sensitivity label, retention label, label state) | glossary owner | Open, G7 batch |
 | OI-F024-10 | P-01: the client supplies the document type list, allowed file types and retention mapping | product owner | Open, before F-036 |
@@ -434,7 +443,7 @@ Options and recommendations for every open item: `checklists/open-items.md`.
 | FR-021 | `srih_documenthistory`; `document-history.ts` | TS-23 |
 | FR-022 | every read door; `DOCUMENT_SURFACES`; probe; sweeps | TS-03, TS-04, TS-16, TS-18 |
 | FR-023 | `document-screens-ui.md` display rules | TS-25 |
-| FR-024 | messages M-01 to M-25; F-013 messages | TS-26, TS-09 |
+| FR-024 | messages M-01 to M-27; F-013 messages | TS-26, TS-09 |
 | FR-025 | served contract; inventory; probe; contract and fault tests | TS-01, TS-02, TS-03, TS-27 |
 | FR-026 | "Screens and the design foundation"; tokens; pictures | TS-25, TS-29 |
 | FR-027 | `document-items.ts`, `document-plan.json`, generated uploads | TS-31 |

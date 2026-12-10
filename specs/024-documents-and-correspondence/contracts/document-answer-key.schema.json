@@ -141,7 +141,7 @@
           "additionalProperties": false,
           "required": ["outcome"],
           "properties": {
-            "outcome": { "type": "string", "enum": ["stored", "stored_label_not_applied", "refused"] },
+            "outcome": { "type": "string", "enum": ["stored", "stored_label_not_applied", "already_stored", "refused"] },
             "refusal": { "$ref": "#/$defs/Refusal" },
             "field": { "type": "string", "maxLength": 100 },
             "folder": {

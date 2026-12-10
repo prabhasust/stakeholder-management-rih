@@ -27,7 +27,7 @@ beside F-018's attachment card, and the commitment and risk pages' new `document
 ## UI-02 Document page (FR-014 to FR-017, FR-020; design-system §12.1 record page)
 
 - Header: title, document icon + "Document", sensitivity badge when restricted, **one primary action "Open"**; a
-  secondary "Download"; "Edit in Microsoft 365" when `editAddress` is set (opens in a new tab; the hub makes no copy).
+  secondary "Download"; "Edit in Microsoft 365" when `editAddress` is set (a link that opens in a new tab with `target="_blank"` and `rel="noopener noreferrer"`; the hub makes no copy). The web app uses the address only as the link's `href`, unchanged; when `editAddress` is null there is no link and no fallback address.
 - Highlights (`WorkRecordHighlights`, exactly four): Document type; Document date; Stored with (a link to the parent;
   when `storedWith` is null because the user may not open the parent, the fact reads "Not shown" and names nothing);
   Responsible person.
@@ -46,7 +46,7 @@ beside F-018's attachment card, and the commitment and risk pages' new `document
 Fields: File (native file picker, keyboard operable; under 768 px the device's own picker), Title (filled from the file
 name, editable), Document type (active types only), Document date, Topics (active only, removable chips). Shows "Up to
 4 MB. Allowed: {active extension names}." One column under 768 px. On submit: "Uploading…"; on 201 `stored` → M-01 and
-the document page; `stored_label_not_applied` → M-02 and the document page; on refusal the message names the problem
+the document page; `stored_label_not_applied` → M-02 and the document page; `already_stored` → M-26 and the stored document's page; on refusal the message names the problem
 next to the field and keeps the input.
 
 ## UI-04 Change details dialog (FR-007, FR-018)
@@ -96,6 +96,8 @@ in the document store." Buttons "Soft delete" (S&E Lead) or "Archive" (Data Stew
 | M-23 | store_unavailable | "The document was not stored. The document store isn't available right now. Try again later." |
 | M-24 | record_not_saved | "The upload didn't finish. Try again; the hub won't store the file twice." |
 | M-25 | label retry failed | "The label still wasn't applied. Try again later." |
+| M-26 | already_stored | "This file is already in the hub for this record. It was not uploaded again, and the type, date and topics you chose were not applied. Change them from the document page if you need to." |
+| M-27 | document_removed (upload) | "This file was uploaded before and the document is now archived, so it can't be uploaded again." |
 
 403, 404, 412, 429 and 503 (other than M-23, M-24) use F-013's messages unchanged.
 

@@ -42,7 +42,12 @@
             "additionalProperties": false,
             "required": ["extension", "name", "active", "editInMicrosoft365"],
             "properties": {
-              "extension": { "type": "string", "pattern": "^[a-z0-9]{1,10}$" },
+              "extension": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{1,10}$",
+                "not": { "enum": ["html", "htm", "xhtml", "svg", "js", "mjs", "xml", "xsl", "swf", "hta"] },
+                "description": "Never a script or markup type: the deny-list is fixed in the backend and no setting overrides it (setting_invalid)."
+              },
               "name": { "type": "string", "minLength": 1, "maxLength": 60 },
               "active": { "type": "boolean" },
               "editInMicrosoft365": { "type": "boolean" }

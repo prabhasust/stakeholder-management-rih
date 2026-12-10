@@ -18,7 +18,7 @@
 | 1 | As an Engager, open a person in scope, Documents tab, Upload `UPL-DOCX-OK` | "Document uploaded and labelled."; the page shows both labels; the tab lists it | `uploadDocument`; TS-05 |
 | 2 | Upload `UPL-OVER-4MB` | "This file is bigger than 4 MB…"; nothing stored | TS-06 |
 | 3 | Set the documents mock to `down`, upload | M-23; nothing saved or queued | TS-09 |
-| 4 | Set the labels mock to `down`, upload | M-02; "Label not applied"; clear the fault, "Try the label again" → labelled | TS-08 |
+| 4 | Set the labels mock to `down`, upload | M-02; "Label not applied"; clear the fault, "Try the label again" → label state applied | TS-08 |
 | 5 | Link `DOC-MULTI` to a record at another level | M-13; nothing changes | TS-13 |
 | 6 | Filter a tab by role "Regulator" | only documents with a person link in that role | TS-15 |
 | 7 | As an Executive, open a `.docx` document | "Open" and "Download"; no "Edit in Microsoft 365" | TS-20 |
@@ -31,4 +31,5 @@
 `npm run test:e2e -- tests/e2e/document-`, `npm run test:perf:documents`.
 
 ## Sandbox (a person, not the agent)
-TS-34 co-authoring and OI-F024-03/-04 checks in the UST tenant; results in `sandbox-handoff.md`.
+TS-34 co-authoring, TS-35 (SharePoint's built-in malware detection is on; DEC-F024-07, OI-F024-09) and OI-F024-03/-04
+checks in the UST tenant; results in `sandbox-handoff.md`.

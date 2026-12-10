@@ -5052,9 +5052,12 @@ Settings rows: documents.types, documents.allowedFileTypes, documents.retentionM
    order and counts are worked out over the returned rows.
 2. **Document page**: the document is read by drive and item id as the user. A held move answers `moving` only.
    Links, people, roles and names are read as the user; hidden ones are not shown or counted. `editAddress` is set only
-   after F-006 `edit` on an Office file.
-3. **Upload**: limits, parent as the user, F-006 `create`, retention mapping, UUID v5 id, CON-05 store (both labels
-   through CON-12), then one change set (record, topics, history, interaction association).
+   after F-006 `edit` on an Office file, and only when the stored `url` is `https` on the tenant's SharePoint host
+   (else `null`); the link opens with `rel="noopener noreferrer"` (T-35).
+3. **Upload**: size and required-field limits, settings read (`no_document_settings` first), type, topics and extension
+   checks (with a fixed deny-list of script and markup types), parent as the user, F-006 `create`, retention mapping,
+   UUID v5 id (a repeat is `already_stored`; a removed match is refused), CON-05 store (both labels through CON-12), then
+   one change set (record, topics, history, interaction association). No malware scanning in the hub (DEC-F024-07).
 4. **Open and Download**: document as the user, restricted read logged, CON-05 download as the user, bytes sent and
    nothing kept.
 5. **Links and changes**: F-006 `edit` on the document, target read as the user at the same scope and level, then a
@@ -5068,11 +5071,16 @@ Settings rows: documents.types, documents.allowedFileTypes, documents.retentionM
 ```text
 Web app -> Backend: POST /api/v1/documents {parentTable, parentId, title, documentType, documentDate, topics, fileName, content}
                     (token, X-Request-Id, Idempotency-Key)
-Backend: body ≤ 5,600,000 chars; content 1..4,194,304 bytes; fileName rule; extension active; type and topics active
-Backend -> CON-08: read the parent (as the user); read the three settings
+Backend: body ≤ 5,600,000 chars; content 1..4,194,304 bytes; fileName rule; title, type, date present
+Backend -> CON-08: read the three settings (as the user)          [no rows -> 400 no_document_settings; nothing else checked]
+Backend: extension active (and never on the deny-list); type and topics active
+Backend -> CON-08: read the parent (as the user)
 Backend -> F-006: decide create (the parent's scope and level; responsiblePerson = caller)
-Backend: retention label for the parent kind; hubDocumentId = UUIDv5(user|parent|title|sha256)
-Backend -> CON-08: read Document hubDocumentId (as the user)      [exists and allowed -> answered as this upload]
+Backend: retention label for the parent kind; hubDocumentId = UUIDv5(user|parent|title|sha256)  [not type, date, topics]
+Backend -> CON-08: read Document hubDocumentId (as the user)
+                   [active and allowed -> 201 already_stored, stored values returned, new type/date/topics not applied]
+                   [soft-deleted or archived -> 400 document_removed (M-27); not brought back]
+                   [same file, second parent -> different id -> a new upload]
 Backend -> CON-05: storeDocument (as the user; folder of the parent's scope and level; retentionLabelName)
 CON-05 -> SYS-004: upload {hubDocumentId}--{fileName} (conflictBehavior=fail; same bytes = success)
 CON-05 -> CON-12: applyLabels {sensitivity label of the level, retention label} (as the user)
@@ -5080,8 +5088,8 @@ Backend -> CON-08: change set {create Document, documentTopics, history uploaded
 Backend --> Web app: 201 UploadResult {outcome stored | stored_label_not_applied, document}
 
 Failure paths:
-Limits broken -> 400 (file_empty, file_too_large "4 MB", file_type_not_allowed, file_name_refused, required_missing,
-                 not_on_list, retired_value); nothing called
+Limits broken -> 400 (file_empty, file_too_large "4 MB", file_name_refused, required_missing) before any store call;
+                 after the settings read: file_type_not_allowed, not_on_list, retired_value; nothing stored
 Body over 5,600,000 characters -> 413 payload_too_large; read no further
 Parent hidden or missing -> 404 one body; Approver or Executive -> 403, logged
 No retention mapping for the kind -> 400 no_retention_label (M-10); no settings -> 400 no_document_settings; nothing stored
@@ -5117,6 +5125,7 @@ Web app -> Backend: GET /api/v1/documents/{driveId}/{itemId}
 Backend -> CON-08: Document where driveId, driveItemId (as the user); held move for it
 Backend -> CON-08: parent, record links, linked records whereIn per kind, person links, people, roles, names (as the user)
 Backend -> F-006: decide edit (actions, editAddress); log the read if restricted
+Backend: editAddress = stored url only if https and on the tenant's SharePoint host, else null (T-35)
 Backend --> Web app: 200 DocumentPageView (4 highlights, sections, actions, editAddress or null)
 Web app -> Backend: GET /api/v1/documents/{driveId}/{itemId}/content?disposition=inline
 Backend -> CON-08: Document (as the user); Backend -> F-006 access log: restricted read (user, time, document)

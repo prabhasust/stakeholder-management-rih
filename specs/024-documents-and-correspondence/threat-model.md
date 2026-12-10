@@ -28,7 +28,7 @@ fail criteria are in `test-strategy.md`.
 | T-03 | E2, E3 | **Disclosure / existence oracle**: a different answer for a hidden versus a missing document, record or link | one 404 body for hidden, missing and unknown; `file_missing` only after the document is allowed | TS-04, TS-07, TS-13, TS-19 |
 | T-04 | E3 | **Disclosure**: bytes sent before or without the access decision, or to a refused repeat | decide, log (restricted), then download; a kept reply never for content; P7 repeat decided again | TS-19, TS-03 |
 | T-05 | E3 | **Repudiation**: a restricted read not logged | F-006 logged read before the first byte; fail closed `log_unavailable` | TS-19 |
-| T-06 | E3, E1 | **Tampering / elevation through content**: an uploaded HTML or script file runs in the hub's origin when opened | `Content-Security-Policy: sandbox`, `nosniff`, `Content-Disposition`; the hub never parses content (FR-006); allowed file-type list | TS-11, TS-19 |
+| T-06 | E3, E1 | **Tampering / elevation through content**: an uploaded HTML or script file runs in the hub's origin when opened | `Content-Security-Policy: sandbox`, `nosniff`, `Content-Disposition`; the hub never parses content (FR-006); allowed file-type list **plus a fixed deny-list** (`html`, `htm`, `xhtml`, `svg`, `js`, `mjs`, `xml`, `xsl`, `swf`, `hta`) that no administrator can lift (`setting_invalid`); the real web app opening a synthetic PDF inline is recorded in TS-19 | TS-11, TS-12, TS-19. Pass: deny-listed extension refused, response carries both headers. Fail: a script or markup type accepted, or a header missing |
 | T-07 | E1 | **Tampering**: a title or file name with markup or an instruction (injection trap) rendered or acted on | text nodes only; no AI reads it here; agent never follows it (A4) | TS-11 |
 | T-08 | E4 | **Elevation**: an Approver or Executive uploads; an Engager uploads as someone else | F-006 `create` with the caller as `responsiblePerson`; no responsible-person input on upload | TS-07 |
 | T-09 | E4 | **Disclosure**: a document stored in a folder wider than its parent (wrong scope or level) | target folder from the parent read as the user; F-007 DS-03 parent check; RS-13 | TS-05 |
@@ -45,6 +45,7 @@ fail criteria are in `test-strategy.md`.
 | T-20 | E7 | **Disclosure**: the cascade moves a document because a linked (non-parent) person changed scope | cascade selects by `parentRecord` (CR-F024-02 A) | TS-24 |
 | T-21 | E7 | **Disclosure**: during a move, the page shows old-folder data | `state: moving` with id only; lists leave it out | TS-24 |
 | T-22 | E9 | **Elevation**: "Edit in Microsoft 365" offered to a user without update rights, or reaching a file the user may not open | `editAddress` only after F-006 `edit`; SharePoint enforces folder permissions with the user's own sign-in (NFR-SEC-A10) | TS-20; sandbox TS-34 |
+| T-35 | E9, E1 | **Tampering / elevation**: a bad stored `url` (other scheme, other host) becomes the link "Edit in Microsoft 365" opens, or the opened page gets a handle on the hub window | the backend returns `editAddress` only when the stored `url` is `https` and on the SharePoint host of the configured tenant, else `null`; contract `format: uri` and pattern; the link has `rel="noopener noreferrer"` (`document-screens-ui.md`) | TS-20. Pass: a `javascript:`, `http:` or other-host `url` gives `editAddress: null` and no link; the link in the page has both `rel` words. Fail: any other value returned or a link without `rel` |
 | T-23 | E8 | **Spoofing**: CON-05 or CON-12 called with a service identity for a user action | connector refuses a non-signed-in identity on user operations (F-007) | TS-27 |
 | T-24 | E10 | **Disclosure**: real data or a real name in generated files | cast only; screening; footer and watermark; WVR-002 writing audit | TS-31 |
 | T-25 | E2 | **Disclosure**: the word-search matches file content the user cannot see in the row | title-only match over rows read | TS-16 |
@@ -66,7 +67,7 @@ fail criteria are in `test-strategy.md`.
 - A file stored without its record (record store failed, never retried) stays in its folder, labelled, outside the hub
   (OI-F024-06; F-033 reports it).
 - An address made before a cross-scope move answers 404 afterwards (OI-F024-07); nothing leaks.
-- No malware scanning (spec A-06, security lead to confirm, DEC-F024-07); the store's own protection is relied on.
+- No malware scanning in the hub for this build (spec A-06; **decided** DEC-F024-07, product owner as security lead, 10 Dec 2026). The hub relies on Microsoft 365's built-in malware detection in SharePoint, serves files sandboxed, and refuses risky types (T-06). A person confirms the SharePoint scanning in sandbox mode (sandbox hand-off, OI-F024-09, TS-35).
 
 ## Sources used
 

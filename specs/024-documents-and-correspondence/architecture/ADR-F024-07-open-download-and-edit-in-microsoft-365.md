@@ -12,7 +12,9 @@ needs the file opened in place with the user's own sign-in; the hub must make no
 - Open and Download: `openDocumentContent` (backend reads the record as the user, logs a restricted read first, then
   CON-05 `downloadDocument` as the user; bytes sent with CSP `sandbox`, `nosniff`, `no-store`; nothing kept).
 - Edit in Microsoft 365: `getDocument` returns `editAddress` (the file's own `webUrl` with `?web=1&action=edit`) only
-  for docx, xlsx, pptx and only when F-006 allows `edit`. The browser navigates to it in a new tab. The web app calls no
+  for docx, xlsx, pptx and only when F-006 allows `edit`, **and only when the stored `url` is `https` on the SharePoint
+  host of the configured tenant (else `null`)**. The browser navigates to it in a new tab, the link carrying
+  `rel="noopener noreferrer"`. The web app calls no
   Microsoft API, holds no token for it and receives no data; SharePoint signs the user in and enforces folder
   permissions. This is therefore not a direct call (IA-01 would rule one out: sensitive and ring-fenced data). It is
   listed in the plan's direct-call table with this reason.

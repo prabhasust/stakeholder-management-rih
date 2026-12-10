@@ -76,7 +76,7 @@ One row per changed field (a change of title and date writes two rows) in the sa
 | Key | Shape | Who changes | Rule |
 |---|---|---|---|
 | `documents.types` | `{types: [{code, name, active}]}`, 1 to 40 | hub administrator | codes unique; a code is never removed, only `active: false` (retired) |
-| `documents.allowedFileTypes` | `{fileTypes: [{extension, name, active, editInMicrosoft365}]}`, 1 to 20 | hub administrator | extension `^[a-z0-9]{1,10}$`, unique; `editInMicrosoft365` true only for `docx`, `xlsx`, `pptx` |
+| `documents.allowedFileTypes` | `{fileTypes: [{extension, name, active, editInMicrosoft365}]}`, 1 to 20 | hub administrator | extension `^[a-z0-9]{1,10}$`, unique, and never one of the fixed deny-list `html`, `htm`, `xhtml`, `svg`, `js`, `mjs`, `xml`, `xsl`, `swf`, `hta` (script or markup types; set in code, no setting or administrator can lift it; `setting_invalid`); `editInMicrosoft365` true only for `docx`, `xlsx`, `pptx` |
 | `documents.retentionMapping` | `{mappings: [{parentTable, retentionLabelName}]}`, 0 to 7 | hub administrator | `parentTable` is the `RecordKind` word of §8 (`person` … `position`), unique; label on F-008's retention list (`setting_invalid`) |
 | topic list | `srih_topic` rows | hub administrator (F-014 reference doors) | unchanged |
 
@@ -105,10 +105,10 @@ F-024 adds no problem type. The reason is for tests and logs; the reply carries 
 | `already_linked` | bad_request (400) | `recordId` or `personId` | M-15 |
 | `parent_link_cannot_end` | bad_request (400) | `linkId` | M-16 |
 | `responsible_cannot_hold` | bad_request (400) | `responsiblePerson` | M-17 |
-| `document_removed` | bad_request (400) | `state` | M-18 |
+| `document_removed` | bad_request (400) | `state` | M-18 (change) or M-27 (an upload that matches an archived or soft-deleted document) |
 | `document_moving` | bad_request (400) | `state` | M-19 |
 | `label_already_applied` | bad_request (400) | `labelState` | M-20 |
-| `setting_invalid` | bad_request (400) | `value` | M-21 |
+| `setting_invalid` | bad_request (400) | `value`; `key` for a setting key outside the three names | M-21 |
 | `file_missing` | not_found (404) | `file` | M-22 ("This file can't be found") — only after the record is allowed |
 | `not_on_this_document` | not_found (404) | — | the one 404 |
 | (F-006) | not_allowed (403), not_found (404), conflict (412), throttled (429), unavailable / log_unavailable / outcome_unknown (503) | — | F-013's messages |
@@ -128,9 +128,9 @@ F-024 adds no problem type. The reason is for tests and logs; the reply carries 
 | — `linkedRecords` | `RecordLinkRef[]` (`linkId` or null for the parent, `table`, `recordId`, `title`, `isParent`) + `linkedRecordsCount` | FR-014, FR-022 |
 | — `linkedPeople` | `PersonLinkRef[]` (`linkId`, `person` ref, `role` `RoleRef` with `retired`) + `linkedPeopleCount` | FR-010, FR-014 |
 | — `actions` | `open`, `download`, `editInMicrosoft365`, `change`, `link`, `handOver`, `softDelete`, `archive`, `retryLabel` (booleans) | FR-016, FR-019 |
-| — `editAddress` | string or null | FR-016 |
+| — `editAddress` | string (`format: uri`, `https`, SharePoint host of the configured tenant) or null; null when the stored `url` is not https or not on that host | FR-016 |
 | `DocumentHistoryPage` | `entries` (`HistoryEntry`: `action`, `field`, `from`, `to`, `linked` (`RecordLinkRef` or null), `by`, `on`), `total`, `nextCursor` | FR-021 |
-| `UploadResult` | `outcome` = `stored` \| `stored_label_not_applied`; `document` (`DocumentView`) | FR-001, FR-003 |
+| `UploadResult` | `outcome` = `stored` \| `stored_label_not_applied` \| `already_stored` (same user, parent, title and bytes as an active document; stored values returned); `document` (`DocumentView`) | FR-001, FR-003 |
 | `DocumentSettingsView` | `types`, `allowedFileTypes`, `retentionMapping` (each `{value, version}` or `{value: null, version: null}`) | FR-008 |
 
 `TypeRef` = `{code, name, retired}`; `TopicRef` = F-014 `ReferenceValueRef`; `RecordRef` = `{table, recordId, title}`.

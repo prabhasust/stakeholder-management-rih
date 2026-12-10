@@ -80,21 +80,27 @@ paths:
       operationId: uploadDocument
       summary: Upload a file to a record the user may open; the record becomes its parent (FR-001 to FR-006)
       description: >
-        Order (research R-05, plan "Access design"): (1) input limits, before any store call - body at most 5,600,000
-        characters; content decodes to 1 to 4,194,304 bytes (file_empty, file_too_large); fileName matches F-007's rule
-        (file_name_refused) and its extension is active on documents.allowedFileTypes (file_type_not_allowed); title,
-        documentType, documentDate present (required_missing); documentType and each topic active on their lists
-        (not_on_list, retired_value); (2) the parent is read as the user - hidden and missing give one 404 body; (3) F-006
-        create on the proposed Document with the parent's scope and sensitivity and the caller as responsiblePerson -
-        otherwise 403; (4) documents.retentionMapping has a label for the parent's kind (no_retention_label) and the
-        settings exist (no_document_settings); (5) hubDocumentId is UUID v5 of user, parent, title and content hash;
-        an existing Document with that id, allowed to the caller, is answered as this upload (no second file or
-        record); (6) F-007 storeDocument as the user with the parent's folder, the sensitivity label of the parent's
-        level and the retention label (CR-F024-03); the store down, slow, throttled or bad data gives 503
-        store_unavailable and nothing is saved, queued or kept (Q6); (7) one change set - the Document record, its
-        topics, its uploaded history row, and for an interaction parent F-016's documents association; failure gives
-        503 record_not_saved and a retry finishes it without a second file. A repeat of the same Idempotency-Key is
-        decided again before any kept reply.
+        Order (research R-05, plan "Access design"): (1) the body is at most 5,600,000 characters and content decodes to
+        1 to 4,194,304 bytes (file_empty, file_too_large), fileName matches F-007's rule (file_name_refused), title,
+        documentType and documentDate are present (required_missing) - all before any store call; (2) the three
+        settings are read as the user; with no rows, or an unreadable value, the upload is refused with
+        no_document_settings and nothing else is checked; (3) the extension is active on documents.allowedFileTypes
+        (file_type_not_allowed), documentType and each topic are active on their lists (not_on_list, retired_value);
+        (4) the parent is read as the user - hidden and missing give one 404 body; (5) F-006 create on the proposed
+        Document with the parent's scope and sensitivity and the caller as responsiblePerson - otherwise 403; (6)
+        documents.retentionMapping has a label for the parent's kind (no_retention_label); (7) hubDocumentId is UUID v5
+        of user, parent, title and content hash (not type, date or topics). A Document with that id that the caller
+        may open and that is active is answered as this upload with outcome already_stored: the stored values are
+        returned and the new type, date and topics are not applied (the user changes them with changeDocument). One
+        that is soft-deleted or archived is not a match and is refused with 400 document_removed (field state): it is
+        not brought back and not stored again. One the caller may not open gets the one 404 body. The same file sent
+        to a second parent has a different id (the parent is in it): it is a new upload, a second file in that
+        parent's folder and a second record. (8) F-007 storeDocument as the user with the parent's folder, the
+        sensitivity label of the parent's level and the retention label (CR-F024-03); the store down, slow, throttled
+        or bad data gives 503 store_unavailable and nothing is saved, queued or kept (Q6); (9) one change set - the
+        Document record, its topics, its uploaded history row, and for an interaction parent F-016's documents
+        association; failure gives 503 record_not_saved and a retry finishes it without a second file. A repeat of
+        the same Idempotency-Key is decided again before any kept reply.
       x-srih-door-kind: write
       x-srih-body-limit: 5600000
       parameters:
@@ -107,7 +113,7 @@ paths:
             schema: {$ref: '#/components/schemas/UploadRequest'}
       responses:
         '201':
-          description: Stored. outcome says whether both labels were applied.
+          description: Stored, or already stored. outcome says whether both labels were applied, or that the same upload was made before (already_stored; the stored values are returned, not the new ones).
           headers:
             X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
             Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
@@ -477,8 +483,10 @@ paths:
         F-006 create (no row yet) or edit on the setting row - configuration class, the hub administrator alone; anyone
         else 403, logged, the setting unchanged. The value is checked against document-settings.schema.json and the
         rules of data-model.md section 6 (setting_invalid): codes unique and never removed (retire with active false);
-        editInMicrosoft365 only for docx, xlsx, pptx; every retention label on F-008's retention list. Applies to the
-        next upload or tag.
+        editInMicrosoft365 only for docx, xlsx, pptx; every retention label on F-008's retention list; an extension on
+        the fixed deny-list (html, htm, xhtml, svg, js, mjs, xml, xsl, swf, hta) is refused whatever its flags, and no
+        setting can lift that. A key outside the three names gives 400 setting_invalid with field key, decided before
+        any row is read. Applies to the next upload or tag.
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -897,8 +905,14 @@ components:
         actions: {$ref: '#/components/schemas/DocumentActions'}
         editAddress:
           type: [string, 'null']
+          format: uri
           maxLength: 2100
-          description: The file's own SharePoint address for editing, only for docx, xlsx and pptx and only when F-006 allows edit (FR-016, ADR-F024-07).
+          pattern: '^https://[A-Za-z0-9.-]+\.sharepoint\.com/[^\s"<>]*$'
+          description: >
+            The file's own SharePoint address for editing, only for docx, xlsx and pptx and only when F-006 allows edit
+            (FR-016, ADR-F024-07). The backend returns it only when the stored url is https and its host is the
+            SharePoint host of the configured tenant (the documents connector's configuration, CON-05); anything else
+            gives null. The web app opens it with rel="noopener noreferrer".
           x-data-class: general
     HistoryEntry:
       type: object
@@ -953,7 +967,7 @@ components:
       additionalProperties: false
       required: [outcome, document]
       properties:
-        outcome: {type: string, enum: [stored, stored_label_not_applied], x-data-class: general}
+        outcome: {type: string, enum: [stored, stored_label_not_applied, already_stored], x-data-class: general}
         document: {$ref: '#/components/schemas/DocumentPageView'}
     DocumentChange:
       type: object

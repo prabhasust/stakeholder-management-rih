@@ -83,7 +83,11 @@ from the merged code in this session (10 Dec 2026) are marked **Observed** with 
   UUID. That id is the Document record's id and the file-name prefix F-007 already uses for exactly-once
   (`{hubDocumentId}--{fileName}`, DEC-F007-06, **Observed** `mapping.ts:42`, `store-once.ts:15-24`). A second upload
   with the same id: the store finds the same file (same bytes, success), and the record create finds the same id
-  (read back; success). Exactly one file and one record. `Idempotency-Key` is also required, as on every write door
+  (read back; success). Exactly one file and one record. The id leaves out type, date and topics (FR-005's sameness
+  rule), so: (a) the same file sent again with a different type, date or topics is a match and is answered
+  `already_stored` with the stored values, the new ones not applied (M-26); (b) a match that is soft-deleted or archived
+  is refused, `document_removed` (M-27), and is not brought back; (c) the same file sent to a second parent has a
+  different id (the parent is in the text): a new file in that parent's folder and a new record. `Idempotency-Key` is also required, as on every write door
   (F-006 `createIdempotentReplies`), and a kept reply is given only after a fresh access decision (P7).
 - **No queue** (Q6, **Decided** by the product owner, 10 Dec 2026, option A): if the document store is down, slow,
   throttled or sends bad data, nothing is saved or queued and no file is held; the user is told to try again. If the
@@ -137,7 +141,12 @@ from the merged code in this session (10 Dec 2026) are marked **Observed** with 
   - **Open and Download** go through the hub: `GET /api/v1/documents/{driveId}/{itemId}/content?disposition=inline|attachment`
     reads the record as the user (F-006), then CON-05 `downloadDocument` as the user, and streams the bytes with
     `Content-Security-Policy: sandbox`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` and the stored
-    file name. A restricted read is logged by F-006's logged-read step (`loggedReadOf`, `access-logging-steps.ts`)
+    file name. Risky types never get this far: `html`, `htm`, `xhtml`, `svg`, `js`, `mjs`, `xml`, `xsl`, `swf` and `hta`
+    are refused in the allowed-list setting (a fixed deny-list; `setting_invalid`). `disposition=inline` with
+    `sandbox` may stop a browser's built-in PDF viewer; TS-19 opens a synthetic PDF through the real web app and records
+    what the browser does; if the viewer is blocked that is raised to the product owner as a finding, and no header is
+    weakened to hide it. Malware: no scanning in the hub (DEC-F024-07, decided); SharePoint's built-in detection is
+    relied on and a person confirms it in sandbox (TS-35). A restricted read is logged by F-006's logged-read step (`loggedReadOf`, `access-logging-steps.ts`)
     before any byte is sent, failing closed (`log_unavailable`). (**Observed**: no separate "D5" function exists;
     F-008 D5's restricted-read logging is F-006's logged read.)
   - **Edit in Microsoft 365**: the page view carries `editAddress`, the file's own SharePoint address with
