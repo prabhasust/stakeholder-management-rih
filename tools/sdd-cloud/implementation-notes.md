@@ -560,6 +560,30 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### Item 8: `sdd seed-record F-NNN` under WVR-SEED-01, as a patch (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38), once the owner committed the
+  waiver.
+  - WVR-SEED-01 is on the base branch (08ad4f58ab). It says the coordinator writes a version-only
+    seed's record "through the driver".
+- **Why a patch:** the waiver asks for a driver command, and this session cannot write
+  `tools/sdd.py`. The patch adds `tools/sdd_seed_record.py` and wires `seed-record` into the
+  driver. The proposal is `docs/proposals/seed-record-command.md`.
+- **How it decides:**
+  - It follows `regenerationOf` back to the newest approved generation, and checks that
+    generation's record as the seed-review check (T-30) does.
+  - It finds that seed's bytes by hash, on the base branch or in the repository's history.
+  - It compares the bytes with only `packVersion` and the generation or review id masked. Each
+    must appear exactly once.
+  - Every seed is checked before anything is written. Then it writes the records, sets the log
+    entry's review as `readReviewAt` would, and commits only those files.
+- **Observed on the base's real seed (scratch copy):**
+  - GEN-024 regenerated with only the version and id changed got its record.
+  - With one more byte changed, it was refused.
+- **Tests:** `test_seed_record_proposal.py`, 9 tests, on a patched copy of the driver.
+  - **Written after the module's first draft, not before it.** The refusal paths were also checked
+    on the real seed, where a one-byte change was refused.
+
 ### Item 7: checkpoints after each build round and at a crash (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): "periodic repository
