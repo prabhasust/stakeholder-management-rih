@@ -197,3 +197,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
 - Phase 5 browser specs — 10 Dec — `npx playwright test --config tests/e2e/playwright.config.ts accountability-states accountability-access` — access 2 passed; states 3 passed once the store-down test runs last (after the store is down, the next page read in the same run failed; alone it passed).
 - Phase 5 end — 10 Dec — `npm run -s type-check` and `npm run -s lint`: both clean.
 - T044 — 10 Dec — `npx vitest run tests/system/accountability-board.test.ts` — 5 failed (the board door answers 501; `arrange=column` is not built).
+- T045 — 10 Dec — `npx vitest run` of the two board web test files — both fail to load: `AccountabilityBoardView` and `AccountabilityBoardTable` do not exist.
