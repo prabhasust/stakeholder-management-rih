@@ -189,7 +189,7 @@ For re-approval at the code gate.
 | `services/bff/src/access/access-logging-steps.ts` | F-006 code, additive: `ReturnedRows.outcome: "failed"` (the entry says nothing was given; no event is sent) | T061 |
 | `apps/web/src/shared/components/ErrorState.tsx`, `shared/records/records-client.ts` | Additive: `tryAgainDisabled`; `RecordsProblem.typeName` | T061 |
 
-| `docs/architecture/architecture.md` | New §19.8 "As built" (§22.8 since the base merge): sandbox sign-in not built, personal-view routes, file limit and repeat, `resilience.ts`, link rows | T066 |
+| `docs/architecture/architecture.md` | New §19.8 "As built" (§22.8 after the first base merge, §23.8 after the second): sandbox sign-in not built, personal-view routes, file limit and repeat, `resilience.ts`, link rows | T066 |
 
 Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
 
@@ -337,7 +337,7 @@ to `package.json`, as the other picture runs have). A normal browser run only ch
 
 ## Phase 12: documents against the code and the quickstart (T066)
 
-- `docs/architecture/architecture.md` §19 (§22 since the base merge): differences from the code added as §19.8 (now §22.8) (see "Plan documents updated").
+- `docs/architecture/architecture.md` §19 (§22 after the first base merge, §23 after the second): differences from the code added as §19.8 (now §23.8) (see "Plan documents updated").
 - `connectors/reports/SPEC.md` still said the retry, breaker, limit and reply size limit were not built; corrected, and
   `resilience.ts` listed. `mocks/reports/SPEC.md` agrees with its specification.
 
@@ -640,3 +640,23 @@ failed after T074. Its rule for a request with no `to` date was changed to FR-00
   already did. `reports-seed.test.ts` reads the version from `tests/helpers/pack-version.ts`.
 - **Stale in hashed plan documents (for a person)**: `data-model.md`, `research.md`, `quickstart.md` and `tasks.md`
   name pack 2.16.0; `plan.md` and `tasks.md` name architecture §19.
+
+## Second base merge, after F-024 (coordinator, 11 Dec 2026)
+
+- **Merged** `chore/sdd-factory-setup` again, now holding F-024 (documents and correspondence) and its replanning. Both
+  sides kept: the document and dashboard doors of the backend-for-frontend, the API type generation of both contracts,
+  list-routes rows (dashboards and documents), the record store entity sets, the ring-fencing builders, the access
+  vocabulary and the generator (documents and reports outputs). The table list holds F-024 first, then F-027: 32 tables
+  (`canonical-model.test.ts`, `record-store-mapping.test.ts`). F-024 took record store rules RS-25 to RS-27; F-027 adds
+  none, so no rule id moved.
+- **Architecture section renumbered again**: F-024 is section 22 of `docs/architecture/architecture.md`, so F-027 is now
+  section 23 (23.1 to 23.8). The approved `plan.md` (P17 row) and `tasks.md` (T066 and the documents row) still say §19;
+  they are hashed in G3 and G4, so they are left for a person.
+- **Pack 2.20.0 on base 2.19.0.** F-024 holds 2.19.0 on the base, so `BASE_PACK_VERSION` is 2.19.0 and `PACK_VERSION` is
+  one minor above it again (the two-minor step is gone). Every generated file was rebuilt with `npm run generate` from
+  the merged code (3,473 items, under the F-048 schema limit of 10,000, CR-F024-07); a second run changed nothing.
+  **Observed**: the generation log on the base ends at GEN-025 and GEN-009-R15 (F-024's), so the directory seed is now
+  `GEN-026` and the F-009 change records `GEN-009-R16` (the config `reviewRecordId` matches). `sys-001.json` and
+  `sys-001-changes.json` are identical to the base apart from the pack version and the generation id. The two review
+  records are the product owner's to write; until then every test that starts the system refuses to start for that
+  reason only.
