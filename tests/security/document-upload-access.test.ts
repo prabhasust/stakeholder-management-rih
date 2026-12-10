@@ -37,8 +37,8 @@ describe("TS-07 nothing about owner or level comes from the body (FR-001, FS-ACC
     const reply = await documentDoors.upload(system, await system.tokenFor(userOf("engagerOwner")), uploadBodyOf(entry));
     expect(reply.status, reply.text.slice(0, 300)).toBe(201);
     const row = system.records.readRows("srih_documents").find((candidate) => candidate.srih_documentid === reply.body.document.id);
-    expect(row).toMatchObject({
-      srih_scope: entry.expected.folder?.scope, srih_sensitivity: entry.expected.folder?.sensitivity, srih_responsibleperson: userOf("engagerOwner"),
-    });
+    expect(reply.body.document.sensitivity).toBe(entry.expected.folder?.sensitivity);
+    expect(row?.srih_scope).toBe(100000000); // the option value of "network", the parent's scope
+    expect(row?._srih_responsibleperson_value).toBe(userOf("engagerOwner"));
   });
 });

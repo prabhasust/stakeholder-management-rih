@@ -32,7 +32,8 @@ const refuse = (reason: UploadRefusalReason, field: string): UploadCheck => ({ o
 const isBlank = (value: string): boolean => value.trim() === "";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function checkLimitsAndRequired(request: UploadRequest): UploadCheck | undefined {
+/** Step 1 alone: size, file name and required fields, which need no settings and so come before any store call. */
+export function checkLimitsAndRequired(request: UploadRequest): UploadCheck | undefined {
   if (request.size <= 0) return refuse("file_empty", "content");
   if (request.size > MAX_FILE_BYTES) return refuse("file_too_large", "content");
   if (!FILE_NAME.test(request.fileName)) return refuse("file_name_refused", "fileName");

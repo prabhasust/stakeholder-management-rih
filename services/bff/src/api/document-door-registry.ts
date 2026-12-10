@@ -3,12 +3,14 @@
 // 501, as the commitment and risk doors did while they were built.
 import type { DocumentDoor, DocumentDoorCall, DocumentDoorOutcome, DocumentDoorServices, DocumentOperation } from "./document-door-call";
 import { getDocumentDoor, getDocumentSettingsDoor, listRecordDocumentsDoor, openDocumentContentDoor } from "./document-doors";
+import { uploadDocumentDoor } from "./document-write-doors";
 
 const BUILT_DOCUMENT_DOORS: Partial<Record<DocumentOperation, DocumentDoor>> = {
   listRecordDocuments: listRecordDocumentsDoor,
   getDocument: getDocumentDoor,
   openDocumentContent: openDocumentContentDoor,
   getDocumentSettings: getDocumentSettingsDoor,
+  uploadDocument: uploadDocumentDoor,
 };
 
 export async function serveDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {

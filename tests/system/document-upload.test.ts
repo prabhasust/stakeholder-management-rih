@@ -26,6 +26,10 @@ afterAll(async () => { await system?.stop(); }, 60_000);
 
 // Each case is its own file, title or parent, so each is a new upload and none repeats an earlier one (FR-005).
 
+/** The option values the records store holds for scope and sensitivity (the Web API contract's choice columns). */
+const SCOPE_OPTION: Record<string, number> = { network: 100000000, "retail-facing": 100000001 };
+const SENSITIVITY_OPTION: Record<string, number> = { general: 100000000, sensitive: 100000001, restricted: 100000002 };
+
 const permittedUploads = () => keyUploads().filter((entry) => entry.configurationId === "SET-SYNTHETIC" && entry.expected.outcome !== "refused");
 
 /** The one stored document row of an upload, read bypassing access rules. */
@@ -85,8 +89,8 @@ describe("TS-05 a permitted upload stores one file and one record (FR-001, FR-00
     const rows = system.records.readRows("srih_documents").filter((row) => row.srih_driveid === driveId && row.srih_driveitemid === itemId);
     expect(rows).toHaveLength(entry.expected.recordsSaved ?? 1);
     expect(storedRow(id)).toMatchObject({
-      srih_scope: entry.expected.folder?.scope, srih_sensitivity: entry.expected.folder?.sensitivity,
-      srih_responsibleperson: userOf(entry.persona), srih_parenttable: "srih_interaction", srih_parentrecord: entry.parent.recordId,
+      srih_scope: SCOPE_OPTION[entry.expected.folder?.scope ?? ""], srih_sensitivity: SENSITIVITY_OPTION[entry.expected.folder?.sensitivity ?? ""],
+      _srih_responsibleperson_value: userOf(entry.persona), srih_parenttable: "srih_interaction", srih_parentrecord: entry.parent.recordId,
       srih_filename: body.fileName, srih_filesize: entry.input.fileSize, srih_labelstate: "applied",
     });
 
@@ -114,6 +118,6 @@ describe("TS-05 an issue and a position parent work through the route alone (FR-
     const reply = await documentDoors.upload(system, await system.tokenFor(userOf("lead")), uploadBodyOf(upload, { parentTable: kind, parentId: parent.id }));
     expect(reply.status, reply.text.slice(0, 300)).toBe(201);
     expect(reply.body.document.highlights.storedWith).toMatchObject({ table: kind, recordId: parent.id });
-    expect(storedRow(reply.body.document.id)).toMatchObject({ srih_parenttable: `srih_${kind}`, srih_parentrecord: parent.id, srih_scope: "network", srih_sensitivity: "general" });
+    expect(storedRow(reply.body.document.id)).toMatchObject({ srih_parenttable: `srih_${kind}`, srih_parentrecord: parent.id, srih_scope: SCOPE_OPTION.network, srih_sensitivity: SENSITIVITY_OPTION.general });
   });
 });

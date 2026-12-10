@@ -60,7 +60,8 @@ function backendFilesHold(sample: string): boolean {
 describe("TS-09 the documents mock faulted during an upload (FR-005, NFR-AVL-11)", () => {
   it.each(FAILING_MODES)("fr_005 %s: 503 not stored, nothing saved or queued; sent again later, one file and one record", async (mode) => {
     const entry = uploadCase("UPL-DOCX-OK");
-    const body = uploadBodyOf(entry);
+    const title = `${entry.input.title} (${mode})`;
+    const body = uploadBodyOf(entry, { title });
     const token = await system.tokenFor(lead());
     const before = storedState(system);
     const eventsBefore = (await system.hubSecurityEvents()).length;
@@ -78,7 +79,7 @@ describe("TS-09 the documents mock faulted during an upload (FR-005, NFR-AVL-11)
     const again = await documentDoors.upload(system, token, body);
     expect(again.status, again.text.slice(0, 300)).toBe(201);
     expect(filesStoredFor(failed.requestId, again.requestId)).toBe(1);
-    expect(recordsTitled(entry.input.title)).toBe(1);
+    expect(recordsTitled(title)).toBe(1);
   });
 });
 
@@ -118,38 +119,46 @@ async function uploadBelowHttp(services: Parameters<typeof serveDocumentDoor>[0]
 describe("TS-09 the records mock faulted after the file is stored (FR-005, FR-024)", () => {
   it.each(FAILING_MODES)("fr_005 %s: 503 did not finish, listed nowhere; sent again later, exactly one file and one record", async (mode) => {
     const entry = uploadCase("UPL-XLSX-OK");
-    const body = uploadBodyOf(entry);
+    const title = `${entry.input.title} (${mode})`;
+    const body = uploadBodyOf(entry, { title });
     const failed = await uploadBelowHttp(servicesWithRecordsFaultAtWrite(mode), body);
     expect(failed.outcome).toMatchObject({ kind: "problem", problem: problemOfDocumentRefusal("record_not_saved") });
-    expect(recordsTitled(entry.input.title)).toBe(0);
-    const tab = await documentDoors.tab(system, await system.tokenFor(lead()), entry.parent.table, entry.parent.recordId, { q: entry.input.title.slice(0, 40), pageSize: 100 });
+    expect(recordsTitled(title)).toBe(0);
+    const tab = await documentDoors.tab(system, await system.tokenFor(lead()), entry.parent.table, entry.parent.recordId, { q: title.slice(0, 40), pageSize: 100 });
     expect(tab.status).toBe(200);
     expect(tab.body.rows).toEqual([]);
 
     const again = await documentDoors.upload(system, await system.tokenFor(lead()), body);
     expect(again.status, again.text.slice(0, 300)).toBe(201);
     expect(filesStoredFor(failed.requestId, again.requestId)).toBe(1);
-    expect(recordsTitled(entry.input.title)).toBe(1);
+    expect(recordsTitled(title)).toBe(1);
   });
 });
 
 describe("TS-09 the labels mock faulted, and duplicate mode (FR-003, FR-005)", () => {
-  it.each(FAILING_MODES)("fr_003 labels %s: stored without its labels, one file and one record", async (mode) => {
+  it.each(FAILING_MODES)("fr_003 labels %s: stored once, and the reply says whether the labels were applied, truly", async (mode) => {
     const entry = uploadCase("UPL-PDF-OK");
+    const title = `${entry.input.title} (labels ${mode})`;
     system.setMockFault(system.labels.runId, mode);
-    const reply = await documentDoors.upload(system, await system.tokenFor(lead()), uploadBodyOf(entry));
+    const reply = await documentDoors.upload(system, await system.tokenFor(lead()), uploadBodyOf(entry, { title }));
+    system.setMockFault(system.labels.runId, "none");
     expect(reply.status, reply.text.slice(0, 300)).toBe(201);
-    expect(reply.body.outcome).toBe("stored_label_not_applied");
-    expect(recordsTitled(entry.input.title)).toBe(1);
+    expect(recordsTitled(title)).toBe(1);
+    // A mock that answers in a bad form may still have applied the labels: the reply must say what the labels mock holds.
+    const held = await system.labels.retentionLabelOf(reply.body.document.driveId, reply.body.document.itemId);
+    if (reply.body.outcome === "stored") expect(held).toBe(entry.expected.retentionLabel);
+    else expect(reply.body.outcome).toBe("stored_label_not_applied");
+    if (mode !== "bad_data") expect(reply.body.outcome).toBe("stored_label_not_applied");
   });
 
   it.each(["documents", "records", "labels"] as const)("sim_mck_05 %s mock in duplicate mode: one file and one record", async (mock) => {
     const entry = uploadCase("UPL-TXT-OK");
+    const title = `${entry.input.title} (duplicate ${mock})`;
     if (mock === "records") system.records.setFault("duplicate");
     else system.setMockFault(mock === "documents" ? system.documents.runId : system.labels.runId, "duplicate");
-    const reply = await documentDoors.upload(system, await system.tokenFor(lead()), uploadBodyOf(entry));
+    const reply = await documentDoors.upload(system, await system.tokenFor(lead()), uploadBodyOf(entry, { title }));
     system.records.setFault("none");
     expect(reply.status, reply.text.slice(0, 300)).toBe(201);
-    expect(recordsTitled(entry.input.title)).toBe(1);
+    expect(recordsTitled(title)).toBe(1);
   });
 });

@@ -331,6 +331,8 @@ const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-writ
 const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** A commitment body holds a description and a closure note of 4,000 characters each, and two lists of names (CR-F021-07). */
 const MAX_COMMITMENT_BODY_CHARACTERS = 20_000;
+/** F-024: an upload body holds the file as base64, up to 4 MB of bytes, and its few fields (contract `x-srih-body-limit`). */
+const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "saas-changes", "capture-query", "document-read"];
 
@@ -488,17 +490,20 @@ export function createBackendServer(options: BackendOptions): Server {
     // A route that takes no body refuses one: it could carry a role or a user, so it is refused, never read. A route
     // that takes one reads at most 4,000 characters of JSON.
     let body: unknown;
+    const isUpload = apiRoute === "document-write" && documentRouteOf(request.method, url.pathname)?.operation === "uploadDocument";
     if (BODY_ROUTES.includes(apiRoute)) {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS
         : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS
           : apiRoute === "commitment-write" ? MAX_COMMITMENT_BODY_CHARACTERS
+          : isUpload ? MAX_UPLOAD_BODY_CHARACTERS
           : captureRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
       // naming `question`) and writes its one AI query entry (FR-007).
       if (!read.ok && apiRoute !== "assistant-ask") {
         // The commitment contract answers a body over its limit with 413 and a body that is not JSON with 400 (CR-F021-07).
-        if (apiRoute === "commitment-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
+        // An upload over its limit is 413 as well, and the rest of the body is not read (F-024 FR-004).
+        if ((apiRoute === "commitment-write" || isUpload) && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
         return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
       }
       body = read.ok ? read.value : undefined;

@@ -1,0 +1,244 @@
+// F-024 (FR-001 to FR-005, FR-021, FR-024; contracts/document-bff.openapi.yaml): the document doors that change things.
+//   POST /api/v1/documents    uploadDocument (T065)
+//
+// An upload takes these steps, in the contract's order:
+//   1 the body's shape, then size, file name and required fields: before the store is asked anything;
+//   2 the three document settings, read as the user: none (or unreadable) is `no_document_settings`, and nothing after it
+//     is checked; then the file type, the document type and the topics against them;
+//   3 the parent, read as the user: one they may not open is the same 404 as one that does not exist;
+//   4 F-006 `create` on a document at the parent's scope and level with the user as responsible person (403 otherwise),
+//     then the retention label of the parent's kind (`no_retention_label`);
+//   5 once per Idempotency-Key, the upload id (user, parent, title, bytes): an active document with that id is answered
+//     `already_stored` with its stored values; a removed one is `document_removed`;
+//   6 the file stored once through F-007, as the user, in the parent's folder with both labels;
+//   7 one change set: the record, its topics, its `uploaded` history row and, for an interaction, F-016's link.
+// The scope, sensitivity and responsible person never come from the body: the contract's body has none of them.
+// Nothing is queued: a failed step saves nothing and the user tries again (Q6). The bytes are only passed on.
+import type { ChangeSetWrite, StoredRecord } from "../../../../connectors/record-store/port";
+import { decideAction } from "../../../../packages/access-model";
+import type { TableName } from "../../../../packages/canonical-model/types";
+import { factsOf } from "../access/record-facts";
+import { withChangeLogged } from "../access/access-logging-steps";
+import { uuidVersion5 } from "../assistant/document-log-id";
+import { RECORD_KIND_WORDS, tableOfKindWord, type RecordKindWord } from "../documents/document-kinds";
+import { documentViewOf, PAGE_DOCUMENT_FIELDS } from "../documents/document-page";
+import { readDocumentSettings } from "../documents/document-settings";
+import { storeWithLabelPacing } from "../documents/label-pacing";
+import { checkLimitsAndRequired, checkUpload, type UploadCheck, type UploadRequest } from "../documents/upload-checks";
+import { UPLOAD_ID_NAMESPACE, uploadIdOf } from "../documents/upload-id";
+import type { RegisterReader } from "../register/register-reads";
+import {
+  notFound, problemOfRead, refusedField, refusedFor, unavailable, UUID, type DocumentDoorCall, type DocumentDoorOutcome,
+  type DocumentDoorServices,
+} from "./document-door-call";
+import type { RegisterDoorOutcome } from "./register-door-call";
+import { keyOf, once, problem, readyReader, refusedAndLogged } from "./register-write-doors";
+
+// ---- POST /api/v1/documents: upload ----------------------------------------------------------------------------------
+
+const UPLOAD_FIELDS = ["parentTable", "parentId", "title", "documentType", "documentDate", "fileName", "content", "topics"];
+/** The contract's limits on the text fields; content may be at most the base64 of 4,194,304 bytes. */
+const MOST_CHARACTERS = { title: 200, documentType: 100, documentDate: 10, fileName: 120, content: 5_592_408 } as const;
+const MOST_TOPICS = 20;
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** What an upload body holds once its shape is checked. The content is still base64 text. */
+interface UploadBody {
+  parentKind: RecordKindWord;
+  parentId: string;
+  title: string;
+  documentType: string;
+  documentDate: string;
+  fileName: string;
+  content: Buffer;
+  topicIds: string[];
+}
+
+/** The body's shape against the contract, or the field at fault. A missing text field counts as empty (M-07). */
+function uploadBodyOf(body: unknown): { ok: true; value: UploadBody } | { ok: false; field: string } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, field: "body" };
+  const fields = body as Record<string, unknown>;
+  // A field the contract does not have is refused by name: it could be an attempt to choose the owner or the level.
+  const unknown = Object.keys(fields).find((name) => !UPLOAD_FIELDS.includes(name));
+  if (unknown !== undefined) return { ok: false, field: unknown.slice(0, 60) };
+  const text = (name: keyof typeof MOST_CHARACTERS): string | undefined => {
+    const value = fields[name] ?? "";
+    return typeof value === "string" && value.length <= MOST_CHARACTERS[name] ? value : undefined;
+  };
+  const parentKind = fields.parentTable;
+  if (typeof parentKind !== "string" || !(RECORD_KIND_WORDS as readonly string[]).includes(parentKind)) return { ok: false, field: "parentTable" };
+  if (typeof fields.parentId !== "string" || !UUID.test(fields.parentId)) return { ok: false, field: "parentId" };
+  const topics = fields.topics ?? [];
+  if (!Array.isArray(topics) || topics.length > MOST_TOPICS || new Set(topics).size !== topics.length
+    || !topics.every((topic) => typeof topic === "string" && UUID.test(topic))) return { ok: false, field: "topics" };
+  for (const name of ["title", "documentType", "documentDate", "fileName"] as const) {
+    if (text(name) === undefined) return { ok: false, field: name };
+  }
+  // Content longer than the base64 of 4 MB is a file that is too large, said in the size words, not a bad request.
+  const content = fields.content ?? "";
+  if (typeof content !== "string" || content.length % 4 !== 0 || !BASE64.test(content)) return { ok: false, field: "content" };
+  return {
+    ok: true,
+    value: {
+      parentKind: parentKind as RecordKindWord, parentId: fields.parentId.toLowerCase(), title: text("title") as string,
+      documentType: text("documentType") as string, documentDate: text("documentDate") as string, fileName: text("fileName") as string,
+      content: Buffer.from(content, "base64"), topicIds: (topics as string[]).map((topic) => topic.toLowerCase()),
+    },
+  };
+}
+
+/** What `checkUpload` is given: the body's facts without the bytes. */
+const checksOf = (upload: UploadBody): UploadRequest => ({
+  size: upload.content.length, fileName: upload.fileName, title: upload.title, documentType: upload.documentType,
+  documentDate: upload.documentDate, topicIds: upload.topicIds, parentKind: upload.parentKind,
+});
+
+const refusalOf = (check: Extract<UploadCheck, { ok: false }>): DocumentDoorOutcome => refusedFor(check.reason, { field: check.field });
+
+/** The topics the body names, each with whether it is still in use; a topic the store does not hold is left out. */
+async function topicsNamed(reader: RegisterReader, topicIds: readonly string[]) {
+  if (topicIds.length === 0) return { ok: true as const, value: [] };
+  const read = await reader.listIn("topic", "id", topicIds, { fields: ["active"] });
+  if (!read.ok) return read;
+  return { ok: true as const, value: read.value.map((topic) => ({ id: topic.id.toLowerCase(), active: topic.active !== false })) };
+}
+
+/** The document with this id, as the user may see it, archived and soft-deleted ones included. */
+async function documentWithId(reader: RegisterReader, id: string) {
+  const read = await reader.listIn("document", "id", [id], { fields: PAGE_DOCUMENT_FIELDS, expandTopics: true, includeArchived: true });
+  if (!read.ok) return read;
+  return { ok: true as const, value: read.value[0] as StoredRecord | undefined };
+}
+
+/** The reply to an upload: the outcome and the document's page as the user now sees it. */
+async function uploadReply(reader: RegisterReader, document: StoredRecord, outcome: string): Promise<DocumentDoorOutcome> {
+  const view = await documentViewOf(reader, document, true);
+  // The document exists, but its page could not be read back: the user is told the outcome is not known, never "not saved".
+  if (!view.ok) return problem("outcome_unknown");
+  return { kind: "ok", status: 201, body: { outcome, document: view.value } };
+}
+
+/** The writes of one stored upload: the record, its topics, its first history row and an interaction's own link. */
+function uploadWrites(upload: UploadBody, id: string, parent: StoredRecord, stored: StoredFile, actedBy: string, now: Date): ChangeSetWrite[] {
+  const { pointer, labelled, retentionLabelName } = stored;
+  return [
+    {
+      action: "create", table: "document", id,
+      fields: {
+        title: upload.title, url: pointer.webUrl, driveId: pointer.ref.driveId, driveItemId: pointer.ref.itemId,
+        documentType: upload.documentType, documentDate: upload.documentDate,
+        scope: parent.scope, sensitivity: parent.sensitivity, responsiblePerson: actedBy,
+        parentTable: tableOfKindWord(upload.parentKind), parentRecord: upload.parentId,
+        fileName: upload.fileName, fileSize: upload.content.length,
+        // A label that was not applied is not recorded: the page then names none (FR-003, M-02).
+        ...(labelled
+          ? { labelState: "applied", sensitivityLabel: pointer.sensitivityLabelId ?? "", retentionLabel: retentionLabelName }
+          : { labelState: "not_applied", sensitivityLabel: "" }),
+      },
+    },
+    ...upload.topicIds.map((topicId): ChangeSetWrite => ({ action: "associate", table: "document", id, relationship: "documentTopics", targetId: topicId })),
+    {
+      // The history row's id comes from the upload id, so a retry of the same upload writes the same row.
+      action: "create", table: "document-history", id: uuidVersion5(UPLOAD_ID_NAMESPACE, `${id}|uploaded`),
+      fields: {
+        document: id, action: "uploaded", field: null, fromValue: null, toValue: null, linkedTable: null, linkedRecord: null,
+        actedBy, actedOn: now.toISOString(),
+      },
+    },
+    // F-016's and F-018's own readers find an interaction's files through this link.
+    ...(upload.parentKind === "interaction"
+      ? [{ action: "associate", table: "interaction", id: upload.parentId, relationship: "documents", targetId: id } as ChangeSetWrite]
+      : []),
+  ];
+}
+
+interface StoredFile {
+  pointer: { webUrl: string; ref: { driveId: string; itemId: string }; sensitivityLabelId?: string | null };
+  labelled: boolean;
+  retentionLabelName: string;
+}
+
+/** Steps 5 to 7, once per Idempotency-Key. */
+async function storeUpload(
+  services: DocumentDoorServices, call: DocumentDoorCall, reader: RegisterReader, upload: UploadBody, parent: StoredRecord, retentionLabelName: string,
+): Promise<DocumentDoorOutcome> {
+  const id = uploadIdOf({ userObjectId: call.claims.oid, parentTable: upload.parentKind, parentRecord: upload.parentId, title: upload.title, content: upload.content });
+  const earlier = await documentWithId(reader, id);
+  if (!earlier.ok) return problemOfRead(reader, earlier.failure, "one");
+  if (earlier.value !== undefined) {
+    // The same upload was made before. A removed document is not brought back and not stored again (M-27).
+    const removal = earlier.value.removal;
+    if (removal === "soft-deleted" || removal === "archived") return refusedFor("document_removed_upload");
+    return uploadReply(reader, earlier.value, "already_stored");
+  }
+
+  const files = services.access.documentStoreFor?.(call.claims, call.requestId);
+  if (!files) return unavailable;
+  // Uploads close together can use up the label connector's limit; a throttled label waits once (label-pacing.ts).
+  const stored = await storeWithLabelPacing(files, {
+    parent: { table: upload.parentKind, recordId: upload.parentId }, hubDocumentId: id, fileName: upload.fileName, title: upload.title,
+    documentType: upload.documentType, documentDate: upload.documentDate, content: upload.content, retentionLabelName,
+  });
+  if (stored.status === "failure") {
+    if (stored.error.category === "not_allowed") return problem("not_allowed");
+    return refusedFor("store_unavailable");
+  }
+
+  const user = await reader.user();
+  const file: StoredFile = { pointer: stored.value.pointer, labelled: stored.value.outcome === "stored", retentionLabelName };
+  const writes = uploadWrites(upload, id, parent, file, user.hubUserId, new Date());
+  const written = await withChangeLogged(reader.request, {
+    operation: call.route.operation, action: "create", storeTable: "srih_document", id: undefined, call: () => reader.applyChangeSet(writes), newIdOf: () => id,
+  });
+  if (written.status === "failure") {
+    if (written.error.category === "log_unavailable") return problem("log_unavailable");
+    // A document with this id exists that the user may not open (step 5 did not find it): the one 404 body.
+    if (written.error.category === "conflict") return notFound;
+    // The file is stored but not recorded. A retry names the same file, so it is not stored twice (M-24).
+    return refusedFor("record_not_saved");
+  }
+  const recorded = await documentWithId(reader, id);
+  if (!recorded.ok || recorded.value === undefined) return problem("outcome_unknown");
+  return uploadReply(reader, recorded.value, file.labelled ? "stored" : "stored_label_not_applied");
+}
+
+/** The kept replies hold register outcomes. A changing door never answers with a file, so its outcome is one of them. */
+async function keptReplyOf(outcome: Promise<DocumentDoorOutcome>): Promise<RegisterDoorOutcome> {
+  const reply = await outcome;
+  if (reply.kind === "file") throw new Error("A changing document door never answers with a file.");
+  return reply;
+}
+
+export async function uploadDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  for (const parameter of call.query.keys()) return refusedField(parameter.slice(0, 60));
+  const idempotency = keyOf(call);
+  if ("refusal" in idempotency) return idempotency.refusal;
+  const body = uploadBodyOf(call.body);
+  if (!body.ok) return refusedField(body.field);
+  const upload = body.value;
+  const limits = checkLimitsAndRequired(checksOf(upload));
+  if (limits && !limits.ok) return refusalOf(limits);
+
+  const reader = await readyReader(services, call);
+  if (!reader) return unavailable;
+  const settings = await readDocumentSettings(reader);
+  if (!settings.ok) return problemOfRead(reader, settings.failure, "one");
+  const topics = await topicsNamed(reader, upload.topicIds);
+  if (!topics.ok) return problemOfRead(reader, topics.failure, "one");
+  const checked = checkUpload(checksOf(upload), settings.value, topics.value);
+  // The retention label is the last check, after the parent and the right to create (step 4).
+  if (!checked.ok && checked.reason !== "no_retention_label") return refusalOf(checked);
+
+  const parent = await reader.readOne(upload.parentKind as TableName, upload.parentId, ["scope", "sensitivity"]);
+  if (!parent.ok) return problemOfRead(reader, parent.failure, "one");
+  if (parent.value === undefined) return notFound;
+  const user = await reader.user();
+  const proposed = factsOf("document", { scope: parent.value.scope, sensitivity: parent.value.sensitivity, responsiblePerson: user.hubUserId });
+  const decision = decideAction(user, "create", proposed);
+  if (!decision.allowed) return refusedAndLogged(reader, call.route.operation, "create", "document", decision);
+  if (!checked.ok) return refusalOf(checked);
+
+  const parentRecord = parent.value;
+  return once(services, call, idempotency.key, () => keptReplyOf(storeUpload(services, call, reader, upload, parentRecord, checked.retentionLabelName)));
+}
+
