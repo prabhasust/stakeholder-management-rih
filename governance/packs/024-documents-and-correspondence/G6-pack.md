@@ -1,16 +1,17 @@
 # G6 pack — F-024 documents and correspondence — prepared by agent for human review
 
-**Needs input.** Convergence found the feature far from converged. The agent recommends against approving G6.
+**Needs input.** Convergence (second run) found the feature still far from converged and blocked on a human step. The agent recommends against approving G6.
 
 ## 1. What you are approving
-- `specs/024-documents-and-correspondence/tasks.md` — Phase 12 Convergence appended (T107, T108); nothing else changed.
+- `specs/024-documents-and-correspondence/tasks.md` — **not changed by this run**. Phase 12 (T107, T108) from the earlier run is still open and was not duplicated.
 - `specs/024-documents-and-correspondence/uat.md` — new draft (D09), all scenarios `not run`.
 - Hashes: not computed.
 
 ## 2. Summary in five lines
-1. 13 of 106 tasks are ticked (T001, T003 to T014): contracts, record-store and document-store model, mocks, connectors, access check and removal rights.
+1. 27 of 108 tasks are ticked (**Observed** from tasks.md): T001, T003 to T019, T021 to T026, T034, T036, T037 — contracts, store model, mocks, connectors, answer key and items, upload checks, settings read, problems map, messages. T020 and T002 are not ticked.
 2. Not built (**Observed**: `services/bff/src/documents/` holds only `documents-gateway.ts` and `removal-rights.ts`; `apps/web/src/features/documents/` holds only the generated `document-types.ts`; no `document-answer-key.json`): the synthetic pack (T015 to T020), the 15 doors, all screens, linking, settings, hand-over, removal and history.
-3. These gaps are already tasks T002 and T015 to T106. Converge did not duplicate them.
+3. All remaining gaps are already tasks (T002, T020, T027 to T033, T035, T038 to T108). No new task was appended.
+   **Blocker (Observed, implementation-notes.md stop note):** `startSystem()` needs the human-owned records `directory-review-GEN-023.yaml` and `change-records-review-GEN-009-R13.yaml` for the 2.17.0 pack bump. Until a person writes them, the started-system, door and browser tasks cannot go green.
 4. Two gaps had no task and are appended: T107 (unused `SettingSlot` in the contract, unrequested, LOW) and T108 (two changed `test-results/*.json` files, unrequested, LOW).
 5. No constitution MUST violation was seen in the code reviewed. No `contradicts` finding.
 

@@ -1,0 +1,100 @@
+// F-024 T031 (TS-30 counting part; NFR-001, NFR-PERF-02, NFR-PERF-10): the store calls of each document door stay within the
+// budgets of nfr-verification-plan.md. Calls are counted in the records mock's request log by request id; the file
+// store's own calls are counted in the documents mock's log. Fully green at T091.
+// - listRecordDocuments <= 20 (<= 25 with `role`; <= 8 on the Local pack without it), getDocument <= 14,
+//   listDocumentHistory <= 5, openDocumentContent <= 4 store calls, 1 download and 1 log write,
+//   uploadDocument <= 9 store calls and 1 file store.
+// - No polling: a quiet system makes no document call by itself. No cross-user cache: a user who may not open a document
+//   gets a 404 straight after another user read it.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { DoorReply } from "../helpers/record-doors";
+import { startSystem, type StartedSystem } from "../helpers/started-system";
+import {
+  documentDoors, documentLayout, keyPages, laidDocument, READ_CASES, requireAddress, uploadBodyOf, uploadCase, userOf,
+} from "../support/document-doors";
+
+let system: StartedSystem;
+beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+afterAll(async () => { await system?.stop(); }, 60_000);
+
+const READ_BUDGETS: Record<string, number> = {
+  // The Local pack holds about 80 documents, so the tab has its tighter Local budget.
+  listRecordDocuments: 8,
+  getDocument: 14,
+  listDocumentHistory: 5,
+  openDocumentContent: 4,
+  getDocumentSettings: 3,
+};
+const TAB_WITH_ROLE_BUDGET = 25;
+const UPLOAD_BUDGET = 9;
+
+/** Store calls made for one reply. Access-log writes are F-006's and are counted with the rest. */
+const recordCallsOf = (reply: DoorReply) => system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId);
+const fileCallsOf = (reply: DoorReply, operation: string) => system.documents.requestLog().filter((entry) => entry.requestId === reply.requestId && entry.operation === operation);
+
+function expectWithin(reply: DoorReply, status: number, budget: number, door: string): void {
+  expect(reply.status, `${door}: ${reply.text.slice(0, 200)}`).toBe(status);
+  const made = recordCallsOf(reply);
+  expect(made.length, door).toBeGreaterThan(0);
+  // The calls are named in the failure message, so an overrun says which read caused it.
+  expect(made.length, `${door}: ${made.map((entry) => JSON.stringify(entry)).join(" ")}`).toBeLessThanOrEqual(budget);
+}
+
+describe("TS-30 store calls per document door (NFR-PERF-02)", () => {
+  it.each(READ_CASES.map((readCase) => [readCase.door, readCase] as const))("nfr_perf_02 %s is within its budget", async (door, readCase) => {
+    const reply = await readCase.call(system, await system.tokenFor(readCase.user()));
+    expectWithin(reply, 200, READ_BUDGETS[door], door);
+  });
+
+  it("nfr_perf_02 a title search and a type filter add no store calls, and a role filter stays within 25", async () => {
+    const token = await system.tokenFor(userOf("lead"));
+    const parent = laidDocument("DOC-PERSON-ROLES").parent;
+    const plain = await documentDoors.tab(system, token, parent.kind, parent.id);
+    const filtered = await documentDoors.tab(system, token, parent.kind, parent.id, { q: "paper roles", type: "technical-document" });
+    expect(recordCallsOf(filtered).length).toBeLessThanOrEqual(recordCallsOf(plain).length);
+    const person = documentLayout().recordAt({ kind: "person", scope: "network", level: "general" });
+    const byRole = await documentDoors.tab(system, token, "person", person.id, { role: documentLayout().roleIdOf("Regulator") });
+    expectWithin(byRole, 200, TAB_WITH_ROLE_BUDGET, "listRecordDocuments with role");
+  });
+
+  it("nfr_perf_02 opening a file is one download and one log write beside its 4 store calls", async () => {
+    const token = await system.tokenFor(userOf("lead"));
+    // A restricted document, so the read is logged first (FR-015).
+    const restricted = keyPages().find((page) => page.caseId === "DOC-MINLET-NETWORK" && page.persona === "lead")!;
+    const reply = await documentDoors.content(system, token, requireAddress(system, restricted.documentId));
+    expectWithin(reply, 200, READ_BUDGETS.openDocumentContent, "openDocumentContent");
+    expect(fileCallsOf(reply, "getItemContent")).toHaveLength(1);
+    const logged = system.records.accessLogRows().filter((row) => JSON.stringify(row).includes(reply.requestId));
+    expect(logged.length, "the restricted read is logged once").toBe(1);
+  });
+
+  it("nfr_perf_02 an upload makes at most 9 store calls and one file store", async () => {
+    system.records.reset();
+    const token = await system.tokenFor(userOf("lead"));
+    const reply = await documentDoors.upload(system, token, uploadBodyOf(uploadCase("UPL-TXT-OK")));
+    expectWithin(reply, 201, UPLOAD_BUDGET, "uploadDocument");
+    expect(fileCallsOf(reply, "uploadSmallFile")).toHaveLength(1);
+  });
+});
+
+describe("TS-30 no polling and no cross-user cache (NFR-PERF-02)", () => {
+  it("nfr_perf_02 a quiet system makes no document call by itself", async () => {
+    const before = system.documents.requestLog().length;
+    const callsBefore = system.records.requestLog().length;
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    expect(system.documents.requestLog().length).toBe(before);
+    expect(system.records.requestLog().length).toBe(callsBefore);
+  });
+
+  it("fs_acc_04 a user who may not open a document gets the 404 straight after one who may has read it", async () => {
+    const page = keyPages().find((entry) => entry.expected.status === 404 && keyPages().some((other) => other.documentId === entry.documentId && other.expected.status === 200));
+    if (!page) throw new Error("The key has no document that one persona may open and another may not.");
+    const opener = keyPages().find((entry) => entry.documentId === page.documentId && entry.expected.status === 200)!;
+    const address = requireAddress(system, page.documentId);
+    const first = await documentDoors.get(system, await system.tokenFor(userOf(opener.persona)), address);
+    expect(first.status).toBe(200);
+    const second = await documentDoors.get(system, await system.tokenFor(userOf(page.persona)), address);
+    expect(second.status).toBe(404);
+    expect(second.text).not.toContain(page.documentId);
+  });
+});

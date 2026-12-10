@@ -46,11 +46,13 @@ describe("T-ACC-04 mock decision for every seed item", () => {
         : form["@srih.entitySet"] === "srih_links" ? interactionsById.get(String(form._srih_artefact_value ?? "").toLowerCase()) : undefined;
       return interaction === undefined ? undefined : { status: interaction.srih_status, owner: interaction._srih_responsibleperson_value };
     };
+    // F-024: looked up by key, not by scanning every row for every pair, which F-024's 700 more rows made too slow.
+    const visibleBy = new Map(visibility.map((row) => [`${row.hubUserId}|${row.recordId}`, row.visible]));
     for (const record of records) {
       const recordId = rowIdOf(record.mockSeedForm);
       const draft = draftOf(record.mockSeedForm);
       for (const user of users) {
-        const expected = visibility.find((row) => row.hubUserId === user.personaId && row.recordId === recordId)?.visible;
+        const expected = visibleBy.get(`${user.personaId}|${recordId}`);
         const entitySet = String(record.mockSeedForm["@srih.entitySet"]);
         // F-018 (RS-21): a capture record is its owner's alone, a rule `canSeeRecord` does not hold either.
         const decided = canSeeRecord(user, entitySet, record.scope, record.sensitivity)

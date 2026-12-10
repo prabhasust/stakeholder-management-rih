@@ -1,7 +1,7 @@
 <!-- id: D09 | version: 2.1.0 | owner: product-owner | stage: converge | status: draft -->
 # User acceptance record — `specs/024-documents-and-correspondence/uat.md`
 
-**Status: Needs input.** DRAFT by the agent. The feature is not built far enough to run these (13 of 106 tasks ticked at convergence). People run them after the Phase 12 and open tasks are done, and only the business owner signs. Steps are outlines from `spec.md` user stories; the persona names and test data come from the F-024 synthetic pack (Phase 3, not yet generated). **ASSUMPTION:** each scenario is refined against the story's Acceptance Scenarios (`spec.md` lines 48, 101, 143, 166, 185, 203, 227) once the pack and the answer key exist.
+**Status: Needs input.** DRAFT by the agent. The feature is not built far enough to run these (27 of 108 tasks ticked at the second convergence). People run them after the Phase 12 and open tasks are done, and only the business owner signs. Steps are outlines from `spec.md` user stories; the persona names and test data come from the F-024 synthetic pack (Phase 3, not yet generated). **ASSUMPTION:** each scenario is refined against the story's Acceptance Scenarios (`spec.md` lines 48, 101, 143, 166, 185, 203, 227) once the pack and the answer key exist.
 
 ## Scenarios
 | UAT ID | AC / FR IDs | Persona | Steps | Expected result | Test data (generated only) |

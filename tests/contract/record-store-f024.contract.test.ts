@@ -122,12 +122,24 @@ describe("TS-27 topics hang from a document (CR-F024-01 C)", () => {
     const associated = await harness.connector.associate(harness.as(LEAD), "document", withTopic, "documentTopics", topic);
     expect(associated.status).toBe("success");
 
-    const expanded = await harness.connector.listRecords(harness.as(LEAD), "document", { expandTopics: true, fields: ["title"] });
-    const row = expanded.status === "success" ? expanded.value.records.find((record) => record.id === withTopic) : undefined;
+    // The seeded pack now holds hundreds of documents (F-024), so one page of 100 may not hold the new one: read every page.
+    const listAll = async (query: Parameters<typeof harness.connector.listRecords>[2]) => {
+      const records: Array<{ id: string }> = [];
+      for (let cursor: string | undefined; ;) {
+        const page = await harness.connector.listRecords(harness.as(LEAD), "document", { ...query, ...(cursor ? { cursor } : {}) });
+        if (page.status !== "success") break;
+        records.push(...page.value.records);
+        cursor = page.value.nextCursor;
+        if (!cursor) break;
+      }
+      return records;
+    };
+    const expanded = await listAll({ expandTopics: true, fields: ["title"] });
+    const row = expanded.find((record) => record.id === withTopic);
     expect(JSON.stringify(row)).toContain(topic);
 
-    const filtered = await harness.connector.listRecords(harness.as(LEAD), "document", { relatedTo: { topics: topic }, fields: ["title"] });
-    const ids = filtered.status === "success" ? filtered.value.records.map((record) => record.id) : [];
+    const filtered = await listAll({ relatedTo: { topics: topic }, fields: ["title"] });
+    const ids = filtered.map((record) => record.id);
     expect(ids).toContain(withTopic);
     expect(ids).not.toContain(without);
   });

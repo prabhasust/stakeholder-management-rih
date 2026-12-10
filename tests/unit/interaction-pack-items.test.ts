@@ -299,7 +299,8 @@ describe("TS-29 every confirmed interaction meets FR-021 (FS-DM-02)", () => {
     }
     // The first few only, so a failure names the rule without printing every interaction.
     expect({ count: failures.length, first: failures.slice(0, 5) }).toEqual({ count: 0, first: [] });
-  });
+    // Every check reads the whole seed, and F-024's 700 rows made the default five seconds too tight.
+  }, 60_000);
 });
 
 describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", () => {

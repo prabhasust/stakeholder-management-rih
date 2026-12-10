@@ -53,8 +53,11 @@ describe("FR-002 / FR-022 access plants", () => {
     const plantItemIds = new Set([...plants.accessPlants, ...plants.filterPlants].map((plant) => plant.itemId));
     const ordinary = recordsSeed.records.filter((record) => !plantItemIds.has(record.itemId) && !record.itemId.startsWith("FAULT-"));
     expect(ordinary.length).toBeGreaterThan(0);
+    // F-024: the rows are grouped by record once, not scanned again for each record, which 700 more rows made too slow.
+    const rowsByRecord = new Map<string, typeof accessKey.accessExpectations.recordVisibility>();
+    for (const row of accessKey.accessExpectations.recordVisibility) rowsByRecord.set(row.recordId, [...(rowsByRecord.get(row.recordId) ?? []), row]);
     for (const record of ordinary) {
-      const rows = accessKey.accessExpectations.recordVisibility.filter((row) => row.recordId === rowIdOf(record.mockSeedForm));
+      const rows = rowsByRecord.get(rowIdOf(record.mockSeedForm) as string) ?? [];
       // F-018: one capture row is hidden from everyone on purpose (see the constant); it must still be hidden.
       expect(rows.some((row) => row.visible), `${record.itemId} grant`).toBe(record.itemId !== ROW_ITS_OWNER_LOST_ACCESS_TO);
       expect(rows.some((row) => !row.visible), `${record.itemId} refusal`).toBe(true);
