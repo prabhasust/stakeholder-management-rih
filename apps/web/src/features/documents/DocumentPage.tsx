@@ -25,6 +25,7 @@ import { riskPathOf } from "../risks/risk-paths";
 import { arrivalWordsFor, dropArrivalWords } from "./document-arrival";
 import type { DocumentPageView, RecordKind } from "./document-client";
 import { DocumentLabels } from "./DocumentLabels";
+import { EndLinkButton, LinkPersonDialog, LinkRecordDialog } from "./LinkDialogs";
 import { documentMessage, documentTypeLook } from "./document-messages";
 import { documentPagePathOf } from "./document-paths";
 import { useDocumentClient } from "./document-session";
@@ -82,7 +83,8 @@ function Details({ view }: { view: DocumentPageView }) {
   );
 }
 
-function LinkedRecords({ view }: { view: DocumentPageView }) {
+/** `reload` reads the page again after a link ends; "End link" shows only when the user may change the document. */
+function LinkedRecords({ view, reload }: { view: DocumentPageView; reload: () => void }) {
   return (
     <Card title={`Linked records (${view.linkedRecordsCount})`} testId="document-linked-records">
       {view.linkedRecords.length === 0 ? <p>No records are linked.</p> : (
@@ -91,6 +93,9 @@ function LinkedRecords({ view }: { view: DocumentPageView }) {
             <li key={link.linkId ?? `parent-${link.record.recordId}`} className="documents-list-item" data-testid="linked-record">
               <RecordName {...link.record} />
               {link.isParent && <span className="chip">Stored with</span>}
+              {!link.isParent && view.actions.link && link.linkId !== null && (
+                <EndLinkButton view={view} path="record-links" linkId={link.linkId} version={link.version ?? ""} name={link.record.title} onDone={reload} />
+              )}
             </li>
           ))}
         </ul>
@@ -99,7 +104,7 @@ function LinkedRecords({ view }: { view: DocumentPageView }) {
   );
 }
 
-function LinkedPeople({ view }: { view: DocumentPageView }) {
+function LinkedPeople({ view, reload }: { view: DocumentPageView; reload: () => void }) {
   return (
     <Card title={`Linked people (${view.linkedPeopleCount})`} testId="document-linked-people">
       {view.linkedPeople.length === 0 ? <p>No people are linked.</p> : (
@@ -108,6 +113,9 @@ function LinkedPeople({ view }: { view: DocumentPageView }) {
             <li key={link.linkId} className="documents-list-item" data-testid="linked-person">
               <RecordName {...link.person} />
               <span className="chip">{link.role.retired ? `${link.role.name} (retired)` : link.role.name}</span>
+              {view.actions.link && (
+                <EndLinkButton view={view} path="people" linkId={link.linkId} version={link.version ?? ""} name={link.person.title} onDone={reload} />
+              )}
             </li>
           ))}
         </ul>
@@ -131,11 +139,12 @@ function handOver(blob: Blob, disposition: "inline" | "attachment", fileName: st
   setTimeout(() => URL.revokeObjectURL(address), 60_000);
 }
 
-function DocumentContent({ view }: { view: DocumentPageView }) {
+function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () => void }) {
   const client = useDocumentClient();
   // The file is known to be gone when the page offers no Open: anyone who may see the page may open its file (FR-015).
   const [fileGone, setFileGone] = useState(!view.actions.open);
   const [failed, setFailed] = useState<string>();
+  const [linking, setLinking] = useState<"record" | "person">();
   // The words an upload left for this page (M-01, M-02 or M-26), shown while the page is open.
   const pagePath = documentPagePathOf(view.driveId, view.itemId);
   const [arrival] = useState(() => arrivalWordsFor(pagePath));
@@ -156,6 +165,8 @@ function DocumentContent({ view }: { view: DocumentPageView }) {
     <>
       {view.actions.open && <PrimaryButton label="Open" onClick={() => void fetchFile("inline")} />}
       {view.actions.download && <SecondaryButton label="Download" onClick={() => void fetchFile("attachment")} />}
+      {view.actions.link && <SecondaryButton label="Link a record" onClick={() => setLinking("record")} />}
+      {view.actions.link && <SecondaryButton label="Link a person" onClick={() => setLinking("person")} />}
     </>
   );
   return (
@@ -167,13 +178,15 @@ function DocumentContent({ view }: { view: DocumentPageView }) {
       <div className="register-columns">
         <div className="register-column-main">
           <Details view={view} />
-          <LinkedRecords view={view} />
-          <LinkedPeople view={view} />
+          <LinkedRecords view={view} reload={reload} />
+          <LinkedPeople view={view} reload={reload} />
         </div>
         <div className="register-column-side">
           <DocumentLabels labels={view.labels} />
         </div>
       </div>
+      {linking === "record" && <LinkRecordDialog view={view} onDone={() => { setLinking(undefined); reload(); }} onClose={() => setLinking(undefined)} />}
+      {linking === "person" && <LinkPersonDialog view={view} onDone={() => { setLinking(undefined); reload(); }} onClose={() => setLinking(undefined)} />}
     </article>
   );
 }
@@ -192,7 +205,7 @@ export default function DocumentPage({ driveId, itemId }: { driveId: string; ite
             <InAppLink path="/">Back</InAppLink>
           </div>
         )
-        : <DocumentContent key={view.version} view={view as DocumentPageView} />)}
+        : <DocumentContent key={view.version} view={view as DocumentPageView} reload={tryAgain} />)}
     </ReadStateView>
   );
 }

@@ -95,10 +95,16 @@ test.describe("UI-05 A Link a record", () => {
     const opener = page.getByRole("button", { name: "Link a record" });
     await opener.click();
     const dialog = page.getByTestId("link-record-dialog");
+    // The shared card is the browser's own modal dialog: the page behind is inert, so Tab never reaches a page control.
+    // After the last control the browser may move focus to its own toolbar, where the document has no focused element.
+    let insideOnce = false;
     for (let press = 0; press < 12; press += 1) {
       await page.keyboard.press("Tab");
-      expect(await dialog.evaluate((box) => box.contains(document.activeElement))).toBe(true);
+      const where = await dialog.evaluate((box) => (box.contains(document.activeElement) ? "inside" : document.activeElement === document.body || document.activeElement === null ? "browser" : "page"));
+      expect(where).not.toBe("page");
+      insideOnce ||= where === "inside";
     }
+    expect(insideOnce).toBe(true);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();

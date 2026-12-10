@@ -163,7 +163,7 @@ description: "Task list for F-024 Documents and correspondence"
 - [x] T072 [US3] [FR-009, FR-010, FR-012] Link rules, decided by `edit` on the document alone, the target read as the user, written in the logged change step with their history rows — `documents/document-links.ts` — Test: T069
 - [x] T073 [US3] [FR-009, FR-010, FR-012] `addDocumentRecordLink`, `endDocumentRecordLink`, `addDocumentPersonLink`, `endDocumentPersonLink` and their routes — `api/document-link-doors.ts`, `bff/server.ts` — Test: T070, T071 green
 - [x] T074 [US3] [FR-009, FR-010, FR-024, NFR-002] Failing browser test for UI-05 A, B and C: "Link a record" (kind, then a search of records the user may open), "Link a document" from the Documents tab (documents the user may update at the record's access level), "Link a person" (role choice of the matching side, active roles only); M-12 to M-16 as the key says; "End link" per row, absent on the parent; dialogs trap and return focus; **under each of the five fault modes the dialog shows its message and keeps the input** — `tests/e2e/document-links.spec.ts` — Test: this file
-- [ ] T075 [US3] [FR-009, FR-010, FR-026] Link dialogs from `ModalCard`, with F-014's stakeholder search and F-013's record searches; the page's linked-record and linked-people sections gain "End link" — `web/LinkDialogs.tsx`, `web/DocumentPage.tsx`, `web/DocumentsTab.tsx` — Test: T074
+- [x] T075 [US3] [FR-009, FR-010, FR-026] Link dialogs from `ModalCard`, with F-014's stakeholder search and F-013's record searches; the page's linked-record and linked-people sections gain "End link" — `web/LinkDialogs.tsx`, `web/DocumentPage.tsx`, `web/DocumentsTab.tsx` — Test: T074
 
 ## Phase 8: User Story 4 — tag a document and keep the lists as settings (P2)
 
