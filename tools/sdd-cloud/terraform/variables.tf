@@ -172,3 +172,41 @@ variable "create_jobs" {
   type        = bool
   default     = true
 }
+
+# The dispatcher and the nightly suite (phase 3; plan section 10.2).
+
+variable "dispatch_interval" {
+  description = "How often Cloud Scheduler starts sdd-dispatch, as a cron schedule (UTC). PROPOSAL: every 10 minutes."
+  type        = string
+  default     = "*/10 * * * *"
+  validation {
+    condition     = can(regex("^\\S+ \\S+ \\S+ \\S+ \\S+$", var.dispatch_interval))
+    error_message = "dispatch_interval must be a cron schedule of five fields, for example */10 * * * *."
+  }
+}
+
+variable "nightly_schedule" {
+  description = "When Cloud Scheduler starts sdd-nightly, as a cron schedule in nightly_timezone (spec Q12)."
+  type        = string
+  default     = "0 1 * * *"
+  validation {
+    condition     = can(regex("^\\S+ \\S+ \\S+ \\S+ \\S+$", var.nightly_schedule))
+    error_message = "nightly_schedule must be a cron schedule of five fields, for example 0 1 * * *."
+  }
+}
+
+variable "nightly_timezone" {
+  description = "The time zone of nightly_schedule (spec Q12)."
+  type        = string
+  default     = "Australia/Sydney"
+}
+
+variable "nightly_timeout" {
+  description = "Longest run of the nightly suite, in seconds with an s. PROPOSAL: 6 hours."
+  type        = string
+  default     = "21600s"
+  validation {
+    condition     = can(regex("^[0-9]+s$", var.nightly_timeout))
+    error_message = "nightly_timeout must be a number of seconds followed by s, for example 21600s."
+  }
+}

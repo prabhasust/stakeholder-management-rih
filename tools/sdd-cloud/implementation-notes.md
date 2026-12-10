@@ -125,6 +125,40 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   `.sdd/coordinator/nightly/<commit>/`.
 - **`status`** puts a failed newest nightly above the table, and a passed one below it.
 
+### T046: the phase 3 Terraform
+
+- **New files:** `phase3_jobs.tf` (`sdd-dispatch`, `sdd-nightly`), `phase3_iam.tf` (three
+  identities, the launcher role and its bindings) and `scheduler.tf` (two entries). There are new
+  variables in `variables.tf`. No existing resource changes.
+- **The launcher role** (`sddJobLauncher`) has exactly the six permissions of
+  `verification-notes.md` item 1.
+  - It is granted on each job, never on the project: `sdd-dispatch` on the two step jobs, and
+    `sdd-scheduler` on `sdd-dispatch` and `sdd-nightly`.
+  - No `actAs` is granted. T008 found no page saying an execution needs it (Inferred).
+  - **ASSUMPTION:** a role granted on a job covers listing and cancelling that job's executions.
+    The owner's first scheduled dispatch shows it.
+- **`sdd-dispatch`** has 1 vCPU, 512 MiB and 600 s (PROPOSAL: a pass takes seconds). It gets
+  `SDD_CLOUD_REGION` to reach Cloud Run, and no secret.
+- **`sdd-nightly`** has the heavy size and `nightly_timeout`, 6 hours (PROPOSAL). It gets no
+  secret: the suite needs no Claude.
+- **The schedules:**
+  - `dispatch_interval` is `*/10 * * * *` (PROPOSAL; UTC).
+  - `nightly_schedule` and `nightly_timezone` are `0 1 * * *` and `Australia/Sydney` (spec Q12).
+  - Both entries POST to the Cloud Run Admin API's `:run` as `sdd-scheduler`.
+- **`create_jobs = false`** makes none of these, as for the step jobs.
+- **No push notification (spec Q6):** a pytest checks that no `.tf` file makes a Pub/Sub topic,
+  alert policy or notification channel. It passed from the start, because it states a property
+  the configuration already had.
+- **Checks (Observed, 10 Dec):** `fmt -check`, `validate` and `terraform test` all passed, with
+  30 runs over phases 1 to 3.
+  - They ran in a scratch copy of the files git tracks, so the owner's `owner.tfvars` and
+    `.terraform/` were neither read nor copied.
+  - One test fix came with the build: Terraform's `==` treats a sorted list and a tuple literal
+    as different, so both sides are sorted now.
+- **Owner, after the apply:**
+  - `check_locations.py` reports the Scheduler entries and job bindings with their region.
+  - The new identities and the role are global by nature.
+
 ## Phase 3, pulled ahead: progress tracking (owner decision, 9 Dec 2026)
 
 - **The owner's words** (coordinator session, 9 Dec about 18:00): "need to add this as a

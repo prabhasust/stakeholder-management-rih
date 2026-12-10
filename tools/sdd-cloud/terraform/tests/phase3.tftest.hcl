@@ -158,7 +158,7 @@ run "the_job_launcher_role_has_only_the_permissions_t008_confirmed" {
 run "the_dispatcher_may_launch_only_the_step_jobs" {
   assert {
     condition = (sort([for binding in google_cloud_run_v2_job_iam_member.dispatch_launches_step : binding.name])
-    == ["sdd-step", "sdd-step-light"])
+    == sort(["sdd-step", "sdd-step-light"]))
     error_message = "sdd-dispatch holds the launcher role on the two step jobs and no other job."
   }
   assert {
@@ -172,7 +172,7 @@ run "the_dispatcher_may_launch_only_the_step_jobs" {
 run "the_scheduler_may_launch_only_the_dispatch_and_nightly_jobs" {
   assert {
     condition = (sort([google_cloud_run_v2_job_iam_member.scheduler_launches_dispatch[0].name,
-    google_cloud_run_v2_job_iam_member.scheduler_launches_nightly[0].name]) == ["sdd-dispatch", "sdd-nightly"])
+    google_cloud_run_v2_job_iam_member.scheduler_launches_nightly[0].name]) == sort(["sdd-dispatch", "sdd-nightly"]))
     error_message = "sdd-scheduler holds the launcher role on sdd-dispatch and sdd-nightly only."
   }
   assert {
