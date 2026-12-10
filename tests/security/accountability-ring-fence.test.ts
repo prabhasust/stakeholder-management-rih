@@ -12,10 +12,9 @@ import type { Tester } from "../../data/synthetic/accountability-layout";
 import type { DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
-  accountabilityKey, accountabilityLayout, caseItemId, callDoor, queryOf, testerId, viewsOf,
+  accountabilityKey, accountabilityLayout, caseItemId, callDoor, personWithNoItems, queryOf, testerId, viewsOf,
 } from "../support/accountability-doors";
 import { sweepProfilePath } from "../support/register-doors";
-import { loadRecordsSeed } from "../support/records-fixtures";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
@@ -72,19 +71,6 @@ describe("TS-04 hidden and removed items are in no row, card, total or choice (F
     expect(reply.text).not.toContain(canary().phrase);
   }, 120_000);
 });
-
-/** A visible person (network, general) whom no issue, commitment or risk links to: a stakeholder with no items at all. */
-function personWithNoItems(): string {
-  const records = loadRecordsSeed().records.map((record) => record.mockSeedForm);
-  const itemIds = new Set(records.flatMap((form) => [form.srih_issueid, form.srih_commitmentid, form.srih_riskid]).filter((id) => typeof id === "string"));
-  const linked = new Set(records.filter((form) => form["@srih.entitySet"] === "srih_links" && itemIds.has(form._srih_artefact_value)).map((form) => form._srih_person_value));
-  const NETWORK = 100000000;
-  const GENERAL = 100000000;
-  const found = records.find((form) => form["@srih.entitySet"] === "contacts" && form.srih_persontype === "external"
-    && form.srih_scope === NETWORK && form.srih_sensitivity === GENERAL && !linked.has(form.contactid));
-  if (!found) throw new Error("The records seed holds no visible external person without items.");
-  return String(found.contactid);
-}
 
 describe("TS-04 a stakeholder whose items are all hidden looks like one with none (FR-015)", () => {
   it("fr_015 S3 and a person with no items give the same empty reply, with no number", async () => {

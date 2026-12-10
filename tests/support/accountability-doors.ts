@@ -6,6 +6,7 @@ import type { AccountabilityAnswerKey } from "../../data/synthetic/accountabilit
 import { layoutAccountability, type AccountabilityLayout, type Tester } from "../../data/synthetic/accountability-layout";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
+import { loadRecordsSeed } from "./records-fixtures";
 import type { StartedSystem } from "../helpers/started-system";
 
 export const ACCOUNTABILITY_BASE = "/api/v1/accountability";
@@ -108,4 +109,17 @@ export async function allListRows(system: StartedSystem, token: string, paramete
     cursor = reply.body.nextCursor as string | undefined;
   } while (cursor !== undefined && replies.length < 40);
   return { replies, rowIds };
+}
+
+/** A visible person (network, general) whom no issue, commitment or risk links to: a stakeholder with no items at all. */
+export function personWithNoItems(): string {
+  const records = loadRecordsSeed().records.map((record) => record.mockSeedForm);
+  const itemIds = new Set(records.flatMap((form) => [form.srih_issueid, form.srih_commitmentid, form.srih_riskid]).filter((id) => typeof id === "string"));
+  const linked = new Set(records.filter((form) => form["@srih.entitySet"] === "srih_links" && itemIds.has(form._srih_artefact_value)).map((form) => form._srih_person_value));
+  const NETWORK = 100000000;
+  const GENERAL = 100000000;
+  const found = records.find((form) => form["@srih.entitySet"] === "contacts" && form.srih_persontype === "external"
+    && form.srih_scope === NETWORK && form.srih_sensitivity === GENERAL && !linked.has(form.contactid));
+  if (!found) throw new Error("The records seed holds no visible external person without items.");
+  return String(found.contactid);
 }
