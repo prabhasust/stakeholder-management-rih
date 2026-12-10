@@ -660,3 +660,13 @@ failed after T074. Its rule for a request with no `to` date was changed to FR-00
   `sys-001-changes.json` are identical to the base apart from the pack version and the generation id. The two review
   records are the product owner's to write; until then every test that starts the system refuses to start for that
   reason only.
+- **Fixes after the second merge.** F-024's TS-31 earlier-items digest now leaves out F-027's own two changes
+  (PLANT-ACCESS-018 re-pointed, DEC-F027-03; the FILTER-014 marker, DEC-F027-01); the base pack gives the same digest the
+  same way. F-025's assessment create check (`mayCreateAssessment`) counted F-027's personal-view create grant as a
+  create right on the whole business class, so an approver who owned a stakeholder could create an assessment; it now
+  leaves that grant out with `grantCoversTable`, as `areas.ts` and `access-request.ts` already do (T-07 green).
+- **Left for a person** (**Observed** failing, not caused by this merge): `families-contracts` (the F-051 answer-key
+  schema allows pack versions up to 2.19 only, `^2\.(1[0-9]|[0-9])\.[0-9]+$`, so 2.20.0 fails; the schema is hashed in
+  the F-051 G3 and needs a change request, as CR-F024-07 did for the F-048 limit) and `design-words` (expects the Home
+  "next meetings" words in `HomeBoard.tsx`; they moved to `HomeRowCards.tsx` on the base, and neither file changed on
+  either side of this merge).
