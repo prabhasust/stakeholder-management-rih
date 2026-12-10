@@ -3,7 +3,7 @@
 // Inside a group: overdue by due date, then due soon by due date, then the rest with a due date by due date, then the
 // items with no due date by title. Ties are broken by title, then type (issue, commitment, risk), then id, so the order
 // is the same on every request.
-import type { AccountabilityItem, AccountabilityItemType } from "./accountability-rules";
+import { ACCOUNTABILITY_COLUMNS, type AccountabilityColumn, type AccountabilityItem, type AccountabilityItemType } from "./accountability-rules";
 
 const collator = new Intl.Collator("en-AU", { sensitivity: "base" });
 const TYPE_ORDER: Record<AccountabilityItemType, number> = { issue: 0, commitment: 1, risk: 2 };
@@ -38,4 +38,21 @@ export function inListOrder(items: readonly AccountabilityItem[], nameOf: (owner
   const owners = ownersInOrder(items.flatMap((item) => (item.ownerId === null ? [] : [item.ownerId])), nameOf);
   const groups: Array<string | null> = [...owners, null];
   return groups.flatMap((owner) => items.filter((item) => item.ownerId === owner).sort(withinGroup));
+}
+
+/** Board order inside a column: items with a due date first, by due date; then the rest by title. Ties as the list. */
+const withinColumn = (first: AccountabilityItem, second: AccountabilityItem) => {
+  const firstDated = first.dueDate !== null;
+  if (firstDated !== (second.dueDate !== null)) return firstDated ? -1 : 1;
+  return compareDue(first, second) || compareTail(first, second);
+};
+
+/** The items of one column in board order. */
+export function inColumnOrder(items: readonly AccountabilityItem[], column: AccountabilityColumn): AccountabilityItem[] {
+  return items.filter((item) => item.boardColumn === column).sort(withinColumn);
+}
+
+/** The items in board-table order (arrange=column): column by column, each in board order. Cancelled is on no column. */
+export function inBoardOrder(items: readonly AccountabilityItem[]): AccountabilityItem[] {
+  return ACCOUNTABILITY_COLUMNS.flatMap((column) => inColumnOrder(items, column));
 }

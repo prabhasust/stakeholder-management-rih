@@ -199,3 +199,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
 - T044 — 10 Dec — `npx vitest run tests/system/accountability-board.test.ts` — 5 failed (the board door answers 501; `arrange=column` is not built).
 - T045 — 10 Dec — `npx vitest run` of the two board web test files — both fail to load: `AccountabilityBoardView` and `AccountabilityBoardTable` do not exist.
 - T046 — 10 Dec — `npx playwright test --config tests/e2e/playwright.config.ts accountability-keyboard` — 2 failed (no board: the card and board-table checks), 1 passed (Tab reaches the four filters and the row links with a visible focus; built in Phases 4 and 5).
+- T047 — 10 Dec — checked by T044 (below): every board view of the key, column order, cards, totals and the 25-card limit.
