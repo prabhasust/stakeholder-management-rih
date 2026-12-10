@@ -153,3 +153,7 @@ link starts after the last real row shown. Used by both paging callers (`operati
   "duplicate: listCommitments / getCommitmentBoard" overdue total 12 where the well store gives 13.
 - MOCK — 10 Dec — `npx vitest run tests/system/commitment-faults.test.ts -t duplicate` — 28 passed. The duplicate cases of the 12
   other record-store fault files (contract, integration and system) — 119 passed, 0 failed.
+- T011 — 10 Dec — `npx vitest run tests/contract/record-store-f026.contract.test.ts` — **Observed** fail first on the old duplicate
+  behaviour (temporarily restored, then put back): the duplicate case lost a row at the page boundary, 1 failed, 9 passed. With the
+  fix: 10 passed. A first draft expected more rows under the fault; the connector drops a repeat itself (CF-14), so the check is
+  "each row once, the same rows as a well store".
