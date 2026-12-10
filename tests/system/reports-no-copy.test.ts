@@ -35,7 +35,9 @@ describe("T-NOC-01 nothing is kept", () => {
   }, 240_000);
 
   it("holds no store, file or memory cache in the reports module", () => {
-    const sources = readdirSync(MODULE).map((file) => readFileSync(`${MODULE}/${file}`, "utf8"));
+    // Every file of the module, those of its folders too (the Office writers).
+    const files = readdirSync(MODULE, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
+    const sources = files.map((file) => readFileSync(`${MODULE}/${file}`, "utf8"));
 
     expect(sources.length).toBeGreaterThan(5);
     for (const source of sources) {

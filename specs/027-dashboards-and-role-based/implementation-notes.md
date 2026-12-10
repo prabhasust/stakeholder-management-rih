@@ -114,8 +114,19 @@ Baseline commands (**Observed**, 2026-12-10):
 | T039 | `tests/e2e/dashboards-{views,filters,drill,accessibility}.spec.ts` | Failed (5 failed, the rest not run with `--max-failures=5`) | There was no Dashboards screen. The phone "Filters" sheet case was added later and seen failing before the sheet. Cases added after the screen (every figure by keyboard, drill row by keyboard, no-match axe) passed on their first run: a gap for the code gate. |
 | T040 | `tests/unit/powerbi-theme.test.ts` | Failed (could not load) | `packages/design-tokens/powerbi-theme.ts` did not exist. |
 
+| T046, T070 | `tests/system/reports-export*.test.ts`, `reports-board-pack.test.ts`, `tests/security/reports-export-refused.test.ts`, `reports-live-recheck.test.ts` (new case), `tests/unit/reports-ooxml-injection.test.ts` | 7 of 7 files failed (23 failed, 3 passed) | No export routes and no writers. |
+| T047, T070 | `tests/integration/reports-nothing-sent.test.ts`, `tests/security/reports-refused-roles-export.test.ts`, `tests/contract/reports-bff-contract-export.test.ts` | 3 of 3 files failed (27 failed) | The routes answered 404. |
+| T047 | `tests/e2e/dashboards-board-pack.spec.ts` | 3 failed, 1 passed | No buttons. The passing case says the engager is offered neither, which is true of a page with no buttons. |
+| T071 | `tests/system/access-probe-reports.test.ts` | Failed to collect, for a fault in the test (wrong key of the users file), not for the missing `probeReportDoors` | Not a clean first failure. The test now has two controls that show the probe can fail (a phrase every report holds; no view readable). |
+| T071 | `tests/system/reports-idempotency.test.ts` | 4 passed, 1 failed (the test counted log parts wrongly) | The behaviour was built in T050, which the task order puts first. |
+| T072 | the four `tests/security/reports-export-*` sweeps | Passed over the real content | The files already existed. Each has a case that breaks `export-content.ts` through `vi.mock` and expects the sweep to report what was added. |
+
 ## P10 gaps for the code gate
 
+- T047: the browser case "an engager without the export right is offered neither" passed before the buttons existed.
+- T071: neither test file was seen failing for the missing behaviour (above).
+- T072: the sweeps are shown able to fail by their broken-content cases, not by a failing run before the product code.
+- T051: the export-menu keyboard and failed-export cases in `dashboards-accessibility.spec.ts` were written after the menu.
 - T001: the contract-parse test checks files that already exist, so it cannot have failed first. It is a gap, not a pass. The broken-copy case shows the check can fail.
 - T014: the answer-key tests were not seen failing first (above).
 - T017: five absence cases of the inventory test passed before the mock existed.
@@ -146,6 +157,8 @@ For re-approval at the code gate.
 | `apps/web/src/shared/components/Tabs.tsx` | Additive: `selectedId`, `onSelect` | T042 |
 | `apps/web/src/shared/records/TrendChart.tsx`, `records.css` | Additive: `onSelect`, `selectName`, point `shortPeriod`; points in equal columns | T042 |
 | `tests/unit/shell/navigation-catalogue.test.ts`, `tests/e2e/design-shell-theme.spec.ts` | Dashboards is now built (CR-F027-04), so it leaves the unbuilt list | T041 |
+| `mocks/ring-fence-probe/door-registry.ts` | `probeReportDoors` and `classifyReportReply` (code of another feature); `askPaced` takes any reply with a status | T071 |
+| `tests/security/ring-fencing-surfaces.ts` | `checkedBy` of the export and board-pack surfaces no longer says "not yet built" | T072 |
 
 Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
 
@@ -258,6 +271,25 @@ the navy sidebar, and "Capture" in the phone bottom bar). **Inferred** from `git
 product mark, navigation group and bottom bar those cases read are unchanged since that commit (F-027's CSS there adds new
 class names only), so the spec is behind F-052 and F-018. `register-list-and-pages` UI-03 passed this time; it fails only
 before 11:00 Canberra time (a date worked out in two time zones), in register code F-027 did not change.
+
+## Phase 9: export and board pack
+
+**ASSUMPTION** (each fails closed; a person may change any of them at the code gate):
+
+- A repeat of a successful export returns 200, the first request id and no file or `Content-Disposition` (the T050 proposal). A repeated refusal returns the first 403 and is not logged again; F-006's own routes log a repeat, T050 says not to.
+- The footer says "SIMULATED DATA" when the reports part runs against its mock. No sandbox wiring exists yet.
+- A file is marked "Sensitive" when any record it counts is Sensitive now, else "General".
+- An escalated risk's level reads "Executive leadership team" or "Board" in a file; the screen's pill says "ELT".
+- An area with nothing to count is a heading row and no rows.
+- T-RF-02: `leftOut` is a bare number, which cannot be searched for in a file. The sweep shows that no file or header names it and that the logged value is the answer key's.
+- T-CAN-01: the pack's canaries sit in interaction text, which no file shows. The positive control writes canaries into two organisation names and one escalated risk's title.
+- T-RF-01 to T-CAN-01: for the key's filter cases other than `FC-00`, one file type per case is asked of the hub (a different one each time) and the other two are written by the hub's own writers from that request's content. `FC-00`, the widest period and every board pack are asked of the hub.
+
+Files beyond the task list: `export-routes.ts`, `ooxml/office-package.ts`, `ooxml/pptx-template.ts`, `useReportDownload.ts`.
+
+**Office validity (Observed and limits):** each xlsx, docx and pptx is opened by the tests' own reader (zip entries with CRC), every XML part parses strictly, and content types, relationships and required parts are checked. Office itself was **not** tried, and neither was any other Office library (the sandbox refused the tools). A table of more than about 60 rows would overrun its slide; the seeded data has at most 37.
+
+**`npm run probe` (Observed):** `result=incomplete`, `documentDoors=pass`, `outlookDoors=pass`, `reports` door `not-tested` (`door-not-present`). The seven-door run has no adapter for reports; the door is probed by `tests/system/access-probe-reports.test.ts` (every Retail-facing seeded user, all four ways: nothing of Network came back). Early warning against the mock, never evidence.
 
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
 
