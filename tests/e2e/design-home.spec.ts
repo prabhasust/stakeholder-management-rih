@@ -57,7 +57,8 @@ test("cards of features that are not built say what will appear, with no number"
   await signIn(page, "se-lead");
   // "To confirm" is F-018's and shows the capture count (capture-inbox.spec.ts).
   // "Recent interactions" and "Upcoming engagement" list the interactions the user may open (their own test below).
-  for (const title of ["Needs your attention", "Due soon", "Recent changes", "Weekly digest"]) {
+  // "Needs your attention" is F-025's and lists the user's stakeholders (tests/e2e/relationship-needs-attention.spec.ts).
+  for (const title of ["Due soon", "Recent changes", "Weekly digest"]) {
     await expect(card(page, title)).toContainText(/will appear here|will be counted here/);
     await expect(card(page, title).getByRole("link")).toHaveCount(0);
   }

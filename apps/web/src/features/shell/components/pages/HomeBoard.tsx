@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { useCaptureHomeCard } from "../../../capture/use-capture-home-card";
 import { useOptionalRegisterClient } from "../../../register/register-session";
+import { useNeedsAttentionRow } from "../../../relationships/use-needs-attention-row";
 import { useDueSoonCard } from "../../../commitments/use-due-soon-card";
 import { useHomeInteractionCards } from "../../../interactions/use-home-interaction-cards";
 import { HomeHeroLine } from "./HomeHeroLine";
@@ -17,6 +18,7 @@ import { HomeRiskCard, HomeRowCard, HomeWaitingCard } from "./HomeRowCards";
 export default function HomeBoard({ children }: { children: ReactNode }) {
   const counts = useOrganisationTypeCounts(useOptionalRegisterClient());
   useOpenRisksCard();
+  useNeedsAttentionRow();
   // Before the children render, so the hero part and the card are registered when they first ask (F-021, CR-F021-05).
   useDueSoonCard();
   useHomeInteractionCards();

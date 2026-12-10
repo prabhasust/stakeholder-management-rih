@@ -1,7 +1,7 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
 // The order is fixed: no role first (before the record is looked at), then another user's owner-only row (F-018),
 // then visibility, then own draft, then the role-rights table. Every refusal carries the receipt of the dimension that decided it.
-import { grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
+import { ASSESSMENT_TABLE, grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
 import { canSee, isAnotherUsersRow } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
@@ -31,6 +31,11 @@ export interface RecordFacts {
   linkedDraftOwner?: string;
   /** F-018 CR-F018-02 A: the owner of a row of an owner-only table (the capture tables). */
   owner?: string;
+  /**
+   * F-025 CR-F025-01 A: on an assessment, the hub user ids of its stakeholder's current primary and secondary owners,
+   * read as the user. Absent means not known, and nothing is granted (P7).
+   */
+  stakeholderOwners?: readonly string[];
 }
 
 const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } as const;
@@ -61,8 +66,30 @@ export function decideAction(user: UserAccess, action: Action, record: RecordFac
   if (isOwnDraft(user, action, record)) return refusal("own_draft");
   // F-014 CR-F014-04: the directory sync is the only writer of an internal person (ADR-F014-03), whatever the role.
   if (isDirectoryOwned(action, record)) return refusal("directory_owned");
+  // F-025 CR-F025-01: an assessment is created by a current owner of its stakeholder and never changed or deleted.
+  const assessmentDecision = record.table === ASSESSMENT_TABLE ? decideAssessmentAction(user, action, record) : undefined;
+  if (assessmentDecision) return assessmentDecision;
   const granted = user.roles.some((role) => ROLE_RIGHTS[role][action].some((grant) => grantApplies(grant, user, record)));
   return granted ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
+}
+
+/**
+ * F-025 CR-F025-01 (`owned-stakeholder-assessment`): the two rules an assessment adds to the role table.
+ * - `edit` and `delete` are refused for every role: an assessment is kept for ever.
+ * - `create` needs a create right on the business class (the role table says which roles) **and** the user in
+ *   `stakeholderOwners`. The owner fact stands in for the per-role condition (`own`, `owned-stakeholder`), which was
+ *   written for records that have a responsible person; an assessment has none. A missing fact grants nothing.
+ * Returns the decision, or undefined when the role table decides as for any other record (view, export, approve).
+ */
+function decideAssessmentAction(user: UserAccess, action: Action, record: RecordFacts): Decision | undefined {
+  if (action === "edit" || action === "delete") return refusal("action_not_allowed");
+  if (action !== "create") return undefined;
+  return mayCreateAssessment(user, record) ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
+}
+
+function mayCreateAssessment(user: UserAccess, record: RecordFacts): boolean {
+  const holdsCreateRight = user.roles.some((role) => ROLE_RIGHTS[role].create.some((grant) => grant.kindClass === record.kindClass && grantHeld(grant, user)));
+  return holdsCreateRight && record.stakeholderOwners?.includes(user.hubUserId) === true;
 }
 
 /**

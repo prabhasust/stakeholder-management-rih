@@ -27,13 +27,13 @@ test("an Engager opening a person or organisation record address reaches the reg
 
 test("an item that is still not built shows the not-ready-yet page", async ({ page }) => {
   await signInToShell(page, singleRoleUser("engager"));
-  await openSignedIn(page, "/priority-map");
+  await openSignedIn(page, "/issues"); // F-025 builds Priority map (CR-F025-05)
   await expect(page.getByTestId("page-message")).toHaveText(NOT_READY);
 });
 
 test("an Engager opening a sub-path of an item that does not own sub-paths sees the shell's not-found page", async ({ page }) => {
   await signInToShell(page, singleRoleUser("engager"));
-  await openSignedIn(page, "/priority-map/ABC");
+  await openSignedIn(page, "/issues/ABC");
   await expect(page.getByTestId("page-title")).toHaveText("Page not found");
 });
 

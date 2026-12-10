@@ -20,7 +20,8 @@ const trust = { whoCanSee: "Only people with access to these records can see thi
 const card = (id: string, name: string): StakeholderCard => ({
   id, kind: "person", displayName: name, positionTitle: "Director", organisation: { id: "o1", name: "Test Office" },
   personStatus: "active", personType: "external", lastContact: null, primaryOwner: null, sensitivity: "general",
-  archived: false, unverified: false, maskedFields: [], trust,
+  // F-025 CR-F025-03: a card carries the relationship status (null for a caller who may not see it); a holder is shown the filter.
+  archived: false, unverified: false, maskedFields: [], trust, relationshipStatus: "steady",
 } as unknown as StakeholderCard);
 
 const record = (id: string, name: string, extra: Partial<PersonRecordView> = {}): PersonRecordView => ({
@@ -101,11 +102,10 @@ describe("the header and toolbar", () => {
 describe("the Organisations pill and the person filters", () => {
   const roles = () => client({ listReferenceValues: vi.fn(async () => ({ values: [{ id: "r1", name: "Policy setter", active: true }] })) as never });
 
-  it("drops the role and status filters, so the door is never sent what it refuses", async () => {
+  it("drops the role filter, so the door is never sent what it refuses", async () => {
     const register = await showTable(roles());
     await screen.findByRole("option", { name: "Policy setter" });
     fireEvent.change(screen.getByRole("combobox", { name: /role seen/i }), { target: { value: "r1" } });
-    fireEvent.change(screen.getByRole("combobox", { name: /status/i }), { target: { value: "moved" } });
     fireEvent.click(screen.getByRole("button", { name: "Organisations" }));
     await screen.findByTestId("result-count");
     expect(vi.mocked(register.listStakeholders).mock.lastCall?.[0]).toEqual({ kind: "organisation" });
@@ -115,7 +115,6 @@ describe("the Organisations pill and the person filters", () => {
     await showTable(roles());
     fireEvent.click(screen.getByRole("button", { name: "Organisations" }));
     expect(screen.queryByRole("combobox", { name: /role seen/i })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: /status/i })).toBeNull();
     expect(screen.getByRole("combobox", { name: /owner/i })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect(screen.getByRole("combobox", { name: /role seen/i })).toBeTruthy();

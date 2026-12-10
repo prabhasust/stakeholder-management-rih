@@ -56,6 +56,10 @@ export interface CardFacts {
   trust: TrustFacts;
   /** Organisation cards only. */
   organisationStatus?: ReferenceValueRef | null;
+  /** F-025 CR-F025-03: the status of the latest assessment (`not-assessed` for none), or null when the caller may not see it. */
+  relationshipStatus: "strong" | "steady" | "cooling" | "at-risk" | "not-assessed" | null;
+  /** Names `relationshipStatus` when it is masked, so the card says why it is empty. */
+  maskedFields: string[];
 }
 
 /** The actions a record page may offer (F-013's list: F-006's Action, less `create`). */
@@ -120,6 +124,8 @@ export function personCardOf(row: StoredRecord, facts: CardFacts) {
     archived: row.state === "archived",
     unverified: row.verified === false,
     trust: facts.trust,
+    relationshipStatus: facts.relationshipStatus,
+    maskedFields: facts.maskedFields,
   };
 }
 
@@ -137,6 +143,8 @@ export function organisationCardOf(row: StoredRecord, facts: CardFacts) {
     archived: row.state === "archived",
     unverified: row.verified === false,
     trust: facts.trust,
+    relationshipStatus: facts.relationshipStatus,
+    maskedFields: facts.maskedFields,
   };
 }
 

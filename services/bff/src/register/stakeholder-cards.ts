@@ -8,6 +8,7 @@ import type { TableName } from "../../../../packages/canonical-model/types";
 import { lastContactOf, rollUpPeople } from "./linked-records";
 import { assignmentsOf, contactOf, hubUserNamesOf, lastContactByPerson, primaryOwnerIdOf } from "./register-facts";
 import { organisationReaderOf, readOrganisationsInto, STORE_PAGE_SIZE, type RegisterReader } from "./register-reads";
+import { relationshipStatusesOf } from "../relationships/relationship-status";
 import { organisationCardOf, personCardOf, type StakeholderCard } from "./register-views";
 import { referenceRefOf, type ReferenceRow } from "./reference-values";
 import { nearestVisible, type OrganisationRef, type OrganisationRow, type ReadResult } from "./visible-organisation";
@@ -106,6 +107,15 @@ export async function cardsOf(
     for (const row of statuses.value) statusRows.set(row.id, referenceRowOf(row));
   }
 
+  // CR-F025-03 part A: each card's relationship status, taken from the latest assessment (F-025's relationship-status.ts),
+  // read for the whole page at once. A caller without the column profile gets null and no assessment is read for them.
+  const relationshipStatuses = await relationshipStatusesOf(reader, page.map((entry) => entry.row.id));
+  if (!relationshipStatuses.ok) return relationshipStatuses;
+  const statusFactsOf = (id: string) => {
+    const relationshipStatus = relationshipStatuses.value.get(id) ?? null;
+    return { relationshipStatus, maskedFields: relationshipStatus === null ? ["relationshipStatus"] : [] };
+  };
+
   const cards = page.map(({ table, row }): StakeholderCard => {
     if (table === "person") {
       return personCardOf(row, {
@@ -113,6 +123,7 @@ export async function cardsOf(
         lastContact: lastContact.get(row.id) ?? null,
         primaryOwner: ownerOf(row.id),
         trust: buildTrustFacts(row, whoCanSee),
+        ...statusFactsOf(row.id),
       });
     }
     const covered = new Set(rolledUp.get(row.id) ?? []);
@@ -122,6 +133,7 @@ export async function cardsOf(
       primaryOwner: ownerOf(row.id),
       trust: buildTrustFacts(row, whoCanSee),
       organisationStatus: referenceRefOf(row.status, statusRows),
+      ...statusFactsOf(row.id),
     });
   });
   return { ok: true, value: cards };

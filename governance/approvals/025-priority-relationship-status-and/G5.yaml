@@ -1,0 +1,14 @@
+gate: G5
+feature: 025-priority-relationship-status-and
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/025-priority-relationship-status-and/tasks.md
+    sha256: "d12329cb988e4e823fd90ba82e237ac397f9da578342b8bbe9d80d82f3d08b16"
+  - path: governance/packs/025-priority-relationship-status-and/G5-pack.md
+    sha256: "2f196499dad40f67864abc12a4c4e85f82e6984bc23b421f172271d14545349c"
+notes: "G5 (pr) approved for F-025 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 10 Dec 2026.\n\nEvidence (Observed by the coordinator on the laptop, branch sdd/F-025 at c5d5158b):\n- Base merged (5e7e179b, F-021 and Home cards); pack 2.17.0 regenerated (042ed75a), which clears the one blocking item of review pass 2 (T103, f009-pack). Product owner records GEN-023 and GEN-009-R13 (b9ef798d); generation log cadc6b39.\n- Full npm test (maxWorkers 3): 24 of 1151 files red, none from F-025 code: 13 environment (worktree node_modules and depcruise), 2 known base issues (design-words, access-mock-parity), 4 that fail on the base too under the same load, and access-probe-records timing out at 600 s under load.\n- Browser: design-home and the relationship specs pass after one Home test fix (c5d5158b); relationship-needs-attention fr_016 M-12 is timing-sensitive under load (passed alone; T104).\n- gitleaks: no leaks in 16 commits. type-check, lint, bundle size pass (helper run). Pictures (heat map, priority map) match theme v3.\n- Id clashes with F-021 resolved base-first: store rule RS-24 (was RS-22), F-025 link rows from 9601.\n\nAccepted with follow-ups (not blocking): T104 flaky spec; access-probe-records and the 5-second timeouts under load; RS-24 and 9601 to be noted in CR-F025-02 and CR-F025-10; design-words and access-mock-parity base fixes (F-026 has the parity fix); worktree environment for offline tests; CR-F025-01, Q2, Q3/D12 as carried.\nFor the security lead (not decided here): the count door writes F-051 entry for non-holders and the one summary entry for holders, as the list does (T099 choice b and c)."

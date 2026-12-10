@@ -151,8 +151,9 @@ describe("TS-37 the current pack holds every FR-030 case (FR-030)", () => {
       try { return !holds(); } catch { return true; }
     }).map(([kind]) => kind);
     expect(missing).toEqual([]);
-    // The checks read the whole seed again and again, so the time grows with the pack: 5 seconds was too short once F-021 added its rows.
-  }, 30_000);
+    // The checks read the whole seed again and again, so the time grows with the pack: 5 seconds was too short once F-021
+    // added its rows, and F-025 adds some 700 more; the checks are unchanged, only the time they are given.
+  }, 60_000);
 });
 
 describe("TS-37 the register's people and organisations come from the reference file and the cast (FR-029, DEC-F014-15)", () => {
