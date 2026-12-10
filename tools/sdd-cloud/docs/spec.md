@@ -296,6 +296,12 @@ the result back, as if it had run on the laptop.
 |---|---|
 | FR-61 | `sdd-cloud merge-step F-NNN` brings the base into a feature branch on the laptop. The numbered series are listed under `merge_step.numbers` in `sdd-cloud.yaml` (here: the pack version, architecture sections, record-store rules, seed-routing rules). When the base added numbers of a series since the merge base, and the numbers the feature added do not all come after the base's highest, the feature's added numbers move, in order, to follow the base's highest; a line that names the base's last number (the tests' base pack version) is set to it. The step rewrites a number only in lines the feature added, never in a path it must not rewrite (human-owned files, packs) or a generated folder, and only in forms that surely name the series; a bare form that may name something else (a bare §22 may be another document's section) is left and listed for a person. It commits the renumbering. Then it merges the base: where both sides appended to a numbered list it keeps the base's entries, then the feature's, and where the two sides differ only in a series' number it keeps the feature's newer one; it never resolves a conflict in a never-rewrite or generated path. It lists every approved artifact it changed and every never-rewritten file whose added lines name a renumbered number. It stops for a person when a change would touch an artifact approved at the spec gate, or a conflict is of any other kind. Running it twice changes nothing. Inventory: `docs/phase5-numbers-inventory.md`. |
 
+### Parallel code gates, part C (the owner, 11 Dec 2026: "Start part C")
+
+| ID | Requirement |
+|---|---|
+| FR-62 | When `merge_step.regenerate` is set, the merge step never merges a generated file by hand. While the merge of the base is in progress, every path under `merge_step.generated` is set to the base's copy and the regenerate command runs on the merged code, so the generator gives the next free generation ids from the base's log. The regenerated files go into the merge commit. A failed regeneration, or one that changes a file outside the generated paths, takes the merge back and stops for a person. After the merge commit, the driver's `seed_record` command (`sdd seed-record F-NNN`, WVR-SEED-01) writes the review records of seeds regenerated only for a new version; a seed it refuses stops the step for the product owner, with the merge committed and the refusal in the report. |
+
 ## 6. Non-functional requirements
 
 | ID | Area | Requirement |

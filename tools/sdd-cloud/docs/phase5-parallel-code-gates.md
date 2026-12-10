@@ -8,6 +8,8 @@
 
 **Decided (the owner, in this session's chat, 11 Dec 2026: "Approve both"):** numbers are renumbered after the fact, with no provisional numbers, and a G3 made stale by renumbering is re-approved at the code gate. Part B is tasks T082 to T085.
 
+**Part C started (the owner, 11 Dec 2026: "Start part C").** It is tasks T086 to T089. Item 8's `sdd seed-record` is on the base, so part C calls it after the merge commit; `tools/sdd.py` does not change.
+
 **Name:** `tasks.md` already has a "Phase 5: portability and hardening" (T053 to T058). In `tasks.md` this work is "Parallel code gates, part A (T075 to T080)", after Phase 5.
 
 ## The problem (Source: the brief)

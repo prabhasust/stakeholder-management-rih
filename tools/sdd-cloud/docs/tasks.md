@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 85 tasks: six phases, then parts A and B of the parallel code gates (T075 to T085, 11 Dec 2026). T059 to T074 were added after the first draft; they sit in their
+**Size:** 89 tasks: six phases, then parts A to C of the parallel code gates (T075 to T089, 11 Dec 2026). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -169,6 +169,15 @@ Part B renumbers what collides when a feature merges the base (FR-61). The inven
 - [x] T084 [FR-61] Build the merge of the base after renumbering: appends to a numbered list keep the base's entries, then the feature's; where the two sides differ only in a series' number the feature's newer one stays; any other conflict stops for the builder. — `sdd_cloud/merge_step.py` — verified by: T082's merge tests pass
 - [x] T085 [FR-61, NFR-15] Build `sdd-cloud merge-step F-NNN` on the laptop, with its report of what was renumbered, what must be re-approved and what a person must look at. — `sdd_cloud/cli.py` — verified by: T082's command tests pass
 
+## Parallel code gates, part C (T086 to T089)
+
+Part C regenerates the generated files inside the merge step (FR-62). The owner said to start it on 11 Dec 2026 ("Start part C"). Item 8's `sdd seed-record F-NNN` is on the base (`tools/sdd.py`), so the step calls it; nothing in `tools/sdd.py` changes.
+
+- [ ] T086 [FR-62] Write the failing tests with a stand-in generator and a stand-in driver: the generated folders take the base's copy and are regenerated from the merged code before the merge commit, with the next free generation id after the base's; a conflict in a generated file no longer stops the step; a failed regeneration, or one that writes outside the generated paths, takes the merge back; the driver's seed-record runs after the merge commit and its records are reported; a refused seed stops the step with the merge committed; running it twice changes nothing. — `tools/sdd-cloud/tests/test_merge_step.py` — verified by: the tests fail
+- [ ] T087 [FR-62] Build the regeneration inside the merge, and complete `merge_step.generated` with every path the generator writes. — `sdd_cloud/merge_step.py`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: T086's regeneration tests pass
+- [ ] T088 [FR-62, NFR-15] Build the seed records through the driver after the merge commit, and their part of the report. — `sdd_cloud/merge_step.py` — verified by: T086's seed tests pass
+- [ ] T089 [FR-62] Replay the step with the real generator on a past base merge, in a throwaway clone, and record the result. — `implementation-notes.md` — verified by: review
+
 
 | Requirement | Tasks |
 |---|---|
@@ -185,6 +194,7 @@ Part B renumbers what collides when a feature merges the base (FR-61). The inven
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
 | FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080 |
 | FR-61 (parallel code gates, part B) | T081 to T085 |
+| FR-62 (parallel code gates, part C) | T086 to T089 |
 | SC-01 | T017, T020 |
 | SC-02, SC-03, SC-05, SC-10 | T036, T047 |
 | SC-06, SC-07, SC-08 | T013, T058 |
