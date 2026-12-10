@@ -196,3 +196,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
 - T043 — 10 Dec — `npx vitest run apps/web/src/features/accountability/` — 19 passed (fail first at T040: no component). Owner and role use the shared `FilterSelect`, whose empty choice is "Any", so T040 now expects that word; status has its own select because its first choice is the default "All open items". Roles are read with `includeRetired: true`.
 - Phase 5 browser specs — 10 Dec — `npx playwright test --config tests/e2e/playwright.config.ts accountability-states accountability-access` — access 2 passed; states 3 passed once the store-down test runs last (after the store is down, the next page read in the same run failed; alone it passed).
 - Phase 5 end — 10 Dec — `npm run -s type-check` and `npm run -s lint`: both clean.
+- T044 — 10 Dec — `npx vitest run tests/system/accountability-board.test.ts` — 5 failed (the board door answers 501; `arrange=column` is not built).
