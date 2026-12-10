@@ -1,0 +1,9 @@
+generationId: GEN-025
+outcome: approved
+seedSha256: dc05c0d81aab2d2e138f59880d3eb5dda28d5f123440aeabdf5b246d40de30a5
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-10"
+checked: "Version-only regeneration for pack 2.19.0 (F-037 Public feeds and consultation, on the base at 2.18.0; seed identical to F-024 at 2.19.0). The coordinator compared seeds/sys-001.json with chore/sdd-factory-setup (GEN-024, pack 2.18.0): identical apart from the pack version and the generation id. No person, account or group changed."
