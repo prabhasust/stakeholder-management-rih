@@ -14,7 +14,7 @@
 2. the **CON-11 operation `proposeCaptureFields`** and its mock answers, through a change request on F-019 (ADR-F020-03, CR-F020-02);
 3. the **checks before showing** (PC-01 to PC-09, `data-model.md` §6), using F-006's one access decision;
 4. the **confirm extension**: F-018's confirm takes an `ai` part; the server decides each outcome and role source; accepted draft commitments are created through F-021's rules, and log outcomes are recorded, in an idempotent second phase (ADR-F020-04), finished by a new door `finishCaptureFollowUps`;
-5. the **sentiment gate**: sentiment Off by default; Suggest only in a simulation environment, or outside it once DEC-F020-16 is closed and with a sign-off reference that matches a released sign-off record;
+5. the **sentiment gate**: sentiment Off by default; Suggest only in a simulation environment, where the administrator records the sign-off; outside simulation, Suggest is refused in this build whatever is entered, until DEC-F020-16 is closed and a later feature defines the sign-off record (data-model SM-02);
 6. the **AI parts of the review screen** (design-system §12.3), pictured in 13 states;
 7. the **AI capture cases** in the synthetic pack (pack 2.16.0 → 2.17.0), their answer key, the mock's scripted proposals and a scoring run.
 
@@ -208,8 +208,8 @@ tests/{unit,contract,integration,security,e2e}/ai-capture-*.test.ts   # F-020 su
 Applied by `confirm-ai-part.ts` inside F-018's confirm, before any write (FR-010 to FR-013, FR-020 to FR-022):
 
 - **AC-01** The item holds a stored proposal with `requestId` = `ai.requestId`; otherwise any `ai` part is `ai_value_unknown`. A stored proposal with at least one value shown and no `ai` part is `ai_values_unresolved`.
-- **AC-02** Every value shown now (stored, `action` null, passing PC-01 to PC-09 now) has exactly one outcome; else `ai_values_unresolved`, naming each (an unresolved role counts as a missing role, FR-011). A value **not** shown now (failed a check since) must not have one (`ai_value_unknown`) and is recorded `rejected`.
-- **AC-03** `accepted` means the value is in the request unchanged: summary = `fields.summary`; a person or role = an entry of `people` with that person and role; a topic in `topics`; sentiment = `ai.sentiment`; a deadline = an entry of `ai.commitments` equal to the draft. Else `ai_outcome_mismatch`.
+- **AC-02** Every value shown now (stored, `action` null, passing PC-01 to PC-09 now) has exactly one outcome; else `ai_values_unresolved`, naming each. Two outcomes for the same `valueId` are `ai_outcome_mismatch` (the schema's `uniqueItems` compares whole objects and does not enforce this; the server does, T-CNF-04) (an unresolved role counts as a missing role, FR-011). A value **not** shown now (failed a check since) must not have one (`ai_value_unknown`) and is recorded `rejected`.
+- **AC-03** `accepted` means the value is in the request unchanged: summary = `fields.summary`; a person or role = an entry of `people` with that person and role; a topic in `topics`; sentiment = `ai.sentiment`; a deadline = an entry of `ai.commitments` equal to the draft. Else `ai_outcome_mismatch`. A draft with a vague date (no `dueDate`) or no proposed owner can never equal a complete `AcceptedCommitment` (its owner and due date are required), so it can only be `edited` (the user supplies the missing parts) or `rejected`; `accepted` on it is `ai_outcome_mismatch`, and "Accept all suggestions" skips it (T-DEC-02).
 - **AC-04** `edited` means the field is in the request with a different value (summary, sentiment, the role for that person, a deadline's parts). Else `ai_outcome_mismatch`.
 - **AC-05** `rejected` places no condition on the request (the user may type their own value).
 - **AC-06** Role source: a link whose (person, role) equals an `accepted` `roles` value gets `ai-confirmed`; every other link `user` (P-04).
@@ -226,7 +226,7 @@ Applied by `confirm-ai-part.ts` inside F-018's confirm, before any write (FR-010
 | FR-005 | `proposal-checks.ts` PC-01 to PC-09; not-known names (DEC-F020-08) | T-CHK-01 to T-CHK-09 |
 | FR-006 | merge with F-018's `known_stakeholder` match; no `people` row | T-MATCH-01 |
 | FR-007 | `sources` spans; `HighlightedText`; `CitationLink` | T-SRC-01 |
-| FR-008 | separate door; late reply discarded (`discarded_item_closed`) | T-WAIT-01, T-WAIT-02 |
+| FR-008 | separate door; late reply discarded: no suggestion row, one AI query entry (`discarded_item_closed`) | T-WAIT-01, T-WAIT-02 |
 | FR-009 | `AiLabel` words; pill; chip | T-LBL-01 |
 | FR-010 | `ValueDecision`; Accept all leaves out drafts | T-DEC-01, T-DEC-02 |
 | FR-011 | AC-01, AC-02 | T-CNF-01 |

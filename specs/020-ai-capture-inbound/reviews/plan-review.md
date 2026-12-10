@@ -1,48 +1,45 @@
 # Independent review: plan gate
 
-Pass: 2
+Pass: 3
 Blocking findings: 1
 
-Pass 2 checks the ten items of `review/plan-feedback-1.md`, what the fixes changed, and the pass 1 findings. It does not re-review text that did not change. I relied on the G0 and G1 records and did not run the G3 check. G2 is expected to be STALE (checklist step refined `spec.md`; first item of pass 1 still applies).
+Pass 3 checks the five items of `review/plan-feedback-2.md`, what the fixes changed, and the pass 2 findings. It does not re-review text that did not change. I relied on the G0 and G1 records and did not run the G3 check. G2 is expected to be STALE (the checklist step refined `spec.md`); the person re-approves the spec at this gate. **Spec changes to re-approve:** `checklists/spec-changes.md` row 5 now narrows FR-023, Story 5 sc. 2 and 3 and SC-005. Outside simulation, Suggest is refused in this build whatever sign-off is entered. The spec diff (`spec.md` lines 134, 135, 318, 398) matches that row.
 
-Observed: the hashes in the G3 pack for `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, the BFF contract and `architecture.md` match the files now. I did not recompute the other rows. I did not parse the contracts or run Spectral (deferral accepted by the coordinator, feedback item E12-01).
+Observed: I read the diffs of the revision and grepped every plan document for the removed wording. I did not parse the contracts or run Spectral (deferral accepted earlier, T-CTR-01).
 
-## Feedback items: fixed or not
-| # | Item | State |
+## Pass 2 findings: fixed or not
+| # | Finding | State |
 |---|---|---|
-| 1 | RS-24b same-confirm target, test | Fixed: `data-model.md` §3.3, T-LOG-10, T-07 |
-| 2 | F-008 event on each refused write, test | Fixed: RS-24e, T-LOG-11, R-03 (see worth-fixing 1) |
-| 3 | T-SBX-03 precondition, enforced like CON-11 conditions | Fixed: `CON11_LOG_WRITER_CONTROL_VERIFIED`, T-MODE-01, test-strategy sandbox preconditions |
-| 4 | No correction or delete reconciled with PA-02 before sandbox | Fixed: OI-08, PA-02, data-model "Corrections" |
-| 5 | E09-01 web search off, knowledge sources limited (NFR-AI-04) | Fixed: connector update §12, T-SBX-02 |
-| 6 | E09-02 Suggest refused until DEC-F020-16 closed; sign-off checked against a released record | Applied, but see Blocking 1 |
-| 7 | E09-03 NFR-AI-12 approval before sandbox | Fixed: `CON11_NFR_AI_12_APPROVED`, T-MODE-01 |
-| 8 | PA-01 to PA-03 in the decisions table; E09 again at G5 | Fixed: plan decisions table |
-| 9 | Fallback needs a new ADR, E09 and E12 again | Fixed: ADR-F020-03, connector update, plan |
-| 10 | A-08 to A-05; token-exchange failure and 401 path in S1 | Fixed: connector update, `architecture.md` §20 S1 |
+| Blocking 1 | Undefined released sign-off register | Fixed in `data-model.md` SM-02/SM-03, `plan.md` line 17, `connector-specification-update.md` line 124, the contract (`privacySignOff`, `privacy_sign_off_required`), `research.md`, `privacy-assessment.md`, `threat-model.md`. T-SEN-07 now tests any sign-off, outside simulation, refused. **But see Blocking 1 below: `architecture.md` S5 was not updated.** |
+| WF 1 | RS-24e and a user-token write | Fixed: `data-model.md` RS-24e, T-LOG-11 |
+| WF 2 | Who reads the `CON11_` settings | Fixed: connector update line 123 (start-up check in `connectors/assistant/`; the BFF reads neither). `CON11_SENTIMENT_CLASS_DECIDED` is removed |
+| WF 3 | Threat model order | Fixed: T-07 and R-03 now sit in order |
+| WF 4a | Discarded unlogged against the AI query entry | Fixed: data-model §1.4, contract, plan, T-WAIT-02 (no suggestion row, exactly one AI query entry) |
+| WF 4b | Vague-date draft can only be edited | Fixed: contract, plan AC-03, T-CNF-02, T-CNF-05, T-DRF-02 |
+| WF 4c | Duplicate `valueId` | Fixed: plan AC-02, contract, T-CNF-04 |
+| WF 4d | Contract lint not run | Not fixed; accepted by the coordinator (T-CTR-01) |
 
 ## Blocking
-- `data-model.md` SM-02 (line 267), `plan.md` line 17, `connector-specification-update.md` line 124, contract `privacySignOff`: the sentiment gate now requires that `reference` "matches a released sign-off record held in the sign-off register the hub reads (a record with a released status, the same signer and date)". No such register exists in the plan. Nothing defines its table or source, its owner, what "released" means, how the hub reads it, or the fixture T-SEN-07 uses. The spec says the opposite: "the sign-off is recorded by the administrator", with no external actor (spec line 530; FR-023; Story 5 sc. 3; SC-005). An implementer cannot build this check without inventing a data source, and the spec still describes the older behaviour. Feedback item 6 asked for a check against a released record, but it did not define the record. This leaves undecided something a person must decide. Fix: either (a) define the register in `data-model.md` (table or setting, columns, status values, who releases a record, which service reads it, a seed row for T-SEN-07) and list it as a new entity, or (b) with the product owner's agreement, narrow SM-02 to the smallest thing that can be built: the reference must match an entry in a configured list of released references that a person maintains, outside the administrator's reach. In both cases record the change to FR-023, Story 5 sc. 3 and SC-005 in `checklists/spec-changes.md`, so the approver re-approves the spec with this tightening visible. The gate on DEC-F020-16 is stricter than the spec and is sound, but it should be visible there.
+- `docs/architecture/architecture.md` S5, lines 5186 to 5188 (sentiment field mode change): the flow still reads "otherwise privacySignOff {signer, date, reference} present and non-empty -> allowed; stored on the row (SM-02)". That allows Suggest outside simulation on typed text alone. It contradicts SM-02/SM-03, the contract, the spec change and T-SEN-07. It is the system view that the plan names for this flow, and an implementer or the security lead reading it would build the control the feedback removed. Fix: change S5 to: simulation environment -> allowed, with the sign-off recorded and not checked; otherwise -> 422 `privacy_sign_off_required` whatever is entered, nothing changes, refusal logged (SM-03). Add the outside-simulation refusal to its failure paths.
 
 ## Worth fixing
-1. RS-24e (`data-model.md` line 155): "every write the writer is refused" does not say whether a refused user-token write on `srih_aisuggestion` (RS-24a) raises the event. T-LOG-11 lists only the writer's refusals. Say which, and add a test for a user-token attempt if it is included.
-2. `CON11_SENTIMENT_CLASS_DECIDED` and `CON11_LOG_WRITER_CONTROL_VERIFIED` are named like CON-11 connector settings, but the first is read by a BFF rule (SM-02). Say which component reads it and where it is declared.
-3. `threat-model.md` lines 34 and 35: T-07 and R-03 sit between T-02 and T-03, so the table is out of order. Move them.
-4. Pass 1 worth-fixing items, none changed by this revision, so still **not fixed**: (a) "discarded unlogged" against the AI query entry for `discarded_item_closed` (contract, spec FR-008, data-model §1.4, T-WAIT-02); (b) `accepted` against `AcceptedCommitment` requiring a non-null owner and due date, so a vague-date draft can only be `edited`, with no T-CNF-02 case; (c) `uniqueItems` on `ConfirmAiPart.outcomes` does not enforce one outcome per `valueId`, so add a duplicate test; (d) contract lint not run (P5, accepted by the coordinator, T-CTR-01); (e) the P8 PASS wording is now followed by the E09 result, which is better. Items (a) to (c) can change what is built, but each has an obvious reading, so I left them as worth fixing.
+1. `governance/packs/020-ai-capture-inbound/G3-pack.md` hashes are stale. `plan.md`, `data-model.md`, `research.md` and the BFF contract differ from the pack's table now (for example `plan.md` is `52dc3b520f06…`; the pack records `544ba5834ae7…`), and `architecture.md` will change with the fix above. Regenerate the table after the last edit, so the approver compares true values. The pack's list of spec changes should name the row 5 narrowing too.
+2. `clarifications-pending.md` line 85 (Q4 option A) still describes the old rule ("refused unless a privacy sign-off is recorded"). It is the record of the question, so it is not wrong, but add a note that plan feedback 2 narrowed it.
+3. `test-strategy.md` lines 92 to 94 list T-SEN-05, T-SEN-07, T-SEN-06 out of order, and T-SEN-05 and T-SEN-07 overlap. Reorder, or say T-SEN-05 covers the simulation versus sandbox split and T-SEN-07 covers the "any sign-off" cases.
+4. Contract lint is still not run (P5, accepted by the coordinator).
 
 ## Checked and found sound
-- The decision is recorded as decided (DEC-F020-02, option 1, 10 Dec 2026). WVR-F020-01 is left for the product owner to file, and the agent does not file it, as required. The plan and the ADR agree on this.
-- The four compensating controls appear in the data model, threat model, test strategy, ADR and waiver draft consistently. The sandbox preconditions are enforced in code and tested in T-MODE-01.
-- Open items PA-01 to PA-05, OI-08 and E09 at G5 each have an owner and a gate. E09 and E12 are shown as run, and the conditions are applied. Option 3 stays the fallback only if the waiver is withdrawn.
-- The `architecture.md` change adds the token-exchange failure and 401 and 403 paths, with no fallback to a service identity.
-- Human-owned files are untouched. Only plan documents, the pack, the architecture document and review notes changed.
+- The new SM-02 is the smallest thing that can be built. It needs no register, no new setting and no new data source. The "empty part in simulation is 400" rule (SM-03) is stated and tested (T-SEN-06).
+- Spec, plan, data model, contract, privacy assessment, research and threat model agree on the narrowed rule. The narrowing is stricter than the old spec text, not weaker, and `spec-changes.md` shows it for re-approval.
+- The four compensating controls for DEC-F020-02 and the sandbox preconditions from pass 2 are unchanged and consistent. The decision is recorded as decided; the product owner files WVR-F020-01.
+- Human-owned files are untouched by the revision (the diff shows only `specs/020-ai-capture-inbound/` files).
 
 ## Assumed defaults and items for the approver
 | Item | State | Contradicts a source? |
 |---|---|---|
-| WVR-F020-01 | Decided yes; the product owner files it | No |
-| DEC-F020-16 | Open; Suggest outside simulation refused until closed | Stricter than spec FR-023; see Blocking 1 |
-| PA-01 to PA-05, OI-08 | Open, owned, with gates | No |
-| DEC-F020-14 (summary over 4,000 characters dropped) | Proposed, from pass 1 | No |
+| Sentiment Suggest refused outside simulation in this build | Decided by the coordinator under DLG-001; the spec is narrowed (row 5) | No; stricter than FS-AIC-05, so approving the spec re-approves it |
+| DEC-F020-16 | Open; a later feature defines the sign-off record | No |
+| PA-01 to PA-05, OI-08, WVR-F020-01 | Open or owned, with gates | No |
+| DEC-F020-14 (summary over 4,000 characters dropped) | Proposed | No |
 
-Verdict: one round more, for Blocking 1 only.
+Verdict: one small round more, for Blocking 1 (one flow in `architecture.md`). Then regenerate the pack hashes.

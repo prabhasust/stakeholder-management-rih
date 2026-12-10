@@ -28,7 +28,7 @@ info:
     owner_cannot_own: 400 bad_request, field ai. F-021's words (reused). Nothing is saved.
     commitments_not_allowed: 403 not_allowed, field ai. "Your role cannot create commitments." A commitment sent by a user whose role may not create one. Nothing is saved. Logged.
     sentiment_masked: 403 not_allowed, field ai. "Your role cannot set sentiment." A sentiment sent by a user without the column profile. Nothing is saved. Logged.
-    privacy_sign_off_required: 422, field privacySignOff. "The privacy review must be signed before sentiment suggestions can be switched on." (data-model SM-02, SM-03). Sent outside simulation while DEC-F020-16 is open, or when the sign-off reference matches no released sign-off record. Nothing changes. Logged.
+    privacy_sign_off_required: 422, field privacySignOff. "The privacy review must be signed before sentiment suggestions can be switched on." (data-model SM-02, SM-03). Sent for any Suggest request outside simulation in this build, whatever sign-off is entered (until DEC-F020-16 is closed and a later feature defines the sign-off record). Nothing changes. Logged.
 servers:
   - url: https://localhost
 security:
@@ -61,7 +61,7 @@ paths:
         profile), checks every value (PC-01 to PC-09), writes one log row per value kept in one change set by the
         ai-suggestion-log-writer, marks the item stored, and returns the view. Any assistant failure or refusal gives
         not_available, writes no row, and leaves the item to be asked again at the next opening (FR-026). A reply that
-        arrives after the item was confirmed or dismissed is discarded unlogged and gives closed (FR-008). A second call
+        arrives after the item was confirmed or dismissed is discarded with no suggestion row written, gives closed, and writes exactly one AI query entry (`discarded_item_closed`; FR-008, FR-018). A second call
         while one runs gives preparing. The reply never holds a value of a field that is Off, a value that failed a check,
         or anything the user may not open (FR-005, FR-025, FR-028). No kept reply - every call is decided and checked
         again as the user (P7).
@@ -294,7 +294,7 @@ components:
       type: object
       additionalProperties: false
       required: [valueId, title, madeBy, owner, dueDate, status]
-      description: An accepted or edited draft commitment, complete (FR-020). Created only in the second phase of confirm, through F-021's rules.
+      description: An accepted or edited draft commitment, complete (FR-020); a draft missing its due date or owner can only arrive here through an edit. Created only in the second phase of confirm, through F-021's rules.
       properties:
         valueId: {$ref: '#/components/schemas/Uuid'}
         title: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
@@ -309,7 +309,10 @@ components:
       description: >
         Added to F-018's ConfirmRequest as the optional property `ai` (CR-F020-03). Required when the item holds a stored
         proposal with at least one value shown; refused otherwise (ai_value_unknown). Every value shown must have exactly
-        one outcome (else ai_values_unresolved, naming each). The server, not the browser, decides each link's role source
+        one outcome (else ai_values_unresolved, naming each). Two outcomes for one valueId are refused as
+        ai_outcome_mismatch: uniqueItems compares whole objects and does not enforce this, so the server does
+        (T-CNF-04). A deadline draft with a vague date or no proposed owner can only be edited or rejected, never
+        accepted as drafted (AcceptedCommitment requires owner and dueDate; T-CNF-05). The server, not the browser, decides each link's role source
         and each log row's outcome from the stored rows (plan.md rules AC-01 to AC-07).
       properties:
         requestId: {$ref: '#/components/schemas/Uuid'}
@@ -324,7 +327,7 @@ components:
       type: object
       additionalProperties: false
       required: [signer, date, reference]
-      description: Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment, and only when the reference matches a released sign-off record (SM-02). Typed text alone is refused.
+      description: Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment, and only in a simulation environment, where it is recorded and not checked against any register (SM-02). Outside simulation Suggest is refused with 422 privacy_sign_off_required whatever this holds.
       properties:
         signer: {type: string, minLength: 1, maxLength: 200, x-data-class: general-personal}
         date: {$ref: '#/components/schemas/Date'}

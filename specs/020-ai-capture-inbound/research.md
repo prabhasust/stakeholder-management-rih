@@ -47,7 +47,7 @@
 
 ## R-08 Sentiment gate
 
-- **Decision**: SM-01 to SM-05: default Off; Suggest in a simulation environment (profile `mode: simulated`, `environment` `developer` or `simulation`; **Observed** `ConnectorEnvironment`), or, outside simulation, only once DEC-F020-16 is closed **and** the sign-off reference matches a released sign-off record (not any typed text); else 422 `privacy_sign_off_required`, logged (E09-02).
+- **Decision**: SM-01 to SM-05: default Off; Suggest in a simulation environment (profile `mode: simulated`, `environment` `developer` or `simulation`; **Observed** `ConnectorEnvironment`), where the administrator records the sign-off. Outside simulation, Suggest is refused in this build whatever is entered (422 `privacy_sign_off_required`, logged), until DEC-F020-16 is closed and a later feature defines the sign-off record (E09-02; plan feedback 2 item 1). No released-sign-off register is assumed.
 - **Rationale**: Q4 (accepted at G2); FS-AIC-05.
 - **Alternatives**: a feature switch in code (needs a release; FS-AIG-01 says without a release).
 

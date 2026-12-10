@@ -31,14 +31,14 @@ Trust boundaries:
 | S-03 | E7 | A user token acts as the log writer, or the writer is used for anything else | RS-24a: user tokens refused on `srih_aisuggestion` writes; the writer may touch only that table; the writer never reads a business record | T-LOG-06 |
 | T-01 | E2, E1 | The browser claims an outcome or role source it did not earn (for example "AI confirmed" on a role it typed) | The server decides outcomes and role source from the stored rows (AC-01 to AC-06; DEC-F020-07); the browser sends only `valueState` per `valueId` | T-CNF-02, T-CNF-03 |
 | T-02 | E7 | A log row is changed after its outcome, or deleted, by anyone (administrators included) | RS-24b: one update only while `action` is null; RS-24c: no delete; 409 `outcome_recorded`. **[Confirm]** the real Dataverse control (plug-in or column rule): T-SBX-03 is a precondition before the first sandbox use of the writer, enforced by `CON11_LOG_WRITER_CONTROL_VERIFIED` (DEC-F020-02 decided, option 1, WVR-F020-01) | T-LOG-06, T-LOG-07; T-SBX-03 (by a person) |
-| T-07 | E7 | The writer is made to point a row at a record it did not create in this confirm (hiding or misattributing an outcome) | RS-24b: `targetRecord` only to a record created by the same confirm; otherwise refused | T-LOG-10 |
-| R-03 | E7 | A refused write by the writer goes unnoticed | RS-24e: every refused write raises an F-008 security event (row id, rule id, time; no value) | T-LOG-11 |
 | T-03 | E7 | The writer's rights are wider than needed (create and update on other tables, or delete) | Listed service use limited to `srih_aisuggestion` create and the one outcome update; listed by a person in the catalogue's SYS-006 service uses (ADR-F020-05; WVR-F020-01 draft) | T-LOG-06; T-SBX-03 (by a person) |
 | T-04 | E3 | A tampered or malformed reply is shown as a proposal | Whole stream read; one `srih.captureProposal` event; value projected, then validated against the schema; else `bad_data`, nothing stored | T-FLT-03, T-CTR-01 |
 | T-05 | E6 | A late reply overwrites a confirmed or dismissed item | Claim and mark with If-Match; item re-read before storing; a late reply is discarded with `discarded_item_closed` (FR-008) | T-WAIT-02 |
-| T-06 | E2 | A non-administrator switches sentiment to Suggest, or an administrator does so outside simulation without a sign-off | F-006 configuration grant (hub administrator only); SM-02, SM-03 refuse and log; `auto` stays refused (SM-05) | T-SEN-04, T-SEN-05 |
+| T-06 | E2 | A non-administrator switches sentiment to Suggest, or an administrator does so outside simulation, with or without a sign-off | F-006 configuration grant (hub administrator only); SM-02, SM-03 refuse and log every Suggest request outside simulation in this build; `auto` stays refused (SM-05) | T-SEN-05, T-SEN-07 |
+| T-07 | E7 | The writer is made to point a row at a record it did not create in this confirm (hiding or misattributing an outcome) | RS-24b: `targetRecord` only to a record created by the same confirm; otherwise refused | T-LOG-10 |
 | R-01 | E8 | A proposal request cannot be traced | Exactly one AI query entry per proposal request, with user, time, outcome, request id and item reference (DEC-F020-15); a write failure gives 503 and nothing stored | T-LOG-08, T-RID-01 |
 | R-02 | E7 | A user denies a decision they made | The log row's outcome comes from the confirm request's validated outcomes; the confirm and the outcome set carry the same request id | T-LOG-03, T-CNF-02 |
+| R-03 | E7 | A refused write on the log goes unnoticed | RS-24e: every refused write raises an F-008 security event (row id, rule id, time; no value), whether by the writer or by a user token under RS-24a | T-LOG-11 (writer and user-token cases) |
 | I-01 | E2 | A proposed person, organisation, topic or owner the user may not open is shown | PC-01 as the user before storing **and** before every view; no row for a dropped value (DEC-F020-09) | T-CHK-01, T-RFP-01 |
 | I-02 | E2 | "Not a known stakeholder" reveals that a hidden person exists (the assistant gives the hidden person's register name) | A not-known name is shown only if it occurs in the source text the hub sent (DEC-F020-08); hidden and missing answered alike (PC-01) | T-CHK-01, T-CAN-01 |
 | I-03 | E2, E1 | Sentiment, or a sign that one exists, reaches a user without the column profile | PC-09: not requested, not stored for them, not shown; no empty control; the sentiment row's value is `opinion` and column-secured; every read logged | T-SEN-02, T-SEN-03, T-LOG-02 |
@@ -48,7 +48,7 @@ Trust boundaries:
 | I-07 | E6 | A rejected value becomes visible to viewers of the interaction | Rejected rows keep `capture-item:<id>` as target (owner-only) | T-LOG-03 |
 | I-08 | E2 | Highlight spans leak source text into the log | `sources` holds offsets only, never text; class `general`; emptied at dismissal (Q5) | T-SRC-01, T-DIS-01 |
 | I-09 | E9 | The answer key is loaded into the hub or a mock | The mock reads its seed only; the key is read only by tests and the scoring script | T-KEY-02 |
-| I-10 | E3, E6 | Inbound sentiment (`opinion`) from SYS-009, whose catalogue `data_classes` list no opinion | Sentiment stays Off outside simulation (SM-01 to SM-03); Suggest outside simulation is refused until DEC-F020-16 is closed and needs a sign-off reference that matches a released record (T-SEN-07); DEC-F020-16 asks the catalogue owner and compliance owner | T-SEN-01, T-SEN-04 |
+| I-10 | E3, E6 | Inbound sentiment (`opinion`) from SYS-009, whose catalogue `data_classes` list no opinion | Sentiment stays Off outside simulation (SM-01 to SM-03); Suggest outside simulation is refused in this build whatever sign-off is entered, until DEC-F020-16 is closed and a later feature defines the sign-off record; DEC-F020-16 asks the catalogue owner and compliance owner | T-SEN-04, T-SEN-07 |
 | D-01 | E4 | The assistant is slow, throttled or down, and the review hangs | Separate door; the review never waits; F-019's budget, retry, breaker and Retry-After reused; `not_available` | T-WAIT-01, T-FLT-01, T-FLT-02 |
 | D-02 | E2 | One user floods the assistant by reopening items | One request per item (stored proposal returned); per-item lock gives `preparing`; BFF per-client limit; CON-11 per-user limit | T-PRP-03, T-PRP-04 |
 | D-03 | E2, E6 | A request cut short leaves the item stuck in `requested` | A `requested` state older than 60 s is recovered at the next opening (data-model §5.3) | T-PRP-05 |
@@ -81,7 +81,7 @@ Trust boundaries:
 |---|---|---|---|---|
 | L-01 | Source content → SYS-009 | Data disclosure: email or meeting text about people leaves the region, or more than needed is sent | Only the opened item's subject, parties, times and body (≤ 32,000); no attachment, note or hub record; sandbox refused until SYS-009 is recorded Australia (OI-04) | T-SEND-01, T-SEND-02, T-MODE-01 |
 | L-02 | Proposal rows | Non-compliance: an unconfirmed AI value about a person is kept or seen by others | Rows owner-only while on the capture item; dismissal empties value and sources (Q5); no copy beyond the rows (FR-018) | T-DIS-01, T-LEAK-01 |
-| L-03 | Sentiment | Identifying and unawareness: an AI opinion about a person, before the privacy review | Off by default; Suggest only in simulation or with a recorded sign-off (SM-01 to SM-03); profile holders only; reminder shown (BRU-14) | T-SEN-01 to T-SEN-05 |
+| L-03 | Sentiment | Identifying and unawareness: an AI opinion about a person, before the privacy review | Off by default; Suggest only in simulation in this build, with the sign-off recorded there (SM-01 to SM-03); profile holders only; reminder shown (BRU-14) | T-SEN-01 to T-SEN-05 |
 | L-04 | AI query entry | Linkability: who asked about which item and when | `security` class; no text; read only through F-006 and F-008's controlled views | T-LOG-08, T-LOG-09 |
 | L-05 | Answer key and seed | Identifying: real people in test data | Synthetic cast and simulation domains only; safety checks of the pack | T-PACK-03 |
 | L-06 | Edited rows after confirm | Data disclosure: the AI's original value of an edited field becomes readable by viewers of the interaction | Stated in `privacy-assessment.md` as PA-01 for the compliance owner (accept, or empty `suggestedValue` for edited rows) | T-LOG-03 (asserts the target and class) |
@@ -130,13 +130,15 @@ Accepted by: (security lead, at G3)
 | T-SEN-01 | A new hub reads `capture-item` · `sentiment` as `off`; other fields `suggest` | sentiment `suggest` |
 | T-SEN-02 | For a user without the profile: no sentiment requested, stored, shown or hinted | any trace |
 | T-SEN-03 | For a profile holder in Suggest: one value on the scale with the reminder | none, or off-scale |
-| T-SEN-04 | Outside simulation without a sign-off → 422 `privacy_sign_off_required`, logged, unchanged | accepted |
-| T-SEN-07 | Outside simulation, Suggest is refused while DEC-F020-16 is open, and a sign-off reference that matches no released sign-off record is refused (I-10, T-06, E09-02) | either accepted |
+| T-SEN-04 | A new hub reads sentiment `off` (seed row); outside simulation without a sign-off → 422 `privacy_sign_off_required`, logged, unchanged | accepted |
+| T-SEN-07 | Outside simulation, Suggest is refused with any sign-off entered or none (422 `privacy_sign_off_required`, logged, unchanged) (I-10, T-06, E09-02) | any accepted |
 | T-LOG-10 | A `targetRecord` not created by the same confirm is refused, row unchanged (T-07) | accepted |
-| T-LOG-11 | Each refused write by the writer raises one F-008 security event with no value (R-03) | none, two, or a value in it |
-| T-SEN-05 | With a sign-off → change applied and logged with the reference; a non-administrator → 403 | missing log or accepted |
+| T-LOG-11 | Each refused write, by the writer or by a user token on `srih_aisuggestion`, raises one F-008 security event with no value (R-03) | none, two, or a value in it |
+| T-SEN-05 | In simulation with a sign-off → change applied and logged with the reference; a non-administrator → 403 | missing log or accepted |
+| T-CNF-04 | Two outcomes for one `valueId` → 400 `ai_outcome_mismatch`, nothing saved | either applied |
+| T-CNF-05 | A vague-date or no-owner draft sent `accepted` → 400 `ai_outcome_mismatch`; `edited` complete → one commitment | accepted as drafted |
 | T-WAIT-01 | The review answers before the proposal and confirm and dismiss work while it is `preparing` | the review waits |
-| T-WAIT-02 | A reply after confirm or dismiss is discarded: 0 rows, entry `discarded_item_closed` | rows written |
+| T-WAIT-02 | A reply after confirm or dismiss is discarded: 0 suggestion rows, exactly one AI query entry `discarded_item_closed` | rows written; 0 or 2 entries |
 | T-FLT-01 | Mock `down` → `not_available`, no rows, asked again next opening | anything stored |
 | T-FLT-02 | Mock `slow` and `throttled` → `not_available` within the budget, no rows | a hang or rows |
 | T-FLT-03 | Mock `bad_data` → `not_available`, nothing partial | any value shown |

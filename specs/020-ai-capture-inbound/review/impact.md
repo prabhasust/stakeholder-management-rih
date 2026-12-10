@@ -25,5 +25,19 @@ Reviewer notes (for the reviewer to decide):
 
 - **ASSUMPTION (SM-02):** "a released sign-off record" is a record in a sign-off register the hub reads. No approved source names that register or its statuses, and the feedback did not either. The tasks stage needs its shape from a person, or the check stays refused. This is stricter than spec FR-023 and Story 5 scenario 2 ("a recorded sign-off") and does not contradict them; no spec wording change is made here.
 - **PROPOSAL:** OI-08 is a plan-level open item (the spec's OI-01 to OI-07 are untouched). Owner: product owner with the compliance owner; gate: before sandbox.
+- **Superseded by plan feedback 2:** the ASSUMPTION above (a sign-off register) is withdrawn; `CON11_SENTIMENT_CLASS_DECIDED` is no longer a setting anyone reads.
 - **WVR-F020-01** is decided but not yet filed. The product owner files it under `governance/decisions/`; the agent cannot.
 - PA-01 to PA-03 gates are proposals (PA-01 before G5, PA-02 before sandbox, PA-03 before G7); the owner may change them.
+
+# Impact of plan feedback 2
+
+`spec.md` changes (FR-023, Story 5 scenarios 2 and 3, SC-005; `checklists/spec-changes.md` row 5), so G2 is stale until the person re-approves with G3. No `tasks.md` exists yet.
+
+Files changed: `spec.md`, `plan.md` (sentiment gate, AC-02, AC-03), `data-model.md` (SM-02, SM-03, RS-24e, section 1.4 row, section 8), `research.md` R-08, `test-strategy.md` (T-SEN-05 to T-SEN-07, T-LOG-11, T-CNF-02, T-CNF-04, T-CNF-05, T-DRF-02, T-WAIT-02), `threat-model.md`, `privacy-assessment.md`, `connector-specification-update.md` (sections 8, 12), `contracts/ai-capture-bff.openapi.yaml` (descriptions only), `checklists/spec-changes.md`.
+
+For the tasks stage:
+
+- Sentiment: one rule, refuse Suggest outside simulation always; no setting and no register. T-SEN-07 runs before the code.
+- `CON11_LOG_WRITER_CONTROL_VERIFIED` and `CON11_NFR_AI_12_APPROVED` are read only by the CON-11 start-up check in `connectors/assistant/`; the BFF reads neither.
+- New tests: T-CNF-04 (duplicate valueId), T-CNF-05 (vague-date or no-owner draft only edited), T-LOG-11 user-token case.
+- The "discarded" late reply writes no suggestion row and exactly one AI query entry.

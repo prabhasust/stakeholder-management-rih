@@ -69,7 +69,7 @@ Does the feature score, rank, profile, classify or suggest something about a per
 - **User notice updated (NFR-PRV-06, DC-11)**: ☐ **Not yet.** The notice must mention AI capture. It joins F-018's open collection-notice decision (DEC-F018-26). No text is built here (DEC-F020-18).
 - **People outside the organisation** named in captured mail: their names and addresses go to SYS-009 for the item the user opened. Whether they need a collection notice is DEC-F018-26 (open, before G7).
 - **Find, correct and export (NFR-PRV-05)**: ☐ Log rows are not yet covered by a find or export procedure; the reading surface comes with F-034 (FR-017).
-- **Privacy review for sentiment (FS-AIC-05)**: sentiment is Off by default. Outside simulation it may be set to Suggest only once DEC-F020-16 is closed and with a sign-off (signer, date, reference) whose reference matches a released sign-off record (SM-01 to SM-04). The signed go-live checklist item is at F-036.
+- **Privacy review for sentiment (FS-AIC-05)**: sentiment is Off by default. In simulation the administrator may set Suggest and records the sign-off (signer, date, reference). Outside simulation, Suggest is refused in this build whatever is entered, until DEC-F020-16 is closed and a later feature defines the sign-off record (SM-01 to SM-04). The signed go-live checklist item is at F-036.
 
 ## 7. Open questions for the compliance owner
 
