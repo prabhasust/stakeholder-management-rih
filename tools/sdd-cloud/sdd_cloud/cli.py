@@ -265,7 +265,7 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
                          f"secret: sdd-cloud release-quarantine {feature_id} --reason \"...\". Otherwise the "
                          f"feature stays with the cloud until: sdd-cloud lease break {feature_id}")
     if result.get("as_sent"):   # T036 finding 13: the job crashed and kept nothing from the stage
-        return give_back_after_crash(repo, feature_id, store, lease, run_id, result)
+        return give_back_after_crash(repo, feature_id, config, store, lease, run_id, result)
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         outputs = download_with_manifest(store, attempt_folder(feature_id, run_id, result["attempt"]), folder)
@@ -338,18 +338,28 @@ def release_quarantine(repo: Path, feature_id: str, config: CloudConfig, store, 
     return f"{feature_id}: run {run_id} released from quarantine by {who}.\n{report}"
 
 
-def give_back_after_crash(repo: Path, feature_id: str, store, lease, run_id: str, result: dict) -> str:
+def give_back_after_crash(repo: Path, feature_id: str, config: CloudConfig, store, lease, run_id: str,
+                          result: dict) -> str:
     """The job's own code failed during the run (T036 finding 13). Its outputs hold only the log,
-    which ends with the error; the laptop's branch and driver state stay as they were sent."""
+    which ends with the error; the laptop's branch and driver state stay as they were sent. If the
+    job left a checkpoint (item 7), it is fetched into the peek ref, as `peek` does, and the report
+    names the command that keeps it: the work up to the crash, which a person may want."""
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         outputs = download_with_manifest(store, result["outputs"], folder)
         keep_log_and_audit(repo, feature_id, outputs, folder)
     give_back_to_laptop(repo, feature_id)
     release_lease(store, lease)
-    return (f"{feature_id}: run {run_id} crashed in the cloud ({outputs['detail']}). Nothing came back from "
-            "its stage: the laptop holds the feature again, with its branch as it was sent. The job's log, "
-            f"ending with the error, is at the end of .sdd/logs/{feature_id}.log.")
+    lines = [f"{feature_id}: run {run_id} crashed in the cloud ({outputs['detail']}). Nothing came back from "
+             "its stage: the laptop holds the feature again, with its branch as it was sent. The job's log, "
+             f"ending with the error, is at the end of .sdd/logs/{feature_id}.log."]
+    key = checkpoint_key(feature_id, run_id, result["attempt"])
+    if store.list(key):
+        worktree = FeatureState(repo, feature_id, config.worktree_ignored_keep).worktree.relative_to(repo)
+        lines.append(fetch_checkpoint(repo, feature_id, store, key))
+        lines.append("To keep the stage's work up to that checkpoint, before the next run: "
+                     f"git -C {worktree} merge --ff-only {peek_ref(feature_id)}")
+    return "\n".join(lines)
 
 
 def peek(repo: Path, feature_id: str, store, now: dt.datetime | None = None) -> str:

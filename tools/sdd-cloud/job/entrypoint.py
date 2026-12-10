@@ -163,7 +163,8 @@ def step_job() -> int:
     attempt = int(os.environ.get("CLOUD_RUN_TASK_ATTEMPT", "0")) + 1   # Cloud Run counts retries from 0
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
     store = open_store()
-    lease, repo = None, None   # for a crash: whether the job held the feature, and where its log is
+    # For a crash: whether the job held the feature, where its log is, and the watch that checkpoints it.
+    lease, repo, watch = None, None, None
     try:
         try:
             lease = start_lease(store, feature_id, run_id, execution, attempt)
@@ -196,24 +197,28 @@ def step_job() -> int:
         print(trace, file=sys.stderr)
         if lease is None:   # it never held the feature, so there is nothing to give back
             return Outcome("infrastructure-error").exit_code()
-        return hand_back_after_crash(store, feature_id, run_id, execution, attempt, repo, error, trace)
+        return hand_back_after_crash(store, feature_id, run_id, execution, attempt, repo, watch, error, trace)
     return outcome.exit_code()   # step 15: 0 for every classified result (FR-30)
 
 
 def hand_back_after_crash(store, feature_id: str, run_id: str, execution: str, attempt: int,
-                          repo: Path | None, error: Exception, trace: str) -> int:
+                          repo: Path | None, watch: StageWatch | None, error: Exception, trace: str) -> int:
     """T036 finding 13 (overnight retrospective, item 3): the job's own code failed while it held
     the feature. Nothing from the stage is kept, because the job may have stopped half way through
     a commit or a merge. The job writes a result that says it crashed, with the stage log and the
     error, and leaves the lease `held`; `pull` then gives the feature back to the laptop with its
     branch as it was sent, and no person has to break the lease. Exit 0, because a retry would meet
-    the same fault. If even this fails, exit 1: the dispatcher marks the lease failed, as before."""
+    the same fault. If even this fails, exit 1: the dispatcher marks the lease failed, as before.
+    If the stage had started, the job first writes one last checkpoint of the worktree, scanned like
+    every checkpoint (item 7): `pull` fetches it, and a person decides whether to keep it."""
     crash = f"the job crashed: {type(error).__name__}: {error}"
     try:
         lease = read_lease(store, feature_id)
         if lease is not None and lease.data["state"] == "held":   # the result was written before the fault
             return 0
         credentials = credential_values(dict(os.environ))
+        if watch is not None:   # F-034 crashed after its whole stage had run: keep a copy of the work
+            watch.safely("write a last checkpoint", watch.write_checkpoint)
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             files = {"log.txt": folder / "log.txt", "audit.jsonl": folder / "audit.jsonl"}
@@ -226,7 +231,8 @@ def hand_back_after_crash(store, feature_id: str, run_id: str, execution: str, a
             upload_with_manifest(store, outputs, files, redact_fields({
                 "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
                 "result": "infrastructure-error", "detail": crash, "result_text": f"infrastructure-error: {crash}",
-                "as_sent": True, "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                "as_sent": True, "checkpoint": watch.checkpoint if watch else None,
+                "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             }, credentials))
         try:
             store.create(result_key(feature_id, run_id), json.dumps({

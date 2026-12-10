@@ -560,6 +560,28 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### Item 7: checkpoints after each build round and at a crash (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): "periodic repository
+  checkpoints during a stage: upload a bundle every N minutes or after each build round".
+- **Already there (T043, Observed in `progress.py`):** a checkpoint every 15 minutes
+  (`SDD_CHECKPOINT_SECONDS`), scanned for secrets before upload. Until now only `peek` used it.
+- **Added:**
+  - **After each build round:** the progress watch brings the next checkpoint forward at once when
+    the driver logs a new round in `.sdd-verify/build-rounds.log`. Rounds logged before the watch
+    began bring none.
+  - **At a crash:** `hand_back_after_crash` writes one last checkpoint first, scanned like the
+    others; one holding a secret is never uploaded. F-034 crashed after its whole stage had run,
+    so this copy would have held all of it.
+  - **`pull` after a crash:** it fetches the checkpoint into the peek ref, as `peek` does, and names
+    the one command that keeps it: `git -C .sdd/worktrees/F-NNN merge --ff-only refs/sdd-cloud/peek/F-NNN`.
+    It keeps nothing by itself: the checkpoint is the worktree mid-way, and a person, or the
+    coordinator, decides. The driver state stays as it was sent, so the next run repeats the
+    stage, starting from the kept work.
+- **Deploy:** the job half needs the image rebuild, and the `pull` half arrives with the base merge.
+- **Tests:** `test_checkpoint_rounds_and_crash.py`, 4 tests. 3 failed before the change; the
+  secret test held because nothing was uploaded yet.
+
 ### Item 5(b): the driver reads DLG-001 from the base branch, as a patch (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner's OK (about 05:00).
