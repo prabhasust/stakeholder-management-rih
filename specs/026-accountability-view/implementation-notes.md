@@ -159,3 +159,5 @@ link starts after the last real row shown. Used by both paging callers (`operati
   "each row once, the same rows as a well store".
 - T012 — 10 Dec — `npx vitest run tests/unit/accountability-rules.test.ts` — **Observed** fail first: cannot find module
   `services/bff/src/accountability/accountability-rules` (T013 builds it).
+- T014 — 10 Dec — `npx vitest run apps/web/src/shared/records/PinnedGroups.test.tsx` — **Observed** fail first: heading
+  "Overdue (3)" where "Overdue" is wanted with `showCount={false}`; the default case passes.
