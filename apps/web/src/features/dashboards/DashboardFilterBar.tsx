@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { DetailPanel } from "../../shared/theme-components/DetailPanel";
-import { useMediaQuery } from "../../shared/theme-components/useMediaQuery";
+import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { DateField } from "../../shared/theme-components/form-fields";
 import { FilterPills } from "../../shared/theme-components/FilterPills";
 import { FilterSelect } from "../../shared/theme-components/FilterSelect";
@@ -24,8 +24,6 @@ const LISTS = [
   { key: "topic", label: "Topic", from: "topics" },
   { key: "organisation", label: "Organisation", from: "organisations" },
 ] as const;
-
-const PHONE = "(max-width: 767px)";
 
 const OWNERS =[{ value: "me", label: "Me" }, { value: "any", label: "Everyone" }];
 
@@ -71,7 +69,7 @@ function FiltersSheet({ opener, onClose, children }: { opener: HTMLElement; onCl
 }
 
 export function DashboardFilterBar(props: DashboardFilterBarProps) {
-  const onPhone = useMediaQuery(PHONE);
+  const onPhone = useNarrowScreen();
   const [opener, setOpener] = useState<HTMLElement>();
   if (!onPhone) return <div className="dashboard-toolbar"><FilterFields {...props} /></div>;
   return (

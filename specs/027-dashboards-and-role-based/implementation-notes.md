@@ -38,6 +38,13 @@ One line per task: the task id, the time, the test command with its result.
 - T037 passed (three routes, T-START-01 routes part, no-direct-call test).
 - T038 `npm run type-check` and `npm run lint` clean; the F-043 and F-006 probe and ring-fencing files pass (`npm test -- --maxWorkers=3 probe boundar ring-fenc ring-fence answer-key synthetic-only`: 433 passed, 62 files). The probe itself was not run for the `reports` door (T071).
 - End of phase 7: `tests/security/access tests/unit/access` 743 passed, 2 todo; the other reports files 234 passed; `start`, records and boundary files 152 passed and 2 failed in `tests/integration/local-smoke-start.test.ts` (the T016 defect under "Phase 7"), then 3 of 3 passed after the fix; `npm run type-check`, `npm run lint`, `npm run build` clean. Full suite, security scan, residency and Graph-scope checks not run.
+- T039 about 10:23, the four `tests/e2e/dashboards-*.spec.ts` seen failing before the screen (see "First failing run"). Ticked without the export-menu and personal-views keyboard and axe cases: those parts do not exist yet, so the cases are added with them (T047/T051, T053/T057), not written as skipped tests.
+- T040 about 10:23, `tests/unit/powerbi-theme.test.ts` seen failing (could not load). `shared/records/personal-views/` does not exist yet, so its half of the token check has nothing to read until T057.
+- T041 passed (`npm test -- tests/performance/bundle-size.test.ts`: 2 passed).
+- T042 passed (view, filter and accessibility specs; `npm run lint` `token-use: 0 findings`).
+- T043 passed (drill spec).
+- T044 passed (5 tests).
+- End of phase 8, about 11:15: `npm run test:e2e -- dashboards` 52 passed; web, shell and theme unit tests 693 passed (88 files); bundle-size 2 passed; `npm run type-check`, `npm run lint`, `npm run build` clean. The smoke set (`sign-in`, `shell-frame`, `shell-navigation`, `route-guard`, `register-list-and-pages`, `framework-form`, `style-guide-access`) and `design-shell-theme`, run before the last dashboard-only changes: 5 failures outside the dashboard specs, none in files this phase changed (**Inferred**, not re-run on an unchanged base): four in `design-shell-theme.spec.ts` (it expects the product mark and sidebar focus ring in the colours from before the navy sidebar, and a phone bottom bar without "Capture") and `register-list-and-pages.spec.ts` UI-03 (the earlier-name date is one day out between the test and the screen, run before 11:00 Canberra time). Full suite, security scan, residency and Graph-scope checks not run.
 
 ## Contract parse and lint (T001)
 
@@ -98,6 +105,8 @@ Baseline commands (**Observed**, 2026-12-10):
 | T025 to T031 | every new `tests/{security,system,contract,integration}/reports-*` file of phase 7 | Failed | `row-check.ts` did not exist and the dashboard routes answered 404. Passed before the code: four "refuses the figure with 400" cases of `reports-drill` (an unknown address already gave 400) and the two older connector cases of `reports-request-id`. |
 | T032 | `tests/unit/reports-reader.test.ts` | Not seen failing first | Written after the reader. Its one first failure was a fault in the test (a defaulted token parameter). A gap for the code gate. |
 | T037 | `tests/security/reports-no-direct-call.test.ts` | Passed on the first run | It states that something is absent. A gap for the code gate. |
+| T039 | `tests/e2e/dashboards-{views,filters,drill,accessibility}.spec.ts` | Failed (5 failed, the rest not run with `--max-failures=5`) | There was no Dashboards screen. The phone "Filters" sheet case was added later and seen failing before the sheet. Cases added after the screen (every figure by keyboard, drill row by keyboard, no-match axe) passed on their first run: a gap for the code gate. |
+| T040 | `tests/unit/powerbi-theme.test.ts` | Failed (could not load) | `packages/design-tokens/powerbi-theme.ts` did not exist. |
 
 ## P10 gaps for the code gate
 
@@ -125,6 +134,12 @@ For re-approval at the code gate.
 | `mocks/ring-fence-probe/door-registry.ts` | The four `reports` doors and the request of each (CR-F027-07; code of another feature) | T038 |
 | `tests/security/ring-fencing-surfaces.ts` | `REPORT_SURFACES` S1 to S6; `builtBy` takes `F-027` | T038 |
 | `services/bff/src/access/access-logging-steps.ts` | F-006 code, additive: `ReturnedRows.moreRows` and `reportDetail`; a mixed list is recorded as `several_tables`; an `alwaysLogged` entry is not held back | T036 |
+| `apps/web/src/shared/theme-components/StatusBar.tsx`, `theme-components.css` | Additive: `tone`, `onSelect`, `selectName` (F-050's part) | T042 |
+| `apps/web/src/shared/theme-components/FilterSelect.tsx` | Additive: `anyLabel` | T042 |
+| `apps/web/src/shared/theme-components/DetailPanel.tsx` | Additive: `backWords` | T042 |
+| `apps/web/src/shared/components/Tabs.tsx` | Additive: `selectedId`, `onSelect` | T042 |
+| `apps/web/src/shared/records/TrendChart.tsx`, `records.css` | Additive: `onSelect`, `selectName`, point `shortPeriod`; points in equal columns | T042 |
+| `tests/unit/shell/navigation-catalogue.test.ts`, `tests/e2e/design-shell-theme.spec.ts` | Dashboards is now built (CR-F027-04), so it leaves the unbuilt list | T041 |
 
 Tests changed because the pack changed (not plan documents): `tests/helpers/pack-version.ts` (base 2.15.0), `tests/unit/capture-pack.test.ts` (version; the FILTER-014 marker is F-027's own change to one interaction note), `tests/unit/register-pack-items.test.ts`, `tests/unit/interaction-pack-items.test.ts` (same marker), `tests/unit/test-plants.test.ts` (14 filter plants, FILTER-014 is not one of the SDS's twelve), `tests/unit/access-plants.test.ts` (ACCESS-018 names seeded users), `tests/unit/flows-seed-reconcile.test.ts`, `tests/contract/seed-routing.test.ts` (SYS-008 holds report rows besides the routed plant), `tests/unit/answer-key-isolation.test.ts` (`interactionType` is the report table's own column name in `sys-008.json`), `tests/unit/f009-pack.test.ts` (a `RESTRICTED-ROW` plant has no viewers).
 
@@ -196,6 +211,29 @@ Assumptions (the more restrictive choice was taken):
 - ASSUMPTION (T036): the AM-14 hold on repeated reads does not apply to a report read, so each request has its own entry.
 
 Test set-up: the tests fake the clock to the pack's day T and lift the request limit to 10,000 a minute; the mover and moved-scope cases are made through the records mock (`changeUserAccess`, and the new test hook `changeRow`). The phase 7 security sweeps take about 6 minutes with 3 workers.
+
+## Phase 8: the Dashboards screen
+
+Differences from the specifications and the tasks:
+
+- The four headline totals are a `KpiStrip` in the navy summary card, not `CountTiles` (owner palette). The totals cannot be selected: the contract has no figure id for a total.
+- The organisation table and the drill-through table use the shared `list-table` style, and the period is a `FilterSelect`.
+- "Simulated data" is the shell's marker; the page adds no second one.
+- Drill-through rows link where the hub's reply gives `link`, not by building paths from `register-paths.ts`. The panel lies over the page at every width.
+- `bad_data` and `timeout` show the "unavailable" words (the shared `ProblemKind` has neither), and "Try again" after `throttled` is not held back. T061.
+- Changing the view tab does not change the address, so focus and filters stay.
+
+Assumptions:
+
+- ASSUMPTION (T039): the browser specs compare the screen with the hub's own reply, because the run is on today's date and the key counts months from the pack's day. The server tests prove the figures against the key.
+- ASSUMPTION (T042): "This quarter" is the calendar quarter up to today in Canberra.
+- ASSUMPTION (T042): a view the viewer does not open is not asked for; a figure of zero cannot be selected.
+- ASSUMPTION (T042): the Overdue bar and the High band use the risk colour, Medium the warning colour, a band added by settings the neutral one.
+
+For the code gate:
+
+- With the synthetic data, engager V1 owns nothing counted in the last 12 months, so their view starts at zero ("Me"); "Everyone" shows figures. A product owner may want the seed to give V1 records.
+- The started system logs many `access.mismatch` lines while a dashboard is read (`services/bff/src/reports/report-builder.ts` drops rows the hub's rule refuses). Not looked into in this phase.
 
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
 

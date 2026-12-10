@@ -32,13 +32,15 @@ async function openWithReply(page: Page, answer: (route: Route) => Promise<void>
   await moveTo(page, "/dashboards");
 }
 
-/** The hub's own reply, changed by `change` before the screen gets it. */
-const changed = (change: (reply: ViewReply & { refresh: { lastRefreshFailed: boolean } }) => void) => async (route: Route) => {
-  const response = await route.fetch();
-  const reply = await response.json();
+type ChangeableReply = ViewReply & { refresh: { lastRefreshFailed: boolean } };
+
+/** Opens Dashboards, then gives the Board tab the hub's own first reply, changed by `change`. */
+async function openChanged(page: Page, change: (reply: ChangeableReply) => void): Promise<void> {
+  const reply = (await openDashboards(page, "V4-EXEC-RES")) as unknown as ChangeableReply;
   change(reply);
-  await route.fulfill({ response, json: reply });
-};
+  await page.route(VIEW_ADDRESS, (route) => route.fulfill({ json: reply }));
+  await page.getByRole("tab", { name: "Board" }).click();
+}
 
 const problem = (status: number, type: string) => (route: Route) =>
   route.fulfill({ status, contentType: "application/problem+json", body: JSON.stringify({ type: `urn:srih:problem:${type}`, title: type }) });
@@ -100,19 +102,17 @@ test("nfr_ux_01 loading keeps the tabs and filters usable and has no violations"
 });
 
 test("fr_005 a viewer with nothing to see is told so, with no action", async ({ page }) => {
-  await openWithReply(page, changed((reply) => { for (const area of reply.areas) Object.assign(area, { figures: [], escalated: area.escalated && [] }); }));
+  await openChanged(page, (reply) => { for (const area of reply.areas) Object.assign(area, { figures: [], escalated: area.escalated && [] }); });
   await expect(areaCard(page, "Current risks").getByTestId("empty-state")).toHaveText("Nothing to show here yet.");
   await expect(areaCard(page, "Current risks").getByRole("button", { name: "Clear filters" })).toHaveCount(0);
   await expectNoViolations(page, "empty");
 });
 
 test("fr_008 a failed refresh is called out above the figures", async ({ page }) => {
-  await openWithReply(page, changed((reply) => { reply.refresh.lastRefreshFailed = true; }));
+  await openChanged(page, (reply) => { reply.refresh.lastRefreshFailed = true; });
   await expect(page.getByRole("note").filter({ hasText: "Figures may be out of date: the last refresh failed." })).toBeVisible();
   await expect(areaCard(page, "Current risks")).toBeVisible();
   await expectNoViolations(page, "refresh failed");
-  // The dev server's React asks twice; the second reply may still be on its way when the test ends.
-  await page.unrouteAll({ behavior: "wait" });
 });
 
 const ERRORS = [
@@ -131,22 +131,52 @@ for (const error of ERRORS) {
   });
 }
 
-test("nfr_ux_05 tabs, filters and figures are reached by keyboard in order, each with a visible focus ring", async ({ page }) => {
+/** Presses Tab and says what got the focus and whether it shows a ring. */
+async function tabOn(page: Page): Promise<{ name: string; ringed: boolean }> {
+  await page.keyboard.press("Tab");
+  return page.evaluate(() => {
+    const element = document.activeElement as HTMLElement;
+    const name = element.getAttribute("aria-label") ?? (element as HTMLSelectElement).labels?.[0]?.textContent ?? element.textContent ?? "";
+    return { name, ringed: getComputedStyle(element).outlineStyle !== "none" };
+  });
+}
+
+test("nfr_ux_05 tabs, filters and every figure are reached by keyboard in order, each with a visible focus ring", async ({ page }) => {
   await openDashboards(page, "V4-EXEC-RES");
+  await expect(areaCard(page, "Key relationships")).toBeVisible();
+  const figures = await page.getByRole("button", { name: /open the rows$/ }).count();
+  expect(figures).toBeGreaterThan(0);
   await page.getByRole("tab", { name: "Executive" }).focus();
   const reached: string[] = [];
   const unringed: string[] = [];
-  for (let press = 0; press < 40; press += 1) {
-    await page.keyboard.press("Tab");
-    const focused = await page.evaluate(() => {
-      const element = document.activeElement as HTMLElement;
-      const name = element.getAttribute("aria-label") ?? (element as HTMLSelectElement).labels?.[0]?.textContent ?? element.textContent ?? "";
-      return { name, ringed: getComputedStyle(element).outlineStyle !== "none" };
-    });
+  let figuresReached = 0;
+  // The other controls between the figures are far fewer than 40.
+  for (let press = 0; press < figures + 40 && figuresReached < figures; press += 1) {
+    const focused = await tabOn(page);
     reached.push(focused.name);
     if (!focused.ringed) unringed.push(focused.name);
+    if (focused.name.endsWith("open the rows")) figuresReached += 1;
   }
   expect(unringed).toEqual([]);
   expect(reached.slice(0, 3)).toEqual(["Role", "Topic", "Organisation"]);
-  expect(reached.some((name) => name.endsWith("open the rows"))).toBe(true);
+  expect(figuresReached).toBe(figures);
+});
+
+test("nfr_ux_05 a drill-through row's link is reached by keyboard with a visible focus ring", async ({ page }) => {
+  await openDashboards(page, "V4-EXEC-RES");
+  await areaCard(page, "Current risks").getByRole("button", { name: /open the rows$/ }).first().press("Enter");
+  await expect(page.getByRole("dialog").getByTestId("figure-row").first()).toBeVisible();
+  let focused = await tabOn(page);
+  for (let press = 0; press < 10 && !focused.name.startsWith("Open "); press += 1) focused = await tabOn(page);
+  expect(focused.name).toMatch(/^Open /);
+  expect(focused.ringed).toBe(true);
+});
+
+test("nfr_ux_01 filters that match nothing have no violations", async ({ page }) => {
+  await openDashboards(page, "V4-EXEC-RES");
+  await page.getByLabel("Period").selectOption({ label: "Custom" });
+  await page.getByLabel("From", { exact: true }).fill("2020-01-01");
+  await nextView(page, () => page.getByLabel("To", { exact: true }).fill("2020-01-31"));
+  await expect(areaCard(page, "Current risks").getByTestId("empty-state")).toHaveText("No records match these filters.");
+  await expectNoViolations(page, "no match");
 });
