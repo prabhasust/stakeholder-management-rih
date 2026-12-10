@@ -51,6 +51,8 @@ One line per task: the task id, the time, the test command with its result.
 - T048, T049, T050 about 11:25, same 10 files: 57 passed; `npm run type-check` clean.
 - T071 about 11:35, `npm test -- tests/system/access-probe-reports.test.ts tests/system/reports-idempotency.test.ts tests/system/reports-export-log.test.ts`: 22 passed. `npm run probe`: see "Phase 9".
 - T051 about 11:50, `npm run test:e2e -- dashboards`: 60 passed; bundle-size 2 passed; `npm run lint` `token-use: 0 findings`.
+- T072 about 12:35, `npm test -- tests/security/reports-export-{ring-fence,restricted,hidden-fields,canary-sweep}.test.ts` (run in two pairs): 29 passed. `vi.mock` must load only `tests/helpers/reports-broken-export-content.ts`: a first version loaded a helper that imports the hub and the run waited for itself until it was killed.
+- End of phase 9: `tests/{system,contract,unit,integration}/reports-*` 372 passed, 1 failed (`reports-no-copy` read the new `ooxml/` folder as a file; it now reads every `.ts` file of the module, folders too, and passes); the other `tests/security/reports-*` and `ring-fencing-surfaces` 114 passed; `npm run type-check`, `npm run lint` clean. Full suite, build, security scan, residency and Graph-scope checks not run.
 
 ## Contract parse and lint (T001)
 

@@ -1,13 +1,9 @@
 // F-027 T072: every export and board pack the six business viewers can ask for, for the four sweeps over the files. Each
-// sweep mocks export-content with `reports-broken-export-content.ts`, which also records what a file was written from.
+// sweep mocks export-content with `reports-broken-export-content.ts`.
 import { randomUUID } from "node:crypto";
 import type { ViewerKey, ViewId } from "../../data/synthetic/reports-answer-key";
-import { docxOf } from "../../services/bff/src/reports/ooxml/docx";
-import { pptxOf } from "../../services/bff/src/reports/ooxml/pptx";
-import { xlsxOf } from "../../services/bff/src/reports/ooxml/xlsx";
 import { recordsSeed, reportsKey } from "../support/reports-pack-files";
 import { partsOf, type OfficeFormat } from "./ooxml-package";
-import { written } from "./reports-broken-export-content";
 import { boardPack, EXPORT_FORMATS, exportView } from "./reports-export";
 import { queryOf, viewsOf, WIDEST_QUERY, type Query, type ReportsSystem } from "./reports-system";
 
@@ -52,30 +48,6 @@ async function askFile(hub: ReportsSystem, viewer: ViewerKey, view: ViewId, case
   return { name, viewer, view, caseId, requestId, headers: JSON.stringify(reply.headers), text: textOfFile(reply.bytes) };
 }
 
-const WRITERS = { xlsx: xlsxOf, docx: docxOf, pptx: pptxOf };
-/** These cases ask the hub for every file type. */
-const EVERY_TYPE_CASES = ["FC-00", "widest"];
-
-/**
- * The xlsx, docx and pptx files of one view and case. A request takes seconds, so most cases ask the hub for one type,
- * a different one each time, and write the other two with the hub's own writers from the content of that request: the
- * same bytes the route would send, without reading the records again.
- */
-async function filesOfCase(hub: ReportsSystem, viewer: ViewerKey, view: ViewId, caseAt: number, { caseId, query }: SweepCase) {
-  const asked = EVERY_TYPE_CASES.includes(caseId) ? EXPORT_FORMATS : [EXPORT_FORMATS[caseAt % EXPORT_FORMATS.length]];
-  const files: ExportedFile[] = [];
-  for (const format of asked) {
-    const file = await askFile(hub, viewer, view, caseId, format, query);
-    if (!file) return { files, refused: 1 };
-    files.push(file);
-  }
-  for (const format of EXPORT_FORMATS.filter((candidate) => !asked.includes(candidate))) {
-    const name = `${viewer} ${view} ${caseId} ${format} (written from the ${asked[0]} request)`;
-    files.push({ ...files[0], name, text: textOfFile(WRITERS[format](written.content!)) });
-  }
-  return { files, refused: 0 };
-}
-
 const XML_ENTITIES: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&apos;": "'", "&amp;": "&" };
 
 /**
@@ -90,14 +62,14 @@ export function textOfFile(file: Buffer): string {
 export async function exportsOf(hub: ReportsSystem, viewer: ViewerKey, cases = SWEEP_CASES): Promise<Sweep> {
   const sweep: Sweep = { files: [], refused: 0 };
   for (const view of viewsOf(viewer)) {
-    for (const [caseAt, sweepCase] of cases.entries()) {
-      const { files, refused } = await filesOfCase(hub, viewer, view, caseAt, sweepCase);
-      sweep.files.push(...files);
-      sweep.refused += refused;
-      if (view !== "board") continue;
-      const pack = await askFile(hub, viewer, view, sweepCase.caseId, undefined, sweepCase.query);
-      if (pack) sweep.files.push(pack);
-      else sweep.refused += 1;
+    // `undefined` is the board pack, which only the Board view has.
+    const formats = view === "board" ? [...EXPORT_FORMATS, undefined] : EXPORT_FORMATS;
+    for (const { caseId, query } of cases) {
+      for (const format of formats) {
+        const file = await askFile(hub, viewer, view, caseId, format, query);
+        if (file) sweep.files.push(file);
+        else sweep.refused += 1;
+      }
     }
   }
   return sweep;
