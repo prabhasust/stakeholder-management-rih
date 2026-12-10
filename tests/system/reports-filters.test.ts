@@ -34,7 +34,11 @@ describe("T-FILT-01 filters", () => {
 
   it("states the default period and the filters in words", async () => {
     const plain = await hub.get("V4-EXEC-RES", viewPath("executive"));
-    expect(plain.body.filters).toMatchObject({ owner: "any", from: "2025-12-01", to: "2026-12-01", statement: "Owner: Everyone · 1 Dec 2025 to 1 Dec 2026" });
+    // The default has no end date for commitments and open risks, and the words say so (T074).
+    expect(plain.body.filters).toMatchObject({
+      owner: "any", from: "2025-12-01", to: "2026-12-01",
+      statement: "Owner: Everyone · 1 Dec 2025 to 1 Dec 2026 · Includes later commitments, and open and escalated risks of any age",
+    });
 
     const all = await hub.get("V4-EXEC-RES", viewPath("executive", caseQuery("FC-ALL")));
     expect(all.body.filters.statement).toMatch(/^Role: .+ · Topic: .+ · Organisation: .+ · Owner: Me · \d{1,2} [A-Z][a-z]{2} \d{4} to \d{1,2} [A-Z][a-z]{2} \d{4}$/);

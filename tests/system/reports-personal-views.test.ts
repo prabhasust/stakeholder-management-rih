@@ -3,8 +3,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FIXED_VIEWERS } from "../../data/synthetic/reports-answer-key";
+import { withRolesRemoved } from "../helpers/reports-rights";
 import { startReportsSystem, type ReportsSystem } from "../helpers/reports-system";
-import { callViews, createView, LIST_ID, newView, savedView, viewNames, type PersonalViewBody } from "../helpers/reports-views";
+import { callViews, createView, LIST_ID, newView, savedView, viewNames, type CallOptions, type PersonalViewBody } from "../helpers/reports-views";
 
 const ME = "V1-NET-ENG-GEN" as const;
 const filters = [{ name: "kind", value: "person" }, { name: "status", value: "active" }];
@@ -59,6 +60,34 @@ describe("T-PV-01 one user's personal view", () => {
     const other = await savedView(hub, ME, newView("Other"));
     const clash = await callViews(hub, ME, `/${other.id}`, { method: "PATCH", version: other.version, body: { name: "Twice" } });
     expect(clash.status).toBe(409);
+  });
+
+  it("fr_021 a repeat of a delete is answered once", async () => {
+    const saved = await savedView(hub, ME, newView("Deleted twice"));
+    const remove: CallOptions = { method: "DELETE", version: saved.version, key: randomUUID() };
+    expect((await callViews(hub, ME, `/${saved.id}`, remove)).status).toBe(204);
+    expect((await callViews(hub, ME, `/${saved.id}`, remove)).status).toBe(204);
+  });
+
+  it.each(["create", "rename", "delete"] as const)("fr_023 a repeat of a %s after the right was removed is 403, logged", async (change) => {
+    const saved = await savedView(hub, ME, newView(`Right removed, ${change}`));
+    const requests: Record<typeof change, [string, CallOptions]> = {
+      create: ["", { method: "POST", body: newView("Right removed, made") }],
+      rename: [`/${saved.id}`, { method: "PATCH", version: saved.version, body: { name: "Right removed, renamed" } }],
+      delete: [`/${saved.id}`, { method: "DELETE", version: saved.version }],
+    };
+    const [path, options] = requests[change];
+    const key = randomUUID();
+    expect((await callViews(hub, ME, path, { ...options, key })).status).toBeLessThan(300);
+    const logged = hub.system.records.accessLogRows().length;
+
+    await withRolesRemoved(hub, ME, async () => {
+      const repeat = await callViews(hub, ME, path, { ...options, key });
+
+      expect(repeat.status, repeat.text).toBe(403);
+      expect(repeat.text).not.toContain("Right removed");
+      expect(hub.system.records.accessLogRows().length).toBeGreaterThan(logged);
+    });
   });
 
   it("fr_023 a stale version is 412 and nothing changes", async () => {

@@ -48,11 +48,12 @@ export function exportRouteOf(method: string, pathname: string): ExportRoute | u
   return view === undefined ? undefined : { operation: "exportDashboardView", view };
 }
 
-/** What is kept of a first request for a repeat: never the file, nor any row (FR-015). */
+/**
+ * What is kept of a first export for a repeat: never the file, nor any row (FR-015). A refusal is not kept: every repeat
+ * is decided afresh, so a refused one is refused and logged again (constitution P7).
+ */
 export interface KeptExport {
   requestId: string;
-  /** Set when the first reply was a refusal. */
-  refusal?: ReportProblem;
 }
 
 export interface ExportReplies {
@@ -83,7 +84,7 @@ export type ExportOutcome =
   | { kind: "file"; file: ExportedFile }
   /** A repeat of an export that succeeded: the first status and request identifier, and no file. */
   | { kind: "repeated"; requestId: string }
-  | { kind: "problem"; problem: ReportProblem; requestId?: string };
+  | { kind: "problem"; problem: ReportProblem };
 
 interface ExportInput {
   view: ViewId;
@@ -144,25 +145,33 @@ async function makeFile(context: ReportContext, route: ExportRoute, input: Expor
   return succeeded({ bytes, format, fileName, sensitivity: content.sensitivity });
 }
 
+const readerOf = (services: ExportServices, { claims, requestId }: ExportCall): RegisterReader | undefined =>
+  createRegisterReader(services, claims, requestId, services.access.registerStore);
+
+/**
+ * A repeat of a successful export. The caller's right to export the view is decided now, before anything kept is given:
+ * one whose right has gone is refused and logged like a first call.
+ */
+async function serveRepeat(services: ExportServices, call: ExportCall, view: ViewId, kept: KeptExport): Promise<ExportOutcome> {
+  const reader = readerOf(services, call);
+  if (!reader) return { kind: "problem", problem: UNAVAILABLE };
+  const allowed = await openExport(reader, view);
+  return allowed.ok ? { kind: "repeated", requestId: kept.requestId } : { kind: "problem", problem: allowed.problem };
+}
+
 async function serveFirst(services: ExportServices, call: ExportCall, input: ExportInput): Promise<ExportOutcome> {
   const { route, claims, requestId, now } = call;
-  const reader: RegisterReader | undefined = createRegisterReader(services, claims, requestId, services.access.registerStore);
+  const reader = readerOf(services, call);
   if (!reader) return { kind: "problem", problem: UNAVAILABLE };
   const context: ReportContext = { reports: services.reports, reader, claims, requestId, diagnostics: services.diagnostics, now };
   const made = await makeFile(context, route, input);
   return made.ok ? { kind: "file", file: made.value } : { kind: "problem", problem: made.problem };
 }
 
-/** What to keep of a first reply. A reply that says "try again" is not kept, so a repeat is really tried again. */
-function keptOf(outcome: ExportOutcome, requestId: string): KeptExport | undefined {
-  if (outcome.kind === "file") return { requestId };
-  if (outcome.kind === "problem" && outcome.problem.kind === "not_allowed") return { requestId, refusal: outcome.problem };
-  return undefined;
-}
-
 /**
- * One call of an export route. A repeat with the same Idempotency-Key within 24 hours gets the first reply's status and
- * request identifier and is not logged again; the file itself was not kept, so it is not sent again (BE-13, API-08).
+ * One call of an export route. A repeat of a successful export with the same Idempotency-Key within 24 hours is decided
+ * first; if still allowed it gets the first status and request identifier and is not logged again. The file itself was
+ * not kept, so it is not sent again (BE-13, API-08).
  */
 export async function serveExport(services: ExportServices, replies: ExportReplies, call: ExportCall): Promise<ExportOutcome> {
   const { route, claims, requestId, idempotencyKey, body, now } = call;
@@ -174,15 +183,14 @@ export async function serveExport(services: ExportServices, replies: ExportRepli
   const flight = `${claims.oid} ${address} ${idempotencyKey.toLowerCase()}`;
   while (replies.inFlight.has(flight)) await replies.inFlight.get(flight);
   const kept = replies.kept.replayOf(claims.oid, address, idempotencyKey);
-  if (kept?.refusal) return { kind: "problem", problem: kept.refusal, requestId: kept.requestId };
-  if (kept) return { kind: "repeated", requestId: kept.requestId };
+  if (kept) return serveRepeat(services, call, input.view, kept);
 
   const serving = serveFirst(services, call, input);
   replies.inFlight.set(flight, serving.catch(() => undefined));
   try {
     const outcome = await serving;
-    const toKeep = keptOf(outcome, requestId);
-    if (toKeep) replies.kept.keep(claims.oid, address, idempotencyKey, toKeep);
+    // Only a file that left is kept: after a refusal or a "try again", a repeat is really tried again.
+    if (outcome.kind === "file") replies.kept.keep(claims.oid, address, idempotencyKey, { requestId });
     return outcome;
   } finally {
     replies.inFlight.delete(flight);
@@ -193,7 +201,7 @@ export async function serveExport(services: ExportServices, replies: ExportRepli
 export function sendExport(response: ServerResponse, outcome: ExportOutcome, requestId: string): void {
   if (outcome.kind === "problem") {
     const { kind, retryAfterSeconds, field, detail } = outcome.problem;
-    return sendProblem(response, kind, outcome.requestId ?? requestId, retryAfterSeconds, field, { detail });
+    return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail });
   }
   response.statusCode = 200;
   response.setHeader("cache-control", "no-store");

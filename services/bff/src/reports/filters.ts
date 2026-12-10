@@ -13,6 +13,11 @@ export interface ReportFilters {
   /** Canberra days, both included. */
   from: string;
   to: string;
+  /**
+   * True when the viewer gave no end date. `to` is then today for engagement activity, and work still to be done is not
+   * cut off: later commitments count, and open and escalated risks count however old (FR-003, FR-004).
+   */
+  noEndDate: boolean;
 }
 
 export const FILTER_PARAMETERS = ["role", "topic", "organisation", "owner", "from", "to"] as const;
@@ -50,8 +55,19 @@ export function parseFilters(values: Record<string, string>, view: ViewId, today
   if (!isDay(to)) return { field: "to" };
   if (from > to || to > monthsAfter(from, MOST_MONTHS)) return { field: "from" };
   return {
-    filters: { role: values.role?.toLowerCase(), topic: values.topic?.toLowerCase(), organisation: values.organisation?.toLowerCase(), owner, from, to },
+    filters: {
+      role: values.role?.toLowerCase(), topic: values.topic?.toLowerCase(), organisation: values.organisation?.toLowerCase(),
+      owner, from, to, noEndDate: values.to === undefined,
+    },
   };
+}
+
+/**
+ * Whether a record dated `day` is in the period; one with no day is in every period.
+ * @param runsOn true for a record that a missing end date does not cut off at today
+ */
+export function isInPeriod({ from, to, noEndDate }: ReportFilters, day: string | undefined, runsOn = false): boolean {
+  return day === undefined || (day >= from && ((runsOn && noEndDate) || day <= to));
 }
 
 /** The viewer's own record ids, for "Me" (data-model section 4.5). */
@@ -113,6 +129,8 @@ export function relationsOf(tables: ReportTables): Relations {
 export interface Candidate {
   /** Undefined for a record in every period (a commitment with no due date). */
   day: string | undefined;
+  /** True for a commitment: with no end date, one due after today counts too. */
+  runsOn?: boolean;
   own: boolean;
   interactions: string[];
   people: string[];
@@ -120,9 +138,9 @@ export interface Candidate {
 
 /** Whether a record passes every filter. Role and topic are read from the record's interactions (data-model 2.1). */
 export function matches(filters: ReportFilters, relations: Relations, candidate: Candidate): boolean {
-  const { role, topic, organisation, owner, from, to } = filters;
+  const { role, topic, organisation, owner } = filters;
   if (owner === "me" && !candidate.own) return false;
-  if (candidate.day !== undefined && (candidate.day < from || candidate.day > to)) return false;
+  if (!isInPeriod(filters, candidate.day, candidate.runsOn)) return false;
   if (role !== undefined && !candidate.interactions.some((id) => relations.rolesOf(id).includes(role))) return false;
   if (topic !== undefined && !candidate.interactions.some((id) => relations.topicsOf(id).includes(topic))) return false;
   return organisation === undefined || candidate.people.some((person) => relations.organisationOf(person) === organisation);

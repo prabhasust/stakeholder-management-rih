@@ -85,6 +85,7 @@ function appliedFilters(filters: ReportFilters, names: Record<"role" | "topic" |
     words.push(`${label}: ${name ?? "not available"}`);
   }
   words.push(`Owner: ${filters.owner === "me" ? "Me" : "Everyone"}`, `${dayInWords(filters.from)} to ${dayInWords(filters.to)}`);
+  if (filters.noEndDate) words.push("Includes later commitments, and open and escalated risks of any age");
   return { ...named, owner: filters.owner, from: filters.from, to: filters.to, statement: shortened(words.join(" · ")) };
 }
 

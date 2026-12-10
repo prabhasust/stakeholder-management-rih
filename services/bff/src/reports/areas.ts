@@ -88,17 +88,21 @@ function countedCommitments({ tables, filters, relations, own, today }: Counting
   return tables.Commitments.flatMap((row) => {
     const id = textOf(row.commitmentId);
     const counted: CountedRow = { kind: "commitment", id, row };
-    const candidate = { day: dayOfColumn(row.dueDate), own: own.commitment.has(id), ...linksOf(counted, relations) };
+    const candidate = { day: dayOfColumn(row.dueDate), runsOn: true, own: own.commitment.has(id), ...linksOf(counted, relations) };
     return commitmentState(row, today) !== undefined && matches(filters, relations, candidate) ? [counted] : [];
   });
 }
 
-/** The risks matching the filters, with the period applied to `dateColumn` (data-model section 2.3). */
+/**
+ * The risks matching the filters, with the period applied to `dateColumn` (data-model section 2.3). With no end date
+ * there is no period for risks: the callers keep only the open and the still-flagged ones, which count however old.
+ */
 function matchingRisks({ tables, filters, relations, own }: CountingInput, dateColumn: "raisedOn" | "escalatedOn"): CountedRow[] {
   return tables.Risks.flatMap((row) => {
     const id = textOf(row.riskId);
     const counted: CountedRow = { kind: "risk", id, row };
-    const candidate = { day: dayOfColumn(row[dateColumn]), own: own.risk.has(id), ...linksOf(counted, relations) };
+    const day = filters.noEndDate ? undefined : dayOfColumn(row[dateColumn]);
+    const candidate = { day, own: own.risk.has(id), ...linksOf(counted, relations) };
     return matches(filters, relations, candidate) ? [counted] : [];
   });
 }

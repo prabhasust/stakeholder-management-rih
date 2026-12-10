@@ -281,12 +281,14 @@ export function RecordList(props: RecordListProps) {
  * the same records door as the list, with the one column it counts.
  */
 function useRecordViews(props: RecordListProps, view: ListViewState, changeView: (next: ListViewState) => void) {
-  const { listId, table, columns, personalViewsClient } = props;
+  const { listId, table, columns, filters = [], personalViewsClient } = props;
   const { client } = useRecordsSession();
   const personalViews = usePersonalViews(personalViewsClient === undefined ? undefined : {
     client: personalViewsClient,
     listId,
-    currentFilters: Object.entries(view.filter).map(([name, value]) => ({ name, value })),
+    currentFilters: Object.entries(view.filter).map(([name, value]) => ({
+      name, value, recordTable: filters.find((filter) => filter.field === name)?.recordTable,
+    })),
     applyFilters: (filters) => changeView(fromPageOne({ ...view, filter: Object.fromEntries(filters.map((filter) => [filter.name, filter.value])), keyword: undefined })),
     chartColumns: columns,
   });

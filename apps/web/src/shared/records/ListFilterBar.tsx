@@ -13,6 +13,11 @@ export interface ListFilter {
   /** The filter's name in words, lower case where it sits inside a sentence: "status". */
   label: string;
   options: ReadonlyArray<{ value: string; label: string }>;
+  /**
+   * Set when a value of this filter is a record's id: the table it names. A saved view keeps it, so that the hub checks
+   * the record again before it applies the value (F-027 FR-023).
+   */
+  recordTable?: string;
 }
 
 interface ListFilterBarProps {

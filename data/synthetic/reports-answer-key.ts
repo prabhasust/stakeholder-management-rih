@@ -107,16 +107,21 @@ function monthsBetween(from: string, to: string): string[] {
   return months;
 }
 
-interface Period { from: string; to: string }
+/** `noEndDate`: the case names no end date, so work still to be done is not cut off at `to` (FR-003, FR-004). */
+interface Period { from: string; to: string; noEndDate?: boolean }
 
 /** P-F027-02: the 12 whole months before the current month, and the current month to today. */
 function defaultPeriod(today: string): Period {
   const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
   const start = new Date(Date.UTC(year, month - 1 - 12, 1)).toISOString().slice(0, 10);
-  return { from: start, to: today };
+  return { from: start, to: today, noEndDate: true };
 }
 
 const inPeriod = (day: string, period: Period) => day >= period.from && day <= period.to;
+/** A commitment's due day: with no end date, one due after today is in the period too. */
+const dueInPeriod = (day: string, period: Period) => (period.noEndDate ? day >= period.from : inPeriod(day, period));
+/** A risk still to be dealt with: open, or flagged as escalated. With no end date it counts however old. */
+const isLiveRisk = (rec: Rec) => rec.form.srih_status === "open" || rec.form.srih_escalated === true;
 
 // ----- one viewer's reading of the records -----
 
@@ -134,7 +139,7 @@ class World {
   readonly risks: Rec[] = [];
   readonly peopleOfRisk = new Map<string, string[]>();
   readonly interactionsOfRisk = new Map<string, string[]>();
-  readonly restrictedLeftOut: Array<{ kind: "interaction" | "commitment" | "risk"; owner: string; day: string | null }> = [];
+  readonly restrictedLeftOut: Array<{ kind: "interaction" | "commitment" | "risk"; owner: string; day: string | null; liveRisk: boolean }> = [];
 
   constructor(readonly user: SeededHubUserEntry, records: Rec[], readonly anchorT: string) {
     const sees = (rec: Rec) => userSeesRecord(user, rec.entitySet, rec.scope, rec.sensitivity);
@@ -176,7 +181,7 @@ class World {
     const restrictedOf = (set: string, kind: "interaction" | "commitment" | "risk", dayOfRecord: (rec: Rec) => string | null) => {
       for (const rec of of(set).filter((candidate) => candidate.sensitivity === "restricted" && live(candidate) && sees(candidate))) {
         if (kind === "interaction" && (rec.form.srih_status !== "confirmed" || (rec.form.srih_removal ?? null) !== null)) continue;
-        this.restrictedLeftOut.push({ kind, owner: rec.owner, day: dayOfRecord(rec) });
+        this.restrictedLeftOut.push({ kind, owner: rec.owner, day: dayOfRecord(rec), liveRisk: kind === "risk" && isLiveRisk(rec) });
       }
     };
     restrictedOf("srih_interactions", "interaction", (rec) => dayOf(String(rec.form.srih_occurredat)));
@@ -236,7 +241,7 @@ class Counter {
       const sourceVisible = this.world.interactions.has(source);
       const due = typeof rec.form.srih_duedate === "string" ? rec.form.srih_duedate : null;
       // A commitment with no due date is in every period; one with no visible source interaction matches no role or topic.
-      const inside = due === null || inPeriod(due, this.filters.period);
+      const inside = due === null || dueInPeriod(due, this.filters.period);
       const roleTopicOk = this.filters.role === undefined && this.filters.topic === undefined ? true : sourceVisible && this.rolesAndTopicsOk([source]);
       const people = sourceVisible ? this.commitmentPeople(rec) : [];
       if (!(this.ownerOk(rec) && inside && roleTopicOk && this.organisationOk(people))) return [];
@@ -253,7 +258,9 @@ class Counter {
       const related = this.world.interactionsOfRisk.get(rec.id) ?? [];
       const roleTopicOk = this.filters.role === undefined && this.filters.topic === undefined ? true : this.rolesAndTopicsOk(related);
       const people = this.world.peopleOfRisk.get(rec.id) ?? [];
-      return this.ownerOk(rec) && inPeriod(day, this.filters.period) && roleTopicOk && this.organisationOk(people) ? [{ id: rec.id, rec, day }] : [];
+      // With no end date there is no period for risks: figuresOf keeps the open and the still-flagged ones.
+      const inside = this.filters.period.noEndDate === true || inPeriod(day, this.filters.period);
+      return this.ownerOk(rec) && inside && roleTopicOk && this.organisationOk(people) ? [{ id: rec.id, rec, day }] : [];
     });
   }
 
@@ -331,8 +338,12 @@ function figuresOf(view: ViewId, world: World, filters: Filters, anchorT: string
 
 /** `leftOut` (data-model 4.6): restricted records this viewer may open in the period, and owned by them when owner is Me. */
 function leftOutOf(world: World, filters: Filters): number {
-  return world.restrictedLeftOut.filter((entry) => (filters.owner === "any" || entry.owner === world.user.hubUserId)
-    && (entry.day === null || inPeriod(entry.day, filters.period))).length;
+  const { period } = filters;
+  return world.restrictedLeftOut.filter((entry) => {
+    if (filters.owner === "me" && entry.owner !== world.user.hubUserId) return false;
+    if (entry.day === null || (entry.liveRisk && period.noEndDate)) return true;
+    return entry.kind === "commitment" ? dueInPeriod(entry.day, period) : inPeriod(entry.day, period);
+  }).length;
 }
 
 // ----- the filter cases, chosen from the pack -----

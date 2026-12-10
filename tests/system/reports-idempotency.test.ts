@@ -1,8 +1,10 @@
-// F-027 T071 (T-NOC-01 repeat part; FR-015, FS-ACC-08, BE-13, API-08): a repeat with the same Idempotency-Key gets the
-// first reply's status and request identifier, is not logged again, and no file is kept to send twice.
+// F-027 T071 and T073 (T-NOC-01 repeat part; FR-014, FR-015, FR-020, FS-ACC-08, BE-13, API-08; constitution P7): a
+// repeat with the same Idempotency-Key is decided first. A refused repeat is refused and logged; an allowed repeat of a
+// successful export gets the first status and request identifier, is not logged again, and no file is kept to send twice.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { boardPack, exportView } from "../helpers/reports-export";
+import { boardPack, exportView, type PostOptions } from "../helpers/reports-export";
+import { withRolesRemoved } from "../helpers/reports-rights";
 import { startReportsSystem, type ReportsSystem } from "../helpers/reports-system";
 
 let hub: ReportsSystem;
@@ -14,19 +16,34 @@ const entryCount = () => hub.system.records.accessLogRows().length;
 const mockCalls = () => hub.system.reports.mock.statusView(hub.system.reports.runId).requests.length;
 
 describe("T-NOC-01 a repeated export", () => {
-  it("gives a refused caller the first 403 and one log entry", async () => {
+  it("fr_014 refuses and logs a refused repeat as it did the first call", async () => {
     const key = randomUUID();
-    const first = randomUUID();
-    const refused = await boardPack(hub, "V1-NET-ENG-GEN", {}, { key, requestId: first });
-    const logged = entryCount();
+    const [first, second] = [randomUUID(), randomUUID()];
 
-    const repeat = await boardPack(hub, "V1-NET-ENG-GEN", {}, { key });
+    const refused = await boardPack(hub, "V1-NET-ENG-GEN", {}, { key, requestId: first });
+    const repeat = await boardPack(hub, "V1-NET-ENG-GEN", {}, { key, requestId: second });
 
     expect([refused.status, repeat.status]).toEqual([403, 403]);
-    expect(repeat.json()).toEqual(refused.json());
-    expect(repeat.headers["x-request-id"]).toBe(first);
+    expect(repeat.headers["x-request-id"]).toBe(second);
     expect(entriesOf(first)).toHaveLength(1);
-    expect(entryCount()).toBe(logged);
+    expect(entriesOf(second)).toHaveLength(1);
+  });
+
+  it.each([
+    ["an export", (options: PostOptions) => exportView(hub, "V4-EXEC-RES", "executive", "xlsx", {}, options)],
+    ["a board pack", (options: PostOptions) => boardPack(hub, "V4-EXEC-RES", {}, options)],
+  ])("fr_020 a repeat of %s after the right was removed is 403, logged", async (_what, ask) => {
+    const key = randomUUID();
+    const repeatId = randomUUID();
+    expect((await ask({ key })).status).toBe(200);
+
+    await withRolesRemoved(hub, "V4-EXEC-RES", async () => {
+      const repeat = await ask({ key, requestId: repeatId });
+
+      expect(repeat.status, repeat.text).toBe(403);
+      expect(repeat.headers["x-request-id"]).toBe(repeatId);
+      expect(entriesOf(repeatId)).toHaveLength(1);
+    });
   });
 
   it("gives an allowed caller the first status and request id, no file, no entry and no new read", async () => {

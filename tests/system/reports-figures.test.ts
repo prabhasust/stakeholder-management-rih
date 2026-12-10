@@ -5,7 +5,7 @@ import {
   BUSINESS_VIEWERS, figuresOfReply, keyFigures, queryOf, shownFigures, startReportsSystem, viewPath, viewsOf,
   type ReportsSystem, type ViewReply,
 } from "../helpers/reports-system";
-import { recordsSeed, reportsKey } from "../support/reports-pack-files";
+import { packConfig, recordsSeed, reportsKey } from "../support/reports-pack-files";
 
 const personNames = recordsSeed().records.flatMap((item) => {
   const name = (item.mockSeedForm as Record<string, unknown>).fullname;
@@ -47,6 +47,30 @@ describe("T-AREA-01 figures equal the answer key", () => {
     }
     expect(figuresChecked).toBeGreaterThan(0);
   }, 120_000);
+
+  // With no end date (T074): work that is still to be done is shown, however far ahead it is due or long ago it began.
+  const countsOf = async (query: Record<string, string>) => figuresOfReply((await hub.get("V4-EXEC-RES", viewPath("executive", query))).body);
+  const commitmentsIn = (figures: Record<string, number>, state: string) => figures[`outstanding-commitments/state:${state}`] ?? 0;
+  const risksOf = (figures: Record<string, number>) =>
+    Object.fromEntries(Object.entries(figures).filter(([figureId]) => figureId.startsWith("current-risks/") || figureId.startsWith("escalated-risks/")));
+  /** A start date after the pack's day T less one month, so almost every risk is older than it. */
+  const LATE_START = "2026-11-30";
+
+  it("fr_003 counts open and in-progress commitments due after today when no end date is given", async () => {
+    const plain = await countsOf({});
+    const toToday = await countsOf({ to: packConfig().calendarAnchorT });
+
+    expect(commitmentsIn(plain, "open")).toBeGreaterThan(commitmentsIn(toToday, "open"));
+    expect(commitmentsIn(plain, "in-progress")).toBeGreaterThan(commitmentsIn(toToday, "in-progress"));
+  });
+
+  it("fr_004 counts open risks and flagged escalations however old when no end date is given", async () => {
+    const plain = await countsOf({});
+    const lateStart = await countsOf({ from: LATE_START });
+
+    expect(plain["escalated-risks/escalated"]).toBeGreaterThan(0);
+    expect(risksOf(lateStart)).toEqual(risksOf(plain));
+  });
 
   // An engager who is responsible for nothing has only zeros under "Me", so the floor on counted figures is the sweep's.
   it("compared figures that count something", () => {

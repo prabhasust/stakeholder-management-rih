@@ -7,22 +7,28 @@
 //
 // A personal view is its owner's alone: F-006's access model and the store both narrow the table to the owner (F-018's
 // owner-only rule), so another user's view, an archived one and a missing one all answer the same 404.
-// A change takes an Idempotency-Key (a repeat gets the first reply) and an If-Match version (a stale one is 412).
+// A change takes an Idempotency-Key and an If-Match version (a stale one is 412). A repeat is decided first: a caller
+// who may no longer make the change is refused and logged, and only then is the first reply given again.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import { kindClassOf } from "../../../../packages/access-model";
 import { archiveRecord, createRecord, updateRecord } from "../access/access-changes";
 import { readOne } from "../access/access-reads";
+import { roleStep } from "../access/access-request";
+import { storeTableOf } from "../access/record-facts";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "../api/register-door-call";
 import { problemOfStoreFailure } from "../api/register-problems";
-import { keyOf, once, problemOfWrite, readyReader, refused, unavailable, versionOf } from "../api/register-write-doors";
+import { keyOf, once, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf } from "../api/register-write-doors";
 import { checkedQuery } from "../api/risk-door-call";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { RegisterReader } from "../register/register-reads";
 import { isListId, isViewId, viewChangeOf, viewCreateOf, type SavedFilter, type ViewValues } from "./personal-view-input";
 
-export type PersonalViewRoute =
-  | { operation: "listPersonalViews" | "createPersonalView" }
-  | { operation: "getPersonalView" | "updatePersonalView" | "deletePersonalView"; id: string };
+type ChangeRoute =
+  | { operation: "createPersonalView" }
+  | { operation: "updatePersonalView" | "deletePersonalView"; id: string };
+
+export type PersonalViewRoute = { operation: "listPersonalViews" } | { operation: "getPersonalView"; id: string } | ChangeRoute;
 
 const ADDRESS = /^\/api\/v1\/personal-views(?:\/([^/]+))?$/;
 const COLLECTION_OPERATIONS = { GET: "listPersonalViews", POST: "createPersonalView" } as const;
@@ -36,10 +42,10 @@ export function personalViewRouteOf(method: string, pathname: string): PersonalV
   const id = match[1];
   if (id === undefined) {
     const operation = COLLECTION_OPERATIONS[method as keyof typeof COLLECTION_OPERATIONS];
-    return operation && { operation };
+    return operation && ({ operation } as PersonalViewRoute);
   }
   const operation = ONE_OPERATIONS[method as keyof typeof ONE_OPERATIONS];
-  return operation && { operation, id };
+  return operation && ({ operation, id } as PersonalViewRoute);
 }
 
 export interface PersonalViewCall {
@@ -179,18 +185,42 @@ async function deleteView(reader: RegisterReader, id: string, version: string): 
   return archived.status === "failure" ? problemOfWrite(reader, archived) : ok(undefined);
 }
 
-/** A change: its Idempotency-Key, then, for a stored view, its If-Match, then the change once. */
-async function serveChange(services: RegisterDoorServices, reader: RegisterReader, call: PersonalViewCall): Promise<RegisterDoorOutcome> {
-  const { route, body } = call;
+const CHANGE_ACTIONS = { createPersonalView: "create", updatePersonalView: "edit", deletePersonalView: "delete" } as const;
+
+/**
+ * Why the caller may not make this change now; undefined when they may. Asked of every request before `once`, because
+ * `once` answers a repeat from the kept reply and decides nothing (constitution P7). A stored view must first open for
+ * the caller, so another user's view stays a 404; then the role right to the change is asked. An archived view still
+ * opens, so a repeat of a delete is answered.
+ */
+async function refusalOfChange(reader: RegisterReader, route: ChangeRoute): Promise<RegisterDoorOutcome | undefined> {
+  const user = await reader.user();
+  if (reader.settingsStoreFailure()) return unavailable;
+  const id = "id" in route ? route.id : undefined;
+  if (id !== undefined) {
+    const read = await readOne(reader.request, "personal-view", id);
+    if (read.status === "failure") return failed(read, "one");
+  }
+  const action = CHANGE_ACTIONS[route.operation];
+  const storeTable = storeTableOf("personal-view");
+  const decision = roleStep(user, action, kindClassOf(storeTable), storeTable);
+  return decision && refusedAndLogged(reader, route.operation, action, "personal-view", decision, id);
+}
+
+/** A change: its Idempotency-Key and If-Match, then whether the caller may make it, then the change once. */
+async function serveChange(services: RegisterDoorServices, reader: RegisterReader, call: PersonalViewCall, route: ChangeRoute): Promise<RegisterDoorOutcome> {
+  const { body } = call;
   const key = keyOf(call);
   if ("refusal" in key) return key.refusal;
-  const change = { claims: call.claims, route };
-  if (!("id" in route)) return once(services, change, key.key, () => createView(reader, body));
-  const version = versionOf(call);
+  const version = "id" in route ? versionOf(call) : "";
   if (version === undefined) return refused("If-Match");
-  return once(services, change, key.key, () => (route.operation === "updatePersonalView"
-    ? changeView(reader, route.id, version, body)
-    : deleteView(reader, route.id, version)));
+
+  const refusal = await refusalOfChange(reader, route);
+  if (refusal) return refusal;
+  return once(services, { claims: call.claims, route }, key.key, () => {
+    if (!("id" in route)) return createView(reader, body);
+    return route.operation === "updatePersonalView" ? changeView(reader, route.id, version, body) : deleteView(reader, route.id, version);
+  });
 }
 
 /** One call of a personal-view route, for a signed-in user. */
@@ -204,5 +234,5 @@ export async function servePersonalViews(services: RegisterDoorServices, call: P
     const { refusal } = checkedQuery(query, []);
     return refusal ?? getView(reader, route.id);
   }
-  return serveChange(services, reader, call);
+  return serveChange(services, reader, call, route);
 }
