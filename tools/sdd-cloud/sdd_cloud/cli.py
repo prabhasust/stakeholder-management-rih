@@ -284,7 +284,8 @@ def bring_back(repo: Path, feature_id: str, config: CloudConfig, store, driver: 
     keep_coordinator_decisions(repo, feature_id, store)
 
     give_back_to_laptop(repo, feature_id)
-    release_lease(store, lease)
+    if lease is not None:   # none after a lease break
+        release_lease(store, lease)
     row = row_for(driver_status(repo, config, driver), feature_id)
     # Printed only: the review pack already states the environment, and pull never edits a pack (R17).
     environment = outputs.get("run_environment", {})
@@ -305,37 +306,55 @@ def bring_back(repo: Path, feature_id: str, config: CloudConfig, store, driver: 
 
 
 def release_quarantine(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, confirm, who: str,
-                       reason: str) -> str:
+                       reason: str, run_id: str | None = None) -> str:
     """Phase 2 finding 2 (overnight retrospective, item 4): a person has checked a `secret-found`
     result's findings and judged none of them a secret. Shows the findings, asks first (with no
     terminal to ask, such as an agent or a script, the answer is no), then brings the held outputs
-    back as `pull` does and records who released them and why. FR-34 holds them until then."""
+    back as `pull` does and records who released them and why. FR-34 holds them until then.
+    After a lease break there is no lease to name the run, so `run_id` names it (F-040 and F-035,
+    11 Dec 2026): the branch moves only by fast-forward, and the run's driver state replaces the
+    laptop's."""
     if not reason.strip():
         raise CliRefusal('Say why the findings are not secrets: --reason "..."')
     repo = Path(repo)
     lease = read_lease(store, feature_id)
-    if lease is None or lease.data["state"] != "held":
-        state = lease.data["state"] if lease else "not in the cloud"
-        raise CliRefusal(f"{feature_id} is {state}: only a held result can be released from quarantine.")
-    run_id = lease.data["run_id"]
-    if not store.list(result_key(feature_id, run_id)):
-        raise CliRefusal(f"{feature_id}: run {run_id} has no result, so nothing is in quarantine. Use: sdd-cloud pull {feature_id}")
-    result = json.loads(store.read(result_key(feature_id, run_id))[0])
-    if result.get("result") != "secret-found":
-        raise CliRefusal(f"{feature_id}: run {run_id} is not held in quarantine. Use: sdd-cloud pull {feature_id}")
+    run_id, result = quarantined_result(store, feature_id, lease, run_id)
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         outputs = download_with_manifest(store, result["outputs"], folder)
         findings = [f"{found['rule']} in {found['file']}" + (f" (commit {found['commit'][:12]})" if found.get("commit") else "")
                     for found in outputs.get("findings", [])]
+        broken = ("Its lease was broken, so the laptop's driver state for the feature is replaced by the run's.\n"
+                  if lease is None else "")
         question = (f"Release run {run_id} of {feature_id} from quarantine? Its findings:\n"
                     + "".join(f"  - {finding}\n" for finding in findings)
-                    + "Only if none of them is a secret. [y/N] ")
+                    + broken + "Only if none of them is a secret. [y/N] ")
         if not confirm(question):
             return f"{feature_id}: still held in quarantine (run {run_id}). Nothing changed."
         report = bring_back(repo, feature_id, config, store, driver, lease, outputs, folder)
-    log_owner_event(repo, "quarantine_released", feature_id, run_id=run_id, by=who, reason=reason, findings=findings)
+    log_owner_event(repo, "quarantine_released", feature_id, run_id=run_id, by=who, reason=reason, findings=findings,
+                    after_lease_break=lease is None)
     return f"{feature_id}: run {run_id} released from quarantine by {who}.\n{report}"
+
+
+def quarantined_result(store, feature_id: str, lease, run_id: str | None) -> tuple[str, dict]:
+    """The run to release and its `secret-found` result. With a lease, the lease names the run and
+    must be held; with none (broken), the person names it."""
+    if lease is not None:
+        if lease.data["state"] != "held":
+            raise CliRefusal(f"{feature_id} is {lease.data['state']}: only a held result can be released from quarantine.")
+        if run_id and run_id != lease.data["run_id"]:
+            raise CliRefusal(f"{feature_id}'s lease is for run {lease.data['run_id']}, not {run_id}.")
+        run_id = lease.data["run_id"]
+    elif not run_id:
+        raise CliRefusal(f"{feature_id} is not in the cloud. If its lease was broken after a secret-found result, "
+                         "name the run: --run <run id>")
+    if not store.list(result_key(feature_id, run_id)):
+        raise CliRefusal(f"{feature_id}: run {run_id} has no result, so nothing is in quarantine. Use: sdd-cloud pull {feature_id}")
+    result = json.loads(store.read(result_key(feature_id, run_id))[0])
+    if result.get("result") != "secret-found":
+        raise CliRefusal(f"{feature_id}: run {run_id} is not held in quarantine. Use: sdd-cloud pull {feature_id}")
+    return run_id, result
 
 
 def give_back_after_crash(repo: Path, feature_id: str, config: CloudConfig, store, lease, run_id: str,
@@ -570,7 +589,7 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     if args.command == "cancel":
         return cancel_run(repo, args.feature_id, store, open_runner(config.region), who)
     if args.command == "release-quarantine":   # a person only: ask() says no without a terminal
-        return release_quarantine(repo, args.feature_id, config, store, driver, ask, who, args.reason)
+        return release_quarantine(repo, args.feature_id, config, store, driver, ask, who, args.reason, args.run)
     return break_lease(repo, args.feature_id, store, open_runner(config.region), ask, who)   # lease break
 
 
@@ -639,6 +658,7 @@ def command_line() -> argparse.ArgumentParser:
                                    "has judged a false positive (asks first)")
     released.add_argument("feature_id")
     released.add_argument("--reason", required=True, help="why none of the findings is a secret")
+    released.add_argument("--run", help="the run to release, when its lease was already broken")
     pictures = commands.add_parser("pictures", help="screen pictures").add_subparsers(dest="pictures_command",
                                                                                      required=True)
     check = pictures.add_parser("check", help="at the pr gate: take the feature's pictures again on the laptop and "

@@ -665,6 +665,24 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **A laptop command:** it reaches the main checkout when this branch is merged into the base. No
   image rebuild is needed.
 
+#### After a lease break: `--run RUN_ID` (11 Dec 2026)
+
+- **Asked by** the coordinator, for F-040 (run `F-040-20261210T112900-bbac`) and F-035 (run
+  `F-035-20261210T105944-a1e9`).
+  - At about 04:20 the owner broke both leases and fetched the quarantined bundles by hand. They
+    fast-forwarded both branches, but the driver state was still as sent.
+- **Before this change:** `release-quarantine` refused, because a lease break deletes the lease.
+- **Now:** `--run` names the run when there is no lease.
+  - It still checks that run's result is `secret-found`, and it still asks first.
+  - The question says the laptop's driver state will be replaced by the run's.
+  - It brings the outputs back as `pull` does: the branch moves only by fast-forward, which is a
+    no-op when it is already there.
+  - It refuses before any state changes if the worktree is dirty or the branch has laptop-only
+    commits.
+- **With a lease,** `--run` must match the lease's run.
+- **The audit event** records `after_lease_break`.
+- **Tests:** 4 more in `test_release_quarantine.py`, which failed before the change.
+
 ### T036 finding 13: a crashed job gives the feature back (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 3 of the overnight
