@@ -236,3 +236,38 @@ Each is the most cautious reading where the spec, plan or key did not settle it.
 - T056 — 10 Dec — **Observed:** `ACCOUNTABILITY_SHOTS=take npx playwright test --config tests/e2e/playwright.config.ts accountability-screenshots` — 30 passed, 29 pictures in `evidence/screens/` (UI-08; the six FR-013 pictures included). Review in `evidence/defects.md`: four defects fixed (a frame inside a frame on board cards, the type word breaking letter by letter, the stretched status pill, the stakeholder search sitting 30 px high), five recorded. `tests/e2e/accountability-layout.spec.ts` failed first for each fix (type word 8 lines, 44 inner frames, pill 134 px wide, label tops 2 rows), then 4 passed; with `accountability-open-record` and `accountability-keyboard`, 9 passed. Web tests `apps/web/src/features/accountability/`, `shared/theme-components/`, `shared/records/` 114 passed; `features/risks/` 35 passed. Shared files changed: `Card.tsx` (exports `KindLabel`), `theme-components.css` (`.kind-chip` does not wrap), `risks.css` (`.toolbar > .risk-field`).
 - T057 — 10 Dec — `npm run test:perf:accountability`, run once as a smoke check (**Observed**): 2 passed. First, a list reply held back 4 s took 4,966 ms, over the 3 s budget, so the measure can fail. Then three loads each, slowest: list 809 ms, board 803 ms (budget 3 s); stakeholder S1 815 ms, organisation of S1 810 ms, role Regulator 808 ms (budget 5 s). The 95th percentile is **not run: deferred, WVR-PERF-01** (end-to-end pass before F-036). Store-call budgets stay with T022. Figures went to `test-results/accountability-performance.json`, which is not committed.
 - T058 — 10 Dec — `npx vitest run tests/system/accountability-offline.test.ts` (**Observed**): 7 passed in 273 s. Four offline runs (`vitest.accountability-offline.config.ts`, outbound network blocked except loopback by F-005's blocker, every `*TENANT*` setting removed) passed: the board, dropped-filter, fault, filter and list suites (129 s); the other system suites and the access probe (93 s); the unit, contract, integration and security suites (47 s); the web suites (3 s). Every F-026 suite is in a run. `package.json` dependencies equal those at `git merge-base HEAD main`; a mock token on `/api/v1/accountability` outside simulated mode is 401 `mock_token_refused` (T-18). These checks passed at once: T058 adds checks, not behaviour. The offline config is a new root file, as F-021's and F-023's are; the task names only the test file. Against the branch base 667727dca no mock file was added (only `faults.ts`, `operations.ts`, `reminder-read.ts` and the probe's `door-registry.ts` changed) and `package.json` gained only the `test:perf:accountability` script and the F-026 types in `generate:api-types`.
+- T059 — 10 Dec — security checks per `threat-model.md`. All **Observed** in this session:
+  - `npm test -- tests/security/accountability-` — 2 files, 14 passed. `npx vitest run tests/security/foundation-scan.test.ts` — 6 passed.
+  - Every F-026 Vitest suite passed in T058's four offline runs (run 1: list, filters, dropped filters, board, faults; run 2: read-only, observability, query limits, reply schema, served, store calls, access probe; run 3: unit, contract, integration, security; run 4: web).
+  - Browser: `npx playwright test --config tests/e2e/playwright.config.ts accountability-access accountability-keyboard accountability-open-record accountability-states accountability-layout` — 14 passed.
+  - `python3 governance/scripts/check_residency.py` — passed (0 region problems; 12 catalogue systems with no recorded location, all earlier than F-026). `python3 governance/scripts/check_graph_scopes.py` — passed, 0 problems.
+  - `gitleaks detect --source . --config .gitleaks.toml --no-banner` — exit 1, 33 findings, all rule `generic-api-key`. Read with `--redact` (no value printed): **none is in a commit of this feature** (667727dca..HEAD); they are in earlier files such as `data/synthetic/answer-key/faults.json` (8), `speckit-governed-sdd-library/MANIFEST.json` (4), `data/synthetic/fault-fixtures.ts`, `infra/modules/deploying-identity-rights.bicep` and `tests/infra/template-helpers.ts` (2 each). **A person** should confirm they are synthetic or allow-list them; not an F-026 matter.
+
+  | Threat | Named tests (TS) | Result |
+  |---|---|---|
+  | T-01 numbers and canaries | TS-04, TS-06, TS-09 | passed |
+  | T-02 hidden and unknown ids alike | TS-08 | passed |
+  | T-03 a hidden owner | TS-04, TS-08 | passed |
+  | T-04 role matched by a hidden link | TS-07 | passed |
+  | T-05 organisation roll-up | TS-07, TS-04 | passed (simulated; sandbox limit OI-F026-04) |
+  | T-06 removed items | TS-04 | passed |
+  | T-07 logged reads | TS-12 | passed (restricted and ring-fenced reads, decision 18) |
+  | T-08 writes refused | TS-10 | passed |
+  | T-09 no move offered | TS-18, TS-22 | passed |
+  | T-10 role refused | TS-11 (integration and browser) | passed |
+  | T-11 store calls and reply sizes | TS-24, TS-09 | passed |
+  | T-12 no extra parameter | TS-01, TS-11 | passed |
+  | T-13 access change followed | TS-08 | passed |
+  | T-14 no digit in headings | TS-14, TS-23 | passed |
+  | T-15 pack checks, key not in seeds | TS-16, TS-17 | passed |
+  | T-16 cursor bound to user and query | TS-25 | passed |
+  | T-17 bad parameters | TS-25, TS-01 | passed |
+  | T-18 mock confusion | TS-21, TS-16 | passed (no new mock file; mock token 401 outside simulated mode) |
+  | P-01 no item beyond the registers' | TS-04 | passed |
+  | P-02 no per-owner number | TS-06, TS-14, TS-23 | passed |
+  | P-03 identical replies | TS-08, TS-14 | passed |
+  | P-04 no such field | TS-01, TS-06 | passed |
+  | P-05 | TS-12 | passed |
+  | P-06 | TS-16 | passed |
+
+  No threat is left without a run test. A simulated run is early warning, not proof: the access-rule evidence is the sandbox run (`sandbox-handoff.md`).
