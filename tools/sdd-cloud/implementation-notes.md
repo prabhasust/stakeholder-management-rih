@@ -72,6 +72,16 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   - `sdd-cloud.yaml` says `mode: delegated`, but until T052 every mode except `off` drafts only.
 - **The image** now copies `tools/sdd-cloud/prompts/` to `/opt/sdd-cloud/prompts`, beside
   `sdd_cloud/`, where `coordinate.PROMPT` looks.
+- **The first phase 4 image build failed** (the owner's `prepare`, 10 Dec 12:25, build
+  `3fcf9400`).
+  - `Dockerfile.dockerignore` sends nothing unless a `!` line lists it, and it did not list
+    `tools/sdd-cloud/prompts`. So the new `COPY` had nothing to copy.
+  - Inferred from the files: the build log was not read here.
+  - The T049 test had checked the `COPY` line but not the ignore file.
+  - Now `test_image_build.py` checks that every path a `COPY` names is sent, and the ignore file
+    lists the folder.
+  - The same `!` lines tell `image build` which files must be committed, so the prompt is
+    covered by that check too.
 - **Terraform:**
   - `jobs.tf` gains `sdd-coordinate`: the light size, `coordinate_timeout` (1 hour, PROPOSAL),
     `sdd-agent`, the one credential, and `SDD_JOB_KIND=coordinate`.
