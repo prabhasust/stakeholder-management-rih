@@ -262,3 +262,25 @@ Observed from `.sdd-verify/verify.log`: 48 files and 67 tests failed in a 3,370 
 - Re-run alone: `tests/unit/generator-cli.test.ts` passes. `tests/integration/local-start-simulation.test.ts` has 3 timeouts at the 5 s default, because the `{ timeout: 300_000 }` was removed in PR round 1 and the start now has two more parts. **Decision for a person (unchanged):** a longer limit for that file or a faster start. I changed nothing.
 - `tests/system/register-person-page.test.ts` (fr_016) fails alone: Roles seen `lastDate` is one day later than the answer key (2026-12-01 against 2026-11-30). The log shows the same one-day shift in other seed date assertions (REG-2-1, REG-3-3, INT-1-1). This branch changes no pack, register or clock code, so it looks like an earlier feature's date or time-zone issue (Inferred, not confirmed on `main`). One test also failed on `git merge-base HEAD main`. Needs a person or the owning feature.
 - No production code or test changed in this round.
+
+## Base merge 11 Dec
+
+- **Merged** `chore/sdd-factory-setup` at `66ecad248e` (F-024, F-025, F-026 and F-027 with their replanning; 213
+  commits) for the code gate. Both sides kept: the generator (F-024's document items, then F-037's public-source items,
+  last again; both answer keys in the safety scan and both in the writing audit), the started system (F-027's reports
+  part and F-037's feeds and portal parts; `sys-008`, `sys-013` and `sys-023` each served by their own part), and the
+  pack tests. Generated files, the generation log and the two review records under `governance/approvals/` were taken
+  from the base, then the generated files were rebuilt.
+- **Number moves (Observed):**
+  - Architecture: F-037 was section 22 of `docs/architecture/architecture.md`; the base now holds F-024 as 22 and F-027
+    as 23, so F-037 is section 24 (24.1 to 24.7). The approved `tasks.md` (T073) and this file's earlier text still say
+    §22; `tasks.md` and `plan.md` are hashed in G3 and G4, so they are left for a person.
+  - Pack version: 2.19.0 to **2.21.0** (F-024 holds 2.19.0 and F-027 2.20.0 on the base). `BASE_PACK_VERSION` is
+    2.20.0. The `const` in the F-006 and F-009 schemas, the capture-pack expectation and the reports-seed comment follow.
+  - Directory seed review id: `GEN-025` to **`GEN-027`**; F-009 change records: `GEN-009-R15` to **`GEN-009-R17`**
+    (the config `reviewRecordId` matches). The base log ends at `GEN-026` and `GEN-009-R16` (F-027's).
+  - Record store rules (RS-nn): none moved; F-037 adds none.
+  - Seed routing rules: none moved; F-037's `R12` and `R13` are still free on the base (the base ends at `R11`).
+- **Regenerated**: `npm run generate` from the merged code, 3,532 items; a second run changed nothing. `sys-001.json` and
+  `sys-001-changes.json` equal the base apart from the pack version, the generation id and the review id. The two
+  review records for `GEN-027` and `GEN-009-R17` are the product owner's to write.
