@@ -145,7 +145,25 @@ link starts after the last real row shown. Used by both paging callers (`operati
 
 ## Decisions taken by default
 
-- None yet in this round.
+Each is the most cautious reading where the spec, plan or key did not settle it. A person confirms them at the code gate.
+
+1. **Mock change.** The record-store duplicate fault now keeps its repeated row on the same page (`mocks/record-store/faults.ts`). tasks.md said "no mock change"; the coordinator asked for this fix, test first, as its own commit.
+2. **Router 404 under the accountability base.** A path under `/api/v1/accountability` that is no door answers the `not_found` Problem (data-model section 9) instead of an empty 404. T020 and T063 check it against the contract Problem schema.
+3. **Hidden direct read.** The key has no refusal entry for reading a hidden item directly, and the view has no item door, so T020 checks that a random id answers like any unknown path (404).
+4. **Read fields.** The mock logs parameter names, not `$select` values, so T023 checks the declared read field lists (`ACCOUNTABILITY_READ_FIELDS`).
+5. **Store-call budgets.** T022 adds one role-row read to data-model section 8 (the role is read to tell a role from an unknown id). Organisation link reads use the reader batches of 30 values.
+6. **Link reads use F-021 CR-F021-12.** The stakeholder and role link reads pass `artefactsAreCommitmentIds`: the artefact is used only as an item id, and the item is then read as the user with its own check. Without it, each link cost one interaction read, and the person and organisation views went over budget (24 and 32 calls against 16 and 14).
+7. **An owner with no item linked to the stakeholder.** With a stakeholder filter only linked items are read, so an owner is judged against every visible item with one extra read per table, so the owner choices stay the same as the list.
+8. **Owner names in web tests.** Rows built from the pack name the owner by the plan profile name.
+9. **Refusal words.** UI contract UI-07 quotes "You do not have access to this page."; the shell (F-010) says "You can't open this page with your current access. ...". The shell's sentence is used, as UI-07 says the page is the shell's own.
+10. **Shared Board.** F-021's `Board` gets two optional props, `headingOf` ("Open, 6 items", FR-014) and `emptyOf` (the Closed column note, UI-04). Left out, it draws as before, and its own tests pass.
+11. **View switch.** The shared `ViewToggle` (table/cards) is the List/Board switch: its table choice is the list, its cards choice the board. Owner and role use the shared `FilterSelect`, whose empty choice is "Any".
+12. **Access-change test.** T039 takes access away rather than widening it: widening it in the mock alone is still refused by the backend's own check.
+13. **Canary for the Retail engager.** The canary is a Retail-facing item that the key lists for the Retail engager. T018 checks the canary only in views whose key leaves it out.
+14. **What the log names.** F-006 logs reads of restricted rows and of rows in a ring-fenced scope (the seeded settings fence Retail-facing). The key's `logged` lists only restricted cases, so T051 adds the visible Retail-facing cases. **Needs a person:** should the key's `logged` include ring-fenced reads?
+15. **Store down, then the next test.** After the store has been down, the next page read in the same browser run failed; alone it passed. The store-down browser check runs last in its file.
+16. **`npm run probe`.** Without a running local system the probe CLI finds no canary list and cannot reach the record doors (`result=incomplete`, `recordDoors=not-tested`). The same record-door probe passed against the started system (T017). A person runs `npm run probe` with the local system up.
+17. **Interim red tests (Phase 3 to T048).** The door inventory and other features' probe tests were red while the accountability doors answered 501. After T048 they pass (door-inventory; 7 probe files, 21 tests).
 
 ## Progress (round 2)
 
@@ -207,3 +225,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
 - Phase 6 end — 10 Dec — `npm run -s type-check` and `npm run -s lint`: both clean.
 - T051 — 10 Dec — `npx vitest run tests/integration/accountability-logging.test.ts` — 6 passed at once, no fail-first run: since T025 every read goes through F-006, which logs each restricted row returned, also off the page. F-006 also logs reads in a ring-fenced scope (the seeded settings fence Retail-facing), which the key's `logged` does not list, so the test adds the visible Retail-facing cases (see Decisions).
 - T052 — 10 Dec — `npx vitest run apps/web/src/features/accountability/` — a badge test added to the T029 row tests failed first (no badge), then 27 passed. The badge uses the shared word "Ministerial – restricted".
+- T053 — 10 Dec — **Observed:** `npx vitest run --maxWorkers=2 tests/security/accountability-ring-fence.test.ts tests/system/access-probe-accountability.test.ts tests/integration/accountability-logging.test.ts tests/security/access-canary-sweep.test.ts` — 4 files, 14 passed (T017, T018, T051 and the canary sweep: no canary outside its scope). Other features probe tests: 7 files, 21 passed. No leak found, no case dropped. `npm run probe` — exit 1, result=incomplete, recordDoors=not-tested: no local system was running (Decision 16); **not run** as evidence.
