@@ -60,6 +60,9 @@ describe("FR-007 each seed holds the items routed to it", () => {
         ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).map((record) => record.itemId)
         : routed.map((item) => item.itemId)).sort();
       const found = seed.records.filter((record) => !isFixture(record)).map((record) => record.itemId).sort();
+      // F-027: the reports seed (SYS-008) is built by script from the records seed, so it holds the routed items
+      // (the ACCESS-018 plant) and the report rows besides; the report rows are checked in reports-seed*.test.ts.
+      if (seed.targetSysId === "SYS-008") { expect(found, seed.seedName).toEqual(expect.arrayContaining(expected)); continue; }
       expect(found, seed.seedName).toEqual(expected);
     }
   });
@@ -114,7 +117,11 @@ describe("FR-007 each seed holds the items routed to it", () => {
       }
       for (const record of seed.records.filter((candidate) => !isFixture(candidate))) {
         const item = byId.get(record.itemId);
+        // F-027: a report row of the reports seed is not a pack item; only the routed plant is compared.
+        if (seed.targetSysId === "SYS-008" && !item) continue;
         expect([record.scope, record.sensitivity, record.permittedViewers]).toEqual([item?.scope, item?.sensitivity, item?.permittedViewers]);
+        // The routed plant (ACCESS-018) sits on a real report row there, in the report's own column names.
+        if (seed.targetSysId === "SYS-008") continue;
         // F-041: the SaaS seed holds each item in the product's own field names (saas-items.ts).
         const expectedForm = seed.targetSysId === "SYS-017" ? saasSeedForms(item!, pack.items).realInterfaceForm : item?.realInterfaceForm;
         expect(record.realInterfaceForm).toEqual(expectedForm);

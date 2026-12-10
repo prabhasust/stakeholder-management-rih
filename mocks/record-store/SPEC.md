@@ -64,6 +64,8 @@ A refusal of a write is a 400 (or 403 for an access rule) whose message starts `
 - The relationship `srih_interaction_document` is served as the topics one is: associate, disassociate and list.
 - `RULES` in `description.ts` is not changed (a unit test holds it to RS-01 to RS-14). The contract version stays 1.4.0 (the change only adds).
 
+**F-027 (CR-F027-01, as built; contract 1.5.0).** The owner-only table `srih_personalviews` (a user's saved list filters). RS-21 applies to it as to the capture tables; its owner column is `srih_responsibleperson`. A view is archived, never deleted.
+
 **The RS-14 id clash.** F-006's overlay contract names the bound action RS-14 and its refusals `SRIH:RS-14:<column>`. F-008's merged mock already uses RS-14 for its table privileges. Both are built under that id, and neither is renamed until CR-F006-02 is decided (`specs/006-access-model/change-requests.md`; the agent's proposal is that F-006's ids move).
 
 **Not carried:** a Document's `moveStatus`. The overlay contract has no column for it, so a Document read does not say it is held (contract gap; F-006 T074, T075 open).

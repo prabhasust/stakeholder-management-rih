@@ -247,6 +247,20 @@ export function isFaultFixture(record: { mockSeedForm: Record<string, unknown> }
   return typeof record.mockSeedForm.faultFixtureId === "string";
 }
 
+const REPORTS_TARGET = "SYS-008";
+
+/**
+ * The reports seed's own reconciliation: its rows are made from the records seed, so the check here is its shape and that
+ * the plant the pack routes to it is present. The seed build rules (`reportsSeedProblems`) hold the rest at build time.
+ */
+function reconcileReportsSeed(pack: Pick<SyntheticDataPack, "items">, seed: MockSeed): boolean {
+  const rows = seed.records.filter((record) => !isFaultFixture(record));
+  const routedIds = itemsForTarget(REPORTS_TARGET, pack.items).map((item) => item.itemId);
+  return seed.report !== undefined && seed.rowRules?.length === 7 && rows.length > 0
+    && rows.every((row) => typeof row.mockSeedForm.table === "string" && typeof row.mockSeedForm.sourceRecordId === "string")
+    && routedIds.every((itemId) => rows.some((row) => row.itemId === itemId));
+}
+
 /** Rejects a seed that is not exactly the items routed to it, or that names another pack or version (DEC-06). */
 export function reconcileSeedWithPack(
   pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">,
@@ -258,6 +272,9 @@ export function reconcileSeedWithPack(
   if (!seed.seedName || !/^[-A-Za-z0-9]+$/.test(seed.seedName)) return false;
   if (!/^SYS-[0-9]+$/.test(seed.targetSysId) || !/^CON-[0-9]+$/.test(seed.targetConId)) return false;
   if (!Array.isArray(seed.records)) return false;
+  // F-027: the reports seed (SYS-008) is built from the records seed, not from routed pack items (reports-seed.ts), so it
+  // is checked on its own: it names the report, holds the seven row rules and every row follows a record of the pack.
+  if (seed.targetSysId === REPORTS_TARGET) return reconcileReportsSeed(pack, seed);
   const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
   // F-017: a mail or calendar seed must be exactly the per-owner records its routed items give, in order.

@@ -211,6 +211,19 @@
   text-align: right;
 }
 
+/* A bar that is a button looks like the other bars and is as tall as a control, so it can be pressed. */
+.status-row-button {
+  width: 100%;
+  min-height: var(--density-control);
+  background: transparent;
+  border-color: transparent;
+  text-align: left;
+}
+
+.status-row-button:hover {
+  background: var(--component-nav-hover-background);
+}
+
 .status-track {
   display: block;
   height: var(--space-1);
@@ -224,6 +237,18 @@
   width: calc(var(--size-share, 0) * 100%);
   height: 100%;
   background: var(--component-chip-border-status-good);
+}
+
+.status-fill-warning {
+  background: var(--component-chip-border-status-cooling);
+}
+
+.status-fill-risk {
+  background: var(--component-chip-border-status-risk);
+}
+
+.status-fill-neutral {
+  background: var(--component-chip-border-status-steady);
 }
 
 /* A long page name is cut with an ellipsis (the page title below says it in full), so the header stays one line. */

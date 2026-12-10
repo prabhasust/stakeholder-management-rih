@@ -64,6 +64,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-028: the assistant mock's run and the hub administrator's token, so the pane specs can set a fault or switch AI off.
   process.env.SRIH_E2E_ASSISTANT_RUN_ID = system.assistant.runId;
   process.env.SRIH_E2E_ASSISTANT_CREDENTIAL = system.assistant.controlCredential;
+  // F-027: the reports mock's run, so the dashboard speed check can make the reporting service slow (T063).
+  process.env.SRIH_E2E_REPORTS_RUN_ID = system.reports.runId;
+  process.env.SRIH_E2E_REPORTS_CREDENTIAL = system.reports.runCredential;
   process.env.SRIH_E2E_ADMIN_TOKEN = await system.tokenFor(ASSISTANT_TEST_USERS.hubAdministrator);
   process.env.SRIH_E2E_BFF_URL = system.addresses.backend ?? "";
   return () => system.stop();

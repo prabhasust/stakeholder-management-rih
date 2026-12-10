@@ -353,6 +353,15 @@ export interface WaitingAttachment extends RecordBase {
   labelAlerted?: boolean;
 }
 
+/** F-027 CR-F027-01: one user's saved filters for one list screen (data-model section 8.1). */
+export interface PersonalViewRow extends RecordBase, Responsible {
+  listId?: string;
+  name?: string;
+  /** The saved filter values as a JSON array of `{name, value, recordTable?}`. */
+  filters?: string;
+  chartColumn?: string | null;
+}
+
 export interface BriefingPack extends RecordBase {
   subject?: string;
   timeFrame?: string;
@@ -563,6 +572,7 @@ export interface TableTypes {
   "calendar-read-point": CalendarReadPoint;
   "capture-rate": CaptureRate;
   "waiting-attachment": WaitingAttachment;
+  "personal-view": PersonalViewRow;
 }
 
 export type TableName = keyof TableTypes;
@@ -578,6 +588,8 @@ export const TABLE_NAMES = [
   "commitment-history",
   // F-024 CR-F024-01 part B: two tables that hang from a document.
   "document-link", "document-history",
+  // F-027 CR-F027-01: a user's saved list filters.
+  "personal-view",
 ] as const satisfies readonly TableName[];
 
 /** The four tables F-008 adds (CR-F008-03). They are not business records, so they are not in `TABLE_NAMES`. */
@@ -590,7 +602,7 @@ export const CAPTURE_TABLE_NAMES = [
   "calendar-opt-in", "calendar-read-point", "capture-rate", "waiting-attachment",
 ] as const satisfies readonly TableName[];
 
-/** Every table the record store port knows: the 28, the four security tables and F-018's four. */
+/** Every table the record store port knows: the 30, the four security tables and F-018's four. */
 export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES];
 
 /**
@@ -655,6 +667,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
     "queryFrom", "queryTo", "entriesReturned", "detail", "page",
   ]),
   "incomplete-move": fieldsOf<IncompleteMoveRow>()(["id", "documentId", "fromScope", "fromSensitivity", "toScope", "toSensitivity", "requestId", "state"]),
+  "personal-view": fieldsOf<PersonalViewRow>()([...BASE_FIELDS, "responsiblePerson", "listId", "name", "filters", "chartColumn"]),
   "calendar-opt-in": fieldsOf<CalendarOptIn>()([...BASE_FIELDS, "user", "decision", "decidedAt", "recordedBy", "decidedUnderAccess"]),
   "calendar-read-point": fieldsOf<CalendarReadPoint>()([...BASE_FIELDS, "user", "optIn", "readUpTo", "failedRuns"]),
   "capture-rate": fieldsOf<CaptureRate>()([...BASE_FIELDS, "user", "captureItem", "countedOn", "confirmed"]),
