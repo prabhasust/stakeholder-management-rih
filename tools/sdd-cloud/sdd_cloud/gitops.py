@@ -12,6 +12,12 @@ import tempfile
 from pathlib import Path
 
 
+# A commit message names at most this many files; git itself still records every file. A merge of a
+# big base branch changes thousands, and a message naming them all was over Linux's 128 KiB limit
+# on one program argument (F-034, 10 Dec 2026).
+MESSAGE_FILE_LIMIT = 200
+
+
 class GitError(RuntimeError):
     """A git command failed. The message has git's own error text."""
 
@@ -20,9 +26,10 @@ class GitRefusal(RuntimeError):
     """The module refuses a git step that could lose work. The message shows both sides."""
 
 
-def run_git(cwd: Path, *args: str, env: dict | None = None) -> str:
-    """Run git in `cwd`; return its output, or raise GitError with git's message."""
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env)
+def run_git(cwd: Path, *args: str, env: dict | None = None, stdin: str | None = None) -> str:
+    """Run git in `cwd`, with `stdin` as its input if given; return its output, or raise GitError
+    with git's message."""
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env, input=stdin)
     if result.returncode != 0:
         raise GitError(f"git {' '.join(args)} failed: {result.stderr.strip() or result.stdout.strip()}")
     return result.stdout.strip()
@@ -41,12 +48,21 @@ def commit_wip(worktree: Path, title: str, exclude: list, identity: tuple | None
     files = run_git(worktree, "diff", "--cached", "--name-only").splitlines()
     if not files:
         return None
-    message = title + "\n\nFiles:\n" + "\n".join(f"- {name}" for name in files)
+    message = title + "\n\nFiles:\n" + file_list(files)
     identity_args = []
     if identity:
         identity_args = ["-c", f"user.name={identity[0]}", "-c", f"user.email={identity[1]}"]
-    run_git(worktree, *identity_args, "commit", "-q", "-m", message)
+    # The message goes in on stdin, never as an argument, so its length has no limit.
+    run_git(worktree, *identity_args, "commit", "-q", "-F", "-", stdin=message)
     return run_git(worktree, "rev-parse", "HEAD")
+
+
+def file_list(files: list) -> str:
+    """The files as a list for a commit message: the first MESSAGE_FILE_LIMIT names, then how many more."""
+    lines = [f"- {name}" for name in files[:MESSAGE_FILE_LIMIT]]
+    if len(files) > MESSAGE_FILE_LIMIT:
+        lines.append(f"- and {len(files) - MESSAGE_FILE_LIMIT} more")
+    return "\n".join(lines)
 
 
 def tree_hash(worktree: Path, exclude: list) -> str:

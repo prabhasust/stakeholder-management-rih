@@ -560,6 +560,29 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### T036 finding 11: a builder-mode merge crashed with "Argument list too long" (11 Dec 2026)
+
+- **Reported by the coordinator:** F-034's run `F-034-20261210T111148-1f0e` (builder mode, a
+  606-commit merge of the base) crashed after the revise round succeeded:
+  `OSError: [Errno 7] Argument list too long: git`, from `finish_builder_merge` in `commit_wip`.
+- **Cause (Observed in the code):** `commit_wip` gave git the commit message as one argument
+  (`-m <message>`), and the message named every changed file. About 1,960 names went over Linux's
+  limit of 128 KiB on a single argument. macOS has no such limit, so the laptop tests passed.
+- **Fix:**
+  - The message goes to git on stdin (`commit -F -`), so its length has no limit.
+  - It names at most 200 files (`MESSAGE_FILE_LIMIT`), then "and N more". Git itself still
+    records every file.
+  - No code reads the list back.
+- **Test (failing first, with F-034's own error):**
+  `test_fr14_a_wip_commit_of_thousands_of_files_names_200_and_keeps_them_all`.
+  - It commits 3,000 files, about 240 KB of names.
+  - A fixture makes `subprocess.run` refuse an argument over the Linux limit, as the job's Linux
+    does.
+- **Not recovered:** F-034's revise work existed only in that job's container. The progress thread
+  uploads logs, not the repository.
+- **Needs an image rebuild** (owner). Until then, the coordinator merges big bases on the laptop and
+  sends no cloud run with `--merge`.
+
 ### T036 finding 6: an exported SDD_HOME (10 Dec 2026)
 
 - **What happened (Observed by the coordinator):** `SDD_HOME=/private/tmp/sdd-cloud-probe`,
