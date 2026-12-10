@@ -157,3 +157,5 @@ link starts after the last real row shown. Used by both paging callers (`operati
   behaviour (temporarily restored, then put back): the duplicate case lost a row at the page boundary, 1 failed, 9 passed. With the
   fix: 10 passed. A first draft expected more rows under the fault; the connector drops a repeat itself (CF-14), so the check is
   "each row once, the same rows as a well store".
+- T012 — 10 Dec — `npx vitest run tests/unit/accountability-rules.test.ts` — **Observed** fail first: cannot find module
+  `services/bff/src/accountability/accountability-rules` (T013 builds it).
