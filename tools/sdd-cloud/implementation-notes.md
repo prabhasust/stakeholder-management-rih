@@ -560,6 +560,24 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### Item 6: no pr gate below 80% of tasks ticked, as a patch (11 Dec 2026)
+
+- **Decision:** the product owner's own OK, in this session's chat: "OK, count all tasks"
+  (DEC-SDDC-PR80-01).
+- **What the patch adds:**
+  - in `tools/sdd.py`: `open-tasks --at-least 80`, the workflow step `pr-ready`, and
+    `pr-ready --below-80 -m` for a recorded reason;
+  - in the governed workflow: a third rounds block before `review-pr`.
+- **The proposal** is `docs/proposals/pr-gate-task-ratio.md`.
+- **Observed with Spec Kit 0.12.11** (a shell-only copy of the block):
+  - the run fails at `pr-ready`;
+  - a resume re-runs the block, so it builds again, unless a reason was recorded, in which case
+    it skips the rounds.
+- **The patch** has two lines of context, so it applies both to the base (which has
+  `seed-record`) and to this branch.
+- **Tests:** `test_pr_gate_ratio_proposal.py`, 14 tests, written after the patch's first draft. The
+  engine test runs only where the Spec Kit CLI is installed.
+
 ### Item 8: `sdd seed-record F-NNN` under WVR-SEED-01, as a patch (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner (11 Dec, 04:38), once the owner committed the
