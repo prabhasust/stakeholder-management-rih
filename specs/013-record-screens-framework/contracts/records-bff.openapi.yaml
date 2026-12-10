@@ -68,6 +68,8 @@ paths:
           schema: {type: boolean, default: false, x-data-class: general}
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Cursor'
+        - $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/InternalRole'
+        - $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/ExternalRole'
       responses:
         '200':
           description: One page. Records the user may not see are not in it and are not counted (FS-ACC-03).
@@ -264,6 +266,12 @@ components:
           items: {$ref: '#/components/schemas/RecordView'}
         pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
         nextCursor: {$ref: '#/components/schemas/Cursor'}
+        lensComplete:
+          type: boolean
+          description: >
+            F-015 CR-F015-02 A. Present and false only when a chosen role holds more than 5,000 visible links, the list has
+            more than 5,000 rows, or the keyword search stopped without a cursor; the screen then says so (W-15).
+          x-data-class: general
     SearchRequest:
       type: object
       additionalProperties: false
@@ -289,6 +297,11 @@ components:
           x-data-class: general
         pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
         cursor: {$ref: '#/components/schemas/Cursor'}
+        lens:
+          description: >
+            F-015 CR-F015-02 A. The role lens, for the six record types interaction, issue, commitment, risk, document and
+            position only; any other table is 400 naming `lens`. Applied before paging.
+          $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/schemas/RoleLensChoice'
     SearchPage:
       type: object
       additionalProperties: false
@@ -306,6 +319,10 @@ components:
           x-data-class: general
         pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
         nextCursor: {$ref: '#/components/schemas/Cursor'}
+        lensComplete:
+          type: boolean
+          description: As on RecordPage (F-015 CR-F015-02 A).
+          x-data-class: general
     Problem:
       $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
   responses:

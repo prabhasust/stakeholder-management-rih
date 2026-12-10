@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SRIH interaction and timeline doors (backend-for-frontend)
-  version: 1.0.0
+  version: 1.1.0
   description: >
     F-016 FR-001 to FR-035. The doors the timeline building block, the interaction record page and the interaction
     form use: one page of a record's timeline, its filter choices, one interaction, the list of removed interactions
@@ -163,6 +163,8 @@ paths:
           schema: {$ref: '#/components/schemas/Removal'}
         - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
         - $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+        - $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/InternalRole'
+        - $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/ExternalRole'
       responses:
         '200':
           description: One page.
@@ -605,6 +607,7 @@ components:
         filters: {$ref: '#/components/schemas/TimelineFilters'}
         pageSize: {type: integer, minimum: 1, maximum: 100, description: Default from the setting records.listPageSize (25)., x-data-class: general}
         cursor: {$ref: '#/components/schemas/Cursor'}
+        lens: {$ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/schemas/RoleLensChoice'}
     EntryPerson:
       type: object
       additionalProperties: false
@@ -685,6 +688,13 @@ components:
       properties:
         person: {$ref: '#/components/schemas/Uuid'}
         role: {$ref: '#/components/schemas/Uuid'}
+        suggestion:
+          description: >
+            F-015 FR-014. The shown role suggestion this row came from (listRoleSuggestions). Only on updateInteraction of a
+            draft; anywhere else, or for an id that is not a shown pending suggestion of this draft, 400 suggestion_not_shown.
+          type: string
+          format: uuid
+          x-data-class: general
     SourceInput:
       type: object
       additionalProperties: false
@@ -738,6 +748,14 @@ components:
         people: {type: array, maxItems: 40, description: The whole new list., items: {$ref: '#/components/schemas/LinkInput'}}
         topics: {type: array, maxItems: 10, uniqueItems: true, description: The whole new list., items: {$ref: '#/components/schemas/Uuid'}}
         source: {oneOf: [{$ref: '#/components/schemas/SourceInput'}, {type: 'null'}]}
+        rejectedSuggestions:
+          description: >
+            F-015 FR-014. The shown suggestions the user removed. Only on updateInteraction of a draft; each is recorded as
+            rejected in the same change set as the links.
+          type: array
+          maxItems: 19
+          uniqueItems: true
+          items: {type: string, format: uuid, x-data-class: general}
     InteractionActions:
       type: object
       additionalProperties: false
@@ -878,7 +896,10 @@ components:
         Input outside its limits, an unknown field, a required field empty (required), a value outside its list
         (not_on_list) or retired (retired_value), a role on the wrong side (role_side_mismatch), a person unknown or not
         openable (person_not_found, one body), a source that cannot be opened now (source_not_openable), a confirmation
-        rule not met (confirm_rule_role_missing, confirm_rule_no_internal, confirm_rule_no_external), remove twice or
+        rule not met (confirm_rule_role_missing, confirm_rule_no_internal, confirm_rule_no_external), a shown role suggestion
+        left undecided (suggestion_not_decided, on people; detail "Every person needs a role. Choose a role or remove:
+        (names)."), a suggestion that is not a shown pending one of this draft (suggestion_not_shown, on people; one body,
+        names nothing), remove twice or
         restore an active record. `field` names the field, never its value. Type urn:srih:problem:bad_request.
       headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
       content:

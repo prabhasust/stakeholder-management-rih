@@ -1,0 +1,160 @@
+{
+  "_comment": "F-015 role lens: the cases of FR-018 as data (T010, T011). Every invented value below (the placeholder client role name, subjects, summaries) was written by the coding agent under WVR-002 and is recorded in the writing audit. Nothing here is a real name, place or identifier.",
+  "firstNumber": 10001,
+  "daysBeforeT": 9,
+  "placeholderClientRole": { "name": "Account liaison (placeholder)", "description": "PLACEHOLDER second client role until FS open item O2 is decided (A-03, FR-018 item 3)", "order": 2 },
+  "retiredRoleName": "Former Liaison",
+  "people": {
+    "NG0": { "scope": "network", "sensitivity": "general", "pick": 0 },
+    "NG1": { "scope": "network", "sensitivity": "general", "pick": 1 },
+    "NS0": { "scope": "network", "sensitivity": "sensitive", "pick": 0 },
+    "NR0": { "scope": "network", "sensitivity": "restricted", "pick": 0 },
+    "RG0": { "scope": "retail-facing", "sensitivity": "general", "pick": 0 },
+    "RG1": { "scope": "retail-facing", "sensitivity": "general", "pick": 1 },
+    "RS0": { "scope": "retail-facing", "sensitivity": "sensitive", "pick": 0 },
+    "RR0": { "scope": "retail-facing", "sensitivity": "restricted", "pick": 0 }
+  },
+  "split": { "Policy setter": 7, "Customer / developer": 6, "Owner": 3, "Regulator": 4 },
+  "splitBands": { "Policy setter": [33.25, 36.75], "Customer / developer": [28.5, 31.5], "Owner": [14.25, 15.75], "Regulator": [19, 21] },
+  "interactions": [
+    {
+      "key": "RL-DRAFT-SUGGEST-READY", "fr018Item": 6, "owner": "network-cleared", "type": "meeting", "status": "draft", "daysBeforeT": 8, "time": "03:00:00Z",
+      "subject": "Draft note of a briefing on feeder works timing",
+      "summary": "Draft note kept by its owner. One stakeholder is linked and a second has been suggested for a role.",
+      "links": [{ "person": "internal", "role": "client" }, { "person": "NG0", "role": "Policy setter" }],
+      "suggestions": [{ "person": "NG1", "role": "Regulator" }], "extraLinks": true
+    },
+    {
+      "key": "RL-DRAFT-HIDDEN-ROLELESS", "fr018Item": 6, "owner": "network-cleared", "type": "meeting", "status": "draft", "daysBeforeT": 8, "time": "04:00:00Z",
+      "subject": "Draft note of a call-back meeting on charging rules",
+      "summary": "Draft note with every visible person given a role and one stored link with no role to a person the owner cannot open.",
+      "links": [{ "person": "internal", "role": "client" }, { "person": "NG0", "role": "Customer / developer" }, { "person": "RG0", "role": null }],
+      "suggestions": [], "extraLinks": true
+    },
+    {
+      "key": "RL-CAPTURE-TWO-ROLES", "fr018Item": 7, "owner": "network-cleared", "type": "email", "status": "draft", "daysBeforeT": 7, "time": "01:00:00Z",
+      "subject": "Draft from a captured email, two roles for one sender",
+      "summary": "Draft made from a captured email. One person is suggested in two roles and a second person in one.",
+      "links": [{ "person": "internal", "role": "client" }],
+      "suggestions": [{ "person": "NG0", "role": "Policy setter" }, { "person": "NG0", "role": "Regulator" }, { "person": "NG1", "role": "Customer / developer" }], "extraLinks": true
+    },
+    {
+      "key": "RL-CAPTURE-ACTIONS", "fr018Item": 7, "owner": "network-cleared-2", "type": "email", "status": "draft", "daysBeforeT": 7, "time": "02:00:00Z",
+      "subject": "Draft from a captured email, four suggested people",
+      "summary": "Draft made from a captured email. Four people are suggested, to be accepted, changed, removed and left.",
+      "links": [{ "person": "internal", "role": "client" }],
+      "suggestions": [{ "person": "NG0", "role": "Policy setter" }, { "person": "NG1", "role": "Customer / developer" }, { "person": "NS0", "role": "Regulator" }, { "person": "NR0", "role": "Owner" }], "extraLinks": false
+    },
+    {
+      "key": "RL-CAPTURE-NOT-ALLOWED", "fr018Item": 7, "owner": "network-cleared-2", "type": "email", "status": "draft", "daysBeforeT": 6, "time": "01:00:00Z",
+      "subject": "Draft from a captured email, suggested roles no longer allowed",
+      "summary": "Draft made from a captured email. One suggested role is retired and one is on the wrong side.",
+      "links": [{ "person": "internal", "role": "client" }, { "person": "NG1", "role": "Owner" }],
+      "suggestions": [{ "person": "NG0", "role": "Former Liaison" }, { "person": "NS0", "role": "Account liaison (placeholder)" }], "extraLinks": false
+    },
+    {
+      "key": "RL-CAPTURE-LINKED-HIDDEN", "fr018Item": 7, "owner": "network-cleared", "type": "email", "status": "draft", "daysBeforeT": 6, "time": "02:00:00Z",
+      "subject": "Draft from a captured email, suggestions that are not shown",
+      "summary": "Draft made from a captured email. One suggested person is already linked and another cannot be opened by the owner.",
+      "links": [{ "person": "internal", "role": "client" }, { "person": "NG0", "role": "Owner" }],
+      "suggestions": [{ "person": "NG0", "role": "Regulator" }, { "person": "RG0", "role": "Policy setter" }], "extraLinks": true
+    },
+    {
+      "key": "RL-CAPTURE-OUTCOME-HIDDEN", "fr018Item": 7, "owner": "network-cleared", "type": "email", "status": "confirmed", "daysBeforeT": 5, "time": "01:00:00Z",
+      "subject": "Captured email confirmed with a suggested owner",
+      "summary": "Confirmed note from a captured email. The suggested role for a sensitive person was accepted by the owner.",
+      "links": [{ "person": "internal", "role": "client" }, { "person": "NS0", "role": "Owner", "roleSource": "ai-confirmed" }],
+      "suggestions": [{ "person": "NS0", "role": "Owner", "action": "accepted", "actedBy": "network-cleared" }], "extraLinks": false
+    }
+  ],
+  "reusedDrafts": [
+    { "caseKey": "RL-DRAFT-ROLELESS-VISIBLE", "interactionPlanKey": "DRAFT-NO-ROLE", "confirm": "refused-missing-role" },
+    { "caseKey": "RL-DRAFT-ALL-ROLES-SET", "interactionPlanKey": "DRAFT-A", "confirm": "confirmed" },
+    { "caseKey": "RL-DRAFT-NO-EXTERNAL-INTERNAL-ONLY", "interactionPlanKey": "DRAFT-NO-EXTERNAL", "confirm": "refused-no-external" },
+    { "caseKey": "RL-DRAFT-OTHER-USER", "interactionPlanKey": "DRAFT-B", "confirm": "not-found-for-others" }
+  ],
+  "addedLinks": [
+    {
+      "caseKey": "RL-ROLES-ON-TYPES", "fr018Item": 1, "kind": "one-record-per-type",
+      "records": [
+        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 7 },
+        { "type": "commitment", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
+        { "type": "issue", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
+        { "type": "risk", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
+        { "type": "document", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
+        { "type": "position", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true }
+      ],
+      "links": [{ "person": "NG0", "role": "Owner" }, { "person": "NG1", "role": "Policy setter" }, { "person": "NS0", "role": "Regulator" }, { "person": "NR0", "role": "Customer / developer" }]
+    },
+    { "caseKey": "RL-TWO-ROLES-MEETING", "fr018Item": 2, "kind": "two-roles-one-person",
+      "records": [
+        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 0 },
+        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 1 },
+        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 2 },
+        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 3 },
+        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 4 },
+        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 5 }
+      ],
+      "personRoles": [
+        { "person": "NG0", "roles": ["Policy setter", "Regulator"] }, { "person": "NG1", "roles": ["Owner", "Customer / developer"] },
+        { "person": "NS0", "roles": ["Policy setter", "Owner"] }, { "person": "NR0", "roles": ["Regulator", "Customer / developer"] },
+        { "person": "NG0", "roles": ["Owner", "Customer / developer"] }, { "person": "NG1", "roles": ["Policy setter", "Regulator"] }
+      ]
+    },
+    { "caseKey": "RL-THREE-ROLES", "fr018Item": 2, "kind": "three-roles-one-meeting",
+      "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 6 }],
+      "links": [{ "person": "NG0", "role": "Owner" }, { "person": "NG0", "role": "Policy setter" }, { "person": "NG0", "role": "Regulator" }]
+    },
+    { "caseKey": "RL-CLIENT-ROLES", "fr018Item": 3, "kind": "client-roles-on-internal-people",
+      "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 8 },
+                  { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 9 }],
+      "links": [{ "person": "internal", "role": "Account liaison (placeholder)" }]
+    },
+    { "caseKey": "RL-RETIRED-ROLE", "fr018Item": 4, "kind": "retired-role-link",
+      "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 10 }],
+      "links": [{ "person": "NG1", "role": "Former Liaison" }]
+    },
+    { "caseKey": "RL-SCOPE-SPREAD", "fr018Item": 5, "kind": "regulator-in-both-scopes",
+      "recordLinks": [
+        { "record": { "type": "interaction", "status": "confirmed", "scope": "network", "sensitivity": "sensitive", "pick": 0 }, "person": "NG0", "role": "Regulator" },
+        { "record": { "type": "interaction", "status": "confirmed", "scope": "network", "sensitivity": "restricted", "pick": 0 }, "person": "NG0", "role": "Regulator" },
+        { "record": { "type": "interaction", "status": "confirmed", "scope": "retail-facing", "sensitivity": "general", "pick": 0 }, "person": "RG0", "role": "Regulator" },
+        { "record": { "type": "interaction", "status": "confirmed", "scope": "retail-facing", "sensitivity": "sensitive", "pick": 0 }, "person": "RG0", "role": "Regulator" },
+        { "record": { "type": "interaction", "status": "confirmed", "scope": "retail-facing", "sensitivity": "restricted", "pick": 0 }, "person": "RG0", "role": "Regulator", "canary": true }
+      ]
+    },
+    { "caseKey": "RL-HIDDEN-ONLY-LINK", "fr018Item": 5, "kind": "only-regulator-link-is-hidden",
+      "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 11 }],
+      "links": [{ "person": "RG0", "role": "Regulator" }]
+    },
+    { "caseKey": "RL-ROLES-SEEN-DIFF", "fr018Item": 8, "kind": "lens-differs-from-roles-seen",
+      "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 12 }],
+      "links": [{ "person": "NG1", "role": "Owner" }, { "person": "NG0", "role": "Regulator" }],
+      "subjectPerson": "NG1", "role": "Regulator"
+    },
+    { "caseKey": "RL-NO-LINK", "fr018Item": 9, "kind": "record-with-no-person-link",
+      "records": [{ "type": "document", "scope": "network", "sensitivity": "general", "pick": 1, "unlinked": true }], "links": []
+    },
+    { "caseKey": "RL-MIXED-TYPE", "fr018Item": 10, "kind": "some-linked-commitments-have-the-role",
+      "records": [
+        { "type": "commitment", "scope": "network", "sensitivity": "general", "pick": 1, "unlinked": true },
+        { "type": "commitment", "scope": "network", "sensitivity": "general", "pick": 2, "unlinked": true },
+        { "type": "commitment", "scope": "network", "sensitivity": "general", "pick": 3, "unlinked": true }
+      ],
+      "personRoles": [{ "person": "NG0", "roles": ["Regulator"] }, { "person": "NG0", "roles": ["Owner"] }, { "person": "NG0", "roles": ["Customer / developer"] }],
+      "subjectPerson": "NG0", "role": "Regulator"
+    }
+  ],
+  "choices": {
+    "singleRoles": ["Owner", "Policy setter", "Regulator", "Customer / developer"],
+    "clientRoles": ["Distributor", "Account liaison (placeholder)"],
+    "retiredRole": "Former Liaison",
+    "pair": { "internalRole": "Distributor", "externalRole": "Regulator" }
+  },
+  "roleAdmin": { "addedRole": "Trial stakeholder role", "renamedTo": "Trial stakeholder role (renamed)" },
+  "suggestionCap": { "pendingRows": 25, "internalLinks": 1, "wideDraftLinks": 38, "perRowLinks": 2, "maxLinks": 39 },
+  "volume": {
+    "records": { "count": 101, "type": "issue", "role": "Regulator", "person": "volume person", "listedPerType": 100 },
+    "people": { "count": 301, "organisation": "Volume Unit (placeholder)", "rollUpLimit": 300 }
+  }
+}

@@ -19,10 +19,10 @@
 | `listLinkedRecords` (person) | F-014's person linked-list reads + `ceil(C / 30)` link reads + one for each further page of 100 links, where `C` is the candidate records; TS-24 works `C` out from the pack and asserts the sum | R-05: links are read by `artefact` 30 ids a call |
 | `listLinkedRecords` (organisation) | as person, plus F-014's roll-up (≤ 3 pages of 100 people) | R-05 |
 | `getTimeline` with `lens` | F-016's post-filtered budget, unchanged | the lens joins the existing role post-filter |
-| `listRemovedInteractions`, `listRecords`, `searchRecords` with lens | ≤ 50 link pages per chosen role (`maxPages` 50) + ≤ 50 pages of the list itself; on the Local pack one page for every started 100 rows of each | R-06 |
-| `listRoleSuggestions` | ≤ 8 | interaction, suggestions, links, people, roles, two field modes, switch |
-| `updateInteraction` (draft, suggestions present) | F-016's + ≤ 5 | settings (3), suggestions (1), suggested people (1) |
-| `confirmInteraction` | F-016's + ≤ 4; the hidden-links question stays one call | settings (3), suggestions (1) |
+| `listRemovedInteractions`, `listRecords`, `searchRecords` with lens | ≤ 50 link pages per chosen role (`maxPages` 50) + ≤ 50 pages of the list itself, matched on ids and decision facts first (W2); then **one** read of the asked fields for the shown page only, logged as one read. On the Local pack one page for every started 100 rows of each | R-06; G3 note W2 |
+| `listRoleSuggestions` | ≤ 8, and a draft with no pending suggestion makes no settings read (≤ 3: interaction, links, suggestions); the two field modes and the switch are read only when a pending suggestion exists (W3) | interaction, suggestions, links, people, roles, two field modes, switch; G3 note W3 |
+| `updateInteraction` (draft, suggestions present) | F-016's + ≤ 5; none for settings when no suggestion is pending (W3) | settings (3), suggestions (1), suggested people (1) |
+| `confirmInteraction` | F-016's + ≤ 4; the hidden-links question stays one call; settings (3) only when a pending suggestion exists (W3) | settings (3), suggestions (1) |
 
 ## Dependency down
 

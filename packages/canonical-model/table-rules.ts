@@ -9,6 +9,11 @@ export type ScopeRule =
   | { kind: "child-of"; parentField: string; parentTables: readonly TableName[] }
   /** The link takes the stricter of its artefact and its person (RS-03). */
   | { kind: "link-stricter"; artefactField: string; personField: string }
+  /**
+   * F-015 RS-21: a role suggestion takes the stricter access of the record it is about and the person it names, as a
+   * link does (RS-03). With no person (a suggestion for another field) it follows its target, as `child-of` does.
+   */
+  | { kind: "suggestion-stricter"; parentField: string; personField: string }
   /** A reference row is hub-wide and general; only an administrator writes it. */
   | { kind: "reference" }
   /** F-008's four tables: hub-wide and restricted, because only the hub service and the compliance reviewer read them. */
@@ -48,7 +53,7 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "briefing-pack": { kind: "no-parent" },
   "briefing-source": { kind: "child-of", parentField: "briefingPack", parentTables: ["briefing-pack"] },
   // The target of a suggestion can be a record of any table, so the parent field names it.
-  "ai-suggestion": { kind: "child-of", parentField: "targetRecord", parentTables: [] },
+  "ai-suggestion": { kind: "suggestion-stricter", parentField: "targetRecord", personField: "suggestedPerson" },
   "knowledge-session": { kind: "no-parent" },
   "migration-batch": { kind: "no-parent" },
   "migration-row": { kind: "child-of", parentField: "migrationBatch", parentTables: ["migration-batch"] },

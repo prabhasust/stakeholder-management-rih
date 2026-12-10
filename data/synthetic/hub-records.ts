@@ -101,6 +101,8 @@ const KIND_CODES = {
   // F-024 (T019): a document's links to further records, and its change history.
   "document-link": { prefix: "DLK", guid: "001a" },
   "document-history": { prefix: "DHI", guid: "001b" },
+  // F-015 (T011): a pending or decided role suggestion of an interaction draft (table srih_aisuggestion).
+  "ai-suggestion": { prefix: "AIS", guid: "001c" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -116,6 +118,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "capture-rate": "srih_capturerates",
   "commitment-history": "srih_commitmenthistories",
   "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
+  "ai-suggestion": "srih_aisuggestions",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -129,6 +132,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "capture-rate": "srih_capturerateid",
   "commitment-history": "srih_commitmenthistoryid",
   "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
+  "ai-suggestion": "srih_aisuggestionid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -186,7 +190,8 @@ interface Placement {
 // The pack's own interaction, commitment and document items are counted by kind (SYN-CHK-08) and a pack document is
 // routed to the files mock (R4), so the hub's own rows of those tables are kept apart.
 function packKindOf(table: HubKind): PackItem["kind"] {
-  if (table === "interaction") return "hub-interaction";
+  // A role suggestion belongs to an interaction draft, so it is routed with the hub's interactions (no schema change).
+  if (table === "interaction" || table === "ai-suggestion") return "hub-interaction";
   if (table === "commitment") return "hub-commitment";
   // A document's links and history are counted with the hub's own documents, not as kinds of their own (no schema change).
   if (table === "document" || table === "document-link" || table === "document-history") return "hub-document";

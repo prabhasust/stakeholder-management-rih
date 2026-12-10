@@ -1,5 +1,11 @@
 # Impact of gate review changes — F-015
 
+## G3 note W1 (added at the implement stage, T002)
+
+| Affected | What follows | Who acts |
+|---|---|---|
+| **F-049** | The scope-change action now re-sets role suggestions by RS-21 (CR-F015-03 A), but no route calls the action until F-049. F-015 tests it at connector level only (TS-27). F-049's plan must add the route test that moves an interaction and a person and reads the suggestion rows | Coordinator, at F-049 specify and plan |
+
 ## Plan feedback 1
 
 No task list exists yet, so none is invalidated. `spec.md` is unchanged, so G2 stays as it was. Each of the five

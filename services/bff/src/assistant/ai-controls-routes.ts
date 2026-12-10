@@ -170,6 +170,23 @@ export async function listAiFieldModesRoute(services: AiControlServices, call: A
   return { kind: "reply", body: { fieldModes } };
 }
 
+/** What a field's mode reads as for a caller that acts on it: the mode, or `unavailable` when it could not be read. */
+export type ReadFieldMode = "suggest" | "off" | "unavailable";
+
+/**
+ * F-015 CR-F015-05: the mode of one AI field, read as the signed-in user, for code that must act on it (F-015's role
+ * suggestions, F-016's confirm). It answers what `readAiFieldModeRoute` answers, without a route in between:
+ * `suggest` when no row is set (FS-AIG-02), `off` for an off row. Why `unavailable` is its own answer: a caller that
+ * cannot read the setting must show nothing and change nothing, so it fails closed; a field that is not on the
+ * AI-enabled list is the same, never `suggest`.
+ */
+export async function readAiFieldMode(store: UserRecordStore, table: string, column: string): Promise<ReadFieldMode> {
+  if (!isAiEnabledField(table, column)) return "unavailable";
+  const row = await fieldModeRow(store, table, column);
+  if (row === "unavailable") return "unavailable";
+  return row !== undefined && fieldModeOf(row)?.mode === "off" ? "off" : "suggest";
+}
+
 /** GET /api/v1/ai/field-modes/{table}/{column}: the field's mode, `suggest` when none is set (FS-AIG-02). */
 export async function readAiFieldModeRoute(services: AiControlServices, call: AiControlCall, table: string, column: string): Promise<RouteOutcome> {
   if (!isAiEnabledField(table, column)) return problem("bad_request", "column");

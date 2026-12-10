@@ -291,8 +291,10 @@ export interface InteractionStorePort {
   /**
    * F-016 CR-F016-09: whether the interaction has a link in use that the caller may not read. It says yes or no and
    * nothing else: no name and no count. F-021 CR-F021-13: `table` may also be `commitment`; it is `interaction` when left out.
+   * F-015 CR-F015-03 B: `hiddenWithoutRole` is true only when a link the caller may not read has no role; it is always
+   * false for a commitment, which has no such question.
    */
-  hasHiddenLinks(context: CallContext, id: string, table?: "interaction" | "commitment"): Promise<ConnectorResult<{ hidden: boolean }>>;
+  hasHiddenLinks(context: CallContext, id: string, table?: "interaction" | "commitment"): Promise<ConnectorResult<{ hidden: boolean; hiddenWithoutRole: boolean }>>;
 }
 
 export interface RelatedQuery {

@@ -73,7 +73,8 @@ const KIND_CLASS: Record<string, KindClass> = {
 // F-018 (CR-F018-02 part A, RS-21): the capture tables the records seed holds are business records that their owner
 // alone sees. They are kept out of KIND_CLASS, so the key writes visibility rows for them and no action rows: what a
 // capture owner may do is checked by F-018's own tests.
-const OWNER_ONLY_KINDS: ReadonlySet<string> = new Set(["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates"]);
+// F-015 (CR-F015-03 A, RS-21): a role suggestion is read by the owner of the draft it is about, so it is kept out of the actions too.
+const OWNER_ONLY_KINDS: ReadonlySet<string> = new Set(["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates", "srih_aisuggestions"]);
 const classOf = (kind: string): KindClass | undefined => (OWNER_ONLY_KINDS.has(kind) ? "business" : KIND_CLASS[kind]);
 
 /** The canonical table name of each entity set, as `access.hiddenFields` writes it (`table.field`). */
@@ -86,6 +87,7 @@ const FIELD_PREFIX: Record<string, string> = {
   // F-018: the capture tables, so a hidden field of one (captureItem.noteText) comes back empty.
   srih_captureitems: "captureItem", srih_calendaroptins: "calendarOptIn", srih_calendarreadpoints: "calendarReadPoint", srih_capturerates: "captureRate",
   srih_commitmenthistories: "commitmentHistory", srih_documentlinks: "documentLink", srih_documenthistories: "documentHistory",
+  srih_aisuggestions: "aiSuggestion",
 };
 
 // ---------------------------------------------------------------------------------------------

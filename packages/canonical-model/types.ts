@@ -373,6 +373,8 @@ export interface BriefingSource extends RecordBase {
 export interface AiSuggestion extends RecordBase {
   targetRecord?: string;
   field?: string;
+  /** F-015 RS-21: the person a role suggestion is about. Needed when `field` is "roles"; never changed after create. */
+  suggestedPerson?: string;
   /** Takes the data class of the target field named by targetRecord and field. */
   suggestedValue?: string | null;
   sources?: string;
@@ -636,7 +638,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText"]),
   "briefing-pack": fieldsOf<BriefingPack>()([...BASE_FIELDS, "subject", "timeFrame", "roleFilter", "status", "generatedBy", "generatedOn", "exportLink", "body"]),
   "briefing-source": fieldsOf<BriefingSource>()([...BASE_FIELDS, "briefingPack", "sourceRecord", "quotedLineReference"]),
-  "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedValue", "sources", "action", "user", "time"]),
+  "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedPerson", "suggestedValue", "sources", "action", "user", "time"]),
   "knowledge-session": fieldsOf<KnowledgeSession>()([...BASE_FIELDS, "participant", "facilitator", "date", "recordsProposed", "recordsConfirmed", "transcriptLink"]),
   "migration-batch": fieldsOf<MigrationBatch>()([...BASE_FIELDS, "source", "status"]),
   "migration-row": fieldsOf<MigrationRow>()([...BASE_FIELDS, "migrationBatch", "status", "matchResult", "verified", "rowData"]),
