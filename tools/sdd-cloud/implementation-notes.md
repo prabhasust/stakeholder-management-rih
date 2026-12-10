@@ -560,6 +560,24 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### Item 5(b): the driver reads DLG-001 from the base branch, as a patch (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner's OK (about 05:00).
+  - On 10 Dec, F-040's `sdd approve --by claude-coordinator` was refused as "a bot or agent
+    account": its worktree had no copy of DLG-001.
+- **Why a patch:** the repository's guard hook does not let this session write
+  `tools/sdd_governed.py`, and an OK relayed by another session does not lift a hook.
+  - The proposal is `docs/proposals/delegation-from-base-branch.md`, with its patch beside it.
+- **The change:** `delegated_agent` reads DLG-001 as committed at HEAD of the main checkout that the
+  folder belongs to (`git rev-parse --git-common-dir`, then `git show HEAD:<path>`). Outside git, it
+  reads the file as it is. The rest of the bot check is unchanged.
+- **Observed:** a scratch copy of the unpatched module gives `False` for a worktree older than
+  DLG-001. The patched module gives `True`.
+- **Not changed (human-owned, outside the OK):** `governance/scripts/check_gate.py`
+  `is_delegated_agent` reads the same way, from the folder it checks (Inferred risk, not seen).
+- **Tests:** `test_delegation_from_base.py`, 6 tests. They apply the patch to a copy of the module.
+  Once the owner has applied it, they run on the module as it is.
+
 ### Item 5(a): `sdd-cloud decide --accept-blocking` (11 Dec 2026)
 
 - **Asked by** the coordinator, relaying the owner's OK (about 05:00).
