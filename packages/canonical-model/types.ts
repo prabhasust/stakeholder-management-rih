@@ -170,6 +170,60 @@ export interface CommitmentHistory extends RecordBase {
   actedOn?: string;
 }
 
+/** The tables a feed item, a follow, a mention or a noted mark can be about (F-035 data-model §1). */
+export type ActivityRecordTable = "person" | "organisation" | "issue" | "commitment";
+
+/** One change to a record, as the hub wrote it. Created and read, never changed (RS-25). No value of any field is kept. */
+export interface Activity extends RecordBase {
+  recordTable?: ActivityRecordTable;
+  record?: string;
+  change?: "created" | "owner-added" | "owner-removed" | "moved-organisation" | "interaction-confirmed" | "details-updated"
+    | "status-changed" | "due-date-changed" | "owner-changed" | "text-updated" | "stakeholder-linked" | "archived";
+  occurredOn?: string;
+  /** The hub user who made the change; null for an entry the hub wrote itself. */
+  actor?: string | null;
+  actorName?: string | null;
+  fieldNames?: string | null;
+  newValue?: string | null;
+  person?: string | null;
+  ownerRole?: "primary" | "secondary" | null;
+  relatedTable?: "organisation" | "interaction" | "person" | null;
+  related?: string | null;
+}
+
+/** A user following a record. Only that user reads it (RS-26). */
+export interface Follow extends RecordBase {
+  follower?: string;
+  recordTable?: "person" | "organisation" | "issue";
+  record?: string;
+  following?: boolean;
+  since?: string;
+  stoppedOn?: string | null;
+}
+
+/** One notice to one colleague. No free text. Created and read, never changed (RS-25); read only by its two parties (RS-26). */
+export interface Mention extends RecordBase {
+  mentionKey?: string;
+  author?: string;
+  authorName?: string;
+  recipient?: string;
+  recordTable?: ActivityRecordTable;
+  record?: string;
+  sentOn?: string;
+}
+
+/** A user's "Noted" on a feed item. Read by the one who noted and by the item's author (RS-26). */
+export interface NotedMark extends RecordBase {
+  notedBy?: string;
+  itemAuthor?: string | null;
+  itemKind?: "change" | "commitment-change" | "overdue" | "mention";
+  itemId?: string;
+  recordTable?: ActivityRecordTable;
+  record?: string;
+  noted?: boolean;
+  notedOn?: string;
+}
+
 export interface Risk extends RecordBase, Responsible {
   title?: string;
   category?: string;
@@ -494,6 +548,10 @@ export interface TableTypes {
   "position-version": PositionVersion;
   commitment: Commitment;
   "commitment-history": CommitmentHistory;
+  activity: Activity;
+  follow: Follow;
+  mention: Mention;
+  "noted-mark": NotedMark;
   risk: Risk;
   "risk-escalation": RiskEscalation;
   "escalation-event": EscalationEvent;
@@ -535,6 +593,8 @@ export const TABLE_NAMES = [
   "risk-escalation", "escalation-event", "risk-relation",
   // F-021 CR-F021-01 part C: one table that hangs from a commitment.
   "commitment-history",
+  // F-035 CR-F035-01: four tables that hang from a person, an organisation, an issue or a commitment.
+  "activity", "follow", "mention", "noted-mark",
 ] as const satisfies readonly TableName[];
 
 /** The four tables F-008 adds (CR-F008-03). They are not business records, so they are not in `TABLE_NAMES`. */
@@ -581,6 +641,10 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
   commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction", "removal", "dueDateSetOn", "closedBy", "closedOn"]),
   "commitment-history": fieldsOf<CommitmentHistory>()([...BASE_FIELDS, "commitment", "field", "fromValue", "toValue", "closureNote", "actedBy", "actedOn"]),
+  activity: fieldsOf<Activity>()([...BASE_FIELDS, "recordTable", "record", "change", "occurredOn", "actor", "actorName", "fieldNames", "newValue", "person", "ownerRole", "relatedTable", "related"]),
+  follow: fieldsOf<Follow>()([...BASE_FIELDS, "follower", "recordTable", "record", "following", "since", "stoppedOn"]),
+  mention: fieldsOf<Mention>()([...BASE_FIELDS, "mentionKey", "author", "authorName", "recipient", "recordTable", "record", "sentOn"]),
+  "noted-mark": fieldsOf<NotedMark>()([...BASE_FIELDS, "notedBy", "itemAuthor", "itemKind", "itemId", "recordTable", "record", "noted", "notedOn"]),
   risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedBy", "escalatedOn"]),
   "risk-escalation": fieldsOf<RiskEscalation>()([...BASE_FIELDS, "risk", "entryType", "level", "actedBy", "actedOn", "note"]),
   "escalation-event": fieldsOf<EscalationEvent>()([...BASE_FIELDS, "risk", "riskTitle", "riskRating", "level", "flaggedBy", "flaggedOn", "recipients", "notNotifiedCount"]),

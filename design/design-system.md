@@ -560,6 +560,25 @@ screen is built. F-051 builds the parts its own screens use, and the owning feat
 
 Each is added to §8 when it is built, and reviewed in the browser like the first screen.
 
+**Feed and light social patterns (F-035; CR-F035-06, accepted as written by the product owner delegate, DEC-F035-04).**
+All four use existing tokens in light, dark and contrast, except the one component token named in item 2. None shows a
+count, a score, a rank or an opinion.
+
+1. **Feed card** (`FeedCard`, built by F-035). A §8 `Card` holding, in this order: the actor (`Avatar` and name, "You"
+   for the signed-in user, or "System"), one sentence with a link to the record, the sensitivity badge (lock icon and
+   level name), the relative time (the exact date and time show on hover and on keyboard focus), the trust strip (the
+   same facts as the record page), an actions row, and "Noted by" when it applies. There is no summary text: the sentence
+   comes from `feed-words.ts` and never from the record's own words.
+2. **System entry.** The same card with the surface `component.feed.system.background` (→ `color.surface.alt`), the
+   system icon and the word "System", and no avatar. This is the one new component token
+   (`packages/design-tokens/component-tokens.ts`).
+3. **Noted toggle and Follow.** Toggle buttons with an icon and a word, and `aria-pressed`. "Noted" shows a tick and the
+   word; "Follow" shows the follow icon, and "Following" after it is on. No toast, no count and no other
+   acknowledgement. State is never by colour alone.
+4. **Colleague picker** (`ColleaguePicker`). A combobox with a search field and removable chips (`RemovableChip`); at
+   most 10 colleagues. Arrow keys move through the list, Enter picks, Backspace and the chip's remove button take one
+   away; the list is announced to a screen reader.
+
 ### 12.6 Scatter map and count grid (F-025; CR-F025-06, accepted for build at G3 on 9 Dec 2026)
 
 Two patterns for the relationship screens. Both show status by icon and word, never by colour alone, and both have a

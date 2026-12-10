@@ -54,6 +54,9 @@ const RULES: MockRule[] = [
   { ruleId: "RS-23", summary: "The reminder check persona reads only the listed commitment facts, the informed people, the commitment.reminders setting and, for a general commitment only, the title; any other column, table or write is refused with 403." },
   // F-025 CR-F025-02: the next free id after F-021's RS-22 and RS-23 (F-021 merged first, so F-025's rule moved from RS-22).
   { ruleId: "RS-24", summary: "Rows of srih_assessments are created and read only: every change, archive and delete is refused with 403, for every user; a create with an id that exists is refused with 412." },
+  // F-035 CR-F035-01. RS-25 and RS-26 are the next free ids after F-025's RS-24.
+  { ruleId: "RS-25", summary: "Rows of srih_activities and srih_mentions are created and read only: every change, archive and delete is refused with 403, for every user. A row of srih_follows, srih_mentions or srih_notedmarks takes the scope and sensitivity of its record (RS-02)." },
+  { ruleId: "RS-26", summary: "A row of srih_follows, srih_mentions or srih_notedmarks is seen only by the hub users its party columns name; for anyone else it is as missing (404, left out of lists, search and counts), before scope and level are judged. A create names the caller in its first party column or is answered as missing." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

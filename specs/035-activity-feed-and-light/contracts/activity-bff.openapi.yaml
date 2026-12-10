@@ -68,7 +68,7 @@ paths:
         Records with following true whose record the caller may open now, by name then id. A follow kept while the caller
         cannot open its record is not listed and not counted (FR-013).
       x-srih-door-kind: read
-      x-srih-access-probe: activity-following
+      x-srih-access-probe: records-interface
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/PageSize'
@@ -377,7 +377,7 @@ components:
       name: filter
       in: query
       required: false
-      description: all (default), followed, owned or mentioned (FR-005).
+      description: all (default), followed, owned or mentioned (FR-005). A fixed list of four words, not a table's field list; it marks no field filterable or sortable (RDC-06).
       schema: {$ref: '#/components/schemas/FeedFilter'}
   responses:
     BadRequest:

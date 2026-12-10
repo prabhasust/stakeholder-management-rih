@@ -3,6 +3,8 @@
 // the HTTP layer sends it. RS-09 and RS-10 apply to every route here; RS-11 and RS-12 to writes.
 import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
 import { isOwnerOnlyTable, prepareOwnedCreate, refuseOwnedChange, refuseOwnedDelete } from "./capture-owner-rule";
+import { hubUserOf } from "./draft-rule";
+import { isPartyOnlyTable, refuseCreateInAnotherName } from "./party-only-rule";
 import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
 import { malformedPage, withDuplicateRow } from "./faults";
 import {
@@ -233,6 +235,9 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
   // RS-21 first: a create naming another user is answered before the store looks at anything.
   const owned = prepareOwnedCreate(context.userId, entitySet, body);
   if (owned.refusal) return owned.refusal;
+  // RS-26 (F-035): a follow, mention or noted mark is written in the caller's own name only.
+  const inAnotherName = refuseCreateInAnotherName(hubUserOf(context.user), entitySet, body);
+  if (inAnotherName) return inAnotherName;
   // The caller picked the id, so a retried create must not make a second record (412 = it exists).
   if (context.store.find(entitySet, id)) return preconditionFailedReply("A record with this id already exists.");
   const outcome = prepareCreate(context, entitySet, id, owned.body);
@@ -356,7 +361,8 @@ export function countRecordsByScope(caller: AccessLogCaller, entitySet: string, 
   const cell = COUNT_FILTER.exec(filter ?? "");
   if (!cell) return badRequestReply("SRIH:RS-17:$filter The filter must name one scope and one sensitivity.");
   // RS-21 (F-018): owner-only rows are not counted; the service identity learns nothing about them.
-  if (isOwnerOnlyTable(entitySet)) return { status: 200, body: "0", headers: { "content-type": "text/plain" } };
+  // RS-26 (F-035): party-only rows are not counted either.
+  if (isOwnerOnlyTable(entitySet) || isPartyOnlyTable(entitySet)) return { status: 200, body: "0", headers: { "content-type": "text/plain" } };
   const [, scope, sensitivity] = cell;
   const count = caller.store.rowsOf(entitySet).filter((row) => {
     const access = accessOf(row);

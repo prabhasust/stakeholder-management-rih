@@ -270,3 +270,11 @@ I again could not re-run any test, because `npx vitest` needs approval in this s
 The log has no assertion text, so none of these causes is confirmed.
 
 **Next human action:** decide whether to keep the regenerated `data/synthetic/` files. Then re-run `f009-pack`, `commitment-pack` and the started-system file one at a time, with a longer timeout for the 5 s cases.
+
+## Update (fix-failures, this attempt)
+
+I could not re-run any test: `npx vitest` needs approval in this session and I did not bypass it. I changed no code or test.
+
+**Observed in `.sdd-verify/verify.log`:** lint and type-check pass. The `test` step shows no assertion text and no summary line. Many system, integration and security files (for example `register-move`, `register-person-page`, `capture-opt-in`, `capture-scenarios`, `saas-webhook-refusals`) show every test skipped, which points to a shared start-up failure, probably the regenerated `data/synthetic/` files (about 50 uncommitted modifications).
+
+**Next human action:** decide whether to keep the uncommitted `data/synthetic/` changes, then re-run one all-skipped file on its own to read its start-up error.

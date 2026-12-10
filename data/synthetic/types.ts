@@ -28,7 +28,9 @@ export interface PackItem {
     // F-018: the capture records.
     | "capture-item" | "calendar-opt-in" | "calendar-read-point" | "capture-rate"
     // F-021 (T024): a commitment's history of due date, owner and status changes.
-    | "commitment-history";
+    | "commitment-history"
+    // F-035 (T009): the feed's entries, follows, mentions and noted marks.
+    | "activity" | "follow" | "mention" | "noted-mark";
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
   hubRecord?: HubRecordMeta;
   /** The seeded hub user accountable for a hub-only record (FR-021). */

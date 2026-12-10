@@ -4,7 +4,7 @@
 import type { RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import { entitySetOf, vendorColumnOf } from "../../../../connectors/record-store/mapping";
 import {
-  kindClassOf, opinionFieldsOfCanonicalModel, ownerFieldOf, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
+  kindClassOf, opinionFieldsOfCanonicalModel, ownerFieldOf, partyColumnsOf, type RecordFacts, type Scope, type Sensitivity, type UserAccess,
 } from "../../../../packages/access-model";
 import { TABLE_RULES } from "../../../../packages/canonical-model/table-rules";
 import { currentAssignments } from "../register/owners";
@@ -33,7 +33,9 @@ export function factFieldsOf(table: TableName): string[] {
   const readable = readableFieldsOf(table);
   // F-018: an owner-only table also needs its owner field, or the row would count as nobody's.
   const owner = ownerFieldOf(storeTableOf(table));
-  return [...FACT_FIELDS, ...(owner ? [owner] : [])].filter((field) => readable.includes(field));
+  // F-035: a party-only table also needs every party field, and the activity table its `actor`.
+  const parties = partyColumnsOf(storeTableOf(table)) ?? [];
+  return [...FACT_FIELDS, ...(owner ? [owner] : []), ...parties, ...(table === "activity" ? ["actor"] : [])].filter((field) => readable.includes(field));
 }
 
 /** The fields to ask the store for: the caller's (all of them when none are named), plus the facts the decision needs. */
@@ -50,8 +52,13 @@ export function factsOf(table: TableName, record: RecordFields, linkedDraftOwner
   // settings target is, so the only question left is the role's right (F-014 T035).
   const configuration = kindClass === "configuration";
   const ownerField = ownerFieldOf(storeTable);
+  const partyFields = partyColumnsOf(storeTable);
+  const parties = partyFields?.flatMap((field) => text(record[field]) ?? []);
   return {
     owner: ownerField ? text(record[ownerField]) : undefined,
+    // F-035: everyone a party-only row names, and who wrote it (its first party field; an entry's `actor`).
+    parties,
+    actor: partyFields ? text(record[partyFields[0]]) : table === "activity" ? text(record.actor) : undefined,
     table: storeTable,
     kindClass,
     scope: (text(record.scope) ?? (configuration ? "hub-wide" : undefined)) as Scope | undefined,

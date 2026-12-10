@@ -30,9 +30,10 @@ function sampleValue(table: TableName, field: string): unknown {
 }
 
 describe("T-MAP-01 every table is mapped", () => {
-  it("knows the entity set of each of the 29 tables, and the table of each entity set", () => {
-    // The 25 tables of FS section 5.2, F-023's three that hang from a risk (CR-F023-01) and F-021's commitment history (CR-F021-01).
-    expect(TABLE_NAMES).toHaveLength(29);
+  it("knows the entity set of each of the 33 tables, and the table of each entity set", () => {
+    // The 25 tables of FS section 5.2, F-023's three that hang from a risk (CR-F023-01), F-021's commitment history
+    // (CR-F021-01) and F-035's four: activity, follow, mention and noted mark (CR-F035-01).
+    expect(TABLE_NAMES).toHaveLength(33);
     for (const table of TABLE_NAMES) expect(tableOfEntitySet(entitySetOf(table)), table).toBe(table);
   });
 

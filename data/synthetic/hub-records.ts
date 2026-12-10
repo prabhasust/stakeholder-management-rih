@@ -98,6 +98,11 @@ const KIND_CODES = {
   "capture-rate": { prefix: "CRT", guid: "0018" },
   // F-021 (T024): a commitment's history of due date, owner and status changes. 0019, as F-018 merged first with 0015 to 0018.
   "commitment-history": { prefix: "CHI", guid: "0019" },
+  // F-035 (T009): the feed's entries, follows, mentions and noted marks. 001a to 001d are the next free codes after F-021's.
+  activity: { prefix: "ACT", guid: "001a" },
+  follow: { prefix: "FOL", guid: "001b" },
+  mention: { prefix: "MEN", guid: "001c" },
+  "noted-mark": { prefix: "NTD", guid: "001d" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -112,6 +117,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "capture-item": "srih_captureitems", "calendar-opt-in": "srih_calendaroptins", "calendar-read-point": "srih_calendarreadpoints",
   "capture-rate": "srih_capturerates",
   "commitment-history": "srih_commitmenthistories",
+  activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -124,6 +130,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "capture-item": "srih_captureitemid", "calendar-opt-in": "srih_calendaroptinid", "calendar-read-point": "srih_calendarreadpointid",
   "capture-rate": "srih_capturerateid",
   "commitment-history": "srih_commitmenthistoryid",
+  activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
 };
 
 function rowId(kind: HubKind, number: number): string {

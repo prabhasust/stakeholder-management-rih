@@ -72,7 +72,11 @@ const KIND_CLASS: Record<string, KindClass> = {
 // alone sees. They are kept out of KIND_CLASS, so the key writes visibility rows for them and no action rows: what a
 // capture owner may do is checked by F-018's own tests.
 const OWNER_ONLY_KINDS: ReadonlySet<string> = new Set(["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates"]);
-const classOf = (kind: string): KindClass | undefined => (OWNER_ONLY_KINDS.has(kind) ? "business" : KIND_CLASS[kind]);
+// F-035: the feed's rows (activity, follow, mention, noted mark) are business records. Like the capture tables they
+// are kept out of KIND_CLASS, so the key writes visibility rows for them and no action rows: the feed's own tests
+// (and its answer key) judge who sees which feed entry.
+const FEED_KINDS: ReadonlySet<string> = new Set(["srih_activities", "srih_follows", "srih_mentions", "srih_notedmarks"]);
+const classOf = (kind: string): KindClass | undefined => (OWNER_ONLY_KINDS.has(kind) || FEED_KINDS.has(kind) ? "business" : KIND_CLASS[kind]);
 
 /** The canonical table name of each entity set, as `access.hiddenFields` writes it (`table.field`). */
 const FIELD_PREFIX: Record<string, string> = {
@@ -84,6 +88,8 @@ const FIELD_PREFIX: Record<string, string> = {
   // F-018: the capture tables, so a hidden field of one (captureItem.noteText) comes back empty.
   srih_captureitems: "captureItem", srih_calendaroptins: "calendarOptIn", srih_calendarreadpoints: "calendarReadPoint", srih_capturerates: "captureRate",
   srih_commitmenthistories: "commitmentHistory",
+  // F-035: the feed's tables.
+  srih_activities: "activity", srih_follows: "follow", srih_mentions: "mention", srih_notedmarks: "notedMark",
 };
 
 // ---------------------------------------------------------------------------------------------

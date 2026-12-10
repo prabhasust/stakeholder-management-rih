@@ -13,6 +13,8 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "risk-escalation": "business", "escalation-event": "business", "risk-relation": "business",
   // F-021 CR-F021-02 part B (T009 expects it, T010 builds it): a commitment's history is of the history class `business`.
   "commitment-history": "business",
+  // F-035 CR-F035-02 part B: the four tables of the feed, follows, mentions and noted marks are class `business`.
+  activity: "business", follow: "business", mention: "business", "noted-mark": "business",
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
   "migration-row": "business",
