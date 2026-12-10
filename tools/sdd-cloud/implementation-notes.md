@@ -107,6 +107,11 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   (PROPOSAL) until Ctrl-C.
   - It lists all of `events/` each time. That is fine at this size; listing by date is the step
     if the bucket grows.
+- **Where the code is:** the task names `events.py`, `cli.py` and `backends/gcp.py`.
+  - `status` and `watch` are in a new `monitoring.py`, which keeps `cli.py` to argument handling.
+  - `logs` stays in `cloud_logs.py`, where T041's live log already reads Cloud Logging through
+    `gcloud logging read`.
+  - `backends/gcp.py` did not need to change.
 
 ### T044, T045: the nightly suite, `sync-base`, `pull --nightly`
 
@@ -124,6 +129,29 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **`pull --nightly`** copies `result.json`, `log.txt` and `report.tar.gz` of every night to
   `.sdd/coordinator/nightly/<commit>/`.
 - **`status`** puts a failed newest nightly above the table, and a passed one below it.
+
+### T040: does `specify workflow resume` continue a killed run? No.
+
+- **How it was found (Observed, 10 Dec):** `test_resume_after_kill.py` runs a real Spec Kit
+  workflow with the `specify` on this laptop, 0.12.11, the version the image pins.
+  - The workflow has three shell steps. The second stands in for the agent step.
+  - The test kills the process group while step two runs, as Cloud Run ends a task.
+  - It then resumes the run.
+- **What happened:**
+  - The killed run's `state.json` still says `running`, on step `two`.
+  - `specify workflow resume` refuses it: only a `paused` or `failed` run can resume
+    (`WorkflowEngine.resume` in `specify_cli/workflows/engine.py`).
+  - With the state set to `failed` by hand, resume keeps step one and runs step two again
+    from its start, then step three.
+- **What this means for sdd-cloud:**
+  - Resume never continues inside a step. A killed agent step starts again from nothing.
+  - Resuming would also need the job to rewrite Spec Kit's own state file, which is not
+    sdd-cloud's to change.
+  - So a retry starts from the stage's inputs, as FR-32 says and the job already does.
+  - No retry-from-checkpoint setting is added.
+- **The test stays:** it skips where `specify` is not installed, so not in the image's tests.
+  If a later Spec Kit resumes a killed run, the test fails and says so, and this decision can
+  be taken again.
 
 ### T046: the phase 3 Terraform
 
