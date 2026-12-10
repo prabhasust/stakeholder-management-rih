@@ -8,6 +8,7 @@
 //   Retail-facing item, so the key lists it for the Retail engager, who may see it.
 // - S3, whose only item is hidden, gives the same reply as a visible person with no items: empty, total 0.
 // Fully green at T053.
+import { existsSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Tester } from "../../data/synthetic/accountability-layout";
 import type { DoorReply } from "../helpers/record-doors";
@@ -16,6 +17,9 @@ import {
   accountabilityKey, accountabilityLayout, caseItemId, callDoor, personWithNoItems, queryOf, testerId, viewsOf,
 } from "../support/accountability-doors";
 import { sweepProfilePath } from "../support/register-doors";
+import { RECORD_DOORS } from "../../mocks/ring-fence-probe/door-registry";
+import { SERVED_CONTRACTS } from "../../scripts/local-system/served-contracts";
+import { ACCOUNTABILITY_SURFACES } from "./ring-fencing-surfaces";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
@@ -89,4 +93,23 @@ describe("TS-04 a stakeholder whose items are all hidden looks like one with non
     expect(withoutName(s3)).toEqual(withoutName(empty));
     expect(s3.text).not.toContain(caseItemId("ACV-HIDDEN-ONLY"));
   }, 120_000);
+});
+
+describe("T054 the surfaces, the probe and the served list hold F-026 (FR-010, FR-017, SIM-MCK-16)", () => {
+  it("nfr_rf_01 the six F-026 surfaces are listed, each built by F-026 with a test that exists", () => {
+    expect(ACCOUNTABILITY_SURFACES.map((surface) => surface.id)).toEqual([
+      "accountability-list", "accountability-board", "accountability-board-table", "accountability-owner-choices",
+      "accountability-stakeholder-filter", "accountability-role-filter",
+    ]);
+    for (const surface of ACCOUNTABILITY_SURFACES) {
+      expect(surface.builtBy, surface.id).toBe("F-026");
+      expect(existsSync(surface.checkedBy), surface.checkedBy).toBe(true);
+    }
+  });
+
+  it("fr_017 the probe asks the three doors and the served list holds the F-026 contract", () => {
+    for (const door of ["accountability-list", "accountability-board", "accountability-owners"]) expect(RECORD_DOORS, door).toContain(door);
+    expect(SERVED_CONTRACTS.filter((contract) => contract.feature === "F-026").map((contract) => contract.path))
+      .toEqual(["specs/026-accountability-view/contracts/accountability-bff.openapi.yaml"]);
+  });
 });
