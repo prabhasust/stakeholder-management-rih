@@ -1,5 +1,5 @@
 // F-027 T053 (T-PV-01; FR-021, FR-022, FR-023, FS-RPT-06): saving, reopening, renaming and deleting a personal view
-// through the started system, its limits, and the row the store holds.
+// through the started system, its limits, a repeated request, and the row the store holds.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FIXED_VIEWERS } from "../../data/synthetic/reports-answer-key";

@@ -1,3 +1,34 @@
+# Impact of PR feedback 1 on other artefacts (F-027)
+
+**Ready for review (G5).** Prepared 2026-12-10. `S/` means `specs/027-dashboards-and-role-based/`. Reasons and Reviewer
+notes are in `S/implementation-notes.md`, "PR feedback 1".
+
+## Changed in this round
+
+| File | Change | Re-approval |
+|---|---|---|
+| `S/tasks.md` | T073 to T079 ticked; nothing else | G4 stale for ticks: code gate |
+| `data/synthetic/answer-key/reports-answer-key.json` | Open-ended default period (T074), by `npm run generate`; no seed changed | code gate |
+| `governance/packs/027-dashboards-and-role-based/G5-pack.md` | Rebuilt for this round | G5 |
+
+## Plan documents now behind the code (not edited)
+
+| File | What is out of date | Who and when |
+|---|---|---|
+| `S/data-model.md` §2.2, §2.3, §4.6 | Open-ended period (T074) | Re-approval at the code gate |
+| `S/data-model.md` §7 | Headline totals table; long tables over several slides | Re-approval at the code gate |
+| `S/quickstart.md` step 17 | `npm run probe` needs `--reports-door <plan>` to test reports | Next revision |
+| `S/contracts/reports-port.md`, DEC-F027-06 | No change made; breaker proposal waits for the architect | Architect |
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/027-dashboards-and-role-based/review/pr-feedback-1.md` | pass 1 | not hashed |
+| `specs/027-dashboards-and-role-based/reviews/pr-review.md` | pass 1 | not hashed |
+
+---
+
 # Impact of plan feedback 1 on other artifacts (F-027)
 
 **Ready for review (G3).**

@@ -266,9 +266,9 @@ Differences from the specifications:
 
 - The key states T-RF-01 for the planted row ACCESS-018 only; the per-row verdicts of the sweep are the key's T-SEED-07 entries.
 - Filter choices for the owner are `me` and `any` (task T030); data-model §2.4 names `me` only.
-- Default page size 25 and default period 12 months are constants, not the profile settings of data-model §11.
+- Default page size 25 and default period 12 months were constants; T076 made them settings.
 - A backend started with no cursor key answers 503 on the dashboard routes.
-- The `reports` probe door is registered as a list with its requests, as the record and capture doors are. F-043's seven-door run has no adapter for it and still reports it "not tested" until T071.
+- The `reports` probe door is registered as a list with its requests, as the record and capture doors are. F-043's seven-door run tries it with `--reports-door <plan>` (T077).
 
 Assumptions (the more restrictive choice was taken):
 
@@ -353,7 +353,7 @@ to `package.json`, as the other picture runs have). A normal browser run only ch
 | 13, 14 | The `reports-fault-*` and `reports-refresh` tests, which set the mock's fault directly, not through `npm run scenario` |
 | 15 | `unit/reports-settings` only: the unattended run may not set a variable in front of a command |
 | 16 | The offline run (T064) |
-| 17 | **Differs:** `npm run probe` reports the reports door `not-tested`; it is probed by `system/access-probe-reports` |
+| 17 | **Differs:** `npm run probe` alone reports the reports door `not-tested`; with `--reports-door <plan>` it tests it (`system/access-probe-reports`, T077) |
 | 18 | `npm run test:perf:dashboards`: 3 passed. The planted-delay case passes by finding the view late |
 
 ## Phase 12: the offline run (T064)
@@ -420,8 +420,8 @@ and start with `reports-`; the prefix is left out here.
 
 **ASSUMPTION** (each fails closed; a person may change any of them at the code gate):
 
-- A repeat of a successful export returns 200, the first request id and no file or `Content-Disposition` (the T050 proposal). A repeated refusal returns the first 403 and is not logged again; F-006's own routes log a repeat, T050 says not to.
-- The footer says "SIMULATED DATA" when the reports part runs against its mock. No sandbox wiring exists yet.
+- A repeat of a successful export returns 200, the first request id and no file or `Content-Disposition` (the T050 proposal). A repeat is now decided again first, and a refused repeat is refused and logged (T073, replacing the T050 proposal).
+- The footer says "SIMULATED DATA" in every connector mode but `live` (T078). No sandbox wiring exists yet.
 - A file is marked "Sensitive" when any record it counts is Sensitive now, else "General".
 - An escalated risk's level reads "Executive leadership team" or "Board" in a file; the screen's pill says "ELT".
 - An area with nothing to count is a heading row and no rows.
@@ -431,9 +431,9 @@ and start with `reports-`; the prefix is left out here.
 
 Files beyond the task list: `export-routes.ts`, `ooxml/office-package.ts`, `ooxml/pptx-template.ts`, `useReportDownload.ts`.
 
-**Office validity (Observed and limits):** each xlsx, docx and pptx is opened by the tests' own reader (zip entries with CRC), every XML part parses strictly, and content types, relationships and required parts are checked. Office itself was **not** tried, and neither was any other Office library (the sandbox refused the tools). A table of more than about 60 rows would overrun its slide; the seeded data has at most 37.
+**Office validity (Observed and limits):** each xlsx, docx and pptx is opened by the tests' own reader (zip entries with CRC), every XML part parses strictly, and content types, relationships and required parts are checked. Office itself was **not** tried, and neither was any other Office library (the sandbox refused the tools). A table of more than 40 rows now goes on over further slides.
 
-**`npm run probe` (Observed):** `result=incomplete`, `documentDoors=pass`, `outlookDoors=pass`, `reports` door `not-tested` (`door-not-present`). The seven-door run has no adapter for reports; the door is probed by `tests/system/access-probe-reports.test.ts` (every Retail-facing seeded user, all four ways: nothing of Network came back). Early warning against the mock, never evidence.
+**`npm run probe` (Observed before T077):** `result=incomplete`, `documentDoors=pass`, `outlookDoors=pass`, `reports` door `not-tested` (`door-not-present`). The seven-door run has no adapter for reports; the door is probed by `tests/system/access-probe-reports.test.ts` (every Retail-facing seeded user, all four ways: nothing of Network came back). Early warning against the mock, never evidence.
 
 ## Full suite (T002, T013, T064)
 
@@ -551,3 +551,64 @@ T061), then the checks and records (T045, T062 to T069).
 ## Verification fix attempt (10 Dec, 07:13)
 
 **Observed:** `npm test -- tests/system/register-write-faults.test.ts` fails 33 tests, all with "The seed GEN-022 has no review record yet" from `startSystem()`. The other started-system failures in `.sdd-verify/verify.log` have the same cause (`register-offline`, `records-offline`, the full-start tests). **Changed nothing.** The cause is the missing human-owned review records named in the G01 stop note above, which an agent must not write. No test was skipped or weakened. A person writes the two records, then verification is re-run.
+
+## PR feedback 1 (10 Dec): convergence tasks T073 to T079
+
+**One task per commit was not possible:** the commit command was refused in this session, so the changes are in the
+working tree, uncommitted (the driver's snapshot commits may hold parts of them).
+
+### First failing run
+
+| Task | Test | First run |
+|---|---|---|
+| T073 | `system/reports-idempotency`, `system/reports-personal-views` (a repeat after the right was removed) | Failed: the repeat was answered from the kept reply. "A repeat of a delete is answered once" states behaviour that already held, so it is not a fail-first test. |
+| T074 | `system/reports-figures` (fr_003, fr_004), `reports-filters` (default statement) | 3 failed |
+| T075 | `apps/web/src/shared/records/personal-views/RecordListViews.test.tsx` | Failed: no `recordTable` was saved |
+| T076 | `system/reports-filters` (settings), `features/dashboards/filter-choice.test.ts` | Failed. "An out-of-range setting keeps the defaults" passed at once (P10 gap). |
+| T077 | `system/access-probe-reports` (two seven-door cases) | 2 failed: `error=unknown-option` |
+| T078 | `system/reports-export-marking` (three connector modes) | 2 failed (simulated, sandbox); the `live` case passed at once (P10 gap) |
+| T079 | `system/reports-export` (headline totals, slide count) | 4 failed |
+| Review: long table | `unit/reports-pptx` | 1 failed; the empty-table case passed at once (P10 gap) |
+
+### For re-approval at the code gate (departures from plan documents, none of them edited)
+
+- `data-model.md` §2.2 and §2.3, and §4.6 (left out): with no `to` date, commitments due at any later date count, and open
+  risks and still-flagged escalations count however old. FR-003 and FR-004 as written; the specification outranks the data
+  model (feedback decision 1). Interactions keep the 12-month window.
+- `data-model.md` §7: an export has a "Headline totals" table first (T079), so a presentation has one slide more than
+  "one per area plus a title slide"; a table of more than 40 rows goes on over further slides, titled "(continued)".
+
+### Reviewer notes
+
+- Overdue commitments due before the start of the 12-month period are still not counted by default: the decision widens
+  only the end of the period.
+- A request with `from` and no `to` also counts open and escalated risks of any age ("with no `to` date", read literally).
+- "This quarter" sends `to` = today, so commitments due later in the quarter are not counted (unchanged).
+- T076: the two settings are rows of `srih_settings` (`reports.periodMonths`, `reports.drillPageSize`), the mechanism of
+  `records.listPageSize`. A value out of range keeps the default.
+- T077: the probe can try a hub door only against a started system, so `npm run probe` alone still says `not-tested`;
+  `--reports-door <plan>` tests it. The plan is written by `tests/helpers/reports-door-plan.ts`; no npm script writes one.
+- **Breaker (review, "worth fixing"): not changed.** One view's nine failed reads can open the breaker for every user for
+  30 s. Counting once per view, or leaving the service's per-user 429 out, would change DEC-F027-06,
+  `contracts/reports-port.md` ("5 failed calls") and the approved fault tests T-FLT-01 and T-FLT-07. **Proposal** for the
+  architect, who still has DEC-F027-06 open: count one failure for each request id, and update those three together.
+
+### Follow-ups for a person
+
+- **Code owners and security lead:** other write routes answer a repeated `Idempotency-Key` from the shared `once()`
+  helper (`api/register-write-doors.ts`) before deciding access again: register, interaction, capture, risk and
+  risk-settings doors (constitution P7). F-027's export, board pack and personal-view routes now decide first; the helper
+  was not changed (feedback decision 2). `saas/send-request-route.ts` keeps replies the same way and was not looked into.
+- **Not built:** personal views on the risk register. FR-021 covers only lists on the F-013 framework.
+- **Architect:** sandbox sign-in to the reporting service is a planned gap; whoever wires it must set
+  `ReportsServices.connectorMode`, which decides the "SIMULATED DATA" footer.
+
+### How to read this change (PR feedback 1)
+
+1. Access before replay: `reports/export-routes.ts` (`serveRepeat`) and `reports/personal-view-routes.ts`
+   (`refusalOfChange`, then `once`). Another user's view is still 404, so the view is read before the role check.
+2. The open-ended period: `reports/filters.ts` (`noEndDate`, `isInPeriod`), then its two users, `areas.ts` and
+   `restricted-left-out.ts`. The answer key repeats the rule in `data/synthetic/reports-answer-key.ts`.
+3. Settings: `reports/report-settings.ts`.
+4. Files: `export-content.ts` (headline totals, footer) and `ooxml/pptx.ts` (`pagesOf`).
+5. The probe: `mocks/ring-fence-probe/reports-door-run.ts`.

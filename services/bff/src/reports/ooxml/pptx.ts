@@ -1,5 +1,5 @@
-// F-027 (FR-017, FR-018, FR-020; ADR-F027-03): the presentation of a report: a title slide with the notes, then one
-// slide for each area, each with the marking at its top and foot.
+// F-027 (FR-017, FR-018, FR-020; ADR-F027-03): the presentation of a report: a title slide with the notes, then a slide
+// for each table (more than one for a long table), each with the marking at its top and foot.
 import type { ExportContent, ExportTable } from "../export-content";
 import { escapeXml, officePackage, relationshipsPart, xml, type Part } from "./office-package";
 import { PRESENTATION_TYPE, SHAPE_TREE_START, SLIDE_NAMESPACES, TEMPLATE_PARTS } from "./pptx-template";
@@ -21,6 +21,8 @@ const TITLE_FONT = 2800;
 const TEXT_FONT = 1400;
 const EDGE_FONT = 1000;
 const FIRST_COLUMN_SHARE = 0.55;
+/** More rows than this would need text too small to read, and would run off the foot of the slide. */
+const MOST_ROWS_PER_SLIDE = 40;
 
 const run = (text: string, size: number, bold = false) =>
   `<a:r><a:rPr lang="en-AU" sz="${size}"${bold ? ' b="1"' : ""}/><a:t>${escapeXml(text)}</a:t></a:r>`;
@@ -41,7 +43,7 @@ function textBox({ id, name, top, height, size, lines }: TextBox): string {
     + `<p:txBody><a:bodyPr wrap="square"/><a:lstStyle/>${paragraphs}</p:txBody></p:sp>`;
 }
 
-/** A long table is drawn smaller, so that every row of an area stays on its one slide. */
+/** A longer table is drawn smaller, so that the rows of one slide stay on it. */
 function tableFrame({ columns, rows }: ExportTable): string {
   const rowHeight = Math.min(MOST_ROW_HEIGHT, Math.floor(TABLE_HEIGHT / (rows.length + 1)));
   const fitting = Math.floor((rowHeight / EMU_PER_POINT / 1.2) * 100);
@@ -69,9 +71,20 @@ function slide(content: ExportContent, title: string, body: string): string {
     + "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
 }
 
+/** A table too long for one slide, cut into one table for each slide. A table with no row still has its slide. */
+function pagesOf(table: ExportTable): ExportTable[] {
+  const count = Math.max(1, Math.ceil(table.rows.length / MOST_ROWS_PER_SLIDE));
+  return Array.from({ length: count }, (_, page) => ({
+    title: page === 0 ? table.title : `${table.title} (continued)`,
+    columns: table.columns,
+    rows: table.rows.slice(page * MOST_ROWS_PER_SLIDE, (page + 1) * MOST_ROWS_PER_SLIDE),
+  }));
+}
+
 function slidesOf(content: ExportContent): string[] {
   const notes = textBox({ id: 4, name: "Notes", top: TABLE_TOP, height: 2_000_000, size: TEXT_FONT, lines: content.notes });
-  return [slide(content, content.title, notes), ...content.tables.map((table) => slide(content, table.title, tableFrame(table)))];
+  const tables = content.tables.flatMap(pagesOf);
+  return [slide(content, content.title, notes), ...tables.map((table) => slide(content, table.title, tableFrame(table)))];
 }
 
 export function pptxOf(content: ExportContent): Buffer {
