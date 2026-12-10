@@ -32,7 +32,7 @@ F-017 precedent). No `NEEDS CLARIFICATION` remains: every unknown is resolved be
 ## R-02 Migration runs in steps the steward drives, as the steward
 
 - **Decision**: staging, checking and loading are each a door the web app calls repeatedly; each call does a bounded
-  amount of work (stage ≤ 1,000 rows of one file in one request; check ≤ 50 rows; load ≤ 25 rows) and returns
+  amount of work (stage ≤ 1,000 CSV rows or ≤ 2,000 workbook rows of one source in one request; check ≤ 50 rows; load ≤ 25 rows) and returns
   progress. Every store call acts as the signed-in steward. Each step is resumable and idempotent: a row's state is
   on the row, so a repeated or interrupted step finishes the rest and never repeats a done row (ADR-F033-01).
 - **Rationale**: P6 needs business records read and written as the signed-in user; IA-07 keeps synchronous calls to
@@ -45,7 +45,7 @@ F-017 precedent). No `NEEDS CLARIFICATION` remains: every unknown is resolved be
 ## R-03 The ARIA extract is a CSV file the steward uploads; the hub never connects to ARIA
 
 - **Decision**: the steward uploads one CSV file per call (`text/csv` content sent as JSON text, ≤ 2,000,000
-  characters and ≤ 1,000 data rows, **Proposal** DEC-F033-06). The backend reads it with a small RFC 4180 reader
+  characters and ≤ 1,000 data rows, DEC-F033-06 decided). The backend reads it with a small RFC 4180 reader
   (`services/bff/src/migration/csv-reader.ts`; quoted fields, doubled quotes, CRLF or LF; no formulas evaluated),
   keeps only mapped columns, writes the rows, and discards the file. A larger extract is split into several files.
 - **Source**: SIM §5.8 "ARIA extract | CSV files" @ SIM v1.5; FS-MIG-01; A-01; IA-04 (ARIA has no catalogue entry).
@@ -174,11 +174,11 @@ F-017 precedent). No `NEEDS CLARIFICATION` remains: every unknown is resolved be
 Neither connector uses change notifications (SIM-M365-03), delete of a file, notebook, section or page, or any path
 naming another user or drive.
 
-## R-13 Limits (Proposal, DEC-F033-06)
+## R-13 Limits (DEC-F033-06 decided: staging limits per source, CSV 1,000 rows, workbook 2,000 rows)
 
 | Item | Value | Why |
 |---|---|---|
-| CSV file | ≤ 2,000,000 characters, ≤ 1,000 data rows, ≤ 60 columns | bounded staging request (≤ 17 change sets) |
+| CSV file (ARIA door) | ≤ 2,000,000 characters, ≤ 1,000 data rows, ≤ 60 columns; 1,001 rows → 400 | bounded staging request (≤ 17 change sets) |
 | Check step | ≤ 50 rows per call | ≤ 3 store reads per row within NFR-PERF-02 3 s |
 | Load step | ≤ 25 rows per call | one change set (≤ 60 writes) per row |
 | OneNote import step | ≤ 20 pages per call | ≤ 2 CON-06 calls per page |
@@ -186,7 +186,8 @@ naming another user or drive.
 | Session transcript | ≤ 200,000 characters of plain text (`.txt`) | fits one document; read by F-020's seam |
 | Proposals per session | ≤ 200 | bounded review |
 | Export | ≤ 10,000 rows per workbook; > 500 alerts (NFR-SEC-D05) | bounded CON-07 write; more → `too_many_rows`, refine the filter |
-| Workbook table read (import) | ≤ 2,000 rows, ≤ 60 columns | spreadsheet size in SYN type 18 |
+| Workbook table read (import, S&E spreadsheet door) | ≤ 2,000 data rows, ≤ 60 columns; 2,001 rows → 400 | spreadsheet size in SYN type 18 |
+| Staged rows per batch (`rowCount`, `rowNumber`) | ≤ 2,000 (the larger of the two source limits) | one row model for both doors; edge tests at 1,000 and 1,001 (CSV) and 2,000 and 2,001 (workbook): TS-05, TS-06 |
 | Mapping templates | ≤ 10 templates, ≤ 60 columns each | setting size |
 
 ## R-14 Connector limits (Proposal, F-017 values reused)

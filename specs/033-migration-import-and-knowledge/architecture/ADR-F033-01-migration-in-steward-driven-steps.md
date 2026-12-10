@@ -13,7 +13,7 @@ way (edge case "half loaded").
    breach and a new privileged identity. Rejected.
 2. **One long request per stage**: a pilot extract runs past request time limits; a failure leaves no resumable
    point. Rejected.
-3. **Bounded steps the web app repeats, as the steward (chosen)**: stage one file per request (≤ 1,000 rows); check
+3. **Bounded steps the web app repeats, as the steward (chosen)**: stage one file per request (≤ 1,000 CSV rows or ≤ 2,000 workbook rows, DEC-F033-06); check
    ≤ 50 rows and load ≤ 25 rows per call; state on each row.
 
 ## Decision

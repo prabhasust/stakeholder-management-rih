@@ -17,7 +17,7 @@
 | `sourceName` | ≤ 200 | general | file name or workbook path; never the content |
 | `status` | `staged` \| `checking` \| `checked` \| `loading` \| `loaded` \| `signed-off` | general | existing field, now an enum; §1.4 |
 | `startedBy` | hub user reference | general-personal | the token user |
-| `rowCount` | integer ≥ 0 | general | rows staged |
+| `rowCount` | integer 0 to 2,000 | general | rows staged |
 | `discardedColumns` | ≤ 60 names, each ≤ 100 | general | column names only, never values (P-02) |
 | `signedOffBy`, `signedOffAt` | hub user, date-time | general-personal | set once (FR-015) |
 | `reconciliation` | JSON `ReconciliationReport` ≤ 4,000 | general | snapshot written at sign-off |
@@ -28,7 +28,7 @@
 | Field | Type, limit | Class | Rule |
 |---|---|---|---|
 | `migrationBatch` | batch id | general | existing |
-| `rowNumber` | 1 to 1,000 | general | position in the file or table |
+| `rowNumber` | 1 to 2,000 (CSV file ≤ 1,000 rows; workbook table ≤ 2,000 rows; DEC-F033-06) | general | position in the file or table |
 | `sourceKey` | ≤ 100 | general-personal | the template's key column (ARIA id or spreadsheet row id); used for re-import (FR-009) |
 | `rowData` | JSON of mapped fields only ≤ 20,000 | restricted | existing; unmapped columns never stored (FR-003) |
 | `checkResult` | `unchecked` \| `passed` \| `exception` | general | |

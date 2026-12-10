@@ -13,7 +13,7 @@ restrictive interim applies until the owner decides. Every item in `checklists/r
 | DEC-F033-03 | delegated `Notes.Read` and `Files.ReadWrite` (proposed register entries) | no scope string in code; simulated only | security lead | G3 (OI-01) |
 | DEC-F033-04 | the S&E spreadsheet is read from the steward's own drive only | no `.All` scope | security lead | G3 |
 | DEC-F033-05 | spreadsheet comments and status colour not mapped | discarded on import | compliance owner | G3 |
-| DEC-F033-06 | limits (file size, rows, columns, step sizes) | as research R-13 | architect | G3; tuned at F-036 |
+| DEC-F033-06 | limits (file size, rows, columns, step sizes) | **Decided** (coordinator, 10 Dec 2026, plan feedback 1): CSV import 1,000 rows, workbook import 2,000 rows; `rowCount` and `rowNumber` maximum 2,000; see research R-13 | architect | decided; step sizes tuned at F-036 |
 | DEC-F033-07 | spreadsheet-first load order (ADR-F033-02) | `spreadsheet_first` refusal | architect, product owner | G3 |
 | DEC-F033-08 | CR-F033-02 to F-006, incl. part E narrowing engager export | engager export only from own saved views | product owner (F-006 owner), security lead | G3 |
 | DEC-F033-09 | imported interactions confirmed and owned by the steward | as stated | product owner | G3 |

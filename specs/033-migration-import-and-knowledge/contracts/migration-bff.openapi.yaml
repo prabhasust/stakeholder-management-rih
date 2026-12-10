@@ -90,7 +90,7 @@ paths:
       description: >
         For source aria-extract the body carries the CSV text (at most 2,000,000 characters, 1,000 data rows and 60
         columns; CR-F033-05 raises the body limit for this door only). For se-master-spreadsheet it names a workbook
-        path in the steward's own drive and a table; the backend reads it through CON-07 as the steward (FR-002,
+        path in the steward's own drive and a table of at most 2,000 data rows and 60 columns (DEC-F033-06; more is a 400); the backend reads it through CON-07 as the steward (FR-002,
         DEC-F033-04). Only mapped columns are stored; every other column is named in discardedColumns and discarded
         (FR-003). The file or table is not kept. A file not in the template's shape (a required column missing,
         empty, or unreadable) creates no batch: 400 naming file with the expected columns (edge case). Decided as
