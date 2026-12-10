@@ -45,9 +45,10 @@ describe("TS-08 an upload whose labels fail is stored and says so (FR-003)", () 
   });
 });
 
-describe("TS-08 trying the labels again (FR-003, FR-021)", () => {
-  const labelMissing = () => laidDocument("DOC-LABEL-MISSING");
+/** The seeded document whose label step failed. */
+const labelMissing = () => laidDocument("DOC-LABEL-MISSING");
 
+describe("TS-08 trying the labels again (FR-003, FR-021)", () => {
   it("fr_003 the key's retry attempts exist", () => {
     expect(keyAttempts().filter((attempt) => attempt.operation === "retryDocumentLabel").length).toBeGreaterThanOrEqual(2);
   });
