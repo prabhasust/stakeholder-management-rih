@@ -4,7 +4,7 @@
 // turns it into `bad_data` before any call. Column names come from mapping.ts, never from this file.
 import type { ListQuery, OrderTerm } from "./port";
 import {
-  associationOf, entitySetOf, equalsTerm, FieldError, idColumnOfTable, inTerm, isRecordId, vendorColumnOf,
+  associationOf, entitySetOf, equalsTerm, FieldError, idColumnOfTable, inTerm, isRecordId, topicsRelationshipOf, vendorColumnOf,
 } from "./mapping";
 import type { TableName } from "../../packages/canonical-model/types";
 
@@ -65,9 +65,9 @@ function textContainsTerm(text: unknown, skipped: readonly string[] = []): strin
   return `(${searched.join(" or ")})`;
 }
 
-function relatedToTerm(related: { topics: string }): string {
+function relatedToTerm(table: TableName, related: { topics: string }): string {
   const topicId = related?.topics;
-  const association = associationOf("interaction", "topics", String(topicId));
+  const association = associationOf(table, topicsRelationshipOf(table) ?? "", String(topicId));
   if (!isRecordId(topicId) || !association) throw new FieldError("relatedTo", "relatedTo must name a topic id");
   return `${association.navigation}/any(t:t/${idColumnOfTable("topic")} eq ${topicId})`;
 }
@@ -131,6 +131,12 @@ function afterTerm(table: TableName, orderBy: ListQuery["orderBy"], after: NonNu
 /** The interaction-only options as filter terms. Naming one of them for another table is refused. */
 export function interactionTerms(table: TableName, query: ListQuery): string[] {
   const asked = [query.linkedPersonIn, query.occurredBetween, query.textContains, query.relatedTo, query.draftOwner, query.removal];
+  if (table === "document") {
+    // F-024 CR-F024-01 part C: of the interaction options, a document takes `relatedTo` (its topics) alone.
+    const others = [query.linkedPersonIn, query.occurredBetween, query.textContains, query.draftOwner, query.removal];
+    if (others.some((option) => option !== undefined)) throw new FieldError("table", "the option is for interactions only");
+    return query.relatedTo !== undefined ? [relatedToTerm(table, query.relatedTo)] : [];
+  }
   if (table !== "interaction") {
     if (asked.some((option) => option !== undefined)) throw new FieldError("table", "the option is for interactions only");
     return [];
@@ -140,7 +146,7 @@ export function interactionTerms(table: TableName, query: ListQuery): string[] {
     ...(query.linkedPersonIn !== undefined ? [linkedPersonTerm(query.linkedPersonIn)] : []),
     ...(query.occurredBetween !== undefined ? [occurredBetweenTerm(query.occurredBetween)] : []),
     ...(query.textContains !== undefined ? [textContainsTerm(query.textContains, query.textSkips)] : []),
-    ...(query.relatedTo !== undefined ? [relatedToTerm(query.relatedTo)] : []),
+    ...(query.relatedTo !== undefined ? [relatedToTerm(table, query.relatedTo)] : []),
     ...(query.draftOwner !== undefined ? [draftOwnerTerm(query.draftOwner)] : []),
     ...(query.removal !== undefined ? [removalTerm(query.removal)] : []),
   ];

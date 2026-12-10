@@ -163,12 +163,22 @@ function createSimulatedDocuments(
  * F-018: CON-12 as CON-05 uses it to label a stored file. The labels mock knows one credential per run, not one per
  * user, so the user's documents token is replaced by the run's. A real service takes the user's own token.
  */
-function createSimulatedLabels(run: StartedLabelsRun): DocumentLabelsPort {
-  const connector = new AuditLabelsConnector({
+function labelsConnectorOf(run: StartedLabelsRun): AuditLabelsConnector {
+  return new AuditLabelsConnector({
     address: run.address, bearer: run.bearer, environment: "developer", mode: "simulated",
     limits: { ...AUDIT_LABELS_LIMITS, processingLocation: "Australia" }, clock: { now: () => new Date() },
     labels: loadSimulationLabelSettings(),
   });
+}
+
+/** F-024: F-008's retention label list, as CON-12 gives it out. It is a setting; the labels service is not asked. */
+function createRetentionLabelNames(run: StartedLabelsRun): NonNullable<BackendAccessServices["retentionLabelNames"]> {
+  const connector = labelsConnectorOf(run);
+  return async () => (await connector.listRetentionLabels()).map((label) => label.displayName);
+}
+
+function createSimulatedLabels(run: StartedLabelsRun): DocumentLabelsPort {
+  const connector = labelsConnectorOf(run);
   const caller = { userToken: run.bearer };
   return {
     applyLabels: (document, change, _caller, context) => connector.applyLabels(document, change, caller, context),
@@ -233,6 +243,7 @@ export function createSimulatedAccessServices(
     ...(sourceMocks === undefined ? {} : { sources: createSimulatedSourceGateways(sourceMocks, { gateway }, records.run.tokens) }),
     ...(sourceMocks?.labels === undefined ? {} : {
       documentStoreFor: createSimulatedDocuments(sourceMocks.documents, { gateway }, records.run.tokens, createSimulatedLabels(sourceMocks.labels)),
+      retentionLabelNames: createRetentionLabelNames(sourceMocks.labels),
     }),
     ...(sourceMocks?.outlook.calendar === undefined ? {} : { calendarFor: createSimulatedCalendar(sourceMocks.outlook.calendar) }),
   };

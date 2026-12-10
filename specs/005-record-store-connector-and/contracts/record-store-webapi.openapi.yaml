@@ -109,7 +109,7 @@ paths:
         required: true
         schema:
           type: string
-          enum: [srih_interaction_topic, srih_interaction_document]
+          enum: [srih_interaction_topic, srih_interaction_document, srih_document_topic]
     get:
       operationId: listRelated
       tags: [records]
@@ -230,7 +230,7 @@ paths:
         required: true
         schema:
           type: string
-          enum: [srih_interaction_topic, srih_interaction_document, srih_commitment_consulted, srih_commitment_informed]
+          enum: [srih_interaction_topic, srih_interaction_document, srih_document_topic, srih_commitment_consulted, srih_commitment_informed]
     post:
       operationId: associateRecords
       tags: [records]
@@ -451,7 +451,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories]
     RecordId:
       name: id
       in: path
@@ -648,6 +648,8 @@ components:
         - $ref: "#/components/schemas/CaptureRate"
         - $ref: "#/components/schemas/WaitingAttachment"
         - $ref: "#/components/schemas/CommitmentHistory"
+        - $ref: "#/components/schemas/DocumentLink"
+        - $ref: "#/components/schemas/DocumentHistory"
       x-schema-by-entity-set:
         srih_stakeholdergroups: StakeholderGroup
         accounts: Organisation
@@ -686,6 +688,8 @@ components:
         srih_capturerates: CaptureRate
         srih_waitingattachments: WaitingAttachment
         srih_commitmenthistories: CommitmentHistory
+        srih_documentlinks: DocumentLink
+        srih_documenthistories: DocumentHistory
     RecordPage:
       type: object
       additionalProperties: false
@@ -1129,6 +1133,47 @@ components:
         srih_documenttype: {type: string, maxLength: 100, x-data-class: general, x-canonical: documentType}
         srih_sensitivitylabel: {type: string, maxLength: 100, x-data-class: general, x-canonical: sensitivityLabel}
         srih_documentdate: {type: string, format: date, x-data-class: general, x-canonical: documentDate}
+        # F-024 CR-F024-01 part A. The parent is set at create and never changed (RS-25).
+        srih_parenttable: {type: string, enum: [contact, account, srih_interaction, srih_commitment, srih_risk, srih_issue, srih_position], x-data-class: general, x-canonical: parentTable}
+        srih_parentrecord: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: parentRecord}
+        srih_retentionlabel: {type: string, maxLength: 100, x-data-class: general, x-canonical: retentionLabel}
+        srih_labelstate: {type: string, enum: [applied, not_applied], x-data-class: general, x-canonical: labelState}
+        srih_filename: {type: string, minLength: 1, maxLength: 120, x-data-class: general, x-canonical: fileName}
+        srih_filesize: {type: integer, minimum: 1, maximum: 4194304, x-data-class: general, x-canonical: fileSize}
+        srih_removal: {type: [string, "null"], enum: [archived, soft-deleted, null], x-data-class: general, x-canonical: removal}
+    DocumentLink:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-024 CR-F024-01 part B. A document linked to a further record. Ended by archive (RS-12); never changed or deleted.
+      x-required-on-create: ["srih_document@odata.bind", srih_linkedtable, srih_linkedrecord]
+      x-scope-rule: "child-of:srih_document"
+      properties:
+        srih_documentlinkid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_document_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: document}
+        "srih_document@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: document}
+        srih_linkedtable: {type: string, enum: [account, srih_interaction, srih_commitment, srih_risk, srih_issue, srih_position], x-data-class: general, x-canonical: linkedTable}
+        srih_linkedrecord: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: linkedRecord}
+    DocumentHistory:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-024 CR-F024-01 part B. One change of a document. Create and read only (RS-27).
+      x-required-on-create: ["srih_document@odata.bind", srih_action, "srih_actedby@odata.bind", srih_actedon]
+      x-scope-rule: "child-of:srih_document"
+      properties:
+        srih_documenthistoryid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_document_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: document}
+        "srih_document@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: document}
+        srih_action: {type: string, enum: [uploaded, changed, linked, unlinked, person-linked, person-unlinked, responsible-changed, soft-deleted, archived, label-retried], x-data-class: general, x-canonical: action}
+        srih_field: {type: [string, "null"], enum: [title, documentType, documentDate, topics, responsiblePerson, null], x-data-class: general, x-canonical: field}
+        srih_fromvalue: {type: [string, "null"], maxLength: 400, x-data-class: general, x-canonical: fromValue}
+        srih_tovalue: {type: [string, "null"], maxLength: 400, x-data-class: general, x-canonical: toValue}
+        srih_linkedtable: {type: [string, "null"], enum: [contact, account, srih_interaction, srih_commitment, srih_risk, srih_issue, srih_position, null], x-data-class: general, x-canonical: linkedTable}
+        srih_linkedrecord: {type: [string, "null"], format: uuid, x-data-class: general, x-canonical: linkedRecord}
+        _srih_actedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: actedBy}
+        "srih_actedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: actedBy}
+        srih_actedon: {type: string, format: date-time, x-data-class: general, x-canonical: actedOn}
     RelationshipAssignment:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]

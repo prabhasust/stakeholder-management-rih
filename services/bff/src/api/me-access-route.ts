@@ -50,6 +50,16 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    */
   documentStoreFor?: SourceGateways["documentsFor"];
   /**
+   * F-024: the names on F-008's retention label list (its `retentionLabels` setting, read through CON-12), which a
+   * document retention mapping may name. Absent, a change of that mapping answers 503 (fail closed).
+   */
+  retentionLabelNames?: () => Promise<readonly string[]>;
+  /**
+   * F-024 (FR-016): the client tenant's SharePoint host, which a document's edit address must be on. A setting a person
+   * enters for sandbox and live (T099); absent in simulated mode, where no document has an edit address.
+   */
+  sharePointTenantHost?: string;
+  /**
    * F-018: the signed-in user's own calendar, for capture only (F-016 reads no calendar, DEC-F016-09). Absent, capture
    * reads no meeting (fail closed).
    */

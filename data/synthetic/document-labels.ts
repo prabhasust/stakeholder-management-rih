@@ -11,7 +11,7 @@ const RETENTION_LABEL_NAME = "placeholder-retention-a";
 const RESPONSIBLE_PERSON_ID = "STAFF-ENGAGER-01";
 
 /** Returns DOC-LABEL-001 onward as pack items, one for each routed document. Both mock personas may see every one. */
-export function createDocumentLabelItems(documents: readonly PackItem[], routing: SeedRouting): PackItem[] {
+export function createDocumentLabelItems(documents: readonly PackItem[], routing: SeedRouting, earlierLabelCount = 0): PackItem[] {
   return documents.map((document, index) => {
     // One drive per scope, and the same Graph item id the documents seed (sys-004) gives this document, so both mocks
     // name a document the same way (F-007 FR-033; CR-F007-02 widened the schemas to accept these forms).
@@ -24,7 +24,7 @@ export function createDocumentLabelItems(documents: readonly PackItem[], routing
       retentionLabelName: RETENTION_LABEL_NAME,
     };
     const item: PackItem = {
-      itemId: `DOC-LABEL-${String(index + 1).padStart(3, "0")}`,
+      itemId: `DOC-LABEL-${String(earlierLabelCount + index + 1).padStart(3, "0")}`,
       kind: "document-labels",
       scope: document.scope,
       sensitivity: document.sensitivity,
