@@ -5198,3 +5198,171 @@ Differences from the plan-stage text:
 - **Opinion-read log:** the doors write one F-006 access-log entry per request that returns opinion fields, built in `services/bff/src/relationships/opinion-read-log.ts` (the table of field names and counts is in that file and in `implementation-notes.md`); a failed log write answers 503 `log_unavailable`.
 - **Store calls:** `listNeedsAttention` reads every stakeholder's contact links and interactions through F-014's `contactOf`; it makes 100 or more store calls in the Local pack against the plan's budget of 62, and Home with its row and the needs-attention page load in about 4 to 9 seconds. Not changed here: a person decides (see `implementation-notes.md`, T090).
 - **Heat map colour:** a cell with people takes its column's status-pill class; an empty cell and the "Not assessed" column are the plain card colour.
+
+## 21. F-035 activity feed and light social features (proposal, plan stage)
+
+**Source**: `specs/035-activity-feed-and-light/plan.md`, ADR-F035-01 to ADR-F035-03, CR-F035-01 to CR-F035-06,
+contracts `activity-bff.openapi.yaml` (10 operations) and `activity-screens-ui.md`. **Status**: Proposal for G3;
+simulated mode only.
+
+### 21.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+```
+
+New for F-035: the activity doors (5 read, 5 write), four tables in SYS-006 (`srih_activities`, `srih_follows`,
+`srih_mentions`, `srih_notedmarks`), one widened F-006 rule (`x-party-columns`). No new external system, service
+identity or direct call from the browser. Teams (SYS-003, CON-04) and Outlook mail (SYS-002, CON-02) are **not** reached:
+mentions stay in the hub; delivery by Teams or mail is F-032's.
+
+### 21.2 Containers (delta)
+
+```text
+Web app
+  features/activity/* (FeedPage /feed, FollowingPage /feed/following, RecordActivityPage /feed/for/<kind>/<id>,
+                       RecordActivityTab, FollowAction, MentionAction, NotedBy)
+  shared/feed/* (FeedCard, NotedToggle, RelativeTime, ColleaguePicker, feed-words.ts) — shared with F-031, F-032
+  shared/records/record-header-actions.ts: registerRecordHeaderAction (CR-F035-04 A)
+  features/register/PersonRecordPage, OrganisationRecordPage; features/commitments/CommitmentRecordPage:
+                       draw registered tabs and header actions (CR-F035-04 B, C)
+  navigation item "feed" under My work (CR-F035-05)
+Backend-for-frontend
+  api/activity-doors.ts (listFeed, listFollowing, listColleagues, listRecordActivity, getRecordSocial)
+  api/activity-write-doors.ts (followRecord, stopFollowing, sendMention, markNoted, removeNotedMark)
+    --> activity/* (feed-window, record-set, feed-sources, feed-merge, item-access, feed-items, noted-views,
+                    mention-send, colleagues, activity-ids)
+    --> F-006 access-reads / access-changes / access-logging-steps --> CON-08
+  activity/activity-writes.ts: activityWriteOf — called inside the change sets of
+    api/register-write-doors.ts, register-owner-doors.ts (F-014), interactions/confirmed-write.ts (F-016, F-018),
+    commitment-write-doors.ts removeCommitment (F-021)  (CR-F035-03)
+packages/canonical-model: + activity, follow, mention, noted-mark schemas (CR-F035-01 A)
+packages/access-model: + x-party-columns (owner-only widened), rights party-is-caller / actor-is-caller (CR-F035-02)
+Mocks
+  records mock: + RS-25 (srih_activities, srih_mentions create and read only), RS-26 (party-only rows on
+                srih_follows, srih_mentions, srih_notedmarks) (CR-F035-01 C)
+  ring-fence probe: + five read door ids (CR-F035-02 E)
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08 as
+the signed-in user (store row security; party-only rows; append-only on activities and mentions; the mock applies its
+copy). No new boundary. The generic record doors of F-013 refuse the four new tables (CR-F035-02 D).
+
+### 21.3 Data flows
+
+1. Feed: followed and owned records (each ≤ 500) read as the user → five sources (activity entries, commitment history,
+   overdue worked out, mentions to the user, the user's own mentions) read by keyset from the Canberra window start →
+   each item's records read as the user, unreadable dropped → merge newest first → page of ≤ 100 with a cursor.
+2. Record activity: record read as the user first (hidden → 404) → its sources → items as in flow 1.
+3. Follow: record read as the user → F-006 create with `party-is-caller` → change logged → UUID v5 row.
+4. Mention: record read as the caller → each colleague checked with `accessOfNamedUser` + `mayOpen` → rows for reached
+   colleagues; not-sent outcomes in the access log only, never with a reason.
+5. Noted: item's records read as the caller → mark row (party-only to noter and item author) → "Noted by" lists noters
+   who may still open the record.
+6. A change in F-014, F-016, F-018 or F-021: the owning door adds one activity row (field names only, opinion names
+   dropped) to its change set; both saved or neither.
+
+### 21.4 Text sequences (each with its failure path)
+
+**S1 — Open the feed**
+
+```text
+Web app -> Backend: GET /api/v1/activity/feed?filter=all&pageSize=20 (token, X-Request-Id)
+Backend -> F-006: decide view
+Backend -> CON-08: follows of the user, owner assignments (as the user; <= 500 each)
+Backend -> CON-08: activities, commitment-history, commitments due, mentions (whereIn <= 100; orderBy; after window start)
+Backend -> CON-08: each named record read as the user; items without them dropped
+Backend --> Web app: 200 FeedPage (items, nextCursor, windowStart, complete)
+Failure paths: store down/slow -> 503 with F-013 read words, "Try again"; throttled -> 429 Retry-After;
+  log unavailable for a ring-fenced read -> 503 log_unavailable; bad cursor -> 400 field cursor.
+```
+
+**S2 — A record's activity**
+
+```text
+Web app -> Backend: GET /api/v1/activity/records/{kind}/{id}
+Backend -> CON-08: read the record as the user (hidden or missing -> one 404 body)
+Backend -> CON-08: its activities / commitment history; related records read as the user
+Backend --> Web app: 200 FeedPage
+Failure paths: 404 one body; store faults as S1.
+```
+
+**S3 — Follow and stop following**
+
+```text
+Web app -> Backend: PUT /api/v1/activity/records/{kind}/{id}/follow (Idempotency-Key)
+Backend -> F-006: decide again before any kept reply; read the record as the user
+Backend -> F-006: decideAction create follow (party-is-caller); withChangeLogged
+Backend -> CON-08: createRecord(callerId = UUID v5 of user + record)
+Backend --> Web app: 200 FollowResult (following = true, since)
+DELETE same path -> archive the follow row -> 200 FollowResult (following = false, stoppedOn)
+Failure paths: hidden record -> 404, nothing saved; time-out after send -> outcome_unknown, retry gives one row;
+  a role that may not view business records -> 403 not_allowed; same key with another body -> 409.
+```
+
+**S4 — Send a mention**
+
+```text
+Web app -> Backend: GET /api/v1/activity/colleagues?q=... (internal hub users, <= 20)
+Web app -> Backend: POST /api/v1/activity/records/{kind}/{id}/mentions (colleagues <= 10, Idempotency-Key)
+Backend -> CON-08: read the record as the caller
+Backend -> F-014: accessOfNamedUser + mayOpen per colleague (groupsOfNamedUser undefined -> not sent)
+Backend -> CON-08: applyChangeSet of mention rows (UUID v5 per colleague)
+Backend -> F-006: refuseLogged for each not-sent colleague (no reason to the caller)
+Backend --> Web app: 201 MentionResult (sent, notSent names)
+Failure paths: 0 or 11 colleagues, or the caller named -> 400 field colleagues; change set fails -> nothing sent, F-013 save words;
+  log unavailable -> 503 and nothing saved.
+```
+
+**S5 — Mark noted and "Noted by"**
+
+```text
+Web app -> Backend: PUT /api/v1/activity/items/{itemKind}/{itemId}/noted (Idempotency-Key)
+Backend -> CON-08: read the item's records as the caller (hidden -> 404)
+Backend -> F-006: decideAction create noted-mark (party-is-caller); withChangeLogged
+Backend -> CON-08: createRecord (UUID v5 of user + item; parties notedBy, itemAuthor)
+Backend --> Web app: 200 MarkResult
+Author's later read: marks (party-only) -> noters who may still open the record -> notedBy names and dates
+Failure paths: own item -> 400 field item (FR-007); store fault -> toggle returns to its earlier state with F-013 words.
+```
+
+**S6 — A change writes its activity entry**
+
+```text
+Web app -> Backend: an existing write door (e.g. register edit, owner change, interaction confirmed, commitment removed)
+Backend -> F-006: the door's own decision and change log (unchanged)
+Backend: activityWriteOf(change) -> one activity row as the user (field names only; opinion dropped)
+Backend -> CON-08: applyChangeSet(change + activity row)
+Failure paths: change set refused or fails -> neither saved, the door's existing words. Exception (R-03): when an
+  interaction's writes and entries pass 60, the entries go in a second change set; if that fails the interaction stays
+  saved without its entries (OI-F035-11, open for the architect).
+```
+
+**S7 — The colleague picker**
+
+```text
+Web app -> Backend: GET /api/v1/activity/colleagues?q=ab (2 to 100 characters)
+Backend -> F-009/F-014: internal hub users, not the caller, not leavers; <= 20 by name
+Backend --> Web app: 200 colleagues (HubUserRef)
+Failure paths: q too short or long -> 400 field q; directory unreadable -> 503.
+```
+
+### 21.5 Processing locations
+
+As §3: browser and backend on loopback (hosting F-011); the four tables in SYS-006 per the integration catalogue. No new
+region, service or model.
+
+### 21.6 Rollback
+
+Revert the F-035 merge commits (the six CRs with them) and run `npm run generate` to rebuild pack 2.17.0. The four tables
+keep any rows saved while F-035 was live; nothing reads them after the revert, and a person decides whether to drop
+them. The F-014, F-016, F-018 and F-021 doors stop writing entries. Revert F-022, F-031 or F-032 first if they have
+merged and call `activityWriteOf` or `feed-words.ts`.
+
+### 21.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/035-activity-feed-and-light/spec.md` | G2-approved | `eb18ffd30520` |
+| `specs/035-activity-feed-and-light/plan.md` | plan stage | see G3 pack |
+| `specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml` | 1.0.0 | see G3 pack |

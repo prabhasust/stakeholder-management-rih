@@ -1,0 +1,714 @@
+openapi: 3.1.0
+info:
+  title: SRIH activity feed, follow, mention and noted (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-035 FR-001 to FR-026. The doors the activity screens use: the activity feed (S21), a record's activity ("Activity"
+    tab and /feed/for), the record's follow and mention state for its action bar, the "Following" list, the colleague
+    picker, follow and stop following, send a mention, and mark noted or take the mark away. Served by services/bff
+    (ADR-F035-01). Every door follows F-013's record-door conventions RDC-01 to RDC-13
+    (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not copied. Every request is
+    decided by F-006's access decision against the current settings, a repeat included (constitution P7); reads run
+    F-006's read sequence and writes F-006's change sequence (decide, log, store call as the signed-in user), failing
+    closed with log_unavailable. Every surface is worked out only over records the user may open at the time it is
+    shown (FR-008): a record outside the user's scopes or clearance gives no item, name, count, placeholder or gap. A
+    record or item the user may not open is 404 with the same body as a missing one (FS-ACC-04). No reply holds an
+    opinion field's name or value, or a sensitive field's text (FR-010); sensitive fields are only named as updated.
+    Scope is never returned (FS 9.6). The caller's identity and roles come only from the validated token (BE-08, BE-09).
+    Problem replies, the request identifier, the idempotency key, the security scheme, Sensitivity, HubUserRef, PageSize,
+    Cursor and TrustFacts are F-006's, F-013's, F-014's and F-050's definitions, referenced (constitution P3); F-035 adds
+    no problem type and no problem property. Every object schema sets additionalProperties false. Nothing here sends
+    anything outside the hub (FR-017, FR-022).
+  x-srih-feature: F-035
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store throttle that
+  outlasts the connector's retries is also 429 with Retry-After.
+paths:
+  /api/v1/activity/feed:
+    get:
+      operationId: listFeed
+      summary: One page of the caller's activity feed, newest first (FR-001 to FR-005, FR-007 to FR-011)
+      description: >
+        Changes of the last 30 Canberra calendar days (data-model.md section 4) to the records the caller follows or owns,
+        mentions sent to the caller, and mentions the caller sent (filter all only). Each item once. Every item is listed
+        only if the caller may open every record it names; drafts, capture items, unconfirmed AI suggestions and
+        soft-deleted records never appear. complete is false when more than 500 followed or 500 owned records exist
+        (the page says so). No count is returned.
+      x-srih-door-kind: read
+      x-srih-access-probe: activity-feed
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/FeedFilter'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of the feed as the caller may see it.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FeedPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/activity/following:
+    get:
+      operationId: listFollowing
+      summary: One page of the records the caller follows and may open (FR-014)
+      description: >
+        Records with following true whose record the caller may open now, by name then id. A follow kept while the caller
+        cannot open its record is not listed and not counted (FR-013).
+      x-srih-door-kind: read
+      x-srih-access-probe: activity-following
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of followed records.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FollowingPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/activity/colleagues:
+    get:
+      operationId: listColleagues
+      summary: Active colleagues whose name contains the typed text, for the mention picker (FR-015)
+      description: >
+        Internal hub users other than the caller whose account is active (research R-10, R-11), name containing q
+        (case-folded), by name then id, at most 20. External people, the caller and leavers are never returned.
+      x-srih-door-kind: read
+      x-srih-access-probe: activity-colleagues
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - name: q
+          in: query
+          required: true
+          schema: {type: string, minLength: 2, maxLength: 100, x-data-class: general-personal}
+      responses:
+        '200':
+          description: Up to 20 colleagues.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ColleagueList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/activity/records/{kind}/{id}:
+    get:
+      operationId: listRecordActivity
+      summary: One page of one record's changes of the last 30 days, newest first ("Activity" tab, FR-006)
+      description: >
+        The record is read as the caller first; missing or hidden is 404 with one body. Then its activity entries (and,
+        for a commitment, its history rows and overdue item), under the rules of listFeed. Mentions are not listed here.
+      x-srih-door-kind: read
+      x-srih-access-probe: activity-record
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RecordKind'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of the record's activity.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordActivityPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/activity/records/{kind}/{id}/social:
+    get:
+      operationId: getRecordSocial
+      summary: Whether the caller follows the record, and whether Follow and Mention a colleague are offered (FR-012, FR-015)
+      description: >
+        For the record page's action bar. follow is null for a commitment (not followable, FR-002). mayMention is true
+        when the caller may open the record and holds a role that may view business records. Missing or hidden is 404
+        with one body.
+      x-srih-door-kind: read
+      x-srih-access-probe: activity-social
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RecordKind'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The caller's follow state and the actions offered.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordSocial'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/activity/records/{kind}/{id}/follow:
+    put:
+      operationId: followRecord
+      summary: Follow a person, organisation or issue the caller may open (FR-012, FR-013)
+      description: >
+        The record is read as the caller first; missing or hidden is 404 with one body and nothing is saved (FR-013).
+        The follow id is a UUID v5 of (follower, record), so a repeat, a retry or a second tab gives one follow (research
+        R-05); an earlier stopped follow is set following again. Following grants no access. The change is logged (FR-023).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/FollowKind'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The caller follows the record.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FollowResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+    delete:
+      operationId: stopFollowing
+      summary: Stop following a record (FR-012, FR-014)
+      description: >
+        Sets following false. Allowed whether or not the caller may still open the record, so a follow can always be
+        ended; when the record is hidden or missing and no follow exists the reply is 404 with one body. A repeat answers
+        the same state. Never a delete of the row. The change is logged (FR-023).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/FollowKind'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The caller no longer follows the record.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FollowResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/activity/records/{kind}/{id}/mentions:
+    post:
+      operationId: sendMention
+      summary: Mention 1 to 10 colleagues on a record the caller may open (FR-015 to FR-018)
+      description: >
+        The record is read as the caller first; missing or hidden is 404 with one body. Each colleague must be an active
+        internal hub user other than the caller (else 400 field colleagues, one body for self, external, unknown and
+        repeated ids; nothing sent to anyone). Each colleague is then checked separately (research R-10) - one who may
+        open the record gets a mention row (sent); one who may not gets nothing and is listed in notSent, with no reason.
+        Each not-sent outcome is written to the F-006 access log (FR-023). No free text is accepted. Row ids are UUID v5
+        of (author, Idempotency-Key, colleague), so a retry gives one notice per colleague. Nothing is sent by Teams,
+        mail or any other channel (FR-017).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RecordKind'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MentionInput'}
+      responses:
+        '201':
+          description: The mention was handled; sent and notSent name each colleague's outcome.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MentionResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/activity/items/{itemKind}/{itemId}/noted:
+    put:
+      operationId: markNoted
+      summary: Mark a feed item or mention as noted (FR-019, FR-020)
+      description: >
+        The item is found and its record (and related record) read as the caller; missing, outside the window or hidden
+        is 404 with one body. The caller's own change or own mention is 400 field item. The mark id is a UUID v5 of
+        (caller, item), so a repeat gives one mark; a mark taken away earlier is set noted again with a new notedOn.
+        itemAuthor is set from the item, never from the request. The change is logged (FR-023).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ItemKind'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: The item is noted by the caller.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarkResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+    delete:
+      operationId: removeNotedMark
+      summary: Take the caller's own noted mark away (FR-019)
+      description: >
+        Sets noted false on the caller's own mark. Item missing, outside the window or hidden is 404 with one body. A
+        repeat, or no mark, answers noted false. The change is logged (FR-023).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ItemKind'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200':
+          description: The caller's mark is taken away.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarkResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    RecordKind:
+      name: kind
+      in: path
+      required: true
+      description: The record kinds the feed covers (FR-002, FR-015).
+      schema: {type: string, enum: [people, organisations, issues, commitments], x-data-class: general}
+    FollowKind:
+      name: kind
+      in: path
+      required: true
+      description: The record kinds that can be followed (FR-002, FR-012). Commitments are not followable.
+      schema: {type: string, enum: [people, organisations, issues], x-data-class: general}
+    ItemKind:
+      name: itemKind
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/ItemKind'}
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    FeedFilter:
+      name: filter
+      in: query
+      required: false
+      description: all (default), followed, owned or mentioned (FR-005).
+      schema: {$ref: '#/components/schemas/FeedFilter'}
+  responses:
+    BadRequest:
+      description: An input outside the contract's limits, or a refusal of data-model.md section 6; field names it (kind, colleagues, item, q, filter, pageSize, cursor).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No valid token (urn:srih:problem:not_signed_in). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: F-006 refused the action for the caller's role (urn:srih:problem:not_allowed). Nothing changed.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: The record or item is missing, outside the window, or the caller may not open it - one body for all (FS-ACC-04).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    KeyReused:
+      description: The same Idempotency-Key was sent with a different body or target (urn:srih:problem:conflict, field Idempotency-Key). Nothing new is saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TooLarge:
+      description: Request body over the backend's body limit (urn:srih:problem:payload_too_large). Nothing saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the rate limit or the store throttled (urn:srih:problem:throttled). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: The store is down, slow past the time-out, or sent bad data; or the access log could not be written (unavailable, log_unavailable). No partial page.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: Nothing written (unavailable, log_unavailable), or the store timed out after the write was sent (urn:srih:problem:outcome_unknown). Nothing is shown as saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    TrustFacts:
+      $ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'
+    FeedFilter:
+      type: string
+      enum: [all, followed, owned, mentioned]
+      x-data-class: general
+    ItemKind:
+      description: data-model.md section 3.
+      type: string
+      enum: [change, commitment-change, overdue, mention]
+      x-data-class: general
+    ChangeKind:
+      description: data-model.md section 2.
+      type: string
+      enum: [created, owner-added, owner-removed, moved-organisation, interaction-confirmed, details-updated, status-changed, owner-changed, due-date-changed, text-updated, stakeholder-linked, overdue, archived]
+      x-data-class: general
+    FeedRecordKind:
+      type: string
+      enum: [person, organisation, issue, commitment]
+      x-data-class: general
+    RecordRef:
+      type: object
+      additionalProperties: false
+      required: [kind, id, name, path]
+      properties:
+        kind: {$ref: '#/components/schemas/FeedRecordKind'}
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 300, description: The record's current name or title, read as the caller. Shown as text, never markup (NFR-SEC-D08)., x-data-class: general-personal}
+        path: {type: string, maxLength: 200, pattern: '^/[a-z0-9/-]+$', x-data-class: general}
+    RelatedRef:
+      description: The other record an item names. For an interaction, its type name and subject are given.
+      type: object
+      additionalProperties: false
+      required: [kind, id, name, path]
+      properties:
+        kind: {type: string, enum: [person, organisation, interaction], x-data-class: general}
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 300, description: Name, or an interaction's subject., x-data-class: general-personal}
+        path: {type: string, maxLength: 200, pattern: '^/[a-z0-9/-]+$', x-data-class: general}
+        typeName: {type: [string, 'null'], maxLength: 60, x-data-class: general}
+    Actor:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [person, you, system], x-data-class: general}
+        ref:
+          description: Present only when kind is person; the name as it was at the change.
+          $ref: '#/components/schemas/HubUserRef'
+    ChangeDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        fieldNames:
+          description: Canonical field names changed; never an opinion field. Only for details-updated and text-updated.
+          type: array
+          maxItems: 20
+          items: {type: string, maxLength: 60, pattern: '^[a-zA-Z]+$', x-data-class: general}
+        newStatus: {type: string, maxLength: 50, x-data-class: general}
+        newDueDate: {type: string, format: date, x-data-class: general}
+        person: {$ref: '#/components/schemas/HubUserRef'}
+        ownerRole: {type: string, enum: [primary, secondary], x-data-class: general}
+        related: {$ref: '#/components/schemas/RelatedRef'}
+    FollowState:
+      type: object
+      additionalProperties: false
+      required: [offered, following]
+      properties:
+        offered: {type: boolean, x-data-class: general}
+        following: {type: boolean, x-data-class: general}
+    NotedEntry:
+      type: object
+      additionalProperties: false
+      required: [colleague, notedOn]
+      properties:
+        colleague: {$ref: '#/components/schemas/HubUserRef'}
+        notedOn: {type: string, format: date-time, x-data-class: general}
+    MentionRecipient:
+      type: object
+      additionalProperties: false
+      required: [colleague, notedOn]
+      properties:
+        colleague: {$ref: '#/components/schemas/HubUserRef'}
+        notedOn: {type: [string, 'null'], format: date-time, x-data-class: general}
+    MentionFacts:
+      description: For a mention to the caller, author; for the caller's own send, recipients (colleagues it reached who may still open the record).
+      type: object
+      additionalProperties: false
+      properties:
+        author: {$ref: '#/components/schemas/HubUserRef'}
+        recipients:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/MentionRecipient'}
+    MyMark:
+      type: object
+      additionalProperties: false
+      required: [notedOn]
+      properties:
+        notedOn: {type: string, format: date-time, x-data-class: general}
+    FeedItem:
+      type: object
+      additionalProperties: false
+      required: [itemKind, id, occurredOn, actor, change, details, record, sensitivity, trust, reasons, follow, mayNote, myMark, notedBy, mention]
+      properties:
+        itemKind: {$ref: '#/components/schemas/ItemKind'}
+        id: {type: string, format: uuid, x-data-class: general}
+        occurredOn: {type: string, format: date-time, x-data-class: general}
+        actor: {$ref: '#/components/schemas/Actor'}
+        change:
+          description: Null for a mention.
+          oneOf:
+            - {$ref: '#/components/schemas/ChangeKind'}
+            - {type: 'null'}
+        details: {$ref: '#/components/schemas/ChangeDetails'}
+        record: {$ref: '#/components/schemas/RecordRef'}
+        sensitivity:
+          description: The higher of the record's and the related record's levels (FR-011).
+          $ref: '#/components/schemas/Sensitivity'
+        trust: {$ref: '#/components/schemas/TrustFacts'}
+        reasons:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items: {type: string, enum: [followed, owned, mentioned, sent], x-data-class: general}
+        follow:
+          description: Null for a commitment.
+          oneOf:
+            - {$ref: '#/components/schemas/FollowState'}
+            - {type: 'null'}
+        mayNote: {type: boolean, x-data-class: general}
+        myMark:
+          oneOf:
+            - {$ref: '#/components/schemas/MyMark'}
+            - {type: 'null'}
+        notedBy:
+          description: Only for the item's actor or the mention's author; null for anyone else and for a system entry (FR-020). Empty means not noted yet.
+          oneOf:
+            - type: array
+              maxItems: 50
+              items: {$ref: '#/components/schemas/NotedEntry'}
+            - {type: 'null'}
+        mention:
+          description: Present (not null) only when itemKind is mention.
+          oneOf:
+            - {$ref: '#/components/schemas/MentionFacts'}
+            - {type: 'null'}
+    FeedPage:
+      type: object
+      additionalProperties: false
+      required: [items, filter, windowStart, complete, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/FeedItem'}
+        filter: {$ref: '#/components/schemas/FeedFilter'}
+        windowStart: {type: string, format: date-time, description: '00:00 Australia/Canberra, 30 days before the request date.', x-data-class: general}
+        complete: {type: boolean, x-data-class: general}
+        nextCursor:
+          oneOf:
+            - {$ref: '#/components/schemas/Cursor'}
+            - {type: 'null'}
+    RecordActivityPage:
+      type: object
+      additionalProperties: false
+      required: [items, windowStart, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/FeedItem'}
+        windowStart: {type: string, format: date-time, x-data-class: general}
+        nextCursor:
+          oneOf:
+            - {$ref: '#/components/schemas/Cursor'}
+            - {type: 'null'}
+    FollowedRecord:
+      type: object
+      additionalProperties: false
+      required: [record, sensitivity, since]
+      properties:
+        record: {$ref: '#/components/schemas/RecordRef'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        since: {type: string, format: date-time, x-data-class: general}
+    FollowingPage:
+      type: object
+      additionalProperties: false
+      required: [records, complete, nextCursor]
+      properties:
+        records:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/FollowedRecord'}
+        complete: {type: boolean, x-data-class: general}
+        nextCursor:
+          oneOf:
+            - {$ref: '#/components/schemas/Cursor'}
+            - {type: 'null'}
+    RecordSocial:
+      type: object
+      additionalProperties: false
+      required: [follow, mayMention]
+      properties:
+        follow:
+          oneOf:
+            - {$ref: '#/components/schemas/FollowState'}
+            - {type: 'null'}
+        mayMention: {type: boolean, x-data-class: general}
+    ColleagueList:
+      type: object
+      additionalProperties: false
+      required: [colleagues]
+      properties:
+        colleagues:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/HubUserRef'}
+    FollowResult:
+      type: object
+      additionalProperties: false
+      required: [following, since, stoppedOn]
+      properties:
+        following: {type: boolean, x-data-class: general}
+        since: {type: [string, 'null'], format: date-time, x-data-class: general}
+        stoppedOn: {type: [string, 'null'], format: date-time, x-data-class: general}
+    MentionInput:
+      description: Hub-user ids only; no free text (Q2). 1 to 10, no repeats.
+      type: object
+      additionalProperties: false
+      required: [colleagues]
+      properties:
+        colleagues:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items: {type: string, format: uuid, x-data-class: general-personal}
+    MentionResult:
+      type: object
+      additionalProperties: false
+      required: [mentionKey, sent, notSent]
+      properties:
+        mentionKey: {type: string, format: uuid, x-data-class: general}
+        sent:
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/HubUserRef'}
+        notSent:
+          description: Colleagues the mention cannot be sent to. No reason is given (FR-016).
+          type: array
+          maxItems: 10
+          items: {$ref: '#/components/schemas/HubUserRef'}
+    MarkResult:
+      type: object
+      additionalProperties: false
+      required: [noted, notedOn]
+      properties:
+        noted: {type: boolean, x-data-class: general}
+        notedOn: {type: [string, 'null'], format: date-time, x-data-class: general}

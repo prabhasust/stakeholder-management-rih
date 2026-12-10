@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f035/activity-answer-key",
+  "title": "F-035 activity answer key (FR-030). Test only: never loaded by the hub or a mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "calendarAnchorT", "windowDays", "counts", "entries"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "calendarAnchorT": { "type": "string", "format": "date" },
+    "windowDays": { "const": 30 },
+    "counts": {
+      "description": "The rows the generator wrote for F-035, equal to the case plan (data/synthetic/config/activity-plan.json).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activity", "follow", "mention", "notedMark", "commitmentHistory", "interaction"],
+      "properties": {
+        "activity": { "type": "integer", "minimum": 1 },
+        "follow": { "type": "integer", "minimum": 1 },
+        "mention": { "type": "integer", "minimum": 1 },
+        "notedMark": { "type": "integer", "minimum": 1 },
+        "commitmentHistory": { "type": "integer", "minimum": 0 },
+        "interaction": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Entry" } }
+  },
+  "$defs": {
+    "CaseId": { "type": "string", "pattern": "^FEED-[1-9]-[0-9]{1,3}$" },
+    "Filter": { "enum": ["all", "followed", "owned", "mentioned"] },
+    "Sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+    "ExpectedItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemKind", "id", "words", "badge", "link"],
+      "properties": {
+        "itemKind": { "enum": ["change", "commitment-change", "overdue", "mention"] },
+        "id": { "type": "string", "format": "uuid" },
+        "words": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "badge": { "$ref": "#/$defs/Sensitivity" },
+        "link": { "type": "string", "pattern": "^/[a-z0-9/-]+$" },
+        "systemEntry": { "type": "boolean" }
+      }
+    },
+    "Refusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "type"],
+      "properties": {
+        "status": { "enum": [400, 403, 404, 409] },
+        "type": { "type": "string", "pattern": "^urn:srih:problem:[a-z_]+$" },
+        "field": { "type": "string", "maxLength": 100 }
+      }
+    },
+    "Attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "target", "outcome"],
+      "properties": {
+        "action": { "enum": ["follow", "follow-twice", "stop-following", "mention", "mention-twice", "mark", "unmark"] },
+        "target": { "type": "string", "maxLength": 200 },
+        "outcome": { "enum": ["done", "refused"] },
+        "refusal": { "$ref": "#/$defs/Refusal" },
+        "sent": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+        "notSent": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+        "rowsAfter": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "NotedView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "viewer", "sees"],
+      "properties": {
+        "itemId": { "type": "string", "format": "uuid" },
+        "viewer": { "type": "string" },
+        "sees": { "enum": ["noted-by-list", "own-mark-only", "nothing"] },
+        "notedBy": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+      }
+    },
+    "Entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "seededUser", "backend", "connectorTest", "notInMocks", "expected"],
+      "properties": {
+        "caseId": { "$ref": "#/$defs/CaseId" },
+        "seededUser": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "backend": { "const": "SYS-006" },
+        "connectorTest": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "notInMocks": { "const": true },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "feeds": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "all": { "type": "array", "items": { "$ref": "#/$defs/ExpectedItem" } },
+                "followed": { "type": "array", "items": { "$ref": "#/$defs/ExpectedItem" } },
+                "owned": { "type": "array", "items": { "$ref": "#/$defs/ExpectedItem" } },
+                "mentioned": { "type": "array", "items": { "$ref": "#/$defs/ExpectedItem" } }
+              }
+            },
+            "pages": { "type": "integer", "minimum": 1, "description": "Pages of 20 under all (FR-029 item 9)." },
+            "complete": { "type": "boolean" },
+            "recordActivity": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["record", "items"],
+                "properties": {
+                  "record": { "type": "string", "format": "uuid" },
+                  "items": { "type": "array", "items": { "$ref": "#/$defs/ExpectedItem" } },
+                  "notFound": { "type": "boolean" }
+                }
+              }
+            },
+            "following": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+            "attempts": { "type": "array", "items": { "$ref": "#/$defs/Attempt" } },
+            "notedViews": { "type": "array", "items": { "$ref": "#/$defs/NotedView" } },
+            "neverSeen": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "records": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+                "fieldNames": { "type": "array", "items": { "type": "string" } },
+                "canaries": { "type": "array", "items": { "type": "string" } },
+                "texts": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
