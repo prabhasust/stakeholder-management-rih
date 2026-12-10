@@ -1,15 +1,15 @@
 # sdd-cloud phase 4 evidence (T050)
 
-**Needs input.** Draft mode (T048, T049) is built, tested in simulation and applied. Delegated
-mode (T051, T052) is built and tested in simulation, and **not deployed**: the owner asked for it
-to be built before the T050 review and deployed only after it ("Yes, build now", 10 Dec 2026).
-T050 is the owner's: judge real drafts against the decisions the owner would make, then say
-whether to deploy delegated mode.
+**Needs input.** Delegated mode is **deployed and on** since 10 Dec 2026, 17:54 (section E). Table C
+and the verdict in section D are still blank, so T050 stays open until the owner records them.
 
-**Do not run `prepare` before the verdict.** `sdd-cloud.yaml` on the base branch already says
-`mode: delegated`, so the next image turns delegated mode on. The image applied at 12:42 only
-drafts, whatever that setting says, so the T050 review runs on it. If an image is needed sooner
-for another fix, commit `mode: draft` on the base branch first.
+Draft mode (T048, T049) and delegated mode (T051, T052) were built and tested in simulation. The
+owner asked for delegated mode to be built before the T050 review and deployed only after it
+("Yes, build now", 10 Dec 2026). T050 is the owner's: judge real drafts against the decisions the
+owner would make, then say whether delegated mode should stay on.
+
+To turn it off: `sdd-cloud hold F-NNN` stops one feature at once. Committing `mode: draft` on the
+base branch stops it for every feature sent afterwards.
 
 ## A. Builder: what phase 4 adds (Observed, 10 Dec 2026)
 
@@ -68,6 +68,32 @@ Decide each gate yourself first, then read the draft.
 - Deploy delegated mode (T051, T052, built): yes / no / after these changes:
 - Changes to the prompt or the rules first:
 - Decided by, and date:
+
+## E. Delegated mode deployed (10 Dec 2026)
+
+**Observed** in the helper's results file and its saved `terraform show`:
+- The owner ran `prepare` twice.
+  - 16:53 to 17:42: image built in 360 s, applied in 2562 s.
+  - 17:43 to 17:54: image built in 360 s, applied in 297 s.
+- After both, the residency check lists every location in Australia.
+- All five jobs (`sdd-step`, `sdd-step-light`, `sdd-dispatch`, `sdd-nightly`, `sdd-coordinate`)
+  run one image, `sdd-cloud@sha256:9b697883242878ccf1e37a159b68afae76d7996ba56d98d86b7f577a22617f39`.
+
+**Observed** in git: the base branch commit `b4e4164063` (17:54, pushed) sets
+`coordination: {mode: delegated, ...}` in `sdd-cloud.yaml`. DLG-001 has had `cloud_job_approvals`
+since `9b0cd8284`.
+
+**Inferred**, because the helper does not record the commit it built from: the image holds delegated
+mode. `prepare` builds from the `chore/sdd-cloud` checkout. That checkout's image code
+(`tools/sdd-cloud/sdd_cloud`, `image`, `job`, `tools/sdd.py`, `tools/sdd_governed.py`) has been the
+same since `be97c9125`, which holds T052.
+
+What this means:
+- **Approved by the cloud job:** spec, plan and tasks gates of a feature DLG-001 names, sent from
+  the laptop after `b4e4164063`, when the rules in `delegated.py` allow it.
+- **Still only drafted:** a feature already in the cloud keeps the base branch it was sent with,
+  so it drafts until it is next sent.
+- **Stays with a person:** convergence gates with open tasks, pr gates and rejections.
 
 ## Sources used
 
