@@ -4981,3 +4981,154 @@ need the three regenerated statuses and the setting value set back.
 | `specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml` | plan stage | see G3 pack |
 | `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |
+
+## 20. F-026 accountability view (proposal, plan stage)
+
+**Source**: `specs/026-accountability-view/plan.md`, ADR-F026-01 to ADR-F026-03, CR-F026-01 to CR-F026-05, contracts
+`accountability-bff.openapi.yaml` (3 read operations), `accountability-screens-ui.md` and
+`accountability-answer-key.schema.json`. **Status**: Proposal for G3; nothing built yet.
+
+### 20.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user, read only--> SYS-006 Dataverse (records mock)
+```
+
+New for F-026:
+- three read doors that list issues, commitments and risks together;
+- the `accountability/` domain module in the backend;
+- the Accountability screens (list, board, board's table).
+
+No new external system, table, connector operation, mock rule, service identity or direct call. F-026 sends nothing
+and writes nothing.
+
+### 20.2 Containers (delta)
+
+```text
+Web app
+  features/accountability/* (list grouped by owner, board, board's table, filter bar)
+    uses shared/records/Board.tsx (no drag, no move menu), PinnedGroups.tsx (showCount=false, CR-F026-01),
+         ViewToggle, ListPager; theme components; F-014 searchStakeholders and role list for the pickers
+  Navigation item accountability: built (CR-F026-02)
+Backend-for-frontend
+  api/accountability-doors.ts, accountability-door-call.ts, accountability-door-registry.ts, accountability-query.ts
+    (route kind accountability-read, GET only, CR-F026-03)
+    --> accountability/* (accountability-rules, issue-state, accountability-filters, accountability-reads,
+                          accountability-order, accountability-board, owner-choices)
+    --> packages/commitment-rules (F-021: canberraDateOf, isOpenStatus, dueState, boardColumn)
+    --> F-014 rollUpOf, hubUserNamesOf; F-023 withRole
+    --> F-006 read sequence --> CON-08
+Connectors and mocks: unchanged
+Registries (CR-F026-04): probe door ids accountability-list, -board, -owners; ring-fence surfaces; served contract
+Pack generator (CR-F026-05): accountability-layout, -answer-key (first), -items; pack 2.17.0
+```
+
+**Trust boundaries** (no new one):
+- **B1** browser ↔ backend: user token; every door decides with F-006 (role step `view` on the business class).
+- **B2** backend ↔ CON-08 as the signed-in user: store row and column security; the mock applies its copy.
+
+### 20.3 Data flows
+
+1. **List and board**: user → B1 → `listAccountabilityItems` / `getAccountabilityBoard`.
+   - Up to 1,000 rows each of issues, commitments and risks are read as the user (B2); removed rows are left out.
+   - Each row is checked again with F-006 `view`.
+   - Open, due state and column are worked out per row (`accountability-rules.ts`, F-021's rules for commitments).
+   - Filters, order, owner groups, columns and totals are worked out over returned rows only.
+2. **Stakeholder filter**: the person or organisation is read as the user; links of that person (or of the
+   organisation's roll-up people, F-014) are read as the user; the three tables are then read by id.
+3. **Role filter**: links in that role for the matching items, read as the user (F-023 `withRole`).
+4. **Owner choices**: the owners of the visible items, named from internal person records.
+5. **Restricted reads**: F-006 writes an access-log entry per restricted row returned, and fails closed.
+
+### 20.4 Text sequences (each with its failure path)
+
+**A1 — Open the list for a stakeholder (person)**
+
+```text
+Web app -> Backend: GET /api/v1/accountability?stakeholder={S1}&stakeholderKind=person (token, X-Request-Id)
+Backend -> F-006: role step view (business)
+Backend -> CON-08: read person S1 (as the user)                       -- hidden or missing -> filter dropped
+Backend -> CON-08: links where person = S1 (as the user, up to 10 pages) -> artefact ids
+Backend -> CON-08: issue / commitment / risk whereIn id (as the user, 100 a call); restricted rows logged
+Backend: second view check per row; drop removed; today = Canberra date; open, dueState, boardColumn per row
+Backend: status all-open; order by owner name, then overdue, due soon, due date, title
+Backend -> CON-08: internal persons whereIn owners (names)
+Backend --> Web app: 200 AccountabilityPage (rows, total, complete, droppedFilters 0, appliedFilters)
+
+Failure paths:
+S1 hidden or unknown -> filter dropped, droppedFilters=1 -> "One filter could not be applied, so it was left out."
+stakeholder without stakeholderKind -> 400 bad_request field=stakeholderKind
+Role without business view (hub administrator) -> 403 not_allowed -> the shell's refusal page
+Store down / slow / bad data -> 503 unavailable -> "Something went wrong getting these records. Try again."
+Store throttled after retries -> 429 throttled, Retry-After -> "The hub is busy right now..."
+Access log not written for a restricted row -> 503 log_unavailable -> no rows shown
+More than 1,000 rows in a table -> complete=false -> "This list may not show everything..."
+Nothing visible matches -> 200 with no rows, total 0 -> one-sentence empty state, "Clear filters"
+```
+
+**A2 — Open the board, then "Show all" for a column**
+
+```text
+Web app -> Backend: GET /api/v1/accountability/board?status=all-open
+Backend -> F-006: role step; read the three tables as A1 (no stakeholder: up to 10 pages each)
+Backend: boardColumn per row (commitment: F-021 boardColumn, done shown as closed; cancelled on none)
+Backend: 4 columns open, in-progress, overdue, closed; first 25 each in board order; total per column; closed empty under all-open
+Backend --> Web app: 200 AccountabilityBoard
+User: "Show all 31 in the table" (Open) -> GET /api/v1/accountability?arrange=column&column=open&pageSize=25
+Backend --> Web app: 200 AccountabilityPage (board order, column open only)
+
+Failure paths:
+column without arrange=column -> 400 bad_request field=column
+Store failure -> 503 / 429 as A1
+User tries to drag a card -> no drag handle, nothing happens (no request)
+```
+
+**A3 — A move or change sent to the view**
+
+```text
+Client -> Backend: PUT /api/v1/accountability/board (or POST, PATCH, DELETE under /api/v1/accountability)
+Backend router: accountabilityRouteOf -> undefined (GET only)
+Backend --> Client: 404 not_found; no store call, nothing changed
+
+Failure path: none can change a record; a status change is made on the commitment or risk page (F-021, F-023)
+```
+
+**A4 — Organisation filter with a role**
+
+```text
+Web app -> Backend: GET /api/v1/accountability?stakeholder={org}&stakeholderKind=organisation&role={Regulator}
+Backend -> CON-08: read the organisation (as the user)
+Backend -> F-014 rollUpOf: units under it (hierarchy query) and their people (as the user; at most 300)
+Backend -> CON-08: links whereIn person (100 a call) -> artefact ids; three tables whereIn id
+Backend -> CON-08: links where role = Regulator and artefact in the matching ids (100 a call)  [F-023 withRole]
+Backend: each item once; order; totals
+Backend --> Web app: 200 AccountabilityPage
+
+Failure paths:
+Organisation hidden or unknown -> filter dropped (droppedFilters=1); role still applied
+Role id not a role -> dropped (droppedFilters counts it)
+Hierarchy query not available (outside simulated mode) -> 503 unavailable (OI-F026-04)
+Roll-up past 300 people or a link read cut off -> complete=false
+```
+
+### 20.5 Processing locations added by F-026
+
+None new. The screens are part of the web app; the doors and the `accountability/` module run in the
+backend-for-frontend; F-011 hosts both. Items stay in SYS-006 (Dataverse, in Australia per the catalogue). Locally,
+everything runs on loopback.
+
+### 20.6 Rollback (F-026)
+
+1. Revert the F-026 merge commits, which include CR-F026-01 to CR-F026-05.
+2. Run `npm run generate` to rebuild pack 2.16.0.
+
+No data migration: nothing is stored.
+
+### 20.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/026-accountability-view/spec.md` | G2-approved | `8278dd7878a7` |
+| `specs/026-accountability-view/plan.md` | plan stage | see G3 pack |
+| `specs/026-accountability-view/contracts/accountability-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `14193be7f1d5` |
