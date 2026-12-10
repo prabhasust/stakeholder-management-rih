@@ -1,4 +1,4 @@
-Blocked
+Ready for review
 
 # Specification Analysis Report — F-015 Role lens
 
@@ -7,7 +7,10 @@ G3 check: `python3 governance/scripts/check_gate.py --feature 015 --gate G3` →
 Traceability: `python3 governance/scripts/check_traceability.py --feature 015 --stage tasks` → TRACEABILITY PASSED;
 "Requirements without tasks: none; Tasks without trace IDs: none; IDs in tasks not in spec: none" (**Observed**).
 
-Critical Issues Count: 1
+Critical Issues Count: 0
+
+**Revised after tasks feedback 1** (`review/tasks-feedback-1.md`). Findings C1 to O1 below are the first pass; their state
+now is in "State after feedback 1" just under the table.
 
 ## Findings
 
@@ -24,6 +27,18 @@ Critical Issues Count: 1
 | G2 | Coverage | LOW | `spec.md` Edge Cases ("If the settings allow again while ... still a Draft ..., it shows again"); `tasks.md` T031 | T031 tests settings Off but not Off and then On again. | Add one case to T031 (TS-09). |
 | G3 | Coverage | LOW | `spec.md` FR-016 (dates "27 Nov 2026", Canberra time), NFR-002 (Year 8 reading level) | No task checks the date format or the reading level. T015 checks the words W-01 to W-17 exactly, and those words were reviewed at G3. It is not clear that the feature shows any date. | State in T020 or T046 whether a date is shown and how the reading level is checked (review of `role-lens-words.ts`). |
 | O1 | Observation | LOW | `governance/approvals/015-role-lens/G3.yaml` `date: "2026-12-11"`; `tasks.md` Sources | The G3 record is dated one day after this run (2026-12-10, local date). This may be a time zone difference. The file is human-owned and is not edited here. | The approver confirms the date. |
+
+### State after feedback 1 (`tasks.md` re-read)
+
+| ID | State |
+|---|---|
+| C1 | **Resolved.** The 1.6.0 P10 rule is in "Rules that apply to every task". T014, T022, T029, T031, T032 (TS-10, TS-13, TS-16) and T036 each name the answer-key case keys they read and count the entries they ran with `tests/helpers/role-lens-key.ts`, failing on 0. T010 adds the cases the key lacked (`RL-DRAFT-ROLELESS-VISIBLE`, `RL-DRAFT-ALL-ROLES-SET`, `RL-DRAFT-NO-EXTERNAL-INTERNAL-ONLY`, `RL-DRAFT-OTHER-USER`, `RL-ROLE-ADMIN`, `RL-ROLE-CHANGE`, `RL-SETTINGS-TOGGLE`, `RL-SUGGEST-CAP`, `RL-VOLUME-RECORDS`, `RL-VOLUME-PEOPLE`) and the helper, before T011 to T036. T036 compares each draft's outcome and message with its key entry. |
+| F1 | **Resolved.** T009 quotes FR-020 and says: the 150 (and its 157 bound) cover the pack's reconcile items; the whole seed is pack items plus the F-014, F-016 and F-015 plan rows, with no 157 limit. A reviewer note leaves the other reading to the owner (G02), not chosen here. |
+| I2, I3, I4, I5, G1, G2, G3 | **Resolved** in `tasks.md` (prefixes and BRU-09 form; T008 dependency moved to T020, T033, T034; [P] defined for test tasks; Phase 5 checkpoint; rename case in T015; Off-then-On case in T031; T020 and T046 on date and reading level). |
+| I1, O1 | **Open, not tasks faults.** Plan says §16 (T045 uses §23): note at G5. G3 record date: for the approver. |
+
+Traceability re-run: TRACEABILITY PASSED, no requirement without a task, no task without trace IDs (**Observed**). Tasks: 48
+(feedback asked for 40 or fewer "if you can"; kept at 48, reason in the G4 pack).
 
 No duplication was found. No unresolved placeholder (TODO, `[NEEDS CLARIFICATION]`, `???`) is in the three files (**Observed**, read in full).
 
@@ -69,7 +84,7 @@ Requirements without a task: none. Tasks without a mapped requirement: none. Eve
 
 ## Constitution alignment
 
-- **P10 (1.6.0), answer-key rule**: not met by the tasks (C1). CRITICAL.
+- **P10 (1.6.0), answer-key rule**: met by the tasks after feedback 1 (C1 resolved). The plan's Constitution Check is still against 1.5.0; re-approve at G5.
 - **P5**: the contract check comes first (T001, T002).
 - **P21**: pictures are compared with design §12.1 (T028), and the owner's acceptance is left to the owner.
 - **P7**: the real-store parts stay open (DEC-F015-02 and DEC-F015-03, handed off in T044).
@@ -85,17 +100,17 @@ None.
 - Total requirements: 34 (FR 22, NFR 3, SC 9)
 - Total tasks: 48
 - Coverage: 100% (34 of 34 requirements with at least one task)
-- Ambiguity count: 1
+- Ambiguity count: 0 (F1's reading is recorded as a reviewer note in T009)
 - Duplication count: 0
-- Critical issues count: 1
+- Critical issues count: 0
 
-Critical Issues Count: 1
+Critical Issues Count: 0
 
 ## Next actions
 
-- **C1 blocks G4.** Fix it in `tasks.md` (no spec or plan change is needed) and run `/speckit-analyze` again.
-- F1 (HIGH): fix it in T009 before implementation. If FR-020 meant the whole seed, raise G02 with the product owner.
-- The MEDIUM and LOW findings can be fixed in the same edit of `tasks.md`, or noted at G5.
+- No critical or high finding is open. G4 can be reviewed again.
+- If the owner meant FR-020's 157 limit for the whole seed, raise G02 (T009 reviewer note).
+- I1 and O1 are for G5 and the approver.
 
 ## Sources used
 

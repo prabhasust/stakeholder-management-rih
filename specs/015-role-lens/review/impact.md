@@ -52,3 +52,15 @@ No plan, checklist of a later stage or task list exists yet for F-015, so none i
 | F-016 implementation notes | The open item "a draft link with no role that the owner can no longer read would not stop a confirm" is closed by F-015 FR-012, once built | Coordinator |
 | F-051 `design/design-system.md` §10 | Says role filter pills on Home arrive with F-015; they do not (OI-F015-02) | Human-edited or F-051's owner |
 | F-023 | Its committed spec (FR-031) registers an "Open risks" Home card. If it keeps it, OI-F015-02 applies to it. Its risk register also needs the lens beside its own role filter (F-015 FR-005, FR-022) | Coordinator |
+
+## Tasks feedback 1
+
+`spec.md` and `plan.md` are unchanged. Only `tasks.md`, `analysis.md` and the G4 pack changed.
+
+| Affected | What changed or follows | Who acts |
+|---|---|---|
+| `tasks.md` | P10 answer-key rule; T009 names its counted sets; T010 adds key cases and `tests/helpers/role-lens-key.ts`; T014, T022, T029, T031, T032, T036 name their key cases; minor fixes I2 to I5, G1 to G3 | Done |
+| `analysis.md`, G4 pack | Critical count 0; revision 2 | Done |
+| T002 | May add an optional `inMemory` marker to `role-lens-answer-key.schema.json` (a feature file) for the in-memory volume cases | Implementer |
+| FR-020 reading (157 limit) | Followed as the pack reconcile set (research R-14); the whole-seed reading cannot hold | Product owner, only if they meant the whole seed |
+| Plan Constitution Check (1.5.0) | Not re-done; re-approve at G5 | Architect |

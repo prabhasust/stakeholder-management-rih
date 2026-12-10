@@ -1,9 +1,34 @@
-Blocked
+Ready for review
 
 # G4 pack — F-015 Role lens — prepared by agent for human review
 
-**Gate G4 is blocked by one Critical finding (C1).** Do not approve G4 until `tasks.md` has been fixed and analyze run
-again. The agent does not approve and has not edited `tasks.md`.
+## Revision 2 (after tasks feedback 1, 2026-12-11)
+
+Critical count is now 0 (`analysis.md`, **Observed** after re-reading `tasks.md`; `check_traceability.py --feature 015
+--stage tasks` → TRACEABILITY PASSED, **Observed**). Current hashes (`sha256sum`, **Observed**): `tasks.md`
+`d3a0225196254f468a133deb0fdc7788708c73059138fdcfb9ba41964c54d052`, `analysis.md`
+`12fd548ba26878d1a918364a4b3e153a70a7fff7279f6fd53f45c2d24d77fe87`. The hashes in section 1 below are from revision 1.
+
+- **B1 / C1**: the P10 1.6.0 answer-key rule is in the rules for every task; T014, T022, T029, T031, T032 and T036 name the
+  answer-key cases they read and count the entries they ran (fail on 0) with `tests/helpers/role-lens-key.ts`. T010
+  (the key generator, before every pack-reading test) adds the cases the key lacked and the helper. T036 compares each
+  draft with its key entry.
+- **B2 / F1**: T009 quotes FR-020 and names the set of each count: the pack's 150 reconcile items (157 bound, R-14) versus
+  the whole seed (pack items plus F-014, F-016 and F-015 plan rows, no 157 limit). Reviewer note in T009: if the owner meant
+  the whole seed, the limit cannot hold and G02 is needed; not chosen here.
+- **W1 to W4** are still tasks (T002, T003, T014, T018, T024, T031, T033, T037), as the table at the top of `tasks.md` shows.
+- **Total tasks: 48, not 40 or fewer.** Reason: the work spans 22 requirements, five contract changes (CR-F015-01 to -05),
+  a record-store rule (RS-21) in mock, connector and access model, a pack with an answer key, three screens and the
+  door proof, and each task is one commit with a failing test first. Merging tasks would make commits cover two
+  requirements or put a test and its code in one task. The feedback asked "if you can"; the answer-key additions were put
+  in existing tasks (T010 and the test tasks), so feedback 1 added no task.
+- Left to people, unchanged: I1 (plan says §16), O1 (G3 date), the plan's 1.5.0 Constitution Check (re-approve at G5).
+
+The rest of this pack is revision 1 and describes the state before the feedback.
+
+## Original note (revision 1)
+
+**Gate G4 was blocked by one Critical finding (C1).** It is now fixed (see above). The agent does not approve.
 
 ## 1. What you are approving
 

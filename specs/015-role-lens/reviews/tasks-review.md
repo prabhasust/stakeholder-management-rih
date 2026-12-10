@@ -1,33 +1,36 @@
 # Independent review: tasks gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 2
+Blocking findings: 0
 
-Relied on: G3 record (`check_gate.py --feature 015 --gate G3` → GATE CHECK PASSED, Observed). G4 not checked (gate under review).
+Relied on: G3 record (`check_gate.py --feature 015 --gate G3` → GATE CHECK PASSED, Observed this pass). G4 not checked (gate under review). `check_traceability.py --feature 015 --stage tasks` → TRACEABILITY PASSED (Observed).
+
+## Earlier findings (pass 1)
+| Finding | State |
+|---|---|
+| Blocking 1: P10 answer-key rule missing (rules L48-66, T014, T022, T029, T031, T032, T036) | **Fixed.** The shared rules now carry the 1.6.0 P10 rule with the `expectEntriesRun` count that fails on 0. Each seeded-record test names its key case keys. T010 adds the missing cases (`RL-DRAFT-*`, `RL-ROLE-ADMIN`, `RL-ROLE-CHANGE`, `RL-SETTINGS-TOGGLE`, `RL-SUGGEST-CAP`, `RL-VOLUME-*`) and the helper before the tests that use them. T036 now compares each draft's outcome and message with its key entry. T014 and T031 read roles offered and S1 to S4 from the key. |
+| Blocking 2: T009 count sets undefined (FR-020) | **Fixed.** T009 quotes FR-020 and names the pack's reconcile items (150; 150 + 7 = 157) as the set the limit covers. The whole seed is a separate set, with no 157 limit. This matches research R-14 (G3-approved). The other reading is left to the owner as a reviewer note. See the assumed-default table. |
+| Worth fixing: prefixes, BRU-09 form, T008 dependency, `[P]` definition, Phase 5 checkpoint, rename case, Off-then-On case, date and reading level | **Fixed** (T014, T015, T031, T020, Dependencies, checkpoint, line 45). |
+| §16 vs §23 in the plan | Still open. It is a plan-document fault, and T045 uses §23. Note at G5. |
 
 ## Blocking
-- `tasks.md` "Rules that apply to every task" (L55-59) and T014, T022, T029, T031, T032 (TS-16), T036; `analysis.md` C1: Constitution 1.6.0 P10 (`.specify/memory/constitution.md` L165-167) says a test that checks seeded records takes its expected results from the answer key and "counts the answer-key cases it ran and fails when that count is zero". Observed: `tasks.md` holds no count-and-fail-on-zero rule. T036 ("every pack draft meeting the rules confirms"), T031 (S1 to S4 from `data-model.md` §2) and T014 (roles offered from the rule) take expected results from rules, not the key. FR-019 already puts those results in the key. The analysis report marks this CRITICAL and "Blocked", and the tasks were not changed after it. Fix: add the P10 sentence to the shared rules. In each seeded-record test task, name the key cases it reads and add "counts the key cases it ran and fails when the count is 0". Rewrite T036 so each draft's outcome and message equal its key entry. Make T031 and T014 read S1 to S4 and the roles offered from the key. Then re-run analyze so the critical count is 0.
-- `tasks.md` T009 (and FR-020, `analysis.md` F1): the test asserts "at most 157 interactions" and "seed counts equal the pack's" without saying which set each count covers. `research.md` R-14 counts only the pack's 150 reconcile items. The seed also holds the F-014 and F-016 rows (about 198 in total, per the analysis). Read one way the test cannot pass, read the other way the cap is always true. A person must decide what FR-020's 157 means if it was meant to cover the whole seed. Fix: T009 names the counted sets (pack items 150 + 7 = 157 under the 5% band; seed = pack items plus the named seed rows). If FR-020 meant the whole seed, raise G02 with the product owner; do not choose.
+None. The fixes introduced no new blocking defect.
 
 ## Worth fixing
-- `tasks.md` T014, T022, T027, T029 (analysis I2): trace IDs of other features (F-016 FR-035, F-014 FR-026, F-023 FR-031, F-006 FR-027/029, FS 12 FR-55) have no prefix, and BRU is written `BRU-009` against the spec's `BRU-09`. Prefix them.
-- Dependencies, Phase 4 (I3): "T017 and T018 need T008" is wrong. T008 is used by T020, T033 and T034.
-- Task line format (I4): `[P]` is defined as "no dependency on an incomplete task", but T031, T032 and T036 are `[P]` and wait for T008, T011 and T033.
-- Phase 5 checkpoint (I5): T023 includes the "AI suggested" mark and "Confirm", which arrive in T035. Say the lens states pass at Phase 5 and the suggestion states at T035.
-- Missing tests (G1, G2): a role renamed while chosen (T015 or T014), and AI settings switched Off and then On again so the suggestion shows again (T031).
-- Reading level and date format (G3): T020 or T046 should say how NFR-002's Year 8 level is checked and whether any date is shown.
-- Plan L105 and L223-226 say architecture §16. T045 correctly uses §23. Note the plan reference at G5.
-- T010's key is written in Phase 3 after T009. That order is correct (the key first, then the items). T005 and T006 are described as both "mock first" and "connector, same files as T007". This is readable but fragile if the work is split.
+- `analysis.md` F1 says the seed holds "about 198" interactions. T009 and research R-14 say 213 in pack 2.12.0's seed. Align the number (or say what 198 counts). The test asserts the seed from the plan rows, not a typed number, so what gets built is unaffected.
+- `tasks.md` T003 (TS-27, TS-15): the test creates suggestion rows through the store and expects "the stricter values of both ends". These are test-made records, not seeded ones, so P10 does not strictly apply. If any row is read from the seed, take its expected result from the key.
+- The G3 plan's Constitution Check is against 1.5.0 (analysis C1). Re-approve it at G5, as the analysis says.
+- T005/T006 are described as "mock first" and also as "same files as T007". This is readable but fragile if the work is split (carried over from pass 1).
 
 ## Checked and found sound
-- Each FR-001 to FR-022 and NFR-001 to NFR-003 has a build task and a test task. The traceability script passes (Observed, analysis report).
-- Test tasks come before build tasks in each story (T013-15 → T016, T022/T023/T026 → T024-T027, T029 → T030, T031/T032 → T033-35, T036 → T037, T038 → T039). Each says what a caller observes.
-- Grant and refusal are both covered for access rules (T003, T029, T032 TS-16, T036). Connector work has the five fault modes, the data class filter and request identifier tests (T003, T038).
-- No task writes a human-owned file. No new package, service or live connector is introduced. Synthetic data only.
-- Sandbox-only parts are handed to a person (T044). Results on the mock are labelled early warning only (T041).
-- The G3 notes W1 to W4 are each applied (table at the top of `tasks.md`).
-- Per WVR-PERF-01, no long speed run is required; T043 states this.
+- Every FR-001 to FR-022 and NFR-001 to NFR-003 has a build task and a test task, and test tasks come before their build tasks in each story. No task writes a human-owned file, and no new package, service or live connector is added.
+- Access rules have grant and refusal tests (T003, T029, T032 TS-16, T036). Connector work has the five fault modes, the data class filter and the request identifier tests (T003, T038). Sandbox-only parts go to a person (T044), and mock results are labelled early warning only (T041).
+- The G3 notes W1 to W4 are each applied, with a table at the top of `tasks.md`.
+- Task count is 48 against the feedback's "40 or fewer if you can". The reason must be in the G4 pack. I did not re-check the pack for it.
 
 ## Assumed defaults for the approver
-None are listed in the tasks. The 157 reading (second blocking finding) needs a decision, not an assumption.
+| Item | Default taken | Effect |
+|---|---|---|
+| FR-020's "at most 157" | Applies to the pack's reconcile items (R-14), not to the whole seed, which already holds 213 interactions from F-014 and F-016 rows. | If the owner meant the whole seed, T009 cannot pass. Raise G02 with the product owner. |
+| FR-020's "seeds ... match the pack's items and counts" | T009 reads this as: seed = pack items plus the named plan rows. | Approving confirms this reading. |
