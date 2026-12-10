@@ -5,7 +5,7 @@
 // answers in the command's system (the proving write door is test-only, DEC-F013-01).
 import { randomUUID } from "node:crypto";
 import { request as httpsRequest } from "node:https";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { SERVED_CONTRACTS, type ServedContract } from "../../scripts/local-system/served-contracts";
 import { dereference, loadContractFile, operationsOf, type Json } from "../helpers/openapi-refs";
@@ -13,8 +13,10 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
-afterAll(async () => { await system?.stop(); }, 60_000);
+// Why a system for each test: the backend allows 120 calls a minute from one address, and the inventory alone now
+// uses most of them, so a test after it would be answered 429 and prove nothing about its own paths.
+beforeEach(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+afterEach(async () => { await system?.stop(); }, 60_000);
 
 interface Reply { status: number; contentType: string }
 

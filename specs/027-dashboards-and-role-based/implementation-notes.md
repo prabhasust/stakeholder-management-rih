@@ -65,6 +65,7 @@ One line per task: the task id, the time, the test command with its result.
 - T062 about 13:40, `npm test -- tests/system/reports-ai-off.test.ts`: 2 passed; against the broken copy 2 failed (see "First failing run").
 - T045 about 13:48, `npm run test:e2e:shots-dashboards`: 70 passed; the Views menu check seen failing (right edge 1372 of 1280), then `npm run test:e2e -- dashboards-personal-views register-list-and-pages design-register-list` 22 passed; `npm test -- tests/performance/bundle-size.test.ts` 2 passed.
 - T063 about 13:50, `npm run test:perf:dashboards` 3 passed; `npm test -- tests/system/reports-store-calls.test.ts` 3 passed.
+- T002, T013, T064 about 15:35, `npm test -- --maxWorkers=3` (once) 10,468 passed, 5 failed; after the fixes `npm test -- tests/system/door-inventory.test.ts tests/contract/served-contracts.test.ts tests/unit/design-screen-list.test.ts tests/contract/record-door-conventions.test.ts` 18 passed (see "Full suite").
 
 ## Contract parse and lint (T001)
 
@@ -99,7 +100,7 @@ Baseline commands (**Observed**, 2026-12-10):
 - `npm ci`: exit 0 (a worktree starts with an empty `node_modules`).
 - `npm run build`: exit 0 (`foundation: all placeholders build-accepted`).
 - `package.json` gains no dependency in this phase (no new package; `yaml`, `ajv`, `ajv-formats` were already installed).
-- `npm test -- --maxWorkers=3` (the full suite, 993 test files in `tests/`): **not completed in this session**. It was started at 06:34 and had finished 46 files after 6 minutes, some of them taking over 130 s each (DEC-TEST-LOAD-01 applies). **T002 is therefore left unticked**: its third check (the full suite exits 0, with the baseline test count) has no result yet. Evidence in place of it: 50 F-006 access test files (804 tests, 2 todo) pass after T006, and the five new T005 files, the T001 file and the two T004 files pass. A person, or the next round, runs the full suite once and records the count here.
+- `npm test -- --maxWorkers=3` (the full suite): not completed in the first round, so no count of the base alone exists. It was run once in the last round, with F-027 complete (WVR-E2E-01): see "Full suite (T002, T013, T064)" below.
 - `npm run type-check` and `npm run lint` after Phase 2: see "Phase 1 and 2 checks" below.
 
 ## Phase 1 and 2 checks
@@ -433,7 +434,29 @@ Files beyond the task list: `export-routes.ts`, `ooxml/office-package.ts`, `ooxm
 
 **`npm run probe` (Observed):** `result=incomplete`, `documentDoors=pass`, `outlookDoors=pass`, `reports` door `not-tested` (`door-not-present`). The seven-door run has no adapter for reports; the door is probed by `tests/system/access-probe-reports.test.ts` (every Retail-facing seeded user, all four ways: nothing of Network came back). Early warning against the mock, never evidence.
 
+## Full suite (T002, T013, T064)
+
+**Observed**, 2026-12-10, `npm test -- --maxWorkers=3`, about 70 minutes: 1,134 files, 1,130 passed, 4 failed; 10,468
+tests passed, 5 failed, 19 skipped, 4 todo. The five failures:
+
+| File | Failed | Cause | After |
+|---|---|---|---|
+| `system/reports-idempotency` | 2 | Load: passes run alone | no change |
+| `system/record-store-fault-throttled` (F-005's) | 1 | Load: passes run alone | no change |
+| `contract/served-contracts` | 1 | F-027's two contract files were in neither list | listed in `scripts/local-system/served-contracts.ts` |
+| `unit/design-screen-list` | 1 | `/dashboards` had no row, so no theme check covered the screen | row 27 in `scripts/list-routes.ts`; a `dashboards` entry in `tests/e2e/design-screens.ts` |
+
+Listing the dashboard contract then made `system/door-inventory` fail its last case: the inventory alone now uses most of
+the backend's 120 calls a minute, so the next test was answered 429. Each of its three tests now starts its own system;
+no assertion changed. The four files (18 tests) pass together after these changes.
+
+ASSUMPTION (T002, T013, T064): "the full suite passes" is met by the one full run plus the failed files passing when run
+again (WVR-E2E-01), not by a second full run. The base alone was never counted (T002), so the code gate has no
+before-and-after test count.
+
 ## STOP NOTE (G01): Needs input, two human-owned seed review records
+
+**Resolved** 2026-12-10 08:42: the product owner wrote both records (commit `8c2b91f90`). Kept as history.
 
 **Needs input.** Stopped after T015. T013 is open.
 

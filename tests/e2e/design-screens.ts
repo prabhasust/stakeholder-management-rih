@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Situation } from "../../apps/web/src/shared/situation";
 import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
+import { FIXED_VIEWERS } from "../../data/synthetic/reports-answer-key";
 import { pageIds, userWithMostRecords } from "../helpers/framework-key";
 import { keyPersonTimelines, keyTimelines } from "../support/interaction-doors";
 import { keyRemovalCases, openedSourceCase } from "../support/interaction-writes";
@@ -39,7 +40,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-028" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-027" | "F-028" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */
@@ -342,13 +343,22 @@ const RISK_DIALOG_ENTRIES: readonly DesignScreen[] = RISK_DIALOGS.map((entry): D
   },
 }));
 
+/** F-027's dashboards as an executive first sees them, in the same row; its other states are in dashboards-screenshots.spec.ts. */
+const DASHBOARD_ENTRY: DesignScreen = {
+  id: "dashboards", row: 27, states: ["executive view"], feature: "F-027", user: FIXED_VIEWERS["V4-EXEC-RES"],
+  open: async (page) => {
+    await moveTo(page, "/dashboards");
+    await expect(page.getByTestId("filter-statement")).toBeVisible();
+  },
+};
+
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
   ...INTERACTION_ENTRIES, ...REGISTER_STATE_ENTRIES, ...INTERACTION_STATE_ENTRIES, ...RISK_ENTRIES,
-  ...RISK_DIALOG_ENTRIES, ...CAPTURE_ENTRIES,
+  ...RISK_DIALOG_ENTRIES, ...CAPTURE_ENTRIES, DASHBOARD_ENTRY,
 ];
 
 /**

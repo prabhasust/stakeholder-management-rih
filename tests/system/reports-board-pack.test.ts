@@ -1,4 +1,4 @@
-// F-027 T046 (T-PACK-01 server part; FR-020, SC-007): one request gives the board users one presentation of the Board
+// F-027 T046 (T-PACK-01 server part; FR-020, SC-007, FS-RPT-07): one request gives the board users one presentation of the Board
 // view; a relationship owner, who may export but does not open the Board view, gets none.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

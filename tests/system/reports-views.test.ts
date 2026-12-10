@@ -1,4 +1,4 @@
-// F-027 T028 (T-VIEW-01 server part, T-NA-01; FR-001, FR-002, FR-009, FR-048): which views each viewer opens and lands
+// F-027 T028 (T-VIEW-01 server part, T-NA-01; FR-001, FR-002, FR-009, FR-048, FS-RPT-02): which views each viewer opens and lands
 // on, and that no "needs attention" list is made up while its source is not built.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
