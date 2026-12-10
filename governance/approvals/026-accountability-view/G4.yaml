@@ -1,0 +1,12 @@
+gate: G4
+feature: 026-accountability-view
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/026-accountability-view/tasks.md
+    sha256: "b6528fb429a5ded627338d3cb9fe97e6558c07bd218930ef09780c7fe9da7b67"
+notes: "G4 (tasks) approved for F-026 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-026 since a8defb19, expires 18 Dec), 10 Dec 2026.\n\nReview pass 2: 0 blocking. Both pass 1 blocking points are fixed: T028 tests all three refused roles, and T063 validates every door reply against its schema with undeclared properties refused. The smaller points (e2e specs, hidden direct read, logged rows, feature-tagged ids, answer-key column totals, contract re-approval note, reading level, threats not run) are in.\n\nCarried to the build (Worth fixing of pass 2, notes only): analysis.md total and hash are stale (63 tasks); T041 should also name T063 as still red at that point; T063 error-reply half must not count the 501 placeholder replies."
