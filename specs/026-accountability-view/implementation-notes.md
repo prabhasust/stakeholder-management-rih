@@ -83,3 +83,23 @@ Phase 2 onward is not started in this session (see the status block). `tasks.md`
   2. Decide the pack stays at 2.16.0 (revert `config/pack.json` and `BASE_PACK_VERSION`; then the F-006 and F-009 schema constants I changed in round 1 go back too).
 - `tasks.md` carries a T064 line appended by an earlier run; it is not a tick. A person should accept or remove it at the code gate.
 - Round 1's files are still uncommitted in this worktree (commits were denied then; not retried here).
+
+### PR-feedback round 3, 10 Dec 2026 (stopped at T010; base line not green; T010 and T064 not ticked)
+
+- **Observed:** the seed review records GEN-023 and GEN-009-R13 are committed (34fe1a5b). The first full `npm test` failed 257 of 1098 files on one
+  cause: the generation log was older than the review record. After `npm run generate` the second full run failed 43 files (68 tests of 10516).
+- **Fixed this round (tests and config only; no check weakened):**
+  - `data/synthetic/config/directory-changes.json` names review `GEN-009-R13` (it named R12), so the change records and `every-change-kind.yaml` match the record a person wrote.
+  - `tests/unit/capture-pack.test.ts` expects pack 2.17.0.
+  - `tests/unit/framework-pack-items.test.ts`: F-026's 22 items are last, so the test peels them off before it checks the commitment items are last.
+  - `tests/support/interaction-pack.ts`: an issue id is another artefact, like a risk or commitment id, so issue links are not read as interaction links.
+  - `tests/integration/commitment-pack.test.ts` (98 to 108 commitments) and `tests/integration/risk-pack.test.ts` (59 to 65 risks): the counts the new rows change.
+  - `tests/security/access-mock-parity.test.ts`: the field the mock also hides is `commitmentHistory.closureNote`, in camel case as `canonicalFieldOf` writes it. This failed on the base too: `mocks/` is unchanged since F-021's merge.
+- **Observed, not fixed (29 files in the last targeted run):** F-026's pack rows land on the people and risk cells that earlier features' answer keys describe.
+  S1 is `PACK-PER-3008`, which F-016's timeline key (INT-3-3) also covers, so the doors now return F-026's rows as well:
+  - timelines: `interaction-timeline`, `-every-user`, `-organisation-timeline`, `-filters`, `-request-id`, and `register-organisation-page` give extra entries with ids `5eed0005-…-61xx`;
+  - risk cells and totals: `risk-register`, `-read`, `-home-card`, `-escalation-once` and `risk-ring-fence` (cell 2x2 gives 5 where the key says 2; a total is 60 where the key says 56);
+  - `commitment-timeline-kind`, `commitment-reminder-read`, `commitment-faults`.
+  Fixing them means editing each of these earlier tests to leave out F-026's rows, or changing which people F-026's items link to (T007 fixed S1, S2 and S3). The first is many edits; the second changes an approved layout. I chose neither. **A person decides.**
+- The rest of the failed list looks like load timeouts (`*-offline`, `local-start*`, `start-*`, `proxy-log`, `start-token`, `supplied-list-*`, `root-quality-commands`). They need a re-run on their own, not a full re-run.
+- **Not built:** T011 to T063.

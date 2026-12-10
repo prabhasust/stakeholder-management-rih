@@ -59,7 +59,8 @@ describe("T013 the risks of the pack (FR-026 items 2 to 4)", () => {
     const ids = new Set(NAMED_CASES.map((caseId) => riskOf(caseId).srih_riskid));
     expect(ids.size).toBe(16);
     expect(newRiskRecords()).toHaveLength(41);
-    expect(rowsOf("srih_risks")).toHaveLength(59);
+    // F-026 adds 6 risks of its own (accountability-plan.json): 65 = 59 + 6 at pack 2.17.0.
+    expect(rowsOf("srih_risks")).toHaveLength(65);
     const escalated = rowsOf("srih_risks").filter((row) => row.srih_escalated === true);
     expect(escalated.map((row) => row.srih_riskid).sort()).toEqual(["RSK-ESC-ELT", "RSK-ESC-BOARD", "RSK-ESC-RECENT"].map((caseId) => riskOf(caseId).srih_riskid).sort());
     expect(new Set(escalated.map((row) => row.srih_escalatedto))).toEqual(new Set(["elt", "board"]));

@@ -15,6 +15,8 @@ import { createInteractionItems } from "../../data/synthetic/interaction-items";
 import { createRiskItems } from "../../data/synthetic/risk-items";
 import { createCaptureItems } from "../../data/synthetic/capture-items";
 import { createCommitmentItems } from "../../data/synthetic/commitment-items";
+import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
+import { hubUsers } from "../support/register-pack";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -92,7 +94,11 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
     // those (FR-032; F-018 merged first, so F-021's items follow its capture cases).
-    const packItems = builtLocalPack().pack.items;
+    // F-026 then adds its 22 accountability cases, last again (FR-018, SYN-SEED-01).
+    const allPackItems = builtLocalPack().pack.items;
+    const accountabilityIds = createAccountabilityItems(hubUsers() as never).map((item) => item.itemId);
+    expect(allPackItems.slice(-accountabilityIds.length).map((item) => item.itemId)).toEqual(accountabilityIds);
+    const packItems = allPackItems.slice(0, -accountabilityIds.length);
     const commitmentIds = createCommitmentItems().map((item) => item.itemId);
     expect(packItems.slice(-commitmentIds.length).map((item) => item.itemId)).toEqual(commitmentIds);
     const withCapture = packItems.slice(0, -commitmentIds.length);

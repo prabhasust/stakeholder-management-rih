@@ -1,34 +1,34 @@
 # Independent review: pr gate
 
-Pass: 2
+Pass: 3
 
-Blocking findings: 3
+Blocking findings: 4
 
-Scope: F-026 Accountability view, branch `sdd/F-026`, working tree against HEAD. Reviewed against E06 and `prompts/author-self-check.md` (Implement). Evidence is **Observed** by listing directories and reading `tasks.md`, `pack.json` and git status. I did not run test suites; no test result is claimed.
+Scope: F-026 Accountability view, branch `sdd/F-026`, working tree against HEAD (34fe1a5b). Reviewed against E06 and `prompts/author-self-check.md` (Implement). Evidence is **Observed** from `tasks.md`, directory listings, `git status`, `git diff --stat HEAD` and `implementation-notes.md`. I did not run test suites; no test result is claimed.
 
-## Earlier findings (pass 1)
-1. 61 of 64 tasks unticked: **not fixed**. Now 9 ticked (T001 to T009), 55 unticked. Progress is real but small.
-2. Backend and pack absent: **partly fixed**. The pack side now exists in the working tree: `data/synthetic/accountability-items.ts`, `accountability-layout.ts`, `accountability-answer-key.ts`, `config/accountability-plan.json`, `answer-key/accountability-answer-key.json`, and `pack.json` is `2.17.0`. The BFF is **not fixed**: `services/bff/src/accountability/` still does not exist, and no records-mock operation or door exists.
-3. Web screens absent: **not fixed**. `apps/web/src/features/accountability/` holds only `accountability-types.ts`.
-4. T064 appended to `tasks.md`: **not fixed**. Per `git diff HEAD --stat`, `tasks.md` also now has 6 changed lines (the new ticks); the T064 addition from the converge commit remains. G4 may report STALE.
+## Earlier findings (pass 2)
+1. 55 of 64 tasks unticked, feature not built: **not fixed**. Still 9 ticked (T001 to T009), 55 unticked. Round 3 built no task; it fixed the base line only.
+2. `services/bff/src/accountability/` and `apps/web/src/features/accountability/`: **not fixed**. The BFF folder does not exist; the web folder holds only `accountability-types.ts`.
+3. Uncommitted work, one task per commit: **not fixed**. Round 3's changes (11 files, 102 insertions, 69 deletions) are staged or modified and uncommitted; the feedback asked for commits per task.
+4. Pack size test (6 issues, 10 commitments, 6 risks): **not verified** (not re-counted this pass).
+- Worth fixing items from pass 2: `implementation-notes.md` now has a clear round history (fixed in part); the missing `accountability-pages.perf.ts`, the G5 pack and the "How to read this change" note are still absent.
 
 ## Blocking
-- `specs/026-accountability-view/tasks.md` (55 of 64 unticked, T010 onward): the feature is not built. FR-001 to FR-015, FR-017 and the doors, list, board, filters and navigation entry (Stories 1 to 4) have no code. Fix: continue T010 to T063 in order, test-first, then re-present at G5.
-- `services/bff/src/accountability/` and `apps/web/src/features/accountability/` (absent or types-only): no behaviour is implemented, so no FR other than the pack ones (FR-018 to FR-020) can be judged. Fix: build the three BFF doors and the web screens from F-050/F-051 parts, with the access-evidence tests.
-- Uncommitted work: T004 to T009 files are untracked or modified in the working tree (`tests/integration/accountability-pack.test.ts` is `AM`, the generator files are `??`), against the rule of one task per commit, `T### [FR-###]`. Pack output cannot be reviewed as a change. Fix: commit each finished task separately before the next gate. Also the pack size must be confirmed by a test comparing produced counts with the spec (6 issues, 10 commitments, 6 risks); I did not count the generated `pack.json` additions, so this is **not verified**.
+- `specs/026-accountability-view/tasks.md` (T010 to T063 unticked; T010 and T064 not ticked although feedback #2 asked for them if they pass): FR-001 to FR-015, FR-017 and Stories 1 to 4 have no code. Fix: build T011 to T063 test-first, one task per commit, then re-present.
+- `implementation-notes.md` "PR-feedback round 3" (43 files and 68 tests failing on the full run; 29 files still failing from F-026's pack rows landing on people and risk cells that earlier features' answer keys describe, for example `PACK-PER-3008`, F-016 key INT-3-3): the branch breaks earlier features' tests (timelines, risk register and cells, commitment timeline, reminders, faults). Approving would merge a red base line. The author names two ways out and chose neither; this is a decision for a person: (a) change which people F-026's items link to (changes the approved layout, so needs a G3 change request) or (b) amend each earlier test to exclude F-026 rows (weakens earlier evidence unless the answer keys are extended). Fix: person decides; then make the full `npm test` green.
+- `tests/integration/commitment-pack.test.ts` (98 to 108), `tests/integration/risk-pack.test.ts` (59 to 65), `tests/unit/framework-pack-items.test.ts`, `tests/support/interaction-pack.ts`, `tests/security/access-mock-parity.test.ts`: earlier features' tests were edited to fit the new data, and no task lists them. The `interaction-pack.ts` change makes issue ids stop counting as interaction links, and the parity change names `commitmentHistory.closureNote`; both alter what earlier tests prove. Fix: list each in the plan or `implementation-notes.md` with a G3/G4 change request, and show each still fails when the behaviour is missing.
+- Uncommitted work (see `git status`): Round 3 files and `specs/026-accountability-view/review/pr-feedback-2.md` are not committed; `test-results/*.json` are modified (test output tracked in git). Fix: commit per task with `T### [FR-###]`; do not commit regenerated test-result files.
 
 ## Worth fixing
-- `tasks.md` T064: set `BASE_PACK_VERSION` to `2.16.0` in `tests/helpers/pack-version.ts` (it shows as modified, so this may already be done; confirm) and record T064 in `implementation-notes.md` instead of `tasks.md`; a person re-approves G4 otherwise.
-- `implementation-notes.md` still carries "Stopped here" and "Continuation run" history that reads as current status.
-- `tests/performance/playwright.accountability.config.ts` names `accountability-pages.perf.ts`, which does not exist; `npm run test:perf:accountability` would run nothing.
-- Many `data/synthetic/**` files and the `specs/006`, `009` schemas show as modified with no task listing them. These may be regeneration side effects of the pack version bump; the implementer should say so in `implementation-notes.md`.
-- No G5 pack and no "How to read this change" note for the PR yet.
+- `tasks.md` T064 was appended by an earlier run; record it in `implementation-notes.md` and let a person re-approve G4.
+- `tests/performance/playwright.accountability.config.ts` names a perf spec that does not exist.
+- No G5 pack and no "How to read this change" note for the PR.
+- The remaining failures that look like load timeouts need a targeted re-run, with the result recorded.
 
 ## Checked and found sound
-- No human-owned file (`governance/**`, `AGENTS.md`, `.github/**`, `prompts/**`) shows as changed by the run.
-- `tests/security/accountability-answer-key-isolation.test.ts` and `accountability-answer-key.test.ts` exist, which fits the approach of keeping the answer key apart from the pack; their assertions were not read in depth.
-- No new dependency, secret, real data or non-Australian region seen in the files listed.
-- Contract test from pass 1 (`tests/contract/accountability-bff-contract.test.ts`) asserts real refusals and extra-property rejection.
+- No human-owned file (`governance/**`, `AGENTS.md`, `.github/**`, `prompts/**`) shows as changed by the run in `git status`; the GEN-023 and GEN-009-R13 seed review records were written by a person (34fe1a5b).
+- The author did not weaken a check silently: failures and the two options are reported honestly in the notes.
+- No new dependency, secret, real data or non-Australian region seen.
 
 ## Verdict
-Not ready: 3 blocking. About 14% of the tasks are done. Continue implementation from T010, committing per task, then converge again.
+Not ready: 4 blocking. About 14% of the tasks are done, the base line is red, and a person must decide how F-026's pack rows coexist with earlier answer keys before more is built.
