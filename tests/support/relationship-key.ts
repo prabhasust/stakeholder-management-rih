@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { RelationshipAnswerKey } from "../../data/synthetic/relationship-answer-key";
 import { loadRelationshipPlan } from "../../data/synthetic/relationship-layout";
+import { canberraDateOf } from "../../packages/commitment-rules";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { sweepProfilePath } from "./register-doors";
@@ -79,13 +80,12 @@ export async function allPages(system: StartedSystem, userId: string, path: stri
 
 /**
  * Starts the system for a relationship test: the rate limit is raised so a sweep of every key user is not throttled, and
- * the relationship doors count days from the start of the run's UTC day. The key counts days from midnight UTC of the
- * pack's day T and the records mock moves T to the run's UTC day, so the same clock gives the key's day counts at any
- * hour of the day (Canberra is ahead of UTC, so the real clock is the next day for part of each day).
+ * the relationship doors count days from midnight UTC of the run's Canberra day. The key counts days from midnight UTC of
+ * the pack's day T and the records mock moves T to the run's Canberra day (canberraDateOf, F-021), so the same clock gives
+ * the key's day counts at any hour of the day (Canberra is ahead of UTC, so the UTC day is the day before for part of each day).
  */
 export function startRelationshipSystem(write: (line: string) => void = () => undefined): Promise<StartedSystem> {
-  const runDay = new Date();
-  runDay.setUTCHours(0, 0, 0, 0);
+  const runDay = new Date(`${canberraDateOf(new Date())}T00:00:00.000Z`);
   // The backend runs in this process and accepts a test clock only when the harness marker is set (as startSystem does for its other test doors).
   process.env.SRIH_TEST_HARNESS = "1";
   return startSystem({ profilePath: sweepProfilePath(), backendExtras: { relationshipClock: () => new Date(runDay) }, write });

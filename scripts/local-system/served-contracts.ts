@@ -42,6 +42,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml", servedBy: "backend", feature: "F-025" },
   // F-021 T018: the commitment doors (every operation answers 501 until its door task lands, T061 to T076).
   { path: "specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml", servedBy: "backend", feature: "F-021" },
+  // F-024 T042: the document doors (an operation answers 501 until its door task lands, T043 to T091).
+  { path: "specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml", servedBy: "backend", feature: "F-024" },
   // F-026 T026 (CR-F026-04): the accountability view's three read doors (each answers 501 until its door task, T032, T042, T048).
   { path: "specs/026-accountability-view/contracts/accountability-bff.openapi.yaml", servedBy: "backend", feature: "F-026" },
   // F-019 T022: the ask route; the AI control routes join it at T029.

@@ -58,7 +58,8 @@ test("a stored file is listed on the interaction with a link to it", async ({ pa
 
   const link = documentsOf(page).getByRole("link", { name: LETTER_FILE });
   await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute("href", /^https:\/\//);
+  // F-024 CR-F024-06: the stored file opens its document page in the hub.
+  await expect(link).toHaveAttribute("href", /^\/documents\/[^/]+\/[^/]+$/);
   await expect(documentsOf(page)).not.toContainText("Not stored yet");});
 
 test("an interaction with no document has no Documents section", async ({ page }) => {

@@ -1,11 +1,13 @@
 // The linked records of a person or an organisation (F-014 FR-003, FR-004; UI-02, UI-03): Commitments, Issues and
 // Risks with their title, stored status and date, and Documents with title, document type and document date. A title
 // F-006 masks shows "Hidden". The stored status is shown; only the risks list offers an "open" filter (F-023).
-// ASSUMPTION (implementation-notes T017): the titles are text, not links, until the features that own commitments,
-// issues, risks and documents build their record pages; a link now would open "page not found".
+// ASSUMPTION (implementation-notes T017): issue and risk titles are text, not links, until the features that own them
+// build their record pages. A document's title opens its page (F-024 CR-F024-06).
 import { useState } from "react";
+import { InAppLink } from "../../shared/components/InAppLink";
 import { MASKED_FIELD_WORD } from "../../shared/components/MaskedValue";
 import { formatDate } from "../../shared/format/date-time";
+import { documentPagePathOf } from "../documents/document-paths";
 import { LinkedCommitments } from "./LinkedCommitments";
 import type { LinkedLists, LinkedRecord } from "./register-client";
 
@@ -25,7 +27,9 @@ function LinkedItem({ record }: { record: LinkedRecord }) {
     : [record.status ?? "", dateWords(record.date)];
   return (
     <li data-linked-id={record.id}>
-      <span>{title}</span>
+      {record.table === "document" && record.driveId && record.driveItemId && record.title !== null
+        ? <InAppLink path={documentPagePathOf(record.driveId, record.driveItemId)}>{title}</InAppLink>
+        : <span>{title}</span>}
       {facts.filter((fact) => fact !== "").map((fact) => <span key={fact}> · {fact}</span>)}
     </li>
   );

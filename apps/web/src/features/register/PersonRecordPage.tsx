@@ -32,7 +32,7 @@ import { REGISTER_WORDS } from "./register-messages";
 import { recordPathOf, STAKEHOLDERS_PATH } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { RolesSeenSection } from "./RolesSeenSection";
-import { interactionTabsOf } from "./RecordHistory";
+import { documentsTabsOf, interactionTabsOf } from "./RecordHistory";
 import { LogInteractionButton } from "./LogInteractionButton";
 import { useLastContact } from "./useLastContact";
 import { InAppLink } from "../../shared/components/InAppLink";
@@ -152,6 +152,9 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
   // The directory keeps internal people (FR-023), and an archived record is not changed: no Edit for either.
   const mayEdit = onChanged !== undefined && !internal && !person.archived && person.allowedActions.includes("edit");
   const name = person.displayName ?? "";
+  // F-024: the Documents tab, and the quick link that opens it, only while F-024 fills the slot.
+  const documentsTabs = documentsTabsOf("person", person.id);
+  const documentsQuickLink = documentsTabs.length > 0 ? { onDocuments: () => setChosenTab("documents") } : {};
   const slots = recordPageSlotsOf("person");
   // The page's own actions are secondary buttons; the one amber primary is "Log interaction" (design-system.md 12.1).
   const actions = (
@@ -184,7 +187,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
           {/* F-025: the relationship status, far right of the roles line. */}
           {slots.headerMark !== undefined && <span className="register-roles-status">{slots.headerMark(person)}</span>}
         </div>
-        <QuickLinkRow recordId={person.id} onNextSteps={() => setChosenTab("commitments")} />
+        <QuickLinkRow recordId={person.id} onNextSteps={() => setChosenTab("commitments")} {...documentsQuickLink} />
       </RecordPageHeader>
       {mayEdit && editing && (
         <PersonEdit
@@ -204,6 +207,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
               ...interactionTabsOf("person", person),
               { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
               { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },
+              ...documentsTabs,
             ]} />
           </HistoryListener.Provider>
         </div>

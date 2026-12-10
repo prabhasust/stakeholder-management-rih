@@ -20,6 +20,9 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_escalationevent: "business",
   srih_riskrelation: "business",
   srih_document: "business",
+  // F-024 CR-F024-02 part B: without a class no right applies (fail closed).
+  srih_documentlink: "business",
+  srih_documenthistory: "business",
   srih_relationshipassignment: "business",
   srih_assessment: "business",
   srih_captureitem: "business",
