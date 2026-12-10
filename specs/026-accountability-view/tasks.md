@@ -105,7 +105,7 @@ description: "Task list for F-026 Accountability view"
 - [x] T034 [US1] [FR-001, FR-008, FR-013, F-021 FR-023] The row, from F-050 and F-051 parts only: `Card` kind, `StatusPill`, `Avatar`, `ListRow`; issue rows link only when the `issues` page exists — `web/AccountabilityRow.tsx` — Test: T029
 - [x] T035 [US1] [FR-004, FR-013, FR-014, F-050 FR-031] The owner list: `PinnedGroups` with `showCount={false}`, owner headings with no number, the empty saved-views place — `web/AccountabilityOwnerList.tsx` — Test: T030 (heading part)
 - [x] T036 [US1] [FR-001, FR-015, FR-016] The page and its registration: toolbar, applied-filter line, states, `registerFeaturePage("accountability")`; no CSS in the folder — `web/AccountabilityPage.tsx`, `web/accountability-registrations.tsx` — Test: T030
-- [ ] T037 [US1] [FR-011] CR-F026-02: `built: true` for the navigation item; update F-010's navigation tests that expect `built: false` for it — `packages/navigation-catalogue/navigation-catalogue.ts`, `tests/unit/shell/navigation-catalogue.test.ts` — Test: T028
+- [x] T037 [US1] [FR-011] CR-F026-02: `built: true` for the navigation item; update F-010's navigation tests that expect `built: false` for it — `packages/navigation-catalogue/navigation-catalogue.ts`, `tests/unit/shell/navigation-catalogue.test.ts` — Test: T028
 
 **Checkpoint**: Story 1 runs from the answer key on the list.
 

@@ -31,9 +31,10 @@ describe("navigation catalogue (FS §9.3)", () => {
   });
 
   // F-014 CR-F014-03 builds Stakeholders and Organisations, F-016 CR-F016-04 builds Interactions, F-023 CR-F023-04
-  // builds Risks, F-018 CR-F018-05 builds the Capture inbox, F-021 CR-F021-04 builds Commitments; every other item is still not built.
-  it("marks home, capture inbox, commitments, stakeholders, organisations, interactions and risks as built, and nothing else", () => {
-    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "interactions", "risks"]);
+  // builds Risks, F-018 CR-F018-05 builds the Capture inbox, F-021 CR-F021-04 builds Commitments, F-026 builds Accountability;
+  // every other item is still not built.
+  it("marks home, capture inbox, commitments, stakeholders, organisations, interactions, risks and accountability as built, and nothing else", () => {
+    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "interactions", "risks", "accountability"]);
   });
 });
 
