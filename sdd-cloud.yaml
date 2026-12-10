@@ -72,7 +72,7 @@ stage_classes:
     - "retry:revise-constitution"
     - "retry:update-roadmap"
 timeouts: {heavy: 24h, light: 6h}          # spec Q11
-slots: {total: 3, heavy: 2}                # spec Q11
+slots: {total: 10, heavy: 10}                # spec Q11
 records: []                                # owner-record destinations: the owner names them (plan section 3)
 nightly: {command: "npm ci --silent && npm run test:e2e", schedule: "0 1 * * *", timezone: Australia/Sydney}  # spec Q12
 coordination: {mode: delegated, features_from: governance/decisions/agent-delegation.yaml}  # spec Q8; drafts when DLG-001 does not cover
