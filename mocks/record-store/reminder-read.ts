@@ -9,7 +9,7 @@
 //
 // The persona sees every row (no scope or level step: it acts for no user), reads nothing but the above, and writes nothing.
 import { canonicalFieldOf, idColumnOf } from "./columns";
-import { malformedPage, withDuplicateRow } from "./faults";
+import { malformedPage, pageSizeForFault, withDuplicateRow } from "./faults";
 import {
   paginate, parseCounterToken, parseFilter, parsePrefer, parseSelect, QueryError, withoutQueryParameters, withQueryParameter,
 } from "./odata-query";
@@ -67,7 +67,7 @@ function pageOf(call: ReminderCall, entitySet: string, rows: StoredRow[], column
     return shaped;
   });
   const prefer = parsePrefer(headerText(call.headers.prefer));
-  const page = paginate(entries, parseCounterToken(call.query.get("$skiptoken")), prefer.pageSize);
+  const page = paginate(entries, parseCounterToken(call.query.get("$skiptoken")), pageSizeForFault(call.faultMode, prefer.pageSize));
   const body: Record<string, unknown> = {
     "@odata.context": `${call.origin}${API_BASE}/$metadata#${entitySet}`,
     value: call.faultMode === "duplicate" ? withDuplicateRow(page.items) : page.items,

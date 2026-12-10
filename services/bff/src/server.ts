@@ -50,6 +50,9 @@ import { relationshipOperationTakesBody, relationshipRouteOf, type RelationshipD
 import { serveCommitmentDoor } from "./api/commitment-door-registry";
 import { registerCommitmentFollowUp } from "./commitments/commitment-follow-up";
 import { commitmentOperationTakesBody, commitmentRouteOf, type CommitmentDoorServices } from "./api/commitment-doors";
+import { serveAccountabilityDoor } from "./api/accountability-door-registry";
+import type { AccountabilityDoorServices } from "./api/accountability-door-call";
+import { accountabilityRouteOf, isUnderAccountabilityBase } from "./api/accountability-doors";
 import { createAccessDiagnostics } from "./logging/access-diagnostics";
 import { decideAuthOutcomeWithCaller, type AuthOutcome, type MembershipSource } from "./auth/auth-decision";
 import { groupsOfNamedUser } from "./directory-access/confirm-membership";
@@ -276,7 +279,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
-  | "commitment-read" | "commitment-write" | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write"
+  | "commitment-read" | "commitment-write" | "accountability-read" | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write"
   | "relationship-read" | "relationship-write";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
@@ -309,6 +312,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-021's commitment doors, split the same way.
   const commitmentRoute = commitmentRouteOf(method, path);
   if (commitmentRoute) return commitmentOperationTakesBody(commitmentRoute.operation) ? "commitment-write" : "commitment-read";
+  // F-026's accountability doors (CR-F026-03): GET on the three paths only. Any other method is not claimed, so it is the
+  // router's 404 with no store call (FR-008).
+  if (accountabilityRouteOf(method, path)) return "accountability-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
   if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
   if (method === "POST" && INTERACTION_REMOVAL_PATH.test(path)) return "interaction-removal";
@@ -348,7 +354,10 @@ const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** A commitment body holds a description and a closure note of 4,000 characters each, and two lists of names (CR-F021-07). */
 const MAX_COMMITMENT_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "saas-changes", "capture-query", "relationship-read"];
+const QUERY_ROUTES: readonly ApiRoute[] = [
+  "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "accountability-read", "saas-changes",
+  "capture-query", "relationship-read",
+];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -478,7 +487,12 @@ export function createBackendServer(options: BackendOptions): Server {
     }
     // A test route exists only when the test harness mounted one (LS-08); the command's backend has none.
     const isTestRoute = options.testRoutes !== undefined && url.pathname.startsWith(TEST_PATH_PREFIX);
-    if (apiRoute === undefined && relayRoute === undefined && !isTestRoute) return sendNotFound(response, requestId);
+    if (apiRoute === undefined && relayRoute === undefined && !isTestRoute) {
+      // F-026 (FR-008, data-model section 9): the view is read only, so any other method or path under its base is the
+      // not_found problem, answered here with no store call.
+      if (isUnderAccountabilityBase(url.pathname)) return sendProblem(response, "not_found", requestId);
+      return sendNotFound(response, requestId);
+    }
 
     const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile, options.membership);
     if (outcome.kind === "unavailable") return refuse(response, "identity_unavailable", "identity_unavailable", requestId);
@@ -704,6 +718,16 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale If-Match is 412 on the commitment doors, as on the register's and the risk register's.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
+    }
+    if (apiRoute === "accountability-read") {
+      // The view only reads, so its doors get no kept replies for writes.
+      const services: AccountabilityDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const route = accountabilityRouteOf(request.method, url.pathname)!;
+      const served = await serveAccountabilityDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }
     if (apiRoute === "relationship-read" || apiRoute === "relationship-write") {
       const services: RelationshipDoorServices = {

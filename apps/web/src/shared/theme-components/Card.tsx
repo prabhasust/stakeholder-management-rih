@@ -16,6 +16,16 @@ export const KINDS: Record<RecordKind, { word: string; icon: IconName }> = {
   risk: { word: "Risk", icon: "risks" },
 };
 
+/** A kind's icon tile and word: the strip a card of a kind starts with. A board card draws it inside the board's own frame. */
+export function KindLabel({ kind }: { kind: RecordKind }) {
+  return (
+    <p className="kind-label">
+      <IconTile icon={KINDS[kind].icon} />
+      <span className="kind-chip">{KINDS[kind].word}</span>
+    </p>
+  );
+}
+
 interface CardProps {
   title?: string;
   /** A link or control on the right of the title, for example "View all interactions". */
@@ -29,12 +39,7 @@ export function Card({ title, aside, kind, testId, children }: CardProps) {
   const headingId = useId();
   return (
     <section className="theme-card" data-testid={testId} aria-labelledby={title === undefined ? undefined : headingId}>
-      {kind !== undefined && (
-        <p className="kind-label">
-          <IconTile icon={KINDS[kind].icon} />
-          <span className="kind-chip">{KINDS[kind].word}</span>
-        </p>
-      )}
+      {kind !== undefined && <KindLabel kind={kind} />}
       {title !== undefined && <SectionTitle id={headingId} title={title} aside={aside} />}
       {children}
     </section>

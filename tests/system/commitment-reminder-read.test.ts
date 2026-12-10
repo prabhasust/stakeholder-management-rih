@@ -68,7 +68,7 @@ describe("TS-18 the reminder read gives the answer of T046 and T047 (step 1 and 
       }
     }
     expect([...seen.values()].every((count) => count > 0), "every named case gave at least one reminder in the window").toBe(true);
-  });
+  }, 60_000); // 23 days, each a full read of the store: F-026's ten commitments make the run longer than the default 5 seconds.
 
   it("fs_not_01 a general commitment's title comes back, and none for the three above general", async () => {
     const source = await createCommitmentReminderReader({ ...reads(), settingsStore: seededSettingsStore() }).openForRun();

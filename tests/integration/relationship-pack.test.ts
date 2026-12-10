@@ -17,6 +17,8 @@ import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsO
  * 5b840f5e, the commit F-025 was first built on; F-021 merged after that and changed earlier rows, as its own test allows.)
  */
 const BASE_COMMIT = "667727dca5";
+/** F-026's last commit before it took in the base with F-025 (the first parent of that merge): its risk key holds F-026's risks. */
+const F026_BEFORE_BASE_MERGE = "b4aca7fdc";
 const T = Date.UTC(2026, 11, 1);
 const DAY = 24 * 60 * 60 * 1000;
 const PLAN_PATH = "data/synthetic/config/relationship-plan.json";
@@ -238,13 +240,23 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     // dropped from both sides, so every earlier entry still has to be equal.
     const isF025Interaction = (inner: unknown): boolean =>
       typeof inner === "object" && inner !== null && /^5eed0003-0000-4000-8000-0000000095\d\d$/.test(String((inner as { id?: unknown }).id));
+    // F-026, merged with the base after F-025, adds its own issues, commitments, risks and links (rows 6101 and up,
+    // accountability-layout.ts), which the register, interaction and risk keys list where they link. They are dropped from
+    // both sides the same way, so every earlier entry still has to be equal.
+    const F026_ROW = /^5eed00\d\d-0000-4000-8000-0000000061\d\d$/;
+    const isF026Row = (inner: unknown): boolean =>
+      F026_ROW.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
     const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
-      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item)) : inner;
+      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item)) : inner;
     }));
+    // F-026's six risks also change the risk key's totals and matrix counts, which no filter can undo. F-025 does not
+    // change the risk key, so it is compared with F-026's key just before the base merge (the first parent of the merge
+    // commit), which holds every earlier risk and F-026's.
+    const beforeCommitOf = (name: string) => (name === "risk-answer-key" ? F026_BEFORE_BASE_MERGE : BASE_COMMIT);
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
-      const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
+      const before = JSON.parse(execFileSync("git", ["show", `${beforeCommitOf(name)}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
       expect(plain(readJsonIfThere(path)), name).toEqual(plain(before));
     }
   });

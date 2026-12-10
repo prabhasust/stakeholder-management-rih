@@ -1,0 +1,53 @@
+{
+  "marker": "SYNTHETIC TEST DATA - written by the build-time coding agent for F-026 under WVR-002 (writing audit). Every title and note is invented.",
+  "testUserProfiles": {
+    "lead": { "holds": ["se_lead"], "clearance": { "network": "restricted", "retail-facing": "restricted" } },
+    "engagerOwner": { "holds": ["engager"], "clearance": { "network": "restricted" } },
+    "relOwner": { "holds": ["engager", "relationship_owner"], "clearance": { "network": "restricted" } },
+    "engagerGeneral": { "holds": ["engager"], "clearance": { "network": "general" } },
+    "retailEngager": { "holds": ["engager"], "clearance": { "retail-facing": "general" } },
+    "retailOwner": { "holds": ["engager"], "clearance": { "retail-facing": "restricted" } },
+    "steward": { "holds": ["data_steward"], "clearance": { "network": "restricted" } },
+    "execFull": { "holds": ["executive"], "clearance": { "network": "restricted", "retail-facing": "restricted" } },
+    "admin": { "holds": ["hub_administrator"], "clearance": {} },
+    "complianceReviewer": { "holds": ["compliance_reviewer"], "clearance": {} },
+    "supportAdmin": { "holds": ["support_admin"], "clearance": {} }
+  },
+  "testers": ["engagerGeneral", "engagerOwner", "retailEngager", "execFull", "admin"],
+  "refusedRoleTesters": ["admin", "complianceReviewer", "supportAdmin"],
+  "stakeholders": {
+    "S1": { "personNumber": 3008, "itemId": "PACK-PER-3008" },
+    "S2": { "personNumber": 3007, "itemId": "PACK-PER-3007" },
+    "S3": { "personNumber": 3040, "itemId": "PACK-PER-3040" },
+    "organisationOfS1": { "organisationNumber": 3008, "itemId": "PACK-ORG-3008" },
+    "placement": { "scope": "network", "sensitivity": "general" }
+  },
+  "canaryPhrase": "plum lighthouse register 0141",
+  "setOnDaysBeforeT": 21,
+  "closure": { "note": "Closed after the briefing was delivered. Synthetic test data.", "closedBy": "steward", "daysBeforeT": 9 },
+  "cancellation": { "note": "Cancelled because the agency withdrew the request. Synthetic test data.", "cancelledBy": "engagerOwner", "daysBeforeT": 2 },
+  "cases": [
+    { "caseId": "ACV-ISS-OPEN", "type": "issue", "title": "Gas connection guidance wording is unsettled", "status": "open", "owner": "engagerOwner", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-ISS-CLOSED", "type": "issue", "title": "Late reply to the metering enquiry was settled", "status": "closed", "owner": "relOwner", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-OPP-OPEN", "type": "issue", "issueType": "opportunity", "title": "Offer a joint briefing on network planning", "status": "open", "owner": "lead", "links": [{ "person": 3008, "role": "Policy setter" }] },
+    { "caseId": "ACV-COM-OPEN", "type": "commitment", "title": "Send the quarterly outage summary", "status": "open", "dueOffset": 20, "owner": "steward", "links": [{ "person": 3008, "role": "Regulator" }, { "person": 7, "role": "Distributor" }] },
+    { "caseId": "ACV-COM-DUESOON", "type": "commitment", "title": "Return the draft consultation response", "status": "open", "dueOffset": 3, "owner": "engagerOwner", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-COM-INPROG", "type": "commitment", "title": "Prepare the planning forecast pack", "status": "in-progress", "dueOffset": 10, "owner": "relOwner", "links": [{ "person": 3008, "role": "Policy setter" }] },
+    { "caseId": "ACV-COM-OVD", "type": "commitment", "title": "Confirm the site visit arrangements", "status": "open", "dueOffset": -3, "owner": "lead", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-COM-DONE", "type": "commitment", "title": "Deliver the reliability briefing", "status": "done", "dueOffset": -10, "owner": "steward", "closed": true, "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-COM-CANC", "type": "commitment", "title": "Run a workshop on tariff terms", "status": "cancelled", "dueOffset": 5, "owner": "engagerOwner", "cancelled": true, "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-RSK-OPEN", "type": "risk", "title": "Delay to the regulator's review timetable", "status": "open", "owner": "relOwner", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-RSK-ESC", "type": "risk", "title": "Policy change may affect connection rules", "status": "open", "escalated": true, "owner": "lead", "links": [{ "person": 3008, "role": "Policy setter" }] },
+    { "caseId": "ACV-RSK-CLOSED", "type": "risk", "title": "Missed reporting date was recovered", "status": "closed", "owner": "steward", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-ORG-PEER", "type": "commitment", "title": "Share the demand outlook with the branch", "status": "open", "dueOffset": 15, "owner": "engagerOwner", "links": [{ "person": 3007, "role": "Regulator" }] },
+    { "caseId": "ACV-CANARY", "type": "issue", "title": "Retail pricing note with marker", "status": "open", "owner": "retailOwner", "scope": "retail-facing", "canary": true, "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-RESTRICTED", "type": "commitment", "title": "Restricted undertaking on supply security", "status": "open", "dueOffset": 12, "owner": "engagerOwner", "sensitivity": "restricted", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-HIDDEN-ONLY", "type": "risk", "title": "Retail-facing risk on a third stakeholder", "status": "open", "owner": "retailOwner", "scope": "retail-facing", "links": [{ "person": 3040, "role": "Regulator" }] },
+    { "caseId": "ACV-SOFTDEL", "type": "commitment", "title": "Removed commitment on data sharing", "status": "open", "dueOffset": 5, "owner": "lead", "removal": "soft-deleted", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-ARCHIVED", "type": "risk", "title": "Archived risk on a retired programme", "status": "open", "owner": "steward", "removal": "archived", "links": [{ "person": 3008, "role": "Regulator" }] },
+    { "caseId": "ACV-TWO-ROLES", "type": "issue", "title": "One stakeholder holds two roles on this issue", "status": "open", "owner": "relOwner", "links": [{ "person": 3008, "role": "Regulator" }, { "person": 3008, "role": "Policy setter" }] },
+    { "caseId": "ACV-RETIRED-ROLE", "type": "commitment", "title": "Follow up with the former liaison", "status": "open", "dueOffset": 30, "owner": "steward", "links": [{ "person": 3008, "role": "Former Liaison" }] },
+    { "caseId": "ACV-NO-LINK", "type": "risk", "title": "Risk with no stakeholder linked", "status": "open", "owner": "lead", "links": [] },
+    { "caseId": "ACV-TWO-PEOPLE", "type": "issue", "title": "Two people of one branch raised this issue", "status": "open", "owner": "engagerOwner", "links": [{ "person": 3008, "role": "Regulator" }, { "person": 3007, "role": "Regulator" }] }
+  ]
+}

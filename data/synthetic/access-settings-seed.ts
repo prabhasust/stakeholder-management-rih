@@ -28,7 +28,7 @@ export const ACCESS_SETTING_KEYS = [
 ] as const satisfies ReadonlyArray<keyof AccessSettingValues>;
 
 // Placeholders of data-model section 5 until client compliance decides (A-02 ring-fenced scope, Q3 column profile).
-const RING_FENCED_SCOPES: TeamScope[] = ["retail-facing"];
+export const RING_FENCED_SCOPES: TeamScope[] = ["retail-facing"];
 const COLUMN_PROFILE_ROLES = ["engager", "relationship_owner", "se_lead"];
 const SENSITIVITY_LEVELS: Sensitivity[] = ["general", "sensitive", "restricted"];
 
