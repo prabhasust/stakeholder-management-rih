@@ -13,6 +13,23 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **Phase 3's T047 (the overnight run) had not run yet.** Phase 4 is built and tested in
   simulation only.
 
+### Build rounds: a proposal for the human-owned workflow (10 Dec)
+
+- **Asked by** the coordinator, with the owner's approval in chat on 10 Dec ("yes, ask sdd-cloud
+  session to draft the workflow change"). Draft only: the workflows and `tools/sdd.py` are
+  human-owned.
+- **What is on this branch:**
+  - the patch and its notes: `docs/proposals/build-rounds.patch` and `build-rounds.md`;
+  - the simulation tests: `tests/test_build_rounds.py` and `tests/fixtures/stand-in-agent.py`;
+  - one sdd-cloud fix: in `sdd_cloud/actions.py`, a step that fails in a loop's second or later
+    round, named `<loop>:<step>:<round>` by the engine, retries the loop.
+- **Why the fix matters now:** before it, `sdd-cloud run` refused such a step as unclassified.
+  That already applied to `sdd-feature.yml`'s `build` loop. For every step name the live workflows
+  report today the result is unchanged, because none has a colon.
+- **Not done here:**
+  - applying the patch (the owner's, steps in `build-rounds.md` section 7);
+  - raising the agent's 10-minute background limit (a note only, section 8 of the same file).
+
 ### T051, T052: delegated mode
 
 - **The owner's words** (10 Dec), answering "Build T051 and T052 now, and deploy them only after
