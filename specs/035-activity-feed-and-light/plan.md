@@ -340,7 +340,7 @@ entry created directly in the store (T-17; DEC-F035-05 option b).
 | Store throttled | — | F-013's busy words with `Retry-After` |
 | Access log | nothing that needs a logged read or change | F-013's `log_unavailable` words |
 | A change set with an entry fails | — | the owning door's existing failure words; neither the change nor the entry saved |
-| One of the sets of a large interaction fails after its own retries (R-03) | the interaction is not saved (its set is written last); entry sets already written stay hidden and are re-used on retry | the door's existing failure words; no item shown (OI-F035-11, decided) |
+| One of the sets of a large interaction fails after its own retries (R-03) | the interaction is not saved (its set is written last); entry sets already written stay hidden; the next door call derives the same entry ids (no call time in the id), finds them and writes none again | the door's existing failure words; no item shown (OI-F035-11, decided) |
 | Backend | the shell's own pages | F-013's "not available" words |
 
 ## Cost, run and support impact

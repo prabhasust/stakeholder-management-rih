@@ -15,7 +15,7 @@ Common columns on every table (F-005 `common.schema.json`): `id`, `scope`, `sens
 store's `child-of` rule (`table-rules.ts`; FR-031 Proposal "a follow, mention or mark takes the scope and sensitivity of
 its record"), never from a request body.
 
-### 1.1 Activity entry (`activity`, store `srih_activity`) — append-only (RS-25)
+### 1.1 Activity entry (`activity`, store `srih_activities`) — append-only (RS-25)
 
 One change of FR-003 to a person, organisation or issue, or the archive of a commitment (research R-01, R-02).
 
@@ -42,11 +42,17 @@ Invariants:
 - A-INV-2: `fieldNames` holds no `opinion` field; a change whose fields are all `opinion` writes no row (FR-003).
 - A-INV-3: `newValue` holds only a status code or a date.
 
-`id` is a uuid v5 of (`activity`, `record`, `change`, `occurredOn`, `related`, `person`) so that a set of a large
-interaction (R-03) that is written again reads its rows back and writes nothing twice. The `occurredOn` of all
-entries of one confirmation is the time the door was called, fixed before the first set.
+`id` is a uuid v5 of (`activity`, `record`, `change`, `revision`, `related`, `person`). It uses only values the change
+itself fixes, never the time a door was called, so the same change sent again in a **new door call** (the first call
+failed after some sets were written and the person, or capture confirmation, calls again) gives the same ids. `revision`
+is the record revision the change creates (the `version` the record has after the change, read before the first set;
+for `interaction-confirmed` it is the interaction's `version` once confirmed); for a capture confirmation it is the
+capture id the confirmation already carries. `revision` is part of the id only; it is not a column. An entry set that is
+written again reads its rows back and writes nothing twice, within one call and across calls. `occurredOn` stays a
+column (the time of the change as saved) and is not in the id. Test: TS-14 (door fails after the entry sets, second call,
+one set of entries).
 
-### 1.2 Follow (`follow`, store `srih_follow`) — party-only (RS-26)
+### 1.2 Follow (`follow`, store `srih_follows`) — party-only (RS-26)
 
 | Field | Type | Class | Rule |
 |---|---|---|---|
@@ -58,7 +64,7 @@ entries of one confirmation is the time the door was called, fixed before the fi
 | `since` | date-time | general | Set on each follow |
 | `stoppedOn` | date-time \| null | general | Set on stop following; null while following |
 
-### 1.3 Mention (`mention`, store `srih_mention`) — party-only, append-only (RS-25, RS-26)
+### 1.3 Mention (`mention`, store `srih_mentions`) — party-only, append-only (RS-25, RS-26)
 
 One row per colleague a mention **reached** (R-15). "Not sent" outcomes are in the F-006 access log only.
 
@@ -75,7 +81,7 @@ One row per colleague a mention **reached** (R-15). "Not sent" outcomes are in t
 
 No free text, ever (Q2): the table has no text column.
 
-### 1.4 Noted mark (`noted-mark`, store `srih_notedmark`) — party-only (RS-26)
+### 1.4 Noted mark (`noted-mark`, store `srih_notedmarks`) — party-only (RS-26)
 
 | Field | Type | Class | Rule |
 |---|---|---|---|
@@ -93,10 +99,10 @@ No free text, ever (Q2): the table has no text column.
 
 | Field / dataset | Class | Source | Stored where | Retention | Masked in logs | Shared with |
 |---|---|---|---|---|---|---|
-| `activity` (all fields above) | general; `actor`, `actorName`, `person` general-personal | the hub's own doors (R-02); pack | SYS-006 `srih_activity` | as the record (store default; NFR-DAT-01 change history ≥ 7 years) | ids only in the access log; no field values | nobody outside the hub (FR-022) |
-| `follow` | general; `follower` general-personal | the user | SYS-006 `srih_follow` | as the record | ids only | nobody |
-| `mention` | general; `author`, `authorName`, `recipient` general-personal | the user | SYS-006 `srih_mention` | as the record | ids only | nobody (no Teams or mail, FR-017) |
-| `noted-mark` | general; `notedBy`, `itemAuthor` general-personal | the user | SYS-006 `srih_notedmark` | as the record | ids only | nobody |
+| `activity` (all fields above) | general; `actor`, `actorName`, `person` general-personal | the hub's own doors (R-02); pack | SYS-006 `srih_activities` | as the record (store default; NFR-DAT-01 change history ≥ 7 years) | ids only in the access log; no field values | nobody outside the hub (FR-022) |
+| `follow` | general; `follower` general-personal | the user | SYS-006 `srih_follows` | as the record | ids only | nobody |
+| `mention` | general; `author`, `authorName`, `recipient` general-personal | the user | SYS-006 `srih_mentions` | as the record | ids only | nobody (no Teams or mail, FR-017) |
+| `noted-mark` | general; `notedBy`, `itemAuthor` general-personal | the user | SYS-006 `srih_notedmarks` | as the record | ids only | nobody |
 | Feed views (§6) | general and general-personal only (FR-010) | worked out | not stored | — | — | the signed-in user only |
 | Activity answer key | general; test only | generator | `data/synthetic/answer-key/activity-answer-key.json` | repository | — | never loaded by the hub or a mock |
 

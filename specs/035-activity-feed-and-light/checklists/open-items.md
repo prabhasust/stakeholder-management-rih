@@ -2,6 +2,15 @@
 
 **Ready for review.** Each item has options and a recommendation. None is marked as satisfied.
 
+**(assumed - pending review)**: every DEC-F035-01 to -10 row below that reads "Open" carries its recommendation as an
+assumed default. No one has decided it. The approver decides each one by approving G3. OI-F035-11 and DEC-F035-11 were
+decided by the coordinator under DLG-001 (pass 1, 10 Dec 2026) and G3 re-approves them. Pass 2 added: the entry id comes
+from the change, not the call time (R-03, data-model §1.1); the entry sets are written before the interaction's set
+(order accepted). Mock rule numbers: RS-21 is already used twice in `mocks/record-store/SPEC.md` (F-018, F-023); RS-25
+and RS-26 are free, so the numbering is not unique and a person should know it. DEC-F035-09 (entries on a person's
+current organisation read FR-003 "linked to it" as a roll-up) is a decision for the product owner, option (b) persons
+only; it is not settled by this plan.
+
 | ID | Item | Options | Recommendation | Owner | By |
 |---|---|---|---|---|---|
 | DEC-F035-01 | Approve CR-F035-01 (F-005: four tables, RS-25, RS-26) and CR-F035-02 (F-006: party-only rule, rights, surfaces, probe) | (a) approve; (b) approve with the party-only rule limited to the new tables; (c) reject | (a) | architect (F-005); product owner as F-006 owner; security lead | G3 |

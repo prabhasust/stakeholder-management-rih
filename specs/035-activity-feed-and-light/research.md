@@ -18,7 +18,7 @@
 - Field-level history exists only for commitments (`commitment-history`: due date, owner, status, with `actedBy`,
   `actedOn`; `packages/canonical-model/types.ts:161-171`) and risks (`risk-escalation`).
 
-**Decision** (ADR-F035-02): a new append-only table **`activity`** (store `srih_activity`) holds one **activity entry**
+**Decision** (ADR-F035-02): a new append-only table **`activity`** (store `srih_activities`) holds one **activity entry**
 per change of FR-003 to a person, organisation or issue, and for a commitment's archive. Commitment creation, status, due
 date and owner changes are read from F-021's existing `commitment-history` (one definition, P3). "Became overdue" is
 worked out at read time from the commitment's due date (F-021 `due-state.ts:26-34`) and is a system entry. Activity
@@ -85,18 +85,23 @@ most 40 + 40 = 80. **Split rule** (decided, OI-F035-11):
    in order. If exactly one entry is left over, move one entry from the previous set into it, so the last two sets
    are 59 and 2 (never a set of 1).
 3. The interaction's own set (B writes, no entries) is written **last**. Each set is written on its own and retried on
-   its own. Entry ids are deterministic (data-model §1.1), so a retried set that meets rows already written reads
-   them back and writes nothing twice.
+   its own. Entry ids come only from values the change itself fixes: the record, the change kind, the record revision
+   the change creates (for a capture confirmation, the capture id it already carries), `related` and `person`
+   (data-model §1.1). The time the door was called is not in the id. So a retried set, and a **second door call** after a
+   failure that outlasted the retries, meets rows already written with the same ids, reads them back and writes nothing
+   twice.
 4. The feed shows the item only when every set is written: an `interaction-confirmed` entry names the interaction as
    its `related` record, and FR-008 and FR-009 list an entry only if the user may open that record and it is not a
    draft. The interaction is a draft, or does not exist, until its last set is written, so no entry is listed before
-   then. An entry set written before a failure stays hidden and is re-used by the retry.
+   then. An entry set written before a failure stays hidden. It is not "re-used": the next door call derives the same
+   ids, finds those rows and writes none again, so the feed holds one set of entries, never two.
 
 Worked case, 40 links, each linked person with a different organisation, 10 topics: B = 51, n = 40 + 40 = 80; 51 + 80
 > 60, so rule 2 applies: sets of 60 and 20 (80 = 60 + 20, no leftover of 1), then the interaction's set of 51. Three
 sets, none outside 2 to 60. Another case: n = 61 gives 59 and 2. If a set still fails after its retries the door
 gives its existing failure words, the interaction is not saved, and the hidden entries wait for the person's retry.
-**Inferred**; tested TS-14. **Reviewer note**: the coordinator's wording was "follow-on" sets; the sets with entries
+**Inferred**; tested TS-14. **Reviewer note** (order accepted by the coordinator, pass 2): the earlier word "follow-on" described the split into
+several sets, not their order. The sets with entries
 are written **before** the interaction's set, not after, because an entry cannot be changed or deleted once written
 (RS-25) and a reader may not be able to open every record's rows, so a count of "all sets present" cannot be read back
 safely. Written last, the interaction's own set is the one signal every reader already sees. The effect asked for is
@@ -109,9 +114,9 @@ decided by F-006 step 2 ("another user's owner-only row answered as not found", 
 (`mocks/record-store/columns.ts:137`).
 
 **Decision** (ADR-F035-03): three new tables, each `child-of` its record for scope and sensitivity:
-- `follow` (`srih_follow`): party column `follower`;
-- `mention` (`srih_mention`), one row per colleague reached: parties `author`, `recipient`;
-- `noted-mark` (`srih_notedmark`): parties `notedBy`, `itemAuthor`.
+- `follow` (`srih_follows`): party column `follower`;
+- `mention` (`srih_mentions`), one row per colleague reached: parties `author`, `recipient`;
+- `noted-mark` (`srih_notedmarks`): parties `notedBy`, `itemAuthor`.
 
 F-006's owner-only rule becomes a **party-only** rule: `x-party-columns` lists the hub-user columns whose holders may
 see a row (scope and clearance still apply). `x-owner-column` stays as the one-column case (CR-F035-02 part A; mock
@@ -130,7 +135,8 @@ breach); keep follows and marks in backend memory (P20 breach; lost at restart).
   notice per colleague per record per Canberra day (DEC-F035-11, decided 10 Dec 2026): a retry, a second tab and a
   second send the same day give one row; the same colleague on the same record on a later Canberra day is a new row.
   `mentionKey` stays v5(`mention`, author, `Idempotency-Key`) and groups the rows one send created. A retry that
-  crosses midnight after a restart (kept replies lost) can make a second row; accepted, one notice more at worst;
+  crosses midnight after a restart (kept replies lost) can make a second row; accepted by the coordinator (pass 2),
+  one notice more at worst, and named in TS-11;
 - mark id = v5(`noted`, user, item kind, item id).
 
 A create that meets an existing id reads the row back (the F-025 R-06 pattern) and, for a follow or mark, sets it

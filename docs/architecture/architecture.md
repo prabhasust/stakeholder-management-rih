@@ -5295,7 +5295,7 @@ Backend -> F-006: decide again before any kept reply; read the record as the use
 Backend -> F-006: decideAction create follow (party-is-caller); withChangeLogged
 Backend -> CON-08: createRecord(callerId = UUID v5 of user + record)
 Backend --> Web app: 200 FollowResult (following = true, since)
-DELETE same path -> archive the follow row -> 200 FollowResult (following = false, stoppedOn)
+DELETE same path -> updateRecord following = false, stoppedOn set (the row is never archived or deleted; R-06) -> 200 FollowResult
 Failure paths: hidden record -> 404, nothing saved; time-out after send -> outcome_unknown, retry gives one row;
   a role that may not view business records -> 403 not_allowed; same key with another body -> 409.
 ```
@@ -5307,11 +5307,12 @@ Web app -> Backend: GET /api/v1/activity/colleagues?q=... (internal hub users, <
 Web app -> Backend: POST /api/v1/activity/records/{kind}/{id}/mentions (colleagues <= 10, Idempotency-Key)
 Backend -> CON-08: read the record as the caller
 Backend -> F-014: accessOfNamedUser + mayOpen per colleague (groupsOfNamedUser undefined -> not sent)
-Backend -> CON-08: applyChangeSet of mention rows (UUID v5 per colleague)
-Backend -> F-006: refuseLogged for each not-sent colleague (no reason to the caller)
+Backend -> F-006: refuseLogged for each not-sent colleague (no reason to the caller), BEFORE the store call
+Backend -> CON-08: applyChangeSet of mention rows (UUID v5 per colleague, record and Canberra day)
 Backend --> Web app: 201 MentionResult (sent, notSent names)
-Failure paths: 0 or 11 colleagues, or the caller named -> 400 field colleagues; change set fails -> nothing sent, F-013 save words;
-  log unavailable -> 503 and nothing saved.
+Failure paths: 0 or 11 colleagues, or the caller named -> 400 field colleagues; log unavailable -> 503, no mention row
+  written (the log comes first); change set fails after the log -> nothing sent, F-013 save words, and the refusal
+  entries stay in the access log (they record what was decided; a retry logs them again, TS-11).
 ```
 
 **S5 — Mark noted and "Noted by"**
@@ -5334,8 +5335,9 @@ Backend -> F-006: the door's own decision and change log (unchanged)
 Backend: activityWriteOf(change) -> one activity row as the user (field names only; opinion dropped)
 Backend -> CON-08: applyChangeSet(change + activity row)
 Failure paths: change set refused or fails -> neither saved, the door's existing words. Exception (R-03): when an
-  interaction's writes and entries pass 60, the entries go in a second change set; if that fails the interaction stays
-  saved without its entries (OI-F035-11, open for the architect).
+  interaction's writes and entries pass 60, the entries go in separate sets of 2 to 60 written first and the
+  interaction's own set last; if any set fails past its retries the interaction is not saved, the written entries stay
+  hidden, and the next door call derives the same entry ids and writes none again (OI-F035-11, decided).
 ```
 
 **S7 — The colleague picker**
