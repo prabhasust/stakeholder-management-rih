@@ -253,6 +253,57 @@ positive.**
 **Finding 8 (10 Dec 2026, information only):** the showcase's mock credentials expire after
 60 minutes (`mocks/shared/persona.ts:186`). That is in the product, not sdd-cloud.
 
+**Finding 9 (10 Dec 2026): a subagent in a cloud stage was refused Bash.**
+
+- **Observed (coordinator):** F-026's convergence round 2 (run `F-026-20261210T005709-1ac7`,
+  execution `sdd-step-cjhc9`, heavy job).
+  - The builder handed Phase 2 to the `implementer` subagent.
+  - The subagent was refused Bash and wrote nothing.
+  - The run ended at the pr gate with 3 of 63 tasks done.
+  - F-025's cloud build, whose builder used no subagent, was not affected.
+  - The coordinator told F-026's builder not to delegate.
+- **Where the agent's Bash rules come from in the job (Observed in the files, base branch):**
+  - `agent.env`, `SPECKIT_INTEGRATION_CLAUDE_EXTRA_ARGS`:
+    - `--permission-mode acceptEdits`;
+    - `--allowedTools` with eight command patterns, including `npm run *`, `npm ci*`,
+      `npm test*` and `python3 governance/scripts/*`;
+    - `--disallowedTools` for `git push*` and `git commit*`.
+  - `.claude/settings.json`: 17 narrower allow rules, such as `npm test *`, `npm run lint *`
+    and `pytest *`. These do not include `npm run *` or `npm ci`.
+  - Nothing from sdd-cloud. While `laptop_only` is empty (since Q13) the job writes no
+    user-level settings, and `.claude/settings.local.json` is git-ignored, so none travels.
+  - On this laptop, the user-level `~/.claude/settings.json` has no allow rules either.
+- **The subagent:** `.claude/agents/implementer.md` lists `tools: Read, Grep, Glob, Edit, Write,
+  Bash`, with its own PreToolUse hooks (`protect_paths.py`, `guard_content.py`,
+  `guard_bash.py`). Listing a tool makes it available; the docs do not say it grants permission.
+- **Cause: not established.** Two candidates fit what was seen:
+  1. **The subagent did not get the `--allowedTools` rules from the command line.** It then had
+     only the 17 settings rules. In a `claude -p` run, a call that no rule allows is denied.
+     - The Claude Code docs say a subagent runs with "your permission rules" and inherits the
+       permission mode (sub-agents page, read 10 Dec).
+     - They do not say whether rules from command-line flags reach a subagent.
+  2. **The subagent's own `guard_bash.py` hook blocked the commands.** It prints a line starting
+     with `BLOCKED`, which a permission refusal does not.
+  - Trust is Inferred not to be the cause. Project allow rules and a subagent's hooks are
+    unused in an untrusted folder, but the job trusts the restored repository (T067), and the
+    stage's settings check passed.
+  - **Probably not cloud-only (Inferred):** every rule source I can see is the same on the
+    laptop. The exception is a `.claude/settings.local.json` in the main checkout, which I did
+    not read. So a subagent would likely be refused the same way on the laptop.
+- **What settles it:**
+  - The refusal line in F-026's log (`.sdd/logs/F-026.log` after the pull): `BLOCKED` points to
+    the hook; a permission refusal points to the rules.
+  - Or a person runs one subagent call of an allowed command three ways, with
+    `--output-format stream-json`, whose result lists `permission_denials`:
+    - with `--allowedTools` only;
+    - with a settings allow rule only;
+    - with both.
+- **sdd-cloud cannot fix it, and nothing was changed:** the rules are in `agent.env` and
+  `.claude/`, which are human-owned, and live runs use them.
+- **Open, for a person, once the cause is known:** either have builders not delegate to the
+  `implementer` in a stage, or give the subagent the same rules (for example the `agent.env`
+  patterns as allow rules in `.claude/settings.json`), or both.
+
 ### Owner decision, 9 Dec 2026: progress tracking before more cloud builds
 
 The owner's words (coordinator session, about 18:00): "need to add this as a requirement to track
@@ -299,6 +350,7 @@ laptop's at the pr gate and each difference listed. **STOP for owner review.**
 - Finding 3: `records: []`.
 - Finding 4: `npx` is not in the agent's allowed tools.
 - Findings 6 and 7: the driver, for a person.
+- Finding 9: a subagent refused Bash. The cause is to be settled, and the fix is for a person.
 
 ## Sources used
 

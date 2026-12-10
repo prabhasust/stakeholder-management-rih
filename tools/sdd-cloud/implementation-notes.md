@@ -435,6 +435,18 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **Test:** `test_t036_a_folder_that_is_no_longer_a_worktree_is_refused_and_nothing_runs`. It
   checks that no script ran and that the main checkout is unchanged.
 
+### T036 finding 9: a subagent in a cloud stage was refused Bash (10 Dec 2026)
+
+- **Reported by the coordinator** from F-026's convergence round 2: the `implementer` subagent
+  was refused Bash and wrote nothing.
+- **The full record is in `docs/phase2-evidence.md`, finding 9.**
+- **Cause: not established.** Either the subagent does not receive `agent.env`'s `--allowedTools`
+  rules (the Claude Code docs do not say whether rules from command-line flags reach a subagent),
+  or the subagent's own `guard_bash.py` hook blocked the commands.
+- **The job adds no permission rule while `laptop_only` is empty,** so this is Inferred not to be
+  sdd-cloud's.
+- **Nothing was changed.** The rules are human-owned, and live runs use them.
+
 ### T036 finding 6: an exported SDD_HOME (10 Dec 2026)
 
 - **What happened (Observed by the coordinator):** `SDD_HOME=/private/tmp/sdd-cloud-probe`,
