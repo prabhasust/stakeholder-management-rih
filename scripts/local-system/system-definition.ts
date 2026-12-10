@@ -48,6 +48,7 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
+import { createSimulatedReminderReads } from "../simulated-reminder-reads";
 import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
@@ -569,6 +570,8 @@ const backgroundService: SystemPart = {
       // F-009 (T047): the verifier the backend's job-control relay mints its tokens with.
       verifier: needed(context.jobVerifier, "The backend"),
       saas: context.saas,
+      // F-021 (CR-F021-06): the reminder check reads the records mock as its own identity, in a simulated start only.
+      reminders: context.profile.mode === "simulated" && context.recordsMock ? createSimulatedReminderReads(context.recordsMock) : undefined,
     });
     context.background = background;
     const url = `http://127.0.0.1:${background.service.port}`;

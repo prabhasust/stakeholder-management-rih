@@ -21,9 +21,9 @@ export interface RecordFacts {
   personType?: string;
   /** F-014 CR-F014-06: whether an Organisation or Person is confirmed. Only `false` lets the confirm grant apply. */
   verified?: boolean;
-  /** F-016 CR-F016-02 B: the kind of removal being asked for on an interaction; none named is refused. */
+  /** F-016 CR-F016-02 B, F-021 CR-F021-02 A: the kind of removal being asked for on an interaction or a commitment; none named is refused. */
   removalKind?: "soft-delete" | "archive";
-  /** F-016 CR-F016-02 B: an interaction's own removal. A restore reads it, so only the matching right restores. */
+  /** F-016 CR-F016-02 B, F-021 CR-F021-02 A: the record's own removal. A restore reads it, so only the matching right restores. */
   removal?: "archived" | "soft-deleted" | null;
   /** F-016 CR-F016-02 C: the responsible persons of the people an interaction links to and of their organisation records. */
   linkedStakeholderOwners?: readonly string[];
@@ -44,6 +44,7 @@ const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } a
 const CHANGING_ACTIONS: readonly Action[] = ["create", "edit", "delete"];
 const PERSON_TABLE = "contact";
 const RISK_TABLE = "srih_risk";
+const COMMITMENT_TABLE = "srih_commitment";
 
 /** `reason` is for tests only: it is never logged and never returned to a person (NFR-002). */
 export type Decision =
@@ -143,13 +144,16 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
   }
 }
 
+/** The tables whose removal has a kind: F-016's interaction and, since F-021 CR-F021-02 part A, the commitment. */
+const TABLES_WITH_REMOVAL_KINDS: readonly string[] = [INTERACTION_TABLE, COMMITMENT_TABLE];
+
 /**
- * The removal grants decide an interaction only: the kind asked for must match the grant. A record that is already
- * removed can only be restored, and the restore is the right of the kind that removed it. Any other table is not
- * asked about the kind.
+ * The removal grants decide an interaction and a commitment: the kind asked for must match the grant. A record that is
+ * already removed can only be restored, and the restore is the right of the kind that removed it. Any other table is
+ * not asked about the kind.
  */
 function removalAllowed(record: RecordFacts, kind: "soft-delete" | "archive"): boolean {
-  if (record.table !== INTERACTION_TABLE) return true;
+  if (!TABLES_WITH_REMOVAL_KINDS.includes(record.table)) return true;
   const asked = record.removal ? KIND_OF_REMOVAL[record.removal] : record.removalKind;
   return asked === kind;
 }

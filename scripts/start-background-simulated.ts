@@ -12,6 +12,8 @@ import { createAccessDecisionSource } from "../services/background/src/adapters/
 import { SupportAlertOutbox } from "../services/background/src/adapters/support-alert-outbox";
 import type { Job } from "../services/background/src/domain/job";
 import type { SupportAlert, SupportAlertSink } from "../services/background/src/domain/ports/support-alert-sink";
+import { createCommitmentReminderReader, type CommitmentReminderReaderDependencies } from "../services/background/src/adapters/commitment-reminder-reader";
+import { createCommitmentRemindersCheckJob } from "../services/background/src/jobs/commitment-reminders-check";
 import { createSaasSendJob } from "../services/background/src/jobs/saas-send";
 import { createSaasReadbackJob } from "../services/background/src/jobs/saas-webhook-readback";
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
@@ -41,6 +43,8 @@ export interface SimulatedBackgroundOptions {
   verifier?: MockTokenCallerVerifier;
   /** F-041: CON-23 and its stores, shared with the backend. Without them the SaaS jobs are not registered. */
   saas?: SimulatedSaasServices;
+  /** F-021 (CR-F021-06): what the commitment reminder check reads through. Without it the job is not registered. */
+  reminders?: Omit<CommitmentReminderReaderDependencies, "settingsStore">;
 }
 
 export interface SimulatedBackground {
@@ -59,6 +63,17 @@ function saasJobs(saas: SimulatedSaasServices | undefined, alerts: SupportAlertS
   const send = { gate: connector.gate, sender: connector, sources: saas.sources, requests: saas.requests, retryLimit, alerts };
   const readback = { sender: connector, inbox: saas.inbox, outcomes: saas.outcomes, retryLimit, now: () => new Date() };
   return [createSaasSendJob(send, schedule), createSaasReadbackJob(readback, schedule)];
+}
+
+/**
+ * F-021's job, once a day (CR-F021-06). Access is decided from the seeded access settings, as the job actions are. Without
+ * a reader the job is left out, so a start with no records mock has no reminder check.
+ */
+function reminderJobs(reminders: SimulatedBackgroundOptions["reminders"], alerts: SupportAlertSink): Job[] {
+  if (!reminders) return [];
+  const sources = createCommitmentReminderReader({ ...reminders, settingsStore: seededSettingsStore() });
+  const oncePerDay = { anchor: new Date().toISOString(), everyMinutes: 24 * 60 };
+  return [createCommitmentRemindersCheckJob({ sources, alerts, now: () => new Date() }, oncePerDay)];
 }
 
 /** Starts the background service in simulated mode and prints nothing. */
@@ -87,7 +102,7 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
       CON09_BASE_URL: options.flowsUrl ?? env.CON09_BASE_URL,
     },
     port: options.port,
-    jobs: saasJobs(options.saas, alerts),
+    jobs: [...saasJobs(options.saas, alerts), ...reminderJobs(options.reminders, alerts)],
     stores: { alerts },
     jobCircuits: options.saas && { "CON-23": options.saas.connector.circuitState },
     con09: { limits, credentialSource: createLocalStoreCredentialSource(CON09_KEY_NAME, (name) => keyStore[name]) },

@@ -1,7 +1,7 @@
 // F-025 T006 (TS-27; FR-023, FR-004, FR-003, SIM-CON-08, SIM-MCK-05, SIM-MCK-15, SIM-MCK-16; CR-F025-02): CON-08 and the
 // records mock for assessments. An assessment is created with the caller's own id (a repeated id is a conflict that
 // reads back the same row), read, and listed for a page of stakeholders with whereIn. It takes its stakeholder's scope
-// and level and is hidden from a user who cannot open the stakeholder. It is never changed or archived (RS-22), by any
+// and level and is hidden from a user who cannot open the stakeholder. It is never changed or archived (RS-24), by any
 // user, and each shape behaves under the five fault modes. A person runs this same file in sandbox mode
 // (sandbox-handoff.md).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -87,7 +87,7 @@ describe("TS-27 an assessment is hidden from a user who cannot open its stakehol
   });
 });
 
-describe("TS-27 an assessment is never changed or archived (RS-22)", () => {
+describe("TS-27 an assessment is never changed or archived (RS-24)", () => {
   it("fr_004 update, archive and delete get 403 for every seeded user, and the row stays", async () => {
     const id = newId();
     await createAssessment(harness, id);

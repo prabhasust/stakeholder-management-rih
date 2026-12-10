@@ -15,6 +15,7 @@ import { registerProvingExtras } from "../../framework-proving/proving-registrat
 import { registerInteractionPages } from "../../interactions/interaction-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
 import { registerRelationshipPages } from "../../relationships/relationship-registrations";
+import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
@@ -132,6 +133,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-018 (CR-F018-05): the capture inbox's page, registered the same way.
   useState(registerCapturePages);
   useEffect(() => registerCapturePages(), []);
+  // F-021 (CR-F021-04): the commitment pages, "Add commitment" and "New commitment", registered the same way.
+  useState(registerCommitmentPages);
+  useEffect(() => registerCommitmentPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

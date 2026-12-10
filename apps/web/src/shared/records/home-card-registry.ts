@@ -3,7 +3,7 @@
 // covers every outcome, so no feature can make Home hint at a record the user may not open.
 import { RecordsProblem, type ProblemKind, type TrustFacts } from "./records-client";
 
-export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks"] as const;
+export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks", "recent-interactions", "upcoming-engagement"] as const;
 export type HomeRow = (typeof HOME_ROWS)[number];
 export type HomeItemRow = Exclude<HomeRow, "open-risks">;
 
@@ -12,7 +12,7 @@ export interface HomeCardItem {
   /** A page of the hub, starting with one "/". */
   href: string;
   kind?: "interaction" | "commitment" | "issue" | "risk";
-  statusWord?: "Overdue" | "Due soon";
+  statusWord?: "Overdue" | "Due soon" | "Draft";
   /**
    * Why the item is on the row, in plain words (F-025 CR-F025-04): one or two entries of 1 to 60 characters. Drawn under
    * the title as text with no colour of its own. `loadHomeRow` drops an entry that is empty or too long, and any beyond two.
@@ -63,7 +63,7 @@ const registrations = new Map<string, HomeCardRegistration>();
 /** Adds one card. A second registration with the same id replaces the first. Returns the way to take it away. */
 export function registerHomeCard(registration: HomeCardRegistration): () => void {
   if (!HOME_ROWS.includes(registration.row) || !ID.test(registration.id)) {
-    throw new Error("A Home card needs one of the five rows and an id of a to z, 0 to 9 and hyphens.");
+    throw new Error("A Home card needs one of the Home rows and an id of a to z, 0 to 9 and hyphens.");
   }
   registrations.set(registration.id, registration);
   return () => {

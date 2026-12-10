@@ -10,7 +10,7 @@ role_delegated: >-
   Product owner gate decisions (approve or reject) for the features the product owner names,
   while the product owner is away. Includes restarting a run after a stop note (G10) and
   resolving base-branch merges (sdd mark-merged).
-features_named: [F-014, F-017, F-019, F-050, F-051, F-016, F-028, F-023, F-018, F-021, F-015, F-052]
+features_named: [F-014, F-017, F-019, F-050, F-051, F-016, F-028, F-023, F-018, F-021, F-015, F-052, F-027, F-025, F-020, F-026, F-024]
 not_delegated:
   - Constitution amendments, and any change to security controls, data handling, residency or cost.
     The agent records these as open items with the most restrictive interim option.
@@ -26,4 +26,5 @@ compensating_controls:
   - Every decision is logged in .sdd/coordinator/overnight-decisions.md and .sdd/audit.jsonl.
   - The product owner reviews every delegated decision before any push and before G7.
 approved_on: "2026-12-05"
-expires: "2026-12-11"
+expires: "2026-12-18"
+sdd_cloud_helper: "For F-025, F-020, F-026 and F-024 (sdd-cloud) the delegate may also run the helper stage, approve, reject, peek, logs and pull commands (F-025 added 9 Dec 2026; F-020, F-026 and F-024 added 10 Dec 2026). Building or applying the image stays with the product owner."

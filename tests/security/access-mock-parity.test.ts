@@ -102,7 +102,11 @@ describe("T-PAR-01 the hub decision and the mock's copy on every recordVisibilit
       if (hubVisible !== row.visible) differences.push(`hub ${row.hubUserId} ${record.itemId}`);
       if (mockVisible !== row.visible) differences.push(`mock ${row.hubUserId} ${record.itemId}`);
       if (row.visible && [...hubEmpty].sort().join() !== expectedEmpty) differences.push(`hub fields ${row.hubUserId} ${record.itemId}`);
-      if (row.visible && [...mockEmptyFields(mock, record.entitySet)].sort().join() !== expectedEmpty) differences.push(`mock fields ${row.hubUserId} ${record.itemId}`);
+      // F-021 (OI-F021-06): the mock also hides a history row's closure note from a user without the column profile, the most
+      // restrictive reading, because the seeded `access.hiddenFields` does not name it. This one difference is known and wanted.
+      const mockAlsoHides = record.entitySet === "srih_commitmenthistories" && !hub.holdsColumnProfile ? ["commitment-history.closureNote"] : [];
+      const expectedMockEmpty = [...new Set([...row.emptyFields, ...mockAlsoHides])].sort().join();
+      if (row.visible && [...mockEmptyFields(mock, record.entitySet)].sort().join() !== expectedMockEmpty) differences.push(`mock fields ${row.hubUserId} ${record.itemId}`);
     }
     expect(differences.length, differences.slice(0, 10).join("\n")).toBe(0);
   }, 120_000);
@@ -121,7 +125,8 @@ function factsForOutcome(row: Outcome, user: SeededHubUserEntry): RecordFacts {
     // F-014 CR-F014-06: the data steward's confirm right is about an unverified stakeholder.
     ...(row.qualifier === "unverified-stakeholder" ? { verified: false } : {}),
     // F-016 CR-F016-02 B: the hub's `delete` of an interaction is its archive kind (access-changes `archiveRecord`).
-    ...(row.action === "delete" && row.kind === "srih_interactions" ? { removalKind: "archive" as const } : {}),
+    // F-021 CR-F021-02 A: the same for a commitment.
+    ...(row.action === "delete" && (row.kind === "srih_interactions" || row.kind === "srih_commitments") ? { removalKind: "archive" as const } : {}),
   };
 }
 

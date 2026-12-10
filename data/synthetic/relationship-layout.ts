@@ -70,11 +70,13 @@ export interface RelationshipLayout {
 
 /**
  * F-025's rows are numbered clear of every earlier feature's rows of the same kind, and in four digits (the records seed
- * schema allows 3 or 4): assessments and assignments from 8001, interactions from 9501 and their links from 9501 (two each).
+ * schema allows 3 or 4): assessments and assignments from 8001, interactions from 9501 and their links from 9601 (two each).
+ * The links start at 9601 because F-021, merged first, numbers its commitment links from 9501 in the same table.
  */
 const FIRST_ASSESSMENT = 8001;
 const FIRST_ASSIGNMENT = 8001;
 const FIRST_INTERACTION = 9501;
+const FIRST_LINK = 9601;
 /** hub-records.ts: the internal people (rows 7 and 8) and the placeholder client role (row 5). */
 const INTERNAL_PERSON_NUMBER: Record<string, number> = { network: 7, "retail-facing": 8 };
 const CLIENT_ROLE_ID = hubRowId("role", 5);
@@ -196,7 +198,7 @@ export function layoutRelationships(users: readonly SeededHubUserEntry[], earlie
   const interactions = plan.interactions.map((planned, index): LaidInteraction => {
     const person = stakeholderOf(caseStakeholder(planned.case));
     const number = FIRST_INTERACTION + index;
-    const linkNumber = FIRST_INTERACTION + 2 * index;
+    const linkNumber = FIRST_LINK + 2 * index;
     return {
       number, id: hubRowId("interaction", number), linkNumber, linkId: hubRowId("link", linkNumber), internalLinkNumber: linkNumber + 1,
       internalPersonId: hubRowId("person", INTERNAL_PERSON_NUMBER[person.scope] ?? 7), internalRoleId: CLIENT_ROLE_ID, caseId: planned.case, personId: person.id, subject: planned.subject,

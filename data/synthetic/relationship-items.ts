@@ -85,8 +85,12 @@ export function generatedEarlierRows(): SeedRow[] {
   return seed.records.filter((record) => !record.itemId.startsWith("FAULT-") && !isRelationshipRow(record));
 }
 
-/** F-025's rows: assessments and assignments from 8001, interactions and links from 9501 (relationship-layout.ts). Earlier features' links stop at 9011. */
-export const isRelationshipRow = (row: Pick<SeedRow, "itemId">): boolean => /^PACK-(ASM|ASG)-8\d{3}$/.test(row.itemId) || /^PACK-(INT|LNK)-95\d{2}$/.test(row.itemId);
+/**
+ * F-025's rows: assessments and assignments from 8001, interactions from 9501 and links from 9601 (relationship-layout.ts).
+ * F-021's commitment links hold 9501 to 9599, so a link from 9501 is not F-025's.
+ */
+export const isRelationshipRow = (row: Pick<SeedRow, "itemId">): boolean => /^PACK-(ASM|ASG)-8\d{3}$/.test(row.itemId)
+  || /^PACK-INT-95\d{2}$/.test(row.itemId) || /^PACK-LNK-96\d{2}$/.test(row.itemId);
 
 /** Every relationship item. The generator passes the seeded users and rows it has just derived; a test may pass neither. */
 export function createRelationshipItems(users: readonly SeededHubUserEntry[] = generatedUsers(), earlierRows: readonly SeedRow[] = generatedEarlierRows()): PackItem[] {

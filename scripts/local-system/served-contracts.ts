@@ -40,6 +40,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml", servedBy: "backend", feature: "F-023" },
   // F-025 T037: the relationship doors (assessments, priority list and map, heat map, needs attention, settings).
   { path: "specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml", servedBy: "backend", feature: "F-025" },
+  // F-021 T018: the commitment doors (every operation answers 501 until its door task lands, T061 to T076).
+  { path: "specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml", servedBy: "backend", feature: "F-021" },
   // F-019 T022: the ask route; the AI control routes join it at T029.
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
   // F-028 T013 (CR-F028-07): the Ask pane's one new route, the suggested questions.

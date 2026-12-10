@@ -17,7 +17,7 @@ export interface Cell { likelihood: number; consequence: number; band: string | 
 export interface Matrix { bands: Band[]; cells: Cell[] }
 export type ConfigurationId = "synthetic" | "cell-moved" | "colour-changed" | "band-without-level" | "cell-unset";
 
-interface Profile { holds: string[]; clearance: Partial<Record<string, Sensitivity>> }
+export interface Profile { holds: string[]; clearance: Partial<Record<string, Sensitivity>> }
 interface PlannedHistory { entryType: "set" | "clear"; level: Level; by: string; daysBeforeT: number; note?: string }
 interface PlannedRisk {
   caseId: string; title: string; actions: string; scope: string; sensitivity: Sensitivity; likelihood: number; consequence: number;
@@ -80,7 +80,7 @@ const higherOf = (first: Sensitivity, second: Sensitivity) => (LEVELS.indexOf(fi
 const ROLE_NUMBER: Record<string, number> = { Owner: 1, "Policy setter": 2, Regulator: 3, "Customer / developer": 4, Distributor: 5 };
 
 /** The seeded hub user a profile names: exactly those roles and clearances, the lowest hub user id that fits. */
-function userFitting(profile: Profile, users: readonly SeededHubUserEntry[], name: string): SeededHubUserEntry {
+export function userFitting(profile: Profile, users: readonly SeededHubUserEntry[], name: string): SeededHubUserEntry {
   const same = (first: readonly string[], second: readonly string[]) => [...first].sort().join() === [...second].sort().join();
   const entries = (clearance: Profile["clearance"]) => Object.entries(clearance).map(([scope, level]) => `${scope}:${level}`);
   const [found] = users

@@ -15,7 +15,8 @@ const schemaByEntitySet = (contract.document.components.schemas.Record as { "x-s
  * (an interaction's topic ids, which the mock turns into associations): it is metadata too.
  */
 function withoutSeedMetadata(form: Record<string, unknown>): Record<string, unknown> {
-  const { "@srih.entitySet": _entitySet, "@srih.topics": _topics, ...row } = form;
+  // F-021: a commitment's consulted and informed people are marked the same way, and the mock turns them into associations.
+  const { "@srih.entitySet": _entitySet, "@srih.topics": _topics, "@srih.consulted": _consulted, "@srih.informed": _informed, ...row } = form;
   return row;
 }
 

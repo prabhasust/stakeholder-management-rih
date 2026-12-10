@@ -86,6 +86,8 @@ export const RECORD_DOORS = [
   // F-025 T037: the seven relationship read doors (the three settings changes are writes, which the probe does not make).
   "relationship-assessments", "relationship-priority", "relationship-map", "relationship-heat-map", "relationship-heat-cell",
   "relationship-needs-attention", "relationship-settings",
+  // F-021 T062 (CR-F021-02 E): the five commitment read doors.
+  "commitment-list", "commitment-board", "commitment-one", "commitment-summary", "commitment-removed",
   // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
   // when its handler is built (T017 `getTimeline`, T022 `getInteraction`, and the later tasks the rest).
   "getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource",
@@ -165,6 +167,12 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "relationship-heat-cell") return send("GET", `/api/v1/relationships/heat-map/cell?organisation=${id}&column=not-assessed&pageSize=100`, token);
   if (door === "relationship-needs-attention") return send("GET", "/api/v1/relationships/needs-attention?pageSize=100", token);
   if (door === "relationship-settings") return send("GET", "/api/v1/relationships/settings", token);
+  // F-021's read doors. The list asks for every status and a full page; the keyword door of the contract is the list's `q`.
+  if (door === "commitment-list") return send("GET", "/api/v1/commitments?status=all&pageSize=100", token);
+  if (door === "commitment-board") return send("GET", "/api/v1/commitments/board", token);
+  if (door === "commitment-removed") return send("GET", "/api/v1/commitments/removed?pageSize=100", token);
+  if (door === "commitment-one") return send("GET", `/api/v1/commitments/${id}`, token);
+  if (door === "commitment-summary") return send("GET", "/api/v1/commitments/mine/summary", token);
   // F-016's six read doors, at the paths of the interaction contract. Until a door's handler is built the path is not
   // routed and the reply is 404, a refusal; the door is then reported with no data behind it, as the register doors were.
   const recordType = target.table === "organisation" ? "organisation" : "person";

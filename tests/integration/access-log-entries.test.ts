@@ -90,11 +90,11 @@ describe("T-LOG-01 one entry for each change, export and refusal (FR-015)", () =
     expect(changed.map((entry) => entry.srih_action)).toEqual(["edit"]);
     expectWhoWhenWhatOutcome(changed[0], lead.hubUserId, "edit", "allowed");
 
-    // F-016 CR-F016-02 B: the hub's archive of an interaction is the Data Steward's alone, so the lead archives a
-    // commitment made for this step. The entry's shape is what this test holds.
-    const commitment = ok(await world.recordsFor(lead).create("commitment", sample.commitment({ responsiblePerson: lead.hubUserId })));
-    const latest = ok(await world.recordsFor(lead).read("commitment", commitment.id, ["title"])).version;
-    const archived = await entriesOf(lead, (records) => records.archive("commitment", commitment.id, latest));
+    // F-016 CR-F016-02 B and F-021 CR-F021-02 A: the hub's archive of an interaction or a commitment is the Data Steward's
+    // alone, so the lead archives a position made for this step. The entry's shape is what this test holds.
+    const commitment = ok(await world.recordsFor(lead).create("position", sample.position({ responsiblePerson: lead.hubUserId })));
+    const latest = ok(await world.recordsFor(lead).read("position", commitment.id, ["title"])).version;
+    const archived = await entriesOf(lead, (records) => records.archive("position", commitment.id, latest));
     expect(archived.map((entry) => entry.srih_action)).toEqual(["archive"]);
     expectWhoWhenWhatOutcome(archived[0], lead.hubUserId, "archive", "allowed");
 

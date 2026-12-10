@@ -15,6 +15,7 @@ import { createInteractionItems } from "../../data/synthetic/interaction-items";
 import { createRiskItems } from "../../data/synthetic/risk-items";
 import { createCaptureItems } from "../../data/synthetic/capture-items";
 import { createRelationshipItems } from "../../data/synthetic/relationship-items";
+import { createCommitmentItems } from "../../data/synthetic/commitment-items";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -90,15 +91,19 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // row (SYN-SEED-01: added last again); F-028 then adds a record with a trap in its summary and the
     // `assistant.suggestedQuestions` setting row, F-016 its interaction items and F-023 its risk register rows, each
     // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
-    // before the Outlook block. F-018 then appends its capture cases, last again. F-025 then appends its assessments,
-    // owner assignments and the interactions its stale cases need, last again.
+    // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
+    // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
+    // owner assignments and the interactions its stale cases need, last again (F-021 merged first).
     const allPackItems = builtLocalPack().pack.items;
     const relationshipIds = createRelationshipItems().map((item) => item.itemId);
     expect(allPackItems.slice(-relationshipIds.length).map((item) => item.itemId)).toEqual(relationshipIds);
     const packItems = allPackItems.slice(0, -relationshipIds.length);
+    const commitmentIds = createCommitmentItems().map((item) => item.itemId);
+    expect(packItems.slice(-commitmentIds.length).map((item) => item.itemId)).toEqual(commitmentIds);
+    const withCapture = packItems.slice(0, -commitmentIds.length);
     const captureIds = createCaptureItems().map((item) => item.itemId);
-    expect(packItems.slice(-captureIds.length).map((item) => item.itemId)).toEqual(captureIds);
-    const withEvents = packItems.slice(0, -captureIds.length);
+    expect(withCapture.slice(-captureIds.length).map((item) => item.itemId)).toEqual(captureIds);
+    const withEvents = withCapture.slice(0, -captureIds.length);
     const events = withEvents.filter((item) => item.itemId.startsWith("SAAS-EVT-"));
     expect(withEvents.slice(-events.length)).toEqual(events);
     const everyItem = withEvents.slice(0, -events.length);

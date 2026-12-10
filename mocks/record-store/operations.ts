@@ -25,8 +25,12 @@ const NAVIGATION_TARGET_SET: Record<string, string> = {
   srih_interaction_topic: "srih_topics", srih_interaction_document: "srih_documents",
   srih_commitment_consulted: "contacts", srih_commitment_informed: "contacts",
 };
-// The relationships whose rows can also be listed: an interaction's topics (F-016) and documents (F-018).
-const INTERACTION_NAVIGATIONS = ["srih_interaction_topic", "srih_interaction_document"];
+// The table each relationship hangs from, so `listRelated` serves only the pairs the contract declares: an interaction's
+// topics (F-016) and documents (F-018), and a commitment's consulted and informed people (F-021).
+const NAVIGATION_OWNER_SET: Record<string, string> = {
+  srih_interaction_topic: "srih_interactions", srih_interaction_document: "srih_interactions",
+  srih_commitment_consulted: "srih_commitments", srih_commitment_informed: "srih_commitments",
+};
 
 // RS-10: a column the caller may not read reads as null, in a filter as in a reply, so a filter on a
 // hidden column cannot be used to find out its value.
@@ -304,12 +308,15 @@ function relatedRows(context: OperationContext, navigation: string, id: string):
   });
 }
 
-/** listRelated (F-016 CR-F016-01 part D): one page of the rows related to a record, such as an interaction's topics. */
+/**
+ * listRelated (F-016 CR-F016-01 part D; F-021 CR-F021-01 part E): one page of the rows related to a record, such as an
+ * interaction's topics or a commitment's consulted and informed people.
+ */
 export function listRelated(context: OperationContext, entitySet: string, id: string, navigation: string): Reply {
   if (context.faultMode === "bad_data") return malformedPage(context.store.malformedFixture());
   const targetSet = NAVIGATION_TARGET_SET[navigation];
-  // Only an interaction's topics and documents are served; any other pair is not a route the contract declares.
-  if (!INTERACTION_NAVIGATIONS.includes(navigation) || entitySet !== "srih_interactions" || !targetSet) return notFoundReply();
+  // Only the pairs of NAVIGATION_OWNER_SET are served; any other pair is not a route the contract declares.
+  if (NAVIGATION_OWNER_SET[navigation] !== entitySet || !targetSet) return notFoundReply();
   try {
     const selected = selectedColumns(context, targetSet);
     const prefer = parsePrefer(headerText(context.headers.prefer));

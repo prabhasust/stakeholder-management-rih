@@ -38,9 +38,15 @@ describe("T-MCK-01 the records mock describes F-006's rules (FR-026)", () => {
     expect(description.leftOut.join(" ")).not.toMatch(/rating/);
   });
 
-  it("fr_004 describes F-025's rule RS-22: assessments are created and read only", () => {
-    expect(ruleText("RS-22")).toMatch(/srih_assessments are created and read only/);
-    expect(ruleText("RS-22")).toMatch(/403/);
+  it("fr_011 describes F-021's RS-22 and the amended RS-12 (a removed commitment is restored)", () => {
+    expect(ruleText("RS-22")).toMatch(/srih_commitmenthistories/);
+    expect(ruleText("RS-22")).toMatch(/closure note reads as null/);
+    expect(ruleText("RS-12")).toMatch(/commitment that holds a removal/);
+  });
+
+  it("fr_004 describes F-025's rule RS-24 (RS-22 and RS-23 are F-021's, merged first): assessments are created and read only", () => {
+    expect(ruleText("RS-24")).toMatch(/srih_assessments are created and read only/);
+    expect(ruleText("RS-24")).toMatch(/403/);
   });
 
   it("no longer lists the role and action model as left out, and names the role-rights copy as sandbox evidence", () => {

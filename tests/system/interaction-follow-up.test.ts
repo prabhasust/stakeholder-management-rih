@@ -40,10 +40,11 @@ async function placesSeenBy(interaction: string): Promise<Map<string, string[] |
 }
 
 describe("TS-18 follow-up places on the interaction's page", () => {
-  it("fr_025 lists no place for any user while no feature has filled one", async () => {
+  it("fr_025 lists no place a feature has not filled: F-021 fills add-commitment only, so no user is offered add-issue or add-risk", async () => {
     const seen = await placesSeenBy(keyedInteraction());
     expect([...seen.values()].filter((places) => places !== undefined).length).toBeGreaterThan(0);
-    for (const [user, places] of seen) if (places !== undefined) expect(places, user).toEqual([]);
+    // F-021 T031 fills "add-commitment" when the backend starts; the other two stay empty until F-022 and F-023 fill them.
+    for (const [user, places] of seen) if (places !== undefined) expect(places.filter((place) => place !== "add-commitment"), user).toEqual([]);
   }, 120_000);
 
   it("fr_025 lists a filled place for exactly the users F-006 lets create that record there", async () => {
