@@ -25,6 +25,8 @@ export interface KeyTimeline {
   recordType: "person" | "organisation";
   recordId: string;
   entries: KeyEntry[];
+  /** The commitments that join the timeline as their own kind, sorted by id (the key names which; their order is the commitment key's). */
+  commitmentIds?: string[];
   expect: "ok" | "not_found";
   pageBreaksAt25?: number[];
 }

@@ -24,7 +24,7 @@ Approval model
   re-executes exactly that step. A decision is a JSON file in .sdd/approvals/<id>/<gate>.json,
   so any channel (this CLI, a CI job on a PR review, a chat bot) can approve by writing one.
 
-`gate`, `finish` and `open-tasks` use only the standard library (they run inside the
+`gate`, `finish`, `open-tasks` and `another-round` use only the standard library (they run inside the
 workflows under plain python3). Every other command needs PyYAML: run via `uv run`.
 """
 from __future__ import annotations
@@ -432,6 +432,28 @@ def task_counts(text: str) -> tuple[int, int]:
     return sum(1 for i in items if i.strip()), len(items)
 
 
+def open_task_ids(text: str) -> list[str]:
+    return re.findall(r"^\s*[-*]\s*\[ \]\s*(T\d+)", text, re.M)
+
+
+# Build rounds (workflows/sdd-feature-governed.yml, sdd-revise.yml): implement, verify and repair repeat
+# while tasks are open. `another-round` writes one line per round here, and the review packs show them.
+ROUNDS_LOG = Path(".sdd-verify") / "build-rounds.log"
+ANOTHER_ROUND = "another round"
+
+
+def build_rounds_section(wt: Path) -> list[str]:
+    """The build-round log for a review pack, and whether the last build stopped at its round limit."""
+    lines = read(wt / ROUNDS_LOG).splitlines()
+    if not lines:
+        return []
+    out = ["## Build rounds", "```", *lines[-12:], "```"]
+    if lines[-1].endswith(ANOTHER_ROUND):
+        # The last round asked for another, yet the run reached a gate: the loop hit max_iterations.
+        out.append("The last build stopped at its round limit with tasks still open.")
+    return out + [""]
+
+
 def critical_count(text: str) -> int:
     m = re.search(r"critical issues? count\W+(\d+)", text, re.I)
     if m:
@@ -561,8 +583,17 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
             elif gate == "convergence":
                 done, total = task_counts(tasks)
                 added = tasks[tasks.lower().find("convergence"):] if "convergence" in tasks.lower() else ""
-                blocking.append(f"converge appended tasks ({total - done} open): a person must approve them before they are built")
-                out += ["Approving re-records gate G4 for the changed tasks.md; one more implement round then runs.", "",
+                approved = read(SDD / "approvals" / fid / "tasks.approved.md")
+                if approved:
+                    # The gate stops for any open task, so say which ones the build rounds left behind.
+                    left = len(set(open_task_ids(tasks)) & set(re.findall(r"\bT\d+\b", approved)))
+                    blocking.append(f"{total - done} task(s) open ({left} approved at the tasks gate that the build rounds "
+                                    f"did not finish, {total - done - left} added by converge): a person must approve "
+                                    "them before they are built")
+                else:
+                    blocking.append(f"converge appended tasks ({total - done} open): a person must approve them before they are built")
+                out += ["Approving re-records gate G4 for the changed tasks.md; round 2 then builds the open tasks, "
+                        "in build rounds.", "", *build_rounds_section(wt),
                         "## Tasks appended by converge", "```", *added.splitlines()[:60], "```", ""]
             elif gate == "pr":
                 if governed.enabled(wt):
@@ -578,7 +609,8 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 rounds = len(re.findall(r"^##\s+Phase\s+\d+:\s+Convergence", tasks, re.M | re.I))
                 if total == 0 or done < total:
                     blocking.append(f"{total - done} of {total} tasks not ticked (converge/implement did not settle)")
-                out += [f"## Tasks: {done}/{total} done; convergence rounds appended: {rounds}", ""]
+                out += [f"## Tasks: {done}/{total} done; convergence rounds appended: {rounds}", "",
+                        *build_rounds_section(wt)]
         if gate == "pr":
             rc = read(wt / ".sdd-verify" / "verify.exit").strip()
             if rc != "0":
@@ -690,6 +722,33 @@ def cmd_open_tasks(a) -> int:
     done, total = task_counts(read(fd / "tasks.md")) if fd else (0, 0)
     print(f"tasks {done}/{total} done")
     return 0 if total and done == total else 1
+
+
+def cmd_another_round(a) -> int:
+    """Exit 0 when another build round should run, 1 when the build stops. Loop condition for the
+    governed build rounds. Another round runs only while tasks are open and the round that just
+    ended ticked at least one, so a stuck build stops and a person sees it at the next gate.
+    The log is also the memory: each round compares its count with the last line written."""
+    wt = Path.cwd()
+    fd = feature_dir(wt, load_state(a.id).get("number"))
+    done, total = task_counts(read(fd / "tasks.md")) if fd else (0, 0)
+    lines = read(wt / ROUNDS_LOG).splitlines()
+    earlier = re.search(r"tasks (\d+)/\d+ done", lines[-1]) if lines else None
+    ticked = done - (int(earlier.group(1)) if earlier else 0)
+    if not total:
+        verdict = "stop: tasks.md has no tasks"
+    elif done == total:
+        verdict = "stop: every task is ticked"
+    elif ticked <= 0:
+        verdict = "stop: this round ticked no task"
+    else:
+        verdict = ANOTHER_ROUND
+    line = f"{now()} round {len(lines) + 1}: ticked {ticked}, tasks {done}/{total} done -> {verdict}"
+    (wt / ROUNDS_LOG).parent.mkdir(parents=True, exist_ok=True)
+    with open(wt / ROUNDS_LOG, "a") as log:
+        log.write(line + "\n")
+    print(line)
+    return 0 if verdict == ANOTHER_ROUND else 1
 
 
 # --------------------------------------------------------------------------- run launching
@@ -1117,7 +1176,9 @@ def revise(fid: str, gate: str, comment: str) -> int:
     audit("revise_start", fid, gate=gate, feedback=str(fb.relative_to(wt)))
     cmd = ["specify", "workflow", "run", str(ROOT / "workflows/sdd-revise.yml"),
            "-i", f"feature_id={fid}", "-i", f"gate={gate}", "-i", f"feedback_file={fb.relative_to(wt)}",
-           "-i", f"integration={integration_for(fdef(fid), _CTX['defaults'])}"]
+           "-i", f"integration={integration_for(fdef(fid), _CTX['defaults'])}",
+           # a rejected pr gate with open tasks builds them, and each build round runs the tests
+           "-i", f"test_cmd={fdef(fid).get('test_cmd', _CTX['defaults'].get('test_cmd', ''))}"]
     rc = run_logged(cmd, wt, child_env(fid, s), SDD / "logs" / f"{fid}.log")
     audit("revise_done", fid, gate=gate, rc=rc)
     return rc
@@ -1532,6 +1593,8 @@ def main() -> int:
     p = add("finish", cmd_finish, "[workflow] commit the run's branch")
     p.add_argument("id")
     p = add("open-tasks", cmd_open_tasks, "[workflow] exit 1 while tasks.md still has unticked tasks")
+    p.add_argument("id")
+    p = add("another-round", cmd_another_round, "[workflow] exit 0 when another build round should run")
     p.add_argument("id")
 
     a = ap.parse_args()

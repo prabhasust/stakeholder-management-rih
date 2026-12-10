@@ -2,7 +2,7 @@
 // the started web app, and the list of escalated risks.
 import { expect, test, type Page } from "@playwright/test";
 import { resetRecords, setRecordsFault, type RecordsFault } from "./framework-support";
-import { openAs, packRisk, riskPack, riskPage } from "./risk-support";
+import { escalatedRisksFor, openAs, packRisk, riskPage } from "./risk-support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 test.afterEach(async ({ request }) => {
@@ -72,13 +72,13 @@ test("fr_011 clearing needs a note, and clearing a risk no longer escalated says
 test("fr_012 the escalated list is newest first and shows level, who and when", async ({ page }) => {
   await openAs(page, "lead", "/risks?escalated=true&status=all");
   const list = page.getByTestId("escalated-risks");
-  const newestFirst = riskPack().risks.filter((risk) => risk.escalation !== null)
-    .sort((first, second) => second.escalation!.on.localeCompare(first.escalation!.on));
+  // F-026's accountability cases add an escalated risk the lead may open, so it is listed with F-023's.
+  const newestFirst = escalatedRisksFor("lead");
   const rows = list.getByRole("row").filter({ has: page.getByRole("cell") });
   await expect(rows).toHaveCount(newestFirst.length);
   for (const [index, risk] of newestFirst.entries()) {
     await expect(rows.nth(index)).toContainText(risk.title);
-    await expect(rows.nth(index)).toContainText(risk.escalation!.level === "elt" ? "ELT" : "Board");
+    await expect(rows.nth(index)).toContainText(risk.level === "elt" ? "ELT" : "Board");
     await expect(rows.nth(index)).toContainText(/\d{1,2} [A-Z][a-z]{2} \d{4}/);
   }
 });
@@ -86,7 +86,7 @@ test("fr_012 the escalated list is newest first and shows level, who and when", 
 test("fr_022 the escalated list marks a risk that is not General, as the register does", async ({ page }) => {
   await openAs(page, "lead", "/risks?escalated=true&status=all");
   const rows = page.getByTestId("escalated-risks").locator("tbody tr");
-  const escalated = riskPack().risks.filter((risk) => risk.escalation !== null);
+  const escalated = escalatedRisksFor("lead");
   expect(escalated.some((risk) => risk.sensitivity !== "general")).toBe(true);
   for (const risk of escalated) {
     await expect(rows.filter({ hasText: risk.title }).locator("th .chip")).toHaveCount(risk.sensitivity === "general" ? 0 : 1);

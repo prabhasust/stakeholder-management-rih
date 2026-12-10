@@ -57,7 +57,8 @@ export const interactionRows = (): Row[] => rowsOf("srih_interactions");
  */
 export const linkRows = (): Row[] => {
   // Worked out once: a test asks for the links of every interaction in turn, and the seed does not change while it runs.
-  otherArtefactIds ??= new Set([...rowsOf("srih_risks").map((risk) => risk.srih_riskid), ...rowsOf("srih_commitments").map((commitment) => commitment.srih_commitmentid)]);
+  // F-026 adds issues with their own links, so an issue id is another artefact too.
+  otherArtefactIds ??= new Set([...rowsOf("srih_risks").map((risk) => risk.srih_riskid), ...rowsOf("srih_issues").map((issue) => issue.srih_issueid),...rowsOf("srih_commitments").map((commitment) => commitment.srih_commitmentid)]);
   return rowsOf("srih_links").filter((link) => !otherArtefactIds!.has(link._srih_artefact_value));
 };
 let otherArtefactIds: Set<unknown> | undefined;

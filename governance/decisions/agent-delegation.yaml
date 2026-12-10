@@ -10,7 +10,7 @@ role_delegated: >-
   Product owner gate decisions (approve or reject) for the features the product owner names,
   while the product owner is away. Includes restarting a run after a stop note (G10) and
   resolving base-branch merges (sdd mark-merged).
-features_named: [F-014, F-017, F-019, F-050, F-051, F-016, F-028, F-023, F-018, F-021, F-015, F-052, F-027, F-025, F-020, F-026, F-024]
+features_named: [F-014, F-017, F-019, F-050, F-051, F-016, F-028, F-023, F-018, F-021, F-015, F-052, F-027, F-025, F-020, F-026, F-024, F-033, F-035]
 not_delegated:
   - Constitution amendments, and any change to security controls, data handling, residency or cost.
     The agent records these as open items with the most restrictive interim option.
@@ -25,6 +25,27 @@ compensating_controls:
   - Every approval is bound to file hashes and recorded as claude-coordinator, never as the product owner.
   - Every decision is logged in .sdd/coordinator/overnight-decisions.md and .sdd/audit.jsonl.
   - The product owner reviews every delegated decision before any push and before G7.
+  - In the cloud the approval is decided by fixed rules in code (tools/sdd-cloud/sdd_cloud/delegated.py),
+    not by the model; the model only drafts. Each cloud decision is kept in the bucket and added to
+    .sdd/coordinator/overnight-decisions.md by the next pull.
+  - The product owner can stop the cloud job approving at any time. `sdd-cloud hold F-NNN` stops one
+    feature at once. A change to this record or to sdd-cloud.yaml reaches a feature only when it is
+    next sent from the laptop, because a feature in the cloud keeps the base branch it was sent with.
 approved_on: "2026-12-05"
 expires: "2026-12-18"
-sdd_cloud_helper: "For F-025, F-020, F-026 and F-024 (sdd-cloud) the delegate may also run the helper stage, approve, reject, peek, logs and pull commands (F-025 added 9 Dec 2026; F-020, F-026 and F-024 added 10 Dec 2026). Building or applying the image stays with the product owner."
+sdd_cloud: >-
+  For the features named, the delegate may run the sdd-cloud run, run --ready, status, watch, draft,
+  decide, pull, peek, logs, hold, release and cancel commands. The T036 helper's stage, approve and
+  reject commands are no longer used: since 10 Dec 2026 the base branch has sdd-cloud phases 3 and 4,
+  whose run and decide start the job themselves. Building or applying the image stays with the
+  product owner.
+cloud_job_approvals: >-
+  Once the product owner has deployed the image that holds delegated mode and set
+  `coordination: {mode: delegated}` in sdd-cloud.yaml, the sdd-cloud coordinator job may record, as
+  claude-coordinator, the approval of a spec, plan, tasks or convergence gate of a feature named above,
+  in the cloud and with no person on the laptop, until `expires`. It approves only when all of these
+  hold: its own draft says approve; the gate's review pack lists no blocking checks; the feature branch
+  changes no human-owned file and not the constitution draft; the feature is not on hold. Otherwise its
+  draft stands and the gate waits for the coordinator or the product owner. After approving, it queues
+  the feature's next stage, which the dispatcher starts. It never rejects, never decides the constitution
+  or pr gate, and never pushes, merges or deploys.

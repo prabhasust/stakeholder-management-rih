@@ -53,6 +53,9 @@ import { createRelationshipAnswerKey, type RelationshipAnswerKey } from "./relat
 import { COMMITMENT_PLAN_PATH, interactionFactsOf, layoutCommitments } from "./commitment-layout";
 import { commitmentItemsOf } from "./commitment-items";
 import { createCommitmentAnswerKey, type CommitmentAnswerKey } from "./commitment-answer-key";
+import { ACCOUNTABILITY_PLAN_PATH, layoutAccountability } from "./accountability-layout";
+import { accountabilityItemsOf } from "./accountability-items";
+import { createAccountabilityAnswerKey, type AccountabilityAnswerKey } from "./accountability-answer-key";
 import {
   createInteractionItems, INTERACTION_PLAN_PATH, interactionInventedTextItemIds, packInteractionsOf, sourceRecordsOf,
   type InteractionInputs, type InteractionPlan, type SeededSourceRecord,
@@ -140,6 +143,8 @@ export interface BuiltPack {
   capture: { answerKey: CaptureAnswerKey; generationLog: CaptureGenerationLog };
   /** F-021: the commitment answer key, written before the commitment items, and the log of that order. */
   commitments: { answerKey: CommitmentAnswerKey; generationLog: CommitmentGenerationLog };
+  /** F-026: the accountability answer key, written before the accountability items, and the log of that order. */
+  accountability: { answerKey: AccountabilityAnswerKey; generationLog: AccountabilityGenerationLog };
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
@@ -159,6 +164,9 @@ export interface RiskGenerationLog { packVersion: string; entries: Array<{ step:
 /** data/synthetic/generated/relationship-generation-log.json: each relationship step, in the order written, with its hash. */
 export interface RelationshipGenerationLog { packVersion: string; entries: Array<{ step: "relationship-answer-key" | "relationship-items"; order: number; sha256: string }> }
 export interface CaptureGenerationLog { packVersion: string; entries: Array<{ step: "capture-answer-key" | "capture-items"; order: number; sha256: string }> }
+
+/** data/synthetic/generated/accountability-generation-log.json: each accountability step, in the order written, with its hash. */
+export interface AccountabilityGenerationLog { packVersion: string; entries: Array<{ step: "accountability-answer-key" | "accountability-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/commitment-generation-log.json: each commitment step, in the order written, with its hash. */
 export interface CommitmentGenerationLog { packVersion: string; entries: Array<{ step: "commitment-answer-key" | "commitment-items"; order: number; sha256: string }> }
@@ -192,6 +200,7 @@ const STATIC_CONTENT_FILES = [
   RISK_PLAN_PATH,
   RELATIONSHIP_PLAN_PATH,
   COMMITMENT_PLAN_PATH,
+  ACCOUNTABILITY_PLAN_PATH,
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -354,6 +363,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-021 (FR-032): the commitment cases, from commitment-plan.json. They join the pack after the risk items, so no earlier item moves.
   const commitmentLayout = layoutCommitments(access.seededHubUsers, undefined, interactionFactsOf(itemsBeforeSuggestions));
   const commitmentItems = commitmentItemsOf(commitmentLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-026 (FR-018): the 22 accountability cases, from accountability-plan.json. They go last, so no earlier item moves.
+  const accountabilityLayout = layoutAccountability(access.seededHubUsers);
+  const accountabilityItems = accountabilityItemsOf(accountabilityLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const names: NameInputs = {
     fixedSeed: options.fixedSeed, pools: readJson(inputs.namePools), list: list.entries, resources: loadScreeningResources(inputs.screeningFixtures),
   };
@@ -389,7 +401,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
   const relationshipLayout = layoutRelationships(access.seededHubUsers, earlierRelationshipRows);
   const relationshipItems = relationshipItemsOf(relationshipLayout, access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
-  const firstQuestionInputs = questionInputsWithout([...earlierItems, ...relationshipItems]);
+  // F-026: the accountability items join after F-025's relationship items (F-025 merged first). Its layout reads no seed
+  // rows, so it is not laid out against them, and F-025's layout above stays as it was.
+  const firstQuestionInputs = questionInputsWithout([...earlierItems, ...relationshipItems, ...accountabilityItems]);
   const suggestedQuestions = [
     SIX_WEEK_QUESTION,
     ...suggestableKnownQuestions({ ...firstQuestionInputs, questionSet: buildAssistantQuestionSet(firstQuestionInputs) }, 2),
@@ -403,8 +417,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     fixedSeed: options.fixedSeed,
     calendarAnchorT: config.calendarAnchorT,
     // F-016's interaction items, then F-023's risk items, F-041's webhook events, F-018's capture items, F-021's
-    // commitment items and F-025's relationship items go last, so no earlier item moves.
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...relationshipItems],
+    // commitment items, F-025's relationship items and F-026's accountability items go last, so no earlier item moves.
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...relationshipItems, ...accountabilityItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
     syntheticPersons: cast.persons,
@@ -494,12 +508,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const registerItemIds = new Set(registerItems.map((item) => item.itemId));
   const linkedRows = recordsSeedRows.filter((row) => ["srih_interactions", "srih_links"].includes(String(row.mockSeedForm["@srih.entitySet"]))
     && !registerItemIds.has(row.itemId) && !row.itemId.startsWith("FAULT-") && !isRelationshipRow(row) && row.mockSeedForm.statecode !== 1);
+  // F-026: the commitments, issues and risks the pages list as linked. The pages list every one a user may open that a visible link
+  // joins to a person, so the key reads them from the seed rows too (the store leaves removed ones out, as statecode 1).
+  const linkedArtefactRows = recordsSeedRows.filter((row) => ["srih_commitments", "srih_issues", "srih_risks"].includes(String(row.mockSeedForm["@srih.entitySet"]))
+    && !registerItemIds.has(row.itemId) && !row.itemId.startsWith("FAULT-") && row.mockSeedForm.statecode !== 1);
   const registerKey = createRegisterAnswerKey({
     packVersion: pack.packVersion,
     recordsSeedSha256: sha256Of(frameworkInputs.recordsSeedText),
     identitySeedSha256: sha256Of(frameworkInputs.identitySeedText),
     users: access.seededHubUsers,
-    registerItems: [...registerItems, ...linkedRows],
+    registerItems: [...registerItems, ...linkedRows, ...linkedArtefactRows],
     allOrganisationItems: pack.items.filter((item) => item.mockSeedForm?.["@srih.entitySet"] === "accounts"),
     register: registerInputs,
     hubAccounts: directory.items.filter((item) => item.directory?.itemKind === "user" && item.directory.accountKind === "hub_user_active").map((item) => {
@@ -534,18 +552,37 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-023 (FR-027): the risk answer key, from the risk plan and the risks earlier features seeded; written before the items.
   const riskKey = createRiskAnswerKey({
     packVersion: pack.packVersion, layout: riskLayout, users: access.seededHubUsers,
-    earlierRiskItems: [...hubItems, ...designSystemItems].filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_risks"),
+    // F-026's six risks are in the register too, so the key lists them (F-026 added them to this key).
+    earlierRiskItems: [...hubItems, ...designSystemItems, ...accountabilityItems].filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_risks"),
+    earlierLinkItems: accountabilityItems.filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_links"),
     hiddenFields: access.settings["access.hiddenFields"],
   });
   // F-021 (FR-033): the commitment answer key, from the commitment plan; written before the commitment items.
   const commitmentKey = createCommitmentAnswerKey({
     packVersion: pack.packVersion, layout: commitmentLayout, users: access.seededHubUsers, hiddenFields: access.settings["access.hiddenFields"],
+    // F-026's commitments are on the same people's timelines, so the key names them as timeline entries (F-026 added this).
+    otherFeatureCommitments: accountabilityLayout.cases
+      .filter((one) => one.type === "commitment" && one.removal === null && one.status !== "cancelled")
+      .map((one) => ({
+        id: one.id, scope: one.scope, sensitivity: one.sensitivity, status: one.status as "open" | "in-progress" | "done", removal: null,
+        dueOffsetDays: one.dueOffsetDays!, links: one.links.map((link) => ({ personId: link.personId, personNumber: link.personNumber, scope: link.scope, sensitivity: link.sensitivity })),
+        personScope: accountabilityLayout.plan.stakeholders.placement.scope, personSensitivity: accountabilityLayout.plan.stakeholders.placement.sensitivity,
+      })),
   });
   const commitmentGenerationLog: CommitmentGenerationLog = {
     packVersion: pack.packVersion,
     entries: [
       { step: "commitment-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(commitmentKey)}\n`) },
       { step: "commitment-items", order: 2, sha256: hashCanonicalJson(commitmentItems) },
+    ],
+  };
+  // F-026 (FR-019): the accountability answer key, over the records seed just derived; written before the accountability items.
+  const accountabilityKey = createAccountabilityAnswerKey({ packVersion: pack.packVersion, layout: accountabilityLayout, users: access.seededHubUsers, rows: recordsSeedRows });
+  const accountabilityGenerationLog: AccountabilityGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "accountability-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(accountabilityKey)}\n`) },
+      { step: "accountability-items", order: 2, sha256: hashCanonicalJson(accountabilityItems) },
     ],
   };
   const riskGenerationLog: RiskGenerationLog = {
@@ -596,7 +633,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -630,6 +667,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       // F-018: the coding agent wrote every capture message, meeting, note and record title under WVR-002.
       ...captureItems.map((item) => item.itemId),
       ...commitmentItems.map((item) => item.itemId),
+      ...accountabilityItems.map((item) => item.itemId),
     ])), report, simulation, additions,
     capture: { answerKey: captureKey, generationLog: captureGenerationLog },
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
@@ -637,6 +675,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     risks: { answerKey: riskKey, generationLog: riskGenerationLog },
     relationships: { answerKey: relationshipKey, generationLog: relationshipGenerationLog },
     commitments: { answerKey: commitmentKey, generationLog: commitmentGenerationLog },
+    accountability: { answerKey: accountabilityKey, generationLog: accountabilityGenerationLog },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
@@ -868,6 +907,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-021 (FR-033, SYN-KEY-01): the commitment answer key, before the commitment items, and its log.
   file(join(places.answerKeyPath, "commitment-answer-key.json"), built.commitments.answerKey);
   file(join(places.outputPath, "commitment-generation-log.json"), built.commitments.generationLog);
+  // F-026 (FR-019, SYN-KEY-01): the accountability answer key, before the accountability items, and its log.
+  file(join(places.answerKeyPath, "accountability-answer-key.json"), built.accountability.answerKey);
+  file(join(places.outputPath, "accountability-generation-log.json"), built.accountability.generationLog);
   // F-050 (FR-051, FR-052, SYN-KEY-01): the design-system answer key, again before the items; then its log and the sample.
   file(join(places.answerKeyPath, "design-system-answer-key.json"), built.designSystem.answerKey);
   file(join(places.outputPath, "design-system-generation-log.json"), built.designSystem.generationLog);
