@@ -5,7 +5,9 @@ import { decideAction, type UserAccess } from "../../../../packages/access-model
 import type { TableName } from "../../../../packages/canonical-model/types";
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { factsOf } from "../access/record-facts";
+import { hubUserNamesOf } from "../register/register-facts";
 import { RECORD_KIND_WORDS, type RecordKindWord } from "../documents/document-kinds";
+import { contentReplyHeaders, mayServeFile, type Disposition } from "../documents/content-reply";
 import { documentViewOf, findDocument } from "../documents/document-page";
 import { readDocumentSettings } from "../documents/document-settings";
 import {
@@ -13,7 +15,7 @@ import {
   type ListedDocument, type TabFilters, type TypeValue,
 } from "../documents/record-documents";
 import {
-  checkedQuery, notFound, ok, problemOfRead, readerOf, refusedField, unavailable, UUID,
+  checkedQuery, notFound, ok, problemOfRead, readerOf, refusedField, refusedFor, unavailable, UUID,
   type DocumentDoorCall, type DocumentDoorOutcome, type DocumentDoorServices, type DocumentOperation, type DocumentRoute,
 } from "./document-door-call";
 import { issueCursor, readCursor } from "./record-cursor";
@@ -189,4 +191,40 @@ export async function getDocumentDoor(services: DocumentDoorServices, call: Docu
   if (details.status === "failure" && details.error.category !== "not_found") return problemOfRead(reader, details, "one");
   const view = await documentViewOf(reader, document.value, details.status === "success");
   return view.ok ? ok(view.value) : problemOfRead(reader, view.failure, "one");
+}
+
+// ---- GET /api/v1/documents/{driveId}/{itemId}/content: open or download the file ---------------------------------
+
+/**
+ * The record is read and decided as the user first; a restricted document's read is logged by that read, before any
+ * byte, and a log that cannot be written stops it (log_unavailable). Then the file is downloaded as the user and sent
+ * with the safe headers. The hub keeps no copy: the bytes are only passed on (FR-002, FR-006).
+ */
+export async function openDocumentContentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  const driveId = call.route.driveId ?? "";
+  const itemId = call.route.itemId ?? "";
+  if (!ADDRESS_PART.test(driveId)) return refusedField("driveId");
+  if (!ADDRESS_PART.test(itemId)) return refusedField("itemId");
+  const { values, refusal } = checkedQuery(call.query, ["disposition"]);
+  if (refusal) return refusal;
+  const disposition = values.disposition ?? "attachment";
+  if (disposition !== "inline" && disposition !== "attachment") return refusedField("disposition");
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const document = await findDocument(reader, driveId, itemId);
+  if (!document.ok) return problemOfRead(reader, document.failure, "one");
+  if (document.value === undefined) return notFound;
+  const fileName = typeof document.value.fileName === "string" ? document.value.fileName : "";
+  if (!mayServeFile(fileName)) return refusedField("fileName");
+  const files = services.access.documentStoreFor?.(call.claims, call.requestId);
+  if (!files) return unavailable;
+  const content = await files.downloadDocument({ driveId, itemId });
+  if (content.status === "failure") {
+    if (content.error.category !== "not_found") return problemOfRead(reader, content, "one");
+    // The user may open the document, so they are told the file itself is gone, and who to ask (M-22).
+    const names = await hubUserNamesOf(reader, [String(document.value.responsiblePerson ?? "")]);
+    const responsibleName = names.ok ? names.value(String(document.value.responsiblePerson ?? "")).displayName : undefined;
+    return refusedFor("file_missing", { responsibleName });
+  }
+  return { kind: "file", bytes: content.value.bytes, headers: contentReplyHeaders(fileName, disposition as Disposition, content.value.contentType) };
 }

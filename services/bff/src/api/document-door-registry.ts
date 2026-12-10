@@ -2,11 +2,12 @@
 // document's page through the read door without the files importing each other. An operation not listed yet answers
 // 501, as the commitment and risk doors did while they were built.
 import type { DocumentDoor, DocumentDoorCall, DocumentDoorOutcome, DocumentDoorServices, DocumentOperation } from "./document-door-call";
-import { getDocumentDoor, listRecordDocumentsDoor } from "./document-doors";
+import { getDocumentDoor, listRecordDocumentsDoor, openDocumentContentDoor } from "./document-doors";
 
 const BUILT_DOCUMENT_DOORS: Partial<Record<DocumentOperation, DocumentDoor>> = {
   listRecordDocuments: listRecordDocumentsDoor,
   getDocument: getDocumentDoor,
+  openDocumentContent: openDocumentContentDoor,
 };
 
 export async function serveDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {

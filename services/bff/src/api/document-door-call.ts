@@ -30,7 +30,9 @@ export interface DocumentRoute {
 }
 
 export type DocumentDoorServices = RegisterDoorServices;
-export type DocumentDoorOutcome = RegisterDoorOutcome;
+/** A file to send as it is: its bytes and the safe headers of `documents/content-reply.ts` (T044). */
+export interface DocumentFileOutcome { kind: "file"; bytes: Buffer; headers: Record<string, string> }
+export type DocumentDoorOutcome = RegisterDoorOutcome | DocumentFileOutcome;
 export type DocumentDoorCall = Omit<RegisterDoorCall, "route"> & { route: DocumentRoute };
 export type DocumentDoor = (services: DocumentDoorServices, call: DocumentDoorCall) => Promise<DocumentDoorOutcome>;
 

@@ -694,6 +694,14 @@ export function createBackendServer(options: BackendOptions): Server {
       const route = documentRouteOf(request.method, url.pathname)!;
       const served = await serveDocumentDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
       if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "file") {
+        // A file is sent as it is, with the content door's safe headers; nothing else is added to it.
+        response.statusCode = 200;
+        for (const [name, value] of Object.entries(served.headers)) response.setHeader(name, value);
+        response.setHeader("x-request-id", requestId);
+        response.end(served.bytes);
+        return;
+      }
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field, detail } = served.problem;
       // A stale If-Match is 412 on the document doors, as on the register's; a refusal carries its message words (M-03 to M-27).
