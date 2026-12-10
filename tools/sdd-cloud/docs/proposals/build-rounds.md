@@ -1,6 +1,8 @@
 # Proposal: build rounds until the tasks are done
 
-**Ready for review.** This is a draft for the product owner, asked for by the coordinator on 10 Dec 2026 with the owner's approval ("yes, ask sdd-cloud session to draft the workflow change").
+**Applied.** The product owner applied this patch and committed it on the base branch on 10 Dec 2026 as `3722cad55`. Observed: that commit's four files match the patched copies exactly.
+
+It was drafted for the product owner, asked for by the coordinator on 10 Dec 2026 with the owner's approval ("yes, ask sdd-cloud session to draft the workflow change").
 
 The workflow files and the driver are human-owned, so the change is a patch for a person to apply: [build-rounds.patch](build-rounds.patch). This branch commits only the patch, these notes, the tests, and one small sdd-cloud fix (section 5). Nothing that live runs use has changed.
 

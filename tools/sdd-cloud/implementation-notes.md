@@ -26,9 +26,11 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **Why the fix matters now:** before it, `sdd-cloud run` refused such a step as unclassified.
   That already applied to `sdd-feature.yml`'s `build` loop. For every step name the live workflows
   report today the result is unchanged, because none has a colon.
-- **Not done here:**
-  - applying the patch (the owner's, steps in `build-rounds.md` section 7);
-  - raising the agent's 10-minute background limit (a note only, section 8 of the same file).
+- **Applied by the owner** on 10 Dec as base commit `3722cad55`. Its four files match the patched
+  copies exactly (Observed). Features started from then on get the build rounds. Runs already
+  under way keep their saved workflow. The next revise run uses the new `sdd-revise.yml`.
+- **Not done:** raising the agent's 10-minute background limit (a note only, section 8 of
+  `build-rounds.md`).
 
 ### T051, T052: delegated mode
 
