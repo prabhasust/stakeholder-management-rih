@@ -37,7 +37,7 @@ DURATION_PATTERN = re.compile(r"^(\d+)([hm])$")
 # x.y.z whose minor part counts up (2.19.0, 2.20.0).
 MERGE_STEP_KEYS = ("never_rewrite", "generated", "approvals", "stop_for", "numbers")
 SERIES_KEYS = ("series", "rule", "set_in", "set_as", "written_as")
-SERIES_OPTIONAL_KEYS = ("last_taken_as",)
+SERIES_OPTIONAL_KEYS = ("last_taken_as", "maybe_as")
 NUMBER_RULES = ("integer", "minor")
 
 
@@ -193,7 +193,8 @@ def check_series(series: dict) -> None:
     if series["rule"] not in NUMBER_RULES:
         raise ConfigError(f"{where} has rule '{series['rule']}': use {' or '.join(NUMBER_RULES)}.")
     patterns = {"set_as": [series["set_as"]], "written_as": list(series["written_as"]),
-                "last_taken_as": [series["last_taken_as"]] if "last_taken_as" in series else []}
+                "last_taken_as": [series["last_taken_as"]] if "last_taken_as" in series else [],
+                "maybe_as": list(series.get("maybe_as") or [])}
     for key, templates in patterns.items():
         if any(str(template).count("{n}") != 1 for template in templates):
             raise ConfigError(f"{where}: {key} must contain {{n}} once, where the number is.")

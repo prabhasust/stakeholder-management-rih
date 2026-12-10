@@ -30,9 +30,10 @@ MERGE_SETTINGS = {
     "stop_for": ["G2"],
     "numbers": [
         {"series": "pack version", "rule": "minor", "set_in": ["data/config/pack.json"],
-         "set_as": '"packVersion": "{n}"', "written_as": ["{n}"], "last_taken_as": 'BASE_PACK_VERSION = "{n}"'},
+         "set_as": '"packVersion": "{n}"', "written_as": ['"packVersion": "{n}"', '"const": "{n}"', "pack {n}"],
+         "last_taken_as": 'BASE_PACK_VERSION = "{n}"', "maybe_as": ["{n}"]},
         {"series": "architecture sections", "rule": "integer", "set_in": ["docs/architecture.md"],
-         "set_as": "## {n}. ", "written_as": ["## {n}.", "§{n}"]},
+         "set_as": "## {n}.", "written_as": ["architecture §{n}"], "maybe_as": ["§{n}"]},
         {"series": "record-store rules", "rule": "integer", "set_in": ["mocks/record-store/SPEC.md"],
          "set_as": "RS-{n}", "written_as": ["RS-{n}"]},
         {"series": "seed-routing rules", "rule": "integer", "set_in": ["data/config/seed-routing.json"],
@@ -85,7 +86,8 @@ OTHER_FEATURE = {
 }
 
 SPEC_TEXT = "# Spec (synthetic)\n\nThe sample feature. No numbers here.\n"
-PLAN_TEXT = "# Plan (synthetic)\n\nAdds RS-24, architecture §22 and pack 2.19.0.\n"
+PLAN_TEXT = ("# Plan (synthetic)\n\nAdds RS-24, architecture §22 and pack 2.19.0.\n"
+             "Cites SIM §22 and the synthetic catalogue v2.19.0.\n")
 
 
 def approval(gate: str, paths: list, texts: dict) -> str:
@@ -197,7 +199,9 @@ def test_fr61_the_second_feature_takes_the_next_numbers_in_every_line_it_added(t
 
     assert json.loads(read(worktree, "data/config/pack.json"))["packVersion"] == "2.20.0"
     assert 'BASE_PACK_VERSION = "2.19.0"' in read(worktree, "tests/helpers/pack-version.ts")
-    assert read(worktree, f"{SPEC_FOLDER}/plan.md").endswith("Adds RS-25, architecture §23 and pack 2.20.0.\n")
+    assert read(worktree, f"{SPEC_FOLDER}/plan.md") == (
+        "# Plan (synthetic)\n\nAdds RS-25, architecture §23 and pack 2.20.0.\n"
+        "Cites SIM §22 and the synthetic catalogue v2.19.0.\n")
     assert read(worktree, "mocks/record-store/sample-rule.ts") == (
         '// RS-25: refuses a sample change (synthetic).\nexport const SAMPLE_RULE = "RS-25";\n'
         'export const OLDER_RULE = "RS-23";\n')
@@ -211,7 +215,7 @@ def test_fr61_appends_to_a_numbered_list_keep_the_base_entries_then_the_feature_
 
     assert read(worktree, "docs/architecture.md") == (
         ARCHITECTURE + "\n## 22. F-901 another feature\n\nText of section 22.\n"
-        "\n## 23. F-900 the sample feature\n\n### 23.1 Its parts\n\nSee §23.1 and §21.\n")
+        "\n## 23. F-900 the sample feature\n\n### 23.1 Its parts\n\nSee §22.1 and §21.\n")
     assert read(worktree, "mocks/record-store/SPEC.md") == (
         RULES + "| RS-24 | another feature's rule |\n| RS-25 | the sample feature's rule |\n")
     routing = json.loads(read(worktree, "data/config/seed-routing.json"))
@@ -334,6 +338,37 @@ def test_fr61_without_a_collision_the_base_is_merged_and_nothing_is_renumbered(t
     assert read(worktree, "docs/other.md") == "another feature's page\n"
 
 
+def test_fr61_a_bare_form_that_may_name_something_else_is_left_and_listed(tmp_path):
+    # The F-008 replay: specs cite other documents' sections (SIM §13) and versions (catalogue v2.7.0) with the same
+    # numbers as architecture sections and pack versions. Only forms that name the series are rewritten.
+    own_heading = "# Data model (synthetic)\n\n## 22. Its own twenty-second part\n"
+    repo, worktree, config = two_features(
+        tmp_path, feature={**this_feature(), f"{SPEC_FOLDER}/data-model.md": own_heading})
+
+    report = merge_step(repo, FEATURE_ID, config)
+
+    assert "Cites SIM §22 and the synthetic catalogue v2.19.0." in read(worktree, f"{SPEC_FOLDER}/plan.md")
+    assert read(worktree, f"{SPEC_FOLDER}/data-model.md") == own_heading   # a heading set only in docs/architecture.md
+    assert f"- {SPEC_FOLDER}/plan.md: Cites SIM §22 and the synthetic catalogue v2.19.0." in report
+    assert "- docs/architecture.md: See §22.1 and §21." in report     # its own section, but in a bare form
+
+
+def test_fr61_a_conflict_in_a_never_rewritten_file_is_left_for_a_person(tmp_path):
+    # Only numbers differ, and the feature's is higher, but the file is human-owned: a person resolves it.
+    ledger = "governance/decisions/pack-ledger.md"
+    feature = {**this_feature(), ledger: "| current pack | pack 2.21.0 |\n"}
+    repo, worktree = make_laptop_repo(tmp_path)
+    commit(repo, {**AT_MERGE_BASE, ledger: "| current pack | pack 2.18.0 |\n"}, "base: the merge base (synthetic)")
+    git(worktree, "merge", "-q", "--ff-only", BASE_BRANCH)
+    commit(repo, {**OTHER_FEATURE, ledger: "| current pack | pack 2.19.0 |\n"}, "Merge F-901 (synthetic)")
+    commit(worktree, feature, "F-900: the sample feature (synthetic)")
+
+    with pytest.raises(MergeStepStopped, match=re.escape(ledger)):
+        merge_step(repo, FEATURE_ID, write_settings(repo))
+
+    assert read(worktree, ledger) == "| current pack | pack 2.21.0 |\n"
+
+
 # --- Settings ---------------------------------------------------------------------------------------------------
 
 
@@ -343,6 +378,7 @@ def test_fr61_without_a_collision_the_base_is_merged_and_nothing_is_renumbered(t
     (lambda settings: settings["numbers"][0].update(rule="roman"), "rule 'roman'"),
     (lambda settings: settings["numbers"][1].update(set_as="## section"), "set_as must contain {n} once"),
     (lambda settings: settings["numbers"][2].update(written_as=["RS-{n}-{n}"]), "written_as must contain {n} once"),
+    (lambda settings: settings["numbers"][1].update(maybe_as=["§"]), "maybe_as must contain {n} once"),
     (lambda settings: settings["numbers"][3].pop("set_in"), "missing set_in"),
 ])
 def test_fr61_merge_step_settings_that_could_not_work_are_refused(tmp_path, change, message):

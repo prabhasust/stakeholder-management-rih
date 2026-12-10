@@ -92,8 +92,10 @@ gate_suite:
                    register-list-and-pages.spec.ts, framework-form.spec.ts, style-guide-access.spec.ts]
 # The merge step (spec FR-61; the owner approved tools/sdd-cloud/docs/phase5-numbers-inventory.md on 11 Dec 2026).
 # When the feature and the base both took numbers of a series since their merge base, the feature's move after the
-# base's, in lines the feature added only. {n} marks the number in each pattern; set_as finds the numbers a series
-# has taken, written_as finds every mention to rewrite, last_taken_as names the base's last number.
+# base's, in lines the feature added only. {n} marks the number in each pattern. set_as finds the numbers a series
+# has taken, and is rewritten in the set_in files only. written_as lists the forms that surely name the series; the
+# step rewrites them anywhere. maybe_as lists bare forms that may mean something else (specs cite "SIM §13" and
+# "catalogue v2.7.0"): never rewritten, listed for a person. last_taken_as names the base's last number.
 # never_rewrite: the human-owned paths of AGENTS.md, packs (history), and the driver's files; the dependency files
 # too, because a dependency version can look like a pack version. generated: the regeneration step rebuilds them.
 merge_step:
@@ -109,13 +111,16 @@ merge_step:
       rule: minor
       set_in: [data/synthetic/config/pack.json]
       set_as: '"packVersion": "{n}"'
-      written_as: ["{n}"]
+      written_as: ['"packVersion": "{n}"', '"packVersion":"{n}"', '"const": "{n}"', "pack {n}", "Pack {n}",
+                   "pack version {n}", 'toBe("{n}")']
       last_taken_as: 'BASE_PACK_VERSION = "{n}"'   # tests/helpers/pack-version.ts
+      maybe_as: ["{n}"]
     - series: architecture sections
       rule: integer
       set_in: [docs/architecture/architecture.md]
-      set_as: "## {n}. "
-      written_as: ["## {n}.", "§{n}"]
+      set_as: "## {n}."                            # "## 22. F-024" and its "### 22.1" parts
+      written_as: ["architecture.md` §{n}", "architecture.md §{n}", "architecture §{n}", "Architecture §{n}"]
+      maybe_as: ["§{n}"]
     - series: record-store rules
       rule: integer
       set_in: [mocks/record-store/SPEC.md, mocks/record-store/description.ts]

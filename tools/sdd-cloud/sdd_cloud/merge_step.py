@@ -43,6 +43,9 @@ HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 # form feeds and other separators, which would shift git's line numbers.)
 GIT_LINE = re.compile(r"[^\n]*\n|[^\n]+$")
 
+# How much of a line the report shows when it asks a person to check it.
+LINE_SHOWN = 120
+
 
 class MergeStepStopped(RuntimeError):
     """The step stopped for a person. The message says what it did and what to look at."""
@@ -50,23 +53,39 @@ class MergeStepStopped(RuntimeError):
 
 @dataclass(frozen=True)
 class Series:
-    """One numbered series from `merge_step.numbers`, with its patterns compiled."""
+    """One numbered series from `merge_step.numbers`, with its patterns compiled.
+
+    written_as holds only forms that surely name this series ('RS-{n}', 'pack {n}'); the step rewrites them.
+    set_as is rewritten too, but only in the series' own set_in files: '## {n}.' is a section of
+    architecture.md there, and may be any heading elsewhere.
+    maybe_as holds bare forms that may name something else: a bare §22 may be another document's section 22,
+    and a bare 2.19.0 a document's version. The step never rewrites those; it lists the lines for a person."""
     name: str
     rule: str
     set_in: tuple
     set_as: re.Pattern
     written_as: re.Pattern
     last_taken_as: re.Pattern | None
-    mentions: re.Pattern          # every template: set_as, written_as, last_taken_as
+    maybe_as: re.Pattern | None
+    set_or_written_as: re.Pattern  # set_as and written_as together: what is rewritten in set_in files
+    mentions: re.Pattern          # set_as, written_as and last_taken_as together, for comparing conflicting lines
 
     @classmethod
     def from_settings(cls, settings: dict) -> "Series":
         rule = settings["rule"]
-        last_taken = settings.get("last_taken_as")
-        every = [settings["set_as"], *settings["written_as"], *([last_taken] if last_taken else [])]
-        return cls(settings["series"], rule, tuple(settings["set_in"]), number_pattern([settings["set_as"]], rule),
-                   number_pattern(settings["written_as"], rule),
-                   number_pattern([last_taken], rule) if last_taken else None, number_pattern(every, rule))
+        last_taken = [settings["last_taken_as"]] if "last_taken_as" in settings else []
+        maybe = list(settings.get("maybe_as") or [])
+        return cls(name=settings["series"], rule=rule, set_in=tuple(settings["set_in"]),
+                   set_as=number_pattern([settings["set_as"]], rule),
+                   written_as=number_pattern(settings["written_as"], rule),
+                   last_taken_as=number_pattern(last_taken, rule) if last_taken else None,
+                   maybe_as=number_pattern(maybe, rule) if maybe else None,
+                   set_or_written_as=number_pattern([settings["set_as"], *settings["written_as"]], rule),
+                   mentions=number_pattern([settings["set_as"], *settings["written_as"], *last_taken], rule))
+
+    def rewritten_in(self, path: str) -> re.Pattern:
+        """The forms the step rewrites in the file at `path`."""
+        return self.set_or_written_as if path in self.set_in else self.written_as
 
 
 @dataclass(frozen=True)
@@ -84,6 +103,7 @@ class Renumbered:
     files: list = field(default_factory=list)
     reapprove: list = field(default_factory=list)     # "path (G3)": approved artifacts it changed
     look_at: list = field(default_factory=list)       # never-rewrite paths whose added lines name a moved number
+    maybe: list = field(default_factory=list)         # "path: the line": a moved number in a maybe_as form
 
 
 # --- Numbers and the renumbering rule ---------------------------------------------------------------------------
@@ -162,7 +182,7 @@ def merge_step(repo: Path, feature_id: str, config) -> str:
     series = [Series.from_settings(entry) for entry in settings["numbers"]]
     renumberings = find_renumberings(worktree, merge_base, base, series)
     renumbered = renumber(worktree, feature_id, merge_base, renumberings, settings)
-    merged = merge_base_branch(worktree, feature_id, config.base_branch, series)
+    merged = merge_base_branch(worktree, feature_id, config.base_branch, series, settings)
     report = report_text(feature_id, config.base_branch, renumberings, renumbered, merged)
     if merged.stopped_on:
         raise MergeStepStopped(report)
@@ -228,25 +248,35 @@ def renumber(worktree: Path, feature_id: str, merge_base: str, renumberings: lis
     nothing, when a file approved at a stop_for gate would change."""
     if not renumberings:
         return Renumbered()
-    rewrites, look_at = {}, []
-    for path, lines in added_lines(worktree, merge_base).items():
-        if under(path, settings["generated"]):
-            continue                                   # part C regenerates generated folders from the merged code
-        text = read_text(worktree / path)
-        new_text = None if text is None else renumbered_text(text, lines, renumberings)
-        if new_text == text:
-            continue
-        if under(path, settings["never_rewrite"]):
-            look_at.append(path)                       # a person looks at it; the step never edits it
-        else:
-            rewrites[path] = new_text
+    rewrites, found = plan_rewrites(worktree, merge_base, renumberings, settings)
     approved = approved_artifacts(worktree, settings["approvals"], feature_id)
     refuse_stop_gates(feature_id, rewrites, approved, settings["stop_for"])
     for path, text in rewrites.items():
         (worktree / path).write_bytes(text.encode("utf-8"))
-    commit = commit_renumbering(worktree, feature_id, renumberings, sorted(rewrites))
-    reapprove = [f"{path} ({', '.join(approved[path])})" for path in sorted(rewrites) if path in approved]
-    return Renumbered(commit, sorted(rewrites), reapprove, sorted(look_at))
+    found.commit = commit_renumbering(worktree, feature_id, renumberings, sorted(rewrites))
+    found.files = sorted(rewrites)
+    found.reapprove = [f"{path} ({', '.join(approved[path])})" for path in found.files if path in approved]
+    return found
+
+
+def plan_rewrites(worktree: Path, merge_base: str, renumberings: list, settings: dict) -> tuple:
+    """The new text of each file to rewrite, and what a person looks at: never-rewrite files that name a moved
+    number, and lines with a moved number in a maybe_as form. Nothing is written here."""
+    rewrites, found = {}, Renumbered()
+    for path, lines in sorted(added_lines(worktree, merge_base).items()):
+        text = None if under(path, settings["generated"]) else read_text(worktree / path)
+        if text is None:
+            continue                                   # part C regenerates generated folders from the merged code
+        new_text = renumbered_text(text, lines, renumberings, path)
+        doubtful = doubtful_lines(text, lines, renumberings, path)
+        if under(path, settings["never_rewrite"]):
+            if new_text != text or doubtful:
+                found.look_at.append(path)             # a person looks at it; the step never edits it
+            continue
+        found.maybe += [f"{path}: {line}" for line in doubtful]
+        if new_text != text:
+            rewrites[path] = new_text
+    return rewrites, found
 
 
 def added_lines(worktree: Path, merge_base: str) -> dict:
@@ -279,26 +309,44 @@ def under(path: str, entries: list) -> bool:
     return any(path == entry or (entry.endswith("/") and path.startswith(entry)) for entry in entries)
 
 
-def renumbered_text(text: str, line_numbers: set, renumberings: list) -> str:
-    """`text` with the moved numbers rewritten in the given lines only (numbered from 1)."""
+def renumbered_text(text: str, line_numbers: set, renumberings: list, path: str) -> str:
+    """The text of the file at `path` with the moved numbers rewritten in the given lines only (numbered
+    from 1)."""
     lines = GIT_LINE.findall(text)
     for number in line_numbers:
         if number <= len(lines):
-            lines[number - 1] = renumbered_line(lines[number - 1], renumberings)
+            lines[number - 1] = renumbered_line(lines[number - 1], renumberings, path)
     return "".join(lines)
 
 
-def renumbered_line(line: str, renumberings: list) -> str:
+def renumbered_line(line: str, renumberings: list, path: str) -> str:
     """One line with each series' moved numbers rewritten, then any line naming the base's last number set to
     it. That order matters: the base's last number must not be moved again as if it were the feature's."""
     for renumbering in renumberings:
         moves = renumbering.moves
-        line = renumbering.series.written_as.sub(
+        line = renumbering.series.rewritten_in(path).sub(
             lambda match: with_number(match, moves.get(found_number(match), found_number(match))), line)
         if renumbering.series.last_taken_as:
             line = renumbering.series.last_taken_as.sub(
                 lambda match: with_number(match, renumbering.base_highest), line)
     return line
+
+
+def doubtful_lines(text: str, line_numbers: set, renumberings: list, path: str) -> list:
+    """The text of each added line that names a moved number in a maybe_as form, once the forms the step rewrites
+    are set aside: 'architecture §22 and new §22.7' is doubtful for its §22.7. The text, not a line number, goes
+    in the report, because the merge moves the lines."""
+    lines = GIT_LINE.findall(text)
+    doubtful = []
+    for number in sorted(line_numbers):
+        line = lines[number - 1].strip() if number <= len(lines) else ""
+        for renumbering in renumberings:
+            maybe = renumbering.series.maybe_as
+            rest = renumbering.series.rewritten_in(path).sub("", line)
+            if maybe and any(found_number(match) in renumbering.moves for match in maybe.finditer(rest)):
+                doubtful.append(line if len(line) <= LINE_SHOWN else line[:LINE_SHOWN] + " …")
+                break
+    return doubtful
 
 
 def approved_artifacts(worktree: Path, approvals: str, feature_id: str) -> dict:
@@ -362,10 +410,11 @@ class Merged:
     stopped_on: list = field(default_factory=list)    # conflicts the step cannot decide; the merge was taken back
 
 
-def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series: list) -> Merged:
+def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series: list, settings: dict) -> Merged:
     """Merge the base into the feature's branch as a merge commit. A conflict is resolved only where the sides
     differ in a series' number and the feature's is newer, or both appended to a numbered list (a series' set_in
-    file). Any other conflict takes the whole merge back, for a person."""
+    file), and never in a never-rewrite or generated path. Any other conflict takes the whole merge back, for a
+    person."""
     message = f"Merge {base_branch} into {feature_branch(feature_id)} (sdd-cloud merge-step)"
     # diff3 writes the merge base's lines into each conflict too, so the step can see whether a side appended.
     done = subprocess.run(["git", "-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "-m", message,
@@ -376,7 +425,8 @@ def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series:
     if not conflicted:
         raise MergeStepStopped(f"git merge {base_branch} failed without a conflict: {done.stderr.strip()}")
     numbered_lists = {path for one in series for path in one.set_in}
-    resolved, unresolved = resolve_conflicts(worktree, conflicted, series, numbered_lists)
+    left_alone = settings["never_rewrite"] + settings["generated"]
+    resolved, unresolved = resolve_conflicts(worktree, conflicted, series, numbered_lists, left_alone)
     if unresolved:
         run_git(worktree, "merge", "--abort")
         return Merged(None, resolved, unresolved)
@@ -386,12 +436,15 @@ def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series:
     return Merged(run_git(worktree, "rev-parse", "--short", "HEAD"), resolved)
 
 
-def resolve_conflicts(worktree: Path, conflicted: list, series: list, numbered_lists: set) -> tuple:
-    """Resolve each conflicted file in place where every conflict in it follows a rule. Returns ("path: how" for
-    each resolved file, the paths left for a person)."""
+def resolve_conflicts(worktree: Path, conflicted: list, series: list, numbered_lists: set,
+                      left_alone: list) -> tuple:
+    """Resolve each conflicted file in place where every conflict in it follows a rule. A path under
+    `left_alone` is always a person's. Returns ("path: how" for each resolved file, the paths left for a
+    person)."""
     resolved, unresolved = [], []
     for path in conflicted:
-        text = read_text(worktree / path) if both_sides_changed(worktree, path) else None
+        ours_to_resolve = not under(path, left_alone) and both_sides_changed(worktree, path)
+        text = read_text(worktree / path) if ours_to_resolve else None
         result = resolved_text(text, series, path in numbered_lists) if text is not None else None
         if result is None or (path.endswith(".json") and not parses_as_json(result[0])):
             unresolved.append(path)
@@ -537,4 +590,8 @@ def renumbered_section(renumberings: list, renumbered: Renumbered) -> list:
     if renumbered.look_at:
         lines += ["Never rewritten, but lines the feature added there name a renumbered number "
                   "(a person looks at these):", *[f"- {path}" for path in renumbered.look_at]]
+    if renumbered.maybe:
+        lines += ["Left as they were: lines the feature added that may name a renumbered number in a form that "
+                  "may also mean something else, such as a bare section or version (a person checks these):",
+                  *[f"- {entry}" for entry in renumbered.maybe]]
     return lines

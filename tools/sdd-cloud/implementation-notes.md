@@ -582,6 +582,10 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
     names the base's last version (`BASE_PACK_VERSION`) to it.
 - **What is rewritten:**
   - only lines the feature added (`git diff -U0` merge base..HEAD);
+  - only forms that surely name the series (`written_as`: `RS-{n}`, `pack {n}`, `architecture §{n}`).
+    The form that sets a number (`set_as`, such as `## {n}.`) is rewritten only in the series' own
+    `set_in` files, because elsewhere it may be any heading. Bare forms (`maybe_as`: `§{n}`, a bare
+    version) are never rewritten; the report lists those lines for a person;
   - never a path under `never_rewrite` (the human-owned paths of AGENTS.md, `governance/` with its
     packs, the driver's files, and `package.json` and `package-lock.json`). Dependency versions can
     look like a pack version. A never-rewrite file whose added lines name a moved number is listed
@@ -599,13 +603,26 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   - **appends to a numbered list** (a `set_in` file): the base's entries, then the feature's. A JSON
     list's old last entry gains a comma on both sides; that change stays, and the base's last new
     entry gets the comma too. A JSON file must still parse.
+  - A conflict in a never-rewrite or generated path is always a person's, even when only a number
+    differs.
   - Any other conflict takes the whole merge back. The report lists what a person resolves and what
     the step would have resolved.
-- **Replay on real history** (Observed, in a throwaway `--shared` clone in the scratchpad):
-  - F-024 before its base merge (`e0fd59d0a5^1`) and the base it merged (`e0fd59d0a5^2`).
+- **Replay on real history** (Observed, each in a throwaway `--shared` clone in the scratchpad):
+  - **F-008** before its base merge (`196554c1b0^1`) and the base, which brought F-005: both took
+    pack 2.2.0 and seed rule R10.
+    - The step found the same moves the coordinator made by hand: 2.2.0 to 2.3.0 and R10 to R11.
+    - It stopped before any write, because F-008's G2-approved `spec.md` says "one for CON-12 in
+      pack 2.2.0". That is the stop rule working.
+    - **What the first run showed:** with the first settings (a bare `§{n}`, a bare version), the
+      same spec's citations "SIM §8" and "Synthetic Data Specification §8" would also have been
+      rewritten if section 8 had collided. Specs on the base cite "SIM §1x", "SDS §1x" and
+      "data model §1x" over 100 times. So the settings now rewrite only forms that surely name
+      the series, and list the bare forms (`maybe_as`).
+  - **F-024** before its base merge (`e0fd59d0a5^1`) and the base it merged (`e0fd59d0a5^2`).
   - The step moved pack 2.17.0 to 2.19.0, section 20 to 22, and RS-24..26 to RS-25..27, as the
-    coordinator did by hand (`e0fd59d0a5`, `0a4af41ea8`). It changed 43 files and listed 6 G3/G4
-    artifacts to re-approve.
+    coordinator did by hand (`e0fd59d0a5`, `0a4af41ea8`). With the final settings it changed 42 files,
+    listed 5 G3/G4 artifacts to re-approve, and listed 27 lines in bare forms for a person (for
+    example "read §20.4 S1" and "The pack is version 2.17.0").
   - It would have resolved 6 conflicts: `pack.json`, two input files, two schemas and
     `architecture.md`.
   - It stopped on 23 others: code both sides changed, and prose lines both sides rewrote. Examples
@@ -618,8 +635,8 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **Limits a person should know:**
   - Prose that discusses the old numbers is rewritten like any other mention ("they were RS-24 to
     RS-26 on this branch" would read RS-25 to RS-27). The renumbering commit is one commit to read.
-  - `§{n}` also matches a feature line that names section 22 of another document. Only the colliding
-    numbers move, and such lines are rare (Inferred). The same commit shows them.
+  - A bare form left as it was can leave a line half old ("architecture §22 and new §20.7"). The
+    report lists each such line with its text.
   - Paths that git quotes in a diff (tabs or quotes in the name) are not renumbered. This repository
     has none (Inferred).
 - **Proposals, not built:**
