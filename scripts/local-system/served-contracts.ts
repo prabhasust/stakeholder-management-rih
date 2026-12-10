@@ -38,6 +38,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/016-interaction-history/contracts/interaction-bff.openapi.yaml", servedBy: "backend", feature: "F-016" },
   // F-023 T032: the risk register's doors.
   { path: "specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml", servedBy: "backend", feature: "F-023" },
+  // F-025 T037: the relationship doors (assessments, priority list and map, heat map, needs attention, settings).
+  { path: "specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml", servedBy: "backend", feature: "F-025" },
   // F-021 T018: the commitment doors (every operation answers 501 until its door task lands, T061 to T076).
   { path: "specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml", servedBy: "backend", feature: "F-021" },
   // F-026 T026 (CR-F026-04): the accountability view's three read doors (each answers 501 until its door task, T032, T042, T048).

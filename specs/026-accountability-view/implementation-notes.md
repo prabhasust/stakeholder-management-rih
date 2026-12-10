@@ -41,7 +41,7 @@ code it drives. Read the parts in this order:
 9. **Closing** (Phase 8): browser checks `tests/e2e/accountability-*.spec.ts`, pictures `evidence/screens/` with
    `evidence/defects.md`, speed `tests/performance/accountability-pages.perf.ts`, offline `tests/system/accountability-offline.test.ts`
    with `vitest.accountability-offline.config.ts`, `sandbox-handoff.md`, and the documents `docs/architecture/architecture.md`
-   section 20, `docs/runbook-f026.md`, `docs/release-notes/F-026.md`.
+   section 21 (section 20 until the base merge; F-025 holds 20), `docs/runbook-f026.md`, `docs/release-notes/F-026.md`.
 
 Also changed outside F-026's own files, each for the 2.17.0 pack: one line each in earlier tests (PR-feedback round 4),
 the pack-version constant in `specs/006-access-model/contracts/access-answer-key.schema.json` and two F-009 schemas
@@ -51,7 +51,8 @@ earlier contract files at the code gate.
 ## Plan documents updated
 
 None. No task changed `plan.md`, `data-model.md`, `research.md` or the contracts after approval. The architecture
-document's section 20 was brought to the built state (T062).
+document's section 20 was brought to the built state (T062); after the base merge with F-025, which holds section 20,
+F-026's is section 21.
 
 ## Progress
 

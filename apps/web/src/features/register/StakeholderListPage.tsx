@@ -15,6 +15,7 @@ import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { RELATIONSHIP_STATUS_TONES } from "../../shared/components/status-tones";
 import { EmptyState } from "../../shared/shell/EmptyState";
 import { navigate } from "../../shared/shell/routing";
 import { ListFilterBar, type ListFilter } from "../../shared/records/ListFilterBar";
@@ -40,11 +41,15 @@ import "./register.css";
 const PANEL_BESIDE_FROM = 1280;
 const PANEL_OVERLAY_QUERY = `(max-width: ${PANEL_BESIDE_FROM - 1}px)`;
 
-const STATUS_OPTIONS = [
-  { value: "active", label: "Active" },
-  { value: "moved", label: "Moved" },
-  { value: "left", label: "Left" },
-];
+/**
+ * F-025 (CR-F025-03 part B, FR-018): the list filters by relationship status, in place of the record's own status. The same
+ * words as the chip: they come from the one mapping. It is offered to a caller who may see assessments only.
+ */
+const RELATIONSHIP_FIELD = "relationshipStatus";
+const STATUS_OPTIONS = (["strong", "steady", "cooling", "at-risk", "not-assessed"] as const).map((status) => ({
+  value: status,
+  label: RELATIONSHIP_STATUS_TONES[status].word,
+}));
 
 const KIND_OPTIONS = [
   { value: "all", label: "All" },
@@ -55,14 +60,14 @@ const KIND_OPTIONS = [
 type Kind = "person" | "organisation";
 
 /** The filters that only mean something for a person. */
-const PERSON_ONLY_FILTERS: readonly string[] = ["roleSeen", "status"];
+const PERSON_ONLY_FILTERS: readonly string[] = ["roleSeen"];
 
 /** The filters before their choices arrive: they hold their place, so the rows do not jump down under the pointer. */
 const WAITING_FILTERS: ListFilter[] = [
   { field: "organisation", label: "organisation", options: [] },
   { field: "owner", label: "owner", options: [] },
   { field: "roleSeen", label: "role seen", options: [] },
-  { field: "status", label: "status", options: STATUS_OPTIONS },
+  { field: RELATIONSHIP_FIELD, label: "relationship status", options: STATUS_OPTIONS },
 ];
 
 /**
@@ -87,7 +92,7 @@ async function filterChoices(client: RegisterClient): Promise<ListFilter[]> {
       label: "role seen",
       options: roles.values.map((role) => ({ value: role.id, label: role.active ? role.name : `${role.name} (no longer in use)` })),
     },
-    { field: "status", label: "status", options: STATUS_OPTIONS },
+    { field: RELATIONSHIP_FIELD, label: "relationship status", options: STATUS_OPTIONS },
   ];
 }
 
@@ -198,7 +203,15 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   // Organisations pill keeps those two and drops the person-only ones (an organisation's status is a reference value,
   // not a person status).
   const knownChoices = choices.state.status === "ready" ? choices.state.value : choices.state.status === "loading" ? WAITING_FILTERS : [];
-  const offered = chosenKind === "organisation" ? knownChoices.filter((filter) => !PERSON_ONLY_FILTERS.includes(filter.field)) : knownChoices;
+  // F-025: the relationship status filter is for a caller who may see assessments. The door sends the status of each card,
+  // or null when it is hidden from this caller, so a page showing one status tells us the caller is a holder. ASSUMPTION:
+  // once seen it stays, so a filter that gives an empty page does not take itself away.
+  const [holder, setHolder] = useState(false);
+  if (!holder && (view.filter[RELATIONSHIP_FIELD] !== undefined || (state.status === "ready" && state.value.cards.some((card) => card.relationshipStatus != null)))) {
+    setHolder(true);
+  }
+  const forCaller = knownChoices.filter((filter) => filter.field !== RELATIONSHIP_FIELD || holder);
+  const offered = chosenKind === "organisation" ? forCaller.filter((filter) => !PERSON_ONLY_FILTERS.includes(filter.field)) : forCaller;
   const filters = kind === "organisation" ? [] : offered;
   const noun = kind === "organisation" ? "organisation" : "stakeholder";
   const isNarrowed = view.keyword !== undefined || Object.keys(view.filter).length > 0 || view.includeArchived;

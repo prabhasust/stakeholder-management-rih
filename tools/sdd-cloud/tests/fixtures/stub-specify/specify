@@ -17,6 +17,10 @@ the step is running, the artifact is written but not committed, and the stub wai
 it names exists (at most HOLD_LIMIT_SECONDS) before it reaches the gate. The test makes the file
 once it has seen what it needs, so the step never ends too soon on a busy machine.
 
+SDD_STUB_AGENT_COMMAND stands in for an agent step that runs one of the product's tools, such as
+`npx vitest --version` (T036 finding 4). On a run or a resume the stub runs it in the worktree and
+adds "exit <code>" and its output to the file SDD_STUB_AGENT_LOG names.
+
 Like the real workflow, it writes the review pack through the driver's `gate` command when
 SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
 stage give the same tree.
@@ -88,6 +92,15 @@ def pause_mid_step(step):
             time.sleep(0.1)
 
 
+def run_agent_command():
+    command = os.environ.get("SDD_STUB_AGENT_COMMAND")
+    if not command:
+        return
+    done = subprocess.run(command, shell=True, capture_output=True, text=True)
+    with open(os.environ["SDD_STUB_AGENT_LOG"], "a") as log:
+        log.write(f"exit {done.returncode}\n{done.stdout}{done.stderr}")
+
+
 def write_gate_pack(step):
     driver = os.environ.get("SDD_STUB_DRIVER")
     if driver:
@@ -100,6 +113,7 @@ def start():
     Path(FEATURE_DIR, "spec.md").write_text("# Probe feature spec\n\nSynthetic content.\n")
     Path(".specify").mkdir(exist_ok=True)
     Path(".specify/feature.json").write_text(json.dumps({"feature_directory": FEATURE_DIR}) + "\n")
+    run_agent_command()
     write_run_state("gate-spec")
     write_gate_pack("gate-spec")
 
@@ -116,6 +130,7 @@ def resume():
     Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
     echo_credential()
     copy_extra_files()
+    run_agent_command()
     pause_mid_step(next_step[len("gate-"):])
     write_run_state(next_step)
     write_gate_pack(next_step)

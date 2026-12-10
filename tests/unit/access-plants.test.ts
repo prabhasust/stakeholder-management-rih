@@ -59,8 +59,9 @@ describe("FR-002 / FR-022 access plants", () => {
       expect(rows.some((row) => row.visible), `${record.itemId} grant`).toBe(record.itemId !== ROW_ITS_OWNER_LOST_ACCESS_TO);
       expect(rows.some((row) => !row.visible), `${record.itemId} refusal`).toBe(true);
     }
-    // F-016 (pack 2.8.0) adds some 900 rows to this loop, so the default five seconds is not enough.
-  }, 60_000);
+    // F-016 (pack 2.8.0) adds some 900 rows to this loop, so the default five seconds is not enough. F-025 (pack 2.17.0)
+    // adds some 700 more; the check is unchanged, only the time it is given.
+  }, 240_000);
 
   // Exception: a flow run (F-012) is seen by the background service identity alone, because the flows mock
   // serves it only to that caller. No persona is meant to see it, so an item whose viewers are all service

@@ -105,8 +105,9 @@ describe("TrustFacts (FR-017, ADR-F050-02)", () => {
 });
 
 describe("the 1.1.0 records and register contracts carry trust (CR-F050-02, CR-F050-03)", () => {
-  it.each([RECORDS, REGISTER])("%s is version 1.1.0", (file) => {
-    expect(((loadContractFile(file).info as Json).version)).toBe("1.1.0");
+  // The register contract moved to 1.2.0 for F-025 CR-F025-03 part A; it keeps the trust facts F-050 added in 1.1.0.
+  it.each([[RECORDS, "1.1.0"], [REGISTER, "1.2.0"]])("%s is version %s", (file, version) => {
+    expect(((loadContractFile(file).info as Json).version)).toBe(version);
   });
 
   it.each([

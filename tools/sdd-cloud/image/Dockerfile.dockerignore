@@ -9,6 +9,7 @@
 !tools/agent_stage.py
 !tools/sdd-cloud/sdd_cloud
 !tools/sdd-cloud/job
+!tools/sdd-cloud/prompts
 !tools/sdd-cloud/image/self-test.sh
 !tools/sdd-cloud/image/run_hook_tests.py
 !tools/sdd-cloud/image/check_agent_python.py

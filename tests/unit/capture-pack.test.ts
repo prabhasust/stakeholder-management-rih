@@ -173,7 +173,7 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
   const captureRecords = () => ["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates"].flatMap((entitySet) => recordsOf(entitySet));
 
   it("fr_034 every seed records the new pack version", () => {
-    // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-026 takes 2.17.0 (pack-version.ts, T010, T064).
+    // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-025 merged after F-021 and took 2.17.0 (pack-version.ts).
     expect(PACK_VERSION).toBe("2.17.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);

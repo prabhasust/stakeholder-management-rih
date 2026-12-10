@@ -152,3 +152,5 @@ export const POSITION_TABLES: readonly string[] = ["srih_position", "srih_positi
 export const POSITION_VERSION_TABLE = "srih_positionversion";
 /** The table of an Interaction (F-016). */
 export const INTERACTION_TABLE = "srih_interaction";
+/** The table of an Assessment (F-025 CR-F025-01): kept for ever, so no role may edit or delete one. */
+export const ASSESSMENT_TABLE = "srih_assessment";

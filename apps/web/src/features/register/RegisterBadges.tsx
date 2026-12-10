@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../../shared/components/Icon";
 import { SensitivityBadge, type SensitivityLevel } from "../../shared/components/SensitivityBadge";
 import { StatusChip } from "../../shared/components/StatusChip";
 import { PERSON_STATUS_TONES } from "../../shared/components/status-tones";
+import { RelationshipStatusChip } from "../relationships/RelationshipStatusPill";
 import type { StakeholderCard } from "./register-client";
 import "./register.css";
 
@@ -41,11 +42,14 @@ export function StakeholderMarks({ archived, unverified, sensitivity, showSensit
   );
 }
 
-/** Every mark of one card, in one place. */
+/**
+ * Every mark of one card, in one place. F-025 (CR-F025-03 part B) puts the relationship status chip where the record's own
+ * status chip was: an icon and a word, "Not assessed" for none, and "Hidden" with a lock for a caller without the profile.
+ */
 export function CardMarks({ card }: { card: StakeholderCard }) {
   return (
     <span className="register-marks">
-      <StakeholderStatus personStatus={card.personStatus} organisationStatus={card.organisationStatus} />
+      <RelationshipStatusChip status={card.relationshipStatus ?? null} />
       <StakeholderMarks archived={card.archived} unverified={card.unverified} sensitivity={card.sensitivity} />
     </span>
   );

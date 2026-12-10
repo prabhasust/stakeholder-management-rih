@@ -76,8 +76,12 @@ export const keyPersonTimelines = (): CaseTimeline[] => keyTimelines().filter((t
 // ----- dates: the key is written at the pack's day T; the records mock moves every seed date to the run day -----
 
 /** The days between the pack's day T and `runDay`, as the records mock counts them (mocks/record-store/store.ts). */
+// The pack file is large and the anchor does not change in a run, so it is read once: this is called for every entry of every
+// timeline, and reading the pack each time took about 7 s for one test (F-025's items made the pack bigger).
+let packAnchor: number | undefined;
 function daysFromPackDay(runDay: Date): number {
-  const anchor = Date.parse((JSON.parse(readFileSync(PACK_FILE, "utf8")) as { calendarAnchorT: string }).calendarAnchorT);
+  packAnchor ??= Date.parse((JSON.parse(readFileSync(PACK_FILE, "utf8")) as { calendarAnchorT: string }).calendarAnchorT);
+  const anchor = packAnchor;
   const day = Date.UTC(runDay.getUTCFullYear(), runDay.getUTCMonth(), runDay.getUTCDate());
   return Math.round((day - anchor) / MILLISECONDS_PER_DAY);
 }

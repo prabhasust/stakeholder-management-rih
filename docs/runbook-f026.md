@@ -27,7 +27,7 @@ None of its own. Which teams are ring-fenced is F-006's setting `access.ringFenc
 ## Rollback
 
 1. Revert the F-026 merge commits, with the five change requests (CR-F026-01 to CR-F026-05) they carry.
-2. Run `npm run generate` to rebuild pack 2.16.0 and its seeds.
+2. Run `npm run generate` to rebuild the pack version that preceded F-026's (2.17.0, F-025's) and its seeds.
 
 No data migration: nothing is stored. The navigation item returns to "not ready yet". There is no cloud resource or
 tenant change to undo.

@@ -50,6 +50,12 @@ class Choice:
     stage_class: str
 
 
+def ready_features(rows: list[dict]) -> list[str]:
+    """Spec FR-56: the features `sdd status` shows as `ready`, in its order. A `blocked` feature is
+    not ready: whether its dependencies are merged is the driver's to judge, not the cloud's."""
+    return [row["id"] for row in rows if row["status"] == "ready"]
+
+
 def row_for(rows: list[dict], feature_id: str) -> dict:
     """The row of `sdd status --json` for one feature."""
     for row in rows:
@@ -89,7 +95,10 @@ def stage_after(status: str, detail: str) -> str:
         return NEXT_STAGE_AFTER_GATE[detail]
     if status == "rejected":
         return f"revise:{detail}"
-    return f"retry:{detail}"
+    # In a loop's second and later rounds the engine names a step <loop>:<step>:<round>. A resume
+    # re-runs the loop from its start, so the retried stage is the loop's.
+    loop = detail.split(":", 1)[0]
+    return f"retry:{loop}"
 
 
 def class_of(stage: str, config: CloudConfig) -> str:
