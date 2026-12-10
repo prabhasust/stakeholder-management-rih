@@ -35,7 +35,7 @@ export interface RetryTally {
 }
 
 /** Waits until the request limit allows one more call; false when that would pass the call budget. */
-async function waitForSlot(parts: VendorCallParts): Promise<boolean> {
+export async function waitForSlot(parts: VendorCallParts): Promise<boolean> {
   for (let waited = 0; !parts.limiter.tryAcquire(parts.now()); waited += WAIT_FOR_A_SLOT_MILLISECONDS) {
     if (waited + WAIT_FOR_A_SLOT_MILLISECONDS > parts.settings.callBudgetMilliseconds) return false;
     await parts.wait(WAIT_FOR_A_SLOT_MILLISECONDS);

@@ -19,7 +19,7 @@
 ## R-03 Holding a message aside (FR-004) — the vendor gap
 
 - **Finding [Confirm]**: the Service Bus runtime REST interface has no operation that moves a message to the dead-letter sub-queue with a reason; that operation exists only over AMQP. The service itself dead-letters a message whose delivery count reaches the entity's maximum, with `DeadLetterReason: MaxDeliveryCountExceeded`.
-- **Decision (Proposal, ADR-F040-02; Decision on the no-class case, plan feedback 1 B3)**: "too many deliveries" is left to the service. A malformed message is reported at once; it is moved to the held-aside queue (send, then delete) only while a data class is approved, otherwise given back so that the service dead-letters it. Listing locks every item, then unlocks them all, across the three dead-letter sub-queues and the held-aside queue, and returns identifier, reason and source only.
+- **Decision (Proposal, ADR-F040-02; Decision on the no-class case, plan feedback 1 B3)**: "too many deliveries" is left to the service. A malformed message is reported at once; it is moved to the held-aside queue (send, then delete) only while `general` is approved, otherwise given back so that the service dead-letters it. Listing locks every item, then unlocks them all, across the three dead-letter sub-queues and the held-aside queue, and returns identifier, reason and source only.
 - **Rationale**: only operations the real REST interface has, so the mock copies the service (CF-13, SIM-MCK-09); no send to a system with no approved class (FR-007).
 - **Alternatives considered**: in ADR-F040-02.
 

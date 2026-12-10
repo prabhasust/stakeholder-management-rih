@@ -4,20 +4,20 @@ Needs input
 
 ## 1. What you are approving
 
-Outcome: **tasks_appended**. Phase 11: Convergence (T046 to T049) is added to `tasks.md`. **F-040 is not finished:** T042 and T043 are still open and wait for a person.
+Outcome: **tasks_appended**. Round 2 re-check (10 Dec 2026): T046 to T049 are done and verified. Phase 12: Convergence (T050, one LOW documents-only task) is added to `tasks.md`. **F-040 is not finished:** T042 and T043 are still open and wait for a person.
 
 | File | SHA-256 (first 12) |
 |---|---|
-| `specs/040-azure-integration-services-connector/tasks.md` (Phase 11 appended) | 927178d38c9b |
+| `specs/040-azure-integration-services-connector/tasks.md` (Phase 12 appended) | ff5bca965d7e |
 | `specs/040-azure-integration-services-connector/uat.md` (new draft, not run) | 0a89dc5bb8c3 |
 
 ## 2. Summary in five lines
 
 1. The connector, mock and seed do what the spec asks in **simulated** mode, apart from the gaps in §4.
 2. The main gap is already a task: the pack version is not raised (T042), so the final run (T043) has not happened.
-3. Four small tasks are new. One is marked CRITICAL by rule: it is missing test-first evidence, not a known defect.
+3. The four earlier convergence tasks (T046 to T049) are done. One new LOW task (T050) fixes a stale sentence in the notes.
 4. Nothing has run against a real service.
-5. No code was changed by this run.
+5. No code was changed by this run. **Observed** this session (simulated mode): 31 test files / 349 tests pass (con-22, messaging seed, pack version, served contracts, seed contract); type-check, lint, residency and graph-scopes pass. Full build, full test run and security scan: not run.
 
 ## 3. Trace coverage and classification
 
@@ -96,7 +96,7 @@ Only `tasks.md` (appended), `uat.md` and this pack were written. Hooks: the mand
 
 ## 8. Recommendation
 
-**Agent's recommendation, not a decision:** do not close G6 yet. Run T046 to T049 now, since they do not need the base merge. Then merge the base, run T042, write the seed records, run T043 and run converge again.
+**Agent's recommendation, not a decision:** do not close G6 yet. T042 and T043 stay open and need a person: a change request for the three pack-version constants in other features' contracts, then the seed review records. T050 is a one-sentence documents fix. Then run T042, T043 and converge again.
 
 ## Sources used
 

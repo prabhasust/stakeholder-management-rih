@@ -33,7 +33,7 @@ import { DEFAULT_MAXIMUM_MESSAGES, receiveMessages } from "./receive";
 import { httpsAttempt, sourcePath, type TransportSettings } from "./service-bus-client";
 import { createServiceTokens } from "./service-token";
 import type { MessagingSettings } from "./settings";
-import { serviceCallFor, type RetryTally, type VendorCallParts } from "./vendor-call";
+import { serviceCallFor, waitForSlot, type RetryTally, type VendorCallParts } from "./vendor-call";
 import { startWorkflowRun } from "./workflow-client";
 
 export interface ConnectorParts {
@@ -196,14 +196,16 @@ export function buildMessagingConnector(parts: ConnectorParts): MessagingPort {
   }
 
   /** Sends no message: the mock's health route, or in a sandbox a call with no token that the service must refuse. */
-  async function isReachable(): Promise<boolean> {
+  async function isReachable(requestId: string): Promise<Outcome<boolean>> {
+    // Like every other call, health waits its turn under the request limit and is named by the caller's request id (NFR-002, FR-012).
+    if (!(await waitForSlot(service))) return failed("throttled");
     const simulated = settings.mode === "simulated";
     const url = new URL(simulated ? "/_srih/health" : "/", settings.messagingUrl);
     try {
-      const reply = await httpsAttempt({ method: "GET", url }, transport);
-      return reply.status === (simulated ? 200 : 401);
+      const reply = await httpsAttempt({ method: "GET", url, headers: { "x-ms-client-request-id": requestId } }, transport);
+      return succeeded(reply.status === (simulated ? 200 : 401));
     } catch {
-      return false;
+      return succeeded(false);
     }
   }
 
@@ -214,9 +216,10 @@ export function buildMessagingConnector(parts: ConnectorParts): MessagingPort {
     settle: (input) => operate("settle", input.requestId, (id, tally) => settle(id, tally, input)),
     listHeldAside: (input = {}) => operate("listHeldAside", input.requestId, (id, tally) => listHeldAside(id, tally, input)),
     startWorkflow: (input) => operate("startWorkflow", input.requestId, (id, tally) => startWorkflow(id, tally, input)),
-    health: (input = {}) => operate("health", input.requestId, async () => ({
-      outcome: succeeded({ reachable: await isReachable(), mode: settings.mode }),
-    })),
+    health: (input = {}) => operate("health", input.requestId, async (id) => {
+      const reachable = await isReachable(id);
+      return { outcome: reachable.ok ? succeeded({ reachable: reachable.value, mode: settings.mode }) : reachable };
+    }),
     // Names no service, so the breaker has nothing to protect here.
     capabilities: async () => resultOf("capabilities", randomUUID(), { outcome: succeeded<string[]>([...MESSAGING_OPERATIONS]) }, 0, 0),
   };

@@ -44,7 +44,7 @@ paths:
         required: true
         description: >-
           Publishing sends application/json, the hub message body, at most 1,024 bytes (CON22_MAX_MESSAGE_BYTES).
-          Forwarding a malformed message to the held-aside queue (ADR-F040-02, only while a data class is approved)
+          Forwarding a malformed message to the held-aside queue (ADR-F040-02, only while `general` is approved)
           sends the received bytes unchanged as application/octet-stream with srih-held-reason: malformed. The
           service accepts any bytes up to 256 KB [Confirm].
         content:

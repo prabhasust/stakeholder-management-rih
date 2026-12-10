@@ -30,6 +30,33 @@ describe("t_lim_01 the connector's calls", () => {
     expect(failureOf(await connector.publishToQueue({ message: hubMessage() }))).toBe("throttled");
     expect(stub.calls).toHaveLength(1);
   });
+
+  // T047 (NFR-002, FR-012): the health call counts against the limit and carries the caller's request id.
+  it("make health wait its turn: after one publish at a limit of 1 in each second, health is sent only once the clock reaches 1,000 ms", async () => {
+    clock = 0;
+    stub.script((call) => ({ status: call.method === "POST" ? 201 : 200 }));
+    const connector = stub.connector({ now: () => clock, wait, variables: { CON22_REQUEST_LIMIT: "1" } });
+    valueOf(await connector.publishToQueue({ message: hubMessage() }));
+    expect(valueOf(await connector.health())).toEqual({ reachable: true, mode: "simulated" });
+    expect(stub.calls.map((call) => call.at >= 1000)).toEqual([false, true]);
+  });
+
+  it("end health throttled, with no call, when the wait would pass the call budget", async () => {
+    clock = 0;
+    stub.script(() => ({ status: 201 }));
+    const connector = stub.connector({ now: () => clock, wait, variables: { CON22_REQUEST_LIMIT: "1", CON22_CALL_BUDGET_MS: "500" } });
+    valueOf(await connector.publishToQueue({ message: hubMessage() }));
+    expect(failureOf(await connector.health())).toBe("throttled");
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  it("send the caller's request id with the health call", async () => {
+    clock = 0;
+    stub.script(() => ({ status: 200 }));
+    const requestId = "22222222-2222-4222-8222-222222222222";
+    await stub.connector({ now: () => clock, wait }).health({ requestId });
+    expect(stub.calls.map((call) => call.requestId)).toEqual([requestId]);
+  });
 });
 
 describe("t_lim_02 createRequestRateLimiter", () => {

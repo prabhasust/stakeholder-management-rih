@@ -35,6 +35,18 @@ Times are local, 2026-12-08. No commit is made by this run.
 | Continuation run | 14:38 | T042 still blocked: the base is still not merged in. No code changed. `build`, `lint`, `type-check`: pass. F-040 suites with `foundation-scan`: 28 files, 298 passed. `npm test -- --changed chore/sdd-factory-setup --maxWorkers=3`: 411 files, 3,232 passed, 19 skipped, 2 todo. Browser smoke set: 55 passed, 2 skipped; the two tracked reports it deletes were written back from `HEAD`. `check_residency.py`, `check_graph_scopes.py`: PASSED. Full `npm test` not repeated |
 | Fix-failures run | 14:52 | Asked to fix a failed verification, but `.sdd-verify/verify.log` shows no failure: `lint` and `type-check` ran, then full `npm test` (started 14:37:22): 845 files passed; 7,403 tests passed, 19 skipped, 4 todo. The log was still being written when this run began, and no `.sdd-verify/verify.exit` was there at the last check, so the command's exit code and the reason it was reported as failed are not known. No code or test changed, and no test re-run |
 
+Round 2, 2026-12-10 (after the base merge; no clock times kept):
+
+| Task | Time | Command and result |
+|---|---|---|
+| Regenerate | n/a | The base merge left `sys-020.json` and four generated files in the earlier format (the mock refused its seed). `npm run generate` at pack `2.18.0` (unchanged), `validate`, `reconcile`: pass. The 24 other seeds are byte-identical to the base branch. `tests/fixtures/messaging-seed/seeds-before.json`: seven fingerprints refreshed to the merged base's seeds (T-SEED-07; the check itself is unchanged) |
+| T049 | | wording only: `plan.md` (3 places), `research.md`, the openapi held-aside sentence now say "only while `general` is approved" |
+| T047 | | tests first: 3 of 3 failed (health sent at once at a limit of 1; no throttled answer; request id missing at the service). Then `npm test -- tests/unit/con-22 tests/integration/con-22 tests/security/con-22 tests/contract/con-22`: 25 files, 277 passed |
+| T048 | | `tests/integration/con-22-answer-key-comparison.test.ts` (43 cases) and `tests/helpers/con-22-answer-key.ts`: pass. Mutation: six temporary key copies each change one result, and the comparison fails for each (six cases) |
+| T046 | | 16 mutations, one at a time, each restored (`git diff -- mocks` empty): see "First failing run" |
+| T042 | not done | stopped, see "Hand-offs" |
+| T043 | not done | waits for T042 |
+
 The times in the rows from T045 to the G5 round are later than the clock was when this continuation run started (about 14:20), so they were not read from the clock. Use the order, not the times.
 
 Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (`syn_seed_01` sets aside the 24 new items and checks their kinds), `seed-routing.test.ts` (SYS-020 branch), `flows-seed-reconcile.test.ts` (the messaging seed holds one record for each routed message, 18, plus its two fixtures).
@@ -51,6 +63,8 @@ Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (
 | T-SEED-07 | regression guard. Mutation: the recorded fingerprint of `sys-006.json` was changed (editing the seed itself needs an approval this run does not have); the test failed naming `sys-006.json`; restored, passes |
 | T-MCK-02 to -08, T-SEED-04, T-CTR-01 | missing module `mocks/azure-integration/server` |
 | `con-22-mock-parts.test.ts` (7) and the lock cases of `con-22-mock-rules.test.ts` | **departure from test-first**: the state and rule modules of T019 and T020 were written before these tests first ran. Checked afterwards by mutation: duplicate detection switched off and `skip` ignored each made one test fail; restored |
+| T046 `con-22-mock-rules.test.ts` locks | MSG-03 a locked message handed out again: "locks the oldest available message…" failed. MSG-04 expiry switched off: "gives an expired lock's message again…" failed. MSG-05 no-id message addressed by a fixed name: "settles a message with no id…" failed. MSG-04 dead-letter one delivery late: "dead-letters at the maximum…" failed. Each restored |
+| T046 `con-22-mock-parts.test.ts` | MSG-08 any name starts a run, and a repeated tracking id starts another: "starts one run… and answers 404" failed for each. Faults: `down` removed and `throttled` answering 500 each failed "down and throttled answer every operation"; `bad_data` breaking every operation and `slow` answering in place each failed the `bad_data` case. MSG-09: classes dropped, and a value kept, each failed "names a body's fields…"; capped at 5 entries, and the live list handed out, each failed "keeps every entry…". Test controls: a forced reply that never runs out failed "forces a status…"; any status accepted failed "refuses a status…". All 16 restored |
 | T-CTR-02 mock half | passed first time (the field check is in `contract.ts`, written before it); a renamed copy is refused by name |
 | T-MCK-01 | 3 of 3 failed: no `messaging-mock` part, no `system.messaging` |
 | T026 (T-PUB, T-REC-01 to -03, T-DUP, T-DCF-04, T-ID-01, T-RID-01, token and client units) | publish and receive returned `unavailable`; missing modules `service-token` and `duplicates` |
@@ -66,6 +80,18 @@ Tests changed for the new items, none weakened: `framework-pack-items.test.ts` (
 | T-MCK-09, T-KEY-02 | regression guards. Mutations: the connector made to import the mock, and the mock to read an answer-key file; each failed; restored |
 | T-OFF-01 | failed on its first run: `messaging-seed-answer-key.test.ts` lacked the offline setup; added |
 | T023 (T-OPS-01, T-MODE-*, T-TLS-01, T-MAP-01, T-OUT-01, T-KIND-01, T-SIZE-01, T-SCOPE-01, T-DCF-02, -03, T-CTR-02 connector half) | missing module `connectors/azure-integration` |
+
+## Round 2 stop: T042 and T043 (needs a person)
+
+**Observed** 2026-12-10. The base is now merged and holds pack `2.18.0` (F-026). F-040 takes `2.19.0`. I set `BASE_PACK_VERSION` to `2.18.0` and `packVersion` to `2.19.0`; the T-SEED-05 case failed first, as it should. `npm run generate` then stops with `directory-changes-answer-key-invalid`, because three contracts of **other features** hold the pack version as a constant `2.18.0`:
+
+- `specs/006-access-model/contracts/access-answer-key.schema.json`
+- `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`
+- `specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json`
+
+F-026's raise changed the same three files (commit `7e19620d`). Here the guardrails forbid editing another feature's `specs/` directory, and no approved change request names these files (CR-F040-02 names only F-048's and F-008's). So I **put the version back to `2.18.0`** and left the tree passing, and I did not edit them. This is a change to another feature's public contract, so it is not a default I may take.
+
+Decision for a person: approve a change request that lets the three constants move to `2.19.0` (the same mechanical change as F-026's), or raise the pack on the base branch. Then T042 is a two-line change plus `generate`, and the product owner writes the two review records (expected ids `GEN-025` for the directory and `GEN-009-R15` for the change records), after which T043 runs. The T-SEED-05 case is kept (25 seed files, `sys-020.json` among them; it passes at `2.18.0`).
 
 ## How to read this change
 
@@ -100,6 +126,7 @@ Where the rules live:
 
 The approved tasks told the implementer to correct or extend these, so G3 shows as stale for them; a person re-approves at G5.
 
+- Round 2 (T049): `plan.md`, `research.md` and `contracts/azure-integration-services.openapi.yaml` (held-aside wording only).
 - `specs/040-…/plan.md`, `data-model.md`, `contracts/messaging-port.md`, `contracts/azure-integration-services.openapi.yaml`, `connector-specification.md`, `mock-specification.md`, `architecture/ADR-F040-02-…`, `threat-model.md`, `quickstart.md`, `test-strategy.md`
 - `specs/040-…/architecture/change-requests.md` (new)
 - `docs/architecture/architecture.md`
