@@ -39,7 +39,7 @@ const addPerson = async (persona: string, address: DocumentAddress, personId: st
 const endPerson = async (address: DocumentAddress, linkId: string, version = "1") =>
   documentDoors.change(system, await tokenOf("lead"), address, "POST", `/people/${linkId}/end`, undefined, { version });
 
-interface ShownPerson { linkId: string; version: string; person: { id: string }; role: { id: string; name: string; retired: boolean } }
+interface ShownPerson { linkId: string; version: string; person: { recordId: string }; role: { id: string; name: string; retired: boolean } }
 async function peopleOf(address: DocumentAddress): Promise<ShownPerson[]> {
   const reply = await documentDoors.get(system, await tokenOf("lead"), address);
   expect(reply.status, reply.text.slice(0, 200)).toBe(200);
@@ -83,7 +83,7 @@ describe("TS-14 people linked in roles of each side (FR-010, FS-DM-04)", () => {
     replies.push(again);
     const shown = await peopleOf(address);
     for (const [personId, roleId] of [[external, ROLE.owner], [external, ROLE.customerDeveloper], [internal.personId, ROLE.distributor]]) {
-      expect(shown.some((entry) => entry.person.id === personId && entry.role.id === roleId), `${personId} ${roleId}`).toBe(true);
+      expect(shown.some((entry) => entry.person.recordId === personId && entry.role.id === roleId), `${personId} ${roleId}`).toBe(true);
     }
     expect(historyRows(document.id, "person-linked").length).toBeGreaterThanOrEqual(3);
     expectNoFileChange(replies);

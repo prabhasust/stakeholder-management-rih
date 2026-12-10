@@ -43,7 +43,7 @@ const endLink = async (persona: string, address: DocumentAddress, linkId: string
   documentDoors.change(system, await tokenOf(persona), address, "POST", `/record-links/${linkId}/end`, undefined, { version: version ?? "1" });
 
 /** The document's page as the lead sees it, for the current link ids and versions. */
-async function pageOf(address: DocumentAddress): Promise<{ linkedRecords: Array<{ linkId: string | null; version?: string; isParent: boolean; record: { id: string } }> }> {
+async function pageOf(address: DocumentAddress): Promise<{ linkedRecords: Array<{ linkId: string | null; version?: string; isParent: boolean; record: { recordId: string } }> }> {
   const reply = await documentDoors.get(system, await tokenOf("lead"), address);
   expect(reply.status, reply.text.slice(0, 200)).toBe(200);
   return reply.body;
@@ -52,7 +52,7 @@ async function pageOf(address: DocumentAddress): Promise<{ linkedRecords: Array<
 /** The ids a user's tab of a record lists, or the status when the tab is refused. */
 async function tabIds(persona: string, kind: string, recordId: string): Promise<{ status: number; ids: string[]; total?: number }> {
   const reply = await documentDoors.tab(system, await tokenOf(persona), kind, recordId, { pageSize: 100 });
-  return { status: reply.status, ids: (reply.body?.rows ?? []).map((row: { documentId: string }) => row.documentId), total: reply.body?.total };
+  return { status: reply.status, ids: (reply.body?.rows ?? []).map((row: { id: string }) => row.id), total: reply.body?.total };
 }
 
 /** Checks a reply is the refusal the key names: 400, its field and the message words. */

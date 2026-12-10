@@ -24,7 +24,7 @@ export const UPLOAD_FOLDER = "data/synthetic/generated/uploads";
  */
 export const DOCUMENT_DOORS_NOT_BUILT: readonly string[] = [
   "changeDocument", "listDocumentHistory", "changeDocumentResponsiblePerson",
-  "addDocumentRecordLink", "endDocumentRecordLink", "addDocumentPersonLink", "endDocumentPersonLink", "removeDocument",
+  "removeDocument",
   "changeDocumentSetting",
 ];
 

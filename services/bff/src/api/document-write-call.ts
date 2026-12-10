@@ -30,7 +30,15 @@ export interface StoredDocument {
   address: DocumentAddress;
   /** The Idempotency-Key of this request, for ids that must be the same when it is sent again. */
   key: string;
+  /** The If-Match version sent, when the door compares it itself (a link's own version). */
+  version?: string;
 }
+
+/**
+ * Which version the If-Match header names: the document's (checked here), a link's (required here and checked by the
+ * door, which alone knows the link), or none (a new link has no version to match).
+ */
+export type IfMatchUse = "document" | "link" | "none";
 
 /** The F-006 action a door asks for, and how it is decided on the stored document. */
 export interface DocumentRule {
@@ -53,6 +61,7 @@ const isRemoved = (row: StoredRecord) => row.removal === "soft-deleted" || row.r
 /** Steps 1 to 4 around `change`, under the door's F-006 rule. */
 export async function changeStoredDocument(
   services: DocumentDoorServices, call: DocumentDoorCall, rule: DocumentRule, change: (stored: StoredDocument) => Promise<DocumentDoorOutcome>,
+  ifMatch: IfMatchUse = "document",
 ): Promise<DocumentDoorOutcome> {
   const driveId = call.route.driveId ?? "";
   const itemId = call.route.itemId ?? "";
@@ -62,7 +71,7 @@ export async function changeStoredDocument(
   const idempotency = keyOf(call);
   if ("refusal" in idempotency) return idempotency.refusal;
   const version = versionOf(call);
-  if (version === undefined) return refusedField("If-Match");
+  if (version === undefined && ifMatch !== "none") return refusedField("If-Match");
 
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
@@ -77,10 +86,12 @@ export async function changeStoredDocument(
   if (!decision.allowed) return refusedAndLogged(reader, call.route.operation, rule.action, "document", decision, row.id);
   if (isRemoved(row)) return refusedFor("document_removed");
 
-  const stored: StoredDocument = { reader, row, address: { driveId, itemId }, key: idempotency.key };
-  // The route names the document by drive and item; a kept reply is bound to that address.
-  const keyedCall = { ...call, route: { operation: call.route.operation, id: `${driveId}/${itemId}` } };
-  const changeOnce = () => (String(row.version) === version ? change(stored) : Promise.resolve(problem("conflict")));
+  const stored: StoredDocument = { reader, row, address: { driveId, itemId }, key: idempotency.key, version };
+  // The route names the document by drive and item (and a link, when there is one); a kept reply is bound to that address.
+  const routeId = [driveId, itemId, call.route.linkId].filter((part) => part !== undefined).join("/");
+  const keyedCall = { ...call, route: { operation: call.route.operation, id: routeId } };
+  const documentVersionMatches = ifMatch !== "document" || String(row.version) === version;
+  const changeOnce = () => (documentVersionMatches ? change(stored) : Promise.resolve(problem("conflict")));
   return once(services, keyedCall, idempotency.key, () => keptReplyOf(changeOnce()));
 }
 
@@ -94,6 +105,15 @@ export async function writeDocumentChange(reader: RegisterReader, operation: str
   });
   if (written.status === "success") return undefined;
   return written.error.category === "log_unavailable" ? problem("log_unavailable") : problemOfWrite(reader, written);
+}
+
+/** Step 5 for the link doors: the reply is the document page itself, as the user now sees it; or "could not confirm". */
+export async function pageReply(
+  services: DocumentDoorServices, call: DocumentDoorCall, address: DocumentAddress, status?: 201,
+): Promise<DocumentDoorOutcome> {
+  const reply = await replyWithPage(services, call, address, {});
+  if (reply.kind !== "ok") return reply;
+  return { kind: "ok", body: (reply.body as { document: unknown }).document, ...(status === undefined ? {} : { status }) };
 }
 
 /** Step 5: the reply, the given fields with the document page as the user now sees it; or "could not confirm". */
