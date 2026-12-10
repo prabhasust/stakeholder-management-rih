@@ -72,7 +72,9 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 
 ### T042, T043: events, `status`, `logs` after the run, `watch`
 
-- **Events (FR-39)** are create-only objects, `events/<date>/<time>-<execution>-<kind>.json`.
+- **Events (FR-39)** are create-only objects, `events/<date>/<time>-<execution>-<kind>-<nn>.json`.
+  - The time is to the microsecond. A job's `started` and its result can fall in the same
+    second, and keys to the second sorted them by kind name instead (seen in a test run).
   - The step job writes `started`, then one event for its result: `gate` for `awaiting`,
     otherwise the result's own name (`failed`, `done`, `usage-limit`, `stopped`,
     `merge-conflict`, `secret-found`).

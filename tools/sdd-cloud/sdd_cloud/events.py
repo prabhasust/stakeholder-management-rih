@@ -17,20 +17,21 @@ EVENTS_PREFIX = "events/"
 
 def publish(store: ObjectStore, kind: str, feature: str, run_id: str | None, execution: str | None,
             details: dict | None = None, now: dt.datetime | None = None) -> str:
-    """Write one event and return its key, `events/<date>/<time>-<execution>-<kind>.json`. Keys sort
-    by time, so listing them gives the events in order."""
+    """Write one event and return its key, `events/<date>/<time>-<execution>-<kind>-<nn>.json`. The
+    time is to the microsecond, so keys sort by time and listing them gives the events in order: a
+    job's `started` and its result can fall in the same second."""
     at = now or dt.datetime.now(dt.timezone.utc)
     record = {"kind": kind, "feature": feature, "run_id": run_id, "execution": execution,
               "at": at.isoformat(timespec="seconds"), "details": details or {}}
-    stem = f"{EVENTS_PREFIX}{at:%Y-%m-%d}/{at:%H%M%S}-{execution or 'laptop'}-{kind}"
-    for number in range(1, 100):   # two events of one kind from one execution in the same second
-        key = f"{stem}.json" if number == 1 else f"{stem}-{number}.json"
+    stem = f"{EVENTS_PREFIX}{at:%Y-%m-%d}/{at:%H%M%S%f}-{execution or 'laptop'}-{kind}"
+    for number in range(1, 100):   # the same event twice at the same moment: -01, -02, in order
+        key = f"{stem}-{number:02d}.json"
         try:
             store.create(key, json.dumps(record, sort_keys=True).encode())
             return key
         except AlreadyExists:
             continue
-    raise AlreadyExists(f"too many {kind} events from {execution} in one second")
+    raise AlreadyExists(f"too many {kind} events from {execution} at one moment")
 
 
 def read_events(store: ObjectStore, after_key: str | None = None) -> list[dict]:
