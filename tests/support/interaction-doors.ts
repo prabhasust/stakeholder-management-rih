@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { canberraDateOf } from "../../packages/commitment-rules";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { dereference, followRef, type Json } from "../helpers/openapi-refs";
 import type { StartedSystem } from "../helpers/started-system";
@@ -82,7 +83,8 @@ let packAnchor: number | undefined;
 function daysFromPackDay(runDay: Date): number {
   packAnchor ??= Date.parse((JSON.parse(readFileSync(PACK_FILE, "utf8")) as { calendarAnchorT: string }).calendarAnchorT);
   const anchor = packAnchor;
-  const day = Date.UTC(runDay.getUTCFullYear(), runDay.getUTCMonth(), runDay.getUTCDate());
+  // The run's Canberra day, as the records mock counts it (canberraDateOf, F-021): its UTC day is a day behind for part of each day.
+  const day = Date.parse(canberraDateOf(runDay));
   return Math.round((day - anchor) / MILLISECONDS_PER_DAY);
 }
 

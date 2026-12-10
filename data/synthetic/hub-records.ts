@@ -98,6 +98,9 @@ const KIND_CODES = {
   "capture-rate": { prefix: "CRT", guid: "0018" },
   // F-021 (T024): a commitment's history of due date, owner and status changes. 0019, as F-018 merged first with 0015 to 0018.
   "commitment-history": { prefix: "CHI", guid: "0019" },
+  // F-024 (T019): a document's links to further records, and its change history.
+  "document-link": { prefix: "DLK", guid: "001a" },
+  "document-history": { prefix: "DHI", guid: "001b" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -112,6 +115,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "capture-item": "srih_captureitems", "calendar-opt-in": "srih_calendaroptins", "calendar-read-point": "srih_calendarreadpoints",
   "capture-rate": "srih_capturerates",
   "commitment-history": "srih_commitmenthistories",
+  "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -124,6 +128,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "capture-item": "srih_captureitemid", "calendar-opt-in": "srih_calendaroptinid", "calendar-read-point": "srih_calendarreadpointid",
   "capture-rate": "srih_capturerateid",
   "commitment-history": "srih_commitmenthistoryid",
+  "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -183,7 +188,8 @@ interface Placement {
 function packKindOf(table: HubKind): PackItem["kind"] {
   if (table === "interaction") return "hub-interaction";
   if (table === "commitment") return "hub-commitment";
-  if (table === "document") return "hub-document";
+  // A document's links and history are counted with the hub's own documents, not as kinds of their own (no schema change).
+  if (table === "document" || table === "document-link" || table === "document-history") return "hub-document";
   return table;
 }
 

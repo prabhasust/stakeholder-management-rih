@@ -52,7 +52,8 @@ describe("seed reconciliation with the pack", () => {
     const second = buildPackFiles(options);
     expect(second.seeds).toEqual(first.seeds);
     expect(second.answerKeyText).toBe(first.answerKeyText);
-  });
+    // Two whole builds: F-024's 700 items made the default five seconds too tight.
+  }, 60_000);
 
   it("holds no flow-run item in any seed other than the flows seed, and no more records than the pack routes there", () => {
     for (const name of seedFiles.filter((fileName) => fileName !== "sys-007.json")) {

@@ -40,6 +40,8 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "escalation-event": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
   "risk-relation": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
   document: { kind: "no-parent" },
+  "document-link": { kind: "child-of", parentField: "document", parentTables: ["document"] },
+  "document-history": { kind: "child-of", parentField: "document", parentTables: ["document"] },
   "relationship-assignment": { kind: "child-of", parentField: "stakeholder", parentTables: STAKEHOLDER_TABLES },
   assessment: { kind: "child-of", parentField: "stakeholder", parentTables: STAKEHOLDER_TABLES },
   "capture-item": { kind: "no-parent" },

@@ -546,6 +546,7 @@ export interface components {
             title: string;
             sensitivity: components["schemas"]["Sensitivity"];
             documentDate: components["schemas"]["Date"];
+            /** @description The hub document page /documents/{driveId}/{itemId} (F-024 CR-F024-06). */
             openUrl?: string | null;
         };
         InteractionDocumentList: {

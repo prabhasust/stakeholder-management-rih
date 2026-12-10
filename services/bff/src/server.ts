@@ -50,6 +50,9 @@ import { relationshipOperationTakesBody, relationshipRouteOf, type RelationshipD
 import { serveCommitmentDoor } from "./api/commitment-door-registry";
 import { registerCommitmentFollowUp } from "./commitments/commitment-follow-up";
 import { commitmentOperationTakesBody, commitmentRouteOf, type CommitmentDoorServices } from "./api/commitment-doors";
+import { serveDocumentDoor } from "./api/document-door-registry";
+import { documentOperationTakesBody, documentRouteOf } from "./api/document-doors";
+import type { DocumentDoorServices } from "./api/document-door-call";
 import { serveAccountabilityDoor } from "./api/accountability-door-registry";
 import type { AccountabilityDoorServices } from "./api/accountability-door-call";
 import { accountabilityRouteOf, isUnderAccountabilityBase } from "./api/accountability-doors";
@@ -285,8 +288,9 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "ai-switch-read" | "ai-switch-change" | "ai-field-modes" | "ai-field-mode-read" | "ai-field-mode-change"
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
-  | "commitment-read" | "commitment-write" | "accountability-read" | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write"
-  | "relationship-read" | "relationship-write" | "dashboards" | "dashboard-export" | "personal-view-read" | "personal-view-write" | "personal-view-delete";
+  | "commitment-read" | "commitment-write" | "document-read" | "document-write" | "accountability-read" | "saas-send" | "saas-changes" | "saas-health"
+  | "capture-read" | "capture-query" | "capture-write" | "relationship-read" | "relationship-write" | "dashboards" | "dashboard-export"
+  | "personal-view-read" | "personal-view-write" | "personal-view-delete";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -322,6 +326,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   const relationshipRoute = relationshipRouteOf(method, path);
   if (relationshipRoute) return relationshipOperationTakesBody(relationshipRoute.operation) ? "relationship-write" : "relationship-read";
   // F-021's commitment doors, split the same way.
+  // F-024 T042: the document doors, split the same way.
+  const documentRoute = documentRouteOf(method, path);
+  if (documentRoute) return documentOperationTakesBody(documentRoute.operation) ? "document-write" : "document-read";
   const commitmentRoute = commitmentRouteOf(method, path);
   if (commitmentRoute) return commitmentOperationTakesBody(commitmentRoute.operation) ? "commitment-write" : "commitment-read";
   // F-026's accountability doors (CR-F026-03): GET on the three paths only. Any other method is not claimed, so it is the
@@ -355,7 +362,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
-  "capture-write", "relationship-write", "dashboard-export", "personal-view-write",
+  "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
 const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write"];
@@ -365,10 +372,12 @@ const MAX_RELATIONSHIP_BODY_CHARACTERS = 8_000;
 const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** A commitment body holds a description and a closure note of 4,000 characters each, and two lists of names (CR-F021-07). */
 const MAX_COMMITMENT_BODY_CHARACTERS = 20_000;
+/** F-024: an upload body holds the file as base64, up to 4 MB of bytes, and its few fields (contract `x-srih-body-limit`). */
+const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "accountability-read", "saas-changes",
-  "capture-query", "relationship-read", "dashboards", "personal-view-read",
+  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -445,6 +454,7 @@ export function createBackendServer(options: BackendOptions): Server {
   const commitmentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const relationshipReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const documentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const viewReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // F-027's export routes keep the first status and request identifier for a repeat, never the file.
   const exportReplies: ExportReplies = { kept: createIdempotentReplies<KeptExport>(), inFlight: new Map() };
@@ -544,10 +554,12 @@ export function createBackendServer(options: BackendOptions): Server {
     // A route that takes no body refuses one: it could carry a role or a user, so it is refused, never read. A route
     // that takes one reads at most 4,000 characters of JSON.
     let body: unknown;
+    const isUpload = apiRoute === "document-write" && documentRouteOf(request.method, url.pathname)?.operation === "uploadDocument";
     if (BODY_ROUTES.includes(apiRoute)) {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS
         : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS
           : apiRoute === "commitment-write" ? MAX_COMMITMENT_BODY_CHARACTERS
+          : isUpload ? MAX_UPLOAD_BODY_CHARACTERS
           : apiRoute === "relationship-write" ? MAX_RELATIONSHIP_BODY_CHARACTERS
           : apiRoute === "personal-view-write" ? MAX_PERSONAL_VIEW_BODY_CHARACTERS
           : captureRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS;
@@ -556,7 +568,8 @@ export function createBackendServer(options: BackendOptions): Server {
       // naming `question`) and writes its one AI query entry (FR-007).
       if (!read.ok && apiRoute !== "assistant-ask") {
         // The commitment contract answers a body over its limit with 413 and a body that is not JSON with 400 (CR-F021-07).
-        if (apiRoute === "commitment-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
+        // An upload over its limit is 413 as well, and the rest of the body is not read (F-024 FR-004).
+        if ((apiRoute === "commitment-write" || isUpload) && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
         // F-025's contract declares a 413 for a body over its limit; nothing has been read past the limit or saved.
         if (apiRoute === "relationship-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
@@ -744,6 +757,28 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale If-Match is 412 on the commitment doors, as on the register's and the risk register's.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412 });
+    }
+    if (apiRoute === "document-read" || apiRoute === "document-write") {
+      const services: DocumentDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: documentReplies,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = documentRouteOf(request.method, url.pathname)!;
+      const served = await serveDocumentDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "file") {
+        // A file is sent as it is, with the content door's safe headers; nothing else is added to it.
+        response.statusCode = 200;
+        for (const [name, value] of Object.entries(served.headers)) response.setHeader(name, value);
+        response.setHeader("x-request-id", requestId);
+        response.end(served.bytes);
+        return;
+      }
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      // A stale If-Match is 412 on the document doors, as on the register's; a refusal carries its message words (M-03 to M-27).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412, detail });
     }
     if (apiRoute === "accountability-read") {
       // The view only reads, so its doors get no kept replies for writes.

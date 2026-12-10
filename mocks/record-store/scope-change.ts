@@ -133,12 +133,19 @@ function childrenOf(store: RecordStore, id: string): StoredRow[] {
 }
 
 /**
- * The Documents a record links to (data-model section 13): in F-005's model a Document is reached only as the artefact
- * of a link whose person is the record. Each Document is counted once.
+ * The Documents that move with a record (data-model section 13; F-024 CR-F024-02 part A): those stored with it, whose
+ * `srih_parentrecord` is the record. A Document written before F-024 has no parent, so it keeps the earlier selection:
+ * the artefact of a link whose person is the record. A linked person or a further record a document is only linked to
+ * moves nothing. Each Document is counted once.
  */
 function linkedDocumentIdsOf(store: RecordStore, id: string, links: readonly StoredRow[]): string[] {
+  const storedWithRecord = store.rowsOf(DOCUMENTS).filter((document) => document.columns.srih_parentrecord === id).map((document) => document.id);
   const artefactIds = links.filter((link) => link.columns._srih_person_value === id).map((link) => String(link.columns._srih_artefact_value));
-  return [...new Set(artefactIds.filter((artefactId) => store.find(DOCUMENTS, artefactId) !== undefined))];
+  const withoutParent = artefactIds.filter((artefactId) => {
+    const document = store.find(DOCUMENTS, artefactId);
+    return document !== undefined && !document.columns.srih_parentrecord;
+  });
+  return [...new Set([...storedWithRecord, ...withoutParent])];
 }
 
 /** The scope-change entry (data-model section 8), written by the action itself; it names the caller as actingUser. */

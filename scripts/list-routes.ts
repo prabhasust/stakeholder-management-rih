@@ -19,7 +19,7 @@ const ROW_NOT_READY_YET = 6;
 
 /** The feature folders whose pages the rows below cover. A page from a new folder needs a row first. */
 // `ask` is F-028's pane, row 25: it has no address of its own and opens over any page.
-const FEATURES_WITH_ROWS = ["accountability", "ask", "capture", "commitments", "dashboards", "framework-proving", "interactions", "register", "relationships", "risks", "shell", "style-guide"];
+const FEATURES_WITH_ROWS = ["accountability", "ask", "capture", "commitments", "dashboards", "documents", "framework-proving", "interactions", "register", "relationships", "risks", "shell", "style-guide"];
 
 const SOURCE = "apps/web/src";
 
@@ -38,6 +38,8 @@ export function appRoutes(): AppRoute[] {
     { path: STYLE_GUIDE_PATH, row: 23 },
     // F-018's own addresses beside the capture inbox.
     ...["/capture-inbox/{id}", "/profile"].map((path) => ({ path, row: 27 })),
+    // F-024's document page (document-paths.ts, CR-F024-06), "any other screen on the base" (row 27) as F-021's are.
+    { path: "/documents/{driveId}/{itemId}", row: 27 },
     // F-016's own addresses; they live in its pages, which are loaded on demand.
     ...["/interactions/new", "/interactions/removed", "/interactions/{id}"].map((path) => ({ path, row: 26 })),
     ...PROVING_LIST_TABLES.map((table) => ({ path: `/framework/records/${table}`, row: 24 })),
