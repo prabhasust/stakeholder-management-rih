@@ -1,6 +1,8 @@
 # Proposal: allow rules for cloud build stages
 
-**Ready for review.** The coordinator reported on 10 Dec 2026 (about 21:45) that cloud build stages refuse shell commands. `.claude/settings.json` is human-owned, so the fix is a patch for the product owner to apply: [agent-rules-cloud-builds.patch](agent-rules-cloud-builds.patch).
+**Applied.** The product owner applied this patch on the base branch on 10 Dec 2026 as `d2b397ed8e`, and pushed it. Observed: the committed settings match the patched copy exactly. The optional step that makes the scripts executable was not taken; they are still mode `100644`.
+
+The coordinator reported on 10 Dec 2026 (about 21:45) that cloud build stages refuse shell commands. `.claude/settings.json` is human-owned, so the fix is a patch for the product owner to apply: [agent-rules-cloud-builds.patch](agent-rules-cloud-builds.patch).
 
 ## 1. What happened (Observed by the coordinator, from `sdd-cloud logs`)
 
