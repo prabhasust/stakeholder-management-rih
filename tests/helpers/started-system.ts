@@ -107,7 +107,11 @@ export interface StartedSystem {
    * F-018: the labels mock's run: its id (for a fault), the labels on a stored file, and the request ids of the latest
    * label assignments (the mock keeps only its latest requests).
    */
-  labels: { runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; assignments(): string[] };
+  labels: {
+    runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; assignments(): string[];
+    /** F-024: the retention label the mock holds on a stored file, or null when it holds none. */
+    retentionLabelOf(driveId: string, itemId: string): Promise<string | null>;
+  };
   /**
    * F-018: the access services and security-event outbox of a second backend over the same mocks, for a test that
    * calls a door below HTTP with its own clock. Its connectors are new, so no circuit breaker is carried over.
@@ -353,6 +357,15 @@ function labelsControls(manager: MockRunManager, run: StartedLabelsRun): Started
       if (reply.status !== 200) throw new Error(`The labels mock answered ${reply.status}.`);
       const body = (await reply.json()) as { labels: Array<{ sensitivityLabelId: string }> };
       return body.labels.map((label) => label.sensitivityLabelId);
+    },
+    async retentionLabelOf(driveId, itemId) {
+      const path = `/v1.0/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}/retentionLabel`;
+      const reply = await fetch(`${run.address}${path}`, {
+        headers: { authorization: `Bearer ${run.bearer}`, "x-mock-token-kind": "delegated" },
+      });
+      if (reply.status === 404) return null;
+      if (reply.status !== 200) throw new Error(`The labels mock answered ${reply.status}.`);
+      return ((await reply.json()) as { name: string }).name;
     },
     assignments: () => (manager.status(run.runId)?.requestLog ?? [])
       .filter((entry) => entry.outcome === "label_assigned").map((entry) => entry.requestIdentifier),
