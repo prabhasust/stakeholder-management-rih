@@ -52,7 +52,8 @@ describe("seed reconciliation with the pack", () => {
     const second = buildPackFiles(options);
     expect(second.seeds).toEqual(first.seeds);
     expect(second.answerKeyText).toBe(first.answerKeyText);
-  });
+    // Two whole builds: F-024's 700 items made the default five seconds too tight.
+  }, 60_000);
 
   it("holds no flow-run item in any seed other than the flows seed, and no more records than the pack routes there", () => {
     for (const name of seedFiles.filter((fileName) => fileName !== "sys-007.json")) {
@@ -63,7 +64,9 @@ describe("seed reconciliation with the pack", () => {
       const expected = isOutlookTarget(seed.targetSysId)
         ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).length
         : routed.length;
-      expect(seed.records, name).toHaveLength(expected + FIXTURES_PER_SEED);
+      // F-027: the reports seed (SYS-008) holds the report rows built from the records seed, so it holds more than it is routed.
+      if (seed.targetSysId === "SYS-008") expect(seed.records.length, name).toBeGreaterThanOrEqual(expected + FIXTURES_PER_SEED);
+      else expect(seed.records, name).toHaveLength(expected + FIXTURES_PER_SEED);
       // The audit and labels seed (SYS-010) marks its own records with a kind and an access mark (F-008); a flow run is never among them.
       expect(seed.records.some((record) => record.kind === "flow-run" || (name !== "sys-010.json" && record.accessPlant !== undefined)), name).toBe(false);
       expect(routed.some((item) => item.kind === "flow-run"), name).toBe(false);

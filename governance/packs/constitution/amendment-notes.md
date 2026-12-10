@@ -1,13 +1,13 @@
-# Constitution Amendment Notes: F-026 Replanning (Accountability view)
+# Constitution Amendment Notes: F-027 Replanning (Dashboards and role-based reporting)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
 (both SHA-256 `b181f3125d7d…`, **Observed**). The draft is left exactly as it was, as
 `prompts/replan.md` asks when nothing qualifies.
 
-**For a person to look at first:** follow-ups 1 and 2 below. F-026 merged without an independent
-review or a convergence of the finished code on file, and with a failing store-call budget that
-the waiver named for it does not cover.
+**For a person to look at first:** follow-ups 1 and 2 below. A security check was narrowed at the
+end of F-027 and needs the security lead's answer. The last code review ran before both base
+merges, so that change and an access-rule change were not in what it read.
 
 ## Test applied
 
@@ -17,10 +17,11 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed (Observed by reading the files)
 
-- `tasks.md`, Phase 9: Convergence (T064 only), and `analysis.md`.
-- `implementation-notes.md`, `evidence/defects.md`, `review/` (plan, tasks and PR feedback) and
-  `reviews/pr-review.md` (pass 4, 3 blocking).
-- The G5 record, the G6 pack and the stop note on relationship budgets.
+- `tasks.md` Phase 13: Convergence (T073 to T079), and `analysis.md`.
+- `implementation-notes.md`: the failing-run and P10 sections, and everything from "Full suite" on.
+- All of `review/` except the two impact files; `reviews/pr-review.md` (pass 2).
+- The G5 record, the G6 pack and DLG-001. `spec.md` and `plan.md` were not read in full.
+- The write doors of the backend-for-frontend that call `once()`, and commit `eced612224`.
 
 Test results quoted below are from those files (**Inferred**); no test was run in this stage.
 
@@ -28,45 +29,62 @@ Test results quoted below are from those files (**Inferred**); no test was run i
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| F-026's new pack rows broke about 29 earlier test files, and later an F-023 browser test that expected three named risks | Notes, PR-feedback rounds 3 and 4; commit `4c715626a3` | Recurring when a pack grows. P10's answer-key rule already says how to avoid it. The fix applied it: earlier keys now count F-026's rows. Some counts are still typed in (follow-up 4). The rule is right; more wording would not help |
-| `listNeedsAttention` over its store-call budget again (68 against 62) | Stop note; G5 notes | Recurring (F-014, F-016, F-021, F-025). The budget test caught it, so P12's control **worked**; the merge accepted the failure. The cause is one read in F-006's draft check, which needs a fix, not a rule (follow-up 2) |
-| Convergence ran when 3 tasks were built, and the last PR review when 9 were | G6 pack; `pr-review.md` pass 4 | Article 6 already requires stage order and a reviewer separate from the builder. A rule not followed is not a missing rule (follow-up 1) |
-| "Type check clean" was recorded for a command that had exited 1 with no message | Notes, T055 and closing type check | A6 rule 3 already forbids it. The author found it, corrected it and fixed six errors. **PROPOSAL** (control, for a person): `scripts/run-quality-checks.ts` prints why it failed when `node_modules/.bin` is missing |
-| The access-log key was widened to agree with what F-006 logs | Decision 18 | Disclosed, and sent to the security lead. F-025 had a similar case. Correcting a key is allowed when the spec shows it is wrong; here the breadth of logging is still undecided (follow-up 3) |
-| The seed review record and pack version stopped the build twice | PR-feedback rounds 1 and 2; base merge | The human review of a seed **worked** as intended. **PROPOSAL** (control): list the review record as a person's step in each plan that raises the pack |
-| Four board and list defects found from pictures | `evidence/defects.md` | P21 **worked**: each was fixed with a check that failed first |
-| The "Show all" link could open a different set from the count shown | Plan feedback 1 | One-feature issue, caught at G3 |
+| A repeated export, board pack or personal-view change got the kept reply with no access decision | T073 (critical); PR review B1 | P7's kept-reply rule (1.3.0) already forbids exactly this, and `plan.md` repeated it. The T050 task text contradicted it; convergence caught it **because of** P7. More wording would not help: see "The kept-reply follow-up" below |
+| The default period hid later commitments, so Open and In progress showed 0, and every test passed | T074; PR review B2 | The answer key was built from the same wrong rule in `data-model.md`, so P10's answer-key rule could not catch it. First instance seen. The spec already outranks the data model (order of authority). Watch for a second one |
+| Seven-door probe run did not test the `reports` door | T077 | P10 already says a record door is run by the access probe; convergence caught it |
+| Settings built as constants; marking and totals missing from exports; a filter saved without its table | T075, T076, T078, T079 | P16 and the spec already cover these; one-feature gaps |
+| Export files were not in the access sweeps, and the picture task came too early | `analysis.md` H3, H4 | P7 and P21 **worked**: both fixed before any code |
+| The plan's second check trusted data as old as the last refresh | Plan feedback 1 | P7 ("current access settings") **worked**: fixed before any code |
+| A test marker was planned as AI-written under WVR-002 without its conditions | Plan feedback 2 | The waiver's own conditions caught it |
+| F-025's create check counted F-027's personal-view right as a right on the whole business class | Commit `0d4ff36991` | Found by a test after the base merge. The fix reuses `grantCoversTable`; P3 covers it |
+| Some tests passed on their first run | Notes, "P10 gaps" | P10 asks that this be reported as a gap, and it was |
+| The code review is older than the last code commits | Below, follow-up 2 | Recurring (F-024, F-026). DLG-001 and Article 6 already ask for it and nothing checks it. The same **PROPOSAL** stands: the driver refuses the code gate when the review is older than the last code commit |
+| Relationship store-call budget exceeded again | G5 record | Recurring. The test caught it, so P12's control worked; the missing waiver is F-024's follow-up 2, still open |
+| Seed review records stopped every started-system test | Stop note in the notes | Recurring; WVR-SEED-01 now covers version-only seeds |
+
+### The kept-reply follow-up
+
+F-027's notes and G6 pack say other write doors answer a repeat before deciding access. **The code
+does not bear this out.** **Observed** by reading: the register, interaction, risk, commitment,
+relationship, document and settings doors each decide first, then call `once()`, as the header of
+`register-write-doors.ts` says. The capture file states the same order in its comments, and its
+doors were not read line by line.
+
+Still open: the background service (`services/background/src/api/routes.ts` line 54), which looks
+for a kept reply before the decision. It is already on the roadmap. `once()` does not itself make
+a caller decide first, so a new door can repeat F-027's mistake. **PROPOSAL** (for the code
+owners): make `once()` take the access decision as an argument, so a door cannot leave it out.
 
 ## Decisions every later feature must follow
 
-The shared `Board` options (`headingOf`, `emptyOf`), `PinnedGroups` without a count, the exported
-`KindLabel` and the bound cursor are reused through P3. The mock's duplicate-page fix is already
-shared code. F-022 replaces the issue rule in `issue-state.ts`, as planned. None needs
-constitution text.
+None needs constitution text. The live re-check of report rows (`row-check.ts`) is P7 applied. The
+personal-view parts for lists, the one fixed query per table and the file writers are reused
+through P3.
 
 ## Outcome
 
 - No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md` is
   left as it is, as in the earlier no-change replannings; it still describes F-041's amendment.
 - Follow-ups for a person, not this file:
-  1. **Review and convergence.** The PR review on file (pass 4) says "Not ready: 3 blocking", and
-     the G6 pack says "not converged". Both describe the feature before most of it was built, and
-     neither was run again. The G5 record rests on the coordinator's test evidence. Decide whether
-     to run both now on the merged code.
-  2. **Store-call budget.** G5 accepts the failure "under WVR-PERF-01". That waiver defers only
-     long speed runs and keeps "store-call budgets per door" as a control, so it does not cover
-     this. Either fix the F-006 draft check (stop note option 1 or 2, security review) or record a
-     waiver (option 4).
-  3. **Security lead:** the breadth of the access log (Decision 18) and the EV-005 key difference
-     in G5.
-  4. Typed-in pack counts remain in `commitment-pack.test.ts` and `risk-pack.test.ts` (98 to 108,
-     59 to 65); the next pack raise will break them again.
-  5. G5 reports 24 failed files in the full run. 16, the offline tests among them, failed because
-     the worktree has no `node_modules/.bin`; G5 records no later run of those 16.
-  6. G3 and G4 need re-approval, `tasks.md` T010 and T064 stay unticked, and sandbox was not run.
-  7. The two PROPOSALS above.
-- Still open from earlier rounds: Part C rule 6 says the roadmap "is not present in this
-  checkout" (a patch-level fix, for a person).
+  1. **Security lead: the restricted-content guard.** Commit `eced612224` stops the F-043 guard
+     treating a bare date (such as a restricted record's due date) as restricted content. G5 lists
+     it as "not blocking". DLG-001 does not delegate changes to security controls, and asks for the
+     most restrictive option until they are decided. Accept it in writing, or ask for it to be
+     undone. A narrower fix would exempt the report's own run time only.
+  2. **Code review after the merges.** Pass 2 was committed at 01:34 on 11 Dec; the base merges
+     followed at 01:38 and 06:12. The merge results, follow-up 1 and the access-rule change in
+     `0d4ff36991` came later. No later review is on file. Decide whether to run one on the merged
+     code, with F-024 and F-026.
+  3. **Screenshots.** Pass 2 says the pictures are from before the T073 to T079 fixes and show the
+     old figures. The G5 record does not say they were taken again (P21).
+  4. **Duplicate id.** `CR-F027-05` now names two things: the personal-view props in
+     `change-requests.md`, and the F-051 pack-version pattern in the notes. Renumber one.
+  5. **Two failures left on the base:** `design-words` and five `design-shell-theme` cases.
+  6. **Architect:** the shared circuit breaker (one view's failed reads can shut reports for
+     everyone for 30 s, DEC-F027-06), and who builds the sandbox sign-in.
+  7. The two PROPOSALs above.
+- Still open from earlier rounds: F-024's follow-ups 1 to 5 (see git `f184cbd117`), and Part C
+  rule 6 saying the roadmap "is not present in this checkout" (a patch-level fix, for a person).
 
 ## Sources used
 
@@ -75,15 +93,18 @@ constitution text.
 | `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
 | `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/026-accountability-view/tasks.md` | As merged (`c24d349d15`) | `644328e30ed1` |
-| `specs/026-accountability-view/analysis.md` | As merged | `4ba77b69a48a` |
-| `specs/026-accountability-view/implementation-notes.md` | As merged | `e2d4b62d6cb6` |
-| `specs/026-accountability-view/reviews/pr-review.md` | Pass 4, as merged | `cdfeee1d236e` |
-| `specs/026-accountability-view/review/plan-feedback-1.md` | As merged | `c6669c11938a` |
-| `specs/026-accountability-view/review/tasks-feedback-1.md` | As merged | `397dad1092a7` |
-| `specs/026-accountability-view/review/pr-feedback-3.md` | As merged | `40689c9e9eff` |
-| `specs/026-accountability-view/evidence/defects.md` | As merged | `1cd706971087` |
-| `governance/approvals/026-accountability-view/G5.yaml` | 2026-12-10 | `f344c3a422c9` |
-| `governance/packs/026-accountability-view/G6-pack.md` | As merged | `a299ce652c1e` |
-| `governance/stops/2026-12-10-F-026-relationship-budgets-after-f025-merge.md` | As merged | `b64fac39f0da` |
-| `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` | Approved 2026-12-09 | `c9a8d9e1eefe` |
+| `specs/027-dashboards-and-role-based/tasks.md` | As merged (`9e473182e3`) | `9d9a58e67331` |
+| `specs/027-dashboards-and-role-based/analysis.md` | As merged | `45315f60de38` |
+| `specs/027-dashboards-and-role-based/implementation-notes.md` | As merged | `a04bb99fd098` |
+| `specs/027-dashboards-and-role-based/reviews/pr-review.md` | Pass 2, as merged | `95b6dc5bb43e` |
+| `specs/027-dashboards-and-role-based/review/pr-feedback-1.md` | As merged | `4383516731f9` |
+| `specs/027-dashboards-and-role-based/review/spec-feedback-1.md` | As merged | `fc7112ce5ff4` |
+| `specs/027-dashboards-and-role-based/review/spec-feedback-2.md` | As merged | `856de13aa223` |
+| `specs/027-dashboards-and-role-based/review/plan-feedback-1.md` | As merged | `79ddf0bc35cc` |
+| `specs/027-dashboards-and-role-based/review/plan-feedback-2.md` | As merged | `612d00e05a98` |
+| `specs/027-dashboards-and-role-based/review/tasks-feedback-1.md` | As merged | `a031b016a026` |
+| `governance/approvals/027-dashboards-and-role-based/G5.yaml` | 2026-12-11 | `13dded1f1fe3` |
+| `governance/packs/027-dashboards-and-role-based/G6-pack.md` | As merged | `31a5c59c2d7f` |
+| `governance/decisions/agent-delegation.yaml` (DLG-001) | Approved 2026-12-05 | `c311e07c563a` |
+| `services/bff/src/api/register-write-doors.ts` | As merged | `38892dc04ebe` |
+| `mocks/scenario-engine/content-guard.ts` | As merged | `660b09401a4a` |

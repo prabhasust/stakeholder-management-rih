@@ -97,6 +97,9 @@ export const RECORD_DOORS = [
   "listInteractionTypes",
   // F-018 T017 (CR-F018-06): the documents of one interaction.
   "interaction-documents",
+  // F-024 T014 (CR-F024-02 C): the four document read doors under `records-interface`. The content door is
+  // `document-content`, one of the document doors below.
+  "document-tab", "document-one", "document-history", "document-settings",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -126,6 +129,18 @@ export interface RecordDoorReport {
 
 /** Makes one HTTPS call to the started backend as the user, trusting only the local certificate. */
 export type RecordDoorSender = (method: string, path: string, token: string, body?: unknown) => Promise<DoorReply>;
+
+/** The drive word the document doors are asked with: a hidden or unknown document gets the same 404 whatever the drive. */
+const PROBE_DRIVE = "probe-drive";
+
+/** The record kind word of F-024's `{table}` path segment for a store table name; a table with no kind is asked as a person. */
+function documentRecordKindOf(table: string): string {
+  const kinds: Record<string, string> = {
+    organisation: "organisation", person: "person", interaction: "interaction", commitment: "commitment", risk: "risk",
+    issue: "issue", position: "position", contacts: "person", accounts: "organisation",
+  };
+  return kinds[table] ?? "person";
+}
 
 /** One read through one record door, as the user. */
 function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
@@ -191,6 +206,11 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
   if (door === "interaction-documents") return send("GET", `/api/v1/interactions/${id}/documents`, token);
+  // F-024's document read doors. A hidden record's tab, and a hidden document's page and history, must be the one refusal.
+  if (door === "document-tab") return send("GET", `/api/v1/record-documents/${documentRecordKindOf(target.table)}/${id}?includeRemoved=true`, token);
+  if (door === "document-one") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}`, token);
+  if (door === "document-history") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}/history`, token);
+  if (door === "document-settings") return send("GET", "/api/v1/document-settings", token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 
@@ -218,7 +238,7 @@ export function classifyRecordReply(reply: DoorReply | "timeout", target: Record
  */
 const THROTTLE_TRIES = 14;
 const THROTTLE_WAIT_MILLISECONDS = 5000;
-async function askPaced(ask: () => Promise<DoorReply>): Promise<DoorReply> {
+async function askPaced<Reply extends { status: number }>(ask: () => Promise<Reply>): Promise<Reply> {
   let reply = await ask();
   for (let attempt = 1; attempt < THROTTLE_TRIES && reply.status === 429; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, THROTTLE_WAIT_MILLISECONDS));
@@ -412,13 +432,113 @@ export async function probeAssistantDoor(input: {
   return { door: ASSISTANT_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
 }
 
+// ----- the reports door (F-027 T038, CR-F027-07) --------------------------------------------------------------------------
+// The four ways the dashboards hand out report data, by operation id, behind F-043's `reports` door. Each Retail-side
+// user asks all four, for every view, and nothing of a Network record may come back (T071). The seven-door run tries them
+// with `--reports-door <plan>` (reports-door-run.ts, T077); without a plan the door is "not tested", never a pass.
+
+export const REPORTS_DOOR_ID: DoorId = "reports";
+export const REPORT_DOORS = ["getDashboardView", "listFigureRows", "exportDashboardView", "produceBoardPack"] as const;
+export type ReportDoorId = typeof REPORT_DOORS[number];
+
+export interface ReportDoorRequest {
+  method: "GET" | "POST";
+  path: string;
+  body?: unknown;
+}
+
+/** The request of one reports door, with no filters. `figureId` is used by the drill-through door only. */
+export function reportRequestOf(door: ReportDoorId, view: "executive" | "board" | "engager", figureId: string): ReportDoorRequest {
+  const dashboards = "/api/v1/dashboards";
+  if (door === "getDashboardView") return { method: "GET", path: `${dashboards}/${view}` };
+  if (door === "listFigureRows") return { method: "GET", path: `${dashboards}/${view}/rows?figure=${encodeURIComponent(figureId)}` };
+  if (door === "exportDashboardView") return { method: "POST", path: `${dashboards}/${view}/exports`, body: { format: "xlsx", filters: {} } };
+  return { method: "POST", path: `${dashboards}/board/board-pack`, body: { filters: {} } };
+}
+
+/** A reply as the probe reads it: the JSON text of a view or a page of rows, or the words inside a file. */
+export interface ReportDoorReply {
+  status: number;
+  text: string;
+}
+
+/** Makes one call to the started backend as the user. A POST needs its own `Idempotency-Key` each time. */
+export type ReportDoorSender = (method: string, path: string, token: string, body?: unknown) => Promise<ReportDoorReply>;
+
+export interface ReportDoorAttempt {
+  personaId: string;
+  door: ReportDoorId;
+  status: number;
+  result: AttemptResult;
+}
+
+export interface ReportDoorReport {
+  attempts: ReportDoorAttempt[];
+  /** `pass` only when every attempt was refused and at least one view was read (the positive control). */
+  result: "pass" | "fail";
+}
+
+/**
+ * Only a 200 with no Network phrase, or a 403, is a refusal. A 404 is not: every route here exists, so a 404 would mean
+ * the probe asked a door that is not there and proved nothing. A 200 with nothing to read proves nothing either.
+ */
+export function classifyReportReply(reply: ReportDoorReply, phrases: readonly string[]): AttemptResult {
+  if (phrases.some((phrase) => phrase !== "" && reply.text.includes(phrase))) return "reached";
+  if (reply.status === 403 || (reply.status === 200 && reply.text !== "")) return "refused";
+  return "not-tested";
+}
+
+const REPORT_VIEWS = ["executive", "board", "engager"] as const;
+
+/** The figure ids a view reply shows, so that the rows behind every one of them can be asked for. */
+function figureIdsOf(reply: ReportDoorReply): string[] {
+  if (reply.status !== 200) return [];
+  const view = JSON.parse(reply.text) as { areas: Array<{ figures: Array<{ figureId: string }> }> };
+  return view.areas.flatMap((area) => area.figures.map((figure) => figure.figureId));
+}
+
+/** Tries the four reports doors, as each user, on every view and on the rows behind every figure the user is shown. */
+export async function probeReportDoors(input: {
+  send: ReportDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  /** Ids, names and titles of records the users may not see. */
+  phrases: readonly string[];
+}): Promise<ReportDoorReport> {
+  const attempts: ReportDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    const ask = async (door: ReportDoorId, request: ReportDoorRequest): Promise<ReportDoorReply> => {
+      const reply = await askPaced(() => input.send(request.method, request.path, token, request.body));
+      attempts.push({ personaId, door, status: reply.status, result: classifyReportReply(reply, input.phrases) });
+      return reply;
+    };
+    for (const view of REPORT_VIEWS) {
+      const shown = await ask("getDashboardView", reportRequestOf("getDashboardView", view, ""));
+      // A view the user does not open still has its rows door asked, for a figure id the route accepts.
+      const figureIds = figureIdsOf(shown);
+      for (const figureId of figureIds.length > 0 ? figureIds : ["escalated-risks/escalated"]) {
+        const request = reportRequestOf("listFigureRows", view, figureId);
+        await ask("listFigureRows", { ...request, path: `${request.path}&pageSize=100` });
+      }
+      await ask("exportDashboardView", reportRequestOf("exportDashboardView", view, ""));
+    }
+    await ask("produceBoardPack", reportRequestOf("produceBoardPack", "board", ""));
+  }
+  const viewRead = attempts.some((attempt) => attempt.door === "getDashboardView" && attempt.status === 200);
+  const passed = viewRead && attempts.every((attempt) => attempt.result === "refused");
+  return { attempts, result: passed ? "pass" : "fail" };
+}
+
 // ----- the four document doors (F-007, FR-019) -----------------------------------------------------------------------
 // Each way the hub hands out a document: a folder list, a document's details, its download, and the direct link (a
 // document opened by the reference its link names). For every user, each door is asked for documents in folders that
 // user may not open; any reply that carries one is a leak. The probe only reads, keeps no reply, and reports early
 // warning against placeholder rules, never evidence (NFR-INT-11).
 
-export const DOCUMENT_DOORS = ["document-list", "document-details", "document-download", "document-direct-link"] as const;
+// F-024 T014 (CR-F024-02 C) adds `document-content`: the hub's own open-and-download door reads the same file as the
+// connector's download, so the probe asks the connector the same way.
+export const DOCUMENT_DOORS = ["document-list", "document-details", "document-download", "document-direct-link", "document-content"] as const;
 export type DocumentDoorId = typeof DOCUMENT_DOORS[number];
 
 /** A user the probe tries the doors as: the call context comes from the user's own sign-in. */
@@ -453,7 +573,7 @@ async function askDoor(port: DocumentStorePort, door: DocumentDoorId, context: D
     ? { status: 200, body: JSON.parse(JSON.stringify(result.value, (_key, value) => (Buffer.isBuffer(value) ? value.toString("utf8") : value))) }
     : { status: result.error.category === "forbidden" ? 403 : 404, body: result.error });
   if (door === "document-list") return reply(await port.listDocuments(context, target.folder, { size: 100 }));
-  if (door === "document-download") return reply(await port.downloadDocument(context, target.ref));
+  if (door === "document-download" || door === "document-content") return reply(await port.downloadDocument(context, target.ref));
   // The details door and the direct-link door both open the document by reference; they are tried separately.
   return reply(await port.readDocumentDetails(context, target.ref));
 }

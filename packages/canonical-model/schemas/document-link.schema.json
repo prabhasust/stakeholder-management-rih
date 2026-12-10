@@ -1,0 +1,15 @@
+{
+  "$id": "srih:canonical/document-link",
+  "title": "Document link (a document linked to a further record; ended by archive, never changed or deleted)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_documentlink",
+  "x-scope-rule": "child-of:srih_document",
+  "x-includes": ["common"],
+  "x-required-on-create": ["document", "linkedTable", "linkedRecord"],
+  "properties": {
+    "document": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "linkedTable": { "type": "string", "enum": ["account", "srih_interaction", "srih_commitment", "srih_risk", "srih_issue", "srih_position"], "x-data-class": "general" },
+    "linkedRecord": { "type": "string", "format": "uuid", "x-data-class": "general" }
+  }
+}

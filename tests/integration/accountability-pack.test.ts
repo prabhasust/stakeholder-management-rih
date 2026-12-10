@@ -122,10 +122,17 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     const before = baseSeed().records;
     // F-018's hidden capture field changed one setting of its own (capture-pack.test.ts); none of F-026's rows touches it.
-    const changed = before.filter((record) => canonicalJson(now.get(record.itemId)?.mockSeedForm) !== canonicalJson(record.mockSeedForm)).map((record) => record.itemId);
+    // F-027, merged with the base after F-026, appends the FILTER-014 marker to one interaction's private note
+    // (DEC-F027-01); that change is its own, so the marker is dropped before the comparison.
+    const withoutF027Marker = (form: unknown): string => canonicalJson(form).replaceAll(" OPINION-MARKER-CON10-014", "");
+    const changed = before.filter((record) => withoutF027Marker(now.get(record.itemId)?.mockSeedForm) !== withoutF027Marker(record.mockSeedForm)).map((record) => record.itemId);
     expect(changed).toEqual([]);
     const newIds = new Set(createAccountabilityItems(hubUsers() as never).map((item) => item.itemId));
-    const added = recordsSeed().records.filter((record) => !before.some((record_) => record_.itemId === record.itemId)).map((record) => record.itemId);
+    // F-024, merged with the base after F-026, adds its own documents, their links and history rows and its settings, all
+    // numbered from 10001 (document-layout.ts). They are left out here, so F-026's rows are still the only other new ones.
+    const isF024Row = (itemId: string): boolean => /^PACK-[A-Z]{3}-1\d{4}$/.test(itemId);
+    const added = recordsSeed().records.filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId))
+      .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });
 });

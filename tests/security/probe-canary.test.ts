@@ -44,6 +44,13 @@ describe("F-043 probe canary check", () => {
     expect(() => guard.assertClean('{"canaryId":"CANARY-T-02"}')).not.toThrow();
   });
 
+  it("FR-034 the guard lets a report carry its run time on a restricted record's due date, and still refuses its title", () => {
+    // PACK-COM-8038 is a restricted commitment due on the pack's day T, 2026-12-01; its title is its content.
+    const guard = buildContentGuard();
+    expect(() => guard.assertClean('{"startedAt":"2026-12-01T01:00:04.680Z"}')).not.toThrow();
+    expect(() => guard.assertClean('{"note":"Prepare the restricted briefing note"}')).toThrow("restricted content");
+  });
+
   it("FR-024 every canary of the list is found, not only the first, each by its own identifier", async () => {
     const reports = await Promise.all(CANARY_PHRASES.map((phrase, index) =>
       runProbe(probeOptions({ leak: { door: "assistant", phrase } })).then((report) => [index, report] as const)));

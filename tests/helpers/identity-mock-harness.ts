@@ -26,6 +26,8 @@ export interface TestResponse {
   status: number;
   headers: Record<string, string | string[] | undefined>;
   text: string;
+  /** The body as sent, for a reply that is a file. */
+  bytes: Buffer;
   json: () => any; // eslint-disable-line @typescript-eslint/no-explicit-any -- tests read many reply shapes
 }
 
@@ -106,8 +108,9 @@ export function sendRequest(certificate: Buffer, url: string, options: RequestOp
       const chunks: Buffer[] = [];
       incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
       incoming.on("end", () => {
-        const text = Buffer.concat(chunks).toString("utf8");
-        resolve({ status: incoming.statusCode ?? 0, headers: incoming.headers, text, json: () => JSON.parse(text) });
+        const bytes = Buffer.concat(chunks);
+        const text = bytes.toString("utf8");
+        resolve({ status: incoming.statusCode ?? 0, headers: incoming.headers, text, bytes, json: () => JSON.parse(text) });
       });
     });
     outgoing.on("error", reject);

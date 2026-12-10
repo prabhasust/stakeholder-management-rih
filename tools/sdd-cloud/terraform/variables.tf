@@ -211,6 +211,28 @@ variable "nightly_timeout" {
   }
 }
 
+# The gate suite (spec FR-59, NFR-16; DEC-SDDC-GATE-01; tasks T079).
+
+variable "gate_suite_shards" {
+  description = "Shards of the unit and integration suite in one gate suite. The job runs this many tasks plus one for gitleaks and the browser specs. Must equal gate_suite.shards in sdd-cloud.yaml. DEC-SDDC-GATE-01 (the owner, 11 Dec 2026): 8."
+  type        = number
+  default     = 8
+  validation {
+    condition     = var.gate_suite_shards >= 1 && var.gate_suite_shards <= 20 && floor(var.gate_suite_shards) == var.gate_suite_shards
+    error_message = "gate_suite_shards must be a whole number from 1 to 20."
+  }
+}
+
+variable "gate_suite_timeout" {
+  description = "Longest run of one gate suite task, in seconds with an s. PROPOSAL: 30 minutes, past NFR-16's 25, so a task that hangs ends and the report says incomplete."
+  type        = string
+  default     = "1800s"
+  validation {
+    condition     = can(regex("^[0-9]+s$", var.gate_suite_timeout))
+    error_message = "gate_suite_timeout must be a number of seconds followed by s, for example 1800s."
+  }
+}
+
 # The coordinator (phase 4; plan section 13).
 
 variable "coordinate_timeout" {
