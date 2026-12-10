@@ -14,7 +14,7 @@ import { rolesOf } from "../risks/risk-reference";
 import type { RecordKindWord } from "./document-kinds";
 import { readDocumentSettings, type DocumentSettings } from "./document-settings";
 
-/** A tab reads at most this many documents. One more is read, so a tab can say "more than 500" (`total` 501, complete false). */
+/** A tab shows at most this many documents. One more is read, so a tab can say "more than 500" (complete false). */
 export const TAB_LIMIT = 500;
 /** The most pages of 100 one read of a tab's documents takes: 500 and the one more. */
 const PAGES_FOR_DOCUMENTS = 6;
@@ -55,7 +55,7 @@ export interface TabFilters {
 
 // ---- plain functions over rows ------------------------------------------------------------------------------------------
 
-/** Document date newest first, then title, then id: the order every tab and answer-key entry uses. */
+/** Document date newest first, then title, then id: the order every Documents tab uses (DEC-F024-13). */
 export function inTabOrder<Row extends Pick<ListedDocument, "id" | "title" | "documentDate">>(rows: readonly Row[]): Row[] {
   return [...rows].sort((first, second) =>
     second.documentDate.localeCompare(first.documentDate) || first.title.localeCompare(second.title) || first.id.localeCompare(second.id));
@@ -78,9 +78,13 @@ export function filteredBy(rows: readonly ListedDocument[], filters: TabFilters)
     && (filters.q === undefined || titleMatches(row.title, filters.q)));
 }
 
-/** The first 500 rows of an ordered list, how many there were (501 for "more than 500"), and whether nothing was cut. */
+/**
+ * The first 500 rows of an ordered list, how many of them there are, and whether nothing was cut. The total counts the
+ * returned rows only, so it never goes above the contract's maximum of 500; `complete: false` says there were more.
+ */
 export function cappedAt500<Row>(ordered: readonly Row[]): { rows: Row[]; total: number; complete: boolean } {
-  return { rows: ordered.slice(0, TAB_LIMIT), total: Math.min(ordered.length, TAB_LIMIT + 1), complete: ordered.length <= TAB_LIMIT };
+  const rows = ordered.slice(0, TAB_LIMIT);
+  return { rows, total: rows.length, complete: ordered.length <= TAB_LIMIT };
 }
 
 /** One batch of person links: the artefact (document id) and role of each, and whether the batch was read whole. */

@@ -42,10 +42,12 @@ describe("TS-16 order and search (FR-011, FR-013)", () => {
 describe("TS-16 the 500 cap (FR-022, DOC-CAP-501)", () => {
   const many = (count: number) => Array.from({ length: count }, (_, index) => documentOf(`d${index}`));
 
-  it("fr_022 501 documents give 500 rows, a total of 501 and complete false", () => {
+  // The contract caps `total` at 500, and plan.md counts totals over returned rows only. So a count above the cap is
+  // told by `complete: false`, never by a total of 501 (decision taken by default, implementation-notes.md).
+  it("fr_022 501 documents give 500 rows, a total of 500 and complete false", () => {
     const capped = cappedAt500(many(501));
     expect(capped.rows).toHaveLength(500);
-    expect(capped.total).toBe(501);
+    expect(capped.total).toBe(500);
     expect(capped.complete).toBe(false);
   });
 
