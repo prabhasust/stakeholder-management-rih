@@ -9,6 +9,7 @@
 // - T086: "Edit in Microsoft 365" opens the edit address in a new tab, only when the backend gives one.
 // - T093: "Hand over" (UI-06), "Soft delete" or "Archive" (UI-07), each only when the backend allows it, and the History
 //   section. A soft-deleted or archived document says M-18 and offers no change.
+// - T098: those changes sit in an action bar under the header, which keeps Open, Download and "Edit in Microsoft 365".
 // Open and Download fetch the bytes as the user through the hub's content door, which sends them with the safe headers; the
 // hub keeps no copy. A title or file name is always text, never markup (FR-006).
 import { useEffect, useState } from "react";
@@ -20,6 +21,7 @@ import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { WorkRecordHighlights, type HighlightFact } from "../../shared/records/WorkRecordHighlights";
+import { Callout } from "../../shared/theme-components/Callout";
 import { Card } from "../../shared/theme-components/Card";
 import { commitmentPathOf } from "../commitments/commitment-paths";
 import { recordPathOf } from "../register/register-paths";
@@ -79,7 +81,7 @@ function Details({ view }: { view: DocumentPageView }) {
   const topics = details.topics.flatMap((topic) => (topic === null ? [] : [topic.retired ? `${topic.name} (retired)` : topic.name]));
   return (
     <Card title="Details" testId="document-details">
-      <dl>
+      <dl className="documents-facts">
         <dt>Title</dt><dd>{details.title}</dd>
         <dt>Document type</dt><dd>{documentTypeLook(details.documentType).word}</dd>
         <dt>Document date</dt><dd>{formatDate(details.documentDate)}</dd>
@@ -100,7 +102,7 @@ function LinkedRecords({ view, reload }: { view: DocumentPageView; reload: () =>
           {view.linkedRecords.map((link) => (
             <li key={link.linkId ?? `parent-${link.record.recordId}`} className="documents-list-item" data-testid="linked-record">
               <RecordName {...link.record} />
-              {link.isParent && <span className="chip">Stored with</span>}
+              {link.isParent && <span className="chip documents-keep-together">Stored with</span>}
               {!link.isParent && view.actions.link && link.linkId !== null && (
                 <EndLinkButton view={view} path="record-links" linkId={link.linkId} version={link.version ?? ""} name={link.record.title} onDone={reload} />
               )}
@@ -120,7 +122,7 @@ function LinkedPeople({ view, reload }: { view: DocumentPageView; reload: () => 
           {view.linkedPeople.map((link) => (
             <li key={link.linkId} className="documents-list-item" data-testid="linked-person">
               <RecordName {...link.person} />
-              <span className="chip">{link.role.retired ? `${link.role.name} (retired)` : link.role.name}</span>
+              <span className="chip documents-keep-together">{link.role.retired ? `${link.role.name} (retired)` : link.role.name}</span>
               {view.actions.link && (
                 <EndLinkButton view={view} path="people" linkId={link.linkId} version={link.version ?? ""} name={link.person.title} onDone={reload} />
               )}
@@ -169,7 +171,9 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
     }
   }
 
-  const actions = fileGone ? undefined : (
+  // The header holds what reaches the file; the changes sit in the action bar below it (UI-02), so the header keeps its
+  // four facts in one row (picture review T098).
+  const fileActions = fileGone ? undefined : (
     <>
       {view.actions.open && <PrimaryButton label="Open" onClick={() => void fetchFile("inline")} />}
       {view.actions.download && <SecondaryButton label="Download" onClick={() => void fetchFile("attachment")} />}
@@ -178,23 +182,31 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
         // the address is used exactly as the backend gave it (FR-016, DEC-F024-08).
         <a href={view.editAddress} target="_blank" rel="noopener noreferrer" className="button-secondary">Edit in Microsoft 365</a>
       )}
-      {view.actions.change && <SecondaryButton label="Change details" onClick={() => setDialog("change")} />}
-      {view.actions.link && <SecondaryButton label="Link a record" onClick={() => setDialog("record")} />}
-      {view.actions.link && <SecondaryButton label="Link a person" onClick={() => setDialog("person")} />}
-      {view.actions.handOver && <SecondaryButton label="Hand over" onClick={() => setDialog("handOver")} />}
-      {view.actions.softDelete && <SecondaryButton label={REMOVAL_ACTION_WORDS["soft-deleted"]} onClick={() => setDialog("soft-deleted")} />}
-      {view.actions.archive && <SecondaryButton label={REMOVAL_ACTION_WORDS.archived} onClick={() => setDialog("archived")} />}
     </>
+  );
+  const may = view.actions;
+  const mayChangeSomething = may.change || may.link || may.handOver || may.softDelete || may.archive;
+  const changeActions = mayChangeSomething && (
+    <div className="documents-action-bar" data-testid="document-actions">
+      {may.change && <SecondaryButton label="Change details" onClick={() => setDialog("change")} />}
+      {may.link && <SecondaryButton label="Link a record" onClick={() => setDialog("record")} />}
+      {may.link && <SecondaryButton label="Link a person" onClick={() => setDialog("person")} />}
+      {may.handOver && <SecondaryButton label="Hand over" onClick={() => setDialog("handOver")} />}
+      {may.softDelete && <SecondaryButton label={REMOVAL_ACTION_WORDS["soft-deleted"]} onClick={() => setDialog("soft-deleted")} />}
+      {may.archive && <SecondaryButton label={REMOVAL_ACTION_WORDS.archived} onClick={() => setDialog("archived")} />}
+    </div>
   );
   const closeDialog = () => setDialog(undefined);
   const afterChange = () => { setDialog(undefined); reload(); };
   return (
     <article data-testid="document-page" className="register-record">
-      <WorkRecordHighlights title={view.details.title} kind="document" sensitivity={view.sensitivity} facts={factsOf(view)} actions={actions} />
-      {arrival !== undefined && <p role="status" data-testid="document-arrival">{arrival}</p>}
-      {fileGone && <p role="status">{documentMessage("file_missing", { personName: responsibleName })}</p>}
-      {failed !== undefined && <p role="alert">{failed}</p>}
-      {view.state !== "active" && <p role="status" data-testid="document-removed">{documentMessage("document_removed")}</p>}
+      <WorkRecordHighlights title={view.details.title} kind="document" sensitivity={view.sensitivity} facts={factsOf(view)} actions={fileActions} />
+      {changeActions}
+      {/* The page's own messages are set apart in the shared callout: amber for a problem, info otherwise (T098). */}
+      {arrival !== undefined && <Callout tone="info"><span role="status" data-testid="document-arrival">{arrival}</span></Callout>}
+      {fileGone && <Callout tone="amber"><span role="status">{documentMessage("file_missing", { personName: responsibleName })}</span></Callout>}
+      {failed !== undefined && <Callout tone="amber"><span role="alert">{failed}</span></Callout>}
+      {view.state !== "active" && <Callout tone="info"><span role="status" data-testid="document-removed">{documentMessage("document_removed")}</span></Callout>}
       <div className="register-columns">
         <div className="register-column-main">
           <Details view={view} />
@@ -203,7 +215,7 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
           <DocumentHistory view={view} />
         </div>
         <div className="register-column-side">
-          <DocumentLabels labels={view.labels} />
+          <DocumentLabels view={view} onLabelled={reload} />
         </div>
       </div>
       {dialog === "change" && <ChangeDetailsDialog view={view} onDone={afterChange} onClose={closeDialog} />}

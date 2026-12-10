@@ -7,7 +7,7 @@
 //   its type, date and marks each show as an icon and a word, never by colour alone (FR-023).
 // - "Upload" and "Link a document" show only when the backend's `actions` allow them; the backend decides again on use.
 // Titles are rendered as text, never as markup (FR-006).
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { Icon } from "../../shared/components/Icon";
 import { ErrorState } from "../../shared/components/ErrorState";
@@ -17,6 +17,7 @@ import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { formatDate } from "../../shared/format/date-time";
 import { problemMessage } from "../../shared/records/problem-messages";
 import { Card } from "../../shared/theme-components/Card";
+import { EmptyNote } from "../../shared/theme-components/EmptyNote";
 import { FilterSelect } from "../../shared/theme-components/FilterSelect";
 import { SearchField } from "../../shared/theme-components/SearchField";
 import { Switch } from "../../shared/theme-components/Switch";
@@ -64,15 +65,16 @@ function DocumentRowItem({ row }: { row: DocumentRow }) {
   const type = documentTypeLook(row.documentType);
   return (
     <li className="documents-list-item" data-testid="document-row" data-document-id={row.id}>
-      <span className="chip"><Icon name="briefings" /><span>Document</span></span>
-      <span className="list-row-text">
-        <span className="list-row-title">
+      <span className="chip documents-keep-together"><Icon name="briefings" /><span>Document</span></span>
+      {/* The title over a muted second line, as the shared list row draws them (design-system.md 8; picture review T098). */}
+      <div className="list-row-text documents-row-text">
+        <div className="list-row-title">
           <InAppLink path={documentPagePathOf(row.driveId, row.itemId)}>{row.title}</InAppLink>
-        </span>
-        <span className="list-row-secondary">
+        </div>
+        <div className="list-row-secondary">
           {type.icon && <Icon name={type.icon} />}{type.word} · {formatDate(row.documentDate)}
-        </span>
-      </span>
+        </div>
+      </div>
       <RowMarks row={row} />
     </li>
   );
@@ -112,13 +114,13 @@ function DocumentFilterBar({ filters, page, onChange }: {
   );
 }
 
+/** A date filter, laid out as `FilterSelect` is: the label above its box (picture review T098). */
 function DateFilter({ label, value, onChange }: { label: string; value: string | undefined; onChange: (date: string | undefined) => void }) {
+  const inputId = useId();
   return (
     <div className="filter-select">
-      <label>
-        {label}
-        <input type="date" value={value ?? ""} onChange={(event) => onChange(event.target.value || undefined)} />
-      </label>
+      <label htmlFor={inputId}>{label}</label>
+      <input id={inputId} type="date" value={value ?? ""} onChange={(event) => onChange(event.target.value || undefined)} />
     </div>
   );
 }
@@ -128,7 +130,8 @@ function ListOrState({ page, filtered, more, onMore }: {
   page: RecordDocumentsPage; filtered: boolean; more: readonly DocumentRow[]; onMore: (() => void) | undefined;
 }): ReactNode {
   const rows = [...page.rows, ...more];
-  if (rows.length === 0) return <p>{filtered ? DOCUMENTS_TAB_WORDS.noMatch : DOCUMENTS_TAB_WORDS.noDocuments}</p>;
+  // The designed empty state inside a card (F-051 EmptyNote; picture review T098).
+  if (rows.length === 0) return <EmptyNote icon="briefings" text={filtered ? DOCUMENTS_TAB_WORDS.noMatch : DOCUMENTS_TAB_WORDS.noDocuments} />;
   return (
     <>
       {!page.complete && <p role="status">{DOCUMENTS_TAB_WORDS.incomplete}</p>}

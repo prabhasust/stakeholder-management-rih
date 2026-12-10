@@ -17,6 +17,7 @@ export type DocumentPageView = Schemas["DocumentPageView"];
 export type DocumentHistoryPage = Schemas["DocumentHistoryPage"];
 export type UploadRequest = Schemas["UploadRequest"];
 export type UploadResult = Schemas["UploadResult"];
+export type LabelRetryResult = Schemas["LabelRetryResult"];
 export type DocumentSettingsView = Schemas["DocumentSettingsView"];
 
 /** The Documents tab's filters; only the ones given are sent. `from` and `to` are dates (YYYY-MM-DD). */

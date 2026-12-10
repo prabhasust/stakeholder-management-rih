@@ -31,10 +31,57 @@
   border-bottom: 1px solid var(--component-card-border);
 }
 
+/* T098: the changes a user may make to a document, in a bar under the page header (UI-02 "Action bar"). It keeps the
+   space from the header that the page's cards keep from each other (`.register-columns`). */
+.documents-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-top: var(--space-2);
+}
+
+/* T098: Details and Labels show each name beside its value, as the other record pages do. */
+.documents-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-sm) var(--space-2);
+  margin: 0;
+}
+
+.documents-facts dt {
+  color: var(--component-text-muted);
+  font-size: var(--component-type-meta-size);
+}
+
+.documents-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .documents-marks {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+/* T098: on a phone a row would squeeze its title between the "Document" chip and the marks, one word a line. The row
+   wraps instead: the chip, then the title and its second line across the whole row, then the marks. */
+@media (max-width: 767px) {
+  .documents-list-item {
+    flex-wrap: wrap;
+  }
+
+  /* A chip or a button keeps its words on one line; the row wraps around it instead. */
+  .documents-keep-together,
+  .documents-marks > *,
+  .documents-list-item button {
+    white-space: nowrap;
+  }
+
+  .documents-list-item > .documents-row-text {
+    flex-basis: 100%;
+  }
 }
 
 /* T093: one History entry, what happened over who and when, then the earlier and new values. */

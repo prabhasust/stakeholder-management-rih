@@ -9,7 +9,9 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { useRecordsSession } from "../../shared/records/records-context";
+import { ActionBar } from "../../shared/theme-components/ActionBar";
 import { ModalCard } from "../../shared/theme-components/ModalCard";
+import { SectionTitle } from "../../shared/theme-components/SectionTitle";
 import { PersonRolePicker } from "../commitments/PersonRolePicker";
 import { useRegisterClient } from "../register/register-session";
 import { RecordSearch, type FoundRecord } from "../risks/RecordSearch";
@@ -66,7 +68,7 @@ interface LinkDialogProps {
   children: ReactNode;
 }
 
-/** The one shape of a link dialog: a heading, the choices, what went wrong, then the action and Cancel. */
+/** The one shape of a link dialog: a heading, the choices, what went wrong, then Cancel and the action. */
 function LinkDialog({ testId, title, confirm, missing, write, onDone, onClose, children }: LinkDialogProps) {
   const headingId = useId();
   const { sending, refusal, send, setRefusal } = useDocumentChange();
@@ -79,13 +81,14 @@ function LinkDialog({ testId, title, confirm, missing, write, onDone, onClose, c
 
   return (
     <ModalCard labelledBy={headingId} testId={testId} onClose={onClose}>
-      <p id={headingId} className="register-panel-title">{title}</p>
+      <SectionTitle id={headingId} title={title} />
       {children}
       {refusal !== undefined && <div role="alert" data-testid="save-problem"><p className="register-line">{refusal}</p></div>}
-      <div className="register-buttons">
-        <button type="button" className="button-primary" onClick={() => { void submit(); }} disabled={sending}>{sending ? "Saving" : confirm}</button>
-        <SecondaryButton label="Cancel" onClick={onClose} disabled={sending} />
-      </div>
+      {/* The form pattern ends with Cancel, then the main action (design-system.md 12.4; picture review T098). */}
+      <ActionBar
+        secondary={<SecondaryButton label="Cancel" onClick={onClose} disabled={sending} />}
+        primary={<button type="button" className="button-primary" onClick={() => { void submit(); }} disabled={sending}>{sending ? "Saving" : confirm}</button>}
+      />
     </ModalCard>
   );
 }
