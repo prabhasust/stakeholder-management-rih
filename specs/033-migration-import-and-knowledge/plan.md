@@ -23,7 +23,7 @@ F-033 adds four things to the hub (spec Stories 1 to 8):
    participant-decided proposals. AI proposals (FR-022, FR-023, AI part of FR-025, FR-055, SC-013) are **held until
    F-020 merges** behind the `ProposalSource` seam (ADR-F033-06, DEC-F033-01).
 4. **Excel export and refresh** (FR-030 to FR-034): one workbook per list in the user's own drive, `general` and
-   `general-personal` columns only (Q5 interim A), logged, alert above 500 rows (ADR-F033-03).
+   `general-personal` columns only (Q5 option A, final: the owner's decision of 10 Dec 2026; SC-007 key rule: the answer key's `exports[]` follows option A), logged, alert above 500 rows (ADR-F033-03).
 
 Plus two connectors (CON-06, CON-07), their mocks (ADR-F033-07), seeds and pack 2.18.0, and the migration answer key.
 No new package (ADR-F033-04), no new Azure resource, no new external service.
@@ -96,7 +96,7 @@ No breach needs a waiver; the open and conditional rows are named decisions in `
 
 | Feature | State | What F-033 reuses | Change needed |
 |---|---|---|---|
-| F-014 People and organisations | merged | `likelyDuplicates`, `once()`, `IfMatch`, `WriteResult`, `HubUserRef`, `source`, `verified` | none (FR-013 premise out of date; `checklists/spec-changes.md`) |
+| F-014 People and organisations | merged | `likelyDuplicates`, `once()`, `IfMatch`, `WriteResult`, `HubUserRef`, `source`, `verified` | none (FR-013 premise out of date; `checklists/spec-changes.md`). **F-014 note (T002):** F-014 already holds `source` and `verified` on people and organisations, so FR-013 needs no F-014 change; F-033 only sets them from the batch. |
 | F-016 Interactions | merged | interaction create and links; role on the link (D2) | none |
 | F-005 Data model | merged | canonical schemas, CON-08 | CR-F033-01 |
 | F-006 Access | merged | `decideAction`, `ROLE_RIGHTS`, `exportRows`, `record.export`, threshold 500 | CR-F033-02 |

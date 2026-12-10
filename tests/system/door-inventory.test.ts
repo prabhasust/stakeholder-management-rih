@@ -11,6 +11,7 @@ import { SERVED_CONTRACTS, type ServedContract } from "../../scripts/local-syste
 import { dereference, loadContractFile, operationsOf, type Json } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
+import { MIGRATION_DOORS_NOT_BUILT } from "../support/migration-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
 let system: StartedSystem;
@@ -110,7 +111,9 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
       // F-021's doors answer 501 until their tasks build them; tests/support/commitment-doors.ts lists exactly those, and
       // commitment-door-inventory.test.ts fails if a built door stays listed, so this allowance only shrinks.
       const notBuiltYet = contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(String(resolved.operationId));
-      if (reply.status === 501 && notBuiltYet) continue;
+      // F-033's doors answer 501 until their tasks build them; tests/support/migration-doors.ts lists exactly those.
+      const migrationNotBuiltYet = contract.feature === "F-033" && MIGRATION_DOORS_NOT_BUILT.includes(String(resolved.operationId));
+      if (reply.status === 501 && (notBuiltYet || migrationNotBuiltYet)) continue;
       if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
       else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
       else if (reply.status === 404 && !isProblemBody) findings.push({ operation: name, status: 404, why: "no route on a declared path" });

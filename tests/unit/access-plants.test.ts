@@ -41,8 +41,11 @@ describe("FR-002 / FR-022 access plants", () => {
   // F-019 re-points its own CON-11 plant, ACCESS-019 (DEC-F019-03); tests/unit/assistant-seed.test.ts checks it.
   const isAssistantPlant = (plant: { targetConId: string }) => plant.targetConId === "CON-11";
 
+  // F-033 re-points its two plants, CON-06 and CON-07, to seeded hub users (CR-F033-06 C); tests/unit/notes-workbooks-seeds.test.ts checks them.
+  const isNotesOrWorkbookPlant = (plant: { targetConId: string }) => plant.targetConId === "CON-06" || plant.targetConId === "CON-07";
+
   it("keeps the two mock personas for the plants of the other connectors (their features re-point them)", () => {
-    for (const plant of plants.accessPlants.filter((candidate) => !isRecordsPlant(candidate) && !isAssistantPlant(candidate))) {
+    for (const plant of plants.accessPlants.filter((candidate) => !isRecordsPlant(candidate) && !isAssistantPlant(candidate) && !isNotesOrWorkbookPlant(candidate))) {
       expect(plant.visibleTo, plant.plantId).toBe("MOCK-TEST-PERSONA");
       expect(plant.hiddenFrom, plant.plantId).toBe("MOCK-READONLY-PERSONA");
       expect(itemById.get(plant.itemId)?.permittedViewers, plant.plantId).toEqual(["MOCK-TEST-PERSONA"]);
@@ -69,7 +72,8 @@ describe("FR-002 / FR-022 access plants", () => {
   it("lets both personas see every ordinary item outside the records seed, except an item only service identities may see", () => {
     const plantItemIds = new Set([...plants.accessPlants, ...plants.filterPlants].map((plant) => plant.itemId));
     const isServiceIdentity = (viewer: string) => viewer.endsWith("-SERVICE-PERSONA");
-    const ordinary = pack.items.filter((candidate) => !plantItemIds.has(candidate.itemId));
+    // F-033: a notes page or workbook is in its owner's account and names that seeded user alone (notes-seed.schema.json).
+    const ordinary = pack.items.filter((candidate) => !plantItemIds.has(candidate.itemId) && candidate.kind !== "notes-page" && candidate.kind !== "workbook");
     const forServiceIdentitiesOnly = ordinary.filter((item) => item.permittedViewers.every(isServiceIdentity));
     expect(forServiceIdentitiesOnly.length, "the exception covers the flow runs and nothing else").toBeGreaterThan(0);
     expect(forServiceIdentitiesOnly.every((item) => item.kind === "flow-run")).toBe(true);

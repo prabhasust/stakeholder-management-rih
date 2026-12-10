@@ -95,6 +95,9 @@ export const RECORD_DOORS = [
   "listInteractionTypes",
   // F-018 T017 (CR-F018-06): the documents of one interaction.
   "interaction-documents",
+  // F-033's seven read doors (migration-batches, migration-rows, migration-conflicts, migration-reconciliation,
+  // knowledge-sessions, session-proposals, onenote-notebooks) are added here with their calls by the tasks that build
+  // each door (T096). Added early, they pushed this probe's run past its 600 s test limit (implementation-notes.md).
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -159,6 +162,8 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "risk-settings") return send("GET", "/api/v1/risks/settings", token);
   if (door === "risk-contact-list") return send("GET", "/api/v1/risks/settings/escalation-contacts/elt", token);
   if (door === "risk-page") return send("GET", `/api/v1/risks/${id}`, token);
+  // F-033's seven read doors have ids above but no call yet: until a door is built it answers 501, which the probe could
+  // not read as a refusal, so each call is added here by the task that builds its door (T036, T043, T044, T058, T084, T096).
   // F-025's read doors. The page door is asked for the target's own kind; a hidden or wrong-kind id answers 404, a refusal.
   if (door === "relationship-assessments") return send("GET", `/api/v1/relationships/${target.table === "organisation" ? "organisations" : "people"}/${id}/assessments`, token);
   if (door === "relationship-priority") return send("GET", "/api/v1/relationships/priority?pageSize=100", token);

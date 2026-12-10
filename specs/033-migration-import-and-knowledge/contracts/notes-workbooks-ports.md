@@ -49,6 +49,10 @@ delete of a file, no other user's or drive's path.
 | `health()` | — | `{ status, mode }` | TLS connect only | |
 | `capabilities()` | — | the list above | none | |
 
+`readTable` limit rule: more than 2,000 rows is `bad_data` `too_large` at this port; the BFF maps `bad_data`
+`too_large` from this door to HTTP 400, so TS-06 has one expected status (a 2,001-row table answers 400 and creates no
+batch).
+
 Duplicate mode: a row index returned twice is passed on once (one migration row results).
 
 Round trip (IT-108, SC-008): `readTable` of a table written by `writeListTable` returns the same rows and values

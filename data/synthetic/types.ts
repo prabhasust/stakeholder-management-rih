@@ -28,7 +28,16 @@ export interface PackItem {
     // F-018: the capture records.
     | "capture-item" | "calendar-opt-in" | "calendar-read-point" | "capture-rate"
     // F-021 (T024): a commitment's history of due date, owner and status changes.
-    | "commitment-history";
+    | "commitment-history"
+    // F-033 (CR-F033-06 A): the notes seed (SYS-005) and the workbooks seed (SYS-022). `aria-row` and `session-transcript` are
+    // kinds of the migration files, which are written under generated/migration and never become a pack item or a seed record.
+    | "notes-page" | "workbook" | "aria-row" | "session-transcript";
+  /** F-033: the user whose notebook or drive holds a notes page or workbook (seed schemas notes-seed and workbooks-seed). */
+  ownerUserId?: string;
+  /** F-033, notes pages: the Graph `userRole` per permitted viewer. */
+  notebookRole?: Record<string, "Owner" | "Contributor" | "Reader">;
+  /** F-033: the id of the injection trap this notes page carries (seed `plant.kind` is `injection-trap`). */
+  trapId?: string;
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
   hubRecord?: HubRecordMeta;
   /** The seeded hub user accountable for a hub-only record (FR-021). */
@@ -47,7 +56,8 @@ export interface PackItem {
   permittedViewers: string[];
   interaction?: InteractionDetail;
   commitment?: CommitmentDetail;
-  plant?: { plantKind: "access" | "filter"; plantId: string };
+  /** `hiddenFromUserId`: F-033's notes and workbooks access plants only, the seeded user who must not see it. */
+  plant?: { plantKind: "access" | "filter"; plantId: string; hiddenFromUserId?: string };
   /** Content type 26 (flow-run) only: minutes from T, re-based when a mock run is created (SYN-SEED-03). */
   startOffsetMinutes?: number;
   endOffsetMinutes?: number;

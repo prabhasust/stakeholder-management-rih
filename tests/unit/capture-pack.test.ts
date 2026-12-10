@@ -246,6 +246,9 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // F-021 (merged after F-018) changes one value in four records, checked exactly in commitment-pack.test.ts (TS-38):
     // the three commitments stored "overdue" and the `commitment.reminders` setting. Only that one value is left out.
     const withoutF021Value = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>) => {
+      // F-033 (CR-F033-06 E, pack 2.18.0): the one unverified person and the one unverified organisation now say
+      // `source: "aria-extract"`, the source of a migrated record. Only that one value is left out (tests/unit/migration-pack-counts.test.ts).
+      if (earlierForm.srih_verified === false && earlierForm.srih_source === "synthetic pack") { const { srih_source: _source, ...rest } = form ?? {}; return rest; }
       if (earlierForm.srih_status === "overdue") { const { srih_status: _status, ...rest } = form ?? {}; return rest; }
       if (earlierForm.srih_key === "commitment.reminders") { const { srih_value: _value, ...rest } = form ?? {}; return rest; }
       return form;

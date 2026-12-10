@@ -21,10 +21,17 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  * - `owned-stakeholder-link` (F-016 CR-F016-02 C, Q6 option A): an interaction linked to a person the user owns, or to
  *   that person's own organisation record. The linked owners are facts read as the user; a record whose facts do not
  *   list them fails closed.
+ * - `migration` (F-033 CR-F033-02 A): a migration batch or row. Held by the data steward alone.
+ * - `knowledge-session` (CR-F033-02 B): a knowledge session. `create` for the data steward and S&E lead; the
+ *   spot-check (`approve`) for the data steward.
+ * - `session-participant` (CR-F033-02 C): a session proposal whose `participant` fact is the user.
+ * - `own-saved-view` (CR-F033-02 E): the engager's export. A saved view does not exist until F-027, so this grant never
+ *   applies yet and every engager export is refused (the most restrictive interim; the security lead confirms it).
  */
 export type GrantCondition =
   | "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder"
-  | "soft-delete" | "archive" | "owned-stakeholder-link" | "risk-escalation";
+  | "soft-delete" | "archive" | "owned-stakeholder-link" | "risk-escalation"
+  | "migration" | "knowledge-session" | "session-participant" | "own-saved-view";
 
 export interface Grant {
   kindClass: KindClass;
@@ -40,22 +47,23 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
   engager: {
     view: [businessInScope, configuration],
     create: [on("business", "own")],
-    edit: [on("business", "own")],
+    edit: [on("business", "own"), on("business", "session-participant")],
     approve: [],
-    export: [on("business", "own")],
+    // F-033 CR-F033-02 E: from "own records" to "own saved view". No saved view exists until F-027, so none is allowed.
+    export: [on("business", "own-saved-view")],
     delete: [],
   },
   relationship_owner: {
     view: [businessInScope, configuration],
     create: [businessInScope],
-    edit: [on("business", "owned-stakeholder"), on("business", "owned-stakeholder-link")],
+    edit: [on("business", "owned-stakeholder"), on("business", "owned-stakeholder-link"), on("business", "session-participant")],
     approve: [],
     export: [businessInScope],
     delete: [],
   },
   se_lead: {
     view: [businessInScope, configuration],
-    create: [businessInScope],
+    create: [businessInScope, on("business", "knowledge-session")],
     edit: [businessInScope],
     approve: [on("business", "risk-escalation")],
     export: [businessInScope],
@@ -72,11 +80,12 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
   },
   data_steward: {
     view: [businessInScope, configuration],
-    create: [businessInScope],
-    edit: [businessInScope],
+    create: [businessInScope, on("business", "migration"), on("business", "knowledge-session")],
+    edit: [businessInScope, on("business", "migration"), on("business", "session-participant")],
     // F-014 CR-F014-06 (FR-025): the data steward confirms an unverified organisation or person. The confirm door
     // also asks `edit`, so only a steward who may update the record confirms it.
-    approve: [on("business", "unverified-stakeholder")],
+    // F-033 CR-F033-02 A and B: the steward also approves a migration batch or row, and holds the session spot-check.
+    approve: [on("business", "unverified-stakeholder"), on("business", "migration"), on("business", "knowledge-session")],
     export: [businessInScope],
     delete: [on("business", "archive")],
   },
@@ -115,6 +124,18 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     export: [],
     delete: [],
   },
+};
+
+/**
+ * The tables where one named condition is the only grant that counts for an action (F-033 CR-F033-02). Every role with
+ * a general business `create` or `edit` would otherwise reach these tables through its `any` grant, so a migration
+ * batch would not be the data steward's alone. A table or action not listed is decided by the role table as before.
+ */
+export const ONLY_CONDITION_ON: Readonly<Record<string, Readonly<Partial<Record<Action, GrantCondition>>>>> = {
+  srih_migrationbatch: { create: "migration", edit: "migration", approve: "migration" },
+  srih_migrationrow: { create: "migration", edit: "migration", approve: "migration" },
+  srih_knowledgesession: { create: "knowledge-session", approve: "knowledge-session" },
+  srih_sessionproposal: { edit: "session-participant" },
 };
 
 /**

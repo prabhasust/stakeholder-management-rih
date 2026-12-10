@@ -190,6 +190,14 @@ naming another user or drive.
 | Staged rows per batch (`rowCount`, `rowNumber`) | ≤ 2,000 (the larger of the two source limits) | one row model for both doors; edge tests at 1,000 and 1,001 (CSV) and 2,000 and 2,001 (workbook): TS-05, TS-06 |
 | Mapping templates | ≤ 10 templates, ≤ 60 columns each | setting size |
 
+**Workbook stage size (carried from the G3 approval, T002).** The 1,000-row CSV stage fits in a bounded staging
+request of at most 17 change sets. The 2,000-row workbook stage is twice that: **about 34 change sets in one request**
+if it is sized the same way. T041 therefore writes the workbook stage **in parts of at most 17 change sets**, so no
+single request is larger than the CSV one. **Expected result of TS-06's 2,000-row case:** the 2,000-row table is
+accepted, staged, and the page answers within the plan's 3-second page budget (NFR-PERF-02); the 2,001-row case is
+refused 400 with no batch. Headroom against a real request limit stays F-036's (CF-07 row); it is recorded, never
+marked passed.
+
 ## R-14 Connector limits (Proposal, F-017 values reused)
 
 Attempt 8,000 ms (< 10 s slow mode), budget 30,000 ms, 2 retries, 500 ms doubling with jitter, never sooner than

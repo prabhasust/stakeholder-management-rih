@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-025" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-025" | "F-028" | "F-033" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -191,6 +191,31 @@ export const RELATIONSHIP_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Configuration: every role holder reads; only the hub administrator changes" },
   { id: "register-relationship-status", builtBy: "F-025", checkedBy: "tests/system/relationship-stakeholder-list.test.ts",
     roleRule: "F-014's list rule unchanged; the status only for a holder; the status filter is 400 for anyone else" },
+];
+
+/**
+ * F-033's surfaces (FR-005, FR-030; CR-F033-02 part F), as `ring-fencing-residency.md` lists them. In their own list, as
+ * F-014's are. The tests named are written by the story tasks that build each door (T036, T043, T044, T058, T069, T078).
+ */
+export const MIGRATION_SURFACES: readonly RingFencingSurface[] = [
+  { id: "migration-review", builtBy: "F-033", checkedBy: "tests/system/migration-review-scope.test.ts",
+    roleRule: "The data steward reads batches of a scope they hold only; a batch of another scope is the missing-record reply (404)" },
+  { id: "migration-rows", builtBy: "F-033", checkedBy: "tests/system/migration-review-scope.test.ts",
+    roleRule: "Rows of a batch in the steward's scope only; row data is restricted and shown with the column profile; a hidden batch gives 404" },
+  { id: "migration-conflict-report", builtBy: "F-033", checkedBy: "tests/system/migration-match-results.test.ts",
+    roleRule: "Match results and conflicts are worked out over records the steward may open; no hidden id, name or count appears" },
+  { id: "migration-reconciliation", builtBy: "F-033", checkedBy: "tests/system/migration-reconciliation.test.ts",
+    roleRule: "Counts per batch only, for a batch in the steward's scope" },
+  { id: "knowledge-sessions", builtBy: "F-033", checkedBy: "tests/system/knowledge-session-scope.test.ts",
+    roleRule: "Sessions in the facilitator's own scope; the data steward and S&E lead create; a session of another scope is a 404" },
+  { id: "session-proposals", builtBy: "F-033", checkedBy: "tests/system/session-proposal-decision.test.ts",
+    roleRule: "Proposals carry the session's scope; only the session's participant decides one; a proposal is read as the user first" },
+  { id: "excel-export", builtBy: "F-033", checkedBy: "tests/system/export-rights.test.ts",
+    roleRule: "The export right of F-006 on the list's class; the list's scoped query; general and general-personal columns; no sensitive, restricted or retail-facing row" },
+  { id: "workbook-refresh", builtBy: "F-033", checkedBy: "tests/system/export-refresh.test.ts",
+    roleRule: "The user's own workbook only; the same query and columns as the export, decided again at refresh" },
+  { id: "onenote-import", builtBy: "F-033", checkedBy: "tests/system/onenote-import-scope.test.ts",
+    roleRule: "The importer's own notebooks and pages only; a capture item takes the importer's scope and chosen sensitivity" },
 ];
 
 /**

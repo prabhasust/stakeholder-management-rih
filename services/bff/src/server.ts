@@ -82,6 +82,17 @@ import { isMatchingSwitchedOn } from "./capture/calendar-matching-switch";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
 import type { SaasBackendServices } from "./saas/settings";
 import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
+// F-033: the four new areas, each with its own routes and enable switch (T015).
+import { readAreaSwitches, serveAreaDoor, type AreaDoorServices, type AreaRoute } from "./api/area-doors";
+import { exportRouteOf } from "./exports/routes";
+import { knowledgeRouteOf } from "./knowledge/routes";
+import { migrationRouteOf } from "./migration/routes";
+import { onenoteRouteOf } from "./onenote/routes";
+
+/** The area door a method and path name, or undefined when they name none. */
+function areaRouteOf(method: string | undefined, path: string): AreaRoute | undefined {
+  return migrationRouteOf(method, path) ?? onenoteRouteOf(method, path) ?? knowledgeRouteOf(method, path) ?? exportRouteOf(method, path);
+}
 
 const MAX_AUTHORIZATION_CHARACTERS = 8192;
 
@@ -277,7 +288,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "interaction-write" | "interaction-read" | "interaction-confirm" | "interaction-removal" | "interaction-restore"
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
   | "commitment-read" | "commitment-write" | "saas-send" | "saas-changes" | "saas-health" | "capture-read" | "capture-query" | "capture-write"
-  | "relationship-read" | "relationship-write";
+  | "relationship-read" | "relationship-write" | "area-read" | "area-query" | "area-write";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -288,6 +299,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-018's capture doors, split by what the door takes: a body, a query, or neither.
   const captureRoute = captureRouteOf(method, path);
   if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
+  // F-033's doors, split the same way. A POST with no body limit (check, load, sign-off) takes no body and no query.
+  const areaRoute = areaRouteOf(method, path);
+  if (areaRoute) return areaRoute.bodyLimit !== undefined ? "area-write" : areaRoute.takesQuery ? "area-query" : "area-read";
   if (method === "GET" && path === SAAS_HEALTH_PATH) return "saas-health";
   if (method === "POST" && path === SAAS_SEND_PATH) return "saas-send";
   if (method === "GET" && path === SAAS_CHANGES_PATH) return "saas-changes";
@@ -337,10 +351,10 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
-  "capture-write", "relationship-write",
+  "capture-write", "relationship-write", "area-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write", "relationship-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write", "relationship-write", "area-write"];
 /** A relationship body holds a comment of 4,000 characters and a few short fields; over this is 413 (contract TooLarge). */
 const MAX_RELATIONSHIP_BODY_CHARACTERS = 8_000;
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
@@ -348,7 +362,7 @@ const MAX_RISK_BODY_CHARACTERS = 20_000;
 /** A commitment body holds a description and a closure note of 4,000 characters each, and two lists of names (CR-F021-07). */
 const MAX_COMMITMENT_BODY_CHARACTERS = 20_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
-const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "saas-changes", "capture-query", "relationship-read"];
+const QUERY_ROUTES: readonly ApiRoute[] = ["log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "saas-changes", "capture-query", "relationship-read", "area-query"];
 
 /** The first value of a request header, or undefined when it was not sent. */
 /**
@@ -415,6 +429,8 @@ export function createBackendServer(options: BackendOptions): Server {
   const relationshipReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const calendarMatchingSwitchedOn = isMatchingSwitchedOn(options.calendarMatchingTestSwitch);
+  // F-033: the four area switches are read once, here, at start (T015).
+  const areaSwitches = readAreaSwitches(process.env, profile.mode);
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
@@ -510,6 +526,7 @@ export function createBackendServer(options: BackendOptions): Server {
         : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS
           : apiRoute === "commitment-write" ? MAX_COMMITMENT_BODY_CHARACTERS
           : apiRoute === "relationship-write" ? MAX_RELATIONSHIP_BODY_CHARACTERS
+          : apiRoute === "area-write" ? areaRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS
           : captureRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
@@ -519,6 +536,8 @@ export function createBackendServer(options: BackendOptions): Server {
         if (apiRoute === "commitment-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
         // F-025's contract declares a 413 for a body over its limit; nothing has been read past the limit or saved.
         if (apiRoute === "relationship-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
+        // F-033's contract declares a 413 for a body over its limit (CR-F033-05); nothing has been read past the limit.
+        if (apiRoute === "area-write" && read.reason === "too_large" && areaRouteOf(request.method, url.pathname)?.answersTooLarge) return refuse(response, "payload_too_large", "body_too_large", requestId);
         return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
       }
       body = read.ok ? read.value : undefined;
@@ -717,6 +736,16 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale settings If-Match is 412; a reused Idempotency-Key names itself in `field` and stays 409 (contract KeyReused).
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: field === undefined ? 412 : undefined });
+    }
+    if (apiRoute === "area-read" || apiRoute === "area-query" || apiRoute === "area-write") {
+      const services: AreaDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics, switches: areaSwitches };
+      const route = areaRouteOf(request.method, url.pathname)!;
+      // No door of the four areas is built yet: a switched-on door answers 501, a switched-off one 403 and is logged.
+      const served = await serveAreaDoor(services, { claims: outcome.claims, requestId, route, method: request.method ?? "GET" }, {});
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail });
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

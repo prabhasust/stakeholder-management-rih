@@ -43,11 +43,16 @@
 | `conflicts` | JSON `ConflictLine[]` ≤ 8,000 | as the fields held (max `general-personal`; `opinion` for an ARIA notes column, shown only with the column profile) | FR-007 |
 | `scope`, `sensitivity` | common | — | from the mapping or batch default (FR-008) |
 
-`MatchResult`: `{ kind: "new" | "matches-record" | "matches-row", target?: id, reason?: "same-work-email" |
-"same-name-and-organisation" }`. **A record the steward may not open is never a target** and is never named (FR-005).
+`MatchResult`: `{ kind: "new" | "matches-record" | "matches-row", target?: id, targetName?: ≤ 200, reason?:
+"same-work-email" | "same-name-and-organisation" | "same-organisation-name" }`. `targetName` is the display name of a
+record the steward may open, never of any other. The three `reason` values are exactly those of the contract's
+`MatchResult.reason` (T002; `same-organisation-name` is the match rule for an organisation). **A record the steward
+may not open is never a target** and is never named (FR-005).
 
-`ConflictLine`: `{ recordKind: "person" | "organisation", record?: id, field, spreadsheetValue?, ariaValue?,
-hubValue?, kept: "spreadsheet" | "hub" }`. An ARIA value that fills an empty field is not a conflict (FR-007).
+`ConflictLine`: `{ recordKind: "person" | "organisation", record?: id, recordName?: ≤ 200, row: id, field,
+spreadsheetValue?, ariaValue?, hubValue?, masked?: boolean, kept: "spreadsheet" | "hub" }`. `row` (the migration row)
+is required. `masked` is true when the field is column-secured and the user lacks the profile; the values are then
+null. An ARIA value that fills an empty field is not a conflict (FR-007).
 
 ### 1.3 Mapping template — setting `migration.mappingTemplates` (CR-F033-02 D)
 
@@ -114,9 +119,10 @@ States are F-018's: `new` → `confirmed` | `dismissed`. On `confirmed`, the pag
 
 ### 2.2 Import step result
 
-`{ created: n, skipped: [{ pageRef, reason: "already-imported" }], notImported: [{ pageRef, reason: "bad_data" |
-"too_large" | "no-text-found" }], next: cursor | null }`. "No text found" still creates the item with the note
-(P-06); `bad_data` and `too_large` create none (FR-021).
+`{ created: n (0 to 20), skipped: [{ pageRef, reason: "already-imported" }], notImported: [{ pageRef, reason:
+"bad_data" | "too_large" }], next: cursor | null }`. These are exactly the contract's values (T002). `no-text-found`
+is **not** a `notImported` reason: a page with no text still creates the item, with the note "no text found" (P-06),
+so it counts in `created`; `bad_data` and `too_large` create none (FR-021).
 
 ## 3. Knowledge capture session
 
@@ -219,6 +225,14 @@ expected results), `migrationRows[]` (file, row, expected `outcome`, `reason`, `
 people, organisations, roles, type, topics, sentiment, decisions, commitments, issues, state of play, scope,
 sensitivity), `plants[]` (access, fault, injection), `exports[]` (user, list → expected row ids, left-out columns and
 row count). Written before the items; loaded by no hub or mock module (FR-055, SYN-KEY-04).
+
+**SC-007 key rule (T002).** Q5 option A is final (the owner's decision, 10 Dec 2026). The `exports[]` entries follow
+option A: an export carries only `general` and `general-personal` columns and rows; the left-out columns and the row
+count in each entry are computed on that rule. Where `spec.md` still says "interim", the key and the tests follow
+option A.
+
+**F-014 note (T002).** F-014 already holds `source` and `verified` on people and organisations, so FR-013 needs no F-014
+change: F-033 sets `source: "aria-extract"` or the spreadsheet source and `verified: false` from the batch (§1.5).
 
 ## 8. Messages (Proposal, UI-F033; DEC-F033-15)
 
