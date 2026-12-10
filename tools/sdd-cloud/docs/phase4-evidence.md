@@ -1,7 +1,7 @@
 # sdd-cloud phase 4 evidence (T050)
 
-**Needs input.** Delegated mode is **deployed and on** since 10 Dec 2026, 17:54 (section E). Table C
-and the verdict in section D are still blank, so T050 stays open until the owner records them.
+**Needs input.** Delegated mode is **deployed and on** since 10 Dec 2026, 17:54 (section E). The
+owner compared no drafts before turning it on (sections C and D), so T050 stays open.
 
 Draft mode (T048, T049) and delegated mode (T051, T052) were built and tested in simulation. The
 owner asked for delegated mode to be built before the T050 review and deployed only after it
@@ -57,17 +57,23 @@ folder bucket and the test driver.
 
 Decide each gate yourself first, then read the draft.
 
+**No drafts were compared.** The owner, in chat on 10 Dec 2026, after deploying: "No, none compared".
+
 | Feature | Gate | Draft's decision | Your decision | Same? | What the draft missed or got wrong |
 |---|---|---|---|---|---|
-| | | | | | |
-| | | | | | |
-| | | | | | |
+| none | | | | | |
 
 ## D. Owner's verdict
 
-- Deploy delegated mode (T051, T052, built): yes / no / after these changes:
-- Changes to the prompt or the rules first:
-- Decided by, and date:
+- Deploy delegated mode (T051, T052, built): **deployed by the owner** on 10 Dec 2026 at 17:54
+  (section E), without the comparison in table C.
+- Changes to the prompt or the rules first: none given.
+- Decided by, and date: the product owner, 10 Dec 2026.
+
+The drafts were never judged against the owner's own decisions, so T050 is left unticked. The first
+approvals the cloud job records can serve as that comparison instead. They reach
+`.sdd/coordinator/overnight-decisions.md` on `pull`, and DLG-001 already requires the owner to
+review every delegated decision before any push and before G7.
 
 ## E. Delegated mode deployed (10 Dec 2026)
 
