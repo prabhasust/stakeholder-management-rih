@@ -18,9 +18,16 @@
   - The writer is refused to user tokens and to every other table (RS-24a); it never reads a
     business record.
   - Each outcome update is one change set per item, tested by T-LOG-04 to T-LOG-07.
-  - Before the first sandbox run, a person confirms in the real store a server-side control that
-    enforces RS-24b (plug-in or column rule) and records it; a person lists the writer in the
+  - The writer may set the target record only to a record created by the same confirm, with a
+    test (independent E09 review, 10 Dec).
+  - Every refused write by the writer raises a security event (F-008), so misuse is seen before
+    F-034 gives the log a screen.
+  - Before the writer is first used in sandbox (a precondition, not a reminder), a person runs
+    T-SBX-03 and confirms in the real store a server-side control that enforces RS-24b (plug-in
+    or column rule) and records it; a person lists the writer in the
     integration catalogue service uses of SYS-006 before G4.
+- **Open with this waiver:** a row written once cannot be corrected, and "no delete for anyone"
+  must be reconciled with the retention question PA-02 before sandbox.
 - **Expiry and exit plan:** 31 March 2027 (with WVR-001), or earlier if the constitution or FS 5.2
   names the single outcome update, or if FR-016 and Q5 change so the log becomes create-only
   (ADR-F020-05 option 3).
