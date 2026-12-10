@@ -159,7 +159,7 @@ run "the_dispatcher_may_launch_only_the_step_jobs" {
   assert {
     condition = (sort([for binding in google_cloud_run_v2_job_iam_member.dispatch_launches_step : binding.name])
     == sort(["sdd-step", "sdd-step-light"]))
-    error_message = "sdd-dispatch holds the launcher role on the two step jobs and no other job."
+    error_message = "sdd-dispatch holds the launcher role on the two step jobs (and, from phase 4, on sdd-coordinate only)."
   }
   assert {
     condition = alltrue([for binding in google_cloud_run_v2_job_iam_member.dispatch_launches_step :
