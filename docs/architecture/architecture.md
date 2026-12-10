@@ -4981,3 +4981,220 @@ need the three regenerated statuses and the setting value set back.
 | `specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml` | plan stage | see G3 pack |
 | `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |
+
+## 20. F-025 priority, relationship status and heat map (proposal, plan stage)
+
+**Source**: `specs/025-priority-relationship-status-and/plan.md`, ADR-F025-01 to ADR-F025-03, CR-F025-01 to CR-F025-07,
+contracts `relationship-bff.openapi.yaml` (13 operations) and `relationship-screens-ui.md`. **Status**: Proposal for
+G3; simulated mode only.
+
+### 20.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+```
+
+New for F-025: the relationship doors (7 read, 6 write) and one F-006 rule. No new table, column, external system,
+service identity or direct call from the browser. Power BI (SYS-008, CON-10) is **not** reached by F-025; the
+dashboard's relationship status area is F-027's.
+
+### 20.2 Containers (delta)
+
+```text
+Web app
+  features/relationships/* (priority list, power-against-interest map + table twin, heat map + table twin,
+                            needs-attention list, assessment form, relationship status pill, latest assessment,
+                            assessment history, trend via F-013 TrendChart)
+  features/relationships/use-needs-attention-row.tsx: Home "Needs your attention" row (F-051 registerHomeCard,
+                            reason words by CR-F025-04)
+  features/register/PersonRecordPage, OrganisationRecordPage, StakeholderCards, RegisterBadges: draw F-025's pill,
+                            header fact, sections and list chip (CR-F025-03 part B)
+  shared/components/status-tones.ts: + RELATIONSHIP_STATUS_TONES (CR-F025-06)
+  navigation item "priority-map": built (CR-F025-05)
+Backend-for-frontend
+  api/relationship-doors.ts, relationship-write-doors.ts, relationship-settings-doors.ts, relationship-problems.ts,
+  api/setting-change.ts (moved from F-023, CR-F025-07)
+    --> relationships/* (latest-assessment, relationship-status, assessment-rules, relationship-settings, priority-order,
+                         map-points, heat-map, needs-attention, relationship-reads)
+    --> F-006 access-reads / access-changes --> CON-08
+  api/register-doors.ts + register/stakeholder-cards.ts: relationship status chip and filter (CR-F025-03 part A)
+packages/access-model: + create on srih_assessment only with owned-stakeholder-assessment; no edit or delete on
+                       srih_assessment for any role (CR-F025-01)
+Mocks
+  records mock: + RS-24 (srih_assessments create and read only) (CR-F025-02; RS-22 and RS-23 are F-021)
+Settings rows: relationships.priorityWeights (new), relationships.attentionStatuses (new), stale.days (existing, reused)
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08 as
+the signed-in user (store row and column security on the eight opinion columns; the mock applies its copy). No new
+boundary. A caller without the column profile receives nothing derived from an assessment, decided in the backend
+before any assessment is read.
+
+### 20.3 Data flows
+
+1. Page parts: stakeholder read as the user → its assessments (≤ 200) → latest, history, trend; non-holder: no
+   assessment read, `assessmentAccess: false`.
+2. Priority list and map: weights setting → people, organisations, assessments (each ≤ 1,000) read as the user →
+   latest per stakeholder → integer weighted sum order, positions, points. No score leaves the backend.
+3. Heat map: people, organisations, assessments read as the user → each person counted in their current organisation by
+   relationship status; an organisation's own assessment not counted.
+4. Needs attention and Home row: settings → stakeholders, contact links and confirmed interactions (F-014
+   `lastContactOf`), assignments, and (holders only) assessments → reasons; owned first, then name.
+5. Record: stakeholder and assignments read as the user → F-006 create (owner rule) + column-profile check → change log
+   → create with a UUID v5 id.
+6. Settings: written by the hub administrator only (F-006 configuration rights), each with `If-Match`.
+
+### 20.4 Text sequences (each with its failure path)
+
+**S1 — Open a person's page parts**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/people/{id}/assessments (token, X-Request-Id)
+Backend -> F-006: decide view; read the person as the user
+Backend: hiddenFieldsOf(user, assessment) empty? (column profile)
+Backend -> CON-08: list assessments where stakeholder = id (as the user; fields needed; <= 200, newest first)
+Backend -> CON-08: assignments of the person (canRecord); hub user names of assessors
+Backend -> F-006: one access-log entry (field names, record count)
+Backend --> Web app: 200 StakeholderAssessmentsView -> pill "Owner-assessed: Cooling", sections, trend
+
+Failure paths:
+No column profile -> no assessment read -> assessmentAccess=false, maskedFields -> "Hidden" + M-06
+Person hidden or missing -> 404 (one body)
+No assessment -> relationshipStatus=not-assessed -> M-05 (+ action when canRecord)
+Access log write fails -> 503 log_unavailable -> nothing shown
+Store down / slow / bad data -> 503 unavailable; throttled -> 429 Retry-After
+```
+
+**S2 — Open the priority list (or the map)**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/priority?owner=&role=&organisation=&relationshipStatus=
+Backend -> F-006: decide view; column profile?
+Backend -> CON-08: read setting relationships.priorityWeights (as the user)
+Backend -> CON-08: list people, organisations, assessments (as the user; each <= 10 pages)
+Backend -> CON-08: with role, contact links and interactions (F-014 peopleSeenInRole); with owner, assignments
+Backend: latest per stakeholder; order by sum(weight x score) desc, then name, then id; positions; total
+Backend -> F-006: one access-log entry
+Backend --> Web app: 200 PriorityPage (rows without score)      [map: 200 PriorityMapView, points by power x interest]
+
+Failure paths:
+No column profile -> 200 assessmentAccess=false, no rows, no total -> M-07 (no assessment read)
+Weights row missing or unreadable -> 200 settingsReady=false, no rows -> M-12
+More than 1,000 rows in any table -> complete=false -> M-10
+Filter names a hidden or unknown id -> 200 with no rows
+Store failure -> 503 / 429 as S1
+```
+
+**S3 — Open the heat map and a cell**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/heat-map?role=&owner=
+Backend -> F-006: decide view; column profile?
+Backend -> CON-08: people, organisations, assessments (as the user)
+Backend: rows = organisations the user may open with >= 1 visible person; each person in their current organisation;
+         5 cells per row (strong .. at-risk, not-assessed); an organisation's own assessment not counted
+Backend --> Web app: 200 HeatMapView
+Web app -> Backend: GET /api/v1/relationships/heat-map/cell?organisation=&column=  -> 200 PeoplePage (total = cell count)
+
+Failure paths:
+No column profile -> 200 assessmentAccess=false, no rows -> M-07
+Cell's organisation hidden or unknown -> 200 empty page
+Store failure -> 503 / 429
+```
+
+**S4 — Needs attention (and Home's row)**
+
+```text
+Web app -> Backend: GET /api/v1/relationships/needs-attention?pageSize=5   (Home row)  or ?pageSize=25 (full list)
+Backend -> CON-08: read stale.days; (holder) read relationships.attentionStatuses
+Backend -> CON-08: stakeholders; contact links + confirmed interactions (F-014 contactOf); assignments; (holder) assessments
+Backend: no-contact reason when a last confirmed contact exists and Canberra days > stale.days;
+         (holder) status reason when relationship status in attentionStatuses; owned first, then name, then id
+Backend --> Web app: 200 NeedsAttentionPage -> Home row items with reason words (CR-F025-04)
+
+Failure paths:
+stale.days missing, or (holder) attentionStatuses missing -> settingsReady=false -> M-12 (Home: the row's empty state)
+No column profile -> status never read; no-contact reason only
+Store failure -> 503 / 429; Home row says nothing (F-051 rule)
+```
+
+**S5 — Record an assessment (a retry, and two owners at once)**
+
+```text
+Web app A -> Backend: POST /api/v1/relationships/people/{id}/assessments {status, scores, ...}, Idempotency-Key kA
+Backend -> F-006: read the person as the user (404 if hidden); read its assignments as the user
+Backend -> F-006: decide create on srih_assessment with stakeholderOwners (owned-stakeholder-assessment)
+Backend: column profile? input checks (out_of_range, not_on_scale, required, too_long, not_settable)
+Backend: id = UUID v5 (person, caller, kA); assessedBy = caller; assessedOn = now
+Backend -> F-006: change log entry (before the store call)
+Backend -> CON-08: create srih_assessment (callerId = id), scope and sensitivity from the person (child-of)
+Backend --> Web app A: 201 StakeholderAssessmentsView
+Retry of A with kA -> F-006 decides again -> kept reply; after a restart -> create meets the existing id -> read back -> 201 same
+Owner B at the same moment (kB) -> a second assessment; latest = later assessedOn, then createdOn
+
+Failure paths:
+Not a current owner, a steward, ownership ended, or no column profile -> 403 assessment_not_allowed -> M-02, nothing saved
+Invalid input -> 400 naming the field -> M-03, entries kept
+Stakeholder archived -> 400 stakeholder_archived -> M-14
+PATCH or DELETE of an assessment -> 403 assessments_are_kept -> M-04 (and RS-24 in the store)
+Store times out after sending -> 503 outcome_unknown -> F-013's words; retry with kA gives the one assessment
+Store down before sending -> 503 unavailable -> nothing written; entries kept
+```
+
+**S6 — Change a setting (hub administrator)**
+
+```text
+Web app (F-034 later; tests now) -> Backend: PUT /api/v1/relationships/settings/priority-weights {power,..}, If-Match v3
+Backend (setting-change.ts): Idempotency-Key; If-Match (or "new"); F-006 decide edit on the configuration row
+Backend: checks (0..10 each, at least one > 0, exactly four keys)
+Backend -> F-006: change log entry
+Backend -> CON-08: update setting relationships.priorityWeights (as the user)
+Backend --> 200 RelationshipSettingsView; the next listPriority uses the new weights
+
+Failure paths:
+Not the hub administrator -> 403; setting unchanged
+All zero, 11 or -1 -> 400 weights_invalid naming the key; earlier weights kept
+Empty statuses -> statuses_invalid; days 0 -> days_invalid
+Stale If-Match -> 412 conflict
+Store failure -> 503; earlier setting kept
+```
+
+### 20.5 Processing locations added by F-025
+
+None new. Relationship screens are part of the web app and the doors run in the backend-for-frontend (both hosted by
+F-011). Assessments and settings are in SYS-006 (Dataverse, Australia per the catalogue). Locally everything runs on
+loopback.
+
+### 20.6 Rollback (F-025)
+
+Revert the F-025 merge commits (CR-F025-01 to CR-F025-07 with them); run `npm run generate` to rebuild the pack version
+that preceded F-025's. No migration: no table or column was added; saved assessments stay as ordinary rows; the two new
+setting rows are read by nothing. A person decides first whether F-006's earlier rights on assessments (edit and delete
+allowed for some roles) are acceptable again. Revert later readers (F-027, F-030, F-034) first if merged.
+
+### 20.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/025-priority-relationship-status-and/spec.md` | G2-approved | `917e7f28ce77` |
+| `specs/025-priority-relationship-status-and/plan.md` | plan stage | see G3 pack |
+| `specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+### 20.8 As built (T094, implement stage)
+
+**Status**: built in simulated mode; each sequence in 19.4 matches a passing system test.
+
+| Sequence | Passing test (**Observed**) |
+|---|---|
+| S1 open a person's page parts | `tests/system/relationship-page-reads.test.ts`, `tests/e2e/relationship-page.spec.ts` |
+| S2 priority list and map | `tests/system/relationship-priority.test.ts`, `relationship-map.test.ts`, `tests/e2e/relationship-priority.spec.ts` |
+| S3 heat map and a cell | `tests/system/relationship-heat-map.test.ts`, `tests/e2e/relationship-heat-map.spec.ts` |
+| S4 needs attention and Home's row | `tests/system/relationship-needs-attention.test.ts`, `relationship-home-log.test.ts`, `tests/e2e/relationship-needs-attention.spec.ts` |
+| S5 record an assessment (retry, two owners) | `tests/system/relationship-record.test.ts`, `relationship-retry.test.ts`, `relationship-refusals.test.ts` |
+| S6 change a setting | `tests/system/relationship-settings.test.ts` |
+| Failure paths of every sequence | `tests/system/relationship-faults.test.ts` (13 operations under five fault modes) |
+
+Differences from the plan-stage text:
+- **Opinion-read log:** the doors write one F-006 access-log entry per request that returns opinion fields, built in `services/bff/src/relationships/opinion-read-log.ts` (the table of field names and counts is in that file and in `implementation-notes.md`); a failed log write answers 503 `log_unavailable`.
+- **Store calls:** `listNeedsAttention` reads every stakeholder's contact links and interactions through F-014's `contactOf`; it makes 100 or more store calls in the Local pack against the plan's budget of 62, and Home with its row and the needs-attention page load in about 4 to 9 seconds. Not changed here: a person decides (see `implementation-notes.md`, T090).
+- **Heat map colour:** a cell with people takes its column's status-pill class; an empty cell and the "Not assessed" column are the plain card colour.

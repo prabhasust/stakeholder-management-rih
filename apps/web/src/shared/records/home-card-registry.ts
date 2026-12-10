@@ -3,7 +3,7 @@
 // covers every outcome, so no feature can make Home hint at a record the user may not open.
 import { RecordsProblem, type ProblemKind, type TrustFacts } from "./records-client";
 
-export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks"] as const;
+export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks", "recent-interactions", "upcoming-engagement"] as const;
 export type HomeRow = (typeof HOME_ROWS)[number];
 export type HomeItemRow = Exclude<HomeRow, "open-risks">;
 
@@ -12,7 +12,12 @@ export interface HomeCardItem {
   /** A page of the hub, starting with one "/". */
   href: string;
   kind?: "interaction" | "commitment" | "issue" | "risk";
-  statusWord?: "Overdue" | "Due soon";
+  statusWord?: "Overdue" | "Due soon" | "Draft";
+  /**
+   * Why the item is on the row, in plain words (F-025 CR-F025-04): one or two entries of 1 to 60 characters. Drawn under
+   * the title as text with no colour of its own. `loadHomeRow` drops an entry that is empty or too long, and any beyond two.
+   */
+  reasonWords?: readonly string[];
   dueDate?: string;
   occurredAt?: string;
   /** The record's level as the door returned it. Without it the strip shows the most restrictive level. */
@@ -31,8 +36,11 @@ export interface HomeRiskCell { likelihood: number; consequence: number; count: 
  */
 export interface HomeRiskGrid { cells: HomeRiskCell[]; href: string; notes: string[] }
 
+/** A link a feature puts under its row's items, to its full list (F-025 CR-F025-04: "See all"). */
+export interface HomeSeeAll { href: string; words: string }
+
 export type HomeCardRegistration =
-  | { row: HomeItemRow; id: string; load: () => Promise<HomeCardItem[]> }
+  | { row: HomeItemRow; id: string; load: () => Promise<HomeCardItem[]>; seeAll?: HomeSeeAll }
   | { row: "open-risks"; id: string; load: () => Promise<HomeRiskGrid> };
 
 /**
@@ -44,6 +52,8 @@ export interface HomeWaiting { words: string; linkWords: string; href: string }
 export type HomeWaitingLoad = () => Promise<HomeWaiting | undefined>;
 
 const MAX_ITEMS_PER_ROW = 5;
+const MAX_REASON_WORDS = 2;
+const MAX_REASON_LENGTH = 60;
 const ID = /^[a-z0-9-]{1,60}$/;
 /** A refused read: the row says nothing at all about it. */
 const REFUSED: ReadonlySet<ProblemKind> = new Set(["not_allowed", "not_found"]);
@@ -53,7 +63,7 @@ const registrations = new Map<string, HomeCardRegistration>();
 /** Adds one card. A second registration with the same id replaces the first. Returns the way to take it away. */
 export function registerHomeCard(registration: HomeCardRegistration): () => void {
   if (!HOME_ROWS.includes(registration.row) || !ID.test(registration.id)) {
-    throw new Error("A Home card needs one of the five rows and an id of a to z, 0 to 9 and hyphens.");
+    throw new Error("A Home card needs one of the Home rows and an id of a to z, 0 to 9 and hyphens.");
   }
   registrations.set(registration.id, registration);
   return () => {
@@ -74,6 +84,15 @@ export function problemToShow(error: unknown): ProblemKind | undefined {
 /** Only a path inside the hub: not another site, not a script address. */
 const isHubPath = (href: unknown): boolean => typeof href === "string" && /^\/(?![/\\])/.test(href);
 
+/** Keeps the reason words inside CR-F025-04's limits; an item left with none has no `reasonWords`. */
+function withLimitedReasons(item: HomeCardItem): HomeCardItem {
+  if (item.reasonWords === undefined) return item;
+  const kept = item.reasonWords.filter((words) => words.length >= 1 && words.length <= MAX_REASON_LENGTH).slice(0, MAX_REASON_WORDS);
+  const limited: HomeCardItem = { ...item, reasonWords: kept };
+  if (kept.length === 0) delete limited.reasonWords;
+  return limited;
+}
+
 export interface HomeRowResult { items: HomeCardItem[]; problem?: ProblemKind }
 
 /** Runs each registration's load once and applies the outcome rule. */
@@ -82,6 +101,7 @@ export async function loadHomeRow(cards: ReadonlyArray<{ load: () => Promise<Hom
   const items = outcomes
     .flatMap((outcome) => (outcome.status === "fulfilled" ? outcome.value : []))
     .filter((item) => item.trust !== undefined && isHubPath(item.href))
+    .map(withLimitedReasons)
     .slice(0, MAX_ITEMS_PER_ROW);
   const problem = outcomes.map((outcome) => (outcome.status === "rejected" ? problemToShow(outcome.reason) : undefined)).find(Boolean);
   return problem === undefined ? { items } : { items, problem };

@@ -62,6 +62,8 @@ export interface StartBackendOptions {
   saas?: BackendOptions["saas"];
   /** Test only (F-018): `createBackendServer` refuses it outside a simulated test harness. */
   calendarMatchingTestSwitch?: boolean;
+  /** Test only (F-025): `createBackendServer` refuses it outside a simulated test harness. */
+  relationshipClock?: () => Date;
 }
 
 export interface StartedBackend {
@@ -122,6 +124,7 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     securityEvents: options.securityEvents,
     saas: options.saas,
     calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
+    relationshipClock: options.relationshipClock,
     membership:{ record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });
   await new Promise<void>((resolve, reject) => {

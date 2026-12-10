@@ -14,6 +14,7 @@ import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms
 import { createInteractionItems } from "../../data/synthetic/interaction-items";
 import { createRiskItems } from "../../data/synthetic/risk-items";
 import { createCaptureItems } from "../../data/synthetic/capture-items";
+import { createRelationshipItems } from "../../data/synthetic/relationship-items";
 import { createCommitmentItems } from "../../data/synthetic/commitment-items";
 
 const ARCHIVED = 1;
@@ -91,8 +92,12 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // `assistant.suggestedQuestions` setting row, F-016 its interaction items and F-023 its risk register rows, each
     // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
-    // those (FR-032; F-018 merged first, so F-021's items follow its capture cases).
-    const packItems = builtLocalPack().pack.items;
+    // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
+    // owner assignments and the interactions its stale cases need, last again (F-021 merged first).
+    const allPackItems = builtLocalPack().pack.items;
+    const relationshipIds = createRelationshipItems().map((item) => item.itemId);
+    expect(allPackItems.slice(-relationshipIds.length).map((item) => item.itemId)).toEqual(relationshipIds);
+    const packItems = allPackItems.slice(0, -relationshipIds.length);
     const commitmentIds = createCommitmentItems().map((item) => item.itemId);
     expect(packItems.slice(-commitmentIds.length).map((item) => item.itemId)).toEqual(commitmentIds);
     const withCapture = packItems.slice(0, -commitmentIds.length);

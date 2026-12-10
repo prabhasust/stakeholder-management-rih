@@ -83,6 +83,9 @@ export const RECORD_DOORS = [
   // F-023 T032: the six risk read doors.
   // Not "risk-contacts": restricted person items hold the store name "contacts", so the report guard would refuse it.
   "risk-list", "risk-matrix", "risk-escalated", "risk-settings", "risk-contact-list", "risk-page",
+  // F-025 T037: the seven relationship read doors (the three settings changes are writes, which the probe does not make).
+  "relationship-assessments", "relationship-priority", "relationship-map", "relationship-heat-map", "relationship-heat-cell",
+  "relationship-needs-attention", "relationship-settings",
   // F-021 T062 (CR-F021-02 E): the five commitment read doors.
   "commitment-list", "commitment-board", "commitment-one", "commitment-summary", "commitment-removed",
   // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
@@ -156,6 +159,14 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "risk-settings") return send("GET", "/api/v1/risks/settings", token);
   if (door === "risk-contact-list") return send("GET", "/api/v1/risks/settings/escalation-contacts/elt", token);
   if (door === "risk-page") return send("GET", `/api/v1/risks/${id}`, token);
+  // F-025's read doors. The page door is asked for the target's own kind; a hidden or wrong-kind id answers 404, a refusal.
+  if (door === "relationship-assessments") return send("GET", `/api/v1/relationships/${target.table === "organisation" ? "organisations" : "people"}/${id}/assessments`, token);
+  if (door === "relationship-priority") return send("GET", "/api/v1/relationships/priority?pageSize=100", token);
+  if (door === "relationship-map") return send("GET", "/api/v1/relationships/priority/map", token);
+  if (door === "relationship-heat-map") return send("GET", "/api/v1/relationships/heat-map", token);
+  if (door === "relationship-heat-cell") return send("GET", `/api/v1/relationships/heat-map/cell?organisation=${id}&column=not-assessed&pageSize=100`, token);
+  if (door === "relationship-needs-attention") return send("GET", "/api/v1/relationships/needs-attention?pageSize=100", token);
+  if (door === "relationship-settings") return send("GET", "/api/v1/relationships/settings", token);
   // F-021's read doors. The list asks for every status and a full page; the keyword door of the contract is the list's `q`.
   if (door === "commitment-list") return send("GET", "/api/v1/commitments?status=all&pageSize=100", token);
   if (door === "commitment-board") return send("GET", "/api/v1/commitments/board", token);

@@ -133,6 +133,13 @@ function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): Ac
   if (action === "delete" && (kind === "srih_interactions" || kind === "srih_commitments") && grants.length > 0 && !user.roles.includes("data_steward")) {
     return [{ ...base, qualifier: "none", expected: "refused", receipt: "action" }];
   }
+  // F-025 CR-F025-01 (AM-17): an assessment is never edited or deleted, and is created only by a current owner of its
+  // stakeholder. A key row cannot hold the owner fact, so the key states the refusals (a colleague's stakeholder) and
+  // the allowed create cases are F-025's own tests (assessment-access-rules, relationship-record).
+  if (kind === "srih_assessments" && grants.length > 0) {
+    if (action === "edit" || action === "delete") return [{ ...base, qualifier: "none", expected: "refused", receipt: "action" }];
+    if (action === "create") return [{ ...base, qualifier: "colleague", expected: "refused", receipt: "action" }];
+  }
   // AM-01: no role refuses everything with receipt role; AM-02: a role without the right refuses with receipt action.
   if (grants.length === 0) return [{ ...base, qualifier: "none", expected: "refused", receipt: user.roles.length === 0 ? "role" : "action" }];
   if (grants.some((candidate) => candidate.qualifier === "none")) {

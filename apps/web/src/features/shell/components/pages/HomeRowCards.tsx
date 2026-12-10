@@ -7,7 +7,7 @@ import { Skeleton } from "../../../../shared/components/Skeleton";
 import { StatusPill } from "../../../../shared/components/StatusPill";
 import { TruncatedText } from "../../../../shared/components/TruncatedText";
 import { TrustStrip } from "../../../../shared/components/TrustStrip";
-import { formatDate, formatRelative } from "../../../../shared/format/date-time";
+import { formatDate, formatDateTime, formatRelative } from "../../../../shared/format/date-time";
 import {
   homeCardsOf, isDrawableRiskGrid, loadHomeRow, problemToShow, RISK_SCALE,
   type HomeCardItem, type HomeItemRow, type HomeRiskCell, type HomeRiskGrid, type HomeRowResult, type HomeWaiting, type HomeWaitingLoad,
@@ -23,6 +23,8 @@ const ITEM_ROWS: Record<HomeItemRow, { title: string; icon: IconName; empty: str
   "due-soon": { title: "Due soon", icon: "commitments", empty: "Commitments due in the next 7 days will appear here." },
   "recent-changes": { title: "Recent changes", icon: "refresh", empty: "Interactions, commitments, issues and risks that change will appear here." },
   "to-confirm": { title: "To confirm", icon: "question", empty: "Meetings and emails the hub captures for you to confirm will appear here." },
+  "recent-interactions": { title: "Recent interactions", icon: "interactions", empty: "Your recent interactions with stakeholders will appear here." },
+  "upcoming-engagement": { title: "Upcoming engagement", icon: "interactions", empty: "Your next meetings with stakeholders will appear here." },
 };
 
 const TITLE_LENGTH = 200;
@@ -44,12 +46,17 @@ function ProblemLines({ kind }: { kind: ProblemKind }) {
 }
 
 function RowItem({ item, icon }: { item: HomeCardItem; icon: IconName }) {
+  const now = new Date().toISOString();
+  // Something still ahead (an upcoming interaction) says its date and time; "3 days" would read as if it had happened.
   const when = item.dueDate !== undefined ? `Due ${formatDate(item.dueDate)}`
-    : item.occurredAt !== undefined ? formatRelative(item.occurredAt, new Date().toISOString()) : undefined;
+    : item.occurredAt === undefined ? undefined
+      : new Date(item.occurredAt).getTime() > Date.parse(now) ? formatDateTime(item.occurredAt) : formatRelative(item.occurredAt, now);
+  // F-025 CR-F025-04: the reasons an item is on the row are words under the title, with no colour of their own.
+  const secondary = item.reasonWords === undefined ? when : [...item.reasonWords, ...(when === undefined ? [] : [when])].join(" · ");
   return (
     <li className="home-row">
       <div className="home-row-main">
-        <ListRow icon={item.kind === undefined ? icon : KINDS[item.kind].icon} secondary={when}
+        <ListRow icon={item.kind === undefined ? icon : KINDS[item.kind].icon} secondary={secondary}
           title={<InAppLink path={item.href}><TruncatedText text={item.title} maxCharacters={TITLE_LENGTH} /></InAppLink>}>
           {/* F-051 FR-051: the kind is also said in a word, so the icon is never the only signal. */}
           {item.kind !== undefined && <span className="kind-chip">{KINDS[item.kind].word}</span>}
@@ -67,6 +74,7 @@ export function HomeRowCard({ row }: { row: HomeItemRow }) {
   const { title, icon, empty } = ITEM_ROWS[row];
   const [cards] = useState(() => homeCardsOf(row));
   const result = useLoadedOnce<HomeRowResult>(() => loadHomeRow(cards));
+  const seeAll = cards.find((card) => card.seeAll !== undefined)?.seeAll;
   return (
     <Card title={title}>
       {result === undefined && cards.length > 0 ? <Skeleton shape="list" rows={2} /> : (
@@ -74,6 +82,7 @@ export function HomeRowCard({ row }: { row: HomeItemRow }) {
           {result?.items.length ? (
             <ul className="home-rows">{result.items.map((item) => <RowItem key={`${item.href} ${item.title}`} item={item} icon={icon} />)}</ul>
           ) : null}
+          {result !== undefined && result.items.length > 0 && seeAll !== undefined ? <InAppLink path={seeAll.href}>{seeAll.words}</InAppLink> : null}
           {result?.problem !== undefined && <ProblemLines kind={result.problem} />}
           {!result?.items.length && result?.problem === undefined && <EmptyNote icon={icon} text={empty} />}
         </>

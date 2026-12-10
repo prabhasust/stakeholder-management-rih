@@ -31,8 +31,13 @@ const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").
 const RISK_FOLDER = join("apps", "web", "src", "features", "risks");
 const allowingRiskRating = (path: string, text: string) => (path.startsWith(RISK_FOLDER) ? text.replace(/(?<!star[- ]?)\bratings?\b/gi, "") : text);
 
+// F-025: the types generated from the approved relationship contract name a schema `Score` (a 1 to 5 level a user types, never
+// shown as a score of a person). Only that one generated file may hold the word; the form and the screens may not.
+const RELATIONSHIP_CONTRACT_TYPES = join("apps", "web", "src", "features", "relationships", "relationship-types.ts");
+const allowingContractSchemaName = (path: string, text: string) => (path === RELATIONSHIP_CONTRACT_TYPES ? text.replace(/\bScore\b/g, "") : text);
+
 const findings = (path: string, text: string) => {
-  const seen = allowingRiskRating(path, withoutComments(text));
+  const seen = allowingContractSchemaName(path, allowingRiskRating(path, withoutComments(text)));
   return BANNED.filter((ban) => ban.pattern.test(seen)).map((ban) => `${path}: ${ban.rule}`);
 };
 

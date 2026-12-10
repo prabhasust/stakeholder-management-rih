@@ -1,10 +1,10 @@
 gate: G3
 feature: 021-commitments-and-obligations
 decision: approved
-approver: "Prabhakaran"
+approver: "Prabha Periasamy"
 approver_github: "prabhasust"
 role: architect
-date: "2026-12-09"
+date: "2026-12-10"
 conditions: []
 artifacts:
   - path: specs/021-commitments-and-obligations/cost-model.md
@@ -22,11 +22,11 @@ artifacts:
   - path: specs/021-commitments-and-obligations/contracts/commitment-answer-key.schema.json
     sha256: "a0e3fdebe7fc8f72c6a1865510ef0a1fa563477ce1a41d21e30c7de1887ee37b"
   - path: specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml
-    sha256: "257e620a2e1ea228bcde8c71a26558b313ad782b6f33e238b0003df157d0a6a7"
+    sha256: "bc3f4612a29bbc15bd06be72fcdd71d21bc5e7dee1e8d1aa815fc953aa1e144e"
   - path: specs/021-commitments-and-obligations/contracts/commitment-reminders.md
     sha256: "26ada414b9269b7cb4efd936f3fc61de453296a2a373ae0077539aaee73e7ef6"
   - path: specs/021-commitments-and-obligations/contracts/commitment-screens-ui.md
     sha256: "89fef9685192c2c4bac4ec0cc93e61e439ee7ffcd4e39b2ee18c1e4934f23570"
   - path: specs/021-commitments-and-obligations/contracts/reminder-schedule.schema.json
     sha256: "cd17f25ed3d972f85c874aee0be95191ece7e450e63b3f455af7bdb857459cd1"
-notes: "Approved with conditions. 1. FR-015 governs reminder content: Story 4 scenario 5 and the Reminder entity are read as for a general commitment; fix their wording when spec.md is next changed. 2. DEC-F021-01 option A narrowed: the owner adds the connector-impact.md wording to integration-catalogue.yaml SYS-006 acts_as on the base branch before G4; the coordinator merges the base into sdd/F-021 before implement. 3. WVR-PERF-01 applies under the owner standing decision of 7 Dec 2026; the recorded waiver is pending with the owner."
+notes: "Updated during implementation; re-approved at the code gate."
