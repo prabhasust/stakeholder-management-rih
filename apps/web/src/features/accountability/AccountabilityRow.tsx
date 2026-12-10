@@ -3,6 +3,7 @@
 // A commitment or risk row links to its page; an issue row is plain text until F-022 registers an issues page.
 import { Avatar } from "../../shared/components/Avatar";
 import { InAppLink } from "../../shared/components/InAppLink";
+import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { StatusPill } from "../../shared/components/StatusPill";
 import { workStatusTone } from "../../shared/components/status-tones";
 import { IconTile } from "../../shared/theme-components/IconTile";
@@ -22,6 +23,11 @@ export function ItemStatus({ row }: { row: AccountabilityRowData }) {
   }
   const word = row.status === "" ? row.status : `${row.status[0].toUpperCase()}${row.status.slice(1)}`;
   return <StatusPill tone={workStatusTone(row.status)} word={word} />;
+}
+
+/** The sensitivity badge, icon and word, on a restricted or sensitive item; a general item has none (FR-012). */
+export function ItemSensitivity({ row }: { row: AccountabilityRowData }) {
+  return row.sensitivity === "general" ? null : <SensitivityBadge level={row.sensitivity} />;
 }
 
 /** The due date in words, or "No due date", with "Overdue" or "Due soon" beside it when it applies (FR-003). */
@@ -64,7 +70,7 @@ export function AccountabilityRow({ row }: { row: AccountabilityRowData }) {
       <th scope="row"><ItemName row={row} /></th>
       <td><ItemOwner row={row} /></td>
       <td><ItemDue row={row} /></td>
-      <td><ItemStatus row={row} /></td>
+      <td><span className="register-marks"><ItemStatus row={row} /><ItemSensitivity row={row} /></span></td>
     </tr>
   );
 }

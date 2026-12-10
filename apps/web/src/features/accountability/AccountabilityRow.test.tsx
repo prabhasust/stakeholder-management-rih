@@ -75,3 +75,14 @@ describe("AccountabilityRow links (FR-008, F-021 FR-023)", () => {
     }
   });
 });
+
+describe("the sensitivity badge (FR-012, FR-013)", () => {
+  it("fr_012 a restricted row shows the badge with its icon and word; a general row shows none", () => {
+    const { shown } = renderRow("ACV-RESTRICTED");
+    expect(within(shown).getByText("Ministerial – restricted")).toBeTruthy();
+    expect(within(shown).getByText("Ministerial – restricted").parentElement?.querySelector("svg")).not.toBeNull();
+    cleanup();
+    const general = renderRow("ACV-COM-OPEN").shown;
+    expect(within(general).queryByText(/restricted|Sensitive/)).toBeNull();
+  });
+});
