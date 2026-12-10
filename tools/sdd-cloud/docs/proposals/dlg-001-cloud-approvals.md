@@ -1,6 +1,8 @@
 # Proposal: DLG-001 wording for approvals in the cloud
 
-**Ready for review.** The product owner asked for this draft on 10 Dec 2026 ("Yes, draft it", answering "Shall I draft the DLG-001 wording that lets the cloud job approve?").
+**Applied.** The product owner applied this patch on the base branch on 10 Dec 2026 as `9b0cd8284`, and pushed it. Observed: the committed record matches the patched copy exactly.
+
+The owner asked for this draft on 10 Dec 2026 ("Yes, draft it", answering "Shall I draft the DLG-001 wording that lets the cloud job approve?").
 
 `governance/decisions/agent-delegation.yaml` is human-owned, so the change is a patch for the owner to apply: [dlg-001-cloud-approvals.patch](dlg-001-cloud-approvals.patch).
 
