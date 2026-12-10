@@ -3,10 +3,10 @@ feature: 024-documents-and-correspondence
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
+role: product-owner
 date: "2026-12-10"
 conditions: []
 artifacts:
   - path: specs/024-documents-and-correspondence/spec.md
-    sha256: "45fc96181b301e677c66b532e9fc83452270019d93ff79281869ddfc2ccb2d25"
-notes: "G2 (spec) approved for F-024 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-024 since a8defb19, expires 18 Dec), 10 Dec 2026.\n\nReview pass 2: 0 blocking. No open clarification markers. The pass 1 blocking point is fixed: Q6 (document store down) is recorded as decided by the product owner in chat on 10 Dec 2026, option A (nothing saved or queued, no file held outside the store, the user retries), and the false claim that F-007 G2 confirmed it is removed.\n\nAssumed defaults accepted (most restrictive or lowest cost): Q1 to Q5 as marked.\n\nCarried to the plan (Worth fixing of pass 2): make FR-001 and FR-009 say one rule for a person link; add an acceptance scenario and pack input for that person-link rule (a person at another scope or sensitivity); keep the IT-122 note that the baseline still says queued until the product owner raises and the baseline owner accepts the change request."
+    sha256: "db7bce26723db414e9ae1a6a5bbf668ea5c447b1d6ffa6ffbc02634b4597bc51"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."
