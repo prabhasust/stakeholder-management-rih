@@ -5,9 +5,10 @@
 // - M-08 and M-09 are refusals the dialog cannot cause (it offers list values only), and M-18 cannot be asked for (a
 //   removed document offers no "Change details"); so the change reply is replaced in the browser with the backend's own
 //   refusal for that reason, to prove where the dialog shows it and that it keeps the input.
-// - A change made first in another tab gives F-013's conflict words, and the input is kept.
+// - A change saved first elsewhere on the same version gives F-013 conflict words (a real 412), and the input is kept.
 // - Under each fault mode of the records mock the dialog shows its message and keeps the input; in duplicate mode the
 //   change is saved once.
+import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { problemOfDocumentRefusal, type DocumentRefusal } from "../../services/bff/src/api/document-problems";
 import { laidDocument, userOf } from "../support/document-doors";
@@ -28,8 +29,8 @@ const pagePathOf = (caseId: string) => {
   return `/documents/${encodeURIComponent(String(document.driveId))}/${encodeURIComponent(String(document.driveItemId))}`;
 };
 
-async function openDocument(page: Page, caseId: string, signIn = true): Promise<Locator> {
-  if (signIn) await signInAsSeeded(page, userOf("lead"));
+async function openDocument(page: Page, caseId: string): Promise<Locator> {
+  await signInAsSeeded(page, userOf("lead"));
   await moveTo(page, pagePathOf(caseId));
   const view = page.getByTestId("document-page");
   await expect(view).toBeVisible();
@@ -91,16 +92,20 @@ test.describe("UI-04 saving", () => {
     await expect(view.getByTestId("document-details")).toContainText("Briefing note with a changed title");
   });
 
-  test("fr_018 a change saved first in another tab gives the conflict words, and the input is kept", async ({ page, context }) => {
+  test("fr_018 a change saved first elsewhere gives the conflict words, and the input is kept", async ({ page }) => {
     await openDocument(page, "DOC-TYPE-BRIEFING-NOTE");
     const dialog = await openChangeDialog(page);
-    const other = await context.newPage();
-    await openDocument(other, "DOC-TYPE-BRIEFING-NOTE", false);
-    const otherDialog = await openChangeDialog(other);
-    await otherDialog.getByLabel("Title").fill("Changed in the other tab");
-    await otherDialog.getByRole("button", { name: "Save" }).click();
-    await expect(otherDialog).toHaveCount(0);
-
+    // Just before the dialog's save reaches the backend, another change on the same version is saved first (as a second
+    // tab would), so the backend itself answers the dialog's change with 412.
+    await page.route("**/api/v1/documents/*/*", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      const first = await route.fetch({
+        postData: JSON.stringify({ title: "Changed elsewhere first" }),
+        headers: { ...route.request().headers(), "idempotency-key": randomUUID() },
+      });
+      expect(first.status()).toBe(200);
+      await route.continue();
+    });
     await dialog.getByLabel("Title").fill("Changed in this tab");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog.getByRole("alert")).toContainText(CONFLICT_WORDS);

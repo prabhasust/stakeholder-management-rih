@@ -5,6 +5,7 @@
 // - Details, Labels, Linked records and Linked people; each heading counts the entries shown, never more.
 // - A file the store no longer has: the page says M-22 in one line, and nothing else on it changes.
 // - A document being moved shows only M-19 and a way back (FR-020).
+// - T082: "Change details" (UI-04) opens over the page for a user who may change the document.
 // Open and Download fetch the bytes as the user through the hub's content door, which sends them with the safe headers; the
 // hub keeps no copy. A title or file name is always text, never markup (FR-006).
 import { useEffect, useState } from "react";
@@ -24,6 +25,7 @@ import { useRegisterRead } from "../register/useRegisterRead";
 import { riskPathOf } from "../risks/risk-paths";
 import { arrivalWordsFor, dropArrivalWords } from "./document-arrival";
 import type { DocumentPageView, RecordKind } from "./document-client";
+import { ChangeDetailsDialog } from "./ChangeDetailsDialog";
 import { DocumentLabels } from "./DocumentLabels";
 import { EndLinkButton, LinkPersonDialog, LinkRecordDialog } from "./LinkDialogs";
 import { documentMessage, documentTypeLook } from "./document-messages";
@@ -144,7 +146,7 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
   // The file is known to be gone when the page offers no Open: anyone who may see the page may open its file (FR-015).
   const [fileGone, setFileGone] = useState(!view.actions.open);
   const [failed, setFailed] = useState<string>();
-  const [linking, setLinking] = useState<"record" | "person">();
+  const [dialog, setDialog] = useState<"change" | "record" | "person">();
   // The words an upload left for this page (M-01, M-02 or M-26), shown while the page is open.
   const pagePath = documentPagePathOf(view.driveId, view.itemId);
   const [arrival] = useState(() => arrivalWordsFor(pagePath));
@@ -165,8 +167,9 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
     <>
       {view.actions.open && <PrimaryButton label="Open" onClick={() => void fetchFile("inline")} />}
       {view.actions.download && <SecondaryButton label="Download" onClick={() => void fetchFile("attachment")} />}
-      {view.actions.link && <SecondaryButton label="Link a record" onClick={() => setLinking("record")} />}
-      {view.actions.link && <SecondaryButton label="Link a person" onClick={() => setLinking("person")} />}
+      {view.actions.change && <SecondaryButton label="Change details" onClick={() => setDialog("change")} />}
+      {view.actions.link && <SecondaryButton label="Link a record" onClick={() => setDialog("record")} />}
+      {view.actions.link && <SecondaryButton label="Link a person" onClick={() => setDialog("person")} />}
     </>
   );
   return (
@@ -185,8 +188,9 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
           <DocumentLabels labels={view.labels} />
         </div>
       </div>
-      {linking === "record" && <LinkRecordDialog view={view} onDone={() => { setLinking(undefined); reload(); }} onClose={() => setLinking(undefined)} />}
-      {linking === "person" && <LinkPersonDialog view={view} onDone={() => { setLinking(undefined); reload(); }} onClose={() => setLinking(undefined)} />}
+      {dialog === "change" && <ChangeDetailsDialog view={view} onDone={() => { setDialog(undefined); reload(); }} onClose={() => setDialog(undefined)} />}
+      {dialog === "record" && <LinkRecordDialog view={view} onDone={() => { setDialog(undefined); reload(); }} onClose={() => setDialog(undefined)} />}
+      {dialog === "person" && <LinkPersonDialog view={view} onDone={() => { setDialog(undefined); reload(); }} onClose={() => setDialog(undefined)} />}
     </article>
   );
 }

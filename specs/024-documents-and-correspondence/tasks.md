@@ -175,7 +175,7 @@ description: "Task list for F-024 Documents and correspondence"
 - [x] T079 [US4] [FR-008] Setting write rules and `changeDocumentSetting` for the hub administrator through F-006 `create` and `edit` on the configuration class — `documents/document-settings.ts`, `api/document-settings-doors.ts`, `bff/server.ts` — Test: T076, T077 green
 - [x] T080 [US4] [FR-007, FR-018, FR-021] `changeDocument` with `If-Match`, the checks against the lists and the history rows written in the same change set; the first form of `document-history.ts` (row builder) — `api/document-write-doors.ts`, `documents/document-history.ts`, `bff/server.ts` — Test: T078 green
 - [x] T081 [US4] [FR-007, FR-018, FR-024, NFR-002] Failing browser test for UI-04: the dialog offers active types and topics plus the held retired value marked "(retired)"; save sends only changed fields with `If-Match`; M-08, M-09, M-18 and the conflict message; **under each of the five fault modes the dialog shows its message and keeps the input** — `tests/e2e/document-tags.spec.ts` — Test: this file
-- [ ] T082 [US4] [FR-007, FR-018, FR-026] Change-details dialog — `web/ChangeDetailsDialog.tsx`, `web/DocumentPage.tsx` — Test: T081
+- [x] T082 [US4] [FR-007, FR-018, FR-026] Change-details dialog — `web/ChangeDetailsDialog.tsx`, `web/DocumentPage.tsx` — Test: T081
 
 ## Phase 9: User Story 5 — work on a document together in Microsoft 365 (P2)
 
