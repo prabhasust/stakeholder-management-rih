@@ -17,6 +17,7 @@ because the feature's numbers then come after the base's.
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -56,14 +57,16 @@ class Series:
     set_as: re.Pattern
     written_as: re.Pattern
     last_taken_as: re.Pattern | None
+    mentions: re.Pattern          # every template: set_as, written_as, last_taken_as
 
     @classmethod
     def from_settings(cls, settings: dict) -> "Series":
         rule = settings["rule"]
         last_taken = settings.get("last_taken_as")
+        every = [settings["set_as"], *settings["written_as"], *([last_taken] if last_taken else [])]
         return cls(settings["series"], rule, tuple(settings["set_in"]), number_pattern([settings["set_as"]], rule),
                    number_pattern(settings["written_as"], rule),
-                   number_pattern([last_taken], rule) if last_taken else None)
+                   number_pattern([last_taken], rule) if last_taken else None, number_pattern(every, rule))
 
 
 @dataclass(frozen=True)
@@ -158,9 +161,9 @@ def merge_step(repo: Path, feature_id: str, config) -> str:
     series = [Series.from_settings(entry) for entry in settings["numbers"]]
     renumberings = find_renumberings(worktree, merge_base, base, series)
     renumbered = renumber(worktree, feature_id, merge_base, renumberings, settings)
-    merged, stopped_on = merge_base_branch(worktree, feature_id, config.base_branch)
-    report = report_text(feature_id, config.base_branch, renumberings, renumbered, merged, stopped_on)
-    if stopped_on:
+    merged = merge_base_branch(worktree, feature_id, config.base_branch, series)
+    report = report_text(feature_id, config.base_branch, renumberings, renumbered, merged)
+    if merged.stopped_on:
         raise MergeStepStopped(report)
     return report
 
@@ -345,37 +348,176 @@ def moves_lines(renumberings: list) -> list:
 
 # --- 3. The merge -----------------------------------------------------------------------------------------------
 
+# How the step resolved a conflict, for the report and the merge commit's message.
+NEWER_NUMBER = "the feature's newer number kept"
+APPENDED = "appended: the base's entries, then the feature's"
 
-def merge_base_branch(worktree: Path, feature_id: str, base_branch: str) -> tuple:
-    """Merge the base into the feature's branch as a merge commit. Returns (the merge commit, []), or (None, the
-    conflicting files) after taking the merge back."""
+
+@dataclass
+class Merged:
+    """How the merge of the base went: its commit, or the files only a person can resolve."""
+    commit: str | None = None
+    resolved: list = field(default_factory=list)      # "path: how", conflicts the step resolved (or would have)
+    stopped_on: list = field(default_factory=list)    # conflicts the step cannot decide; the merge was taken back
+
+
+def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series: list) -> Merged:
+    """Merge the base into the feature's branch as a merge commit. A conflict is resolved only where the sides
+    differ in a series' number and the feature's is newer, or both appended to a numbered list (a series' set_in
+    file). Any other conflict takes the whole merge back, for a person."""
     message = f"Merge {base_branch} into {feature_branch(feature_id)} (sdd-cloud merge-step)"
-    done = subprocess.run(["git", "merge", "--no-ff", "-m", message, f"refs/heads/{base_branch}"], cwd=worktree,
-                          capture_output=True, text=True)
+    # diff3 writes the merge base's lines into each conflict too, so the step can see whether a side appended.
+    done = subprocess.run(["git", "-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "-m", message,
+                           f"refs/heads/{base_branch}"], cwd=worktree, capture_output=True, text=True)
     if done.returncode == 0:
-        return run_git(worktree, "rev-parse", "--short", "HEAD"), []
+        return Merged(run_git(worktree, "rev-parse", "--short", "HEAD"))
     conflicted = run_git(worktree, "diff", "--name-only", "--diff-filter=U").splitlines()
     if not conflicted:
         raise MergeStepStopped(f"git merge {base_branch} failed without a conflict: {done.stderr.strip()}")
-    run_git(worktree, "merge", "--abort")
-    return None, conflicted
+    numbered_lists = {path for one in series for path in one.set_in}
+    resolved, unresolved = resolve_conflicts(worktree, conflicted, series, numbered_lists)
+    if unresolved:
+        run_git(worktree, "merge", "--abort")
+        return Merged(None, resolved, unresolved)
+    run_git(worktree, "add", "--", *conflicted)
+    run_git(worktree, "commit", "-q", "-F", "-",
+            stdin=message + "\n\nConflicts the step resolved:\n" + "\n".join(f"- {entry}" for entry in resolved) + "\n")
+    return Merged(run_git(worktree, "rev-parse", "--short", "HEAD"), resolved)
+
+
+def resolve_conflicts(worktree: Path, conflicted: list, series: list, numbered_lists: set) -> tuple:
+    """Resolve each conflicted file in place where every conflict in it follows a rule. Returns ("path: how" for
+    each resolved file, the paths left for a person)."""
+    resolved, unresolved = [], []
+    for path in conflicted:
+        text = read_text(worktree / path) if both_sides_changed(worktree, path) else None
+        result = resolved_text(text, series, path in numbered_lists) if text is not None else None
+        if result is None or (path.endswith(".json") and not parses_as_json(result[0])):
+            unresolved.append(path)
+            continue
+        (worktree / path).write_bytes(result[0].encode("utf-8"))
+        resolved.append(f"{path}: {'; '.join(sorted(result[1]))}")
+    return resolved, unresolved
+
+
+def both_sides_changed(worktree: Path, path: str) -> bool:
+    """True when the conflict is in a file the merge base had and both sides changed (git's stages 1, 2 and 3):
+    the only kind with lines to compare. Added-twice, deleted-on-one-side and renamed files are for a person."""
+    stages = {line.split()[2] for line in run_git(worktree, "ls-files", "-u", "--", path).splitlines()}
+    return stages == {"1", "2", "3"}
+
+
+def parses_as_json(text: str) -> bool:
+    try:
+        json.loads(text)
+        return True
+    except ValueError:
+        return False
+
+
+def resolved_text(text: str, series: list, numbered_list: bool) -> tuple | None:
+    """The file with each conflict resolved by a rule, and the rules used; None when a conflict follows none."""
+    lines = GIT_LINE.findall(text)
+    out, used, index = [], set(), 0
+    while index < len(lines):
+        if not lines[index].startswith("<<<<<<< "):
+            out.append(lines[index])
+            index += 1
+            continue
+        hunk = read_conflict(lines, index)
+        resolution = resolve_conflict(*hunk[:3], series, numbered_list) if hunk else None
+        if not resolution:
+            return None
+        out.extend(resolution[0])
+        used.add(resolution[1])
+        index = hunk[3]
+    return "".join(out), used
+
+
+def read_conflict(lines: list, start: int) -> tuple | None:
+    """One diff3 conflict starting at its <<<<<<< line: (the feature's lines, the merge base's, the base's, the
+    index after its >>>>>>> line). None when its markers are not all there."""
+    sections, index = [], start + 1
+    for is_end in (lambda line: line.startswith("||||||| "), lambda line: line.rstrip("\n") == "=======",
+                   lambda line: line.startswith(">>>>>>> ")):
+        section = []
+        while index < len(lines) and not is_end(lines[index]):
+            section.append(lines[index])
+            index += 1
+        if index == len(lines):
+            return None
+        sections.append(section)
+        index += 1
+    return sections[0], sections[1], sections[2], index
+
+
+def resolve_conflict(ours: list, ancestor: list, theirs: list, series: list, numbered_list: bool) -> tuple | None:
+    """(the resolved lines, how), or None when neither rule applies."""
+    if newer_number_only(ours, ancestor, theirs, series):
+        return ours, NEWER_NUMBER
+    appended = appended_entries(ours, ancestor, theirs) if numbered_list else None
+    return (appended, APPENDED) if appended is not None else None
+
+
+def newer_number_only(ours: list, ancestor: list, theirs: list, series: list) -> bool:
+    """True when the three sides differ only in one series' numbers and the feature's highest is above the base's.
+    After renumbering, the feature's numbers come after the base's, so the feature's line is the newer
+    (pack.json's packVersion, BASE_PACK_VERSION, a schema's const)."""
+    sides = ["".join(ours), "".join(ancestor), "".join(theirs)]
+    for one in series:
+        masked = {one.mentions.sub(lambda match: with_number(match, "#"), side) for side in sides}
+        feature_numbers = [sort_key(found_number(match)) for match in one.mentions.finditer(sides[0])]
+        base_numbers = [sort_key(found_number(match)) for match in one.mentions.finditer(sides[2])]
+        if len(masked) == 1 and feature_numbers and base_numbers and max(feature_numbers) > max(base_numbers):
+            return True
+    return False
+
+
+def appended_entries(ours: list, ancestor: list, theirs: list) -> list | None:
+    """Both sides appended entries at the same place of a numbered list: the base's entries, then the feature's,
+    whose numbers now come after the base's. Before appending, both sides may have made the same change to the
+    lines already there: in a JSON list the old last entry gains a comma. That change is kept, and the base's
+    last new entry gains the same ending, because the feature's entries now follow it. None when the sides
+    changed the existing lines differently."""
+    shared = len(ancestor)
+    if ours[:shared] != theirs[:shared] or len(ours) == shared or len(theirs) == shared:
+        return None
+    base_entries, feature_entries = theirs[shared:], ours[shared:]
+    ending = added_ending(ancestor[-1], ours[shared - 1]) if shared else ""
+    if ending and not base_entries[-1].rstrip("\n").endswith(ending):
+        base_entries = base_entries[:-1] + [with_ending(base_entries[-1], ending)]
+    return ours[:shared] + base_entries + feature_entries
+
+
+def added_ending(old: str, new: str) -> str:
+    """What `new` adds at the end of `old` ('{...}' to '{...},' adds ','), or '' when it is another change."""
+    old, new = old.rstrip("\n"), new.rstrip("\n")
+    return new[len(old):] if new.startswith(old) else ""
+
+
+def with_ending(line: str, ending: str) -> str:
+    return line.rstrip("\n") + ending + ("\n" if line.endswith("\n") else "")
 
 
 # --- The report -------------------------------------------------------------------------------------------------
 
 
-def report_text(feature_id: str, base_branch: str, renumberings: list, renumbered: Renumbered, merged: str | None,
-                stopped_on: list) -> str:
+def report_text(feature_id: str, base_branch: str, renumberings: list, renumbered: Renumbered,
+                merged: Merged) -> str:
     """What the step did, what must be re-approved, and what a person looks at."""
     branch = feature_branch(feature_id)
-    if stopped_on:
+    if merged.stopped_on:
         lines = [f"{feature_id} merge step stopped: merging {base_branch} into {branch} conflicted where the step "
-                 "cannot decide, so the merge was taken back. These files conflicted:",
-                 *[f"- {path}" for path in stopped_on]]
+                 "cannot decide, so the merge was taken back. A person resolves:",
+                 *[f"- {path}" for path in merged.stopped_on]]
+        if merged.resolved:
+            lines += ["The step would have resolved:", *[f"- {entry}" for entry in merged.resolved]]
     else:
-        lines = [f"{feature_id} merge step: merged {base_branch} into {branch} (commit {merged})."]
+        lines = [f"{feature_id} merge step: merged {base_branch} into {branch} (commit {merged.commit})."]
+        if merged.resolved:
+            lines += ["Conflicts the step resolved:", *[f"- {entry}" for entry in merged.resolved]]
     lines += renumbered_section(renumberings, renumbered)
-    if stopped_on:
+    if merged.stopped_on:
         lines.append(f"Next: merge {base_branch} by hand in the feature's worktree and resolve these files. "
                      "Running the step again renumbers nothing more.")
     else:
