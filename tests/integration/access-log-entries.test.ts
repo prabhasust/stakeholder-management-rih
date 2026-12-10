@@ -177,8 +177,9 @@ describe("T-LOG-14 a read of more than 100 logged records writes linked parts (F
 
   it("fr_015 the pack's bulk read gives 2 parts and 250 give 3, and who saw what finds the 101st and the 250th", async () => {
     // The size of the first read is the pack's own count (the answer key's EV-005 entry), not a number typed here: pack 2.7.0
-    // added two retail-facing issues (F-050 DS-TRUST-4 and -5) to the 101 bulk ones, so it is 103 (parts of 100 and 3), and
-    // the next pack that adds one will change the key and not this test.
+    // added two retail-facing issues (F-050 DS-TRUST-4 and -5) to the 101 bulk ones and pack 2.18.0 one more (F-026's
+    // accountability issue), so it is 104 (parts of 100 and 4), and the next pack that adds one will change the key and not
+    // this test.
     const reader = userOf(eventOf("EV-005").hubUserId);
     const firstRead = expectedLogEntries.find((entry) => entry.eventId === "EV-005")!.recordCount as number;
     expect(firstRead, "the pack's bulk read is more than 100 records").toBeGreaterThan(100);
