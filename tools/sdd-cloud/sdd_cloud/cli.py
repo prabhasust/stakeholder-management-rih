@@ -39,8 +39,8 @@ from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forwar
                               tree_hash)
 from sdd_cloud.backends.base import NotFound
 from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
-from sdd_cloud.layout import (attempt_folder, checkpoint_key, dispatch_settings_key, feature_branch, input_folder,
-                              local_lease_copy, peek_ref, progress_key, result_key)
+from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix, dispatch_settings_key,
+                              feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
@@ -135,11 +135,34 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
                          "git config extensions.worktreeConfig true")
 
     run_id = new_run_id(feature_id)
+    upload_run_inputs(repo, feature, run_id, choice, config, store, started_by,
+                      f"wip({feature_id}): local changes before cloud run {run_id}", merge_refs, on_conflict)
+    sync_base(repo, config, store)   # the nightly suite's base, once per base commit (spec FR-40)
+    lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=priority, started_by=started_by)
+    enqueue(store, lease.data)
+    # The dispatch job has no checkout, so it reads the slot limits and the features open to
+    # coordination from here (spec FR-36, FR-37, FR-49).
+    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
+                                                         "coordinate": coordination_features(repo, config)}).encode())
+    copy = local_lease_copy(repo, feature_id)
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(json.dumps(lease.data, indent=2))
+    if feature.worktree.exists():   # before `start`, the laptop has no worktree yet
+        set_commit_guard(feature.worktree)
+    return run_id
+
+
+def upload_run_inputs(repo: Path, feature: FeatureState, run_id: str, choice, config: CloudConfig, store,
+                      started_by: str, title: str, merge_refs: list | tuple = (), on_conflict: str = "stop",
+                      identity: list | None = None) -> None:
+    """Commit the worktree's changes as `title`, then upload the run's inputs: the bundle, the driver
+    state and the manifest the job checks them against (spec FR-13 to FR-17). `run` on the laptop
+    uses its own git identity; the coordinator job (delegated.py) passes the run's `identity`."""
+    feature_id = feature.feature_id
     branches = [config.base_branch]
     feature_head = None
     if feature.worktree.exists():
-        commit_wip(feature.worktree, f"wip({feature_id}): local changes before cloud run {run_id}",
-                   config.snapshot_exclude)
+        commit_wip(feature.worktree, title, config.snapshot_exclude, identity=tuple(identity) if identity else None)
         branches.append(feature_branch(feature_id))
         feature_head = run_git(feature.worktree, "rev-parse", "HEAD")
 
@@ -154,27 +177,14 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
             "class": choice.stage_class, "base_branch": config.base_branch,
             "base_commit": run_git(repo, "rev-parse", config.base_branch), "feature_head": feature_head,
             "tree_hash": tree_hash(feature.worktree, config.snapshot_exclude) if feature_head else None,
-            "merge_refs": merge_refs, "merge_on_conflict": on_conflict,
-            "started_by": started_by, "git_identity": git_identity(repo), "sdd_cloud_version": SDD_CLOUD_VERSION,
+            "merge_refs": list(merge_refs), "merge_on_conflict": on_conflict,
+            "started_by": started_by, "git_identity": identity or git_identity(repo),
+            "sdd_cloud_version": SDD_CLOUD_VERSION,
             "settings": {"driver": config.driver, "manifest": config.manifest,
                          "snapshot_exclude": config.snapshot_exclude,
                          "worktree_ignored_keep": config.worktree_ignored_keep,
                          "laptop_only": config.laptop_only},
         })
-
-    sync_base(repo, config, store)   # the nightly suite's base, once per base commit (spec FR-40)
-    lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=priority, started_by=started_by)
-    enqueue(store, lease.data)
-    # The dispatch job has no checkout, so it reads the slot limits and the features open to
-    # coordination from here (spec FR-36, FR-37, FR-49).
-    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
-                                                         "coordinate": coordination_features(repo, config)}).encode())
-    copy = local_lease_copy(repo, feature_id)
-    copy.parent.mkdir(parents=True, exist_ok=True)
-    copy.write_text(json.dumps(lease.data, indent=2))
-    if feature.worktree.exists():   # before `start`, the laptop has no worktree yet
-        set_commit_guard(feature.worktree)
-    return run_id
 
 
 def send(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, runner, started_by: str = "owner",
@@ -261,6 +271,7 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
         bring_back_branch(repo, feature, folder / "repo.bundle", config)
         unpack_state(folder / "state.tar.gz", feature, TO_LAPTOP)
         keep_log_and_audit(repo, feature_id, outputs, folder)
+    keep_coordinator_decisions(repo, feature_id, store)
 
     give_back_to_laptop(repo, feature_id)
     release_lease(store, lease)
@@ -569,6 +580,25 @@ def bring_back_branch(repo: Path, feature: FeatureState, bundle: Path, config: C
         fast_forward(feature.worktree, cloud_ref, config.snapshot_exclude)
     else:
         run_git(repo, "worktree", "add", "-q", "-b", branch, str(feature.worktree), cloud_ref)
+
+
+def keep_coordinator_decisions(repo: Path, feature_id: str, store) -> None:
+    """Add each decision the coordinator job made in the cloud (delegated mode, spec FR-50) to the
+    laptop's decision log, once: each entry starts with a line naming its object. Its audit events
+    become one file in `.sdd/audit.d/`, which the driver merges when it reads the trail."""
+    log = Path(repo) / ".sdd" / "coordinator" / "overnight-decisions.md"
+    kept = log.read_text() if log.exists() else ""
+    for key in sorted(store.list(decisions_prefix(feature_id))):
+        entry = store.read(key)[0].decode()
+        if key.endswith(".audit.jsonl"):
+            audit = Path(repo) / ".sdd" / "audit.d" / f"coordinator-{PurePosixPath(key).name}"
+            audit.parent.mkdir(parents=True, exist_ok=True)
+            audit.write_text(entry)
+        elif entry.splitlines()[0] not in kept:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with open(log, "a") as out:
+                out.write(entry)
+            kept += entry
 
 
 def keep_log_and_audit(repo: Path, feature_id: str, outputs: dict, folder: Path) -> None:

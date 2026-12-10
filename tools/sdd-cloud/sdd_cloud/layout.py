@@ -83,6 +83,21 @@ def draft_request_key(feature_id: str, run_id: str, gate: str) -> str:
     return f"{drafts_prefix(feature_id)}{run_id}-{gate}.requested.json"
 
 
+def decisions_prefix(feature_id: str) -> str:
+    """The coordinator job's delegated decisions for one feature (spec FR-50)."""
+    return f"features/{feature_id}/decisions/"
+
+
+def decision_key(feature_id: str, run_id: str, gate: str) -> str:
+    """The log entry for the gate run `run_id` stopped at, approved in the cloud."""
+    return f"{decisions_prefix(feature_id)}{run_id}-{gate}.md"
+
+
+def decision_audit_key(feature_id: str, run_id: str, gate: str) -> str:
+    """The driver's audit events from that approval, which `pull` keeps in `.sdd/audit.d/`."""
+    return f"{decisions_prefix(feature_id)}{run_id}-{gate}.audit.jsonl"
+
+
 def hold_key(feature_id: str) -> str:
     """Present while the owner has put the feature on hold: no automatic next run (spec FR-52)."""
     return f"features/{feature_id}/hold.json"

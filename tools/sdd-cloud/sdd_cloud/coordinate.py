@@ -8,9 +8,11 @@ queues a `coordinate` run (dispatch.py). The `sdd-coordinate` job then:
 2. runs Claude Code with `prompts/coordinator-draft.md` and only the Read, Grep and Glob tools;
 3. writes the answer as a draft, `features/F-NNN/drafts/<run-id>-<gate>.md`, and a `draft` event.
 
-It never moves the lease, records no decision and uploads nothing else: the copy it rebuilt is
-thrown away with the container. A person (or the coordinator agent within DLG-001) decides on the
-laptop with the `decide` command that `status`, `watch` and `sdd-cloud draft` print.
+This module never moves the lease, records no decision and uploads nothing else. In draft mode the
+copy it rebuilt is thrown away with the container, and a person (or the coordinator agent within
+DLG-001) decides on the laptop with the `decide` command that `status`, `watch` and
+`sdd-cloud draft` print. In delegated mode the job hands the rebuilt copy to delegated.py, which
+may approve the gate within DLG-001 (spec FR-50).
 
 The features open to coordination are the ones the delegation record names (`coordination` in
 sdd-cloud.yaml). `run` passes them to the dispatcher, which has no checkout to read them from.
@@ -21,6 +23,7 @@ import datetime as dt
 import json
 import re
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
@@ -66,17 +69,27 @@ def waiting_gate(store, lease_data: dict) -> str | None:
 
 # The job --------------------------------------------------------------------------------------------
 
-def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, environ: dict, execution: str) -> str:
-    """The `sdd-coordinate` job: draft the decision for the gate run `run_id` stopped at. Returns a
-    line for the job's log."""
+@dataclass
+class Drafted:
+    """What `write_draft` did. `repo` and `inputs` are set only when it wrote a draft now, for the
+    delegated step (delegated.py), which acts on the same rebuilt gate."""
+    line: str
+    repo: Path | None = None
+    inputs: dict | None = None
+    decision: str | None = None
+    key: str | None = None
+
+
+def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, environ: dict, execution: str) -> Drafted:
+    """The `sdd-coordinate` job: draft the decision for the gate run `run_id` stopped at."""
     key = draft_key(feature_id, run_id, gate)
     if store.list(key):   # an earlier attempt wrote it (spec FR-32): it stands
-        return f"{feature_id}: the {gate} gate of run {run_id} already has a draft ({key}); nothing to do"
+        return Drafted(f"{feature_id}: the {gate} gate of run {run_id} already has a draft ({key}); nothing to do")
     lease = read_lease(store, feature_id)
     if lease is None or lease.data["run_id"] != run_id or waiting_gate(store, lease.data) != gate:
-        return f"{feature_id}: run {run_id} is not at the {gate} gate in the cloud now, so no draft"
+        return Drafted(f"{feature_id}: run {run_id} is not at the {gate} gate in the cloud now, so no draft")
 
-    repo = restore_gate(store, feature_id, run_id, work)
+    repo, inputs = restore_gate(store, feature_id, run_id, work)
     env = keep_only(dict(environ), mode_in(environ))   # one credential only (plan section 7.3)
     env.update(DISABLE_UPDATES="1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
     answer = ask_claude(repo, fill_prompt(feature_id, run_id, gate), env)
@@ -88,12 +101,12 @@ def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, envi
     try:
         store.create(key, text.encode())
     except AlreadyExists:
-        return f"{feature_id}: another attempt drafted the {gate} gate first; its draft stands"
+        return Drafted(f"{feature_id}: another attempt drafted the {gate} gate first; its draft stands")
     publish(store, "draft", feature_id, run_id, execution, {"gate": gate, "decision": decision, "draft": key})
-    return f"{feature_id}: drafted {decision} for the {gate} gate: {key}"
+    return Drafted(f"{feature_id}: drafted {decision} for the {gate} gate: {key}", repo, inputs, decision, key)
 
 
-def restore_gate(store, feature_id: str, run_id: str, work: Path) -> Path:
+def restore_gate(store, feature_id: str, run_id: str, work: Path) -> tuple[Path, dict]:
     """The repository as `pull` would leave it on the laptop: the base branch, the feature's worktree
     on the branch the stage left, and the driver state with the gate's review pack."""
     inputs = download_with_manifest(store, input_folder(feature_id, run_id), work / "inputs")
@@ -106,7 +119,7 @@ def restore_gate(store, feature_id: str, run_id: str, work: Path) -> Path:
     feature = FeatureState(repo, feature_id, inputs["settings"]["worktree_ignored_keep"])
     run_git(repo, "worktree", "add", "-q", str(feature.worktree), branch)
     unpack_state(work / "outputs" / "state.tar.gz", feature, TO_LAPTOP)
-    return repo
+    return repo, inputs
 
 
 def fill_prompt(feature_id: str, run_id: str, gate: str) -> str:

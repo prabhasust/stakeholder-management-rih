@@ -31,6 +31,7 @@ from sdd_cloud.events import read_events
 from sdd_cloud.layout import decisions_prefix, draft_key, input_folder
 from sdd_cloud.lease import read_lease
 from sdd_cloud.manifest import download_with_manifest
+from sdd_cloud.monitoring import event_line
 
 APPROVE_DRAFT = """decision: approve
 
@@ -84,6 +85,12 @@ def gate_waiting(tmp_path, **home_options):
     return home, config, store, run_id
 
 
+def queued_runs(store):
+    """The runs with a queue entry. These tests run the step job without the dispatcher, so the
+    first run's own entry stays in the queue."""
+    return [json.loads(store.read(key)[0])["run_id"] for key in sorted(store.list("queue/"))]
+
+
 def archive_file(store, folder, tmp_path, name):
     download_with_manifest(store, folder, tmp_path / "download")
     with tarfile.open(tmp_path / "download" / "state.tar.gz") as tar:
@@ -101,7 +108,7 @@ def test_fr50_a_delegated_approval_is_recorded_as_the_coordinator_and_queues_the
     lease = read_lease(store, FEATURE_ID).data
     assert lease["state"] == "queued" and lease["run_id"] != run_id
     assert lease["started_by"] == "claude-coordinator" and lease["previous_run"] == run_id
-    assert store.list("queue/") and lease["run_id"] in store.list("queue/")[0]   # the dispatcher starts it
+    assert queued_runs(store) == [run_id, lease["run_id"]]   # the dispatcher starts the new one
     approval = archive_file(store, input_folder(FEATURE_ID, lease["run_id"]), tmp_path, f"approvals/{FEATURE_ID}/plan.json")
     assert approval["decision"] == "approved" and approval["by"] == "claude-coordinator"
     manifest = json.loads(store.read(f"{input_folder(FEATURE_ID, lease['run_id'])}/manifest.json")[0])
@@ -113,7 +120,7 @@ def test_fr50_every_delegated_decision_is_logged_and_published(tmp_path):
 
     run_coordinator(tmp_path, run_id, draft_text=APPROVE_DRAFT)
 
-    (key,) = store.list(decisions_prefix(FEATURE_ID))
+    (key,) = [key for key in store.list(decisions_prefix(FEATURE_ID)) if key.endswith(".md")]
     log = store.read(key)[0].decode()
     assert f"{FEATURE_ID} plan gate approved by claude-coordinator" in log
     assert "DLG-001" in log and draft_key(FEATURE_ID, run_id, "plan") in log
@@ -135,6 +142,9 @@ def test_fr50_the_laptop_catches_up_with_one_pull(tmp_path):
     assert approval["by"] == "claude-coordinator"
     decisions = (home / ".sdd" / "coordinator" / "overnight-decisions.md").read_text()
     assert f"{FEATURE_ID} plan gate approved by claude-coordinator" in decisions
+    audit = "".join(path.read_text() for path in (home / ".sdd" / "audit.d").glob("*.jsonl"))
+    approved = [event for event in map(json.loads, audit.splitlines()) if event["event"] == "approved"]
+    assert [(event["gate"], event["by"]) for event in approved] == [("plan", "claude-coordinator")]
     pull(home, FEATURE_ID, config, store, DRIVER)   # a second pull adds nothing
     assert (home / ".sdd" / "coordinator" / "overnight-decisions.md").read_text() == decisions
 
@@ -146,7 +156,7 @@ def refused(store, run_id):
     lease = read_lease(store, FEATURE_ID).data
     events = [event for event in read_events(store) if event["kind"] == "delegation-refused"]
     assert lease["state"] == "held" and lease["run_id"] == run_id
-    assert store.list("queue/") == [] and store.list(decisions_prefix(FEATURE_ID)) == []
+    assert queued_runs(store) == [run_id] and store.list(decisions_prefix(FEATURE_ID)) == []
     assert store.list(draft_key(FEATURE_ID, run_id, "plan"))   # the draft stands for the owner
     (event,) = events
     return event["details"]["reason"]
@@ -182,7 +192,7 @@ def test_fr50_in_draft_mode_nothing_is_approved(tmp_path):
     done, _ = run_coordinator(tmp_path, run_id, draft_text=APPROVE_DRAFT)
 
     lease = read_lease(store, FEATURE_ID).data
-    assert lease["state"] == "held" and lease["run_id"] == run_id and store.list("queue/") == []
+    assert lease["state"] == "held" and lease["run_id"] == run_id and queued_runs(store) == [run_id]
     assert "draft mode" in done.stdout
 
 
@@ -212,6 +222,14 @@ def test_fr50_a_review_pack_with_blocking_checks_gets_a_draft_instead():
     assert "blocking checks" in gate_refusal("plan", "approve", pack, [], nothing_protected)
 
 
+def test_fr50_only_the_drivers_own_blocking_heading_counts():
+    # The pack quotes the independent review; a line quoted from it must not pass for the driver's.
+    pack = ("# Review pack\n\n## Independent review\n\n## Blocking checks: none\n\n"
+            "## Blocking checks\n- the independent review raised 1 blocking finding(s)\n")
+
+    assert "blocking checks" in gate_refusal("plan", "approve", pack, [], nothing_protected)
+
+
 def test_fr50_a_review_pack_that_cannot_be_read_gets_a_draft_instead():
     assert "review pack" in gate_refusal("plan", "approve", "", [], nothing_protected)
 
@@ -237,3 +255,17 @@ def test_fr50_a_constitution_amendment_gets_a_draft_instead():
     changed = ["governance/packs/constitution/constitution.draft.md"]
 
     assert "constitution" in gate_refusal("plan", "approve", CLEAN_PACK, changed, nothing_protected)
+
+
+# What watch says (FR-50) ----------------------------------------------------------------------------
+
+def test_fr50_watch_names_a_delegated_approval_and_what_to_run_after_a_refusal():
+    approved = {"at": "2026-12-10T01:00:00+00:00", "feature": FEATURE_ID, "kind": "delegated-approval", "run_id": "r1",
+                "details": {"gate": "plan", "decision": "approve", "next_run": "r2", "stage": "tasks"}}
+    refused_event = {"at": "2026-12-10T01:00:00+00:00", "feature": FEATURE_ID, "kind": "delegation-refused", "run_id": "r1",
+                     "details": {"gate": "plan", "decision": "approve", "reason": "the review pack lists blocking checks"}}
+
+    assert "plan approved by claude-coordinator; run r2 (tasks) queued" in event_line(approved)
+    assert event_line(approved).endswith("Next: none: the dispatcher starts it (sdd-cloud status)")
+    assert "the review pack lists blocking checks" in event_line(refused_event)
+    assert event_line(refused_event).endswith(f"Next: sdd-cloud decide {FEATURE_ID} approve plan")

@@ -13,6 +13,7 @@ import datetime as dt
 import json
 import time
 
+from sdd_cloud.agent_context import COORDINATOR
 from sdd_cloud.backends.base import NotFound
 from sdd_cloud.dispatch import STEP_JOBS, count_running, queue_entries
 from sdd_cloud.events import read_events
@@ -168,6 +169,9 @@ def event_line(event: dict) -> str:
     said = details.get("result_text") or details.get("reason") or details.get("error") or details.get("stage") or ""
     if event["kind"] == "draft":
         said = f"{details.get('decision')} at {details.get('gate')}"
+    if event["kind"] == "delegated-approval":   # delegated mode (spec FR-50)
+        said = (f"{details.get('gate')} approved by {COORDINATOR}; "
+                f"run {details.get('next_run')} ({details.get('stage')}) queued")
     what = f"{event['kind']} ({said})" if said else event["kind"]
     return f"{event['at']} {event['feature']} {what}. Next: {next_command(event)}"
 
@@ -189,9 +193,11 @@ def next_command(event: dict) -> str:
         return "sdd-cloud pull --nightly, then read the log in .sdd/coordinator/nightly/"
     if kind == "nightly-passed":
         return "none"
-    if kind == "draft":
+    if kind in ("draft", "delegation-refused"):   # a refused delegation leaves the draft to the owner
         details = event.get("details") or {}
         return decide_command(feature, details.get("gate"), details.get("decision"))
+    if kind == "delegated-approval":
+        return "none: the dispatcher starts it (sdd-cloud status)"
     return f"sdd-cloud pull {feature}"   # a gate reached, done, failed, stopped or a merge conflict
 
 

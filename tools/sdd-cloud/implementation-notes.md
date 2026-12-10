@@ -6,11 +6,80 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 ## Phase 4: coordination (started 10 Dec 2026)
 
 - **The owner's words** (in the sdd-cloud session, 10 Dec): "ok start phase 4".
-- **What is built:** T048 and T049, the coordinator in draft mode.
-- **T050 is a STOP for the owner:** the owner reviews real drafts before delegated mode exists.
-  T051 and T052 (delegated mode) are not started, and wait for that verdict.
+- **What is built:** T048 and T049, the coordinator in draft mode; then T051 and T052, delegated
+  mode (see below).
+- **T050 is a STOP for the owner:** the owner reviews real drafts before delegated mode is turned
+  on. On 10 Dec the owner chose to have it built first and deployed only after that verdict.
 - **Phase 3's T047 (the overnight run) had not run yet.** Phase 4 is built and tested in
   simulation only.
+
+### T051, T052: delegated mode
+
+- **The owner's words** (10 Dec), answering "Build T051 and T052 now, and deploy them only after
+  your T050 verdict?": "Yes, build now".
+- **The image is the switch.** `sdd-cloud.yaml` on the base branch already says
+  `coordination: {mode: delegated}` (spec Q8). The job reads it from each run's base commit. So the
+  next image the owner builds turns delegated mode on for every gate drafted after it.
+  - Until the T050 verdict, the owner does not run `prepare`.
+  - If an image is needed sooner for another fix: first commit `mode: draft` on the base branch.
+    Runs already queued keep the base commit they were sent with.
+- **Where it runs:** in the `sdd-coordinate` job, right after the draft, in the same rebuilt gate
+  (`sdd_cloud/delegated.py`, called from `job/entrypoint.py`).
+  - T052 names `sdd_cloud/dispatch.py` too. It needed no change: the job adds an ordinary queue
+    entry, and the dispatcher starts it like any other.
+  - No new job and no Terraform change: the job's account (`sdd-agent`) already uses objects in
+    the whole bucket.
+  - Claude Code still has only Read, Grep and Glob. Python decides from the draft's decision line
+    and the checks below; the model writes nothing.
+- **The checks, in order.** Any failure leaves the draft for the owner, with a
+  `delegation-refused` event that says why.
+  1. The owner has not put the feature on hold.
+  2. DLG-001 names `claude-coordinator` and the feature, and has not expired. This reuses
+     `agent_context.delegation_refusal`, the rule `decide` applies in an agent session, which uses
+     the driver's own `sdd_governed.delegated_agent`.
+  3. The draft says `approve`. The cloud never rejects: a reject draft waits for a person.
+  4. The gate is spec, plan, tasks or convergence. PROPOSAL: never constitution (DLG-001 does
+     not delegate amendments), never pr (the laptop's pictures check comes first, NFR-14, and G5
+     is a person's code review), never replan (it does not run in the cloud).
+  5. The driver's own heading at the end of the review pack is `## Blocking checks: none`. The
+     driver adds the independent review's blocking findings, or a missing review, to that list, so
+     this is DLG-001's "approve only with 0 blocking findings". Only the last such heading counts,
+     because the pack quotes up to 80 lines of the review.
+  6. The feature branch, since it left the base branch, changes no human-owned file and amends no
+     constitution.
+     - The list is the repository's own `.claude/hooks/protected_paths.py`, from the base commit.
+     - The driver's approval records under `governance/approvals/` are excepted.
+     - `governance/packs/constitution/constitution.draft.md` counts as an amendment, although packs
+       are otherwise writable.
+- **Dates:** the job sets its time zone to Australia/Sydney before checking, so DLG-001's
+  `expires` is read by the owner's calendar, not UTC. PROPOSAL: a constant, not a setting.
+- **The approval** is the driver's own: `sdd approve F-NNN <gate> --by claude-coordinator --name
+  <DLG-001's delegate_name>`. The driver refuses again if a check it runs itself fails (blocking
+  checks, a governed record it cannot write); that refusal also leaves the draft.
+- **The next stage.** `run`'s input upload is now `cli.upload_run_inputs`, shared with the job.
+  - The job commits the approval records with the run's own git identity, then uploads the next
+    run's inputs.
+  - The lease moves `held` to `queued` on the new run. `lease.py` already allowed that move, for
+    phase 4b. The lease records `started_by: claude-coordinator` and `previous_run`.
+  - The job then adds a queue entry.
+  - The lease is read before the upload and moved by generation, so a `pull` or `lease break` in
+    the meantime wins, and nothing is approved.
+- **The log.**
+  - Each approval writes `features/F-NNN/decisions/<run>-<gate>.md`, in the form of
+    `.sdd/coordinator/overnight-decisions.md`, and `<run>-<gate>.audit.jsonl` with the driver's
+    audit events, redacted. It also publishes a `delegated-approval` event.
+  - `pull` adds each entry to `overnight-decisions.md` once (its first line names the object) and
+    writes the audit events to `.sdd/audit.d/coordinator-<run>-<gate>.audit.jsonl`.
+  - `watch` shows "<gate> approved by claude-coordinator; run R (stage) queued".
+- **A retry decides nothing.** Cloud Run's one retry finds the draft and stops, so the owner
+  decides.
+- **Known gaps:**
+  - A crash between moving the lease and writing the log leaves an approval with no log entry.
+    The lease (`started_by`, `previous_run`) and the approval file in the next run's state still
+    show it.
+  - The `draft` event's line in `watch` gives the `decide` command a moment before the job
+    decides. The next event says what happened.
+- **Not run by the builder:** a real gate, Claude Code itself, the real bucket, the image build.
 
 ### T048, T049: the coordinator in draft mode
 

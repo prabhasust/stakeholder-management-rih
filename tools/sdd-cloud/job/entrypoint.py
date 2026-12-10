@@ -36,6 +36,7 @@ from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_reposito
 from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
 from sdd_cloud.coordinate import write_draft                                       # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
+from sdd_cloud.delegated import decide_in_cloud                                   # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
@@ -97,12 +98,18 @@ def main() -> int:
 
 def coordinate_job() -> int:
     """The `sdd-coordinate` job, which the dispatcher starts for a gate waiting in the cloud (spec
-    FR-49). It writes a draft and nothing else. A fault of the job itself exits 1, for Cloud Run's
-    one retry; that retry keeps any draft the first attempt wrote."""
+    FR-49). It writes a draft; in delegated mode it may then approve the gate (delegated.py, FR-50).
+    A fault of the job itself exits 1, for Cloud Run's one retry; that retry keeps any draft the
+    first attempt wrote, and leaves the decision to the owner."""
     run_id, feature_id, gate = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"], os.environ["SDD_GATE"]
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
-    print(f"sdd-cloud coordinate: {write_draft(open_store(), feature_id, run_id, gate, work, dict(os.environ), execution)}")
+    store = open_store()
+    drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution)
+    print(f"sdd-cloud coordinate: {drafted.line}")
+    if drafted.repo is not None:   # a draft written now; delegated mode may act on it (spec FR-50)
+        driver = driver_path(drafted.repo, drafted.inputs)
+        print(f"sdd-cloud coordinate: {decide_in_cloud(store, drafted, feature_id, run_id, gate, driver, execution)}")
     return 0
 
 
