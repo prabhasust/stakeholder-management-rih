@@ -56,12 +56,24 @@ for (const entry of answerKey.filter((candidate) => candidate.caseId === "FAM-HO
 test("cards of features that are not built say what will appear, with no number", async ({ page }) => {
   await signIn(page, "se-lead");
   // "To confirm" is F-018's and shows the capture count (capture-inbox.spec.ts).
-  for (const title of ["Needs your attention", "Recent interactions", "Due soon", "Recent changes", "Upcoming engagement", "Weekly digest"]) {
+  // "Recent interactions" lists the interactions the user may open (its own test below).
+  for (const title of ["Needs your attention", "Due soon", "Recent changes", "Upcoming engagement", "Weekly digest"]) {
     await expect(card(page, title)).toContainText(/will appear here|will be counted here/);
     await expect(card(page, title).getByRole("link")).toHaveCount(0);
   }
   await expect(page.getByTestId("home-help")).toContainText("New here?");
   await expect(page.getByText("There is nothing on your Home page yet")).toHaveCount(0);
+});
+
+test("Recent interactions lists up to five interactions the user may open, each linked to its page", async ({ page }) => {
+  await signIn(page, "se-lead");
+  const links = card(page, "Recent interactions").getByRole("link");
+  await expect(links.first()).toBeVisible({ timeout: 15_000 });
+  expect(await links.count()).toBeLessThanOrEqual(5);
+  for (const href of await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")))) {
+    expect(href).toMatch(/^\/interactions\/[0-9a-f-]{36}$/);
+  }
+  await expect(card(page, "Recent interactions")).not.toContainText("will appear here");
 });
 
 test("the two charts show the counts of the answer key, from one count read", async ({ page, request }) => {

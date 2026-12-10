@@ -8,7 +8,8 @@ import type { RegisterClient } from "../../../register/register-client";
 import { registerRegisterPages } from "../../../register/register-registrations";
 import { RegisterSessionProvider } from "../../../register/register-session";
 import { registerHomeCard } from "../../../../shared/records/home-card-registry";
-import { RecordsProblem, type ProblemKind, type TrustFacts } from "../../../../shared/records/records-client";
+import { RecordsSessionProvider } from "../../../../shared/records/records-context";
+import { RecordsProblem, type ProblemKind, type RecordsClient, type TrustFacts } from "../../../../shared/records/records-client";
 import { greetingOf } from "./greeting";
 import { HomePage } from "./HomePage";
 
@@ -192,4 +193,29 @@ it("ends with the help line", async () => {
   await renderHome();
   expect(screen.getByTestId("home-help").textContent)
     .toBe("New here? Press Ctrl K to find a page or create a record. Ask your hub administrator if you can't see something you need.");
+});
+
+describe("Recent interactions", () => {
+  // design-system.md 10: the card lists the interactions the user may open, newest first, from the records door.
+  it("lists the interactions the records door returns, each linked to its page with its trust facts", async () => {
+    const records = [{
+      id: "00000000-0000-4000-8000-0000000000c1", table: "interaction", version: "1", displayName: "Briefing on the network plan",
+      state: "active", sensitivity: "general", fields: { subject: "Briefing on the network plan", occurredAt: "2026-12-09T03:00:00Z" },
+      maskedFields: [], allowedActions: [], trust,
+    }];
+    const listRecords = vi.fn(async () => ({ page: { records, pageSize: 5 }, startedAgain: false }));
+    const client = { countsByOrganisationType: vi.fn(async () => COUNTS) } as unknown as RegisterClient;
+    render(
+      <RecordsSessionProvider session={{ client: { listRecords, getMyAccess: async () => ({ actions: {} }) } as unknown as RecordsClient, userId: "u" }}>
+        <RegisterSessionProvider client={client} user={{ id: "u", displayName: "Yumi Example" }}>
+          <HomePage allowedKeys={["stakeholders", "organisations"]} appName="Stakeholder hub" />
+        </RegisterSessionProvider>
+      </RecordsSessionProvider>,
+    );
+    await screen.findByRole("region", { name: "Open risks" });
+    const link = await within(card("Recent interactions")).findByRole("link", { name: "Briefing on the network plan" });
+    expect(link.getAttribute("href")).toBe("/interactions/00000000-0000-4000-8000-0000000000c1");
+    expect(listRecords).toHaveBeenCalledWith("interaction", expect.objectContaining({ sort: "occurredAt", order: "desc", pageSize: 5 }));
+    expect(within(card("Recent interactions")).queryByText("Your recent interactions with stakeholders will appear here.")).toBeNull();
+  });
 });

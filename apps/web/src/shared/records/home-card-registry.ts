@@ -3,7 +3,7 @@
 // covers every outcome, so no feature can make Home hint at a record the user may not open.
 import { RecordsProblem, type ProblemKind, type TrustFacts } from "./records-client";
 
-export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks"] as const;
+export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks", "recent-interactions"] as const;
 export type HomeRow = (typeof HOME_ROWS)[number];
 export type HomeItemRow = Exclude<HomeRow, "open-risks">;
 
@@ -53,7 +53,7 @@ const registrations = new Map<string, HomeCardRegistration>();
 /** Adds one card. A second registration with the same id replaces the first. Returns the way to take it away. */
 export function registerHomeCard(registration: HomeCardRegistration): () => void {
   if (!HOME_ROWS.includes(registration.row) || !ID.test(registration.id)) {
-    throw new Error("A Home card needs one of the five rows and an id of a to z, 0 to 9 and hyphens.");
+    throw new Error("A Home card needs one of the Home rows and an id of a to z, 0 to 9 and hyphens.");
   }
   registrations.set(registration.id, registration);
   return () => {

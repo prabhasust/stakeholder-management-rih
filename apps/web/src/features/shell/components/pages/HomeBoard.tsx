@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useCaptureHomeCard } from "../../../capture/use-capture-home-card";
 import { useOptionalRegisterClient } from "../../../register/register-session";
 import { useDueSoonCard } from "../../../commitments/use-due-soon-card";
+import { useRecentInteractionsCard } from "../../../interactions/use-recent-interactions-card";
 import { HomeHeroLine } from "./HomeHeroLine";
 import { useOpenRisksCard } from "../../../risks/use-open-risks-card";
 import { Card } from "../../../../shared/theme-components/Card";
@@ -18,6 +19,7 @@ export default function HomeBoard({ children }: { children: ReactNode }) {
   useOpenRisksCard();
   // Before the children render, so the hero part and the card are registered when they first ask (F-021, CR-F021-05).
   useDueSoonCard();
+  useRecentInteractionsCard();
   const waiting = useCaptureHomeCard();
   return (
     <>
@@ -27,10 +29,8 @@ export default function HomeBoard({ children }: { children: ReactNode }) {
       <div className="home-columns">
         <div className="home-column">
           <HomeRowCard row="needs-attention" />
-          {/* Empty until F-016 supplies the table (design-system.md 10). */}
-          <Card title="Recent interactions">
-            <EmptyNote icon="interactions" text="Your recent interactions with stakeholders will appear here." />
-          </Card>
+          {/* The interactions the user may open, newest first (F-016 supplies them; design-system.md 10). */}
+          <HomeRowCard row="recent-interactions" />
           <HomeRowCard row="due-soon" />
           <HomeRowCard row="recent-changes" />
           {waiting === undefined ? <HomeRowCard row="to-confirm" /> : <HomeWaitingCard load={waiting} />}

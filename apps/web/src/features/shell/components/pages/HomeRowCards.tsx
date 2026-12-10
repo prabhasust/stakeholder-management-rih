@@ -23,6 +23,7 @@ const ITEM_ROWS: Record<HomeItemRow, { title: string; icon: IconName; empty: str
   "due-soon": { title: "Due soon", icon: "commitments", empty: "Commitments due in the next 7 days will appear here." },
   "recent-changes": { title: "Recent changes", icon: "refresh", empty: "Interactions, commitments, issues and risks that change will appear here." },
   "to-confirm": { title: "To confirm", icon: "question", empty: "Meetings and emails the hub captures for you to confirm will appear here." },
+  "recent-interactions": { title: "Recent interactions", icon: "interactions", empty: "Your recent interactions with stakeholders will appear here." },
 };
 
 const TITLE_LENGTH = 200;
