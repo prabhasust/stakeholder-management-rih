@@ -9,6 +9,7 @@ import { factsOf, storeTableOf } from "../access/record-facts";
 import { hubUserNamesOf } from "../register/register-facts";
 import { RECORD_KIND_WORDS, type RecordKindWord } from "../documents/document-kinds";
 import { contentReplyHeaders, mayServeFile, type Disposition } from "../documents/content-reply";
+import { visibleHistoryOf } from "../documents/document-history";
 import { documentViewOf, findDocument } from "../documents/document-page";
 import { DOCUMENT_SETTING_KEYS, readDocumentSettings, settingSlotsOf } from "../documents/document-settings";
 import {
@@ -192,6 +193,43 @@ export async function getDocumentDoor(services: DocumentDoorServices, call: Docu
   if (details.status === "failure" && details.error.category !== "not_found") return problemOfRead(reader, details, "one");
   const view = await documentViewOf(reader, document.value, details.status === "success", services.access.sharePointTenantHost);
   return view.ok ? ok(view.value) : problemOfRead(reader, view.failure, "one");
+}
+
+// ---- GET /api/v1/documents/{driveId}/{itemId}/history: the document's history (T091) ------------------------------
+
+/**
+ * The history of a document the user may open, newest first, one page at a time. An entry naming a record or person the
+ * user may not open is left out and not counted (FR-022, `document-history.ts`). A document they may not open is the
+ * one 404. The cursor is bound to the document and the page size.
+ */
+export async function listDocumentHistoryDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  const driveId = call.route.driveId ?? "";
+  const itemId = call.route.itemId ?? "";
+  if (!ADDRESS_PART.test(driveId)) return refusedField("driveId");
+  if (!ADDRESS_PART.test(itemId)) return refusedField("itemId");
+  const { values, refusal } = checkedQuery(call.query, ["pageSize", "cursor"]);
+  if (refusal) return refusal;
+  const reader = readerOf(services, call);
+  if (!reader || !services.cursorKey) return unavailable;
+  const pageSize = pageSizeOf(values.pageSize, await reader.defaultPageSize());
+  if (pageSize === undefined) return refusedField("pageSize");
+
+  const document = await findDocument(reader, driveId, itemId);
+  if (!document.ok) return problemOfRead(reader, document.failure, "one");
+  if (document.value === undefined) return notFound;
+  const history = await visibleHistoryOf(reader, document.value.id);
+  if (!history.ok) return problemOfRead(reader, history.failure, "many");
+
+  const bound = { door: "document-history", documentId: document.value.id, pageSize };
+  let offset = 0;
+  if (values.cursor !== undefined) {
+    const text = readCursor(services.cursorKey, values.cursor, bound);
+    if (text === undefined || !/^\d{1,6}$/.test(text)) return refusedField("cursor");
+    offset = Number(text);
+  }
+  const next = offset + pageSize;
+  const nextCursor = next < history.value.length ? issueCursor(services.cursorKey, String(next), bound) : undefined;
+  return ok({ entries: history.value.slice(offset, next), total: history.value.length, ...(nextCursor === undefined ? {} : { nextCursor }) });
 }
 
 // ---- GET /api/v1/documents/{driveId}/{itemId}/content: open or download the file ---------------------------------

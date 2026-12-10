@@ -200,14 +200,15 @@ export function createDocumentAnswerKey(inputs: DocumentAnswerKeyInputs): Docume
       if (!mayEdit(persona, document)) return refuse("not_allowed");
       return isEditableAddress(document) ? allow() : refuse("not_allowed", OFFICE_EXTENSIONS.includes(document.extension) ? "url" : "fileName");
     }
+    // A refusal keeps the attempt's input too, so a replay sends the same request and only the answer differs.
     if (operation === "removeDocument") {
-      if (document.removal) return refuse("document_removed", "state");
       const kind = input.kind as Removal;
+      if (document.removal) return refuse("document_removed", "state", { kind });
       const may = userMayAct(user, "delete", "srih_documents", document.ownerId === user.hubUserId);
       const role = kind === "soft-deleted" ? "se_lead" : "data_steward";
-      return may && user.roles.includes(role) ? allow({ kind }) : refuse("not_allowed");
+      return may && user.roles.includes(role) ? allow({ kind }) : refuse("not_allowed", undefined, { kind });
     }
-    if (document.removal) return refuse("document_removed", "state");
+    if (document.removal) return refuse("document_removed", "state", operation === "changeDocument" ? decideChange(document, input, refuse, allow).resolved : {});
     if (!mayEdit(persona, document)) return refuse("not_allowed");
     switch (operation) {
       case "retryDocumentLabel": return document.labelState === "applied" ? refuse("label_already_applied", "labelState") : allow();

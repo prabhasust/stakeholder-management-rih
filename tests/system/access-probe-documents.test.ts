@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RECORD_DOORS, type RecordDoorTarget } from "../../mocks/ring-fence-probe/door-registry";
 import { runProbeCli, type RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
+import { recordDoorFieldsOf } from "../../services/bff/src/records/record-door-fields";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { documentLayout, keyPages, keyTabs, titleOf, userOf } from "../support/document-doors";
 import { sweepProfilePath } from "../support/register-doors";
@@ -38,12 +39,16 @@ function hiddenTargets(): Map<string, RecordDoorTarget[]> {
   for (const entry of keyTabs().filter((tab) => tab.expected.status === 404)) {
     const titles = titlesUnder(entry.record.recordId);
     if (titles.length === 0) continue;
-    add(entry.persona, { table: entry.record.table, id: entry.record.recordId, phrases: [entry.record.recordId, ...titles], searchTerm: titles[0].slice(0, 40), nameField: "title" });
+    // The generic record doors are asked with the record kind's own name field, so they answer rather than refuse the field.
+    const nameField = recordDoorFieldsOf(entry.record.table)?.nameField ?? "title";
+    add(entry.persona, { table: entry.record.table, id: entry.record.recordId, phrases: [entry.record.recordId, ...titles], searchTerm: titles[0].slice(0, 40), nameField });
   }
   for (const entry of keyPages().filter((page) => page.expected.status === 404)) {
     const title = titleOf(entry.documentId);
     if (title === undefined) continue;
-    add(entry.persona, { table: "person", id: entry.documentId, phrases: [entry.documentId, title], searchTerm: title.slice(0, 40), nameField: "title" });
+    // The generic record doors are asked for a person with the document's id, with a person's name field (a person has
+    // no `title`). The page and history doors use the id and the title phrases.
+    add(entry.persona, { table: "person", id: entry.documentId, phrases: [entry.documentId, title], searchTerm: title.slice(0, 40), nameField: "fullName" });
   }
   return hidden;
 }

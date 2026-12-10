@@ -90,11 +90,19 @@ export function settingSlotsOf(rows: ReadonlyArray<{ key?: unknown; value?: unkn
   };
 }
 
-/** One read of the three rows as the signed-in user. A failed read is a failure, which is not the same as no settings. */
-export async function readDocumentSettings(reader: Pick<RegisterReader, "listIn">): Promise<ReadResult<DocumentSettings | null>> {
-  const read = await reader.listIn("setting", "key", [...DOCUMENT_SETTING_KEYS], { fields: ["key", "value"] });
-  if (!read.ok) return read;
-  return { ok: true, value: parseDocumentSettings(read.value as unknown as Array<{ key?: unknown; value?: unknown }>) };
+/**
+ * The three rows, as the signed-in user. Every door already reads the settings once for this request (the access
+ * settings, `register-reads.ts`); the three keys are taken from that read, so they cost no store call of their own
+ * (NFR-PERF-02). A failed read is a failure, which is not the same as no settings; a missing row is no settings.
+ */
+export async function readDocumentSettings(reader: Pick<RegisterReader, "readSettingText">): Promise<ReadResult<DocumentSettings | null>> {
+  const rows: Array<{ key: string; value: string }> = [];
+  for (const key of DOCUMENT_SETTING_KEYS) {
+    const text = await reader.readSettingText(key);
+    if (!text.ok) return text;
+    if (text.value !== undefined) rows.push({ key, value: text.value });
+  }
+  return { ok: true, value: parseDocumentSettings(rows) };
 }
 
 // ---- T079: checking a new value before it is written --------------------------------------------------------------

@@ -176,7 +176,12 @@ async function checkUpload(entry: KeyUpload): Promise<DoorReply> {
   const stateBefore = storedState(system);
   const reply = await documentDoors.upload(system, await tokenOf(entry.persona), uploadBodyOf(entry));
   const expected = entry.expected;
-  const stored = system.documents.requestLog().filter((log) => log.requestId === reply.requestId && log.operation === "uploadSmallFile").length;
+  // The file uploads of this request. A 409 is the connector finding the same file already stored under the same id
+  // (sent again after the label wait, label-pacing.ts, or the same upload under an earlier configuration): still one
+  // file. So the request stored its file when it sent one at all, and it may never make a second new file.
+  const uploads = system.documents.requestLog().filter((log) => log.requestId === reply.requestId && log.operation === "uploadSmallFile");
+  expect(uploads.filter((log) => log.outcome.startsWith("2")).length, `${label}: new files`).toBeLessThanOrEqual(1);
+  const stored = Math.min(uploads.length, 1);
   if (expected.outcome === "refused") {
     expectRefusal(reply, expected, label);
     expect(system.records.readRows("srih_documents").length, `${label}: records saved`).toBe(before);
@@ -191,7 +196,8 @@ async function checkUpload(entry: KeyUpload): Promise<DoorReply> {
   expect(reply.body.document.sensitivity, label).toBe(expected.folder?.sensitivity);
   const labels = await system.labels.labelsOf(reply.body.document.driveId, reply.body.document.itemId);
   if (expected.sensitivityLabel) expect(labels, label).toContain(expected.sensitivityLabel);
-  if (expected.retentionLabel) expect(labels, label).toContain(expected.retentionLabel);
+  // The sensitivity labels and the retention label are two reads of the labels mock.
+  if (expected.retentionLabel) expect(await system.labels.retentionLabelOf(reply.body.document.driveId, reply.body.document.itemId), label).toBe(expected.retentionLabel);
   return reply;
 }
 
@@ -282,7 +288,11 @@ async function checkAttempt(entry: KeyAttempt): Promise<void> {
   const reply = await documentDoors.change(system, token, address, request.method, request.tail, request.body, { version: request.version });
   if (expected.result === "allowed") {
     expect(reply.status, `${label}: ${reply.text.slice(0, 200)}`).toBeLessThan(300);
-    expect(storedState(system), `${label}: an allowed change is written`).not.toBe(stateBefore);
+    // A label retry whose labels still did not apply is allowed and writes nothing (T066). In simulation DOCM-001 has no
+    // labels-mock row (coordinator decision of 10 Dec 2026), so its retry answers that; the reply must say so.
+    const labelsStillMissing = entry.operation === "retryDocumentLabel" && reply.body?.outcome === "label_not_applied";
+    if (labelsStillMissing) expect(storedState(system), `${label}: a retry whose labels did not apply writes nothing`).toBe(stateBefore);
+    else expect(storedState(system), `${label}: an allowed change is written`).not.toBe(stateBefore);
   } else {
     expectRefusal(reply, expected, label);
     expect(storedState(system), `${label}: a refusal writes nothing`).toBe(stateBefore);

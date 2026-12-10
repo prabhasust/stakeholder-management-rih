@@ -119,16 +119,32 @@ function typeOf(code: string, types: ReadonlyMap<string, TypeValue>): TypeValue 
 const extensionOf = (fileName: string) => (fileName.includes(".") ? fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase() : "");
 
 /**
+ * What the upload door already knows of a document it has just made: the parent it read as the user, and that the
+ * document has no record links and no people yet. The page then reads neither again (NFR-PERF-02).
+ */
+export interface JustUploaded { storedWith: RecordRef }
+
+/** The links of a document just uploaded: its parent only, and no people. */
+function linksOfJustUploaded({ storedWith }: JustUploaded) {
+  return {
+    records: { ok: true as const, value: { storedWith, entries: [{ linkId: null, isParent: true, record: storedWith }] } },
+    people: { ok: true as const, value: [] },
+  };
+}
+
+/**
  * The page view of a document the user may open (DocumentPageView).
  * @param tenantHost the client tenant's SharePoint host, a setting; none in simulated mode, so no edit address (T084)
+ * @param justUploaded given only by the upload door, for the document it has just made
  */
-export async function documentViewOf(reader: RegisterReader, document: StoredRecord, fileFound: boolean, tenantHost?: string) {
+export async function documentViewOf(reader: RegisterReader, document: StoredRecord, fileFound: boolean, tenantHost?: string, justUploaded?: JustUploaded) {
   const settings = await readDocumentSettings(reader);
   if (!settings.ok) return settings;
   const types = typeValuesOf(settings.value);
-  const records = await linkedRecordsOf(reader, document);
+  const known = justUploaded === undefined ? undefined : linksOfJustUploaded(justUploaded);
+  const records = known?.records ?? await linkedRecordsOf(reader, document);
   if (!records.ok) return records;
-  const people = await linkedPeopleOf(reader, document.id);
+  const people = known?.people ?? await linkedPeopleOf(reader, document.id);
   if (!people.ok) return people;
   const responsibleId = textOf(document.responsiblePerson);
   const names = await hubUserNamesOf(reader, responsibleId === "" ? [] : [responsibleId]);

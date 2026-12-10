@@ -18,14 +18,6 @@ import type { StartedSystem } from "../helpers/started-system";
 export const DOCUMENT_CONTRACT = "specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml";
 export const UPLOAD_FOLDER = "data/synthetic/generated/uploads";
 
-/**
- * The document operations whose doors are still to be built: each answers 501 until its task lands (T043 to T091).
- * F-013's door inventory allows exactly these; the list only shrinks, and is empty when T091 is done.
- */
-export const DOCUMENT_DOORS_NOT_BUILT: readonly string[] = [
-  "listDocumentHistory", "changeDocumentResponsiblePerson",
-  "removeDocument",
-];
 
 // ---- the answer key, typed for what the tests read (the key itself is validated by T016's test) -----------------------
 
@@ -150,8 +142,8 @@ export const documentDoors = {
   tab: (system: StartedSystem, token: string, table: string, recordId: string, parameters: Parameters_ = {}, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/record-documents/${table}/${recordId}${queryOf(parameters)}`, { requestId }),
   get: (system: StartedSystem, token: string, address: DocumentAddress, requestId?: string) => callBackend(system, token, "GET", pathOf(address), { requestId }),
-  history: (system: StartedSystem, token: string, address: DocumentAddress, parameters: Parameters_ = {}) =>
-    callBackend(system, token, "GET", `${pathOf(address)}/history${queryOf(parameters)}`),
+  history: (system: StartedSystem, token: string, address: DocumentAddress, parameters: Parameters_ = {}, requestId?: string) =>
+    callBackend(system, token, "GET", `${pathOf(address)}/history${queryOf(parameters)}`, { requestId }),
   content: (system: StartedSystem, token: string, address: DocumentAddress, disposition?: "inline" | "attachment", requestId?: string) =>
     callBackend(system, token, "GET", `${pathOf(address)}/content${queryOf({ disposition })}`, { requestId }),
   settings: (system: StartedSystem, token: string) => callBackend(system, token, "GET", "/api/v1/document-settings"),

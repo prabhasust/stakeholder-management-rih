@@ -2,6 +2,8 @@
 //   POST /api/v1/documents                                     uploadDocument (T065)
 //   POST /api/v1/documents/{driveId}/{itemId}/label-retry      retryDocumentLabel (T066)
 //   PATCH /api/v1/documents/{driveId}/{itemId}                 changeDocument (T080)
+//   PUT /api/v1/documents/{driveId}/{itemId}/responsible-person changeDocumentResponsiblePerson (T091)
+//   POST /api/v1/documents/{driveId}/{itemId}/removal          removeDocument (T091)
 //
 // An upload takes these steps, in the contract's order:
 //   1 the body's shape, then size, file name and required fields: before the store is asked anything;
@@ -17,24 +19,30 @@
 // The scope, sensitivity and responsible person never come from the body: the contract's body has none of them.
 // Nothing is queued: a failed step saves nothing and the user tries again (Q6). The bytes are only passed on.
 import type { ChangeSetWrite, StoredRecord } from "../../../../connectors/record-store/port";
-import { decideAction } from "../../../../packages/access-model";
+import { decideAction, refusal } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { factsOf } from "../access/record-facts";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { kindWordOfTable, RECORD_KIND_WORDS, tableOfKindWord, type RecordKindWord } from "../documents/document-kinds";
 import { checkChangeAgainstLists, documentChangeOf, documentChangeWrites, heldValuesOf } from "../documents/document-change";
 import { historyWrite } from "../documents/document-history";
-import { documentViewOf, PAGE_DOCUMENT_FIELDS } from "../documents/document-page";
+import { documentViewOf, PAGE_DOCUMENT_FIELDS, type JustUploaded, type RecordRef } from "../documents/document-page";
 import { readDocumentSettings } from "../documents/document-settings";
 import { storeWithLabelPacing } from "../documents/label-pacing";
+import { mayRemoveDocument, type DocumentRemovalKind } from "../documents/removal-rights";
+import { mayHoldDocument } from "../documents/responsible-person";
 import { checkLimitsAndRequired, checkUpload, type UploadCheck, type UploadRequest } from "../documents/upload-checks";
 import { uploadIdOf } from "../documents/upload-id";
+import { recordDoorFieldsOf } from "../records/record-door-fields";
+import { accessOfNamedUser } from "../register/owners";
 import type { RegisterReader } from "../register/register-reads";
 import {
   notFound, problemOfRead, refusedField, refusedFor, unavailable, UUID, type DocumentDoorCall, type DocumentDoorOutcome,
   type DocumentDoorServices,
 } from "./document-door-call";
-import { changeStoredDocument, EDIT_RULE, keptReplyOf, pageReply, replyWithPage, writeDocumentChange } from "./document-write-call";
+import {
+  changeStoredDocument, EDIT_RULE, keptReplyOf, pageReply, replyWithPage, writeDocumentChange, type DocumentRule,
+} from "./document-write-call";
 import { keyOf, once, problem, readyReader, refusedAndLogged } from "./register-write-doors";
 
 // ---- POST /api/v1/documents: upload ----------------------------------------------------------------------------------
@@ -113,9 +121,14 @@ async function documentWithId(reader: RegisterReader, id: string) {
   return { ok: true as const, value: read.value[0] as StoredRecord | undefined };
 }
 
-/** The reply to an upload: the outcome and the document's page as the user now sees it. */
-async function uploadReply(services: DocumentDoorServices, reader: RegisterReader, document: StoredRecord, outcome: string): Promise<DocumentDoorOutcome> {
-  const view = await documentViewOf(reader, document, true, services.access.sharePointTenantHost);
+/**
+ * The reply to an upload: the outcome and the document's page as the user now sees it. For a document just made, the
+ * page takes the parent the door read and knows there are no links yet (`JustUploaded`).
+ */
+async function uploadReply(
+  services: DocumentDoorServices, reader: RegisterReader, document: StoredRecord, outcome: string, justUploaded?: JustUploaded,
+): Promise<DocumentDoorOutcome> {
+  const view = await documentViewOf(reader, document, true, services.access.sharePointTenantHost, justUploaded);
   // The document exists, but its page could not be read back: the user is told the outcome is not known, never "not saved".
   if (!view.ok) return problem("outcome_unknown");
   return { kind: "ok", status: 201, body: { outcome, document: view.value } };
@@ -157,6 +170,7 @@ interface StoredFile {
 /** Steps 5 to 7, once per Idempotency-Key. */
 async function storeUpload(
   services: DocumentDoorServices, call: DocumentDoorCall, reader: RegisterReader, upload: UploadBody, parent: StoredRecord, retentionLabelName: string,
+  storedWith: RecordRef,
 ): Promise<DocumentDoorOutcome> {
   const id = uploadIdOf({ userObjectId: call.claims.oid, parentTable: upload.parentKind, parentRecord: upload.parentId, title: upload.title, content: upload.content });
   const earlier = await documentWithId(reader, id);
@@ -195,7 +209,7 @@ async function storeUpload(
   }
   const recorded = await documentWithId(reader, id);
   if (!recorded.ok || recorded.value === undefined) return problem("outcome_unknown");
-  return uploadReply(services, reader, recorded.value, file.labelled ? "stored" : "stored_label_not_applied");
+  return uploadReply(services, reader, recorded.value, file.labelled ? "stored" : "stored_label_not_applied", { storedWith });
 }
 
 export async function uploadDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
@@ -218,7 +232,9 @@ export async function uploadDocumentDoor(services: DocumentDoorServices, call: D
   // The retention label is the last check, after the parent and the right to create (step 4).
   if (!checked.ok && checked.reason !== "no_retention_label") return refusalOf(checked);
 
-  const parent = await reader.readOne(upload.parentKind as TableName, upload.parentId, ["scope", "sensitivity"]);
+  // The parent's title is read with its level, so the reply's "Stored with" needs no second read.
+  const titleField = recordDoorFieldsOf(upload.parentKind)?.nameField;
+  const parent = await reader.readOne(upload.parentKind as TableName, upload.parentId, ["scope", "sensitivity", ...(titleField ? [titleField] : [])]);
   if (!parent.ok) return problemOfRead(reader, parent.failure, "one");
   if (parent.value === undefined) return notFound;
   const user = await reader.user();
@@ -228,7 +244,10 @@ export async function uploadDocumentDoor(services: DocumentDoorServices, call: D
   if (!checked.ok) return refusalOf(checked);
 
   const parentRecord = parent.value;
-  return once(services, call, idempotency.key, () => keptReplyOf(storeUpload(services, call, reader, upload, parentRecord, checked.retentionLabelName)));
+  const storedWith: RecordRef = {
+    table: upload.parentKind, recordId: upload.parentId, title: titleField ? String(parentRecord[titleField] ?? "").slice(0, 200) : "",
+  };
+  return once(services, call, idempotency.key, () => keptReplyOf(storeUpload(services, call, reader, upload, parentRecord, checked.retentionLabelName, storedWith)));
 }
 
 
@@ -299,6 +318,89 @@ export async function changeDocumentDoor(services: DocumentDoorServices, call: D
     // Nothing differs from what the document holds: nothing is written, and the page is the reply.
     if (writes.length === 0) return pageReply(services, call, address);
     const failed = await writeDocumentChange(reader, call.route.operation, row.id, writes);
+    return failed ?? pageReply(services, call, address);
+  });
+}
+
+// ---- PUT /api/v1/documents/{driveId}/{itemId}/responsible-person: hand the document over (T091) ---------------------
+
+/** The person named in a hand-over body, lower case; undefined when the body is not the contract's shape. */
+function namedPersonOf(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
+  const fields = body as Record<string, unknown>;
+  if (Object.keys(fields).some((name) => name !== "responsiblePerson")) return undefined;
+  const named = fields.responsiblePerson;
+  return typeof named === "string" && UUID.test(named) ? named.toLowerCase() : undefined;
+}
+
+/**
+ * F-006 `edit` on the document as the caller, on its version (If-Match). The named person must be able to hold it
+ * (`mayHoldDocument`, on their own access); otherwise `responsible_cannot_hold` and the earlier person is kept. The new
+ * person and a `responsible-changed` history row are written in one change set. Naming the person who already holds it
+ * writes nothing.
+ */
+export async function changeDocumentResponsiblePersonDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  const named = namedPersonOf(call.body);
+  if (named === undefined) return refusedField("responsiblePerson");
+  return changeStoredDocument(services, call, EDIT_RULE, async ({ reader, row, address }) => {
+    const earlier = String(row.responsiblePerson ?? "").toLowerCase();
+    if (named === earlier) return pageReply(services, call, address);
+    if (services.groupsOfNamedUser === undefined) return unavailable;
+    const user = await reader.user();
+    const namedAccess = named === user.hubUserId.toLowerCase() ? user : accessOfNamedUser(services.groupsOfNamedUser, reader.request.settings, named);
+    if (!mayHoldDocument(namedAccess, factsOf("document", row))) return refusedFor("responsible_cannot_hold");
+
+    const version = String(row.version);
+    const failed = await writeDocumentChange(reader, call.route.operation, row.id, [
+      { action: "update", table: "document", id: row.id, version, changes: { responsiblePerson: named } },
+      historyWrite(row.id, version, { action: "responsible-changed", field: "responsiblePerson", fromValue: earlier, toValue: named }, user.hubUserId, new Date()),
+    ]);
+    return failed ?? pageReply(services, call, address);
+  });
+}
+
+// ---- POST /api/v1/documents/{driveId}/{itemId}/removal: soft delete or archive (T091) -------------------------------
+
+/** The contract's removal words, and the F-006 removal kind each one asks for. */
+const REMOVAL_KIND_OF: Readonly<Record<"soft-deleted" | "archived", DocumentRemovalKind>> = { "soft-deleted": "soft-delete", archived: "archive" };
+
+/** The removal a body asks for; undefined when the body is not the contract's shape. */
+function removalAskedOf(body: unknown): "soft-deleted" | "archived" | undefined {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
+  const fields = body as Record<string, unknown>;
+  if (Object.keys(fields).some((name) => name !== "kind")) return undefined;
+  return fields.kind === "soft-deleted" || fields.kind === "archived" ? fields.kind : undefined;
+}
+
+/**
+ * The removal rule: F-006 `delete` on the document, narrowed to the one role of the kind asked for (BRU-010: the S&E
+ * Lead soft deletes, the Data Steward archives; `removal-rights.ts`).
+ */
+function removalRule(kind: DocumentRemovalKind): DocumentRule {
+  return {
+    action: "delete",
+    decide: (user, row) => {
+      const facts = factsOf("document", row);
+      return mayRemoveDocument(user, kind, facts) ? decideAction(user, "delete", { ...facts, removalKind: kind }) : refusal("action_not_allowed");
+    },
+  };
+}
+
+/**
+ * Sets `state` archived with the removal asked for, and its history row, in one change set. Nothing is deleted: the
+ * links, labels and history stay, and the file stays in the document store (F-007 has no delete). No door brings a
+ * document back in this build (DEC-F024-05); any further change is `document_removed`.
+ */
+export async function removeDocumentDoor(services: DocumentDoorServices, call: DocumentDoorCall): Promise<DocumentDoorOutcome> {
+  const asked = removalAskedOf(call.body);
+  if (asked === undefined) return refusedField("kind");
+  return changeStoredDocument(services, call, removalRule(REMOVAL_KIND_OF[asked]), async ({ reader, row, address }) => {
+    const user = await reader.user();
+    const version = String(row.version);
+    const failed = await writeDocumentChange(reader, call.route.operation, row.id, [
+      { action: "update", table: "document", id: row.id, version, changes: { state: "archived", removal: asked } },
+      historyWrite(row.id, version, { action: asked }, user.hubUserId, new Date()),
+    ]);
     return failed ?? pageReply(services, call, address);
   });
 }

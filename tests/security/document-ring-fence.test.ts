@@ -99,7 +99,7 @@ describe("TS-04 the canaries reach no user outside their scope (FS-ACC-03, IT-30
       const askBoth = async (ask: (target: typeof address, id: string) => Promise<DoorReply>) => [await ask(address, requestId), await ask(random, requestId)];
       for (const [name, ask] of Object.entries({
         page: (target: typeof address, id: string) => documentDoors.get(system, token, target, id),
-        history: (target: typeof address) => documentDoors.history(system, token, target),
+        history: (target: typeof address, id: string) => documentDoors.history(system, token, target, {}, id),
         content: (target: typeof address, id: string) => documentDoors.content(system, token, target, "attachment", id),
       })) {
         const [hidden, missing] = await askBoth(ask);

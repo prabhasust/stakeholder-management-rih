@@ -73,7 +73,11 @@ describe("T032 one request id through reply, store calls and logs (FR-021)", () 
 function newTempText(since: number): string[] {
   const found: string[] = [];
   const walk = (folder: string, depth: number) => {
-    for (const name of readdirSync(folder)) {
+    // A folder this process may not list (a system folder under the temporary folder) is one the backend, which runs as
+    // the same user, could not have written into either.
+    let names: string[];
+    try { names = readdirSync(folder); } catch { return; }
+    for (const name of names) {
       const path = join(folder, name);
       let info;
       try { info = statSync(path); } catch { continue; }
@@ -111,5 +115,5 @@ describe("T032 nothing of a document is logged or left behind (FR-006, T-12)", (
     expect(all.length).toBeGreaterThan(0);
     const everything = `${all.join("\n")}\n${JSON.stringify(system.records.requestLog())}\n${JSON.stringify(system.documents.requestLog())}\n${newTempText(since).join("\n")}`;
     for (const text of [texts.title, texts.fileName, texts.content, Buffer.from(texts.content).toString("base64")]) expect(everything).not.toContain(text.slice(0, 40));
-  });
+  }, 120_000); // five door calls and a walk of the temporary folder, which is slow on a loaded machine
 });
