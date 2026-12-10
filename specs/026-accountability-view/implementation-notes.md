@@ -175,3 +175,4 @@ link starts after the last real row shown. Used by both paging callers (`operati
 - T024 — 10 Dec — `npm run -s type-check`, `npm run -s lint` pass. Its test T021 goes green with the list door (T032); the cursor is bound to the user and the query as sent (page size as sent, or "default"), so it is checked before any store read.
 - T025 — 10 Dec — type check and lint pass. Its tests (T018, T022, T023 parts) go green with the doors (T032 to T048).
 - T026 — 10 Dec — `npx vitest run tests/system/accountability-read-only.test.ts` — 7 passed (fail first at T020: the GET routes were not in place). Contract checks `served-contracts`, `record-door-conventions` pass. Until T048, `door-inventory.test.ts` and the probe tests that run every record door see the 501 doors as findings, as T016 and T017 do.
+- T027 — 10 Dec — (`npx vitest run --maxWorkers=3` of the four Phase 4 Vitest files, 10 Dec, Observed): 3 failed, every door answers 501.
