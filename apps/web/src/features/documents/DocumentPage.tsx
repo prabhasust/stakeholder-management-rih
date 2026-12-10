@@ -7,6 +7,8 @@
 // - A document being moved shows only M-19 and a way back (FR-020).
 // - T082: "Change details" (UI-04) opens over the page for a user who may change the document.
 // - T086: "Edit in Microsoft 365" opens the edit address in a new tab, only when the backend gives one.
+// - T093: "Hand over" (UI-06), "Soft delete" or "Archive" (UI-07), each only when the backend allows it, and the History
+//   section. A soft-deleted or archived document says M-18 and offers no change.
 // Open and Download fetch the bytes as the user through the hub's content door, which sends them with the safe headers; the
 // hub keeps no copy. A title or file name is always text, never markup (FR-006).
 import { useEffect, useState } from "react";
@@ -27,8 +29,11 @@ import { riskPathOf } from "../risks/risk-paths";
 import { arrivalWordsFor, dropArrivalWords } from "./document-arrival";
 import type { DocumentPageView, RecordKind } from "./document-client";
 import { ChangeDetailsDialog } from "./ChangeDetailsDialog";
+import { DocumentHistory } from "./DocumentHistory";
 import { DocumentLabels } from "./DocumentLabels";
+import { HandOverDialog } from "./HandOverDialog";
 import { EndLinkButton, LinkPersonDialog, LinkRecordDialog } from "./LinkDialogs";
+import { REMOVAL_ACTION_WORDS, RemovalDialog, type RemovalKind } from "./RemovalDialog";
 import { documentMessage, documentTypeLook } from "./document-messages";
 import { documentPagePathOf } from "./document-paths";
 import { useDocumentClient } from "./document-session";
@@ -147,7 +152,7 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
   // The file is known to be gone when the page offers no Open: anyone who may see the page may open its file (FR-015).
   const [fileGone, setFileGone] = useState(!view.actions.open);
   const [failed, setFailed] = useState<string>();
-  const [dialog, setDialog] = useState<"change" | "record" | "person">();
+  const [dialog, setDialog] = useState<"change" | "record" | "person" | "handOver" | RemovalKind>();
   // The words an upload left for this page (M-01, M-02 or M-26), shown while the page is open.
   const pagePath = documentPagePathOf(view.driveId, view.itemId);
   const [arrival] = useState(() => arrivalWordsFor(pagePath));
@@ -176,27 +181,36 @@ function DocumentContent({ view, reload }: { view: DocumentPageView; reload: () 
       {view.actions.change && <SecondaryButton label="Change details" onClick={() => setDialog("change")} />}
       {view.actions.link && <SecondaryButton label="Link a record" onClick={() => setDialog("record")} />}
       {view.actions.link && <SecondaryButton label="Link a person" onClick={() => setDialog("person")} />}
+      {view.actions.handOver && <SecondaryButton label="Hand over" onClick={() => setDialog("handOver")} />}
+      {view.actions.softDelete && <SecondaryButton label={REMOVAL_ACTION_WORDS["soft-deleted"]} onClick={() => setDialog("soft-deleted")} />}
+      {view.actions.archive && <SecondaryButton label={REMOVAL_ACTION_WORDS.archived} onClick={() => setDialog("archived")} />}
     </>
   );
+  const closeDialog = () => setDialog(undefined);
+  const afterChange = () => { setDialog(undefined); reload(); };
   return (
     <article data-testid="document-page" className="register-record">
       <WorkRecordHighlights title={view.details.title} kind="document" sensitivity={view.sensitivity} facts={factsOf(view)} actions={actions} />
       {arrival !== undefined && <p role="status" data-testid="document-arrival">{arrival}</p>}
       {fileGone && <p role="status">{documentMessage("file_missing", { personName: responsibleName })}</p>}
       {failed !== undefined && <p role="alert">{failed}</p>}
+      {view.state !== "active" && <p role="status" data-testid="document-removed">{documentMessage("document_removed")}</p>}
       <div className="register-columns">
         <div className="register-column-main">
           <Details view={view} />
           <LinkedRecords view={view} reload={reload} />
           <LinkedPeople view={view} reload={reload} />
+          <DocumentHistory view={view} />
         </div>
         <div className="register-column-side">
           <DocumentLabels labels={view.labels} />
         </div>
       </div>
-      {dialog === "change" && <ChangeDetailsDialog view={view} onDone={() => { setDialog(undefined); reload(); }} onClose={() => setDialog(undefined)} />}
-      {dialog === "record" && <LinkRecordDialog view={view} onDone={() => { setDialog(undefined); reload(); }} onClose={() => setDialog(undefined)} />}
-      {dialog === "person" && <LinkPersonDialog view={view} onDone={() => { setDialog(undefined); reload(); }} onClose={() => setDialog(undefined)} />}
+      {dialog === "change" && <ChangeDetailsDialog view={view} onDone={afterChange} onClose={closeDialog} />}
+      {dialog === "record" && <LinkRecordDialog view={view} onDone={afterChange} onClose={closeDialog} />}
+      {dialog === "person" && <LinkPersonDialog view={view} onDone={afterChange} onClose={closeDialog} />}
+      {dialog === "handOver" && <HandOverDialog view={view} onDone={afterChange} onClose={closeDialog} />}
+      {(dialog === "soft-deleted" || dialog === "archived") && <RemovalDialog view={view} kind={dialog} onDone={afterChange} onClose={closeDialog} />}
     </article>
   );
 }

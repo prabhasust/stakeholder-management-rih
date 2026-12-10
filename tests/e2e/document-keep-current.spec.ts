@@ -45,7 +45,8 @@ async function openDocument(page: Page, persona: string, caseId: string): Promis
   await signInAsSeeded(page, userOf(persona));
   await moveTo(page, pagePathOf(caseId));
   const view = page.getByTestId("document-page");
-  await expect(view).toBeVisible();
+  // The first page of a run also loads the page code, which can take longer than the usual 5 s.
+  await expect(view).toBeVisible({ timeout: 30_000 });
   return view;
 }
 

@@ -36,3 +36,27 @@
   flex-wrap: wrap;
   gap: var(--space-1);
 }
+
+/* T093: one History entry, what happened over who and when, then the earlier and new values. */
+.documents-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.documents-history-item p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.documents-history-headline {
+  font-weight: var(--font-weight-medium);
+}
+
+.documents-history-meta {
+  color: var(--component-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-body);
+}
