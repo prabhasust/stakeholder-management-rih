@@ -53,6 +53,21 @@ control route `PUT /v1/mock-runs/{runId}/fault` (`MockRunManager.setFault`; mode
 | TS-34 | FR-016; Story 5 sc. 3; SC-007 | sandbox (a person) | two seeded users open one linked Word file for editing at once in the UST tenant and both edit; the person records the result in `sandbox-handoff.md` | not recorded |
 | TS-35 | FR-006, FR-015; A-06; DEC-F024-07; T-06 | sandbox (a person) | a person confirms that Microsoft 365's built-in malware detection in SharePoint is on for the document libraries the hub uses (the UST tenant), and records what they saw in `sandbox-handoff.md`; no scanner is built or called by the hub | not recorded; scanning off |
 
+## As built (T102, 10 Dec 2026)
+
+- **Where each row lives:** every TS row has its file, named in the file's first comment by its TS id (`grep -rl "TS-NN"
+  tests`). TS-28 is `tests/e2e/document-accessibility.spec.ts`; TS-29 is `tests/e2e/document-screenshots.spec.ts`
+  (`npm run test:e2e:shots-documents`), with the review checks of T098 in `tests/e2e/document-screen-review.spec.ts`.
+- **TS-24 in part:** the cascade selection by parent (CR-F024-02 A) and the rule that a linked person's or further record's
+  change holds no move are tested (`record-store-f024-cascade.test.ts`, `document-cascade.test.ts`). `state: moving`
+  (M-19) from the backend is not built, because the hub cannot read held moves (owner decision of 10 Dec; T090 open). The
+  web app's M-19 page is tested with the reply replaced in the browser (`document-keep-current.spec.ts`).
+- **TS-30 counting:** one change set is one store call, and access-log writes are counted on their own line with a stated
+  number per door (coordinator decision of 10 Dec, T091). The 95% measure over many loads is deferred to the end-to-end pass
+  (WVR-PERF-01).
+- **TS-33:** `tests/integration/document-offline.test.ts` with `vitest.f024-offline.config.ts`, in seven runs.
+- **TS-34, TS-35:** a person, in `sandbox-handoff.md`.
+
 ## Coverage
 
 | Requirement | Tests |

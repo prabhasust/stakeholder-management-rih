@@ -1,6 +1,6 @@
 # Quickstart — validate F-024 in simulated mode
 
-**Status**: Ready for review. A run guide, not code. Details: `contracts/`, `data-model.md`, `test-strategy.md`.
+**Status**: Ready for review; as built at T102. A run guide, not code. Details: `contracts/`, `data-model.md`, `test-strategy.md`.
 
 ## Prerequisites
 - Node.js 24.18.0 and npm 11.16.0 (`package.json` engines); `npm ci`.
@@ -29,6 +29,11 @@
 `npm run build`, `npm run lint`, `npm run type-check`, `npm test -- tests/contract/document-bff-contract.test.ts`
 (first), `npm test -- tests/system/document- tests/security/document-`, `npm run probe`,
 `npm run test:e2e -- tests/e2e/document-`, `npm run test:perf:documents`.
+
+As built (T102): the browser filter `npm run test:e2e -- tests/e2e/document-` also runs the picture review checks
+(`document-screen-review.spec.ts`, T098). The review pictures are taken with `npm run test:e2e:shots-documents`
+(`evidence/screens/`, 117 pictures; T097). The pack is version 2.17.0. In simulated mode "Edit in Microsoft 365" is
+never shown (scenario 7 holds for every user); the real link is a sandbox step (`sandbox-handoff.md`).
 
 ## Sandbox (a person, not the agent)
 TS-34 co-authoring, TS-35 (SharePoint's built-in malware detection is on; DEC-F024-07, OI-F024-09) and OI-F024-03/-04

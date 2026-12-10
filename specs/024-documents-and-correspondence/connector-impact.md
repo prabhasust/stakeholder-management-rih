@@ -16,6 +16,14 @@ the catalogue); CON-12 sends a document id and label ids (`general`; the catalog
 `["general", "security"]` for SYS-010, **Observed**, so the data-class filter passes, F-008 FR-019); CON-08 sends
 `general` and `general-personal` fields.
 
+## As built (T102, 10 Dec 2026)
+
+As planned, with two notes. The records mock rules keep the ids RS-24 to RS-26 on this branch; on the base F-025 has since
+taken RS-24, so the three move to the next free ids at the base merge (coordinator). No held-move read was added to CON-08
+(owner decision of 10 Dec; FR-020 interim), so the documents tab and page rely on RS-16. CON-05 port 1.1.0, the
+retention label in the store step and `relabelDocument` are built as planned; F-018 capture now waits 1 s and stores once
+more when a label call is throttled (coordinator decision of 10 Dec, T048), with the label connector limit unchanged.
+
 ## Sources used
 
 As `plan.md` "Sources used".

@@ -4986,7 +4986,8 @@ need the three regenerated statuses and the setting value set back.
 
 **Source**: `specs/024-documents-and-correspondence/plan.md`, ADR-F024-01 to ADR-F024-07, CR-F024-01 to CR-F024-06,
 contracts `document-bff.openapi.yaml` (15 operations), `document-settings.schema.json`, `document-screens-ui.md`.
-**Status**: Proposed. Nothing is built yet; the implement stage checks this section against the code.
+**Status**: Built in simulated mode (implement stage, 10 Dec 2026). Section 20.7 lists where the code differs from the text
+below, and who decided each; where they differ, 20.7 wins.
 
 ### 20.1 Context (delta)
 
@@ -5202,7 +5203,28 @@ Store down -> 503, nothing changed
 3. No data migration in simulated mode: the new columns and tables hold only F-024 rows; F-018 attachments return to
    the sensitivity label only.
 
-### 20.7 Sources
+### 20.7 As built (implement stage, 10 Dec 2026)
+
+**Source**: `specs/024-documents-and-correspondence/implementation-notes.md` (Decisions, Progress) and `evidence/defects.md`.
+Where the code differs from 20.1 to 20.6, this list wins. Each line names who decided.
+
+| # | What is built | Differs from | Decided by |
+|---|---|---|---|
+| 1 | Held moves are **not read**: no record-store route lists them (RS-16). The tab and the page rely on RS-16, which hides a document in a held move from anyone who cannot see both its old and new level. `state: moving` (M-19) is not answered by the backend; the web app still shows M-19 when a page reply carries it. | 20.3 flows 1 and 2; S2 "held moves whereIn ids"; S3 "held move for it"; S5 | Owner, 10 Dec (interim kept for the pilot; post-pilot change request on F-005 and F-006); T090 left open |
+| 2 | The three document settings come from the settings read every request already makes (`readDocumentSettings` over `readSettingText`), not from a second `whereIn` read. | S1 "read the three settings"; NFR-PERF-02 budget line | Builder (T091, to stay inside the budget) |
+| 3 | Store calls are counted as the approved verification plan counts `openDocumentContent`: one change set is one call, and access-log writes are counted on their own line. `uploadDocument` makes 8 store calls and 2 log writes (budget 9). | — (counting rule only; no budget changed) | Coordinator under DLG-001 (T091, T031) |
+| 4 | Soft delete (S&E Lead) and archive (Data Steward) are told apart by F-024's own `mayRemoveDocument` (`documents/removal-rights.ts`) after F-006's decision; F-006 is unchanged. | — (where the rule lives) | Builder (T008, T014); a person may move it into F-006 at G5 |
+| 5 | Capture (F-018) paces its label calls: on a `throttled` label reply it waits 1 s and stores once more under the same id. The label connector limit is unchanged. | — (new behaviour in F-018's capture) | Coordinator under DLG-001 (T048) |
+| 6 | "Link a document" (UI-05 B) finds the document through the record it is stored with (kind, record search, then that record's documents). There is no document search door. | UI-05 B "choose a document" | Coordinator under DLG-001 (follow-up for the code gate) |
+| 7 | In simulated mode `editAddress` is null for every user (the pack's stored host is `simulated.invalid`), so "Edit in Microsoft 365" is hidden. The real link is proven in sandbox by a person (`sandbox-handoff.md`). | — | Coordinator under DLG-001 (T083, T084) |
+| 8 | The document page header holds Open, Download and "Edit in Microsoft 365"; the changes (Change details, Link a record, Link a person, Hand over, Soft delete or Archive) sit in an action bar under it, as UI-02 says. "Try the label again" is in the Labels section. | — (matches UI-02) | Builder (T098 picture review) |
+| 9 | The records mock rules RS-24 (parent fixed), RS-25 (link at the same level) and RS-26 (history create and read only) keep these ids on this branch; on the base F-025 has since taken RS-24, so they move to the next free ids at the base merge. | 20.2 CON-08 line | Coordinator (base merge) |
+
+Built files (as in 20.2, plus): `services/bff/src/api/document-door-call.ts`, `document-write-call.ts`,
+`document-door-registry.ts`; `services/bff/src/documents/document-address.ts`, `document-change.ts`, `edit-address.ts`,
+`label-pacing.ts`, `removal-rights.ts`, `responsible-person.ts`, `documents-gateway.ts`.
+
+### 20.8 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
