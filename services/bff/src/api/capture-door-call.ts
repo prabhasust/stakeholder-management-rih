@@ -6,6 +6,7 @@ import { refusal } from "../../../../packages/access-model";
 import { refuse } from "../access/access-logging-steps";
 import { storeTableOf } from "../access/record-facts";
 import type { VerifiedClaims } from "../auth/token-verifier";
+import type { AiCaptureServices } from "../capture/ai/ai-capture-services";
 import { mayUseCapture } from "../capture/capture-access";
 import { createRegisterReader, type RegisterReader } from "../register/register-reads";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
@@ -15,7 +16,7 @@ export type CaptureOperation =
   | "getCaptureSettings" | "saveToCaptureInbox" | "addNotesToCaptureInbox" | "listCaptureItems" | "getCaptureCount"
   | "openCaptureItem" | "getCaptureItemSource" | "confirmCaptureItem" | "dismissCaptureItem" | "getCalendarMatching"
   | "setCalendarMatching" | "runCalendarMatching" | "retryWaitingAttachments" | "getMyAttachmentStatus"
-  | "getMyCaptureRate" | "listInteractionDocuments";
+  | "getMyCaptureRate" | "listInteractionDocuments" | "requestCaptureProposal" | "finishCaptureFollowUps";
 
 /** One door of the contract, as the server routes it. */
 export interface CaptureRoute {
@@ -34,6 +35,11 @@ export interface CaptureDoorServices extends RegisterDoorServices {
   calendarMatchingSwitchedOn: boolean;
   /** F-008's outbox, where `record.change` and support alerts go. */
   securityEvents?: SecurityEventOutbox;
+  /**
+   * F-020: what the AI capture doors are given (CON-11 and the user's assistant token). Absent when there is no assistant: the
+   * proposal door then answers `not_available` (fail closed). Typed in `capture/ai/` so this file never names the assistant.
+   */
+  ai?: AiCaptureServices;
 }
 
 export interface CaptureDoorCall {

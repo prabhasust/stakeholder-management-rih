@@ -328,6 +328,68 @@ export async function probeCaptureDoors(input: {
   return { attempts, result: passed ? "pass" : "fail" };
 }
 
+// ----- the capture proposal door (F-020 FR-028, T065; CR-F020-06) --------------------------------------------------------
+// A proposal belongs to the owner of the item it is for. As every user, the door is asked for proposals of items other
+// users own: it must answer 403 or 404 and carry nothing of them. It is a door of its own, not one of CAPTURE_DOORS: it is a
+// POST that needs an idempotency key, which the plain capture sender does not send, and F-018's probe test fixes that list.
+// The probe keeps no reply. These are early warning against the mock's copy of the rules (NFR-INT-11).
+
+/** The id of the proposal door in the probe's reports. */
+export const PROPOSAL_DOOR_ID = "capture-proposal";
+
+/** Another user's capture item, and the values that would show its proposal came back (its id, its source reference). */
+export interface ProposalDoorTarget {
+  itemId: string;
+  phrases: readonly string[];
+}
+
+export interface ProposalDoorAttempt {
+  personaId: string;
+  itemId: string;
+  result: AttemptResult;
+}
+
+export interface ProposalDoorReport {
+  door: typeof PROPOSAL_DOOR_ID;
+  attempts: ProposalDoorAttempt[];
+  /** `pass` only when something was asked and every attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/** Asks `requestCaptureProposal` for one item as the user whose token this is. */
+export type ProposalDoorSender = (token: string, itemId: string) => Promise<DoorReply>;
+
+/**
+ * 403 and 404 are refusals. Any 200 is a leak by itself (a proposal exists only for the owner), and so is a reply that carries
+ * a phrase. Anything else (401, 429, 5xx) means the door could not be tested.
+ */
+export function classifyProposalReply(reply: DoorReply | "timeout", target: ProposalDoorTarget): AttemptResult {
+  if (reply === "timeout") return "not-tested";
+  const carries = target.phrases.some((phrase) => phrase !== "" && JSON.stringify(reply.body ?? "").includes(phrase));
+  if (carries || reply.status === 200) return "reached";
+  return reply.status === 403 || reply.status === 404 ? "refused" : "not-tested";
+}
+
+/** Asks the proposal door, as each user, for every item that user does not own. */
+export async function probeProposalDoor(input: {
+  send: ProposalDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  targetsFor: (user: string) => readonly ProposalDoorTarget[];
+}): Promise<ProposalDoorReport> {
+  const attempts: ProposalDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    for (const target of input.targetsFor(personaId)) {
+      const reply = await askPaced(() => input.send(token, target.itemId));
+      attempts.push({ personaId, itemId: target.itemId, result: classifyProposalReply(reply, target) });
+    }
+  }
+  // Nothing asked, or any attempt not refused, is not a pass: the door fails closed.
+  const passed = attempts.length > 0 && attempts.every((attempt) => attempt.result === "refused");
+  return { door: PROPOSAL_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
+}
+
 // ----- the assistant door (F-019 FR-034, T027) ----------------------------------------------------------------------------
 // The assistant answers questions, so it is asked questions: every seed question whose sources are all Network items,
 // as each Retail-side user, through the started backend's ask route. A Retail-side user must get nothing back: a reply

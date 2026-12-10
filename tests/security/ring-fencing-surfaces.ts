@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-028" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -233,6 +233,19 @@ export const CAPTURE_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "A flow, a reason and a time inside the managed service; no content, name or address" },
   { id: "capture-logs-and-diagnostics", builtBy: "F-018", checkedBy: "tests/security/capture-note-text.test.ts",
     roleRule: "Request ids and outcomes only; no content and no note text" },
+];
+
+/**
+ * F-020's AI capture surfaces (FR-028, NFR-RF-01; ring-fencing-residency.md section 1; CR-F020-06; T065). In their own list,
+ * as F-014's and F-018's are. Each is run by `tests/security/ai-capture-ring-fence.test.ts` (the probe and the canary sweep).
+ */
+export const AI_CAPTURE_SURFACES: readonly RingFencingSurface[] = [
+  { id: "ai-proposal", builtBy: "F-020", checkedBy: "tests/security/ai-capture-ring-fence.test.ts",
+    roleRule: "The item's owner only, with a capture role; every proposed person, organisation, topic and owner is checked as the user and dropped without a trace when they may not open it; sentiment only with the column profile" },
+  { id: "ai-suggestion-log", builtBy: "F-020", checkedBy: "tests/security/ai-capture-no-leak.test.ts",
+    roleRule: "No reading screen; the store reads rows as the user, so while the item is open they are its owner's alone; only the log writer writes, and a sentiment read is logged" },
+  { id: "draft-commitments", builtBy: "F-020", checkedBy: "tests/security/ai-capture-checks-access.test.ts",
+    roleRule: "Only for a user with the capture role and the right to create commitments; an owner is proposed only if the user may open that person; until confirm the draft is as private as the item" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

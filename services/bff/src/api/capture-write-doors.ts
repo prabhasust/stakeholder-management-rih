@@ -10,6 +10,7 @@ import {
   currentDecision, runMatching, setDecision, type MatchingContext, type MatchingDecision,
 } from "../capture/calendar-matching";
 import { mayAddNotes } from "../capture/capture-access";
+import { runFollowUps } from "../capture/ai/follow-ups";
 import { confirmCapture, decideConfirm } from "../capture/confirm-capture";
 import { retryDue } from "../capture/waiting-attachments";
 import { dismissCapture, readItemToDismiss } from "../capture/dismiss-capture";
@@ -27,7 +28,8 @@ import type { RegisterReader } from "../register/register-reads";
 
 const REFERENCE = /^[A-Za-z0-9=+/_-]{1,512}$/;
 const MAX_NOTE_CHARACTERS = 4_000;
-const CONFIRM_PROPERTIES = ["type", "occurredAt", "subject", "fields", "people", "topics", "scope", "sensitivity", "attachments"];
+// `ai` is F-020's optional part (CR-F020-03 a). Its own shape is checked by `aiPartOf`.
+const CONFIRM_PROPERTIES = ["type", "occurredAt", "subject", "fields", "people", "topics", "scope", "sensitivity", "attachments", "ai"];
 const CONFIRM_REQUIRED = ["type", "occurredAt", "subject", "people", "scope", "sensitivity"];
 
 const NOTES_TOO_LONG: RegisterDoorOutcome = {
@@ -110,6 +112,7 @@ export function saveContextOf(services: CaptureDoorServices, call: CaptureDoorCa
     mail: services.access.sources?.mailFor(call.claims, call.requestId),
     calendar: services.access.calendarFor?.(call.claims, call.requestId),
     matchingSwitchedOn: services.calendarMatchingSwitchedOn,
+    access: services.access,
   };
 }
 
@@ -154,10 +157,10 @@ export const confirmCaptureItemDoor: CaptureDoor = async (services, call, reader
   if ("refusal" in decided) return decided.refusal;
   const key = call.headers.idempotencyKey!;
   const send = { claims: call.claims, operation: call.route.operation, id: itemId, key };
-  const { mail, securityEvents, now } = saveContextOf(services, call, reader);
+  const { mail, securityEvents, now, userAddress } = saveContextOf(services, call, reader);
   return once(services, call, key, () =>
     confirmCapture(
-      { reader, mail, securityEvents, now, documents: services.access.documentStoreFor?.(call.claims, call.requestId) },
+      { reader, userAddress, mail, securityEvents, now, documents: services.access.documentStoreFor?.(call.claims, call.requestId) },
       decided, { version: versionOf(call)!, send, services },
     ));
 };
@@ -247,6 +250,21 @@ export const runCalendarMatchingDoor: CaptureDoor = async (services, call, reade
   const invalid = headerProblem(call, false);
   if (invalid) return invalid;
   return once(services, call, call.headers.idempotencyKey!, () => replyOfRun(services, call, reader));
+};
+
+/**
+ * POST /capture/ai-follow-ups/runs (F-020, ADR-F020-04): finishes the second phase of the user's confirmed items. The body is
+ * empty. Keyed as a run is: the web app sends a new key with each tick, so each tick is a new run.
+ */
+export const finishCaptureFollowUpsDoor: CaptureDoor = async (services, call, reader) => {
+  const invalid = headerProblem(call, false);
+  if (invalid) return invalid;
+  const bodyIsEmpty = call.body === undefined || (typeof call.body === "object" && call.body !== null && Object.keys(call.body).length === 0);
+  if (!bodyIsEmpty) return refused("body");
+  return once(services, call, call.headers.idempotencyKey!, async () => {
+    const { securityEvents, now } = saveContextOf(services, call, reader);
+    return { kind: "ok", body: await runFollowUps({ reader, securityEvents, now, services }) };
+  });
 };
 
 /** POST /capture/waiting-attachments/retries: the reply is counts only, never a file name. Keyed as a run is. */

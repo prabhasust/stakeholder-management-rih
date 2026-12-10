@@ -50,6 +50,16 @@ export function prepareOwnedCreate(callerId: string, entitySet: string, body: Co
   return String(named).toLowerCase() === bindOf(callerId) ? { body } : { refusal: notFoundReply(), body };
 }
 
+/**
+ * F-020 (ADR-F020-04, step 2c): the one change a confirmed item still takes. When the second phase of a confirm is done, the
+ * owner empties the item's `aiProposal` (it held `confirming`). Nothing else on a confirmed or dismissed item changes.
+ * ASSUMPTION (T052): the plan's step 2c needs this; the real store's matching rule is to be settled by a change request.
+ */
+function finishesSecondPhase(row: StoredRow, body: ColumnValues): boolean {
+  const names = Object.keys(body);
+  return row.columns.srih_status === "confirmed" && names.length === 1 && names[0] === "srih_aiproposal" && body.srih_aiproposal === null;
+}
+
 /** The changes even the owner may not make (data-model §2 and §3). Asked after the row was found as the owner's own. */
 export function refuseOwnedChange(row: StoredRow, body: ColumnValues): Reply | undefined {
   const column = ownerColumnOf(row.entitySet);
@@ -57,7 +67,7 @@ export function refuseOwnedChange(row: StoredRow, body: ColumnValues): Reply | u
   if (OWNER_BIND in body && String(body[OWNER_BIND]).toLowerCase() !== bindOf(String(row.columns[column]))) {
     return refusedByRule("srih_user", "A row is not given to another user.");
   }
-  if (row.entitySet === CAPTURE_ITEMS && row.columns.srih_status !== "new") {
+  if (row.entitySet === CAPTURE_ITEMS && row.columns.srih_status !== "new" && !finishesSecondPhase(row, body)) {
     return refusedByRule("srih_status", "A confirmed or dismissed capture item is not changed.");
   }
   const edited = Object.keys(body).find((name) => !(name === "statecode" && body[name] === ARCHIVED_STATE));

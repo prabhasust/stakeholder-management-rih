@@ -7,15 +7,28 @@ import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { ITEM_CLOSED } from "../api/capture-refusals";
 import { noteSent, wasSent, type Send } from "../api/interaction-retries";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "../api/register-door-call";
-import { problem, problemOfWrite } from "../api/register-write-doors";
+import { problem, problemOfWrite, unavailable } from "../api/register-write-doors";
 import type { RegisterReader } from "../register/register-reads";
+import { closeOpenRows } from "./ai/ai-suggestion-log";
+import { isCurrentVersion } from "./ai/proposal-state";
 import type { CaptureAccess } from "./capture-access";
 import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
 import { EMPTIED_VALUES } from "./inbox-items";
 import { readItemToChange } from "./item-to-change";
 
 export const readItemToDismiss = (reader: RegisterReader, itemId: string) =>
-  readItemToChange(reader, "dismissCaptureItem", itemId, ["status", "scope", "sensitivity"]);
+  readItemToChange(reader, "dismissCaptureItem", itemId, ["status", "scope", "sensitivity", "aiProposal"]);
+
+/**
+ * F-020 (CR-F020-03 c, FR-014, FR-016): every row of the item's proposal is recorded `rejected` and emptied, by the log writer,
+ * before the item is emptied. If the rows cannot be closed the item is left as it was, so a dismissal never leaves a row
+ * with a value and no item to say it was dismissed. An item with no proposal has no rows, and the writer is not asked.
+ */
+async function closeLogRows(reader: RegisterReader, services: RegisterDoorServices, itemId: string): Promise<RegisterDoorOutcome | undefined> {
+  const closed = await closeOpenRows(reader, services.access, itemId);
+  if (closed === "no_writer") return unavailable;
+  return closed === undefined ? undefined : problemOfWrite(reader, closed);
+}
 
 export async function dismissCapture(
   recording: CaptureRecording, item: StoredRecord,
@@ -27,13 +40,16 @@ export async function dismissCapture(
     // The answer to a send whose dismiss happened but whose reply was lost.
     return item.status === "dismissed" && wasSent(services, send) ? dismissed(item.version) : ITEM_CLOSED;
   }
-  if (item.version !== version) return problem("conflict");
+  // F-020: the version before a proposal request's claim is still the item's; the write below uses the item's own current version.
+  if (!isCurrentVersion(item, version)) return problem("conflict");
 
+  const notClosed = await closeLogRows(reader, services, item.id);
+  if (notClosed) return notClosed;
   noteSent(services, send);
   const written = await withCaptureChangeRecorded(recording, {
     step: "dismissed", action: "edit", itemId: item.id, scope: String(item.scope),
     sensitivity: item.sensitivity as CaptureAccess["sensitivity"],
-    call: () => reader.request.store.updateRecord("capture-item", item.id, version, { status: "dismissed", ...EMPTIED_VALUES }),
+    call: () => reader.request.store.updateRecord("capture-item", item.id, item.version, { status: "dismissed", ...EMPTIED_VALUES }),
   });
   return written.status === "failure" ? problemOfWrite(reader, written) : dismissed(written.value.version);
 }

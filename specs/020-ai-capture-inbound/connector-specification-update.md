@@ -83,6 +83,8 @@ The BFF maps `unavailable`, `unauthorised` and `forbidden` to `aiOutcome` `ai_un
 
 Unchanged. The four sandbox conditions apply to this operation as to `askQuestion` (FR-031): `CON11_PROCESSING_LOCATION=Australia`, `CON11_CROSS_REGION_MOVEMENT_OFF=true`, `CON11_PERMISSION_APPROVED=true` and `CON11_SPEND_CAP_IN_FORCE=true`. An unmet condition refuses sandbox at start. Live is refused. Two more conditions apply to this operation in sandbox: `CON11_LOG_WRITER_CONTROL_VERIFIED=true` (T-SBX-03) and `CON11_NFR_AI_12_APPROVED=true` (section 12). A new setting, `CON11_CAPTURE_INSTRUCTIONS_VERSION`, is read from the header of `connectors/assistant/instructions/capture-proposal.md` and sent as `instructionsVersion` (NFR-AI-10).
 
+**As built (T075, 10 Dec 2026).** `CON11_CAPTURE_INSTRUCTIONS_VERSION` is not an environment variable: the connector reads the version from the header of `instructions/capture-proposal.md` when it starts (`loadCaptureInstructionsVersion`, tested by T-VER-01) and sends it as `instructionsVersion`. The two extra sandbox conditions are declared next to the four others in `connectors/assistant/settings.ts`. The port is 1.3.0 and `capabilities` lists the four operations, as written above.
+
 ## 9. Tests
 
 Added for this operation (detail: `test-strategy.md`). All run in simulated mode; IT-115 sandbox parity is run by a person.

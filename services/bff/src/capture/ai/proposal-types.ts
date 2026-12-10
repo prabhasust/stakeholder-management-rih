@@ -50,10 +50,17 @@ export interface RowOutcome {
 }
 
 /**
+ * A person the assistant named whom the user could open when the proposal was stored, with the name as written. It holds no
+ * more than a row's value does, and lets a later view list the name as not known if the user loses the record (FS-ACC-09).
+ */
+export interface NamedPerson { personId: string; name: string }
+
+/**
  * The JSON held in the `aiProposal` column of a capture item. It never holds a suggested value: those are in the
  * log rows, so a restricted value cannot leak through the item (ADR-F020-01).
  */
 export type AiProposalState =
-  | { state: "requested"; requestId: string; requestedOn: string }
-  | { state: "stored"; requestId: string; storedOn: string; rowCount: number; notKnownNames: string[] }
+  /** `fromVersion` is the version of the item the claim replaced, so a screen that read the item before the claim can still send it (T062). */
+  | { state: "requested"; requestId: string; requestedOn: string; fromVersion?: string }
+  | { state: "stored"; requestId: string; storedOn: string; rowCount: number; notKnownNames: string[]; namedPeople?: NamedPerson[] }
   | { state: "confirming"; requestId: string; interactionId: string; outcomes: RowOutcome[]; commitments: PendingCommitment[] };

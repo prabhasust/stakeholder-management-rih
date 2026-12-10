@@ -4982,17 +4982,19 @@ need the three regenerated statuses and the setting value set back.
 | `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |
 
-## 20. F-020 AI capture (inbound) (proposal, plan stage)
+## 20. F-020 AI capture (inbound) (built, implement stage; read against the code on 10 Dec 2026, T075)
 
-**Proposal (G3).** Source: `specs/020-ai-capture-inbound/plan.md`, `data-model.md` (§1 is the one list of identifiers),
+**Built (implement stage).** Sections 20.1 to 20.6 were written at the plan stage and read against the finished doors and
+connector at T075; where the build differs, 20.7 says so. Source: `specs/020-ai-capture-inbound/plan.md`, `data-model.md` (§1 is the one list of identifiers),
 ADR-F020-01 to ADR-F020-05, `architecture/change-requests.md` (CR-F020-01 to CR-F020-08) and `contracts/`. F-020 adds the
 AI part of F-018's review: for an email or meeting capture item opened for the first time, the backend asks SYS-009
 once, through CON-11's new operation `proposeCaptureFields`, as the signed-in user. It checks every value as that user
 (PC-01 to PC-09) and stores each kept value as one AI Suggestion log row with `action` null. Nothing proposed reaches a
 record before the person decides and confirms. Every read, assistant call and business-record write is made as the
 signed-in user. The one exception is the AI Suggestion log, which is written by the listed service identity
-`ai-suggestion-log-writer` (create plus one outcome update, RS-24). That identity is pending DEC-F020-02 and waiver
-WVR-F020-01 (ADR-F020-05). No note text, attachment or hub record is sent to SYS-009.
+`ai-suggestion-log-writer` (create plus one outcome update, RS-24). That identity was decided as DEC-F020-02 (ADR-F020-05,
+option 1) on 10 Dec 2026; waiver WVR-F020-01 is still to be filed by a person, and the real control (T-SBX-03) is a person's
+check before the first sandbox use. No note text, attachment or hub record is sent to SYS-009.
 
 ### 20.1 Context (delta)
 
@@ -5252,7 +5254,54 @@ written in a simulated run disappear with the run. In a real store, existing log
 revert, a person runs `finishCaptureFollowUps` for each owner with an item in `confirming`. The hub administrator can
 switch AI off without a release; the proposal door then answers `switched_off`.
 
-### 20.7 Sources
+### 20.7 As built: where the code differs from 20.1 to 20.6 (T075, 10 Dec 2026)
+
+The components, the three trust boundaries (TB-A, TB-G, TB-H) and the seven sequences S1 to S7 above match the finished doors
+(`proposal-door.ts`, `confirm-ai-part.ts`, `follow-ups.ts`, `dismiss-capture.ts`) and the connector, with these differences.
+The code and its tests are the authority; the plan documents are not edited (they are listed in `implementation-notes.md`).
+
+- **S1, the claim.** The `requested` state also holds `requestedOn` and `fromVersion` (the item's version the claim replaced).
+  Confirm and Discard sent with the version read before the claim are accepted while the state is `requested` (T062), so the
+  review never has to wait; the reply that arrives afterwards is thrown away as `discarded_item_closed` (FR-008).
+- **S3, the wire shape of the refusals.** `ai_values_unresolved`, `ai_outcome_mismatch` and `ai_value_unknown` are not wire
+  codes: each is a 400 `bad_request` with `field: "ai"` and a plain-text `detail` (for example "Decide on each AI suggestion
+  before saving"). `commitments_not_allowed` and `sentiment_masked` are refusals the access log records as `action_not_allowed`.
+  A commitment F-021 refuses at phase 2 is not made, its row is recorded `rejected`, and the run counts it in `refused`.
+- **S3, phase 2** runs straight after the confirm and again from the session tick through `POST /capture/ai-follow-ups/runs`
+  (`finishCaptureFollowUps`).
+- **Observability (T069).** Text sequence for the log lines, which carry ids, outcome words and counts and never a source,
+  value, name or note:
+
+```text
+Web -> Backend: POST .../proposal   (X-Request-Id = correlation id of the call)
+Backend: refusal before any request (401, 403, 404, 429, 400)
+  -> one line {source: capture-proposal-door, correlationId, result: <problem kind>}; F-006's access log holds the
+     correlation id for a refusal it logs (403); a 404 for another user's item is not logged there (F-018's rule)
+Backend: proposal request made, or declined for a reason of its own
+  -> one line {source: capture-proposal, requestId, correlationId, outcome: <AI query entry word>}
+  -> one AI query entry whose request id is the same requestId (T-RID-01)
+Backend: at the end of every call
+  -> one line {source: capture-proposal-door, correlationId, result: <view state or problem kind>}
+Web -> Backend: POST /capture/ai-follow-ups/runs
+Backend: one line {source: capture-follow-ups, correlationId, state, finished, stillWaiting, refused}
+
+Failure paths:
+An id that is not a plain identifier (A-Z, a-z, 0-9, _ . : -, up to 64) is written as "invalid", so free text cannot get in
+A follow-up run asked while another runs -> state running, counts 0; a rising stillWaiting or refused marks a stuck item
+Access log not writable -> 503 log_unavailable; the request's line says log_unavailable; nothing stored
+```
+
+- **S5.** The sign-off reference is written into the access log `detail` under the existing `action` key
+  (`action=sign_off_ref:<reference>`), because F-006's detail keys are fixed (SM-04 names a `signOffReference` detail; a change
+  request is needed if a key of its own is wanted). The environment `live` cannot be loaded, so only `developer`, `simulation`
+  and `sandbox` are tested.
+- **20.5, processing locations.** Unchanged. `check_residency.py` (10 Dec 2026): 0 region problems; SYS-009 and 11 other systems
+  have no recorded location, so CON-11 still refuses sandbox and live (T-MODE-01). `check_graph_scopes.py`: 0 problems; F-020
+  adds no Graph scope.
+- **ADR status for their owner** (not edited here): ADR-F020-01 to ADR-F020-05 stand as built and may move from Proposed to
+  Accepted; ADR-F020-02 (a claim in the item's column) gained the `fromVersion` field above.
+
+### 20.8 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

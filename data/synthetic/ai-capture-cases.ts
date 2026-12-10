@@ -17,7 +17,7 @@ import { addressOf } from "./outlook-seed-common";
 import { loadRegisterInputs, registerOrganisations, registerPeople, RETIRED_ROLE_ID, type CastPerson } from "./register-items";
 import { scriptedReply, type CaptureReply, type CaseTruth, type ReplyReference, type ScriptedDifference, type TruthCommitment } from "./ai-capture-reply";
 import type { AiUser, RuleFacts } from "./ai-capture-rules";
-import { sourcesOfSeeds, type SourceFacts } from "./ai-capture-seed";
+import { sourcesOfSeeds, type SourceFacts } from "./ai-capture-source-facts";
 import type { PlantsFile, HardCase } from "./test-plants";
 import type { PackItem, Sensitivity } from "./types";
 

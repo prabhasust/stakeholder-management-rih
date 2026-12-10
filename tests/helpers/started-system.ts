@@ -89,6 +89,11 @@ export interface StartedSystem {
   controlCredential: string;
   /** F-043's simulation environment (mock control, engine, proxy) and the folder its credential file is in. */
   simulation: { environment: SimulationEnvironment; engineUrl: string; outputFolder: string };
+  /**
+   * The one instant the mail, calendar and assistant mocks of this start were started at. The Outlook mocks move every seeded
+   * time by this instant less the pack's anchor T, so a test that sends the assistant a request as the hub would moves its times too.
+   */
+  simulationNow: Date;
   /** The records mock's address, certificate and run, for tests that call the store directly. */
   recordsMock: StartedRecordsMock;
   /** Test controls of the records mock's run: a fault mode, the access log's writability, its rows and its request log. */
@@ -438,6 +443,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     partNames: result.system.parts.map((part) => part.name),
     controlCredential,
     simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
+    simulationNow: context.simulationNow as Date,
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
     outlook: context.outlook as StartedOutlookMocks,

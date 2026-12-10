@@ -4,7 +4,7 @@
 import type { ChangeSetWrite, RecordFields } from "../../../../connectors/record-store/port";
 import type { UserAccess } from "../../../../packages/access-model";
 import { hiddenFieldsOf } from "../access/record-facts";
-import type { InteractionInput } from "./interaction-write-input";
+import type { InteractionInput, PersonOnInteraction } from "./interaction-write-input";
 import { storedLinkOf, type ParsedSource } from "./source-reference";
 
 /** The stored source type of an interaction that has no source (the pack writes the same value). */
@@ -12,6 +12,10 @@ const NO_SOURCE_TYPE = "synthetic";
 
 /** The id of each new row, made from a name for it, so a repeated send makes the same ids. */
 export type IdOf = (part: string) => string;
+
+/** Where a link's role came from: `user` unless the user accepted an AI suggested role unchanged (F-005 `srih_link` role source). */
+export type RoleSource = "user" | "ai-confirmed";
+export type RoleSourceOf = (link: PersonOnInteraction) => RoleSource;
 
 /** How the source of a confirmed interaction was accepted. F-016's own doors only ever take the first and the last. */
 export type SourceAcceptance =
@@ -57,7 +61,9 @@ const textsToKeep = (texts: Record<string, string | null>): RecordFields =>
  * @param input a body that passed `interactionCreateOf`, so the type, date, subject, scope and level are there
  * @param rowFields what the caller decides itself: the status, the source and anything else kept on the row
  */
-export function newInteractionWrites(input: InteractionInput, owner: string, rowFields: RecordFields, idOf: IdOf): ChangeSetWrite[] {
+export function newInteractionWrites(
+  input: InteractionInput, owner: string, rowFields: RecordFields, idOf: IdOf, roleSourceOf: RoleSourceOf = () => "user",
+): ChangeSetWrite[] {
   const { interactionType, occurredAt, subject, texts, people = [], topics = [], scope, sensitivity } = input;
   const id = idOf("interaction");
   return [
@@ -69,16 +75,29 @@ export function newInteractionWrites(input: InteractionInput, owner: string, row
     // the interaction (RS-03), so a link is never seen by someone the interaction is hidden from.
     ...people.map((entry): ChangeSetWrite => ({
       action: "create", table: "link", id: idOf(`link ${entry.person} ${entry.role}`),
-      fields: { person: entry.person, artefact: `interaction:${id}`, linkType: "attendee", role: entry.role, roleSource: "user", linkDate: occurredAt!.slice(0, 10) },
+      fields: { person: entry.person, artefact: `interaction:${id}`, linkType: "attendee", role: entry.role, roleSource: roleSourceOf(entry), linkDate: occurredAt!.slice(0, 10) },
     })),
     ...topics.map((topic): ChangeSetWrite => ({ action: "associate", table: "interaction", id, relationship: "topics", targetId: topic })),
   ];
 }
 
+/**
+ * What capture's confirm decided from the AI suggestions the user accepted (CR-F020-04). F-016's own door never passes it, so
+ * every link it writes is `user`.
+ */
+export interface AiDecisions {
+  /** `ai-confirmed` only for a link whose person and role the user accepted unchanged. */
+  roleSourceOf: RoleSourceOf;
+  /** Written to the interaction only when the caller already knows the user holds the column profile. */
+  sentiment?: "positive" | "neutral" | "negative";
+}
+
 /** The writes of an interaction that is confirmed as it is made. */
 export function confirmedInteractionWrites(
-  input: InteractionInput, owner: string, source: SourceAcceptance, sharedIdentity: string | null, idOf: IdOf,
+  input: InteractionInput, owner: string, source: SourceAcceptance, sharedIdentity: string | null, idOf: IdOf, fromAi?: AiDecisions,
 ): ChangeSetWrite[] {
-  const rowFields: RecordFields = { status: "confirmed", ...acceptedSourceFields(source), ...(sharedIdentity && { sharedIdentity }) };
-  return newInteractionWrites(input, owner, rowFields, idOf);
+  const rowFields: RecordFields = {
+    status: "confirmed", ...acceptedSourceFields(source), ...(sharedIdentity && { sharedIdentity }), ...(fromAi?.sentiment && { sentiment: fromAi.sentiment }),
+  };
+  return newInteractionWrites(input, owner, rowFields, idOf, fromAi?.roleSourceOf);
 }

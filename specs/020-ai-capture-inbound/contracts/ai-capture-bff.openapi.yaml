@@ -329,7 +329,7 @@ components:
       type: object
       additionalProperties: false
       required: [signer, date, reference]
-      description: Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment, and only in a simulation environment, where it is recorded and not checked against any register (SM-02). Outside simulation Suggest is refused with 422 privacy_sign_off_required whatever this holds.
+      description: Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment, and only in a simulation environment, where it is recorded and not checked against any register (SM-02). Outside simulation Suggest is refused with 422 privacy_sign_off_required whatever this holds. In simulation the sign-off is optional; when sent, every part must be present and non-empty (at most 200 characters, date a real calendar date) or the answer is 400 with field privacySignOff. A sign-off on any other field, or with mode off, is also 400. The three parts are kept on the field-mode row and are not returned in the AiFieldMode reply. The settings-change entry carries the reference in its detail as action=sign_off_ref:<reference> (any character outside letters, digits and the underscore, full stop, colon and hyphen becomes an underscore, and the reference is cut to 51 characters) because F-006's detail keys are fixed (T057).
       properties:
         signer: {type: string, minLength: 1, maxLength: 200, x-data-class: general-personal}
         date: {$ref: '#/components/schemas/Date'}

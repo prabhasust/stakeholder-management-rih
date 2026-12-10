@@ -78,14 +78,16 @@ describe("T-PACK-04 each new item is placed and marked (FR-038, SIM-DAT-01, SIM-
   it("syn_saf_08 the opinion in each source is professional language about people of the cast", () => {
     for (const record of sourceRecords()) expect(JSON.stringify(record.realInterfaceForm), record.itemId).not.toMatch(UNPROFESSIONAL);
     for (const proposal of proposalsOfSeed()) expect(JSON.stringify(proposal.reply), proposal.caseId).not.toMatch(UNPROFESSIONAL);
-  });
+    // Reads every source record: 3.1 s alone and 5.4 s in a busy parallel run (over the 5 s default).
+  }, 30_000);
 
   it("syn_saf_09 no prohibited identifier or content is in the AI capture records, sources, key or prompts", () => {
     const texts = [JSON.stringify(aiKey()), JSON.stringify(aiPrompts()), JSON.stringify(proposalsOfSeed())];
     expect(texts[0].length, "the key is not empty").toBeGreaterThan(1000);
     const result = validatePackSafety({ items: [...aiItemRecords(), ...sourceRecords()], texts });
     expect(result).toMatchObject({ reasons: [] });
-  });
+    // The safety scan reads every record of the pack; it takes about 6 s here, over the 5 s default.
+  }, 30_000);
 
   it("sim_dat_06 the prompts are marked simulated", () => {
     expect(aiPrompts().length, "prompts").toBeGreaterThanOrEqual(100);

@@ -7,6 +7,7 @@ import type { ConnectorFailureResult } from "../../../../connectors/shared/resul
 import type { SecurityEventOutbox } from "../../../../packages/security-domain/src/ports";
 import type { UserCalendar } from "../outlook/calendar-gateway";
 import type { UserMail } from "../outlook/mail-gateway";
+import type { BackendAccessServices } from "../api/me-access-route";
 import type { RegisterReader } from "../register/register-reads";
 import { currentDecision } from "./calendar-matching";
 import { withSourceLock } from "./capture-locks";
@@ -28,6 +29,8 @@ export interface SaveContext {
   mail?: UserMail;
   calendar?: UserCalendar;
   matchingSwitchedOn: boolean;
+  /** F-020: the log writer, passed on to an item review (see `ReviewContext`). */
+  access?: Pick<BackendAccessServices, "aiLogWriter">;
 }
 
 /** The contract's SaveResult. */

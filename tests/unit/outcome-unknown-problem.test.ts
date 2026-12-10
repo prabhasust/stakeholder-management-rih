@@ -22,6 +22,8 @@ const EVERY_KIND = {
   not_sent: true, payload_too_large: true, unsupported_media_type: true,
   // F-018: Outlook throttled the hub; it is sent as the `throttled` type with status 503.
   source_throttled: true,
+  // F-020 CR-F020-02 (c): sentiment cannot be switched on outside a simulation.
+  privacy_sign_off_required: true,
 } satisfies Record<ProblemKind, true>;
 
 interface CapturedReply {
