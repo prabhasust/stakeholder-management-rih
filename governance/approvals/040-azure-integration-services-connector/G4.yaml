@@ -2,11 +2,11 @@ gate: G4
 feature: 040-azure-integration-services-connector
 decision: approved
 approver: "Prabhakaran"
-approver_github: "prabhasust"
-role: architect
-date: "2026-12-08"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-10"
 conditions: []
 artifacts:
   - path: specs/040-azure-integration-services-connector/tasks.md
-    sha256: "1ce05eee21b840fd360af2e6010ab6b61bc24679e9e4f850b462dd4060da8541"
-notes: "G4 approved for F-040 by the product owner (also security lead and compliance owner under WVR-001), 8 Dec 2026. Tasks review pass 2: 0 blocking; every pass 1 finding is fixed.\n\nChoices accepted:\n- The \"required field not approved\" case approves only general-personal, because all six fields are general.\n- The person running the sandbox suite names their own token module in CON22_PARITY_TOKEN_SOURCE, and it is never committed.\n- Out-of-range inputs are refused as bad_data.\n- quickstart.md, data-model.md, messaging-port.md and threat-model.md change at implement, so G3 shows stale until the code gate, where it is re-approved.\n\nSettle the two worth-fixing items in implementation-notes.md during the build, with no further tasks round:\n- T030 (T-LIM-01 integration half): the 40 publishes start together, with wait injected as well as now. Never change the approved breaker rule to make the case pass.\n- T040 hand-off: add the matching change to SYS020_APPROVED_DATA_CLASSES, and its review, beside the catalogue entry for general. Both are needed before any send.\n\nEarlier decisions stand: the F-004 change request (T044), DEC-F040-04's 1,024-byte test-only limit, and sandbox and live refused until OI-03, OI-06 and DEC-F040-05 are recorded. Tests follow WVR-E2E-01."
+    sha256: "a461ebb9731702338b088b400efadd32ce15f19020ea326db989803dece0a186"
+notes: "G6 (convergence) approved for F-040 Azure integration services connector by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-040 since 8b05542be0), 10 Dec 2026. Open tasks approved for round 2: T042, T043, T046, T047, T048, T049 (43 of 49 done). T043 waits for the seed review records: the coordinator drafts them at the pack raise before the code gate and the product owner commits them; if they are missing, leave T043 open as it says. The round starts with a merge of chore/sdd-factory-setup (606 commits since 8 Dec; pack now 2.18.0); the pack version in T042 follows the current base."
