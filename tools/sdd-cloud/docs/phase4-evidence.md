@@ -27,6 +27,14 @@ gate. The first real drafts are this review's input.
 ## B. Owner: getting real drafts
 
 1. Rebuild the image and apply (the first apply adds `sdd-coordinate` and one binding).
+   - **Done 10 Dec 2026.**
+     - The first build (12:25) failed: the image's ignore file did not send the prompt folder
+       (fixed in `a7c5784d`).
+     - The owner's second `prepare` built the image in 356 s and applied in 30 s, finishing at
+       12:42. The owner reports that the plan matched (2 to add, 4 to change, 0 to destroy).
+     - The residency check lists `google_cloud_run_v2_job.coordinate[0]` and
+       `google_cloud_run_v2_job_iam_member.dispatch_launches_coordinate[0]` in
+       australia-southeast1 (Observed in the helper's results file).
 2. Send features that DLG-001 names to their next gate through the queue (`sdd-cloud run --ready`,
    or `sdd-cloud decide` after a gate). Features the T036 helper started get no drafts: the helper
    pulls them back at once, so their gate never waits in the cloud.
