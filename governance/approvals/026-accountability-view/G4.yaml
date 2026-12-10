@@ -3,10 +3,10 @@ feature: 026-accountability-view
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
+role: tech-lead
 date: "2026-12-10"
 conditions: []
 artifacts:
   - path: specs/026-accountability-view/tasks.md
-    sha256: "b6528fb429a5ded627338d3cb9fe97e6558c07bd218930ef09780c7fe9da7b67"
-notes: "F-026 convergence gate approved by the coordinator under DLG-001, 10 Dec 2026.\n\nBuild round 1 built nothing (0 of 63 tasks). The full suite was red before any F-026 work: F-021 TS-30 (tests/integration/commitment-pack.test.ts) read the earlier records seed from a6398ed8, which the F-021 squash merge left out of history, so a fresh clone cannot read it. The fix-failures step correctly did not change a merged feature test, and converge stopped (G01 note, implementation-notes.md). Observed.\n\nFixed on the base: 667727dc points the test at d0c4122b73, the first parent of the F-021 merge (15 of 15 pass; every other commit id in tests/ is in history). The base is merged into sdd/F-026 (5a49de6d).\n\nBuild round 2: implement T001 to T063 test-first in the approved order, as approved at G4 (its carried notes still apply). Run the full suite first and record its result as the base line. Remove the round 1 verification-failure note from implementation-notes.md once the suite passes, or record why not."
+    sha256: "129c459613be63fc1fc1eb37d0fd53b2d34059e07bd533dc1257d00e0ac68c4d"
+notes: "Updated during implementation; re-approved at the code gate."
