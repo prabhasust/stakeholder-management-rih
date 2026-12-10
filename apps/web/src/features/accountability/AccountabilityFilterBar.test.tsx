@@ -33,14 +33,14 @@ const optionsOf = (label: string) => within(screen.getByLabelText(label)).getAll
 describe("the pickers (FR-005)", () => {
   it("fr_005 the owner picker offers the owner choices and sets the owner", () => {
     const { onChange } = showBar({ view: "list" });
-    expect(optionsOf("Owner")).toEqual(["All owners", "Ari Lane", "Bo Tran"]);
+    expect(optionsOf("Owner")).toEqual(["Any", "Ari Lane", "Bo Tran"]);
     fireEvent.change(screen.getByLabelText("Owner"), { target: { value: OTHER_OWNER.id } });
     expect(onChange).toHaveBeenCalledWith({ view: "list", owner: OTHER_OWNER.id });
   });
 
   it("fr_005 the role picker offers every role, a retired one said so", () => {
     const { onChange } = showBar({ view: "list" });
-    expect(optionsOf("Role")).toEqual(["All roles", "Regulator", "Former Liaison (no longer in use)"]);
+    expect(optionsOf("Role")).toEqual(["Any", "Regulator", "Former Liaison (no longer in use)"]);
     fireEvent.change(screen.getByLabelText("Role"), { target: { value: "r-2" } });
     expect(onChange).toHaveBeenCalledWith({ view: "list", role: "r-2" });
   });

@@ -118,7 +118,7 @@ description: "Task list for F-026 Accountability view"
 - [x] T040 [P] [US2] [FR-005, FR-006, FR-013, NFR-UX-05] Failing web tests: the filter bar offers the owners, a stakeholder search (`RecordSearch`, visible people and organisations only) and every role including retired ones; the applied filters are stated in words with a way to clear each; a dropped filter shows "One filter could not be applied, so it was left out." and names nothing — `web/AccountabilityFilterBar.test.tsx` — Test: this file
 - [x] T041 [US2] [FR-005, FR-006, FR-010] Filters: owner (must be an owner choice), stakeholder (person by its links; organisation by F-014's `rollUpOf`, each item once), role by F-023's `withRole` over links read as the user, status as `data-model.md` section 5; `droppedFilters` and `appliedFilters`; wire into `listAccountabilityItems`; after it only the board door's parts of T016 to T023 are still red — `acc/accountability-filters.ts`, `api/accountability-doors.ts` — Test: T038, T039
 - [x] T042 [US2] [FR-005, FR-006] `listAccountabilityOwners` and the owner choices from visible items only, ordered as owner groups, with no count — `acc/owner-choices.ts`, `api/accountability-doors.ts` — Test: T039
-- [ ] T043 [US2] [FR-005, FR-006, FR-013] The filter bar — `web/AccountabilityFilterBar.tsx` — Test: T040
+- [x] T043 [US2] [FR-005, FR-006, FR-013] The filter bar — `web/AccountabilityFilterBar.tsx` — Test: T040
 
 **Checkpoint**: Stories 1 and 2 hold; hidden and unknown filter values answer alike.
 
