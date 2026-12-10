@@ -4,8 +4,9 @@
 // store call (research R-09). Each door is listed in accountability-door-registry.ts by the task that builds it; until
 // then its operation answers 501.
 import { canberraDateOf } from "../../../../packages/commitment-rules";
-import { filteredItems, meetsStatus } from "../accountability/accountability-filters";
-import { inListOrder } from "../accountability/accountability-order";
+import { filteredItems, meetsColumnView, meetsStatus } from "../accountability/accountability-filters";
+import { boardColumnsOf } from "../accountability/accountability-board";
+import { inBoardOrder, inListOrder } from "../accountability/accountability-order";
 import { ownerNamesOf, readVisibleItems } from "../accountability/accountability-reads";
 import { ownerChoicesOf } from "../accountability/owner-choices";
 import type { AccountabilityItem } from "../accountability/accountability-rules";
@@ -14,7 +15,7 @@ import { checkedQuery, ok, problemOfRead, unavailable } from "./commitment-door-
 import {
   readerOf, type AccountabilityDoorCall, type AccountabilityDoorOutcome, type AccountabilityDoorServices, type AccountabilityRoute,
 } from "./accountability-door-call";
-import { accountabilityQueryOf, LIST_PARAMETERS, nextCursorOf, pageStartOf } from "./accountability-query";
+import { accountabilityQueryOf, BOARD_PARAMETERS, LIST_PARAMETERS, nextCursorOf, pageStartOf } from "./accountability-query";
 
 const BASE = "/api/v1/accountability";
 
@@ -65,8 +66,9 @@ export async function listAccountabilityItemsDoor(services: AccountabilityDoorSe
   const read = await filteredItems(reader, todayOf(services), query);
   if (!read.ok) return problemOfRead(reader, read.failure, "many");
   const { items, complete, droppedFilters, applied, nameOf } = read.value;
-  const matched = items.filter((item) => meetsStatus(item, query.status));
-  const ordered = inListOrder(matched, (ownerId) => nameOf(ownerId).displayName);
+  const ordered = query.arrange === "column"
+    ? inBoardOrder(items.filter((item) => meetsColumnView(item, query)))
+    : inListOrder(items.filter((item) => meetsStatus(item, query.status)), (ownerId) => nameOf(ownerId).displayName);
 
   const pageSize = query.pageSize ?? await reader.defaultPageSize();
   const nextCursor = nextCursorOf(services.cursorKey, call.claims.oid, query, start + pageSize, ordered.length);
@@ -76,7 +78,7 @@ export async function listAccountabilityItemsDoor(services: AccountabilityDoorSe
     total: ordered.length,
     complete,
     droppedFilters,
-    appliedFilters: { ...applied, status: query.status },
+    appliedFilters: { ...applied, status: query.status, ...(query.column === undefined ? {} : { column: query.column }) },
     arrange: query.arrange,
     ...(nextCursor === undefined ? {} : { nextCursor }),
   });
@@ -96,4 +98,26 @@ export async function listAccountabilityOwnersDoor(services: AccountabilityDoorS
   const names = await ownerNamesOf(reader, read.value.items);
   if (!names.ok) return problemOfRead(reader, names.failure, "many");
   return ok({ owners: ownerChoicesOf(read.value.items, names.value), complete: read.value.complete });
+}
+
+/**
+ * GET /api/v1/accountability/board: the four columns (data-model sections 5 and 6), each with at most 25 cards and the
+ * total of what it holds. It takes the same filters as the list; there is no paging, the board table pages instead.
+ */
+export async function getAccountabilityBoardDoor(services: AccountabilityDoorServices, call: AccountabilityDoorCall): Promise<AccountabilityDoorOutcome> {
+  const asked = accountabilityQueryOf(call.query, BOARD_PARAMETERS);
+  if ("refusal" in asked) return asked.refusal;
+  const { query } = asked;
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  const read = await filteredItems(reader, todayOf(services), query);
+  if (!read.ok) return problemOfRead(reader, read.failure, "many");
+  const { items, complete, droppedFilters, applied, nameOf } = read.value;
+  const columns = boardColumnsOf(items.filter((item) => meetsStatus(item, query.status)));
+  return ok({
+    columns: columns.map((column) => ({ column: column.column, rows: column.items.map((item) => rowOf(item, nameOf)), total: column.total })),
+    complete,
+    droppedFilters,
+    appliedFilters: { ...applied, status: query.status },
+  });
 }

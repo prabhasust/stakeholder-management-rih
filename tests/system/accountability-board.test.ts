@@ -91,6 +91,8 @@ describe("TS-09 the board table by column (FR-009)", () => {
     const findings: string[] = [];
     for (const status of STATUSES) {
       for (const column of await boardOf("engagerGeneral", { status })) {
+        // Under the default the Closed column is empty and offers no table link (data-model section 5).
+        if (status === "all-open" && column.column === "closed") continue;
         const table = await callDoor(system, token, "listAccountabilityItems", { arrange: "column", column: column.column, status });
         if (table.body.total !== column.total) findings.push(`${status} ${column.column}: board ${column.total}, table ${String(table.body.total)}`);
       }

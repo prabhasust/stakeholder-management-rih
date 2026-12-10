@@ -38,6 +38,17 @@ export function meetsStatus(item: AccountabilityItem, status: AccountabilityStat
   }
 }
 
+/**
+ * Whether an item belongs in the board table (arrange=column). With the default status (`all-open`) a `column`
+ * replaces the status; with any other status both apply. So "Show all <n> in the table" opens exactly the n items its
+ * column holds under the same status (data-model section 5).
+ */
+export function meetsColumnView(item: AccountabilityItem, query: Pick<AccountabilityQuery, "status" | "column">): boolean {
+  if (query.column === undefined) return meetsStatus(item, query.status);
+  if (item.boardColumn !== query.column) return false;
+  return query.status === "all-open" || meetsStatus(item, query.status);
+}
+
 /** The filters that were applied, named as the user may see them; a dropped one is not here. */
 export interface AppliedFilters {
   owner?: HubUserRef;

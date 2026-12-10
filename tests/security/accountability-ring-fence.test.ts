@@ -4,7 +4,8 @@
 //   `ACV-HIDDEN-ONLY`, `ACV-SOFTDEL` and `ACV-ARCHIVED` (and `ACV-RESTRICTED` for `engagerGeneral`) are in no row or card;
 //   the list total and each column total are the key's, which counts visible items only; owner choices are the key's;
 //   no applied filter names a hidden person.
-// - The canary phrase and the canary's title are in no reply.
+// - The canary phrase and the canary's title are in no reply of a view whose key leaves the canary out. The canary is a
+//   Retail-facing item, so the key lists it for the Retail engager, who may see it.
 // - S3, whose only item is hidden, gives the same reply as a visible person with no items: empty, total 0.
 // Fully green at T053.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -50,7 +51,9 @@ describe("TS-04 hidden and removed items are in no row, card, total or choice (F
       checked += 1;
       if (reply.status !== 200) { findings.push(`${view.viewId}: ${reply.status}`); continue; }
       for (const id of idsIn(reply)) if (hiddenIds.has(id)) findings.push(`${view.viewId}: carries ${id}`);
-      if (reply.text.includes(canary().phrase) || reply.text.includes(canary().title)) findings.push(`${view.viewId}: carries the canary`);
+      // The canary is a Retail-facing item: a Retail tester may see it, so it is checked where the key says it is absent.
+      const canaryHidden = (view.expected.absentCaseIds as string[]).includes("ACV-CANARY");
+      if (canaryHidden && (reply.text.includes(canary().phrase) || reply.text.includes(canary().title))) findings.push(`${view.viewId}: carries the canary`);
       if (view.door === "listAccountabilityItems" && reply.body.total !== view.expected.total) findings.push(`${view.viewId}: total ${reply.body.total}, key ${String(view.expected.total)}`);
       if (view.door === "getAccountabilityBoard") {
         const totals = (reply.body.columns as Array<{ total: number }>).map((column) => column.total);

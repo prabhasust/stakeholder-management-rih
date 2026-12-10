@@ -7,7 +7,7 @@
 import type {
   AccountabilityDoor, AccountabilityDoorCall, AccountabilityDoorOutcome, AccountabilityDoorServices, AccountabilityOperation,
 } from "./accountability-door-call";
-import { listAccountabilityItemsDoor, listAccountabilityOwnersDoor } from "./accountability-doors";
+import { getAccountabilityBoardDoor, listAccountabilityItemsDoor, listAccountabilityOwnersDoor } from "./accountability-doors";
 
 const PLAIN_IDENTIFIER = /^[A-Za-z0-9_.:-]{1,64}$/;
 
@@ -16,10 +16,11 @@ export type AccountabilityDoorLogWriter = (line: string) => void;
 /** Standard output, as the commitment doors and the access diagnostics write. */
 const writeToStandardOutput: AccountabilityDoorLogWriter = (line) => { process.stdout.write(`${line}\n`); };
 
-/** The doors built so far. T032 adds the list, T042 the owners and T048 the board. */
+/** The three doors of the contract: the list (T032), the owners (T042) and the board (T048). */
 export const BUILT_ACCOUNTABILITY_DOORS: Partial<Record<AccountabilityOperation, AccountabilityDoor>> = {
   listAccountabilityItems: listAccountabilityItemsDoor,
   listAccountabilityOwners: listAccountabilityOwnersDoor,
+  getAccountabilityBoard: getAccountabilityBoardDoor,
 };
 
 /** The door, logged. A throwing door is logged as `failed` and its error goes on, so the server answers as it would. */
