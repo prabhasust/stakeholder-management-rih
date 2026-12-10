@@ -19,6 +19,10 @@ stage_classes:
     - "revise:convergence"
     - "revise:pr"
     - "retry:build"                  # sdd-feature.yml's build loop
+    - "retry:build-rounds"           # sdd-feature-governed.yml's build rounds; a step that fails in
+    - "retry:another-round"          # the second or a later round retries its whole loop
+    - "retry:build-rounds-2"
+    - "retry:another-round-2"
     - "retry:implement"
     - "retry:verify"
     - "retry:repair"
