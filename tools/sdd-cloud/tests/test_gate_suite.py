@@ -1,0 +1,342 @@
+"""The gate suite: a feature's full unit and integration suite in shards, gitleaks and its browser specs,
+in one Cloud Run execution (spec FR-59, FR-60, NFR-16; DEC-SDDC-GATE-01; tasks T076 to T078).
+
+`sdd-cloud gate-suite F-NNN` sends the head of the feature's branch and starts `sdd-gate-suite` with
+shards + 1 tasks. Task i runs shard i+1 of the suite; the last task runs gitleaks over merge base..head
+and the browser specs. `--report` joins what the tasks stored into one report. The suite and browser
+commands here are stand-ins (fixtures/stand-in-suite), as the stage tests use a stand-in Spec Kit.
+"""
+import json
+import os
+import secrets
+import subprocess
+import sys
+
+import pytest
+import yaml
+from conftest import FIXTURES
+from fake_cloud_run import FakeJobRunner
+from gitrepo import BASE_BRANCH, FEATURE_BRANCH, FEATURE_ID, git, make_laptop_repo
+from test_round_trip import ENTRYPOINT
+
+from sdd_cloud.backends.localfs import FolderObjectStore
+from sdd_cloud.cli import main
+from sdd_cloud.config import ConfigError, load_config
+from sdd_cloud.gate_suite import (SUITE_JOB, SuiteRefused, browser_specs, latest_suite, report_text, start_suite,
+                                  suite_report, task_part, unit_command)
+
+STAND_INS = FIXTURES / "stand-in-suite"
+ALWAYS = ["sign-in.spec.ts", "shell-frame.spec.ts"]
+# A marker the test repository's own gitleaks rule finds. Synthetic: no real secret has this shape.
+SECRET_RULE = """[[rules]]
+id = "synthetic-test-secret"
+description = "A marker the gate suite tests plant (synthetic)."
+regex = '''synthetic-gate-secret-[0-9a-f]{16}'''
+"""
+SUITE_FILES = """packages/a.test.ts passed 2
+packages/b.test.ts passed 30
+apps/c.test.ts passed 5
+apps/d.test.ts passed 1
+tests/e.test.ts passed 12
+"""
+
+
+def gate_suite_settings(shards: int = 2) -> dict:
+    return {
+        "shards": shards,
+        "setup": "echo packages installed",
+        "unit": f"{sys.executable} {STAND_INS / 'vitest.py'} {{shard}} {{shards}} {{report}}",
+        "browser": f"{sys.executable} {STAND_INS / 'browser.py'} {{specs}}",
+        "browser_folder": "tests/e2e/",
+        "browser_always": ALWAYS,
+    }
+
+
+def write_settings(folder, gate_suite: dict | None) -> object:
+    """sdd-cloud.yaml in `folder`: the round-trip fixture's settings, with these gate suite settings."""
+    text = (FIXTURES / "sdd-cloud.round-trip.yaml").read_text()
+    if gate_suite is not None:
+        text += yaml.safe_dump({"gate_suite": gate_suite})
+    (folder / "sdd-cloud.yaml").write_text(text)
+    return load_config(folder / "sdd-cloud.yaml")
+
+
+def write(folder, files: dict) -> None:
+    for name, text in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text)
+
+
+def laptop_with_feature(tmp_path, suite_files: str = SUITE_FILES, extra: dict | None = None):
+    """A laptop repository whose base has two browser specs and a gitleaks rule, and whose feature
+    branch adds, changes and deletes specs and holds the suite's file list. Returns (repo, worktree)."""
+    repo, worktree = make_laptop_repo(tmp_path)
+    write(repo, {"tests/e2e/old.spec.ts": "old\n", "tests/e2e/gone.spec.ts": "gone\n", ".gitleaks.toml": SECRET_RULE})
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "base: browser specs and a gitleaks rule")
+    git(worktree, "merge", "-q", "--ff-only", BASE_BRANCH)
+    write(worktree, {"tests/e2e/new.spec.ts": "new\n", "tests/e2e/old.spec.ts": "old, changed\n",
+                     "tests/e2e/helpers.ts": "not a spec\n", "other/outside.spec.ts": "outside the browser folder\n",
+                     "suite-files.txt": suite_files, **(extra or {})})
+    git(worktree, "rm", "-q", "tests/e2e/gone.spec.ts")
+    git(worktree, "add", "-A")
+    git(worktree, "commit", "-q", "-m", "feature work")
+    return repo, worktree
+
+
+def run_task(tmp_path, bucket, suite_id: str, index: int, count: int, token: str) -> subprocess.CompletedProcess:
+    """One task of the sdd-gate-suite job, as Cloud Run starts it."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("SDD_", "CLOUD_RUN_"))}
+    env.update(SDD_JOB_KIND="gate-suite", SDD_GATE_SUITE=suite_id, CLOUD_RUN_TASK_INDEX=str(index),
+               CLOUD_RUN_TASK_COUNT=str(count), CLOUD_RUN_EXECUTION="sdd-gate-suite-x7k2p",
+               SDD_CLOUD_FOLDER=str(bucket), SDD_CLOUD_WORK=str(tmp_path / f"job-work-{index}"),
+               HOME=str(tmp_path / "job-user"), CLAUDE_CODE_OAUTH_TOKEN=token)
+    return subprocess.run([sys.executable, str(ENTRYPOINT)], capture_output=True, text=True, env=env)
+
+
+def started_suite(tmp_path, **feature):
+    """A suite of 2 shards started from a laptop repository. Returns (repo, store, runner, suite id)."""
+    repo, _ = laptop_with_feature(tmp_path, **feature)
+    config = write_settings(repo, gate_suite_settings(shards=2))
+    store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+    start_suite(repo, FEATURE_ID, config, store, runner)
+    return repo, store, runner, runner.runs[0]["overrides"]["SDD_GATE_SUITE"]
+
+
+def run_every_task(tmp_path, store, suite_id: str, count: int = 3) -> tuple[str, list]:
+    token = f"synthetic-{secrets.token_hex(24)}"
+    done = [run_task(tmp_path, store.folder, suite_id, index, count, token) for index in range(count)]
+    for task in done:
+        assert task.returncode == 0, task.stdout + task.stderr
+    return token, done
+
+
+def result_of(store, suite_id: str, index: int) -> dict:
+    return json.loads(store.read(f"gate-suite/{suite_id}/task-{index}/result.json")[0])
+
+
+# The settings ---------------------------------------------------------------------------------------
+
+def test_fr59_the_gate_suite_settings_are_read_from_sdd_cloud_yaml(tmp_path):
+    config = write_settings(tmp_path, gate_suite_settings(shards=8))
+
+    assert config.gate_suite["shards"] == 8 and config.gate_suite["browser_always"] == ALWAYS
+    assert write_settings(tmp_path, None).gate_suite is None
+
+
+@pytest.mark.parametrize("change", [{"shards": 0}, {"shards": "eight"}, {"unit": "npx vitest run"},
+                                    {"browser": "npx playwright test"}, {"setup": None}])
+def test_fr59_gate_suite_settings_that_cannot_work_are_refused(tmp_path, change):
+    settings = {key: value for key, value in {**gate_suite_settings(), **change}.items() if value is not None}
+
+    with pytest.raises(ConfigError, match="gate_suite"):
+        write_settings(tmp_path, settings)
+
+
+# What each task runs ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("index, part", [(0, ("unit", 1)), (7, ("unit", 8)), (8, ("checks", None)), (9, ("spare", None))])
+def test_fr59_each_task_runs_one_part_of_the_suite(index, part):
+    assert task_part(index, 8) == part
+
+
+def test_fr59_the_unit_command_names_its_shard_and_report():
+    template = "npx vitest run --shard={shard}/{shards} --reporter=json --outputFile.json={report}"
+
+    assert unit_command(template, 3, 8, "/work/report.json") == \
+        "npx vitest run --shard=3/8 --reporter=json --outputFile.json=/work/report.json"
+
+
+def test_fr60_the_browser_specs_are_the_features_new_or_changed_specs_and_the_always_set(tmp_path):
+    repo, _ = laptop_with_feature(tmp_path)
+    head, base = git(repo, "rev-parse", FEATURE_BRANCH), git(repo, "rev-parse", BASE_BRANCH)
+
+    specs = browser_specs(repo, base, head, "tests/e2e/", ALWAYS)
+
+    assert specs == ALWAYS + ["new.spec.ts", "old.spec.ts"]   # not the deleted one, a helper, or one elsewhere
+
+
+# Starting a suite (the laptop) ----------------------------------------------------------------------
+
+def test_fr59_start_sends_the_branch_head_and_starts_one_execution(tmp_path):
+    repo, _ = laptop_with_feature(tmp_path)
+    config = write_settings(repo, gate_suite_settings(shards=2))
+    store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+
+    said = start_suite(repo, FEATURE_ID, config, store, runner)
+
+    (started,) = runner.runs
+    suite_id = started["overrides"]["SDD_GATE_SUITE"]
+    assert started["job"] == SUITE_JOB == "sdd-gate-suite" and suite_id.startswith(f"{FEATURE_ID}-")
+    request = json.loads(store.read(f"gate-suite/{suite_id}/request.json")[0])
+    assert request["head"] == git(repo, "rev-parse", FEATURE_BRANCH)
+    assert request["merge_base"] == git(repo, "merge-base", BASE_BRANCH, FEATURE_BRANCH)
+    assert request["shards"] == 2 and request["specs"] == ALWAYS + ["new.spec.ts", "old.spec.ts"]
+    assert store.list(f"gate-suite/{suite_id}/feature.bundle")
+    assert f"sdd-cloud gate-suite {FEATURE_ID} --report {suite_id}" in said   # NFR-15: the next command
+
+
+def test_fr59_start_needs_the_settings_and_the_branch(tmp_path):
+    repo, _ = laptop_with_feature(tmp_path)
+    store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+
+    with pytest.raises(SuiteRefused, match="gate_suite"):
+        start_suite(repo, FEATURE_ID, write_settings(repo, None), store, runner)
+    with pytest.raises(SuiteRefused, match="sdd/F-901"):
+        start_suite(repo, "F-901", write_settings(repo, gate_suite_settings()), store, runner)
+    assert runner.runs == []
+
+
+# The job's tasks ------------------------------------------------------------------------------------
+
+def test_fr59_each_task_runs_its_part_and_stores_its_result_and_log(tmp_path):
+    repo, store, _, suite_id = started_suite(tmp_path)
+    head, base = git(repo, "rev-parse", FEATURE_BRANCH), git(repo, "rev-parse", BASE_BRANCH)
+
+    token, _ = run_every_task(tmp_path, store, suite_id)
+
+    first, second, checks = (result_of(store, suite_id, index) for index in range(3))
+    assert (first["part"], first["shard"], second["shard"]) == ("unit", 1, 2)
+    assert [item["file"] for item in first["files"]] == ["packages/a.test.ts", "apps/c.test.ts", "tests/e.test.ts"]
+    assert first["files"][2] == {"file": "tests/e.test.ts", "status": "passed", "seconds": 12.0, "failed": []}
+    assert first["commit"] == head and first["exit_code"] == 0
+    assert checks["part"] == "checks" and checks["gitleaks_range"] == f"{base}..{head}" and checks["findings"] == []
+    for index in range(3):
+        log = store.read(f"gate-suite/{suite_id}/task-{index}/log.txt")[0].decode()
+        assert token not in log
+    assert "claude credential: absent" in store.read(f"gate-suite/{suite_id}/task-0/log.txt")[0].decode()
+    assert "browser specs run: sign-in.spec.ts shell-frame.spec.ts new.spec.ts old.spec.ts" in \
+        store.read(f"gate-suite/{suite_id}/task-2/log.txt")[0].decode()
+    assert store.list(f"gate-suite/{suite_id}/task-0/report.json")   # vitest's own report, kept as evidence
+
+
+def test_fr60_the_checks_task_finds_a_secret_in_the_features_commits(tmp_path):
+    marker = f"synthetic-gate-secret-{secrets.token_hex(8)}"
+    _, store, _, suite_id = started_suite(tmp_path, extra={"notes/planted.txt": f"value = {marker}\n"})
+
+    run_every_task(tmp_path, store, suite_id)
+
+    (finding,) = result_of(store, suite_id, 2)["findings"]
+    assert (finding["rule"], finding["file"]) == ("synthetic-test-secret", "notes/planted.txt")
+    assert marker not in json.dumps(result_of(store, suite_id, 2))
+    assert suite_report(store, suite_id)["verdict"] == "failed"
+
+
+def test_fr59_a_spare_task_does_nothing(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path)
+
+    done = run_task(tmp_path, store.folder, suite_id, 3, 4, "unused")
+
+    assert done.returncode == 0 and result_of(store, suite_id, 3)["part"] == "spare"
+
+
+# Joining the results --------------------------------------------------------------------------------
+
+def test_fr59_every_task_passing_gives_passed_with_every_file(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path)
+    run_every_task(tmp_path, store, suite_id)
+
+    report = suite_report(store, suite_id)
+
+    assert report["verdict"] == "passed"
+    assert sorted(item["file"] for item in report["files"]) == sorted(line.split()[0] for line in SUITE_FILES.splitlines())
+    assert report["slowest"][0] == {"file": "packages/b.test.ts", "status": "passed", "seconds": 30.0, "failed": [],
+                                    "shard": 2}
+
+
+def test_fr59_a_failed_test_file_gives_failed_and_names_the_test(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path, suite_files=SUITE_FILES.replace("apps/d.test.ts passed", "apps/d.test.ts failed"))
+    run_every_task(tmp_path, store, suite_id)
+
+    report = suite_report(store, suite_id)
+
+    assert report["verdict"] == "failed"
+    assert "apps/d.test.ts adds two numbers" in report_text(report)
+
+
+def test_fr59_a_failed_browser_run_gives_failed(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path, extra={"browser-exit.txt": "1"})
+    run_every_task(tmp_path, store, suite_id)
+
+    assert suite_report(store, suite_id)["verdict"] == "failed"
+
+
+def test_fr59_a_task_with_no_result_gives_incomplete_never_passed(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path)
+    token = f"synthetic-{secrets.token_hex(24)}"
+    for index in (0, 2):   # task 1 never reports: it timed out, crashed, or is still running
+        run_task(tmp_path, store.folder, suite_id, index, 3, token)
+
+    report = suite_report(store, suite_id)
+
+    assert report["verdict"] == "incomplete"
+    assert "task 1 (shard 2 of 2): no result" in report_text(report)
+
+
+def test_fr59_a_failure_outweighs_a_missing_task(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path, extra={"browser-exit.txt": "1"})
+    run_task(tmp_path, store.folder, suite_id, 2, 3, "unused")
+
+    assert suite_report(store, suite_id)["verdict"] == "failed"
+
+
+def test_fr59_a_unit_task_without_a_report_gives_incomplete(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path)
+    run_every_task(tmp_path, store, suite_id)
+    result = result_of(store, suite_id, 1)
+    store.put_bytes(f"gate-suite/{suite_id}/task-1/result.json", json.dumps({**result, "files": None}).encode())
+
+    assert suite_report(store, suite_id)["verdict"] == "incomplete"
+
+
+def test_fr59_a_job_with_too_few_tasks_says_so(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path)
+    run_every_task(tmp_path, store, suite_id, count=2)   # Terraform's task count is one short
+
+    report = suite_report(store, suite_id)
+
+    assert report["verdict"] == "incomplete"
+    assert "ran 2 tasks, and this suite needs 3" in report_text(report)
+
+
+# The report command ---------------------------------------------------------------------------------
+
+def test_fr60_the_report_command_writes_the_report_for_the_coordinator(tmp_path, monkeypatch):
+    repo, store, _, suite_id = started_suite(tmp_path)
+    run_every_task(tmp_path, store, suite_id)
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("SDD_CLOUD_FOLDER", str(store.folder))
+
+    assert main(["gate-suite", FEATURE_ID, "--report", suite_id]) == 0
+
+    folder = repo / ".sdd" / "coordinator" / "gate-suite" / FEATURE_ID / suite_id
+    written = (folder / "report.md").read_text()
+    for evidence in (git(repo, "rev-parse", FEATURE_BRANCH), git(repo, "rev-parse", BASE_BRANCH), "packages/b.test.ts",
+                     "new.spec.ts", f"gate-suite/{suite_id}/task-2/log.txt", "PASSED"):
+        assert evidence in written
+    assert json.loads((folder / "report.json").read_text())["verdict"] == "passed"
+
+
+def test_fr59_report_without_a_suite_id_reads_the_newest_suite(tmp_path, monkeypatch):
+    repo, store, _, first = started_suite(tmp_path)
+    config = load_config(repo / "sdd-cloud.yaml")
+    runner = FakeJobRunner()
+    start_suite(repo, FEATURE_ID, config, store, runner)
+    newest = runner.runs[0]["overrides"]["SDD_GATE_SUITE"]
+
+    assert latest_suite(store, FEATURE_ID) == max(first, newest)
+    with pytest.raises(SuiteRefused, match="sdd-cloud gate-suite F-901"):
+        latest_suite(store, "F-901")
+
+
+def test_fr59_the_start_command_uses_cloud_run(tmp_path, monkeypatch):
+    repo, _ = laptop_with_feature(tmp_path)
+    write_settings(repo, gate_suite_settings())
+    runner = FakeJobRunner()
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("SDD_CLOUD_FOLDER", str(tmp_path / "bucket"))
+    monkeypatch.setattr("sdd_cloud.cli.open_runner", lambda region: runner)
+
+    assert main(["gate-suite", FEATURE_ID]) == 0
+
+    assert [run["job"] for run in runner.runs] == ["sdd-gate-suite"]

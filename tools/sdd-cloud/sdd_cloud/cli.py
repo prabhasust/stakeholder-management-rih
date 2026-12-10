@@ -35,6 +35,7 @@ from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.coordinate import coordination_features, draft_feedback, newest_draft
 from sdd_cloud.dispatch import STEP_JOBS, dispatch as dispatch_queue, enqueue
+from sdd_cloud.gate_suite import SuiteRefused, show_report, start_suite
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.backends.base import NotFound
@@ -523,7 +524,7 @@ def main(argv: list[str]) -> int:
         if report:   # image build prints as it goes, and an empty audit has nothing to show
             print(report)
     except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
-            ImageBuildRefusal, AuditReadError, PicturesRefused, LogsRefused) as refusal:
+            ImageBuildRefusal, AuditReadError, PicturesRefused, LogsRefused, SuiteRefused) as refusal:
         print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
         return 1
     return 0
@@ -560,6 +561,10 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return pull(repo, args.feature_id, config, store, driver)
     if args.command == "sync-base":
         return sync_base(repo, config, store)
+    if args.command == "gate-suite" and args.report is not None:
+        return show_report(repo, args.feature_id, args.report or None, store)
+    if args.command == "gate-suite":
+        return start_suite(repo, args.feature_id, config, store, open_runner(config.region))
     if args.command == "draft":
         return draft(args.feature_id, args.gate, store, feedback=args.feedback)
     if args.command == "peek":
@@ -617,6 +622,11 @@ def command_line() -> argparse.ArgumentParser:
     pull_command.add_argument("--nightly", action="store_true",
                               help="copy the nightly results to .sdd/coordinator/nightly/ instead")
     commands.add_parser("sync-base", help="upload the base branch for the nightly suite")
+    gate_suite = commands.add_parser("gate-suite", help="run the feature's full test suite in parallel shards, "
+                                     "gitleaks and its browser specs, on its branch head (spec FR-59)")
+    gate_suite.add_argument("feature_id")
+    gate_suite.add_argument("--report", nargs="?", const="", metavar="SUITE_ID",
+                            help="join a suite's results into .sdd/coordinator/gate-suite/ (default: the newest suite)")
     draft_command = commands.add_parser("draft", help="the coordinator's draft decision for a gate")
     draft_command.add_argument("feature_id")
     draft_command.add_argument("gate")

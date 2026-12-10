@@ -716,12 +716,73 @@ def cmd_expect(a) -> int:
 
 
 def cmd_open_tasks(a) -> int:
-    """Exit 0 when every task is ticked (converged), 1 when work remains. Loop condition for build."""
+    """Exit 0 when every task is ticked (converged), 1 when work remains. Loop condition for build.
+    With --at-least P: exit 0 once at least P percent of the tasks are ticked (DEC-SDDC-PR80-01)."""
     s = load_state(a.id)
     fd = feature_dir(Path.cwd(), s.get("number"))
     done, total = task_counts(read(fd / "tasks.md")) if fd else (0, 0)
     print(f"tasks {done}/{total} done")
+    if getattr(a, "at_least", None) is not None:
+        return 0 if total and done * 100 >= a.at_least * total else 1
     return 0 if total and done == total else 1
+
+
+# DEC-SDDC-PR80-01 (product owner, 11 Dec 2026): no pr gate below this share of the tasks ticked,
+# counted over every task in tasks.md as `sdd status` counts them.
+PR_READY_PERCENT = 80
+
+
+def tasks_ticked(fid: str) -> tuple[int, int]:
+    """(ticked, total) in the feature's tasks.md, read from its worktree."""
+    s = load_state(fid)
+    fd = feature_dir(Path(s.get("worktree") or Path.cwd()), s.get("number"))
+    return task_counts(read(fd / "tasks.md")) if fd else (0, 0)
+
+
+def cmd_pr_ready(a) -> int:
+    """DEC-SDDC-PR80-01. As a workflow step: exit 0 when at least PR_READY_PERCENT of the tasks are
+    ticked, or when a person recorded why the gate may open below it for this task list; otherwise
+    exit 1, so the run fails here and no pr gate is raised. `sdd retry` then re-runs the third build
+    rounds. --accepted: exit 0 only if that record exists. --below-80 -m: write the record."""
+    fid = a.id
+    done, total = tasks_ticked(fid)
+    record = SDD / "approvals" / fid / "pr-ready.json"
+    if a.below_80:
+        return accept_below(fid, done, total, record, a)
+    accepted = json.loads(record.read_text()) if record.exists() else None
+    if accepted and accepted.get("total") != total:   # the task list changed since: record it again
+        accepted = None
+    if a.accepted:
+        return 0 if accepted else 1
+    if total and done * 100 >= PR_READY_PERCENT * total:
+        print(f"{fid}: {done}/{total} tasks ticked; the pr gate may open")
+        return 0
+    if accepted:
+        print(f"{fid}: {done}/{total} tasks ticked, below {PR_READY_PERCENT}%; the pr gate opens on the "
+              f"record by {accepted['by']}: {accepted['comment']}")
+        return 0
+    lines = [f"NO PR GATE: {fid} has {done} of {total} tasks ticked, below {PR_READY_PERCENT}% (DEC-SDDC-PR80-01).",
+             f"To build more, fix what stops the build (its stop notes say what), then: sdd retry {fid}",
+             f'If the open tasks wait for a person: sdd pr-ready {fid} --below-80 -m "why", then: sdd retry {fid}']
+    print("\n".join(lines))
+    log = SDD / "logs" / f"{fid}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "a") as handle:
+        handle.write("\n" + "\n".join(lines) + "\n")
+    audit("pr_not_ready", fid, ticked=done, total=total)
+    return 1
+
+
+def accept_below(fid: str, done: int, total: int, record: Path, a) -> int:
+    """Record why the pr gate may open below PR_READY_PERCENT, for this task list only."""
+    if not (a.message or "").strip():
+        die(f'say why the pr gate may open at {done}/{total} tasks: sdd pr-ready {fid} --below-80 -m "why"')
+    by = a.by or os.environ.get("SDD_APPROVER_GITHUB") or git("config", "user.name", check=False)
+    jwrite(record, {"decision": "accepted_below_80", "by": by, "at": now(), "comment": a.message,
+                    "ticked": done, "total": total})
+    audit("pr_ready_accepted", fid, by=by, comment=a.message, ticked=done, total=total)
+    print(f"{fid}: the pr gate may open at {done}/{total} tasks ({a.message}). Continue with: sdd retry {fid}")
+    return 0
 
 
 def cmd_another_round(a) -> int:
@@ -1620,6 +1681,14 @@ def main() -> int:
     p.add_argument("id")
     p = add("open-tasks", cmd_open_tasks, "[workflow] exit 1 while tasks.md still has unticked tasks")
     p.add_argument("id")
+    p.add_argument("--at-least", type=int, help="exit 0 once this percentage of the tasks is ticked")
+    p = add("pr-ready", cmd_pr_ready, "[workflow] exit 1 below 80 percent of tasks ticked, so no pr gate is "
+            "raised (DEC-SDDC-PR80-01); --below-80 -m records why it may open")
+    p.add_argument("id")
+    p.add_argument("--below-80", action="store_true", help="record why the pr gate may open below 80 percent")
+    p.add_argument("--accepted", action="store_true", help="[workflow] exit 0 only if that record exists")
+    p.add_argument("-m", "--message")
+    p.add_argument("--by", help="your GitHub login (default: SDD_APPROVER_GITHUB, then git user.name)")
     p = add("another-round", cmd_another_round, "[workflow] exit 0 when another build round should run")
     p.add_argument("id")
     p = add("seed-record", cmd_seed_record, "WVR-SEED-01: record a version-only seed regeneration "
