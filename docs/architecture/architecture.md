@@ -4982,11 +4982,13 @@ need the three regenerated statuses and the setting value set back.
 | `specs/021-commitments-and-obligations/contracts/commitment-reminders.md` | plan stage | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `1b2e5801a998` |
 
-## 20. F-026 accountability view (proposal, plan stage)
+## 20. F-026 accountability view (built; checked against the code at the implement stage, T062)
 
 **Source**: `specs/026-accountability-view/plan.md`, ADR-F026-01 to ADR-F026-03, CR-F026-01 to CR-F026-05, contracts
 `accountability-bff.openapi.yaml` (3 read operations), `accountability-screens-ui.md` and
-`accountability-answer-key.schema.json`. **Status**: Proposal for G3; nothing built yet.
+`accountability-answer-key.schema.json`. **Status**: Built in simulated mode (the implement stage); sandbox checks are a
+person's (`specs/026-accountability-view/sandbox-handoff.md`). Differences from the plan are marked "as built" below;
+each is a numbered decision in `specs/026-accountability-view/implementation-notes.md`.
 
 ### 20.1 Context (delta)
 
@@ -5000,7 +5002,7 @@ New for F-026:
 - the Accountability screens (list, board, board's table).
 
 No new external system, table, connector operation, mock rule, service identity or direct call. F-026 sends nothing
-and writes nothing.
+and writes nothing. As built, one records-mock fix: in duplicate mode a page keeps the row at its edge (decision 1).
 
 ### 20.2 Containers (delta)
 
@@ -5009,6 +5011,9 @@ Web app
   features/accountability/* (list grouped by owner, board, board's table, filter bar)
     uses shared/records/Board.tsx (no drag, no move menu), PinnedGroups.tsx (showCount=false, CR-F026-01),
          ViewToggle, ListPager; theme components; F-014 searchStakeholders and role list for the pickers
+    (as built: the shared ViewToggle is the list and board switch; Board takes two optional props, headingOf and emptyOf;
+     a card draws the shared KindLabel inside the board's own frame; owner and role use FilterSelect, the stakeholder
+     picker is F-023's RecordSearch; accountability-session-provider.tsx loads the page lazily)
   Navigation item accountability: built (CR-F026-02)
 Backend-for-frontend
   api/accountability-doors.ts, accountability-door-call.ts, accountability-door-registry.ts, accountability-query.ts
@@ -5018,7 +5023,7 @@ Backend-for-frontend
     --> packages/commitment-rules (F-021: canberraDateOf, isOpenStatus, dueState, boardColumn)
     --> F-014 rollUpOf, hubUserNamesOf; F-023 withRole
     --> F-006 read sequence --> CON-08
-Connectors and mocks: unchanged
+Connectors: unchanged. Mocks: no new mock or rule (as built: the records mock's duplicate fault fix, faults.ts)
 Registries (CR-F026-04): probe door ids accountability-list, -board, -owners; ring-fence surfaces; served contract
 Pack generator (CR-F026-05): accountability-layout, -answer-key (first), -items; pack 2.17.0
 ```
@@ -5038,7 +5043,8 @@ Pack generator (CR-F026-05): accountability-layout, -answer-key (first), -items;
    organisation's roll-up people, F-014) are read as the user; the three tables are then read by id.
 3. **Role filter**: links in that role for the matching items, read as the user (F-023 `withRole`).
 4. **Owner choices**: the owners of the visible items, named from internal person records.
-5. **Restricted reads**: F-006 writes an access-log entry per restricted row returned, and fails closed.
+5. **Logged reads**: F-006 writes an access-log entry per row returned that is restricted or in a ring-fenced scope,
+   also rows off the page shown, and fails closed (as built, the answer key lists both kinds: decision 18).
 
 ### 20.4 Text sequences (each with its failure path)
 
@@ -5049,7 +5055,8 @@ Web app -> Backend: GET /api/v1/accountability?stakeholder={S1}&stakeholderKind=
 Backend -> F-006: role step view (business)
 Backend -> CON-08: read person S1 (as the user)                       -- hidden or missing -> filter dropped
 Backend -> CON-08: links where person = S1 (as the user, up to 10 pages) -> artefact ids
-Backend -> CON-08: issue / commitment / risk whereIn id (as the user, 100 a call); restricted rows logged
+                  (as built: read with F-021's CR-F021-12, so a link costs no interaction read; decision 6)
+Backend -> CON-08: issue / commitment / risk whereIn id (as the user, 100 a call); restricted and ring-fenced rows logged
 Backend: second view check per row; drop removed; today = Canberra date; open, dueState, boardColumn per row
 Backend: status all-open; order by owner name, then overdue, due soon, due date, title
 Backend -> CON-08: internal persons whereIn owners (names)
@@ -5107,7 +5114,7 @@ Backend --> Web app: 200 AccountabilityPage
 
 Failure paths:
 Organisation hidden or unknown -> filter dropped (droppedFilters=1); role still applied
-Role id not a role -> dropped (droppedFilters counts it)
+Role id not a role -> dropped (droppedFilters counts it; as built, the role row is read once to tell: decision 5)
 Hierarchy query not available (outside simulated mode) -> 503 unavailable (OI-F026-04)
 Roll-up past 300 people or a link read cut off -> complete=false
 ```
@@ -5121,7 +5128,7 @@ everything runs on loopback.
 ### 20.6 Rollback (F-026)
 
 1. Revert the F-026 merge commits, which include CR-F026-01 to CR-F026-05.
-2. Run `npm run generate` to rebuild pack 2.16.0.
+2. Run `npm run generate` to rebuild pack 2.16.0 and its seeds.
 
 No data migration: nothing is stored.
 
