@@ -3,6 +3,8 @@
 // Filter values stay in the list's view state for the session, never in the address (FR-015).
 import { FilterChips } from "../theme-components/FilterChips";
 import { FilterSelect } from "../theme-components/FilterSelect";
+import { PersonalViewsMenu } from "./personal-views/PersonalViewsMenu";
+import type { PersonalViews } from "./personal-views/usePersonalViews";
 import "../components/primitives.css";
 import "./records.css";
 
@@ -18,6 +20,8 @@ interface ListFilterBarProps {
   active: Readonly<Record<string, string>>;
   onChange: (field: string, value: string | undefined) => void;
   onClear: () => void;
+  /** The list's saved views (F-027 FR-021); a list without them leaves this out and is unchanged. */
+  personalViews?: PersonalViews;
 }
 
 /** The filters that are set, each with the words of the chosen value. */
@@ -39,7 +43,7 @@ export function activeFilterWords(filters: readonly ListFilter[], active: Readon
 /** "Status: Open", as a chip shows it. */
 const chipWords = (name: string, value: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}: ${value}`;
 
-export function ListFilterBar({ filters, active, onChange, onClear }: ListFilterBarProps) {
+export function ListFilterBar({ filters, active, onChange, onClear, personalViews }: ListFilterBarProps) {
   const words = activeFilterWords(filters, active);
   return (
     <div data-testid="list-filters" className="list-filter">
@@ -53,6 +57,7 @@ export function ListFilterBar({ filters, active, onChange, onClear }: ListFilter
             onChange={(value) => onChange(filter.field, value)}
           />
         ))}
+        {personalViews !== undefined && <PersonalViewsMenu views={personalViews} />}
       </div>
       <FilterChips
         chips={setFilters(filters, active).map((filter) => ({ key: filter.field, label: chipWords(filter.name, filter.value) }))}

@@ -146,6 +146,14 @@
 .title-row-name { margin: 0; overflow-wrap: anywhere; color: var(--component-title-text); font-family: var(--component-type-display-family); font-size: var(--component-type-page-title-size); font-weight: var(--component-type-page-title-weight); line-height: var(--line-box-record-name); }
 .more-actions { position: relative; }
 .more-actions .panel-list { position: absolute; z-index: 2; min-width: calc(var(--space-unit) * 24); padding: var(--space-1); background: var(--color-surface); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius); box-shadow: var(--component-preview-elevation); }
+
+/* ----- personal views (F-027): the Views menu in the filter row, and its dialogs ----- */
+/* As wide as its button, never a filter's share of the row. */
+.list-filter-row > div.more-actions.views-menu { flex: 0 0 auto; }
+/* The chosen view is also said to a screen reader by the menu itself. */
+.views-menu [aria-checked="true"] { font-weight: var(--component-type-label-weight); }
+.view-dialog-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.view-dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
 .header-band { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--component-card-background); border-radius: var(--component-card-radius); box-shadow: var(--component-card-elevation); }
 .header-band-who { display: flex; gap: var(--space-2); align-items: center; }
 .header-band-who .avatar { width: var(--size-avatar-large); height: var(--size-avatar-large); font-size: var(--component-type-number-size); line-height: var(--line-box-section-heading); color: var(--component-avatar-brand-text); background: var(--component-avatar-brand-background); }

@@ -55,6 +55,7 @@ One line per task: the task id, the time, the test command with its result.
 - End of phase 9: `tests/{system,contract,unit,integration}/reports-*` 372 passed, 1 failed (`reports-no-copy` read the new `ooxml/` folder as a file; it now reads every `.ts` file of the module, folders too, and passes); the other `tests/security/reports-*` and `ring-fencing-surfaces` 114 passed; `npm run type-check`, `npm run lint` clean. Full suite, build, security scan, residency and Graph-scope checks not run.
 - T052 about 12:45, `npm test -- tests/contract/reports-personal-view-schema.test.ts tests/unit/reports-personal-view-access.test.ts` seen failing (11 failed, 4 passed).
 - T054, T055 about 12:52, the same two files: 15 passed; `tests/unit/{access,canonical,record-store,capture}`, `tests/contract/{record-store,access,classification,capture}` 1381 passed, 2 version pins moved to 1.5.0; `tests/security/access`, `ring-fencing`, `tests/integration/records` 1148 passed, 2 pins fixed; re-run of the fixed files 39 passed; `npm run generate` changes no data file.
+- T056 about 13:00, `npm test -- tests/system/reports-personal-views.test.ts tests/security/reports-personal-view-owner.test.ts tests/system/reports-personal-view-values.test.ts tests/system/reports-start.test.ts`: 22 passed (T-PV-01 to 03), then 5 passed (T-START-01 in full); `npm run type-check` clean.
 
 ## Contract parse and lint (T001)
 

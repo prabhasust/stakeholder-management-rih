@@ -15,7 +15,7 @@ afterAll(async () => { await hub?.stop(); }, 60_000);
 
 async function organisationCards(): Promise<Array<{ id: string; displayName: string }>> {
   const token = await hub.system.tokenFor(FIXED_VIEWERS[OWNER]);
-  const reply = await sendRequest(hub.system.certificate, `${hub.system.addresses.backend}/api/v1/stakeholders?kind=organisation&pageSize=100`, {
+  const reply = await sendRequest(hub.system.certificate, `${hub.system.addresses.backend}/api/v1/register/stakeholders?kind=organisation&pageSize=100`, {
     headers: { authorization: `Bearer ${token}` },
   });
   return (reply.json() as { cards: Array<{ id: string; displayName: string }> }).cards;

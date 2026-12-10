@@ -65,3 +65,30 @@ describe("T-START-01 (routes part) the first three dashboard routes answer throu
     expect(page.rows.length).toBeGreaterThan(0);
   });
 });
+
+describe("T-START-01 (complete) the export, board pack and personal-view routes answer through the started system", () => {
+  it("answers the other seven routes", async () => {
+    const token = await system.tokenFor(FIXED_VIEWERS["V4-EXEC-RES"]);
+    const call = async (method: string, path: string, body?: unknown, version?: string) => sendRequest(system.certificate, `${system.addresses.backend}/api/v1${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`, "x-request-id": randomUUID(), "idempotency-key": randomUUID(),
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(version === undefined ? {} : { "if-match": version }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+    const exported = await call("POST", "/dashboards/board/exports", { format: "xlsx", filters: {} });
+    const pack = await call("POST", "/dashboards/board/board-pack", { filters: {} });
+    const created = await call("POST", "/personal-views", { listId: "register-stakeholders", name: "Start", filters: [] });
+    const { id, version } = created.json() as { id: string; version: string };
+    const listed = await call("GET", "/personal-views?listId=register-stakeholders");
+    const opened = await call("GET", `/personal-views/${id}`);
+    const renamed = await call("PATCH", `/personal-views/${id}`, { name: "Started" }, version);
+    const deleted = await call("DELETE", `/personal-views/${id}`, undefined, (renamed.json() as { version: string }).version);
+
+    expect([exported, pack, created, listed, opened, renamed, deleted].map((reply) => reply.status))
+      .toEqual([200, 200, 201, 200, 200, 200, 204]);
+  });
+});

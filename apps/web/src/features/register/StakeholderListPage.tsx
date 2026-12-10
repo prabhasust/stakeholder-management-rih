@@ -21,6 +21,7 @@ import { ListFilterBar, type ListFilter } from "../../shared/records/ListFilterB
 import { ListPager, showingWords } from "../../shared/records/ListPager";
 import { ListSearch } from "../../shared/records/ListSearch";
 import { readListViewState, saveListViewState, type ListViewState } from "../../shared/records/list-view-state";
+import { PersonalViewChart } from "../../shared/records/personal-views/PersonalViewChart";
 import { useRecordsSession } from "../../shared/records/records-context";
 import { useMayCreate } from "../../shared/records/useMayCreate";
 import { ViewToggle } from "../../shared/records/ViewToggle";
@@ -34,6 +35,7 @@ import { ReadStateView } from "./ReadStateView";
 import { StakeholderCards } from "./StakeholderCards";
 import { StakeholderPanel } from "./StakeholderPanel";
 import { useRegisterRead } from "./useRegisterRead";
+import { useStakeholderViews } from "./useStakeholderViews";
 import "./register.css";
 
 // Below this width the detail panel has no room beside the list. register.css uses the same breakpoint.
@@ -200,6 +202,15 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   const knownChoices = choices.state.status === "ready" ? choices.state.value : choices.state.status === "loading" ? WAITING_FILTERS : [];
   const offered = chosenKind === "organisation" ? knownChoices.filter((filter) => !PERSON_ONLY_FILTERS.includes(filter.field)) : knownChoices;
   const filters = kind === "organisation" ? [] : offered;
+  // F-027: saved views and their chart, on the full stakeholder list.
+  const personalViews = useStakeholderViews({
+    listId,
+    isOffered: kind === undefined,
+    client,
+    view,
+    kind: chosenKind,
+    applyFilters: (filter) => changeView(fromPageOne({ ...view, filter, keyword: undefined })),
+  });
   const noun = kind === "organisation" ? "organisation" : "stakeholder";
   const isNarrowed = view.keyword !== undefined || Object.keys(view.filter).length > 0 || view.includeArchived;
 
@@ -235,6 +246,7 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
               active={view.filter}
               onChange={setFilter}
               onClear={() => changeView(fromPageOne({ ...view, filter: {} }))}
+              personalViews={personalViews.views}
             />
           )}
           <div className="register-list-controls">
@@ -253,6 +265,9 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
           </div>
         </div>
         {view.keyword !== undefined && <p data-testid="search-words">Showing records that match “{view.keyword}”.</p>}
+        {view.keyword === undefined && personalViews.views !== undefined && (
+          <PersonalViewChart views={personalViews.views} rowsKey={personalViews.rowsKey} readRows={personalViews.readRows} />
+        )}
         <ReadStateView state={state} tryAgain={tryAgain}>
           {(page) => {
             if (page.cards.length > 0) return <Results page={page} view={view} changeView={changeView} noun={noun} />;
