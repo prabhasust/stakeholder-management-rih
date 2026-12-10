@@ -95,7 +95,10 @@ def stage_after(status: str, detail: str) -> str:
         return NEXT_STAGE_AFTER_GATE[detail]
     if status == "rejected":
         return f"revise:{detail}"
-    return f"retry:{detail}"
+    # In a loop's second and later rounds the engine names a step <loop>:<step>:<round>. A resume
+    # re-runs the loop from its start, so the retried stage is the loop's.
+    loop = detail.split(":", 1)[0]
+    return f"retry:{loop}"
 
 
 def class_of(stage: str, config: CloudConfig) -> str:
