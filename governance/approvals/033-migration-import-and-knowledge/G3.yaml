@@ -1,0 +1,38 @@
+gate: G3
+feature: 033-migration-import-and-knowledge
+decision: approved
+approver: "Prabhakaran"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/033-migration-import-and-knowledge/cost-model.md
+    sha256: "df2933b08de0074100a8dad4fc75802021a32f904e9ecb9e4bc54963392a62f3"
+  - path: specs/033-migration-import-and-knowledge/data-model.md
+    sha256: "cf073fa3f123eecc0837d9d79d7b699c67d1b88fb433c371308d9b2c7c4fcd8b"
+  - path: specs/033-migration-import-and-knowledge/plan.md
+    sha256: "03a5fb34c638e539c6af48d86b11d73f0b9180c2b5b6db231059e3e7c9be472b"
+  - path: specs/033-migration-import-and-knowledge/quickstart.md
+    sha256: "1530a1ad6041f47c36d132f08a9b50f13c22f29e5965eb98a1c06d7f7d7eafd9"
+  - path: specs/033-migration-import-and-knowledge/research.md
+    sha256: "3b7a1714d3de4529fef7a41639a9fa45c8b439067e048387b4b7f9fefae4c18e"
+  - path: specs/033-migration-import-and-knowledge/threat-model.md
+    sha256: "347d95bc62026cd919b72df99a917bafa13a0cfda3ac860776c520ef6536f05d"
+  - path: specs/033-migration-import-and-knowledge/contracts/excel-graph.openapi.yaml
+    sha256: "033bbaf0ccaccac88e5e17d08e9b903d869e4de72c68d9c79450de7ccd2192bc"
+  - path: specs/033-migration-import-and-knowledge/contracts/migration-answer-key.schema.json
+    sha256: "60d049007464dda6cd01a26b49639a208cdf34aa33c6cf0b525d27e37814b3c2"
+  - path: specs/033-migration-import-and-knowledge/contracts/migration-bff.openapi.yaml
+    sha256: "3049fccc4184823ba9f98e9a46a2540cd3459ddbf3e4eb80e4a2a76b0809f060"
+  - path: specs/033-migration-import-and-knowledge/contracts/migration-screens-ui.md
+    sha256: "483290dc2c9ce5c061d9f1c3a16a0e012535d85b8dcdc5a00256127c7b06ee38"
+  - path: specs/033-migration-import-and-knowledge/contracts/notes-seed.schema.json
+    sha256: "8b37f1e665c7c05686e8ee0692bca969c53696cfa21750b664949aa7ef462268"
+  - path: specs/033-migration-import-and-knowledge/contracts/notes-workbooks-ports.md
+    sha256: "927e56389552487cb5c95a20826b49be085de1531430ab9e2d2892d2c3c9efcc"
+  - path: specs/033-migration-import-and-knowledge/contracts/onenote-graph.openapi.yaml
+    sha256: "4260dd64393003a3577c99762c82eac703b4a1681f42a1e9738a16f8d7807c0b"
+  - path: specs/033-migration-import-and-knowledge/contracts/workbooks-seed.schema.json
+    sha256: "c86b6d8ee087a9bc4a2b7aeda8e5db309be7b928dc1fce8cbdf9bc93b5deebf6"
+notes: "G3 (plan) approved for F-033 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 10 Dec 2026.\n\nPlan review pass 2: 0 blocking. DEC-F033-06 is applied consistently (CSV 1,000 rows, workbook 2,000, stored maximum 2,000) across the data model, contract and R-13. Q5 is the owner decision option A (final). OI-02: the product owner is adding F-007, F-018, F-019 and F-020 to depends_on; the build waits for F-020.\n\nCarried to tasks (Worth fixing of pass 2): size the workbook staging request for 2,000 rows (about 34 change sets) or stage it in parts, and say which; state in the contract that the BFF maps too_large to 400 for the workbook door; add (CSV) and the 2,000-row workbook limit to threat-model T-05; and the pass-1 worth-fixing items still open (MatchResult reason lists, notImported reasons, the F-014 source and verified note, the SC-007 key rule, the 403 and 400 responses)."
