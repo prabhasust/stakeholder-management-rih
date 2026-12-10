@@ -9,6 +9,8 @@ import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { ListPager, showingWords } from "../../shared/records/ListPager";
 import { problemMessage } from "../../shared/records/problem-messages";
+import type { ProblemKind } from "../../shared/records/records-client";
+import { ViewToggle } from "../../shared/records/ViewToggle";
 import { EmptyState } from "../../shared/shell/EmptyState";
 import { navigate, subscribeToPath } from "../../shared/shell/routing";
 import { Callout } from "../../shared/theme-components/Callout";
@@ -18,6 +20,8 @@ import type { AccountabilityClient, AccountabilityListPage, OwnerChoices } from 
 import { ACCOUNTABILITY_WORDS, totalWords } from "./accountability-messages";
 import { AccountabilityFilterBar, type FoundStakeholder } from "./AccountabilityFilterBar";
 import { addressOf, pathOf, type AccountabilityAddress } from "./accountability-paths";
+import { AccountabilityBoardTable } from "./AccountabilityBoardTable";
+import { AccountabilityBoardView } from "./AccountabilityBoardView";
 import { AccountabilityOwnerList } from "./AccountabilityOwnerList";
 import "../register/register.css";
 
@@ -47,7 +51,9 @@ function ListPageView({ page, address, pageNumber, continuedOwnerKey, onPage, ow
         </div>
       ) : (
         <>
-          <AccountabilityOwnerList rows={page.rows} continuedOwnerKey={continuedOwnerKey} />
+          {address.view === "table"
+            ? <AccountabilityBoardTable page={page} column={address.column} />
+            : <AccountabilityOwnerList rows={page.rows} continuedOwnerKey={continuedOwnerKey} />}
           <ListPager
             words={showingWords(pageNumber, page.pageSize, page.rows.length)}
             hasPrevious={pageNumber > 1}
@@ -57,6 +63,34 @@ function ListPageView({ page, address, pageNumber, continuedOwnerKey, onPage, ow
           />
         </>
       )}
+    </>
+  );
+}
+
+/** F-013 words for a read that failed. UI-07: a busy hub is offered "Try again" too, not only an error. */
+function ReadFailed({ kind, tryAgain }: { kind: ProblemKind; tryAgain: () => void }) {
+  const message = problemMessage(kind, "read");
+  const mayTryAgain = message.action === "try_again" || kind === "throttled";
+  return <ErrorState message={message.lines.join(" ")} onTryAgain={mayTryAgain ? tryAgain : undefined} />;
+}
+
+/** The board: the filter bar, the four columns, and the way to the board table. */
+function BoardArea({ client, address, owners, sources }: {
+  client: AccountabilityClient; address: AccountabilityAddress; owners: OwnerChoices["owners"]; sources: FilterSources;
+}) {
+  const read = useRegisterRead(`accountability-board:${pathOf(address)}`, () => client.getBoard(address));
+  if (read.state.status === "loading") return <LoadingState />;
+  if (read.state.status === "failed") return <ReadFailed kind={read.state.kind} tryAgain={read.tryAgain} />;
+  const board = read.state.value;
+  return (
+    <>
+      <AccountabilityFilterBar address={address} applied={board.appliedFilters} droppedFilters={board.droppedFilters} owners={owners}
+        roles={sources.roles} searchStakeholders={sources.searchStakeholders} onChange={(next) => navigate(pathOf(next))} />
+      {!board.complete && <Callout tone="amber">{ACCOUNTABILITY_WORDS.cutShort}</Callout>}
+      <SecondaryButton label={ACCOUNTABILITY_WORDS.showAsTable} onClick={() => navigate(pathOf({ ...address, view: "table" }))} />
+      <AccountabilityBoardView board={board} status={address.status ?? "all-open"}
+        onShowAll={(column) => navigate(pathOf({ ...address, view: "table", column }))}
+        onIncludeClosed={() => navigate(pathOf({ ...address, status: "all" }))} />
     </>
   );
 }
@@ -72,14 +106,11 @@ function ListArea({ client, address, owners, sources }: {
   // A new address starts again at page 1.
   const current = paging.forPath === path ? paging : { forPath: path, cursors: [], lastOwners: [] };
   const cursor = current.cursors.at(-1);
-  const read = useRegisterRead(`accountability:${path}:${cursor ?? ""}`, () => client.listItems({ ...address, arrange: "owner", cursor }));
+  // The board table is the list arranged by column (UI-02).
+  const arrange = address.view === "table" ? "column" : "owner";
+  const read = useRegisterRead(`accountability:${path}:${cursor ?? ""}`, () => client.listItems({ ...address, arrange, cursor }));
   if (read.state.status === "loading") return <LoadingState />;
-  if (read.state.status === "failed") {
-    const message = problemMessage(read.state.kind, "read");
-    // UI-07: a busy hub is asked again too, not only an error.
-    const mayTryAgain = message.action === "try_again" || read.state.kind === "throttled";
-    return <ErrorState message={message.lines.join(" ")} onTryAgain={mayTryAgain ? read.tryAgain : undefined} />;
-  }
+  if (read.state.status === "failed") return <ReadFailed kind={read.state.kind} tryAgain={read.tryAgain} />;
   const page = read.state.value;
   const onPage = (move: "previous" | "next") => setPaging(move === "next"
     ? { forPath: path, cursors: [...current.cursors, page.nextCursor!], lastOwners: [...current.lastOwners, page.rows.at(-1)?.owner?.id ?? "no-owner"] }
@@ -97,10 +128,17 @@ export function AccountabilityPage({ client, title = "Accountability", sources =
   // The owner choices are read once. If they cannot be read the owner picker is empty; the list still works.
   const ownerRead = useRegisterRead("accountability-owners", () => client.listOwners());
   const owners = ownerRead.state.status === "ready" ? ownerRead.state.value.owners : [];
+  // The hub view switch: its table choice is the list, its cards choice the board. A view change keeps the filters.
+  const toggle = (
+    <ViewToggle view={address.view === "board" ? "cards" : "table"}
+      onChange={(view) => navigate(pathOf({ ...address, view: view === "cards" ? "board" : "list", column: undefined }))} />
+  );
   return (
     <section data-testid="accountability-page" aria-label={title}>
-      <Page description={ACCOUNTABILITY_WORDS.description}>
-        <ListArea client={client} address={address} owners={owners} sources={sources} />
+      <Page description={ACCOUNTABILITY_WORDS.description} actions={toggle}>
+        {address.view === "board"
+          ? <BoardArea client={client} address={address} owners={owners} sources={sources} />
+          : <ListArea client={client} address={address} owners={owners} sources={sources} />}
       </Page>
     </section>
   );

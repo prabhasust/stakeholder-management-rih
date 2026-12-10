@@ -132,7 +132,7 @@ description: "Task list for F-026 Accountability view"
 - [x] T047 [US3] [FR-007, FR-009] The board order and the four columns of at most 25 cards each, with totals over returned rows — `acc/accountability-order.ts`, `acc/accountability-board.ts` — Test: T044 (columns part)
 - [x] T048 [US3] [FR-007, FR-009, FR-014] `getAccountabilityBoard` and `arrange=column` with `column`, replacing the 501 — `api/accountability-doors.ts` — Test: T044, T016 and T020 fully green
 - [x] T049 [US3] [FR-007, FR-008, FR-013, F-050 FR-032] The card and the board view from F-021's `Board` without `canDrag`, `onDropCard` or `cardControls` — `web/AccountabilityCard.tsx`, `web/AccountabilityBoardView.tsx` — Test: T045
-- [ ] T050 [US3] [FR-007, FR-009] The board's table by column and the "Show as table" and "Show all <n> in the table" links, which send the same `status` and the `column` — `web/AccountabilityBoardTable.tsx`, `web/AccountabilityPage.tsx` — Test: T045; T046
+- [x] T050 [US3] [FR-007, FR-009] The board's table by column and the "Show as table" and "Show all <n> in the table" links, which send the same `status` and the `column` — `web/AccountabilityBoardTable.tsx`, `web/AccountabilityPage.tsx` — Test: T045; T046
 
 **Checkpoint**: Stories 1 to 3 hold.
 
