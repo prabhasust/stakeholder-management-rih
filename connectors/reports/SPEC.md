@@ -24,7 +24,7 @@ SYS-008 is approved for `general` and `sensitive` only. The class of every field
 
 ## Limits and errors
 
-One call is cut off at 4,000 ms; at most 100,000 rows per table (more is `bad_data`, never a cut reply); a repeated row counts once. The error table is §7 of the specification, written as `vendor-errors.ts`; the vendor's error text is never read.
+One call is cut off at 4,000 ms and one request has 9,000 ms in all. A time-out, a 502, 503 or 504 and a 429 are tried once more, after about 250 ms or the `Retry-After`, only if a whole attempt still fits. Five failed calls in a row (time-out, unavailable, throttled) open the breaker for 30,000 ms. Each user has a request limit, checked before each attempt; its refusal does not count towards the breaker. At most 50,000,000 reply bytes and 100,000 rows per table (more is `bad_data`, never a cut reply); a repeated row counts once. The error table is §7 of the specification, written as `vendor-errors.ts`; the vendor's error text is never read.
 
 ## Modes
 
@@ -46,11 +46,11 @@ Real row-level security, rendering, speed, the theme and export files. Evidence 
 | `settings.ts` | The `CON10_*` settings, their limits and the sandbox refusals |
 | `index.ts` | The factory; the only place the mode is read |
 | `reports-connector.ts` | One read: caller, data-class filter, call, vendor failure or contract check, diagnostic |
-| `powerbi-client.ts` | The HTTPS calls; sends and reads only |
+| `powerbi-client.ts` | The HTTPS calls; sends and reads only, and stops reading at the reply size limit |
+| `resilience.ts` | The retry, the breaker, the per-user limit and the time budget around one call |
 | `vendor-errors.ts` | What a status, a time-out or a lost connection means |
 | `mapping.ts` | Vendor keys to hub columns, and the data-class map |
 
 ## Not built
 
 - Not built: the on-behalf-of token exchange for sandbox (OI-01). It belongs to the BFF and is checked by a person before the first sandbox run (T-OBO-01).
-- Not built yet (T060): the retry, the breaker, the per-user request limit, the view budget and the reply size limit. Until then the settings for them are read but not applied.

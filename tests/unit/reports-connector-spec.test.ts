@@ -84,7 +84,7 @@ describe("the specification's error handling table is what vendor-errors.ts does
   });
 });
 
-const caller: ReportsUserCaller = { kind: "user", hubUserId: "viewer-1", token: "token", requestId: "request-1" };
+const caller: ReportsUserCaller = { kind: "user", hubUserId: "viewer-1", token: "test-only-token", requestId: "request-1" };
 
 /** A connector whose table reads answer with `body`. */
 function connectorAnswering(body: unknown, variables: Record<string, string> = {}) {

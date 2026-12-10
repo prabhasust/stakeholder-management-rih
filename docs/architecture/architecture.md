@@ -4977,3 +4977,17 @@ not supported.
 | `specs/027-dashboards-and-role-based/contracts/reports-port.md` | 1.0.0 | `f38fcf47250a` |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |
 | `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |
+
+### 19.8 As built (T066, implement stage, simulated mode)
+
+The routes, containers, trust boundaries, the live re-read and the limits are as above, except:
+
+- **Sandbox sign-in (S6) is not built.** The on-behalf-of exchange for the reporting service does not exist: the backend
+  gives the dashboards in simulated mode only (`specs/027-dashboards-and-role-based/sandbox-handoff.md`).
+- **S4.** The routes are `/api/v1/personal-views` and `/api/v1/personal-views/{id}`. A change takes an `Idempotency-Key`
+  and `If-Match`; delete archives the row. Views are offered on the stakeholder list only.
+- **S3.** A file over 20 MB is logged with outcome `failed` before the refusal. A repeated export with the same
+  `Idempotency-Key` gets the first request id and no second file.
+- **S5.** The retry, breaker and limit are in `connectors/reports/resilience.ts`.
+- **The link tables (S1).** A link row whose own scope is open but which names a record the viewer may not open is
+  dropped by the second check, so `access.mismatch` also occurs on ordinary reads.

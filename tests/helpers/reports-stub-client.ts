@@ -27,7 +27,7 @@ export function stubbed(variables: Record<string, string> = {}) {
     answers: (response: PowerBiResponse | (() => PowerBiResponse)) => { answer = typeof response === "function" ? response : () => response; },
     /** One read of a table as a user; the user is who the request limit counts. */
     read: (user = "user-a") => {
-      const caller: ReportsUserCaller = { kind: "user", hubUserId: user, token: "stub-token", requestId: `request-${calls.length}` };
+      const caller: ReportsUserCaller = { kind: "user", hubUserId: user, token: "test-only-token", requestId: `request-${calls.length}` };
       return connector.getViewerRows(caller, "Organisations");
     },
   };

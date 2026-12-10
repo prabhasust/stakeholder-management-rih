@@ -57,12 +57,14 @@ One line per task: the task id, the time, the test command with its result.
 - T054, T055 about 12:52, the same two files: 15 passed; `tests/unit/{access,canonical,record-store,capture}`, `tests/contract/{record-store,access,classification,capture}` 1381 passed, 2 version pins moved to 1.5.0; `tests/security/access`, `ring-fencing`, `tests/integration/records` 1148 passed, 2 pins fixed; re-run of the fixed files 39 passed; `npm run generate` changes no data file.
 - T056 about 13:00, `npm test -- tests/system/reports-personal-views.test.ts tests/security/reports-personal-view-owner.test.ts tests/system/reports-personal-view-values.test.ts tests/system/reports-start.test.ts`: 22 passed (T-PV-01 to 03), then 5 passed (T-START-01 in full); `npm run type-check` clean.
 - T053, T057 about 13:12, `npm test -- tests/unit/reports-chart-counts.test.ts apps/web/src/shared/records/personal-views` seen failing (2 files could not load), then passing (11 passed); `npm test -- apps/web/src …` 423 passed; `npm run test:e2e -- dashboards-personal-views register-list-and-pages design-register-list` 21 passed; `-- framework-list dashboards` 98 passed, 1 skipped; bundle-size 2 passed; type-check and lint clean. The browser spec was written after the screens (see "First failing run").
-- T058 about 13:30, `npm test -- --maxWorkers=3 tests/system/reports-fault` seen failing (4 of 13 tests: down, slow, 1 s throttle, reply size), then passing after T060. T-FLT-05 and T-FLT-09 and the 30 s, row-cap and malformed cases passed at once (see "P10 gaps for the code gate").
-- T059 about 13:32, `npm test -- tests/unit/reports-retry-breaker.test.ts tests/unit/reports-limiter-breaker.test.ts tests/unit/reports-reply-size.test.ts` seen failing (9 failed, 10 passed), then passing after T060.
-- T060 about 13:40, `npm test -- --maxWorkers=3 tests/unit/reports- tests/system/reports-fault tests/system/reports-viewer-identity tests/system/reports-request-id tests/system/reports-mock tests/security/reports-data-class`: 220 passed, one file with a wrong import path then fixed (4 passed); type-check and lint clean.
-- T067, T068 about 14:00, `npm test -- tests/unit/f027-carried-requirements.test.ts` seen failing (13 of 13), then passing with `sandbox-handoff.md` (13 passed).
-- T061 about 14:30, `npm test -- tests/system/reports-export-too-large.test.ts apps/web/src/features/dashboards/DashboardError.test.tsx` seen failing (5 failed), then passing; `npm test -- --maxWorkers=3 tests/system/reports- apps/web/src tests/unit/access-logged-read.test.ts tests/{security,contract,unit}/reports-`: 972 passed, 1 failed (the new too-large test expected one log row; the access log writes a long entry in parts of 100 ids; the test now checks every part, 1 passed); the "Try again" wait seen failing (1 failed), then `apps/web/src/features/dashboards` 13 passed; type-check and lint clean.
-- T062 about 14:45, `npm test -- tests/system/reports-ai-off.test.ts`: 2 passed; against the broken copy 2 failed (see "First failing run").
+- T058 about 13:20, `npm test -- --maxWorkers=3 tests/system/reports-fault` seen failing (4 of 13 tests: down, slow, 1 s throttle, reply size), then passing after T060. T-FLT-05 and T-FLT-09 and the 30 s, row-cap and malformed cases passed at once (see "P10 gaps for the code gate").
+- T059 about 13:20, `npm test -- tests/unit/reports-retry-breaker.test.ts tests/unit/reports-limiter-breaker.test.ts tests/unit/reports-reply-size.test.ts` seen failing (9 failed, 10 passed), then passing after T060.
+- T060 about 13:25, `npm test -- --maxWorkers=3 tests/unit/reports- tests/system/reports-fault tests/system/reports-viewer-identity tests/system/reports-request-id tests/system/reports-mock tests/security/reports-data-class`: 220 passed, one file with a wrong import path then fixed (4 passed); type-check and lint clean.
+- T067, T068 about 13:28, `npm test -- tests/unit/f027-carried-requirements.test.ts` seen failing (13 of 13), then passing with `sandbox-handoff.md` (13 passed).
+- T061 about 13:38, `npm test -- tests/system/reports-export-too-large.test.ts apps/web/src/features/dashboards/DashboardError.test.tsx` seen failing (5 failed), then passing; `npm test -- --maxWorkers=3 tests/system/reports- apps/web/src tests/unit/access-logged-read.test.ts tests/{security,contract,unit}/reports-`: 972 passed, 1 failed (the new too-large test expected one log row; the access log writes a long entry in parts of 100 ids; the test now checks every part, 1 passed); the "Try again" wait seen failing (1 failed), then `apps/web/src/features/dashboards` 13 passed; type-check and lint clean.
+- T062 about 13:40, `npm test -- tests/system/reports-ai-off.test.ts`: 2 passed; against the broken copy 2 failed (see "First failing run").
+- T045 about 13:48, `npm run test:e2e:shots-dashboards`: 70 passed; the Views menu check seen failing (right edge 1372 of 1280), then `npm run test:e2e -- dashboards-personal-views register-list-and-pages design-register-list` 22 passed; `npm test -- tests/performance/bundle-size.test.ts` 2 passed.
+- T063 about 13:50, `npm run test:perf:dashboards` 3 passed; `npm test -- tests/system/reports-store-calls.test.ts` 3 passed.
 
 ## Contract parse and lint (T001)
 
@@ -209,7 +211,18 @@ Differences between the mock and what the specifications say:
 
 ## New test ids
 
-(Filled in T069.)
+For the next revision of `S/test-strategy.md` (not edited here):
+
+| Id | What it covers | Why new |
+|---|---|---|
+| `T-FLT-09` | Every other screen works while the reporting service fails | The strategy uses `T-FLT-07` twice; the limiter and breaker keep `T-FLT-07` |
+| `T-PV-05` | A view of a list that was removed says "This list is no longer available" and can be deleted | No test id for it |
+
+## For a person: documents this list leaves behind
+
+- `S/plan.md` still names SCH-01 to SCH-05; SCH-06 exists.
+- `S/traceability.md` predates the task list. Both are recorded in `S/review/impact.md`.
+- Pack version: found `2.15.0`, set `2.16.0` (DEC-F027-01).
 
 ## ASSUMPTIONS and decisions taken by default
 
@@ -304,6 +317,73 @@ product mark, navigation group and bottom bar those cases read are unchanged sin
 class names only), so the spec is behind F-052 and F-018. `register-list-and-pages` UI-03 passed this time; it fails only
 before 11:00 Canberra time (a date worked out in two time zones), in register code F-027 did not change.
 
+## Phase 12: the screen pictures (T045)
+
+**Observed**: 22 states, 70 files, in `S/evidence/screens/` (`npm run test:e2e:shots-dashboards`, 70 passed; a script added
+to `package.json`, as the other picture runs have). A normal browser run only checks that none of the 22 is missing.
+
+- Loading, each error, refresh failed, empty, no match, too many rows and unavailable values are made by changing the one
+  reply on its way to the screen (`page.route`). The hub's own behaviour for each is proved by the server tests.
+- Compared with `design/design-system.md` sections 0, 8 and 10. Fixed: the Views menu ran off the right edge of the screen
+  at 1440 (now opens leftwards, tested at four widths), and its items are as wide as the menu, as Export's are.
+- Left as they are, for the code gate: on a phone the organisation table scrolls sideways (the shared table's behaviour,
+  so "Outstanding commitments" is off screen until scrolled), and long names in the view chart wrap onto several lines.
+  The fixed bottom bar crosses the middle of a full-page phone picture; it is at the bottom on a phone.
+- First-load size: 174,349 bytes gzip of the 180,000 budget.
+
+## Phase 12: quick speed checks (T063)
+
+**Observed**, `npm run test:perf:dashboards`, 3 passed: V4 executive 1.3 to 1.8 s, board 1.3 to 1.8 s, V1 engager 0.8 s
+(3 loads each, limit 10 s); with the reports mock `slow` the view was not on the screen after 10 s. The records-store
+calls are counted in `tests/system/reports-store-calls.test.ts`, not in the browser run, because the records mock's log
+does not name the table read: at most `ceil(ids / 100)` calls per kind, no id asked twice (3 passed; shown able to fail
+with a temporary copy that read one record at a time, then removed). The planted delay passes if the view is late, so it
+shows the measure can fail. These are early checks; the real timing is the end-to-end pass (WVR-PERF-01).
+
+## Security and residency evidence (T065)
+
+Every row of `S/threat-model.md`, with the test that proves it or the person who checks it. Test files are under `tests/`
+and start with `reports-`; the prefix is left out here.
+
+| Threat | Proved by |
+|---|---|
+| S-01 | `system/viewer-identity`, `unit/port-identity` (T-ID-01) |
+| S-02 | `system/views`, `system/personal-views`, `security/refused-roles` (401 and refusal cases) |
+| S-03 | **A person**: T-OBO-01 (`sandbox-handoff.md`); the sandbox token source is not built |
+| S-04 | `security/mock-tokens` (T-MCK-02) |
+| T-01, T-02 | `system/fault-bad-data`, `unit/mapping`, `system/fault-duplicate` |
+| T-03, I-09, I-10 | `security/personal-view-owner`, `system/personal-view-values` |
+| T-04 | `system/personal-views`, `contract/personal-view-schema` |
+| T-05 | `integration/seed`, `system/mock-reset` |
+| R-01, R-02 | `system/log`, `system/export-log`, `security/refused-roles`, `security/refused-roles-export`, `security/export-refused` |
+| I-01 | `security/ring-fence`, `security/governing-ids`, `security/live-recheck`; **a person**: T-SBX-01 |
+| I-02, I-12 | `security/restricted`, `security/export-restricted` |
+| I-03 | `security/hidden-fields`, `security/export-hidden-fields`, `integration/seed` |
+| I-04, I-11 | `security/data-class`, `system/log` |
+| I-05 | `security/filter-choices`, `security/canary-sweep`, `security/export-canary-sweep` |
+| I-06, I-07 | `system/no-copy`, `system/removed` |
+| I-08, X-02, X-03 | `system/export`, `system/export-marking` |
+| D-01, D-02 | `system/fault-*`, `unit/retry-breaker`, `unit/limiter-breaker`, `unit/reply-size`, `system/export-too-large` |
+| D-03 | `unit/chart-counts`, `e2e/dashboards-personal-views` |
+| E-01, E-02, E-03 | `security/refused-roles`, `security/export-refused`, `system/board-pack`, `system/views` |
+| E-04 | `unit/settings` (T-MODE-02, T-MODE-03) |
+| E-05 | `system/mock-inventory`, `unit/settings` |
+| X-01 | `unit/ooxml-injection` |
+| X-04 | `integration/nothing-sent` |
+
+**Observed**, 2026-12-10:
+
+- `npm test -- tests/security/foundation-scan.test.ts`: failed first, on made-up token strings in five of this feature's
+  test files (`token: "…"` without the `test-only` mark); the strings were renamed and it passes (6 tests).
+- `python3 governance/scripts/check_residency.py`: passed, 0 region problems; 12 systems with no recorded processing
+  location, SYS-008 among them (OI-02, a person's).
+- `python3 governance/scripts/check_graph_scopes.py`: passed, 0 problems.
+- `connectors/reports/` imports only itself and `connectors/shared/`. No file of `services`, `apps/web/src`,
+  `connectors` or `packages` imports from `mocks/`. No secret, permission name or "Power BI" in `apps/web/src`. The Power
+  BI permission names and audience are in `mocks/reports/tokens.ts` only.
+- `npm run lint`: `token-use: 0 findings`.
+- `gitleaks`: not run (a person's step).
+
 ## Phase 9: export and board pack
 
 **ASSUMPTION** (each fails closed; a person may change any of them at the code gate):
@@ -338,7 +418,28 @@ Files beyond the task list: `export-routes.ts`, `ooxml/office-package.ts`, `ooxm
 
 ## How to read this change
 
-(Filled in T069.)
+**What each part holds**
+
+| Folder or file | What is in it |
+|---|---|
+| `connectors/reports/` | CON-10: the three reads as the viewer, the mode, the limits (`resilience.ts`) |
+| `mocks/reports/` | The simulated reporting service (test only) |
+| `data/synthetic/reports-seed.ts`, `reports-answer-key.ts` | The mock's rows and the expected figures |
+| `services/bff/src/reports/` | The views, drill-through, export, board pack, personal views and the log entry; `ooxml/` writes the files |
+| `apps/web/src/features/dashboards/` | The Dashboards screen |
+| `apps/web/src/shared/records/personal-views/` | The Views menu and its chart on a list |
+| `tests/**/reports-*`, `tests/e2e/dashboards-*` | The tests, named as the parts above |
+
+**Where the access rule lives.** The reporting service applies row rules (as of its last refresh). The hub then checks
+every row again, as the viewer, on the record as it is now: `services/bff/src/reports/row-check.ts`. If you change who
+sees what, start there and in `packages/access-model/`.
+
+**Order to read the commits.** By task number: the contracts and settings (T001 to T007), the seed and key (T008 to T015,
+T013 last), the mock (T016 to T021), the connector (T022 to T024), the views and their access tests (T025 to T038), the
+screen (T039 to T044), export and board pack (T046 to T051, T070 to T072), personal views (T052 to T057), faults (T058 to
+T061), then the checks and records (T045, T062 to T069).
+
+**Run it.** `S/quickstart.md`; `npm run start:local`, then sign in as one of the seeded viewers of `S/data-model.md` §10.
 
 ## Verification fix attempt (10 Dec, 07:13)
 

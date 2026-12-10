@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { refusalForCaller } from "../../connectors/reports/port";
 
-const USER = { kind: "user", hubUserId: "0e5a1000-0000-5000-8000-716cdfc6d2b0", token: "MOCK-TOKEN-viewer", requestId: "req-f027-1" } as const;
+const USER = { kind: "user", hubUserId: "0e5a1000-0000-5000-8000-716cdfc6d2b0", token: "test-only-viewer-token", requestId: "req-f027-1" } as const;
 
 describe("T-ID-01 the port serves a signed-in user only", () => {
   it("fr_013 a user with a token is let through: there is nothing to refuse", () => {

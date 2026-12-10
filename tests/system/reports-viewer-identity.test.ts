@@ -43,7 +43,7 @@ describe("T-ID-01 every read is made as the viewer who asked", () => {
   it("refuses a service caller and a missing caller, and makes no call", async () => {
     const connector = connectorFor(system.reports);
     const before = requestsSoFar().length;
-    const service = { kind: "service", hubUserId: "reports-job", token: "x", requestId: "r-1" } as unknown as ReportsUserCaller;
+    const service = { kind: "service", hubUserId: "reports-job", token: "test-only-token", requestId: "r-1" } as unknown as ReportsUserCaller;
     for (const caller of [service, undefined as unknown as ReportsUserCaller]) {
       const results = [
         await connector.getReportDetails(caller),

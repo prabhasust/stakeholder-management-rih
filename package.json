@@ -50,6 +50,7 @@
     "test:e2e:second-brand": "tsx scripts/run-e2e-with-profile.ts tests/fixtures/environment-profiles/second-brand.json shell-colour-signals.spec.ts design-brand-switch.spec.ts design-shell-theme.spec.ts design-theme-checks.spec.ts",
     "tokens:contrast": "tsx packages/design-tokens/write-contrast-report.ts",
     "tokens:powerbi-theme": "tsx packages/design-tokens/powerbi-theme.ts",
+    "test:perf:dashboards": "playwright test --config tests/performance/playwright.dashboards.config.ts",
     "test:perf:shell": "playwright test --config tests/performance/playwright.shell.config.ts",
     "test:perf:ask": "playwright test --config tests/performance/playwright.ask.config.ts",
     "test:perf:framework": "playwright test --config tests/performance/playwright.framework.config.ts",

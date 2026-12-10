@@ -13,7 +13,7 @@ const succeed = <T>(value: T) => Promise.resolve(createSuccessResult<T>({ operat
 const fail = (category: SharedErrorCategory, retryAfterMilliseconds?: number) =>
   Promise.resolve(createFailureResult({ operation: "test", category, durationMilliseconds: 0, retryCount: 0, retryAfterMilliseconds }));
 
-function servicesWith(over: Partial<ReportsPort> = {}, token: string | null = "viewer-token") {
+function servicesWith(over: Partial<ReportsPort> = {}, token: string | null = "test-only-viewer-token") {
   const callers: ReportsUserCaller[] = [];
   const port = {
     getViewerRows: (caller: ReportsUserCaller, table: string) => { callers.push(caller); return succeed({ table, rows: [] }); },
@@ -32,7 +32,7 @@ describe("the report reader", () => {
 
     expect(read.ok).toBe(true);
     expect(callers).toHaveLength(9);
-    expect(callers).toEqual(Array(9).fill({ kind: "user", hubUserId: "viewer", token: "viewer-token", requestId: "request-1" }));
+    expect(callers).toEqual(Array(9).fill({ kind: "user", hubUserId: "viewer", token: "test-only-viewer-token", requestId: "request-1" }));
   });
 
   it("makes no call for a viewer with no token", async () => {

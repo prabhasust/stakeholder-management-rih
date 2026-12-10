@@ -152,6 +152,8 @@
    wrapping, so its menu can open leftwards and never past the edge of the screen. */
 .list-filter-row > div.more-actions.views-menu { flex: 0 0 auto; margin-left: auto; }
 .views-menu .panel-list { right: 0; }
+/* Every item as wide as the menu, as in the dashboards' Export menu. */
+.views-menu [role^="menuitem"] { width: 100%; }
 /* The chosen view is also said to a screen reader by the menu itself. */
 .views-menu [aria-checked="true"] { font-weight: var(--component-type-label-weight); }
 .view-dialog-form { display: flex; flex-direction: column; gap: var(--space-2); }

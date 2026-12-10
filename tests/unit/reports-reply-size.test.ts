@@ -60,7 +60,7 @@ describe("T-FLT-08 through the connector", () => {
   const readWithLimit = (limit: number) => createReportsConnector({
     variables: { CON10_SIMULATED_URL: address, CON10_MAX_REPLY_BYTES: String(limit) },
     trustedCertificatePem: certificate,
-  }).getViewerRows({ kind: "user", hubUserId: "user-a", token: "stub-token", requestId: "request-1" }, "Organisations");
+  }).getViewerRows({ kind: "user", hubUserId: "user-a", token: "test-only-token", requestId: "request-1" }, "Organisations");
 
   it("fr_030 a body one byte over is bad_data, with no row", async () => {
     const result = await readWithLimit(Buffer.byteLength(body) - 1);
