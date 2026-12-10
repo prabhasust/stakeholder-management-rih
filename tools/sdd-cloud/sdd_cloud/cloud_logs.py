@@ -7,7 +7,8 @@ sends that output to Cloud Logging, and a sink keeps it in the sdd-cloud log buc
 (terraform/logging.tf). This reads it back with `gcloud logging read`, which the owner already
 uses, so no Google logging library is added (no new dependency, AGENTS.md).
 
-Reading the log from the bucket after the run, `--execution`, `status` and `watch` stay in T043.
+After the stage, the log comes from the bucket: the log.txt of the attempt whose result stands
+(T043). `--execution <name>` reads Cloud Logging for any execution the log bucket still keeps.
 """
 from __future__ import annotations
 
@@ -16,6 +17,8 @@ import re
 import subprocess
 import time
 
+from sdd_cloud.backends.base import NotFound
+from sdd_cloud.layout import result_key
 from sdd_cloud.lease import read_lease
 
 # terraform/logging.tf: google_logging_project_bucket_config.sdd's bucket_id. A test checks they match.
@@ -25,6 +28,8 @@ LOG_VIEW = "_AllLogs"
 FOLLOW_SECONDS = 15
 # A run ID is F-NNN-<UTC yyyymmddThhmmss>-<4 hex> (plan section 5.1), so it says when the run was queued.
 RUN_ID_TIME = re.compile(r"-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})-")
+# With --execution there is no run time to start from: every line the log bucket still keeps.
+EVERY_KEPT_LINE = 'timestamp>="1970-01-01T00:00:00Z"'
 
 
 class LogsRefused(Exception):
@@ -32,11 +37,17 @@ class LogsRefused(Exception):
 
 
 def logs(feature_id: str, store, region: str, project: str, read, follow: bool = False,
-         sleep=time.sleep, out=print) -> str:
-    """Print the feature's running execution's log lines with `out`, using `read` to run gcloud.
-    With `follow`, keep reading the lines added since, until the stage ends. Returns the last line
-    to print."""
+         sleep=time.sleep, out=print, execution: str | None = None) -> str:
+    """Print the feature's log lines with `out`: Cloud Logging while its stage runs (with `follow`,
+    until it ends), the bucket once it has ended, or Cloud Logging for the named `execution`.
+    `read` runs gcloud. Returns the last line to print."""
     lease = read_lease(store, feature_id)
+    if execution:
+        for entry in read(log_read_command(project, region, log_filter({}, execution, EVERY_KEPT_LINE))):
+            out(entry_text(entry))
+        return f"{feature_id}: the lines Cloud Logging keeps for execution {execution}."
+    if lease is not None and lease.data["state"] == "held":
+        return bucket_log(feature_id, store, lease.data, out)
     if lease is None:
         raise LogsRefused(f"{feature_id} is not in the cloud. Its last stage's log came back with pull, "
                           f"in .sdd/logs/{feature_id}.log")
@@ -58,6 +69,23 @@ def logs(feature_id: str, store, region: str, project: str, read, follow: bool =
         if not follow:
             return f"{feature_id} is still running (execution {execution}). Add --follow to keep reading."
         sleep(FOLLOW_SECONDS)
+
+
+def bucket_log(feature_id: str, store, lease: dict, out) -> str:
+    """The log.txt of the attempt whose result stands. A quarantined run's log is not printed: the
+    secret scan held it back (spec FR-34)."""
+    run_id = lease["run_id"]
+    try:
+        result = json.loads(store.read(result_key(feature_id, run_id))[0])
+    except NotFound:
+        raise LogsRefused(f"run {run_id} was cancelled before it wrote a result, so the bucket has no log. Its "
+                          f"execution's lines: sdd-cloud logs {feature_id} --execution {lease.get('execution')}") from None
+    if result["result"] == "secret-found":
+        raise LogsRefused(f"run {run_id} found a secret, so its outputs, the log among them, are held in quarantine "
+                          f"({result['outputs']}/). Read them there, with care.")
+    for line in store.read(f"{result['outputs']}/log.txt")[0].decode().splitlines():
+        out(line)
+    return f"{feature_id}: the stage has ended (lease held). Bring it back with: sdd-cloud pull {feature_id}"
 
 
 def run_queued_at(run_id: str) -> str:
