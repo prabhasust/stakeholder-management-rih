@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import type { DocumentAnswerKey } from "../../data/synthetic/document-answer-key";
+import { hubRowId } from "../../data/synthetic/hub-records";
 import { layoutDocuments, type DocumentLayout, type LaidDocument } from "../../data/synthetic/document-layout";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { idColumnOf } from "../../mocks/record-store/columns";
@@ -182,6 +183,35 @@ export function uploadCase(caseId: string, persona = "lead", configurationId = "
   const found = keyUploads().find((entry) => entry.caseId === caseId && entry.persona === persona && entry.configurationId === configurationId);
   if (!found) throw new Error(`The document answer key has no upload ${caseId} for ${persona} under ${configurationId}.`);
   return found;
+}
+
+/**
+ * Sets the document settings of one key configuration, the way a person would: `SET-NONE` takes the three rows away;
+ * the others are written by the hub administrator through the settings door (T079). `SET-SYNTHETIC` is the seed as it is.
+ * The records mock is reset first, so each configuration starts from the seed.
+ */
+export async function useDocumentConfiguration(system: StartedSystem, configurationId: string): Promise<void> {
+  system.records.reset();
+  const { plan, settingsRows } = documentLayout();
+  const configuration = plan.settings.configurations.find((candidate) => candidate.configurationId === configurationId);
+  if (!configuration) throw new Error(`The document plan has no configuration ${configurationId}.`);
+  if (configurationId === "SET-SYNTHETIC") return;
+  if (configurationId === "SET-NONE") {
+    for (const row of settingsRows) system.records.removeRow("srih_settings", hubRowId("setting", row.number));
+    return;
+  }
+  const admin = await system.tokenFor(userOf("admin"));
+  const current = (await documentDoors.settings(system, admin)).body as Record<"types" | "retentionMapping", { version: string | null }>;
+  const types = plan.settings.types.map((type) => ({ ...type, active: type.active && !configuration.retiredTypes.includes(type.code) }));
+  const kinds = ["person", "organisation", "interaction", "commitment", "risk", "issue", "position"].filter((kind) => !configuration.unmappedParentKinds.includes(kind as never));
+  const changes: Array<[string, unknown, string | null]> = [
+    ["documents.types", { types }, current.types.version],
+    ["documents.retentionMapping", { mappings: kinds.map((parentTable) => ({ parentTable, retentionLabelName: plan.retentionLabelName })) }, current.retentionMapping.version],
+  ];
+  for (const [key, value, version] of changes) {
+    const reply = await documentDoors.changeSetting(system, admin, key, value, { version: version ?? "new" });
+    if (reply.status !== 200) throw new Error(`${configurationId}: the settings door answered ${reply.status} for ${key}.`);
+  }
 }
 
 // ---- stored state -------------------------------------------------------------------------------------------------
