@@ -1,0 +1,28 @@
+gate: G3
+feature: 015-role-lens
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: security lead and compliance owner (product owner points under DLG-001)
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/015-role-lens/cost-model.md
+    sha256: "1c94dfec151a62392b0e8e2d6603aa37cdbf60fb37550b7343090c86679fdd98"
+  - path: specs/015-role-lens/data-model.md
+    sha256: "c848f3e4bcd69076b87dfa9bb9239ba8b6c75e9a41079f460859547d78585778"
+  - path: specs/015-role-lens/plan.md
+    sha256: "b84c204d8ea309bdbb1ba578d78bc27b7cc8554c81a9000b58e6827f0aa956d1"
+  - path: specs/015-role-lens/quickstart.md
+    sha256: "bb24b33be33e2c3a373ba38f501cafe3ad9db020931df391ec03273d8e3710b4"
+  - path: specs/015-role-lens/research.md
+    sha256: "95f45e76d3250aa3b2e068724cc58f4d6c0211a60f08b7795c5cde149fed407c"
+  - path: specs/015-role-lens/threat-model.md
+    sha256: "b3b53b1401d138fa216f7385e18fa3d509ac876dd009a26f3d70650c39b5135d"
+  - path: specs/015-role-lens/contracts/role-lens-answer-key.schema.json
+    sha256: "9552e81fc225577251925b6c78b7d253e1ddfed75b9e156555ebe17b9e0fd929"
+  - path: specs/015-role-lens/contracts/role-lens-bff.openapi.yaml
+    sha256: "6e4a905e9d696ee803aaa83869bbd70a0fe71f58826658d7a42cdde02ce9dba1"
+  - path: specs/015-role-lens/contracts/role-lens-ui.md
+    sha256: "a1bf1ba6d1cd23d5e799fcae94709d575586fee6ef65341509e6fce00d8273cd"
+notes: "G3 (plan) approval for F-015, Role lens. Drafted by the coordinator for the owner, as security lead and compliance owner under WVR-001. Product-owner points are covered under DLG-001.\n\nPass 2 review: 0 blocking. All five pass 1 blocking findings are fixed. Spectral was run by the coordinator on 8 Dec 2026 at 14:15 against role-lens-bff.openapi.yaml with .spectral.yaml: 0 errors, 5 warnings (no contact object, no operation tags, one unused schema). The parse and $ref check had already passed.\n\nDecisions recorded:\n- DEC-F015-05 (compliance owner): not profiling under REG-003 and REG-004. The lens filters the records a user may already open by the role held on an interaction link. It scores, ranks and predicts nothing about a person. A role suggestion is a proposal that the record owner accepts or rejects, and it is logged.\n- ADR-F015-03, ADR-F015-04 and CR-F015-03 (security lead): approved. The scope-change action re-sets every suggestion by RS-21 whether its target or its suggested person moves (T-17, TS-27). DEC-F015-02 and DEC-F015-03 (the real Dataverse rules) are reviewed before any sandbox build.\n- The R-12 cap of at most 19 suggestions shown at a time (coordinator, plan feedback 1) is accepted.\n\nCarried to the tasks stage (review W1 to W4):\n- W1: no route calls the scope-change action until F-049. Test the action at connector level, and add F-049 to impact.md.\n- W2: match on ids and decision facts, then read the asked fields for the shown page. Log the request as one read. Set lensComplete false when search stops without a cursor. Correct the budget.\n- W3: read the pending suggestions first, and read the AI settings only when there are some.\n- W4: set \"more\" to false when the cap is 0."
