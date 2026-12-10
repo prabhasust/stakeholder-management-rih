@@ -71,3 +71,10 @@ G3 has not been given, so none becomes stale. G2 stays valid (`spec.md` hash unc
 ### G2 conditions
 
 OI-02 and OI-04 are conditions on G3. Neither is answered. The plan keeps the most restrictive reading of both; the G3 pack asks the approver.
+
+## Tasks feedback 1 (2026-12-08)
+
+`review/tasks-feedback-1.md` changed `tasks.md`, `traceability.md`, `analysis.md`, `test-strategy.md` (one row), the G4 pack and the copy `analysis-report.md`. No code or test exists yet. `spec.md`, the G3-hashed files and `contracts/` are unchanged.
+
+- **OI-04** is now due before any sandbox or live use of CON-16. Older texts still show its earlier date and are not edited here: `plan.md` ("G2 conditions", DEC-F037-16), `ring-fencing-residency.md` (RF-F037-02), `review/replanning-items.md` item 3 and the notes of `G3.yaml` (human-owned). The G4 record carries the move.
+- **F-043**: `tests/integration/local-start-simulation.test.ts` gains two table rows (CR-F037-04). `plan.md`'s CR table does not list the file.

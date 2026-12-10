@@ -1,0 +1,12 @@
+gate: G4
+feature: 037-public-feeds-and-consultation
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001; cost accepted by the product owner
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/037-public-feeds-and-consultation/tasks.md
+    sha256: "0502ec2258b95434016e06fd88973e6952a79bc42130d46c21e52418b0e05d34"
+notes: "G4 (tasks) approved for F-037 Public feeds and consultation portal connector by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-037 since 8b05542be0), 10 Dec 2026.\n\nTasks review pass 2: 0 blocking; analysis 0 critical, 0 high, 6 medium, 3 low. Both pass-1 blocking findings addressed (B1 two rows only, T027; B2 OI-04 moved). No new package, screen, Graph scope, region or charge; simulated mode only.\n\nThe tasks were written against the base of 8 Dec. The build starts after a merge of chore/sdd-factory-setup (606 commits, pack now 2.18.0): where a task names a file, test, pack version or id the base has since changed, the builder follows the current base and records the difference in implementation-notes.md. Human actions stay with people: H1 seed review records (the coordinator drafts them at the pack raise), H2 OI-04 before any sandbox or live use of CON-16, H3 secret scan at the code gate, H4 OI-02 before F-045 plan.\n\nCost (not delegated): the product owner, as cost owner, accepted the task count of 76 against the 40 of a small feature, in these words to the coordinator on 10 Dec 2026 at 22:16: \"accept F-037 cost\". No new licence, resource, charge or AI spend; the growth is build effort."

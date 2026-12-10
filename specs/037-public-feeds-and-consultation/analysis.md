@@ -1,6 +1,6 @@
 # Specification Analysis Report — F-037 Public Feeds and Consultation Portal Connectors
 
-**Needs input.** No critical finding. Two high findings: one gate condition is still open (OI-04 had to be answered before G4), and one test is planned after the code it tests (T069). Read-only analysis by role B07, 2026-12-08, on branch `sdd/F-037`.
+**Ready for review.** Revised 2026-12-08 after tasks gate feedback 1 (`review/tasks-feedback-1.md`), on branch `sdd/F-037`. No high finding is open. The author of the revised tasks re-checked this report, so it is not an independent review.
 
 Critical Issues Count: 0
 
@@ -10,30 +10,41 @@ Critical Issues Count: 0
 |---|---|
 | `specs/037-public-feeds-and-consultation/spec.md` (G2) | `a241ec10b892` |
 | `specs/037-public-feeds-and-consultation/plan.md` (G3) | `148f16e53279` |
-| `specs/037-public-feeds-and-consultation/tasks.md` | `c23c5556d4f7` |
-| `specs/037-public-feeds-and-consultation/test-strategy.md` | `fdceb8432ba0` |
+| `specs/037-public-feeds-and-consultation/tasks.md` | `7ab0175d40f5` |
+| `specs/037-public-feeds-and-consultation/test-strategy.md` | `c5a5d1c4bbad` |
 | `specs/037-public-feeds-and-consultation/data-model.md` (G3) | `341d7dc240bc` |
 | `.specify/memory/constitution.md` (1.5.0) | `78ee5719561f` |
 
-## Findings
+## Open findings
 
-| ID | Category | Severity | Location | Summary | Recommendation |
+| ID | Category | Severity | Location | Summary | Handling |
 |---|---|---|---|---|---|
-| G1 | Gate condition | HIGH | `governance/approvals/037-public-feeds-and-consultation/G3.yaml` notes ("OI-04 … Answer it before G4"); `tasks.md:193` (H2), `tasks.md:271`; `plan.md:326` | G3 approval says OI-04 (class of the submission receipt identifier) must be answered before G4. **Observed**: `governance/decisions/DECISIONS.md` has no OI-04 entry for F-037, and no F-037 decision record answers it. The tasks keep the restrictive handling (DEC-F037-16), so the build is safe either way, but the G3 condition is not met. | The catalogue owner and compliance owner record a decision on OI-04 (for example `general` for SYS-023, or confirm `public` for sending only) before G4 is approved. Or the G4 approver records in `G4.yaml` that the condition moves to a later gate, with a reason. |
-| T1 | Constitution P10 (test first) | HIGH | `tasks.md:178` (T069) vs `tasks.md:74-79` (T022, T023, T026, T027) | T-OFF-01 (both mocks start and every read works with outbound connections refused) is written in Phase 12, after the mocks, start parts and connectors are built. It can never be seen to fail first. Constitution P10 says a test written after its code is a P10 gap that the code gate decides. So this is not a breach to block G4, but it is a planned gap. | Move T069 into Phase 4 before T026 and T027 (it fails until the start parts exist), or record it now in `implementation-notes.md` as a known P10 gap for G5. |
-| I1 | Inconsistency (version) | MEDIUM | `plan.md:15, 95, 163, 200, 301`; `data-model.md:75`; `tasks.md:27, 272` | The plan and data model say pack 2.10.0 → **2.11.0**, and the plan's rollback says it "restores pack 2.10.0". **Observed**: the base already holds 2.11.0 (`data/synthetic/config/pack.json:4`, from F-051). T002 applies DEC-F037-10's rule (base minor + 1), so it expects 2.12.0. The tasks follow the plan's rule, not its number. | Keep T002 as written. In T073, list `plan.md` (§Summary, Cross-feature, Rollback) and `data-model.md` §2 as plan documents to update to the real version, so a person re-approves them at G5. |
-| I2 | Inconsistency (review ids) | MEDIUM | `plan.md:105, 321` (DEC-F037-11); `quickstart.md` §1; `tasks.md:192, 272` | The plan names review records `GEN-017` and `GEN-009-R7`; F-051 has already used both. H1 tells the person to use the ids from the generation log. | Keep H1. List `plan.md` and `quickstart.md` §1 under "Plan documents updated" in T073. |
-| I3 | Inconsistency (counts) | MEDIUM | `data-model.md:128` ("The five `engine` items") vs `data-model.md:105-112` and `plan.md:347` (CR-F037-03): four items | The data model says five engine items, but §2 and CR-F037-03 name four (`718001`, `718002`, `730003`, `740003`). T013 builds four. T-SEED-07 counts seed items only, so the build is not affected, but the approved text disagrees with itself. | The data-model owner corrects "five" to "four" at the G5 re-approval. The implementer records it in `implementation-notes.md`. |
-| D1 | Scope (files outside the change requests) | MEDIUM | `tasks.md:79` (T027: `tests/integration/local-start-simulation-failure.test.ts`); `tasks.md:56` (T015: `tests/helpers/pack-version.ts`) | Two edits to files owned by merged features are not listed in the plan's change requests (CR-F037-04, CR-F037-05) or its project structure. Both are mechanical: one port list, and `BASE_PACK_VERSION`, which that file says is the only line to change on a rebase. | Accept as part of CR-F037-04 and CR-F037-05 at G4, or the tech lead adds them to the CR table at G5. |
-| H1 | Human dependency | MEDIUM | `tasks.md:192, 197`; T025, T027, T059 | T025, T027 and T059 cannot pass until a person writes the H1 review records. These are the tests that prove the mocks are served by the one start command (P10 "served when started"). If H1 is late, the feature can only stop with a G01 note. | Ask the product owner to plan H1 straight after T016. |
-| C1 | Constitution version | MEDIUM | `plan.md:60, 412` (Constitution Check against 1.4.0, `973481983343`) | The constitution is now 1.5.0 (`78ee5719561f`, amended 2026-12-08). It adds P21 (a screen counts as built only when it is seen). F-037 adds no screen, so P21 does not apply and nothing is breached. The plan's Constitution Check has no P21 row. | Add "P21 — not applicable, no screen" when plan documents are re-approved at G5. |
-| T2 | P10 (guard tests after code) | LOW | `tasks.md:176-177, 180` (T067, T068, T071) | T-KEY-03, T-SEC-01 and the carried-requirements test are written after the code. They check rules that already hold (no import, not in the deployment, rows exist) and each fails on a planted line. The task rules allow "say so instead of claiming a failure" (`tasks.md:14`). | Record each in `implementation-notes.md` as "checks something already built". |
-| U1 | Task ordering | LOW | `tasks.md:107, 111` (T036, T040) | T-OPS-01 lists both ports' `capabilities()`. It is written in US1, but CON-16 only exists from T046. T040 says "T033 to T036 pass for the directory read", which can only be part of T036. | Read T040 as "the CON-15 parts of T036". T046 already says T036 passes in full. |
-| F1 | Formatting | LOW | `tasks.md:212` | Two table rows are joined: `… Phases 4 and 11 || US5 | Nothing | …`. | Split the row when the file is next edited. Only the checkbox ticks may change during implement, so leave it for a person. |
-| R1 | Registers (glossary) | LOW | `spec.md:415`; P-04 | Directory entry, Directory change, Policy item, Consultation and Submission receipt are not in `glossary.yaml` (it holds placeholders only). The spec proposes them (P-04, due before F-044 specify). | No action for G4. |
-| R2 | Contracts lint | LOW | `G3.yaml` notes; `tasks.md:275` | Spectral reported 2 `info-contact` warnings. They were accepted at G3. No task edits a contract. | No action. Add contact objects when the contracts are next edited. |
+| I1 | Inconsistency (version) | MEDIUM | `plan.md`; `data-model.md` §2; `quickstart.md` §1 | The approved plan documents say pack 2.11.0. **Observed**: the base already holds 2.11.0 (F-051), so DEC-F037-10's rule gives 2.12.0 or later. | T002 and T015 follow the rule. T073 corrects the text; a person re-approves at G5. |
+| I2 | Inconsistency (review ids) | MEDIUM | `plan.md` DEC-F037-11; `quickstart.md` §1 | The plan names review records `GEN-017` and `GEN-009-R7`; F-051 has used both. | H1 uses the ids of the generation log. T073 corrects the text. |
+| I3 | Inconsistency (counts) | MEDIUM | `data-model.md` §4 vs §2 and CR-F037-03 | "Five" engine items; four are named. | T013 builds four. T073 corrects the text. |
+| D1 | Scope (files outside the change requests) | MEDIUM | T027 (`local-start-simulation-failure.test.ts`); T015 (`tests/helpers/pack-version.ts`) | Two mechanical edits to files of merged features are not in the plan's CR table: one port list and `BASE_PACK_VERSION`. | Accept as part of CR-F037-04 and CR-F037-05 at G4. |
+| H1 | Human dependency | MEDIUM | `tasks.md` "Human actions" H1 | Every task that starts the whole system waits for the person-written review records: T024, T025, T027, T058, T059, T063 to T066, T074. | Write H1 straight after T016. Phases 5 to 10 can run meanwhile. |
+| C1 | Constitution version | MEDIUM | `plan.md` Constitution Check (made against 1.4.0) | 1.5.0 adds P21 (screens). F-037 adds no screen, so nothing is breached, but there is no P21 row. | T073 adds the row. |
+| T2 | P10 (checks of what is already built) | LOW | T067, T068; the connector reads added to T-OFF-01 by T043 and T046; the non-JSON and 1 MiB cases of T048 | These assert rules or behaviour that already hold when written. | The task rules require the implementer to say so rather than claim a failure. |
+| R1 | Registers (glossary) | LOW | `spec.md` P-04 | Five feed terms are not in `glossary.yaml`. | Due before F-044 specify. No action for G4. |
+| R2 | Contracts lint | LOW | `G3.yaml` notes | Two `info-contact` warnings, accepted at G3. | No task edits a contract. |
 
-No duplicated requirements were found. No unresolved placeholders were found (no `NEEDS CLARIFICATION`, `TODO`, `TKTK` or `???` in spec, plan or tasks). The vague words in the spec ("for a while", "a set period", "recently") are given numbers in the plan (DEC-F037-08: breaker 3 failures / 30,000 ms) or are left to F-044 on purpose (US1-5 Proposal).
+Counts: high 0, medium 6, low 3.
+
+## Closed by this revision
+
+| ID | Was | What changed |
+|---|---|---|
+| B1 (missed by the first analysis) | `tests/integration/local-start-simulation.test.ts` expects a `mock-SYS-…` part for `sys-013` and `sys-023`, so T027 would break it, and no document named it | T027 and `test-strategy.md` "Existing tests this feature changes" name it: two table rows only, every other assertion unchanged. Accepted under CR-F037-04 by tasks feedback 1 |
+| G1 (high) | OI-04 had to be answered before G4 (`G3.yaml` notes) | **Moved** by the product owner (tasks feedback 1 B2): now due before any sandbox or live use of CON-16. Reason: the build does not depend on the answer; DEC-F037-16 keeps the restrictive handling (not published, sent only in the one read back to the issuing portal, never logged or put in an error, loopback mock only, CON-16 never live). The catalogue owner and compliance owner set the class before then. OI-04 stays open |
+| T1 (high) | T069 written after its code | T069 now runs in Phase 4 before T022 |
+| T3 (missed by the first analysis) | T032 built the 5,000 ms abort, 1 MiB ceiling and error categories in Phase 5; their tests were in Phase 9 | New T076 writes those cases before T032 |
+| U1 | T040 claimed all of T036 | T040, T043, T046 and T052 say which cases pass at each point |
+| F1 | Two joined table rows | Split |
+
+Also tightened: refusal categories at the ports (T028), every operation of both ports (T029), further position refusals (T035), contract-file and `bad_data` assertions (T018, T019, T036), portal seed version (T019), receipt and page-shape checks (T044, T048), departure and re-published consultation (T055, T056), start-path failing runs (T024, T025, H1), the carried-requirements test now before its document (T071 before T070).
+
+No duplicated requirements and no unresolved placeholders were found.
 
 ## Coverage summary
 
@@ -48,19 +59,19 @@ No duplicated requirements were found. No unresolved placeholders were found (no
 | FR-007 | Yes | T034, T036, T042 | T030, T039, T043 | |
 | FR-008 | Yes | T028, T029 | T031 | |
 | FR-009 | Yes | T005, T025 | T006, T040, T046 | |
-| FR-010 | Yes | T029 | T032, T054 | OI-04 open (G1) |
+| FR-010 | Yes | T029 | T032, T054 | OI-04 open, due before sandbox or live use of CON-16 |
 | FR-011 | Yes | T028, T036 | T030, T039, T046, T053 | |
-| FR-012 | Yes | T047, T049, T050 | T032, T051 | |
+| FR-012 | Yes | T076, T047, T049, T050 | T032, T051 | |
 | FR-013 | Yes | T035, T047 | T037, T051 | |
 | FR-014 | Yes | T028, T029 | T031, T040 | |
 | FR-015 | Yes | T048 | T052 | |
-| FR-016 | Yes | T048 | T052 | |
-| FR-017 | Yes | T047, T049 | T051 | |
+| FR-016 | Yes | T076, T048 | T032, T052 | |
+| FR-017 | Yes | T076, T047, T049 | T032, T051 | |
 | FR-018 | Yes | T028, T029 | T031, T032 | |
-| FR-019 | Yes | T003, T036, T071 | T038, T040, T070, T073 | |
+| FR-019 | Yes | T003, T018, T019, T036, T071 | T038, T040, T070, T073 | |
 | FR-020 | Yes | T018, T019 | T022, T023 | |
 | FR-021 | Yes | T055 to T058 | T060 to T063 | T064 runs F-043 tests unedited (G3 condition) |
-| FR-022 | Yes | T004, T018, T020, T021, T024, T068, T069 | T022, T023, T026, T027 | T069 after its code (T1) |
+| FR-022 | Yes | T004, T018, T020, T021, T024, T068, T069 | T022, T023, T026, T027 | |
 | FR-023 | Yes | T005, T025, T065 | T006, T022, T023, T066 | |
 | FR-024 | Yes | T008, T009 | T013, T014 | |
 | FR-025 | Yes | T008, T009 | T013, T014 | |
@@ -71,46 +82,39 @@ No duplicated requirements were found. No unresolved placeholders were found (no
 | NFR-003 | Yes | T024, T069 | T027 | |
 | NFR-004 | Yes | T010 | T015 | |
 
-Success criteria SC-001 to SC-008 map to test ids in `test-strategy.md` "Success criteria to tests". Every one of those test ids is written by a task (**Observed**: every `T-XXX-nn` in `test-strategy.md` appears in `tasks.md`).
+Success criteria SC-001 to SC-008 map to test ids in `test-strategy.md` "Success criteria to tests", and each of those ids is written by a task (**Inferred** from reading both files).
 
 **Requirements without tasks**: none. **Tasks without a requirement**: none.
 
-`python3 governance/scripts/check_traceability.py --feature 037 --stage tasks` (**Observed**): "Requirements without tasks: none. Tasks without trace IDs: none. IDs in tasks not in spec: none. TRACEABILITY PASSED."
+`python3 governance/scripts/check_traceability.py --feature 037 --stage tasks` (**Observed**): passed, with no requirement without a task, no task without a trace id and no unknown id.
 
 ## Constitution alignment
 
-No breach. Two rows need attention:
+No breach.
 
-- P10 test first: T069 is a planned gap (T1). T067, T068 and T071 check things already built (T2). The constitution sends P10 gaps to the code gate (G5).
-- P21 (new in 1.5.0) does not apply, because F-037 adds no screen (C1).
-
-Other principles agree between plan and tasks (**Inferred** from the plan's Constitution Check and the task list). P5: contracts before code (T003 before any build). P6 and P19: no lodge operation (T036), and the portal refuses the hub identity (T019, T059). P7: one viewer per item (T025, T065). P9: location refused unless Australia (T028). P10 served when started: T024, T025, T059 and T065 reach the system through the start path. P18: mocks before connectors (Phase 4 before Phases 5 to 8).
+- P10 test first: every behaviour has a test task placed before its build task (**Inferred** from the task order). T2 lists the tests that check what is already built.
+- P21 does not apply: no screen (C1).
+- P5: contracts before code (T003). P6 and P19: no lodge operation (T036), and the portal refuses the hub identity (T019, T059). P7: one viewer per item (T025, T065). P9: location refused unless Australia (T028). P10 served when started: T024, T025, T059 and T065. P18: mocks before connectors (Phase 4 before Phases 5 to 8).
 
 ## Register checks (B07 rule 5)
 
-- Systems and connectors: SYS-006/CON-08, SYS-013/CON-15 and SYS-023/CON-16 are in `integration-catalogue.yaml` (**Observed**, lines 135, 245, 260).
-- Controls: every `GTE-*` id in the plan's Constitution Check is in `gate-catalogue.yaml` (**Observed**).
-- Direct calls: none planned, and none in the tasks.
+- Systems and connectors: SYS-006/CON-08, SYS-013/CON-15 and SYS-023/CON-16 are in `integration-catalogue.yaml` (**Observed** in the first analysis; the register is unchanged by this revision).
+- Controls: every `GTE-*` id in the plan's Constitution Check is in `gate-catalogue.yaml` (as above).
+- Direct calls: none planned.
 - Glossary: R1.
 
 ## Metrics
 
 - Total requirements: 31 (FR-001 to FR-027, NFR-001 to NFR-004), plus 8 success criteria
-- Total tasks: 75 (T001 to T075), plus 4 human actions (H1 to H4)
+- Total tasks: 76 (T001 to T076), plus 4 human actions (H1 to H4)
 - Coverage: 100% (31 of 31 requirements have at least one task)
 - Ambiguity count: 0
 - Duplication count: 0
-- Critical Issues Count: 0
-- High: 2 · Medium: 6 · Low: 5
 
 ## Next actions
 
-1. **Before G4 is approved**: answer OI-04 (G1), or have the approver record in `G4.yaml` that it moves to a later gate.
-2. **Recommended before `/speckit-implement`**: move T069 ahead of T026 and T027 (T1). This is an edit to `tasks.md`, so a person makes it or asks for it.
-3. May proceed with I1, I2, I3, D1 and C1 open. Each is fixed by updating plan documents at G5 (T073 lists them).
-4. Plan H1 (review records) straight after T016.
-
-Would you like concrete remediation edits for the top 3 issues? None have been applied.
+1. G4: approve or reject. In `G4.yaml`, record that OI-04 moves to "before any sandbox or live use of CON-16", with its reason, and accept D1.
+2. Plan H1 straight after T016.
 
 ## Sources used
 
@@ -118,10 +122,9 @@ Would you like concrete remediation edits for the top 3 issues? None have been a
 |---|---|---|
 | `specs/037-public-feeds-and-consultation/spec.md` | G2 | `a241ec10b892` |
 | `specs/037-public-feeds-and-consultation/plan.md` | G3 | `148f16e53279` |
-| `specs/037-public-feeds-and-consultation/tasks.md` | Draft | `c23c5556d4f7` |
-| `specs/037-public-feeds-and-consultation/test-strategy.md` | G3 pack | `fdceb8432ba0` |
+| `specs/037-public-feeds-and-consultation/tasks.md` | Draft, revision 2 | `7ab0175d40f5` |
+| `specs/037-public-feeds-and-consultation/test-strategy.md` | G3 pack, one row added | `c5a5d1c4bbad` |
 | `specs/037-public-feeds-and-consultation/data-model.md` | G3 | `341d7dc240bc` |
-| `specs/037-public-feeds-and-consultation/traceability.md` | Draft | `8e564009a407` |
 | `.specify/memory/constitution.md` | 1.5.0 | `78ee5719561f` |
+| `specs/037-public-feeds-and-consultation/review/tasks-feedback-1.md` | Tasks gate feedback 1 | — |
 | `governance/approvals/037-public-feeds-and-consultation/G3.yaml` | 2026-12-08 | — |
-| `prompts/analyze-report.md` | Unversioned | — |

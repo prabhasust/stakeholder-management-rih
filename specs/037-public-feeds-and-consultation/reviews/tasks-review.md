@@ -1,47 +1,49 @@
 # Independent review: tasks gate
 
-Blocking findings: 2
+Blocking findings: 0
 
-Pass: 1. Prompts followed: `E05-test-adequacy-review.prompt.md` and the "Tasks and analyze" list of `prompts/author-self-check.md`. **Observed** in this session: `check_gate.py --gate G3` passed, `check_gate.py --baseline` passed, `check_traceability.py --feature 037 --stage tasks` passed. No product test was run (nothing is built yet).
+Pass: 2. Prompts followed: `E05-test-adequacy-review.prompt.md` and the "Tasks and analyze" list of `prompts/author-self-check.md`. Verdict: **Ready for human decision**.
+
+**Observed** in this session: `check_gate.py --gate G3` passed; `check_gate.py --baseline` passed; `check_traceability.py --feature 037 --stage tasks` passed. The four hashes in the G4 pack section 1 match the working files, and `analysis-report.md` is identical to `analysis.md`. No product test was run (nothing is built, and the feedback asked for planning only). The revision is not committed yet.
+
+## Earlier findings (pass 1)
+
+| Finding | State |
+|---|---|
+| B1: `local-start-simulation.test.ts` missing from T027 | **Fixed.** T027, `test-strategy.md` and `analysis.md` name it, limited to two rows. The two rows are enough for that test (**Inferred** from reading it) |
+| B2: OI-04 due before this gate | **Fixed**, on the product owner's decision (`review/tasks-feedback-1.md`): now due before any sandbox or live use of CON-16. The `G4.yaml` record must say so (G4 pack section 4) |
+| T032 built before its tests | Fixed: new T076 comes first (see the first item below) |
+| T069 written after its code | Fixed: Phase 4, before T022 |
+| T024, T025 failing-first reason; H1 task list | Fixed |
+| `no_progress` part passes from T052 | Fixed: T035, T037, T040, T052 |
+| No 401 or 403 category test per port | Fixed: T028 |
+| Re-published consultation untested | Fixed: T056 |
+| T029 scope; named in T043, T046 | Fixed |
+| Three position refusals untested | Fixed: T035 |
+| T-CTR-01: same contract file, and `bad_data` fails the contract | `bad_data` part fixed (T018, T019). Same-file part mostly fixed (see the second item below) |
+| T-SEED-02 for the portal mock | Fixed: T019 |
+| `BASE_PACK_VERSION` instruction | Fixed: T015 (**Observed**: `pack.json` holds 2.11.0, the helper's base is 2.10.0) |
+| `analysis.md` omissions and double critical count; G4 pack claim | Fixed |
+| Joined story table rows | Fixed |
 
 ## Blocking
 
-- **B1. `tasks.md` T027 (line 79) misses an existing test that T027 will break.** `tests/integration/local-start-simulation.test.ts` expects one ready part for every seed file. It maps a seed to `mock-SYS-…` unless the seed is in its `OUTLOOK_PART_FOR_SEED` table, which holds only `sys-002`, `sys-021` and `sys-009`. T027 removes the `mock-SYS-013` and `mock-SYS-023` parts, so this test fails for both seeds (**Inferred** from the test and `scripts/local-system/system-definition.ts:163-171, 366-378`). No task, CR-F037-04, the `test-strategy.md` table "Existing tests this feature changes" or `analysis.md` names the file. T027 names only the similarly named `local-start-simulation-failure.test.ts`, "only where ports are listed". The builder would have to edit an unapproved F-043 test or stop. Fix: add the file to T027, limited to two rows (`sys-013` → `public-feeds-mock`, `sys-023` → `consultation-portal-mock`) with every other assertion unchanged, and accept it under CR-F037-04 in the G4 record.
-- **B2. A decision due before this gate is still open: OI-04.** `governance/approvals/037-public-feeds-and-consultation/G3.yaml` notes say "Answer it before G4: the catalogue owner and the compliance owner set its class." No F-037 entry for it is in `governance/decisions/DECISIONS.md`. `tasks.md` H2 and note 1 report it correctly. The build does not depend on the answer, because DEC-F037-16 keeps the restrictive handling. Fix: record the class of the receipt identifier, or have the G4 record move the condition to a named later gate with a reason.
+- None.
 
 ## Worth fixing
 
-Test-first order (constitution P10):
+These come from the fixes. None changes what gets built, and none needs another round by itself.
 
-- `tasks.md` T032 (line 95) builds the 5,000 ms abort, the 1 MiB ceiling and the error-category mapping in Phase 5. Their tests (T047, T048) are written in Phase 9, so the oversize and timeout-abort behaviour exists before any test of it. T032's only named test, T029, checks none of these. The G4 pack says T069 is the one exception; it is not. Fix: write those cases before T032, or take the three behaviours out of T032 and build them in T051 and T052.
-- `tasks.md` T069 (line 178): the offline test is written after the code it tests (also `analysis.md` T1). Fix: move it before T022.
-- `tasks.md` T024 and T025: they come after the pack bump, when the started system refuses the identity seed until H1. Their "failing first" run may fail for that reason and prove nothing. H1's "When" column also leaves out T024 and T058, which start the system too. Fix: require the recorded failure to be the missing part or refusal, and list all start-path tasks in H1.
-- `tasks.md` T035, T037 and T040: T-POS-03 includes "a page where every element is rejected → `no_progress`". Per-item rejection is built only in T052, so T035 cannot pass in full at the Phase 6 checkpoint. Fix: say that part passes from T052.
-
-Missing or loose tests:
-
-- No task tests that either connector turns a 401 into `unauthorised` or a 403 into `forbidden` (ports contract, refusal 6; FR-011). The mocks' refusals are tested by raw calls only, and T-SHR-01 asks only that a failure is some shared category. A connector that reported a 403 as `unavailable` and retried it would pass. Fix: add to T028 or T044 one case per port with a wrong-persona and an unknown credential, asserting the category and one request.
-- The re-published consultation (`spec.md` Edge Cases; feeds mock specification, intake rules: same `itemId`, new `closesAt`) has no test in `tasks.md` or `test-strategy.md`. Fix: add it to T056.
-- `tasks.md` T029, T040, T046: T029 does not say its data-class and request-identifier tests cover CON-16 and all three CON-15 reads. T040 requires them to pass only "for the directory read", and no later task names them again. SC-007 needs both tests for each connector. Fix: say "every operation of both ports" in T029, and name T029 in T043 and T046.
-- Ports contract refusal 3: a position of another organisation, `seenAtSince` above 200 and a caller request identifier that is not a UUID v4 have no test. T035 covers only the future time, the missing organisation and the other feed. Fix: add the three cases to T035.
-- T-CTR-01 (`test-strategy.md`) also requires that connector and mock load the same contract file (US4-2, SIM-CON-03) and that a `bad_data` reply fails the contract. T017 writes only a helper that validates replies, and no test task asserts either point. Fix: name both assertions in T018 or T021.
-- T-SEED-02 (a seed of another pack version is refused) is in T018 for the feeds mock only. FR-025 says each mock. Fix: add it to T019.
-
-Instructions and records:
-
-- `tasks.md` T015 (line 56) says to "set the T002 version in `data/synthetic/config/pack.json` and `BASE_PACK_VERSION`". `BASE_PACK_VERSION` is the base version, and `PACK_VERSION` is its next minor (`tests/helpers/pack-version.ts`). Taken literally, the tests would expect one version above the pack. Fix: set `pack.json` to the new version and `BASE_PACK_VERSION` to the base version (2.11.0 today).
-- `analysis.md` does not report B1 or the T032 ordering, gives the critical count twice (lines 5 and 103; the self-check asks for one place), and the G4 pack repeats "tests come first for every behaviour, with one planned exception". Fix: correct both when `tasks.md` is revised and refresh the pack hashes.
-- `tasks.md` line 212: two table rows are joined, so the US5 row is lost when rendered (also `analysis.md` F1). Fix it now, because the implementer may only tick boxes.
+- `tasks.md` T076 and T051: T076 asserts that a 429 is `throttled`, but not that the failure carries the `Retry-After` wait. T051 needs that wait for the 30,000 ms cap, and T076 says T051 does not change `sendOnce`. If T032 leaves the wait out, T047 will fail and `sendOnce` must change after all. Fix: add "with `retryAfterMilliseconds` from the header" to the 429 case. The implementer can do this inside the task as written.
+- `tasks.md` T036 and T038: the same-file check compares two `contractPath` constants. CON-15 and CON-16 section "Contract" say the connector and the mock **read** the file, and a connector that never reads it would pass. Fix: check this at G5, or have T036 or T048 show that the connector's item checks come from that file.
+- `tasks.md` Coverage table, FR-019 row, and the same row in `analysis.md`: both now list T018 and T019, but neither task carries the FR-019 tag, so `traceability.md` does not list them. Fix: drop them from the two tables, or leave as is.
 
 ## Checked and found sound
 
-- Every FR-001 to FR-027 and NFR-001 to NFR-004 has a task, and each `T-` test id in `test-strategy.md` appears in `tasks.md`.
-- Apart from the order points above, test tasks precede their build tasks and state what a caller observes.
-- Refusal as well as grant is tested for the mock reads (T025, T065), lodging (T019, T059), test controls (T020), the engine intake (T055, T057), the source list, mode and location (T028).
-- The five fault types are planned on both mocks and both connectors (T021, T047 to T049).
-- Synthetic data only, with safety, marking and template checks (T010). No new package.
-- No task writes a human-owned file. The review records are a human action (H1), and the dependency rule lives in a test fixture (T067).
-- No sandbox exists; T070 lists what a person proves in the client Test environment before live.
-- Other existing tests that assert the old behaviour are covered: `government-side.test.ts` (T063). The local-profile cases in `scenario-engine-play.test.ts` use samples this feature does not touch.
-- The stale pack version, review ids and "five engine items" in the approved plan documents are disclosed and handled (`analysis.md` I1 to I3).
+- Every FR-001 to FR-027 and NFR-001 to NFR-004 still has a task; no task lacks a trace id.
+- With T076 and the moved T069, each behaviour has its test task before its build task. The tests of already-built behaviour are listed in `analysis.md` T2.
+- The unknown-credential case in T028 can be observed: the mock specification keeps a separate list for requests that match no run.
+- The other existing test mentions of `SYS-013` and `SYS-023` found by search need no further task: `government-side.test.ts` is in T063, and `event-catalogue.test.ts` and `proxy-list.test.ts` do not depend on the start parts (**Inferred**).
+- The H1 wait is stated with what may continue meanwhile and when to stop.
+- No task writes a human-owned file. The only `governance/` changes in the working tree are this stage's own pack and analysis copy.
 - No assumed default `(assumed - pending review)` is left for the approver to confirm in this stage.

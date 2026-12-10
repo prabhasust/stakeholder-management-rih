@@ -1,69 +1,84 @@
 # G4 pack — 037-public-feeds-and-consultation — prepared by agent for human review
 
-**Needs input.** The analysis found 0 critical issues, 2 high, 6 medium and 5 low. Traceability passed. One G3 condition is still open: **OI-04 had to be answered before G4**, and no decision record answers it yet. The agent does not approve.
+**Ready for review.** Second submission, after tasks gate feedback 1. The analysis has 0 critical, 0 high, 6 medium and 3 low findings. Both blocking findings of review pass 1 are addressed. The agent does not approve.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
-| `specs/037-public-feeds-and-consultation/tasks.md` | `c23c5556d4f7d1432b57065e0db753a936e4441c56730618488ed97177089a5e` |
-| `specs/037-public-feeds-and-consultation/traceability.md` | `8e564009a4071669a07424eb39f52e1c72e6a7e7dc6770fa38b12f78b947a849` |
-| `specs/037-public-feeds-and-consultation/analysis.md` | `8fd47c63ef192ae3c539d1d9033b3c50b219e3d451ec8c03163fa9ae84e6d53e` |
+| `specs/037-public-feeds-and-consultation/tasks.md` | `7ab0175d40f5fc02c17e3c6ecc11473ec765d35c0f3d69d64a2c2de664904a26` |
+| `specs/037-public-feeds-and-consultation/traceability.md` | `f957ae9da831df4417db71ecbd7a981648d9ff68c18d1fcd4d4cbe0dbb3a0ace` |
+| `specs/037-public-feeds-and-consultation/analysis.md` | `557a6045f5cca8e3cb9c98a1af982e23aefc044acae2edc9c2cce9fdb941ac69` |
+| `specs/037-public-feeds-and-consultation/test-strategy.md` (one row added) | `c5a5d1c4bbade8006788395c510dac14ce14661f1f2f6ead44aef6282945fa3e` |
 
-Unchanged and still approved: `spec.md` (G2, `a241ec10b892`) and `plan.md` (G3, `148f16e53279`). Hashes are **Observed** (`shasum -a 256`, this session). `governance/packs/037-public-feeds-and-consultation/analysis-report.md` is a copy of `analysis.md`.
+Unchanged and still approved: `spec.md` (G2, `a241ec10b892`) and `plan.md` (G3, `148f16e53279`). Hashes are **Observed** (`shasum -a 256`, this session). `analysis-report.md` in this folder is a copy of `analysis.md`.
 
 ## 2. Summary
 
-1. There are 75 tasks in 12 phases. The order is: pack and answer key, then mocks, then the safe connector core, then the reads (directory, policy and consultations, receipt), then faults, then the scenario engine and probe, then evidence.
-2. All 31 requirements (FR-001 to FR-027, NFR-001 to NFR-004) have test and build tasks. Every test id in `test-strategy.md` is written by a task.
-3. Tests come first for every behaviour, with one planned exception (T069, finding T1).
-4. Four human actions: H1 review records (blocks the start-path tests), H2 OI-04 (due **before G4**), H3 secret scan, H4 OI-02 (before F-045's plan).
+1. There are 76 tasks in 12 phases. The order is: pack and answer key, mocks, the safe connector core, the reads, faults, the scenario engine and probe, then evidence. Task numbers are labels: T069 runs before T022, T076 before T032, T071 before T070.
+2. All 31 requirements (FR-001 to FR-027, NFR-001 to NFR-004) have test and build tasks.
+3. Each behaviour has a test task before its build task. Some tests only check what is already built, and the implementer records them as such (analysis T2).
+4. Human actions: H1 review records (blocks every task that starts the whole system), H2 OI-04 (before any sandbox or live use of CON-16), H3 secret scan, H4 OI-02 (before F-045's plan).
 5. No new package, screen, Graph scope, region or charge. Mode is simulated only.
 
-## 3. Checks run (Observed, this session)
+## 3. Feedback 1, point by point
+
+| Point | Done in |
+|---|---|
+| B1 `local-start-simulation.test.ts`, two rows only | T027; `test-strategy.md`; `analysis.md` |
+| B2 OI-04 moved, with the reason | `tasks.md` H2 and note 1; `analysis.md`; section 4 below |
+| T032 test-first | New T076 before T032 |
+| T069 offline test before T022 | T069 moved to Phase 4; T043 and T046 add the connector reads |
+| T024, T025 recorded failure; H1 task list | T024, T025, task rules, H1 |
+| `no_progress` part passes from T052 | T035, T037, T040, T052 |
+| Wrong-persona and unknown credential per port | T028 |
+| Re-published consultation | T056 |
+| T029 on every operation; named in T043, T046 | T029, T043, T046 |
+| Three further position refusals | T035 |
+| Same contract file; `bad_data` fails the contract | T017, T018, T019, T036, T038 |
+| T-SEED-02 for the portal mock | T019 |
+| `BASE_PACK_VERSION` | T015 |
+| One critical count; pack claim and hashes | `analysis.md`; this pack |
+| Joined table rows | `tasks.md` story table |
+
+Added by the author's self-check, beyond the feedback: page-shape and receipt-schema cases (T044, T048); a departure step with no item (T055); T071 before T070; T073 names the plan texts to correct; T016 and the H1 note say what to do while H1 is missing.
+
+## 4. For the approver to record in `G4.yaml`
+
+- **OI-04 moves** from "before G4" (`G3.yaml` notes) to **before any sandbox or live use of CON-16**. Reason: the build does not depend on the answer. DEC-F037-16 keeps the restrictive handling: the receipt identifier is handled as not published, sent only in the one read back to the portal that issued it, never logged or put in an error, and sent to the loopback mock only. CON-16 is never set to live. The catalogue owner and the compliance owner set the class before then.
+- **B1 edit** to `tests/integration/local-start-simulation.test.ts` accepted under CR-F037-04.
+- **D1**: `local-start-simulation-failure.test.ts` (port list) and `tests/helpers/pack-version.ts` accepted under CR-F037-04 and CR-F037-05.
+
+## 5. Checks run (Observed, this session)
 
 | Check | Result |
 |---|---|
 | `check_gate.py --feature 037 --gate G3` | PASSED (WVR-001 note) |
 | `check_gate.py --baseline` | PASSED |
 | `check_traceability.py --feature 037 --stage tasks` | PASSED: no requirement without a task, no task without an id, no unknown id |
-| Test ids, `test-strategy.md` against `tasks.md` | every id is covered |
-| Systems, connectors and controls against the registers | all present |
-| build, test, lint, type check, scan | not run (analyze stage, nothing built) |
+| build, test, lint, type check, scan | not run (planning only, as the feedback says; WVR-E2E-01) |
 
-## 4. Findings for the approver (full table in `analysis.md`)
+## 6. Risks carried
 
-| ID | Severity | What | Decision needed |
-|---|---|---|---|
-| G1 | HIGH | OI-04 (receipt identifier class) is not answered, and G3 requires an answer before G4 | Catalogue owner and compliance owner record a decision, **or** the approver writes in `G4.yaml` that it moves to a later gate, with a reason. The build keeps the restrictive handling either way (DEC-F037-16). |
-| T1 | HIGH | T069 (offline start test) is written after its code. This is a P10 gap, which the code gate decides | Move T069 before T026 and T027, or accept it as a known P10 gap for G5 |
-| I1 | MEDIUM | The plan says pack 2.11.0, but the base already has 2.11.0 (F-051). T002 takes 2.12.0 by DEC-F037-10 | Accept. Plan text is corrected and re-approved at G5 |
-| I2 | MEDIUM | Review ids GEN-017 and GEN-009-R7 are already used | Accept H1's "use the generation log ids" |
-| I3 | MEDIUM | data-model §4 says "five" engine items; §2 lists four | Fix at G5 |
-| D1 | MEDIUM | T027 and T015 edit two merged-feature files that are not in the CR list | Accept as part of CR-F037-04 and CR-F037-05 |
-| H1 | MEDIUM | Start-path tests wait on the person-written H1 records | Plan H1 straight after T016 |
-| C1 | MEDIUM | The Constitution Check was made against 1.4.0. 1.5.0 adds P21 (screens), which does not apply here | Add an N/A row at G5 |
-
-The 5 low findings need no decision at G4.
-
-## 5. Risks carried
-
-- OI-02 (CON-16 does not read consultations): open, due before F-045's plan.
+- H1: if the review records are late, the start-path tasks and what depends on them wait.
+- OI-04 and OI-02: open, with the dates above.
 - OI-01 and OI-05: no feature carries them (replanning).
 - RF-F037-01 and OI-03: real sources and their location, before live.
 - DEC-F037-20: F-045 decides.
+- Approved plan texts with an old pack version, old review ids, "five" engine items and no P21 row: T073 corrects them, so G3 shows stale at G5 until re-approved.
 
-## 6. Human gate
+## 7. Human gate
 
-G4: the tech lead approves and the QA lead is consulted (WVR-001: one approver until 2027-03-31). Any critical finding would block G4. There are none.
+G4: the tech lead approves and the QA lead is consulted (WVR-001: one approver until 2027-03-31).
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/037-public-feeds-and-consultation/analysis.md` | This stage | `8fd47c63ef19` |
-| `specs/037-public-feeds-and-consultation/tasks.md` | Draft | `c23c5556d4f7` |
+| `specs/037-public-feeds-and-consultation/analysis.md` | Revision 2 | `557a6045f5cc` |
+| `specs/037-public-feeds-and-consultation/tasks.md` | Draft, revision 2 | `7ab0175d40f5` |
 | `specs/037-public-feeds-and-consultation/spec.md` | G2 | `a241ec10b892` |
 | `specs/037-public-feeds-and-consultation/plan.md` | G3 | `148f16e53279` |
 | `.specify/memory/constitution.md` | 1.5.0 | `78ee5719561f` |
+| `specs/037-public-feeds-and-consultation/review/tasks-feedback-1.md` | Feedback 1 | — |
 | `governance/approvals/037-public-feeds-and-consultation/G3.yaml` | 2026-12-08 | — |

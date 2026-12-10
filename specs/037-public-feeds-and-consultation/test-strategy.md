@@ -80,6 +80,7 @@
 | `tests/integration/government-side.test.ts` | the asserted item identifiers of `policy-publish` and `user-action` (lines 61 and 67) become `PACK-ITEM-730003` and `PACK-ITEM-740003`; the local-profile lodge case now expects `played` and result `pass` | CR-F037-03 |
 | `tests/integration/outlook-mocks-started.test.ts`, `tests/integration/assistant-start.test.ts`, `tests/system/*` | read only: part names come from `systemPartNames()`; they are re-run, and changed only if they list ports | CR-F037-04 |
 | `tests/integration/local-start-simulation-failure.test.ts`, `tests/helpers/started-system.ts` | the port plan gains two ports | CR-F037-04 |
+| `tests/integration/local-start-simulation.test.ts` | two rows only in its seed-to-part table: `sys-013` → `public-feeds-mock`, `sys-023` → `consultation-portal-mock`; every other assertion unchanged (tasks feedback 1 B1) | CR-F037-04 |
 | the guard test of `scripts/local-system/served-contracts.ts` | not edited; it passes once the two mock contracts are listed in `EXCLUDED_CONTRACTS` | CR-F037-04 |
 
 Not affected (**Observed**): `tests/unit/government-side.test.ts`, `tests/unit/scenario-validator.test.ts`, `tests/integration/reference-week-play.test.ts` and `tests/scenarios/performance/reference-week.yaml` keep their `PACK-ITEM-` references, which stay in the simulation cast and are played against the test-only target or only validated.
