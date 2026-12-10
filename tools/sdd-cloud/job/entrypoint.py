@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The job's command: run one driver action for one feature from the inputs in the bucket, then
 put the results back (plan section 6; spec FR-13 to FR-19, FR-27, FR-30). With SDD_JOB_KIND set to
-`dispatch` it is the `sdd-dispatch` job instead, which starts queued runs (dispatch.py; FR-37).
+`dispatch` it is the `sdd-dispatch` job instead, which starts queued runs (dispatch.py; FR-37), and
+with `nightly` the `sdd-nightly` job, which runs the nightly suite (nightly.py; FR-40).
 
 It has steps 1 to 15 of plan section 6. Step 6 watches the stage while it runs: it copies the
 stage log to Cloud Logging and writes a progress record and checkpoints (progress.py, FR-35,
@@ -40,6 +41,7 @@ from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_bra
                               quarantine_folder, result_key)
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
+from sdd_cloud.nightly import run_nightly                                         # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
                                   merge_in_progress, merge_ref)
 from sdd_cloud.outcome import (STATUS_CHECK, Outcome, classify, laptop_steps, run_environment,  # noqa: E402
@@ -76,7 +78,7 @@ class AnotherExecution(Exception):
 
 def main() -> int:
     """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
-    queued runs (plan section 12)."""
+    queued runs, `nightly` runs the nightly suite on the newest base (plan section 12)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
@@ -84,7 +86,17 @@ def main() -> int:
     kind = os.environ.get("SDD_JOB_KIND", "step")
     if kind == "dispatch":
         return dispatch_job()
+    if kind == "nightly":
+        return nightly_job()
     return step_job()
+
+
+def nightly_job() -> int:
+    """The `sdd-nightly` job, which Cloud Scheduler starts (spec FR-40). A failed suite is a result
+    and exits 0; only a fault of the job itself exits 1, for Cloud Run's one retry."""
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    print(f"sdd-cloud nightly: {run_nightly(open_store(), work, dict(os.environ), os.environ.get('CLOUD_RUN_EXECUTION', 'local'))}")
+    return 0
 
 
 def dispatch_job() -> int:

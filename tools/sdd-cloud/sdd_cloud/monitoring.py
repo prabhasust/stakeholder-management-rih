@@ -18,6 +18,7 @@ from sdd_cloud.dispatch import STEP_JOBS, count_running, queue_entries
 from sdd_cloud.events import read_events
 from sdd_cloud.layout import input_folder, progress_key, result_key
 from sdd_cloud.lease import read_lease
+from sdd_cloud.nightly import latest_nightly, result_word
 
 # PROPOSAL: how long `watch` waits between reads of the bucket.
 WATCH_SECONDS = 30
@@ -40,7 +41,7 @@ def status_data(store, runner, slots: dict, now: dt.datetime | None = None, jobs
     rows.sort(key=lambda row: (row["rank"], row["queue_position"] or 0, row["feature"]))
     for row in rows:
         del row["rank"]   # only the order shows it
-    return {"features": rows, "slots": slots_in_use(runner, leases, slots, jobs),
+    return {"features": rows, "slots": slots_in_use(runner, leases, slots, jobs), "nightly": latest_nightly(store),
             "at": now.isoformat(timespec="seconds")}
 
 
@@ -105,8 +106,14 @@ def slots_in_use(runner, leases: list, slots: dict, jobs: dict) -> dict:
 
 
 def status_text(data: dict) -> str:
-    """The same data as a table, needs-action first, then the slots."""
-    lines = [f"{'FEATURE':<8} {'STATE':<8} {'STAGE':<18} {'STEP':<12} {'TASKS':<7} {'OUTCOME':<22} {'AGE':>6} "
+    """The same data as a table, needs-action first, then the slots. A failed nightly suite comes
+    before everything (spec FR-44)."""
+    nightly = data.get("nightly")
+    lines = []
+    if nightly and not nightly["clean"]:
+        lines.append(f"nightly FAILED on {nightly['commit'][:12]} (exit {nightly['exit_code']}, {nightly['finished_at']}). "
+                     "Next: sdd-cloud pull --nightly, then read its log.txt in .sdd/coordinator/nightly/")
+    lines += [f"{'FEATURE':<8} {'STATE':<8} {'STAGE':<18} {'STEP':<12} {'TASKS':<7} {'OUTCOME':<22} {'AGE':>6} "
              f"{'QUEUE':>5}  NEXT"]
     for row in data["features"]:
         tasks = f"{row['tasks_ticked']}/{row['tasks_total']}" if row["tasks_total"] is not None else "-"
@@ -120,6 +127,8 @@ def status_text(data: dict) -> str:
     slots = data["slots"]
     lines.append(f"slots: heavy {slots['heavy']['in_use']}/{slots['heavy']['limit']}, "
                  f"total {slots['total']['in_use']}/{slots['total']['limit']}")
+    if nightly and nightly["clean"]:
+        lines.append(f"nightly: {result_word(nightly)} on {nightly['commit'][:12]} at {nightly['finished_at']}")
     return "\n".join(lines)
 
 

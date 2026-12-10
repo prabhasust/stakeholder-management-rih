@@ -46,6 +46,7 @@ from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_lapto
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.monitoring import status_data, status_text, watch
+from sdd_cloud.nightly import pull_nightly, sync_base
 from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
 from sdd_cloud.progress import CHECKPOINT_REF, progress_text
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
@@ -160,6 +161,7 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
                          "laptop_only": config.laptop_only},
         })
 
+    sync_base(repo, config, store)   # the nightly suite's base, once per base commit (spec FR-40)
     lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=priority, started_by=started_by)
     enqueue(store, lease.data)
     # The dispatch job has no checkout, so it reads the slot limits from here (spec FR-36, FR-37).
@@ -432,8 +434,14 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
             raise CliRefusal("run needs a feature (run F-NNN), or --ready for every ready feature.")
         return send(repo, args.feature_id, config, store, driver, open_runner(config.region),
                     merge_refs=args.merge_refs, on_conflict=args.on_conflict, priority=args.priority)
+    if args.command == "pull" and args.nightly:
+        return pull_nightly(repo, store)
     if args.command == "pull":
+        if not args.feature_id:
+            raise CliRefusal("pull needs a feature (pull F-NNN), or --nightly for the nightly results.")
         return pull(repo, args.feature_id, config, store, driver)
+    if args.command == "sync-base":
+        return sync_base(repo, config, store)
     if args.command == "peek":
         return peek(repo, args.feature_id, store)
     if args.command == "logs":
@@ -481,7 +489,11 @@ def command_line() -> argparse.ArgumentParser:
                                   "resolves the conflict")
     run_command.add_argument("--priority", type=int, default=0,
                              help="0 to 999 (default 0); a higher priority starts first when slots are short")
-    commands.add_parser("pull", help="bring a finished stage back").add_argument("feature_id")
+    pull_command = commands.add_parser("pull", help="bring a finished stage back")
+    pull_command.add_argument("feature_id", nargs="?")
+    pull_command.add_argument("--nightly", action="store_true",
+                              help="copy the nightly results to .sdd/coordinator/nightly/ instead")
+    commands.add_parser("sync-base", help="upload the base branch for the nightly suite")
     commands.add_parser("peek", help="how far the cloud's stage has got: its progress record, and its newest "
                                      "checkpoint in a ref that is not a branch").add_argument("feature_id")
     logs_command = commands.add_parser("logs", help="the stage's log: Cloud Logging while it runs, the bucket after")

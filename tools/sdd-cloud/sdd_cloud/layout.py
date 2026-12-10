@@ -54,6 +54,20 @@ def dispatch_settings_key() -> str:
     return "settings/dispatch.json"
 
 
+# The newest base `sync-base` uploaded: its commit and branch (spec FR-40).
+BASE_LATEST_KEY = "base/latest.json"
+
+
+def base_bundle_key(commit: str) -> str:
+    """The base branch at `commit`, for the nightly suite."""
+    return f"base/{commit}.bundle"
+
+
+def nightly_folder(commit: str) -> str:
+    """The nightly suite's result.json, log.txt and report.tar.gz for one base commit."""
+    return f"nightly/{commit}"
+
+
 def hold_key(feature_id: str) -> str:
     """Present while the owner has put the feature on hold: no automatic next run (spec FR-52)."""
     return f"features/{feature_id}/hold.json"

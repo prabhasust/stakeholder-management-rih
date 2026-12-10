@@ -108,6 +108,23 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   - It lists all of `events/` each time. That is fine at this size; listing by date is the step
     if the bucket grows.
 
+### T044, T045: the nightly suite, `sync-base`, `pull --nightly`
+
+- **`sync-base`** uploads `base/<commit>.bundle` once per base commit and points
+  `base/latest.json` at it. Every `run` calls it too (plan section 12), which costs one extra
+  upload of about 26 MiB when the base has moved (Inferred from phase 1's pack size).
+- **The command** comes from the base commit's own `sdd-cloud.yaml` (`nightly.command`). The job
+  needs no Terraform setting for it, and a change to the command takes effect at the next merge.
+- **The suite gets no Claude credential.** Every credential variable is removed from its
+  environment, and its log is cleaned of any credential value the job had.
+- **A failed suite** is stored as `clean: false` and gives a `nightly-failed` event. The job still
+  exits 0, so Cloud Run does not run it again at once. The next night runs that commit again,
+  because only a clean result is skipped.
+- **`report.tar.gz`** holds Playwright's `playwright-report/` when the suite writes one.
+- **`pull --nightly`** copies `result.json`, `log.txt` and `report.tar.gz` of every night to
+  `.sdd/coordinator/nightly/<commit>/`.
+- **`status`** puts a failed newest nightly above the table, and a passed one below it.
+
 ## Phase 3, pulled ahead: progress tracking (owner decision, 9 Dec 2026)
 
 - **The owner's words** (coordinator session, 9 Dec about 18:00): "need to add this as a
