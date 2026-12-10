@@ -389,7 +389,7 @@ no malware scanning in the hub (A-06; decided, DEC-F024-07: SharePoint's own det
 | OI-F024-07 | An address made before a cross-scope move answers 404 after it (F-016 stored sources; F-019 links) | product owner (F-049, F-016) | Open, at F-049 G3 |
 | OI-F024-09 | Sandbox: a person confirms that Microsoft 365's built-in malware detection in SharePoint is on for the document libraries (DEC-F024-07; TS-35); listed in the sandbox hand-off | a person runs sandbox; security lead | Open, before the first sandbox run |
 | OI-F024-08 | IT-122: the baseline still says "queued" until the product owner raises, and the baseline owner accepts, the change request (Q6) | product owner | Open, before G7 |
-| OI-F024-09 | Proposed glossary terms (document, correspondence, parent, linked record, tag, document type, sensitivity label, retention label, label state) | glossary owner | Open, G7 batch |
+| OI-F024-12 | Proposed glossary terms (document, correspondence, parent, linked record, tag, document type, sensitivity label, retention label, label state) | glossary owner | Open, G7 batch |
 | OI-F024-10 | P-01: the client supplies the document type list, allowed file types and retention mapping | product owner | Open, before F-036 |
 | OI-F024-11 | A-09: add F-007 to F-024's `depends_on` in `features.yml` | product owner | Open, at replanning |
 | WVR-001 | Single approver (existing) | — | In force to 2027-03-31 |

@@ -24,3 +24,13 @@ Downstream artifacts:
 - Open for the product owner at the code gate: the metered label cost (cost owner), noted in `plan.md`.
 - Reviewer note on feedback point 2: the deny-list also covers `xhtml`, `mjs`, `xml`, `xsl`, `swf`, `hta` beyond the four the reviewer named ("and other script or markup types").
 - Reviewer note on feedback point 1: "the SharePoint host of the configured tenant" is read from the documents connector's configuration (CON-05); the plan names no new setting.
+
+# Impact of tasks feedback #1
+
+Changed: `tasks.md` (T015, T018 key table, T019, T037, T040, T043, T060, T077, T083, T097, T099, T103, T105, new header row "Accepted at G3"), `plan.md` (glossary item renumbered OI-F024-12), `analysis.md` (re-checked by hand: 0 critical).
+
+Downstream, for a person or the next plan edit (not changed here):
+- `test-strategy.md` TS-20 (and TS-16) still say the bad-`url` rows are made in the test and that no seed case is added. Tasks now add pack cases `DOC-EDIT-BAD-URL-*` and `DOC-CAP-501`; FR-027 says "at least", so `spec.md` is unchanged. The TS-20 wording needs updating.
+- `contracts/document-screens-ui.md` line 106 says 1280 × 800; T097 corrects it at implement time and T105 lists it as an updated plan document.
+- `plan.md` "Decisions and waivers" still shows DEC-F024-14 as Open at G3; the G3 record accepted it. The tasks header states the accepted list.
+- The G4 pack, if built, needs refreshed hashes.

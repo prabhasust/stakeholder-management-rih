@@ -1,4 +1,4 @@
-Blocked
+Ready for review
 
 # Specification Analysis Report — F-024 Documents and correspondence
 
@@ -11,9 +11,9 @@ feature folder was read directly instead; spec, plan and tasks are all present.
 Severity rule (`prompts/analyze-report.md`): CRITICAL = violates the constitution, a requirement has no task, or tasks
 contradict the plan.
 
-Critical Issues Count: 1
+Critical Issues Count: 0 (was 1 at the first pass; see "Resolution after G4 feedback #1")
 
-## Findings
+## Findings (first pass)
 
 | ID | Category | Severity | Location(s) | Summary | Recommendation |
 |----|----------|----------|-------------|---------|----------------|
@@ -106,29 +106,39 @@ traced to NFR-003 and NFR-001.
 - Total requirements: 45 (30 FR, 3 NFR, 12 SC)
 - Total tasks: 106
 - Coverage: 100% (45 of 45 with at least one task)
-- Ambiguity count: 1 (L1)
-- Duplication count: 1 (M3)
-- Critical Issues Count: 1
+- Ambiguity count: 0 (L1 resolved)
+- Duplication count: 0 (M3 resolved)
+- Critical Issues Count: 0
+
+## Resolution after G4 feedback #1 (10 Dec 2026)
+
+Findings above are the first-pass findings; each is now resolved in `tasks.md` or `plan.md` (**Inferred**: re-read
+after the edits; the traceability script was not re-run in this session).
+
+| ID | Resolution |
+|---|---|
+| C1 | T097 now uses 1024 × 768; it corrects `document-screens-ui.md` l. 106 and T105 lists that file as an updated plan document. |
+| H1 | Pack cases `DOC-EDIT-BAD-URL-HTTP/-JS/-HOST/-NOTURL` and `DOC-CAP-501` added to T015, T018 key minimum and T019; T083 and T037 read them from the answer key. |
+| M1 | T040 now says T083; T043 says null until T084. |
+| M2 | New "Accepted at G3" row in the tasks header (DEC-F024-01 to -04, -06, -09, -10, -14); T105 carries OI-F024-01 to -12 only. |
+| M3 | Glossary item renumbered OI-F024-12 in `plan.md`; tasks header and T105 name -01 to -12. |
+| M4 | T077 adds the 403 and unchanged-list check for each non-administrator persona changing a topic through F-014's reference door. |
+| L1 | T103 records a named reviewer's reading-level check of M-01 to M-27. |
+| L3 | T060 marks NFR-AVL-11 "in part (Q6, no queue; OI-F024-08)". |
+| L2, L4, L5, L6 | Unchanged, accepted (L6 accepted by the reviewer at G4 feedback #1). |
 
 ## Next actions
 
-1. **Before `/speckit-implement`**, resolve C1: change T097's middle viewport to 1024 × 768, and have T097 or T102
-   correct `contracts/document-screens-ui.md` l. 106. Then run `/speckit-analyze` again. A person edits `tasks.md`, or
-   `/speckit-tasks` is re-run.
-2. The G4 approver decides H1: add pack cases, or accept the test-built negative inputs in T083 and T037.
-3. Worth fixing in the same edit: M1 (T040 → T083), M2 (state the G3-accepted DECs), M3 (renumber the duplicate
-   OI-F024-09), M4 (topic-change refusal in T077).
-4. LOW items may wait for T102, T103 and T105.
-
-Remediation offer: the concrete edits for C1 and M1 to M4 can be drafted on request; none has been applied.
+1. A person reviews G4. No critical finding remains.
+2. LOW items L4 and L5 may wait for T102 and T105.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/024-documents-and-correspondence/spec.md` | re-approved at G3 | `db7bce26723d` |
-| `specs/024-documents-and-correspondence/plan.md` | G3-approved | `854405fe181f` |
-| `specs/024-documents-and-correspondence/tasks.md` | for G4 (untracked) | `d67d5a587fc3` |
+| `specs/024-documents-and-correspondence/plan.md` | edited (OI-F024-12 renumber) | `44ad5d81f469` |
+| `specs/024-documents-and-correspondence/tasks.md` | for G4 (untracked) | `6247570ebf5a` |
 | `specs/024-documents-and-correspondence/data-model.md` | G3-approved | `340c199253cc` |
 | `specs/024-documents-and-correspondence/research.md` | G3-approved | `952087e56e91` |
 | `specs/024-documents-and-correspondence/test-strategy.md` | on this branch | `b9583c54d460` |
