@@ -102,8 +102,13 @@ merge_step:
   never_rewrite: [AGENTS.md, CLAUDE.md, .specify/memory/constitution.md, .github/, .claude/, governance/, policy/,
                   .gitleaks.toml, .spectral.yaml, .dependency-cruiser.cjs, features.yml, agent.env, workflows/,
                   prompts/, tools/, package.json, package-lock.json]
-  generated: [data/synthetic/answer-key/, data/synthetic/generated/, data/synthetic/seeds/,
-              data/synthetic/directory/generation-log.json]
+  # Every path `npm run generate` writes (generate-pack.ts outputPlaces, generate:names, SCENARIO_FOLDER). During the
+  # merge they take the base's copy and are regenerated (spec FR-62); a write anywhere else stops the step.
+  generated: [data/synthetic/answer-key/, data/synthetic/generated/, data/synthetic/seeds/, data/synthetic/inputs/,
+              data/synthetic/directory/generation-log.json, data/synthetic/config/invented-names.json,
+              tests/scenarios/f009/]
+  regenerate: npm run generate                     # needs the worktree's node_modules (npm ci once if it has none)
+  seed_record: seed-record                         # the driver's `sdd seed-record F-NNN`, after the merge commit (WVR-SEED-01)
   approvals: governance/approvals/
   stop_for: [G2]
   numbers:

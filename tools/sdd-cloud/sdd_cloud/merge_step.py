@@ -184,7 +184,7 @@ def merge_step(repo: Path, feature_id: str, config) -> str:
     renumbered = renumber(worktree, feature_id, merge_base, renumberings, settings)
     merged = merge_base_branch(worktree, feature_id, config.base_branch, series, settings)
     report = report_text(feature_id, config.base_branch, renumberings, renumbered, merged)
-    if merged.stopped_on:
+    if merged.stopped_on or merged.regeneration_stop:
         raise MergeStepStopped(report)
     return report
 
@@ -400,40 +400,118 @@ def moves_lines(renumberings: list) -> list:
 # How the step resolved a conflict, for the report and the merge commit's message.
 NEWER_NUMBER = "the feature's newer number kept"
 APPENDED = "appended: the base's entries, then the feature's"
+# How many lines of a command's output a stop message quotes, and how many regenerated files the report names.
+OUTPUT_LINES_SHOWN = 15
+REGENERATED_SHOWN = 20
 
 
 @dataclass
 class Merged:
-    """How the merge of the base went: its commit, or the files only a person can resolve."""
+    """How the merge of the base went: its commit, or why a person must take over."""
     commit: str | None = None
     resolved: list = field(default_factory=list)      # "path: how", conflicts the step resolved (or would have)
     stopped_on: list = field(default_factory=list)    # conflicts the step cannot decide; the merge was taken back
+    regenerated: list = field(default_factory=list)   # generated files that differ from the base's after regenerating
+    regeneration_stop: str | None = None              # why the regeneration took the merge back
 
 
 def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series: list, settings: dict) -> Merged:
     """Merge the base into the feature's branch as a merge commit. A conflict is resolved only where the sides
     differ in a series' number and the feature's is newer, or both appended to a numbered list (a series' set_in
-    file), and never in a never-rewrite or generated path. Any other conflict takes the whole merge back, for a
-    person."""
-    message = f"Merge {base_branch} into {feature_branch(feature_id)} (sdd-cloud merge-step)"
-    # diff3 writes the merge base's lines into each conflict too, so the step can see whether a side appended.
-    done = subprocess.run(["git", "-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "-m", message,
-                           f"refs/heads/{base_branch}"], cwd=worktree, capture_output=True, text=True)
-    if done.returncode == 0:
-        return Merged(run_git(worktree, "rev-parse", "--short", "HEAD"))
+    file), and never in a never-rewrite or generated path. With `regenerate` set, the generated paths are rebuilt
+    from the merged code instead (FR-62). Anything else takes the whole merge back, for a person."""
+    base_ref = f"refs/heads/{base_branch}"
+    untracked_before = untracked(worktree)
+    # --no-commit: the step commits the merge itself, after any regeneration. diff3 writes the merge base's lines
+    # into each conflict too, so the step can see whether a side appended.
+    done = subprocess.run(["git", "-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "--no-commit", base_ref],
+                          cwd=worktree, capture_output=True, text=True)
     conflicted = run_git(worktree, "diff", "--name-only", "--diff-filter=U").splitlines()
-    if not conflicted:
+    if done.returncode != 0 and not conflicted:
         raise MergeStepStopped(f"git merge {base_branch} failed without a conflict: {done.stderr.strip()}")
+    regenerate = settings.get("regenerate")
+    rebuilt = settings["generated"] if regenerate else []
+    to_resolve = [path for path in conflicted if not under(path, rebuilt)]
     numbered_lists = {path for one in series for path in one.set_in}
     left_alone = settings["never_rewrite"] + settings["generated"]
-    resolved, unresolved = resolve_conflicts(worktree, conflicted, series, numbered_lists, left_alone)
-    if unresolved:
-        run_git(worktree, "merge", "--abort")
-        return Merged(None, resolved, unresolved)
-    run_git(worktree, "add", "--", *conflicted)
-    run_git(worktree, "commit", "-q", "-F", "-",
-            stdin=message + "\n\nConflicts the step resolved:\n" + "\n".join(f"- {entry}" for entry in resolved) + "\n")
-    return Merged(run_git(worktree, "rev-parse", "--short", "HEAD"), resolved)
+    resolved, unresolved = resolve_conflicts(worktree, to_resolve, series, numbered_lists, left_alone)
+    merged = Merged(resolved=resolved, stopped_on=unresolved)
+    if not unresolved and to_resolve:
+        run_git(worktree, "add", "--", *to_resolve)
+    if not unresolved and regenerate:
+        merged.regenerated, merged.regeneration_stop = regenerate_from_base(worktree, base_ref, regenerate, rebuilt,
+                                                                           untracked_before)
+    if unresolved or merged.regeneration_stop:
+        take_back(worktree, untracked_before)
+        return merged
+    merged.commit = commit_merge(worktree, feature_id, base_branch, merged)
+    return merged
+
+
+def regenerate_from_base(worktree: Path, base_ref: str, command: str, generated: list,
+                         untracked_before: set) -> tuple:
+    """Set the generated paths to the base's copy, then run the regenerate command on the merged code, so the
+    generator gives the next free ids after the base's (FR-62). Returns (the generated files that now differ from
+    the base's, None), or ([], why the step must stop): the command failed, or it changed a file outside the
+    generated paths, which the settings must then list."""
+    take_base_copy(worktree, base_ref, generated)
+    done = subprocess.run(command, shell=True, cwd=worktree, capture_output=True, text=True)
+    if done.returncode != 0:
+        said = "\n".join((done.stderr or done.stdout).strip().splitlines()[-OUTPUT_LINES_SHOWN:])
+        return [], f"the regenerate command ({command}) failed with exit {done.returncode}:\n{said}"
+    run_git(worktree, "add", "-A", "--", *generated)
+    outside = [path for status, path in worktree_changes(worktree)
+               if status[1] != " " and path not in untracked_before]
+    if outside:
+        return [], ("the regeneration changed files outside merge_step.generated: " + ", ".join(outside) +
+                    ". If the generator owns them, add them to merge_step.generated; otherwise check the generator.")
+    return run_git(worktree, "diff", "--cached", "--name-only", base_ref, "--", *generated).splitlines(), None
+
+
+def take_base_copy(worktree: Path, base_ref: str, generated: list) -> None:
+    """Every generated path as the base has it. The feature's generated files, and any conflict in them, are
+    dropped: the regeneration rebuilds them from the merged code."""
+    run_git(worktree, "rm", "-r", "-f", "-q", "--ignore-unmatch", "--", *generated)
+    on_base = [path for path in generated if exists_at(worktree, base_ref, path.rstrip("/"))]
+    if on_base:
+        run_git(worktree, "checkout", base_ref, "--", *on_base)
+
+
+def exists_at(worktree: Path, ref: str, path: str) -> bool:
+    done = subprocess.run(["git", "cat-file", "-e", f"{ref}:{path}"], cwd=worktree, capture_output=True)
+    return done.returncode == 0
+
+
+def worktree_changes(worktree: Path) -> list:
+    """(the two-letter status, the path) for each change git sees, untracked files included. The second letter
+    is the change not yet staged; '??' is an untracked file."""
+    done = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=worktree,
+                          capture_output=True, text=True, check=True)
+    return [(entry[:2], entry[3:]) for entry in done.stdout.split("\0") if entry]
+
+
+def untracked(worktree: Path) -> set:
+    return {path for status, path in worktree_changes(worktree) if status == "??"}
+
+
+def take_back(worktree: Path, untracked_before: set) -> None:
+    """Abort the merge, and remove the untracked files the regeneration wrote (those that were not there
+    before the merge), so the worktree is as it was."""
+    run_git(worktree, "merge", "--abort")
+    strays = sorted(untracked(worktree) - untracked_before)
+    if strays:
+        run_git(worktree, "clean", "-f", "-q", "--", *strays)
+
+
+def commit_merge(worktree: Path, feature_id: str, base_branch: str, merged: Merged) -> str:
+    """The merge commit, whose message says what the step resolved and regenerated."""
+    message = f"Merge {base_branch} into {feature_branch(feature_id)} (sdd-cloud merge-step)\n"
+    if merged.resolved:
+        message += "\nConflicts the step resolved:\n" + "".join(f"- {entry}\n" for entry in merged.resolved)
+    if merged.regenerated:
+        message += f"\nRegenerated from the merged code: {len(merged.regenerated)} generated files differ from the base's.\n"
+    run_git(worktree, "commit", "-q", "-F", "-", stdin=message)
+    return run_git(worktree, "rev-parse", "--short", "HEAD")
 
 
 def resolve_conflicts(worktree: Path, conflicted: list, series: list, numbered_lists: set,
@@ -559,6 +637,13 @@ def with_ending(line: str, ending: str) -> str:
 def report_text(feature_id: str, base_branch: str, renumberings: list, renumbered: Renumbered,
                 merged: Merged) -> str:
     """What the step did, what must be re-approved, and what a person looks at."""
+    lines = merge_lines(feature_id, base_branch, merged) + renumbered_section(renumberings, renumbered)
+    lines.append(next_line(feature_id, base_branch, merged))
+    return "\n".join(lines)
+
+
+def merge_lines(feature_id: str, base_branch: str, merged: Merged) -> list:
+    """The report's opening: how the merge ended."""
     branch = feature_branch(feature_id)
     if merged.stopped_on:
         lines = [f"{feature_id} merge step stopped: merging {base_branch} into {branch} conflicted where the step "
@@ -566,17 +651,28 @@ def report_text(feature_id: str, base_branch: str, renumberings: list, renumbere
                  *[f"- {path}" for path in merged.stopped_on]]
         if merged.resolved:
             lines += ["The step would have resolved:", *[f"- {entry}" for entry in merged.resolved]]
-    else:
-        lines = [f"{feature_id} merge step: merged {base_branch} into {branch} (commit {merged.commit})."]
-        if merged.resolved:
-            lines += ["Conflicts the step resolved:", *[f"- {entry}" for entry in merged.resolved]]
-    lines += renumbered_section(renumberings, renumbered)
+        return lines
+    if merged.regeneration_stop:
+        return [f"{feature_id} merge step stopped: the merge of {base_branch} was taken back because "
+                f"{merged.regeneration_stop}"]
+    lines = [f"{feature_id} merge step: merged {base_branch} into {branch} (commit {merged.commit})."]
+    if merged.resolved:
+        lines += ["Conflicts the step resolved:", *[f"- {entry}" for entry in merged.resolved]]
+    if merged.regenerated:
+        shown = merged.regenerated[:REGENERATED_SHOWN]
+        more = len(merged.regenerated) - len(shown)
+        lines += [f"Regenerated from the merged code: {len(merged.regenerated)} generated files differ from the base's:",
+                  *[f"- {path}" for path in shown], *([f"- and {more} more"] if more else [])]
+    return lines
+
+
+def next_line(feature_id: str, base_branch: str, merged: Merged) -> str:
     if merged.stopped_on:
-        lines.append(f"Next: merge {base_branch} by hand in the feature's worktree and resolve these files. "
-                     "Running the step again renumbers nothing more.")
-    else:
-        lines.append(f"Next: run the feature's checks on the merged branch: sdd-cloud gate-suite {feature_id}")
-    return "\n".join(lines)
+        return (f"Next: merge {base_branch} by hand in the feature's worktree and resolve these files. "
+                "Running the step again renumbers nothing more.")
+    if merged.regeneration_stop:
+        return f"Next: fix what the regeneration reported, then run the step again: sdd-cloud merge-step {feature_id}"
+    return f"Next: run the feature's checks on the merged branch: sdd-cloud gate-suite {feature_id}"
 
 
 def renumbered_section(renumberings: list, renumbered: Renumbered) -> list:

@@ -36,6 +36,8 @@ DURATION_PATTERN = re.compile(r"^(\d+)([hm])$")
 # number is in each pattern. An integer series counts up by one (RS-24, RS-25); a minor series is a version
 # x.y.z whose minor part counts up (2.19.0, 2.20.0).
 MERGE_STEP_KEYS = ("never_rewrite", "generated", "approvals", "stop_for", "numbers")
+# Spec FR-62: the command that rebuilds the generated paths, and the driver command that records version-only seeds.
+MERGE_STEP_OPTIONAL_KEYS = ("regenerate", "seed_record")
 SERIES_KEYS = ("series", "rule", "set_in", "set_as", "written_as")
 SERIES_OPTIONAL_KEYS = ("last_taken_as", "maybe_as")
 NUMBER_RULES = ("integer", "minor")
@@ -169,7 +171,11 @@ def read_merge_step(settings: dict | None) -> dict | None:
     work, so a mistake shows before the step changes a branch."""
     if settings is None:
         return None
-    check_known_keys("merge_step", settings, MERGE_STEP_KEYS, MERGE_STEP_KEYS)
+    check_known_keys("merge_step", settings, MERGE_STEP_KEYS, MERGE_STEP_KEYS + MERGE_STEP_OPTIONAL_KEYS)
+    if "regenerate" in settings and not str(settings["regenerate"] or "").strip():
+        raise ConfigError("merge_step regenerate must be a command, such as npm run generate (spec FR-62).")
+    if "seed_record" in settings and "regenerate" not in settings:
+        raise ConfigError("merge_step seed_record needs regenerate: seed records follow a regeneration (spec FR-62).")
     for series in settings["numbers"]:
         check_series(series)
     return settings
