@@ -15,7 +15,7 @@ import yaml
 REQUIRED_KEYS = ("base_branch", "driver", "manifest", "region", "driver_inputs",
                  "worktree_ignored_keep", "stage_classes")
 OPTIONAL_KEYS = ("snapshot_exclude", "timeouts", "slots", "records", "nightly", "coordination",
-                 "image_extra_tools", "laptop_only")
+                 "image_extra_tools", "laptop_only", "gate_suite")
 
 # Defaults from plan section 3 (PROPOSAL values the owner accepted under spec Q11).
 DEFAULT_TIMEOUTS = {"heavy": "24h", "light": "6h"}
@@ -26,6 +26,10 @@ DEFAULT_COORDINATION = {"mode": "draft", "features_from": None}
 AUSTRALIAN_REGION_PREFIX = "australia-"
 
 SECONDS_PER_UNIT = {"h": 3600, "m": 60}
+
+# Spec FR-59: the gate suite's settings, and the placeholders the job fills in each command.
+GATE_SUITE_KEYS = ("shards", "setup", "unit", "browser", "browser_folder", "browser_always")
+GATE_SUITE_PLACEHOLDERS = {"unit": ("{shard}", "{shards}", "{report}"), "browser": ("{specs}",)}
 DURATION_PATTERN = re.compile(r"^(\d+)([hm])$")
 
 
@@ -52,6 +56,7 @@ class CloudConfig:
     coordination: dict
     image_extra_tools: list
     laptop_only: list
+    gate_suite: dict | None
 
 
 def load_config(path: Path) -> CloudConfig:
@@ -82,6 +87,7 @@ def load_config(path: Path) -> CloudConfig:
         coordination={**DEFAULT_COORDINATION, **(raw.get("coordination") or {})},
         image_extra_tools=list(raw.get("image_extra_tools") or []),
         laptop_only=list(raw.get("laptop_only") or []),
+        gate_suite=read_gate_suite(raw.get("gate_suite")),
     )
 
 
@@ -125,3 +131,24 @@ def duration_seconds(text: str) -> int:
     if not match:
         raise ConfigError(f"timeout '{text}' is not a number followed by h or m (for example 24h or 90m).")
     return int(match.group(1)) * SECONDS_PER_UNIT[match.group(2)]
+
+
+def read_gate_suite(settings: dict | None) -> dict | None:
+    """Spec FR-59: the gate suite's shard count and commands, or None when the file has none. Refuses
+    settings that could not work, so a mistake shows before a suite is sent, not in the job."""
+    if settings is None:
+        return None
+    missing = [key for key in GATE_SUITE_KEYS if key not in settings]
+    if missing:
+        raise ConfigError(f"gate_suite in sdd-cloud.yaml is missing {', '.join(missing)}. Add it (spec FR-59).")
+    unknown = [key for key in settings if key not in GATE_SUITE_KEYS]
+    if unknown:
+        raise ConfigError(f"gate_suite in sdd-cloud.yaml has an unknown key '{unknown[0]}'. Remove it or fix its spelling.")
+    shards = settings["shards"]
+    if isinstance(shards, bool) or not isinstance(shards, int) or shards < 1:
+        raise ConfigError(f"gate_suite shards is '{shards}': it must be a whole number, 1 or more.")
+    for key, placeholders in GATE_SUITE_PLACEHOLDERS.items():
+        absent = [placeholder for placeholder in placeholders if placeholder not in str(settings[key])]
+        if absent:
+            raise ConfigError(f"gate_suite {key} must contain {', '.join(absent)}, which the job fills in.")
+    return {**settings, "browser_always": list(settings["browser_always"])}
