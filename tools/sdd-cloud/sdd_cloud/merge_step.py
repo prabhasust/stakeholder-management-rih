@@ -13,6 +13,9 @@ feature's worktree, the step:
    from the merged code before the merge commit; then the driver's `seed_record` command writes the review
    records of seeds regenerated only for a new version.
 
+A merge train (FR-63, sdd_cloud/train.py) runs the same step, `merge_into`, in each car's own folder, with the car
+before it as the base.
+
 It stops for a person, changing nothing, when the renumbering would change an artifact approved at a `stop_for`
 gate (the spec gate: AGENTS.md makes a stale spec approval a stop). Running it again renumbers nothing more,
 because the feature's numbers then come after the base's.
@@ -178,19 +181,30 @@ def merge_step(repo: Path, feature_id: str, config) -> str:
     if settings is None:
         raise MergeStepStopped("sdd-cloud.yaml has no merge_step settings. Add them (spec FR-61).")
     worktree = ready_worktree(Path(repo), feature_id, config)
-    base = f"refs/heads/{config.base_branch}"
+    return merge_into(Path(repo), worktree, feature_id, feature_branch(feature_id), config.base_branch, config)
+
+
+def merge_into(repo: Path, worktree: Path, feature_id: str, branch: str, base_branch: str, config,
+               train_car: bool = False) -> str:
+    """Renumber what collides with `base_branch`, then merge it into `branch`, which is checked out in `worktree`.
+    The feature's own merge step passes its worktree and the base; a train car (FR-63) passes its own folder and
+    the car before it, and then the driver records seeds in that folder (`seed-record --worktree`) and the report
+    leaves the next step to the train. Returns the report; raises MergeStepStopped when a person must act."""
+    settings = config.merge_step
+    base = f"refs/heads/{base_branch}"
     if is_ancestor(worktree, base, "HEAD"):
-        return (f"{feature_id} already has {config.base_branch}: nothing to merge, nothing renumbered.\n"
-                f"Next: run the feature's checks if they have not run on this head: sdd-cloud gate-suite {feature_id}")
+        said = f"{feature_id} already has {base_branch}: nothing to merge, nothing renumbered."
+        return said if train_car else (said + "\nNext: run the feature's checks if they have not run on this head: "
+                                       f"sdd-cloud gate-suite {feature_id}")
     merge_base = run_git(worktree, "merge-base", "HEAD", base)
     series = [Series.from_settings(entry) for entry in settings["numbers"]]
     renumberings = find_renumberings(worktree, merge_base, base, series)
     renumbered = renumber(worktree, feature_id, merge_base, renumberings, settings)
-    merged = merge_base_branch(worktree, feature_id, config.base_branch, series, settings)
+    merged = merge_base_branch(worktree, branch, base_branch, series, settings)
     if merged.commit and settings.get("seed_record"):
-        merged.records, merged.records_refused = record_seeds(Path(repo), config, feature_id,
-                                                              settings["seed_record"])
-    report = report_text(feature_id, config.base_branch, renumberings, renumbered, merged)
+        merged.records, merged.records_refused = record_seeds(repo, config, feature_id, settings["seed_record"],
+                                                              worktree if train_car else None)
+    report = report_text(feature_id, branch, base_branch, renumberings, renumbered, merged, say_next=not train_car)
     if merged.stopped_on or merged.regeneration_stop or merged.records_refused:
         raise MergeStepStopped(report)
     return report
@@ -434,8 +448,8 @@ class Merged:
     records_refused: str | None = None                # what it said when it refused a seed
 
 
-def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series: list, settings: dict) -> Merged:
-    """Merge the base into the feature's branch as a merge commit. A conflict is resolved only where the sides
+def merge_base_branch(worktree: Path, branch: str, base_branch: str, series: list, settings: dict) -> Merged:
+    """Merge the base into `branch` as a merge commit. A conflict is resolved only where the sides
     differ in a series' number and the feature's is newer, or both appended to a numbered list (a series' set_in
     file), and never in a never-rewrite or generated path. With `regenerate` set, the generated paths are rebuilt
     from the merged code instead (FR-62). Anything else takes the whole merge back, for a person."""
@@ -464,7 +478,7 @@ def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series:
     if unresolved or merged.regeneration_stop:
         take_back(worktree, untracked_before)
         return merged
-    merged.commit = commit_merge(worktree, feature_id, base_branch, merged)
+    merged.commit = commit_merge(worktree, branch, base_branch, merged)
     return merged
 
 
@@ -523,9 +537,9 @@ def take_back(worktree: Path, untracked_before: set) -> None:
         run_git(worktree, "clean", "-f", "-q", "--", *strays)
 
 
-def commit_merge(worktree: Path, feature_id: str, base_branch: str, merged: Merged) -> str:
+def commit_merge(worktree: Path, branch: str, base_branch: str, merged: Merged) -> str:
     """The merge commit, whose message says what the step resolved and regenerated."""
-    message = f"Merge {base_branch} into {feature_branch(feature_id)} (sdd-cloud merge-step)\n"
+    message = f"Merge {base_branch} into {branch} (sdd-cloud merge-step)\n"
     if merged.resolved:
         message += "\nConflicts the step resolved:\n" + "".join(f"- {entry}\n" for entry in merged.resolved)
     if merged.regenerated:
@@ -534,13 +548,15 @@ def commit_merge(worktree: Path, feature_id: str, base_branch: str, merged: Merg
     return run_git(worktree, "rev-parse", "--short", "HEAD")
 
 
-def record_seeds(repo: Path, config, feature_id: str, command: str) -> tuple:
+def record_seeds(repo: Path, config, feature_id: str, command: str, train_folder: Path | None = None) -> tuple:
     """The driver's seed-record command (`sdd seed-record F-NNN`, WVR-SEED-01), after the merge commit, because it
     commits. It writes and commits the review record of each seed regenerated only for a new pack version, and
-    refuses any other seed, writing nothing. Returns (what it said, None), or ([], what it said when it refused)."""
+    refuses any other seed, writing nothing. In a train car it works in the car's folder (`--worktree`, the owner's
+    patch, FR-63). Returns (what it said, None), or ([], what it said when it refused)."""
     env = {**os.environ, "SDD_HOME": str(repo), "SDD_MANIFEST": str(repo / config.manifest)}
-    done = subprocess.run([sys.executable, str(repo / config.driver), command, feature_id], cwd=repo, env=env,
-                          capture_output=True, text=True)
+    where = ["--worktree", str(train_folder)] if train_folder else []
+    done = subprocess.run([sys.executable, str(repo / config.driver), command, feature_id, *where], cwd=repo,
+                          env=env, capture_output=True, text=True)
     said = (done.stdout + done.stderr).strip().splitlines()
     if done.returncode != 0:
         return [], "\n".join(said[-OUTPUT_LINES_SHOWN:]) or f"the driver ended with exit {done.returncode}"
@@ -694,17 +710,17 @@ def with_ending(line: str, ending: str) -> str:
 # --- The report -------------------------------------------------------------------------------------------------
 
 
-def report_text(feature_id: str, base_branch: str, renumberings: list, renumbered: Renumbered,
-                merged: Merged) -> str:
+def report_text(feature_id: str, branch: str, base_branch: str, renumberings: list, renumbered: Renumbered,
+                merged: Merged, say_next: bool = True) -> str:
     """What the step did, what must be re-approved, and what a person looks at."""
-    lines = merge_lines(feature_id, base_branch, merged) + renumbered_section(renumberings, renumbered)
-    lines.append(next_line(feature_id, base_branch, merged))
+    lines = merge_lines(feature_id, branch, base_branch, merged) + renumbered_section(renumberings, renumbered)
+    if say_next:
+        lines.append(next_line(feature_id, base_branch, merged))
     return "\n".join(lines)
 
 
-def merge_lines(feature_id: str, base_branch: str, merged: Merged) -> list:
+def merge_lines(feature_id: str, branch: str, base_branch: str, merged: Merged) -> list:
     """The report's opening: how the merge ended."""
-    branch = feature_branch(feature_id)
     if merged.stopped_on:
         lines = [f"{feature_id} merge step stopped: merging {base_branch} into {branch} conflicted where the step "
                  "cannot decide, so the merge was taken back. A person resolves:",
