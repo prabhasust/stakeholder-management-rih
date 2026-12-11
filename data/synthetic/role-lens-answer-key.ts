@@ -484,10 +484,13 @@ function addExtraCases(engine: Engine, add: (entry: KeyEntry) => void, reader: (
   const { world, layout } = engine;
   const { roleAdmin, suggestionCap, volume } = layout.plan;
   const asNetwork = reader("network-cleared");
-  const stakeholderOrder = Math.max(...world.roles.filter((role) => role.side === "stakeholder" && role.active).map((role) => role.order));
+  // F-034 data-model section 1: a new value of an ordered list gets the highest order of the list plus 1 (at most 1000), so
+  // it goes last. The list is every role, of both sides and retired ones too; so once retired, the added role sits after
+  // every other retired role.
+  const addedRoleOrder = Math.min(1000, Math.max(0, ...world.roles.map((role) => role.order)) + 1);
 
   // RL-ROLE-ADMIN: a role added, renamed and retired through F-014's role administration while it is chosen.
-  const trial = (name: string, active: boolean): Role => ({ id: "trial", name, side: "stakeholder", active, order: stakeholderOrder + 1 });
+  const trial = (name: string, active: boolean): Role => ({ id: "trial", name, side: "stakeholder", active, order: addedRoleOrder });
   const steps: Array<{ step: string; roles: Role[]; chosen: Choice }> = [
     { step: "before", roles: world.roles, chosen: {} },
     { step: "added", roles: [...world.roles, trial(roleAdmin.addedRole, true)], chosen: { externalRole: roleAdmin.addedRole } },
