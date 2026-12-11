@@ -27,6 +27,13 @@ interface FormProps {
 /** Today as the browser's calendar date, `YYYY-MM-DD`. The hub checks the date again in Canberra time. */
 const todayText = (): string => new Date().toISOString().slice(0, 10);
 
+/** The fields of this form that a refusal from the hub can name (the request body's names). */
+const FORM_FIELDS = ["checkedOn", "checkedBy", "note"] as const;
+type FormField = (typeof FORM_FIELDS)[number];
+
+/** Whether the field a refusal names is one this form shows, so it can be marked. */
+const isFormField = (field: string | undefined): field is FormField => FORM_FIELDS.some((name) => name === field);
+
 export function ManualResultForm({ measure, title, onClose, onSaved }: FormProps) {
   const client = useAdminClient();
   const { state, save } = useSave();
@@ -60,8 +67,14 @@ export function ManualResultForm({ measure, title, onClose, onSaved }: FormProps
       send: async (idempotencyKey) => { await client.addManualMeasureResult(measure, body, idempotencyKey); },
     }]);
     const failed = results?.find((entry) => entry.result.state === "failed")?.result;
-    if (failed?.state === "failed") setRefusal(problemMessage(failed.kind, "save").lines);
-    else if (results !== undefined) onSaved();
+    if (failed?.state === "failed") {
+      const lines = problemMessage(failed.kind, "save").lines;
+      setRefusal(lines);
+      // NFR-UX-10: the words say "Check the marked field", so a refusal that names one of this form's fields marks it.
+      if (isFormField(failed.field)) setErrors({ [failed.field]: lines[0] });
+    } else if (results !== undefined) {
+      onSaved();
+    }
   }
 
   return (

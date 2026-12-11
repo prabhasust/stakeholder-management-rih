@@ -187,6 +187,20 @@ describe("enter result (T-AMEA-07)", () => {
     expect((screen.getByLabelText("Who checked") as HTMLInputElement).value).toBe("Thuy Feng");
     expect(screen.queryByText(/^Saved/)).toBeNull();
   });
+
+  it("nfr_ux_10 a refusal that names a field marks that field, so 'Check the marked field' points at one", async () => {
+    const client = fakeClient();
+    client.addManualMeasureResult.mockRejectedValueOnce(new RecordsProblem("bad_request", "checkedBy"));
+    show(client);
+    await screen.findByTestId("admin-measure-use");
+    fireEvent.click(screen.getByTestId("admin-enter-result-six-week-question"));
+    fireEvent.change(screen.getByLabelText("Date of the check"), { target: { value: "2026-11-30" } });
+    fireEvent.change(screen.getByLabelText("Who checked"), { target: { value: "Thuy Feng" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save result" }));
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Who checked").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getAllByTestId("field-error")).toHaveLength(1);
+  });
 });
 
 describe("a failed read", () => {
