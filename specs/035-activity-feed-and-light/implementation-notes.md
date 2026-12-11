@@ -426,3 +426,12 @@ Update the F-035 plan documents to the merged ids: records rules RS-29 and RS-30
 - `npx --no-install tsc --noEmit -p tsconfig.json` exit 0. `npx --no-install tsc --noEmit -p apps/web/tsconfig.json` exit 2: one error, `apps/web/src/features/capture/ai/ProposalPanel.tsx(68,41)` (`onenote-page` missing from F-020's source words); every capture file is identical to the base 25cb7a50c, so it is the base's (Inferred), not F-035's.
 - eslint over the lint script's folders exit 0; `scripts/check-token-use.ts` 0 findings.
 - Unit files: `apps/web/src/shared/feed`, `tests/unit/shell`, `tests/unit/f009-pack.test.ts`, `tests/security/access-mock-parity.test.ts`, `tests/unit/messaging-seed.test.ts`, `activity-no-literals`, `activity-no-social-extras`: 39 files, 336 tests pass. Whole targeted set: 62 files pass, 21 stop on the review record (listed above).
+
+## Close-out run (2026-12-12): T085, T083, T084
+
+### T085 (FS-DQ-05, FR-017), Observed
+- `tests/system/activity-no-digest.test.ts` (new): no name that says digest among the ten activity doors, every operation of every served contract (backend and background service), the web app addresses (`scripts/list-routes.ts` plus the activity addresses), the navigation items, the activity screen and feed part files, and the background service jobs. Names are checked, not source text, because `digest` is also the hash call.
+- Its own file, not `activity-door-inventory.test.ts` as the task names: the check reads files only, and the inventory file starts the whole system for every test in it. The inventory file is unchanged and still passes.
+- Red first: with a digest route planted in memory in the route list (`listWeeklyDigest GET /api/v1/activity/digest`) the route case failed (exit 1, 1 failed, 4 passed). Plant removed: both files pass (`npx vitest run tests/system/activity-no-digest.test.ts tests/system/activity-door-inventory.test.ts --maxWorkers=2`, exit 0, 13 tests). The planted case stays as the first test, so the check proves it still bites.
+- `check_traceability.py --feature 035 --stage implement`: "Requirements without tests: none", TRACEABILITY PASSED.
+- Not covered on purpose: the "Weekly digest" card on Home (F-025, `HomeBoard.tsx`) is an empty placeholder, not a route, screen or job; F-031 fills it.
