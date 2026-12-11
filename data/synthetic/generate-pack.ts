@@ -67,6 +67,7 @@ import {
   type InteractionInputs, type InteractionPlan, type SeededSourceRecord,
 } from "./interaction-items";
 import { createInteractionAnswerKey, type InteractionAnswerKey } from "./interaction-answer-key";
+import { PUBLIC_SOURCES_TEMPLATES_PATH, buildPublicSources, type PublicSourcesBuild } from "./public-sources-build";
 import { buildDesignSystem } from "./design-system-items";
 import { createDesignSystemAnswerKey, type DesignSystemAnswerKey } from "./design-system-answer-key";
 import { createStyleGuideSample, type StyleGuideSample } from "./style-guide-sample";
@@ -161,6 +162,8 @@ export interface BuiltPack {
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
   families: FamiliesBuild;
+  /** F-037 (FR-026): the public feeds and consultation portal answer key, made before the items, and the log of that order. */
+  publicSources: Pick<PublicSourcesBuild, "answerKey" | "generationLog">;
 }
 
 /** data/synthetic/generated/design-system-generation-log.json: the answer key is step 1, the items step 2, the sample step 3 (SYN-GEN-03). */
@@ -217,6 +220,7 @@ const STATIC_CONTENT_FILES = [
   COMMITMENT_PLAN_PATH,
   ACCOUNTABILITY_PLAN_PATH,
   DOCUMENT_PLAN_PATH,
+  PUBLIC_SOURCES_TEMPLATES_PATH,
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -459,28 +463,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   ];
   const suggestedItem = createSuggestedQuestionsItem(access.seededHubUsers, suggestedQuestions);
   const suggestedQuestionsItem = { ...suggestedItem, seedTargets: routeItem(suggestedItem, routing) };
-  // F-040: the messaging records and messages go last of all (data-model section 6.1), so nothing earlier moves.
-  const messagingItems = createMessagingPackItems(access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
-  const pack: SyntheticDataPack = {
-    packId: config.packId,
-    packKind: config.packKind,
-    packVersion: config.packVersion,
-    fixedSeed: options.fixedSeed,
-    calendarAnchorT: config.calendarAnchorT,
-    // F-016's interaction items, then F-023's risk items, F-041's webhook events, F-018's capture items, F-021's
-    // commitment items, F-025's relationship items, F-026's accountability items and F-024's document items go last, so no
-    // earlier item moves. F-040's messaging records and messages follow all of them (data-model section 6.1).
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...messagingItems],
-    worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
-    organisations: readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json"),
-    syntheticPersons: cast.persons,
-    rebasingRules: [{ rebasingRuleId: "rebasing-t", timelineAnchor: "T", relativeOffset: 0, localTimeRule: "Australia/Sydney" }],
-    review: createPendingPackReview(),
-    screening,
-  };
-
-  const answerKey = createAnswerKey(pack, placed, recordsKey);
-  const additions = createPackAdditions(pack);
+  // F-043's simulation cast, built here so F-037's directory changes can name its two government officials.
   const f043Simulation = buildSimulationCast({
     packId: config.packId,
     packVersion: config.packVersion,
@@ -493,6 +476,41 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       listKind: options.suppliedList ? "supplied list" : "test list",
     },
   });
+  // F-037 (FR-024 to FR-027): the public feeds' and the consultation portal's items. Their answer key is made first, from
+  // the plan, then the items from the same plan (SYN-KEY-01). They go last, so no earlier item moves.
+  const organisations = readJson<OrganisationReference[]>("data/synthetic/organisations/organisations.json");
+  const publicSources = buildPublicSources({
+    packVersion: config.packVersion,
+    cast: cast.persons,
+    organisations,
+    officials: f043Simulation.cast.people.filter((person) => person.side === "government").map((person) => ({ personId: person.personId, inventedName: person.inventedName, address: person.address })),
+    users: access.seededHubUsers,
+    routeTo: (item) => routeItem(item, routing),
+  });
+  // F-040: the messaging records and messages go last of all, after F-037's public-source items (data-model section 6.1),
+  // so nothing earlier moves.
+  const messagingItems = createMessagingPackItems(access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const pack: SyntheticDataPack = {
+    packId: config.packId,
+    packKind: config.packKind,
+    packVersion: config.packVersion,
+    fixedSeed: options.fixedSeed,
+    calendarAnchorT: config.calendarAnchorT,
+    // F-016's interaction items, then F-023's risk items, F-041's webhook events, F-018's capture items, F-021's
+    // commitment items, F-025's relationship items, F-026's accountability items, F-024's document items and F-037's
+    // public-source items go last, so no earlier item moves. F-040's messaging records and messages follow all of them
+    // (data-model section 6.1).
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems],
+    worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
+    organisations,
+    syntheticPersons: cast.persons,
+    rebasingRules: [{ rebasingRuleId: "rebasing-t", timelineAnchor: "T", relativeOffset: 0, localTimeRule: "Australia/Sydney" }],
+    review: createPendingPackReview(),
+    screening,
+  };
+
+  const answerKey = createAnswerKey(pack, placed, recordsKey);
+  const additions = createPackAdditions(pack);
   const seedsWithoutQuestions = targets.map((target) => attachWriteAttempts(
     deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, finalDocumentsContext, outlookContext),
     target.sysId,
@@ -710,7 +728,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -748,7 +766,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       // F-024: the coding agent wrote every document title and body, and the settings text, under WVR-002.
       ...documentFiles.map((item) => item.itemId),
       ...documentRecords.map((item) => item.itemId),
+      // F-037: the coding agent wrote the fixed templates every public-source title, question and submission text comes from.
+      ...publicSources.items.map((item) => item.itemId),
     ])), report, simulation, additions,
+    publicSources: { answerKey: publicSources.answerKey, generationLog: publicSources.generationLog },
     capture: { answerKey: captureKey, generationLog: captureGenerationLog },
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
     interaction: { answerKey: interactionKey, generationLog: interactionGenerationLog },
@@ -826,8 +847,9 @@ function createAnswerKey(pack: SyntheticDataPack, placed: PlacedPlants, recordsK
   const organisationOf = new Map(pack.syntheticPersons.map((person) => [person.personId, person.organisationId]));
   // A directory item's expected results are in the identity answer key (F-004), not in this one. An audit event or a
   // document label's are in the F-008 entries (FR-035), which give the test and the result as a pair.
-  // F-040: a message's entry is its own (messaging-answer-key.ts); a source record is in no seed and has none.
-  const keptApart: ReadonlyArray<PackItem["kind"]> = ["directory", "audit-event", "document-labels", "hub-event-record", "hub-event-message"];
+  // F-037's four kinds keep their expected results in their own key (public-sources-answer-key.ts). F-040: a message's
+  // entry is its own (messaging-answer-key.ts); a source record is in no seed and has none.
+  const keptApart: ReadonlyArray<PackItem["kind"]> = ["directory", "audit-event", "document-labels", "directory-change", "policy-item", "consultation", "submission", "hub-event-record", "hub-event-message"];
   const entries = pack.items.filter((item) => !keptApart.includes(item.kind)).map((item): AnswerKeyRecord => {
     if (item.kind === "flow-run") return createFlowAnswerKeyEntry(item);
     const interaction = item.kind === "interaction" ? item : item.commitment ? interactions.get(item.commitment.interactionId) : bySource.get(item.itemId);
@@ -1012,6 +1034,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.outputPath, "families-answer-key.json"), built.families.answerKey);
   file(join(places.outputPath, "theme-sample.json"), built.families.sample);
   file(join(places.outputPath, "families-generation-log.json"), built.families.generationLog);
+  // F-037 (FR-026, SYN-KEY-01): the public-sources answer key, before the items it describes, and its log.
+  file(join(places.answerKeyPath, "public-sources-answer-key.json"), built.publicSources.answerKey);
+  file(join(places.outputPath, "public-sources-generation-log.json"), built.publicSources.generationLog);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");

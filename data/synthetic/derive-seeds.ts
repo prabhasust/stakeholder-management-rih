@@ -6,6 +6,7 @@ import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type OutlookSeedContext } from "./mail-calendar-forms";
 import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
+import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
 import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
@@ -103,6 +104,9 @@ export function deriveMockSeed(
     return { ...seed, records: [...outlookRecords, ...createFaultFixtures(targetSysId, outlookRecords, planted)] };
   }
   if (targetSysId === SAAS_TARGET) return { ...seed, records: deriveSaasRecords(targetItems, items, itemsToKeepOutOfCopies) };
+  // F-037 (CR-F037-05): the public feeds and the consultation portal hold records of exactly the seed schema's fields. A
+  // pack with none of their items (an older or smaller one) is seeded the generic way, with fixtures only.
+  if (isPublicSourcesTarget(targetSysId) && targetItems.length > 0) return { ...seed, records: derivePublicSourcesRecords(targetSysId, targetItems, items) };
   const records = targetSysId === DOCUMENTS_TARGET && documentsContext
     ? deriveDocumentsSeedItems(targetItems, items, documentsContext)
     : targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));

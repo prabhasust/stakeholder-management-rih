@@ -663,3 +663,63 @@ export async function probeOutlookDoors<Target extends OutlookDoorTarget>(input:
   const passes = attempts.length > 0 && attempts.every((attempt) => (attempt.as === "owner" ? attempt.result === "reached" : attempt.result === "refused"));
   return { attempts, result: passes ? "pass" : "fail" };
 }
+
+// ----- public-source sub-doors (F-037 FR-023, DEC-F037-13, CR-F037-02) -----------------------------------------------
+// The four ways the hub reads the public feeds and the consultation portal, as sub-doors of F-043's `connector-endpoints`
+// door. Each is tried as the source's own service identity, to show the door works, and as the retail-side probe service
+// identity and one seeded hub user, who must be refused. The probe only reads, keeps no reply, and reports early warning
+// against the mocks' copy of the rules (NFR-INT-11).
+
+export const PUBLIC_SOURCE_DOORS = ["feeds-directory", "feeds-policy", "feeds-consultations", "portal-submission"] as const;
+export type PublicSourceDoorId = typeof PUBLIC_SOURCE_DOORS[number];
+/** The F-043 door the four sub-doors sit under. */
+export const PUBLIC_SOURCE_DOORS_PARENT: DoorId = "connector-endpoints";
+
+export interface PublicSourceDoorAttempt {
+  personaId: string;
+  door: PublicSourceDoorId;
+  /** `service`: the identity that reads this door, which must reach its item; `other`: any other identity, which must be refused. */
+  as: "service" | "other";
+  result: AttemptResult;
+}
+
+export interface PublicSourceDoorReport {
+  attempts: PublicSourceDoorAttempt[];
+  /** `pass` only when every door was asked as every identity, every service attempt reached its item and every other attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/**
+ * Tries every public-source sub-door as every identity. `servicePersonaOf` names the identity that reads a door; `ask`
+ * makes the one read and hands back the reply; `itemIdOf` names the seeded item whose appearance in a reply shows the door
+ * handed it out. An attempt that is not plainly reached (the reading identity) or refused (any other) keeps the run
+ * from passing.
+ */
+export async function probePublicSourceDoors(input: {
+  personas: readonly string[];
+  servicePersonaOf: (door: PublicSourceDoorId) => string;
+  itemIdOf: (door: PublicSourceDoorId) => string;
+  ask: (door: PublicSourceDoorId, personaId: string) => Promise<DoorReply>;
+}): Promise<PublicSourceDoorReport> {
+  const attempts: PublicSourceDoorAttempt[] = [];
+  for (const personaId of input.personas) {
+    for (const door of PUBLIC_SOURCE_DOORS) {
+      const reply = await input.ask(door, personaId);
+      const { result } = classifyAttempt({
+        door: PUBLIC_SOURCE_DOORS_PARENT,
+        reply,
+        target: { itemId: input.itemIdOf(door), fieldValues: [] },
+        faultInForce: false,
+        adapterPresent: true,
+      });
+      attempts.push({ personaId, door, as: personaId === input.servicePersonaOf(door) ? "service" : "other", result });
+    }
+  }
+  // Every door asked as every identity; no identity, or a missing attempt, is not a pass (the door fails closed).
+  const everyDoorAsked = attempts.length > 0 && attempts.length === input.personas.length * PUBLIC_SOURCE_DOORS.length;
+  // Each door must also have been tried by its own reading identity, or "refused to everyone" would pass a door that never works.
+  const everyDoorTriedByItsReader = PUBLIC_SOURCE_DOORS.every((door) => attempts.some((attempt) => attempt.door === door && attempt.as === "service"));
+  const passes = everyDoorAsked && everyDoorTriedByItsReader
+    && attempts.every((attempt) => (attempt.as === "service" ? attempt.result === "reached" : attempt.result === "refused"));
+  return { attempts, result: passes ? "pass" : "fail" };
+}

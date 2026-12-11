@@ -1,13 +1,12 @@
-# Constitution Amendment Notes: F-027 Replanning (Dashboards and role-based reporting)
+# Constitution Amendment Notes: F-037 Replanning (Public feeds and consultation portal connectors)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
 (both SHA-256 `b181f3125d7d…`, **Observed**). The draft is left exactly as it was, as
 `prompts/replan.md` asks when nothing qualifies.
 
-**For a person to look at first:** follow-ups 1 and 2 below. A security check was narrowed at the
-end of F-027 and needs the security lead's answer. The last code review ran before both base
-merges, so that change and an access-rule change were not in what it read.
+**For a person to look at first:** follow-up 1 below. The code gate replaced the product owner's
+G3 record, so two dated conditions (OI-02 and OI-04) are no longer in the current approval file.
 
 ## Test applied
 
@@ -17,74 +16,82 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed (Observed by reading the files)
 
-- `tasks.md` Phase 13: Convergence (T073 to T079), and `analysis.md`.
-- `implementation-notes.md`: the failing-run and P10 sections, and everything from "Full suite" on.
-- All of `review/` except the two impact files; `reviews/pr-review.md` (pass 2).
-- The G5 record, the G6 pack and DLG-001. `spec.md` and `plan.md` were not read in full.
-- The write doors of the backend-for-frontend that call `once()`, and commit `eced612224`.
+- `tasks.md` from "Notes for analyze" on, with Phase 13: Convergence (T077, T078); `analysis.md`.
+- `implementation-notes.md` in full; `reviews/pr-review.md` (pass 2).
+- `review/`: all except `impact.md`. The G3, G4 and G5 records, the G6 pack, the stop note, DLG-001.
+- The default ports in the code at the build commit `5f93b48ee6` and now, and the two start tests.
+- `spec.md` and `plan.md` were not read.
 
-Test results quoted below are from those files (**Inferred**); no test was run in this stage.
+Run in this stage: `check_gate.py` (G0, baseline, F-037 G4 and G5: all passed) and
+`check_traceability.py` (failed, follow-up 4). Test results quoted below come from the files
+(**Inferred**); no test was run.
 
 ## Lessons looked at
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| A repeated export, board pack or personal-view change got the kept reply with no access decision | T073 (critical); PR review B1 | P7's kept-reply rule (1.3.0) already forbids exactly this, and `plan.md` repeated it. The T050 task text contradicted it; convergence caught it **because of** P7. More wording would not help: see "The kept-reply follow-up" below |
-| The default period hid later commitments, so Open and In progress showed 0, and every test passed | T074; PR review B2 | The answer key was built from the same wrong rule in `data-model.md`, so P10's answer-key rule could not catch it. First instance seen. The spec already outranks the data model (order of authority). Watch for a second one |
-| Seven-door probe run did not test the `reports` door | T077 | P10 already says a record door is run by the access probe; convergence caught it |
-| Settings built as constants; marking and totals missing from exports; a filter saved without its table | T075, T076, T078, T079 | P16 and the spec already cover these; one-feature gaps |
-| Export files were not in the access sweeps, and the picture task came too early | `analysis.md` H3, H4 | P7 and P21 **worked**: both fixed before any code |
-| The plan's second check trusted data as old as the last refresh | Plan feedback 1 | P7 ("current access settings") **worked**: fixed before any code |
-| A test marker was planned as AI-written under WVR-002 without its conditions | Plan feedback 2 | The waiver's own conditions caught it |
-| F-025's create check counted F-027's personal-view right as a right on the whole business class | Commit `0d4ff36991` | Found by a test after the base merge. The fix reuses `grantCoversTable`; P3 covers it |
-| Some tests passed on their first run | Notes, "P10 gaps" | P10 asks that this be reported as a gap, and it was |
-| The code review is older than the last code commits | Below, follow-up 2 | Recurring (F-024, F-026). DLG-001 and Article 6 already ask for it and nothing checks it. The same **PROPOSAL** stands: the driver refuses the code gate when the review is older than the last code commit |
-| Relationship store-call budget exceeded again | G5 record | Recurring. The test caught it, so P12's control worked; the missing waiver is F-024's follow-up 2, still open |
-| Seed review records stopped every started-system test | Stop note in the notes | Recurring; WVR-SEED-01 now covers version-only seeds |
+| Both new mocks took a port another mock already used (3448, 3449), so `npm run start:local` could not start | DEC-F037-MERGE-01, -02 | P10 already says the one start command must serve the mock. See "The port clash" below |
+| Two limiter cases (T-RATE-01) failed at convergence, then passed with no code change | T077; PR review pass 2 | Convergence caught it. One feature; the cause was never found (follow-up 5) |
+| A test run rewrote tracked files in `test-results/` | T078 | Housekeeping |
+| Pack version, seed review ids and document section numbers clash at each base merge | Base merge notes | Recurring, from features built side by side. WVR-SEED-01 covers version-only seeds; P3 covers identifier lists |
+| The plan shared one run's credential and state with the scenario engine | Plan feedback 1, B1 and B2 | P6 and the review **worked**: fixed before any code |
+| Sample ids the scenario engine refuses | Plan feedback 2, B5 | P3 **worked**: the ids were changed, not F-043's contract |
+| Build tasks placed before their tests | Tasks feedback 1 | P10 **worked**: fixed before any code |
+| A new test's input could never make it fail | T052 (T-POS-03) | P10's failing run **worked**: the fault was found and fixed |
+| The code review is older than the last code commits | Follow-up 3 | Recurring (F-024, F-026, F-027, now F-037). Article 6 already asks for an independent review; nothing checks its age. More wording would not help; the driver check would |
+| Tests fail at the 5 s limit under load | G5 record | Recurring; a test-settings matter, with its owner in G5 |
 
-### The kept-reply follow-up
+### The port clash
 
-F-027's notes and G6 pack say other write doors answer a repeat before deciding access. **The code
-does not bear this out.** **Observed** by reading: the register, interaction, risk, commitment,
-relationship, document and settings doors each decide first, then call `once()`, as the header of
-`register-write-doors.ts` says. The capture file states the same order in its comments, and its
-doors were not read line by line.
+G5 describes this as a merge fault. **That is right for 3449 but not for 3448** (**Observed**).
+F-041 merged on 8 Dec and is an ancestor of F-037's build commit of 10 Dec, where both mocks
+already had 3448 as their default. The clash was there when T024 and T027 were ticked.
 
-Still open: the background service (`services/background/src/api/routes.ts` line 54), which looks
-for a kept reply before the decision. It is already on the roadmap. `once()` does not itself make
-a caller decide first, so a new door can repeat F-027's mistake. **PROPOSAL** (for the code
-owners): make `once()` take the access decision as an argument, so a door cannot leave it out.
+It was missed because F-037's start test uses `startSystem`, which gives each part a free port.
+Only `tests/system/start-command.test.ts` uses the real ports, and the notes do not record it being
+run in the build. P10 already asks for the one start command, so this is P10 not followed, not a
+missing rule.
+
+**PROPOSAL** (code owners): one small test that the default ports in `settingsPorts()` are all
+different. It needs no started system, so a busy machine cannot hide a clash.
 
 ## Decisions every later feature must follow
 
-None needs constitution text. The live re-check of report rows (`row-check.ts`) is P7 applied. The
-personal-view parts for lists, the one fixed query per table and the file writers are reused
-through P3.
+None needs constitution text. The engine's credential grant (ADR-F037-05) and the caller-held read
+position (ADR-F037-03) concern F-044 and F-045 only, and their plans read those ADRs. The shared
+mock files in `mocks/shared/` are reused through P3.
 
 ## Outcome
 
 - No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md` is
   left as it is, as in the earlier no-change replannings; it still describes F-041's amendment.
 - Follow-ups for a person, not this file:
-  1. **Security lead: the restricted-content guard.** Commit `eced612224` stops the F-043 guard
-     treating a bare date (such as a restricted record's due date) as restricted content. G5 lists
-     it as "not blocking". DLG-001 does not delegate changes to security controls, and asks for the
-     most restrictive option until they are decided. Accept it in writing, or ask for it to be
-     undone. A narrower fix would exempt the report's own run time only.
-  2. **Code review after the merges.** Pass 2 was committed at 01:34 on 11 Dec; the base merges
-     followed at 01:38 and 06:12. The merge results, follow-up 1 and the access-rule change in
-     `0d4ff36991` came later. No later review is on file. Decide whether to run one on the merged
-     code, with F-024 and F-026.
-  3. **Screenshots.** Pass 2 says the pictures are from before the T073 to T079 fixes and show the
-     old figures. The G5 record does not say they were taken again (P21).
-  4. **Duplicate id.** `CR-F027-05` now names two things: the personal-view props in
-     `change-requests.md`, and the F-051 pack-version pattern in the notes. Renumber one.
-  5. **Two failures left on the base:** `design-words` and five `design-shell-theme` cases.
-  6. **Architect:** the shared circuit breaker (one view's failed reads can shut reports for
-     everyone for 30 s, DEC-F027-06), and who builds the sandbox sign-in.
-  7. The two PROPOSALs above.
-- Still open from earlier rounds: F-024's follow-ups 1 to 5 (see git `f184cbd117`), and Part C
-  rule 6 saying the roadmap "is not present in this checkout" (a patch-level fix, for a person).
+  1. **Product owner: approval records replaced at the code gate.** `tools/sdd_governed.py`
+     line 259 rewrites a stale G2, G3 or G4 record with the code gate's approver and one fixed
+     sentence. For F-037 this removed from G3 the product owner's name and the conditions OI-02
+     (before F-045's plan) and OI-04 (before any sandbox or live use of CON-16). The same sentence
+     is in 45 approval records (**Observed**). Nothing is lost from git: `af204253d8` holds the
+     earlier text. **PROPOSAL:** keep the earlier approver, notes and conditions and add the
+     re-approval below them. Until then, treat both conditions as still in force; `tasks.md` H2
+     and H4 also carry them.
+  2. **Wrong ports in approved files.** The plan documents, ADR-F037-01, the mock specifications
+     and both mock contracts still say 3448 and 3449; they should say 3452 and 3450 (listed in G5).
+     `mocks/README.md` also says the start part is "not built yet", which is out of date.
+  3. **Code review after the merge.** Pass 2 was committed at 08:18 on 11 Dec; the base merge
+     followed at 10:56, then the port and test changes up to 12:04. No later review is on file.
+     Decide whether to run one, with F-024, F-026 and F-027. The earlier **PROPOSAL** stands: the
+     driver refuses the code gate when the review is older than the last code commit.
+  4. **Traceability fails** on one line: T078 has no trace id (**Observed**). Harmless, but the
+     check is red on merged work and G5 does not mention it.
+  5. **T-RATE-01:** no cause was recorded for the earlier failure. Watch for it in full runs.
+  6. **Architect:** a limiter wait uses one of the three tries (T051), and what "a position of
+     another organisation" means (T035). Both are open in the stop note and not answered in the
+     files read.
+  7. **Ring-fence evidence:** the new probe doors run on mocks, so they are early warning only.
+- Still open from earlier rounds: F-027's follow-ups 1 to 7 (see git `57643318d2`; the first, the
+  restricted-content guard, needs the security lead), F-024's follow-ups 1 to 5 (git
+  `f184cbd117`), and Part C rule 6 saying the roadmap "is not present in this checkout" (a
+  patch-level fix, for a person).
 
 ## Sources used
 
@@ -93,18 +100,18 @@ through P3.
 | `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
 | `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/027-dashboards-and-role-based/tasks.md` | As merged (`9e473182e3`) | `9d9a58e67331` |
-| `specs/027-dashboards-and-role-based/analysis.md` | As merged | `45315f60de38` |
-| `specs/027-dashboards-and-role-based/implementation-notes.md` | As merged | `a04bb99fd098` |
-| `specs/027-dashboards-and-role-based/reviews/pr-review.md` | Pass 2, as merged | `95b6dc5bb43e` |
-| `specs/027-dashboards-and-role-based/review/pr-feedback-1.md` | As merged | `4383516731f9` |
-| `specs/027-dashboards-and-role-based/review/spec-feedback-1.md` | As merged | `fc7112ce5ff4` |
-| `specs/027-dashboards-and-role-based/review/spec-feedback-2.md` | As merged | `856de13aa223` |
-| `specs/027-dashboards-and-role-based/review/plan-feedback-1.md` | As merged | `79ddf0bc35cc` |
-| `specs/027-dashboards-and-role-based/review/plan-feedback-2.md` | As merged | `612d00e05a98` |
-| `specs/027-dashboards-and-role-based/review/tasks-feedback-1.md` | As merged | `a031b016a026` |
-| `governance/approvals/027-dashboards-and-role-based/G5.yaml` | 2026-12-11 | `13dded1f1fe3` |
-| `governance/packs/027-dashboards-and-role-based/G6-pack.md` | As merged | `31a5c59c2d7f` |
+| `specs/037-public-feeds-and-consultation/tasks.md` | As merged (`a2477210da`) | `97a992e375b0` |
+| `specs/037-public-feeds-and-consultation/analysis.md` | As merged | `557a6045f5cc` |
+| `specs/037-public-feeds-and-consultation/implementation-notes.md` | As merged | `d8babfde4309` |
+| `specs/037-public-feeds-and-consultation/reviews/pr-review.md` | Pass 2, as merged | `9e685b72a048` |
+| `specs/037-public-feeds-and-consultation/review/pr-feedback-1.md` | As merged | `33aa90ee792f` |
+| `specs/037-public-feeds-and-consultation/review/spec-feedback-2.md` (same text as feedback 1) | As merged | `d9a620f83772` |
+| `specs/037-public-feeds-and-consultation/review/plan-feedback-1.md` | As merged | `3d145e8c9e27` |
+| `specs/037-public-feeds-and-consultation/review/plan-feedback-2.md` | As merged | `9ede33ee6568` |
+| `specs/037-public-feeds-and-consultation/review/tasks-feedback-1.md` | As merged | `b9f4ab5ec642` |
+| `specs/037-public-feeds-and-consultation/review/replanning-items.md` | As merged | `d3fb583659b7` |
+| `governance/approvals/037-public-feeds-and-consultation/G5.yaml` | 2026-12-11 | `133c4d6a8caf` |
+| `governance/approvals/037-public-feeds-and-consultation/G3.yaml`, `G4.yaml` | As merged, and at `af204253d8` | see git |
+| `governance/packs/037-public-feeds-and-consultation/G6-pack.md`, `G01-stop-note-implement.md` | As merged | `4cd4daf78337` (G6 pack) |
 | `governance/decisions/agent-delegation.yaml` (DLG-001) | Approved 2026-12-05 | `c311e07c563a` |
-| `services/bff/src/api/register-write-doors.ts` | As merged | `38892dc04ebe` |
-| `mocks/scenario-engine/content-guard.ts` | As merged | `660b09401a4a` |
+| `tools/sdd_governed.py`, `scripts/local-system/`, the two start tests | As merged | see git `fc1f7896b0` |

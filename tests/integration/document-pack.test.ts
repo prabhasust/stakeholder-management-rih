@@ -13,6 +13,7 @@ import { canonicalJson, hashCanonicalJson } from "../../data/synthetic/canonical
 import { layoutDocuments, type LaidDocument } from "../../data/synthetic/document-layout";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, type Row, type SeedRecord } from "../support/register-pack";
 
 const GENERATED = "data/synthetic/generated";
@@ -312,8 +313,12 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
 });
 
 describe("TS-31 safety and the writing audit (FR-030; SYN-SAF-01, SYN-SAF-06, SYN-SAF-09, SYN-SAF-10)", () => {
+  // F-037, merged with the base after F-024, appends its public-feed and consultation items after F-024's. They are not
+  // F-024's new items: they carry the simulation-domain addresses of F-037's officials, and F-037's own tests check them
+  // (public-sources-privacy, public-sources-content). So F-024's new items are the ones after the base's, without them.
   const newItems = () => (JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string; kind: string }>; syntheticPersons: never[] })
-    .items.slice(EARLIER_ITEM_COUNT);
+    .items.slice(EARLIER_ITEM_COUNT)
+    .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind));
 
   it("fr_030 every new item is marked simulated, safe, free of addresses and barred identifiers", () => {
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: never[] };

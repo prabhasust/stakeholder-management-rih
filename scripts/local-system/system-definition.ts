@@ -33,6 +33,9 @@ import { createRecordStoreMock, type RecordStoreMock } from "../../mocks/record-
 import { probeReady } from "../../mocks/ring-fence-probe/probe";
 import { mountSaasMockControls } from "../../mocks/saas-product/control-routes";
 import { createSaasProductMock, DEFAULT_SAAS_MOCK_PORT, type SaasProductMock } from "../../mocks/saas-product/server";
+import { FEEDS_SERVICE_PERSONA_ID, PORTAL_SERVICE_PERSONA_ID } from "../../mocks/shared/persona";
+import { DEFAULT_CONSULTATION_PORTAL_MOCK_PORT } from "../../mocks/sys-023-consultation-portal/server";
+import { DEFAULT_PUBLIC_FEEDS_MOCK_PORT } from "../../mocks/sys-013-public-feeds/server";
 import type { SimulationSettings } from "../../mocks/scenario-engine/environment-guard";
 import { startEngineServer } from "../../mocks/scenario-engine/engine-server";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
@@ -85,6 +88,13 @@ export interface PortPlan {
   /**F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
+  /**
+   * F-037: the public feeds mock (SYS-013, 3452; DEC-F037-MERGE-02 moved it off 3448, which the F-041 SaaS mock holds)
+   * and the consultation portal mock (SYS-023, 3450; DEC-F037-MERGE-01 moved it off 3449, which the F-027 reports mock
+   * holds).
+   */
+  publicFeeds: number;
+  consultationPortal: number;
   /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */
   saas: number;
   proxy: number;
@@ -142,6 +152,8 @@ export interface SystemContext {
   labelsRun?: StartedLabelsRun;
   /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
   outlook?: Partial<StartedOutlookMocks>;
+  /** F-037: for each public-source mock part, its service persona's run, address and credential, for the connectors. */
+  publicSources?: Record<string, { runId: string; url: string; credential: string }>;
   /** F-041: the SaaS mock, its run and address. */
   saasMock?: { mock: SaasProductMock; runId: string; url: string; certificatePem: string };
   /** F-041: the connector and stores the backend and the background service share. */
@@ -203,10 +215,11 @@ function seedNames(): string[] {
 
 /**
  * F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`.
- * F-041: the SaaS seed likewise, by `saas-product-mock`. F-027: the reports seed, by `reports-mock`. F-040: the
- * messaging seed, by `messaging-mock`.
+ * F-041: the SaaS seed likewise, by `saas-product-mock`. F-027: the reports seed, by `reports-mock`.
+ * F-037 (CR-F037-04): the feeds and portal seeds likewise, by `public-feeds-mock` and `consultation-portal-mock`.
+ * F-040: the messaging seed, by `messaging-mock`.
  */
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-008", "sys-009", "sys-017", "sys-020"]);
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-008", "sys-009", "sys-013", "sys-017", "sys-020", "sys-023"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -426,6 +439,40 @@ const outlookCalendar: SystemPart = {
     };
   },
 };
+
+/**
+ * F-037's two public-source mocks (SYS-013, SYS-023). Each was made with the simulation environment on the shared run
+ * manager; this part only listens and makes the run of its service persona, which loads and checks the seed, so a bad
+ * seed stops the start. A credential is issued on the run for that persona and kept in the context for the connectors.
+ */
+function publicSourceMock(
+  name: string, seedName: string, personaId: string, port: (context: SystemContext) => number,
+  mockOf: (environment: SimulationEnvironment) => { listen: (port: number) => Promise<{ url: string; close: () => Promise<void> }> },
+): SystemPart {
+  return {
+    name,
+    async start(context) {
+      const environment = needed(context.environment, "Mock control");
+      const manager = needed(context.manager, "Mock control");
+      const run = manager.create(personaId, seedName);
+      const credential = manager.issueFixedPersonaCredential(run.runId, personaId);
+      if (!credential) throw new Error(`No credential could be issued for ${personaId}.`);
+      const listening = await mockOf(environment).listen(port(context));
+      context.publicSources = { ...context.publicSources, [name]: { runId: run.runId, url: listening.url, credential: credential.credential } };
+      return {
+        name, url: listening.url, stop: listening.close,
+        ready: async () => { if (manager.getRun(run.runId)?.state !== "ready") throw new Error(`The ${name} run is not ready.`); },
+      };
+    },
+  };
+}
+
+const publicFeedsMock = publicSourceMock(
+  "public-feeds-mock", "sys-013", FEEDS_SERVICE_PERSONA_ID, (context) => context.ports.publicFeeds, (environment) => environment.publicFeedsMock,
+);
+const consultationPortalMock = publicSourceMock(
+  "consultation-portal-mock", "sys-023", PORTAL_SERVICE_PERSONA_ID, (context) => context.ports.consultationPortal, (environment) => environment.consultationPortalMock,
+);
 
 /** F-041's SaaS product mock (SYS-017), on the same run manager. It sends its webhooks to the backend once that listens. */
 const saasProductMock: SystemPart = {
@@ -690,6 +737,8 @@ export function systemDefinition(): SystemStep[] {
     messagingMock,
     outlookMail,
     outlookCalendar,
+    publicFeedsMock,
+    consultationPortalMock,
     saasProductMock,
     {
       together: [
@@ -737,6 +786,8 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     messaging: Number(env.MESSAGING_MOCK_PORT ?? DEFAULT_MESSAGING_MOCK_PORT),
     outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
     outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
+    publicFeeds: Number(env.PUBLIC_FEEDS_MOCK_PORT ?? DEFAULT_PUBLIC_FEEDS_MOCK_PORT),
+    consultationPortal: Number(env.CONSULTATION_PORTAL_MOCK_PORT ?? DEFAULT_CONSULTATION_PORTAL_MOCK_PORT),
     saas: Number(env.SAAS_MOCK_PORT ?? DEFAULT_SAAS_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,

@@ -29,6 +29,8 @@ export interface PackItem {
     | "capture-item" | "calendar-opt-in" | "calendar-read-point" | "capture-rate"
     // F-021 (T024): a commitment's history of due date, owner and status changes.
     | "commitment-history"
+    // F-037 (CR-F037-05, ADR-F037-04): the public feeds (SYS-013) and the consultation portal (SYS-023).
+    | "directory-change" | "policy-item" | "consultation" | "submission"
     // F-040: a record that exists only to be referred to by a message, and a message about it. Seeded to SYS-020 only.
     | "hub-event-record" | "hub-event-message";
   /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
