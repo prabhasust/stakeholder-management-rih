@@ -61,6 +61,27 @@ for (const set of VALUE_SETS) {
   });
 }
 
+/** The user whose key feed shows a new confirmed interaction earliest, so its interaction card (the post card) is on the first page. */
+function interactionCardUser(): string {
+  const withPost = [...feedEntriesByUser()]
+    .map(([user, entry]) => ({ user, at: (entry.expected.feeds?.all ?? []).findIndex((item) => / recorded an? .+ with /.test(item.words)) }))
+    .filter((candidate) => candidate.at >= 0)
+    .sort((one, other) => one.at - other.at);
+  if (withPost.length === 0) throw new Error("The activity key holds no new confirmed interaction.");
+  return withPost[0].user;
+}
+
+// DEC-F035-COORD-04: the post card of a new confirmed interaction, in each value set, scrolled into view.
+for (const set of VALUE_SETS) {
+  test(`feed interaction card (post card), ${set}`, async ({ page }) => {
+    await signIn(page, interactionCardUser(), set);
+    await moveTo(page, "/feed");
+    const card = page.locator("[data-testid='feed-card'][data-variant='interaction']").first();
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await shoot(page, `feed-interaction-card-${set}`, card);
+  });
+}
+
 test("feed with a filter chosen, stated in words", async ({ page }) => {
   await signIn(page, busyUser());
   await moveTo(page, "/feed");

@@ -14,6 +14,17 @@
 .feed-card-actor { display: inline-flex; gap: var(--space-sm); align-items: center; font-weight: var(--font-weight-medium); }
 .feed-sentence { margin: 0; overflow-wrap: anywhere; }
 .feed-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+/* The interaction card (the owner's post card) of a new confirmed interaction (DEC-F035-COORD-04): the author and, on the right, the type icon as the timeline draws
+   its node (design-system.md 12.1) and the time; then the title as the card's own title, the type and date, and the record it is on. */
+.feed-interaction-header { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; justify-content: space-between; }
+.feed-interaction-when { display: inline-flex; gap: var(--space-sm); align-items: center; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.feed-interaction-node {
+  display: inline-flex; align-items: center; justify-content: center; width: calc(var(--size-icon) * 2); height: calc(var(--size-icon) * 2);
+  color: var(--component-avatar-brand-text); background: var(--component-avatar-brand-background); border-radius: var(--radius-pill);
+}
+.feed-interaction-title { margin: 0; color: var(--component-title-text); font-size: var(--component-type-heading-size); font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+.feed-interaction-facts { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.feed-interaction-record { margin: 0; overflow-wrap: anywhere; }
 .feed-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
 
 /* The exact time shows on hover through the title, and here on focus too, so a keyboard user reads it. */

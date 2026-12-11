@@ -34,7 +34,18 @@ const comparable = (text: string): string => text.replace(/\s+/g, " ").trim()
   .replace(/ made .+ (responsible for|the primary owner of|a secondary owner of) /, " made <person> $1 ")
   .replace(/ removed .+ as (primary owner of|a secondary owner of) /, " removed <person> as $1 ")
   .replace(/ to \d{1,2} [A-Z][a-z]{2} \d{4}$/, " to <date>");
-const sentences = (page: Page) => page.getByTestId("feed-sentence").allInnerTexts().then((texts) => texts.map(comparable));
+/**
+ * Each card's UI-04 sentence. An interaction card (the owner's post card, DEC-F035-COORD-04) shows the interaction in parts, so its sentence is read from the
+ * card's accessible name, "<actor>: <sentence>", which holds the same words.
+ */
+const sentences = (page: Page) => cards(page).evaluateAll((articles) => articles.map((article) => {
+  const line = article.querySelector("[data-testid='feed-sentence']");
+  if (line !== null) return line.textContent ?? "";
+  const label = article.getAttribute("aria-label") ?? "";
+  return label.slice(label.indexOf(": ") + 2);
+})).then((texts) => texts.map(comparable));
+/** The record link of each card: in the sentence of a change-line card, in the "On <record>" line of an interaction card. */
+const recordLinks = (page: Page) => page.locator("[data-testid='feed-sentence'] a, [data-testid='feed-interaction-record'] a");
 const wordsOf = (items: readonly KeyItem[]): string[] => items.map((item) => comparable(item.words));
 
 /** Signs in and opens the feed by its address. */
@@ -65,7 +76,7 @@ test("fr_004 the first page shows the key's sentences in the key's order, each w
   await openFeed(page, user);
   await expect(cards(page)).toHaveCount(PAGE_SIZE, { timeout: 20_000 });
   expect(await sentences(page)).toEqual(wordsOf(all.slice(0, PAGE_SIZE)));
-  const hrefs = await page.getByTestId("feed-sentence").locator("a").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  const hrefs = await recordLinks(page).evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   expect(hrefs).toEqual(all.slice(0, PAGE_SIZE).map((item) => item.link));
   for (const [index, item] of all.slice(0, PAGE_SIZE).entries()) {
     const card = cards(page).nth(index);
@@ -127,7 +138,7 @@ test("fr_005 each filter states itself in words and shows the key's feed; 'Show 
   }
   const shown = await sentences(page);
   expect(shown).toEqual(wordsOf(all));
-  const links = await page.getByTestId("feed-sentence").locator("a").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
+  const links = await recordLinks(page).evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
   expect(links.length).toBe(all.length);
   // Each filter: the words say which, and the cards are the key's first page for it.
   for (const [label, filter, words] of [["Mine", "owned", /records you own/], ["Following", "followed", /records you follow/], ["Mentions", "mentioned", /mentions of you/]] as const) {

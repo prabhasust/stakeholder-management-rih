@@ -3,7 +3,8 @@
 // actions row (Noted, Follow, Mention a colleague) and "Noted by" are given by the page as `actions` and `notedBy`, so this card
 // holds no control of its own: nothing here likes, reacts, comments, replies, shares, embeds, emails, posts or exports (FR-021).
 // Every name is shown as React text, never as markup. The sentence comes only from `feed-words.ts`, so it never holds the
-// words of the record itself (FR-010).
+// words of the record itself (FR-010). A new confirmed interaction is drawn as an interaction card instead
+// (FeedInteractionCard.tsx, DEC-F035-COORD-04).
 import type { ReactNode } from "react";
 import type { components } from "../../features/activity/activity-types";
 import { Avatar } from "../components/Avatar";
@@ -12,6 +13,7 @@ import { InAppLink } from "../components/InAppLink";
 import { SensitivityBadge, type SensitivityLevel } from "../components/SensitivityBadge";
 import { TrustStrip } from "../components/TrustStrip";
 import { feedSentence, type FeedSentenceFacts } from "./feed-words";
+import { FeedInteractionCard, isInteractionItem } from "./FeedInteractionCard";
 import { RelativeTime } from "./RelativeTime";
 import "./feed.css";
 
@@ -68,6 +70,11 @@ interface FeedCardProps {
 export function FeedCard({ item, now, actions, notedBy }: FeedCardProps) {
   const isSystem = item.actor.kind === "system";
   const actor = actorWords(item.actor);
+  // DEC-F035-COORD-04: a new confirmed interaction on a person or organisation is an interaction card (the owner calls it a post
+  // card); every other change keeps this card.
+  if (isInteractionItem(item)) {
+    return <FeedInteractionCard item={item} actor={actor} sentence={feedSentence(sentenceFactsOf(item))} now={now} actions={actions} notedBy={notedBy} />;
+  }
   return (
     <article className="feed-card" data-system={isSystem ? "true" : undefined} data-testid="feed-card" aria-label={`${actor}: ${feedSentence(sentenceFactsOf(item))}`}>
       <header className="feed-card-actor" data-testid="feed-actor">
