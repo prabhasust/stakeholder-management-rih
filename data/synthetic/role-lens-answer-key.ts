@@ -42,7 +42,15 @@ export interface KeyEntry {
   backends: Array<{ system: "SYS-006"; connectorTests: Array<{ test: string; expected: string }> }>;
 }
 export interface RoleLensAnswerKey { marker: string; packVersion: string; writtenBefore: "role-lens-items"; entries: KeyEntry[] }
-export interface RoleLensKeyInputs { packVersion: string; layout: RoleLensLayout; users: readonly SeededHubUserEntry[] }
+export interface RoleLensKeyInputs {
+  packVersion: string; layout: RoleLensLayout; users: readonly SeededHubUserEntry[];
+  /**
+   * The records seed rows of every item the pack holds before the role lens items, later features' included (F-033, F-035,
+   * F-034). The layout places the cases on the earlier rows only, so no case moves; the key works out each list from all of
+   * these, because the hub lists a later feature's record as it lists any other.
+   */
+  worldRows: readonly SeedRow[];
+}
 
 const MARKER = "SYNTHETIC TEST DATA - F-015 role lens answer key. Not for loading into the hub or a mock.";
 export const CONFIRM_MISSING_ROLE = "Each person needs a role before you can confirm. Add the missing roles.";
@@ -86,8 +94,8 @@ const form = (row: SeedRow) => row.mockSeedForm;
 const entitySetOf = (row: SeedRow) => String(form(row)["@srih.entitySet"] ?? "");
 const lower = (id: unknown) => String(id ?? "").toLowerCase();
 
-function buildWorld(layout: RoleLensLayout): World {
-  const rows = layout.inputs.rows.filter((row) => !row.itemId.startsWith("FAULT-"));
+function buildWorld(layout: RoleLensLayout, worldRows: readonly SeedRow[]): World {
+  const rows = worldRows.filter((row) => !row.itemId.startsWith("FAULT-"));
   const roles: Role[] = rows.filter((row) => entitySetOf(row) === "srih_roles").map((row) => ({
     id: lower(rowIdOf(form(row))), name: String(form(row).srih_name), side: form(row).srih_side === "client" ? "client" : "stakeholder",
     active: form(row).srih_active !== false, order: Number(form(row).srih_order ?? 0),
@@ -319,7 +327,7 @@ const SYS = (tests: Array<{ test: string; expected: string }> = []) => [{ system
 
 export function createRoleLensAnswerKey(inputs: RoleLensKeyInputs): RoleLensAnswerKey {
   const { layout } = inputs;
-  const world = buildWorld(layout);
+  const world = buildWorld(layout, inputs.worldRows);
   const usersById = new Map(inputs.users.map((user) => [lower(user.hubUserId), user]));
   const profileIdOf = (profile: string) => lower(resolveTestUser(profile, layout.inputs.users, { testUserProfiles: layout.inputs.profiles }).hubUserId);
   const profileUser = (profile: string): SeededHubUserEntry => {

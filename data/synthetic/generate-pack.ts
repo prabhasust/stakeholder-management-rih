@@ -587,11 +587,21 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // layout before the items are. Since the F-034 base merge they follow F-033's, F-035's and F-034's items in the pack; the
   // layout still reads the same earlier records, so no role lens case moves.
   const itemsBeforeRoleLens = [...earlierItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems];
-  const roleLensRows: SeedRow[] = deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, itemsBeforeRoleLens, canaryItemIds, recordsKey.recordsContext, finalDocumentsContext, outlookContext)
-    .records.filter((record) => !record.itemId.startsWith("FAULT-"))
-    .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
-  const roleLensLayout = layoutRoleLens(loadRoleLensInputs(access.seededHubUsers, roleLensRows));
-  const roleLensKey = createRoleLensAnswerKey({ packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers });
+  const recordsSeedRowsOf = (items: readonly PackItem[]): SeedRow[] =>
+    deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, [...items], canaryItemIds, recordsKey.recordsContext, finalDocumentsContext, outlookContext)
+      .records.filter((record) => !record.itemId.startsWith("FAULT-"))
+      .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
+  const roleLensLayout = layoutRoleLens(loadRoleLensInputs(access.seededHubUsers, recordsSeedRowsOf(itemsBeforeRoleLens)));
+  // Every item the pack holds before the role lens items, in pack order. The answer key reads the records seed of ALL of them:
+  // the hub lists F-033's, F-035's and F-034's records (such as F-034's hidden-link call and its retired role "Former Advisor")
+  // as it lists any other, so the key must too. Only the layout keeps reading the earlier rows, so no case moves.
+  const itemsBeforeRoleLensInPack: PackItem[] = [
+    ...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems,
+    ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems, ...migrationItems, ...activityItems, ...adminItems,
+  ];
+  const roleLensKey = createRoleLensAnswerKey({
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf(itemsBeforeRoleLensInPack),
+  });
   const roleLensItems = createRoleLensItems(roleLensLayout.inputs, roleLensLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const roleLensGenerationLog: RoleLensGenerationLog = {
     packVersion: config.packVersion,
@@ -614,7 +624,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
     // lens items go last of all (F-034 merged first).
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems, ...migrationItems, ...activityItems, ...adminItems, ...roleLensItems],
+    items: [...itemsBeforeRoleLensInPack, ...roleLensItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
