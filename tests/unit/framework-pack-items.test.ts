@@ -19,6 +19,7 @@ import { createCommitmentItems } from "../../data/synthetic/commitment-items";
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { hubUsers } from "../support/register-pack";
 import { publicSourcePackItems } from "../helpers/public-sources-data";
+import { roleLensItemIds, roleLensItemsAtEnd } from "../support/f015-role-lens-rows";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -104,7 +105,12 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-018's plan items), last again (F-040 merged first); they are taken off the end before F-040's items are checked.
     // F-033 (merged after F-020) appends its notes pages and workbooks after F-020's items, last again (CR-F033-06); they
     // are taken off the end first, and every item before them keeps the position it had.
-    const everyBuiltItem = builtLocalPack().pack.items;
+    // F-015 (pack 2.25.0, merged after F-033) appends its role lens items after F-033's, last again (FR-018, SYN-SEED-01); they
+    // are taken off the end before F-033's, by id (tests/support/f015-role-lens-rows.ts), and every item before them is unchanged.
+    const withRoleLens = builtLocalPack().pack.items;
+    const roleLensItems = roleLensItemsAtEnd(withRoleLens);
+    expect(roleLensItems.map((item) => item.itemId)).toEqual([...roleLensItemIds()]);
+    const everyBuiltItem = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length);
     // (The two access plants of CON-06 and CON-07 are the same kinds but sit with the other plants, earlier in the list.)
     const isMigrationItem = (item: { kind: string }) => item.kind === "notes-page" || item.kind === "workbook";
     let withoutMigration = everyBuiltItem.length;
