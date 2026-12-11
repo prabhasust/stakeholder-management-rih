@@ -346,7 +346,7 @@ components:
       x-data-class: general
     KindClass:
       type: string
-      enum: [business, report, configuration, technical]
+      enum: [business, report, configuration, technical, totals]
       x-data-class: general
     Scope:
       type: string
@@ -390,6 +390,7 @@ components:
             report: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
             configuration: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
             technical: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
+            totals: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
     AccessSettingsView:
       type: object
       additionalProperties: false
@@ -512,6 +513,8 @@ components:
         recordCount: {type: integer, minimum: 0, x-data-class: security}
         fieldNames: {type: array, maxItems: 50, items: {type: string, maxLength: 100}, x-data-class: security}
         settingKey: {type: string, maxLength: 100, x-data-class: security}
+        oldValue: {type: string, maxLength: 4000, description: 'F-034 CR-05: the old value of a configuration or totals change, for the compliance reviewer; cut at 4000 characters, ending "…(cut)".', x-data-class: security}
+        newValue: {type: string, maxLength: 4000, description: 'F-034 CR-05: the new value, with the same limit and rule.', x-data-class: security}
         oldValueHash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
         newValueHash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
         oldScope: {$ref: '#/components/schemas/Scope'}

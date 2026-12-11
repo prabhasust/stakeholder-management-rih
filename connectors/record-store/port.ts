@@ -24,8 +24,9 @@ export interface CallContext {
 const SERVICE_MARK: unique symbol = Symbol("record-store-service-call");
 
 /**
- * The BFF's backend service identity calling (F-006 constitution 1.2.0 P6). It is used for exactly two operations:
- * appending an access log entry and counting records by scope and sensitivity. It never reads record content.
+ * The BFF's backend service identity calling (F-006 constitution 1.2.0 P6). It is used for exactly three operations:
+ * appending an access log entry, counting records (by scope and sensitivity, or by a CountQuery, F-034 CR-04), and
+ * creating a usage mark (F-034 CR-04, create only). It never reads record content and never changes or deletes a row.
  */
 export interface ServiceCallContext {
   readonly [SERVICE_MARK]: true;
@@ -244,7 +245,7 @@ export interface HierarchyPageQuery {
  * features use stay as they are.
  */
 export interface RegisterStorePort {
-  /** 2 to 60 writes (F-016 CR-F016-01 F; F-014 allowed 10), all or none, as the signed-in user. */
+  /** 2 to 200 writes (F-034 CR-06; F-016 allowed 60 and F-014 10), all or none, as the signed-in user. */
   applyChangeSet(context: CallContext, writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;
   /** The organisations above one that the user may see, in no promised order; no count of the rest. */
   listAbove(context: CallContext, table: "organisation", id: string, fields: string[]): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
@@ -263,6 +264,30 @@ export type AccessLogEntryInput = Omit<AccessLogEntryRow, "time" | "writer"> & {
 export interface CountCell {
   scope: Scope;
   sensitivity: Sensitivity;
+}
+
+/**
+ * F-034 CR-04: what a count-only read asks for, beyond a scope cell. Every part narrows the count; none returns a row.
+ * At least one part is needed, and `isSet` takes at most 3 fields. The table must be one of COUNTABLE_TABLES.
+ */
+export interface CountQuery {
+  /** Each canonical field equals its value. */
+  where?: Record<string, string | number | boolean>;
+  /** The field is one of these 1 to 100 values, as `ListQuery.whereIn`. */
+  whereIn?: { field: string; values: string[] };
+  /** These fields (at most 3) are not empty. */
+  isSet?: string[];
+  /** One date or date-time field from `from` (included) to `to` (not included); dates `YYYY-MM-DD` or UTC date-times. */
+  range?: { field: string; from: string; to: string };
+  /** Count archived rows as well as active ones. */
+  includeArchived?: boolean;
+}
+
+/** F-034 CR-04: one usage mark. A week is named by its Monday; the user is the directory object id. */
+export interface UsageMark {
+  weekStart: string;
+  user: string;
+  mark: "held-business-role" | "opened";
 }
 
 /** A record as the port returns it: canonical fields, with the row version the next change must send. */

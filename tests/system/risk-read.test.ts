@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RiskRecordView, RiskSettingsView } from "../../apps/web/src/features/risks/risk-client";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { usersWithRole } from "../support/admin-doors";
 import { laidRisk, packDate, riskContractErrors, riskDoors, riskKey, riskLayout } from "../support/risk-doors";
 
 let system: StartedSystem;
@@ -124,7 +125,9 @@ describe("T030 the risk page (FR-008, FR-019)", () => {
   });
 
   it("fs_adm_02 F-014's category list holds no risk category", async () => {
-    const token = await system.tokenFor(riskLayout().userIds.engagerGeneral);
+    // F-034 CR-13 (D-13): retired values are the hub administrator's alone, so the list with retired values is read as
+    // the administrator; any other caller gets 403.
+    const token = await system.tokenFor(usersWithRole("hub_administrator")[0]);
     const reply = await callBackend(system, token, "GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100");
     expect(reply.status).toBe(200);
     const names = (reply.body as { values: Array<{ name: string }> }).values.map((value) => value.name);

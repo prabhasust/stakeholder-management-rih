@@ -21,7 +21,8 @@ describe("decideRoute", () => {
   // (Issues, same roles) is the example.
   it("shows the not-ready-yet page for an allowed item that has no screen", () => {
     expect(decide("/issues", ["engager"])).toMatchObject({ kind: "not_ready_yet", item: { itemKey: "issues" } });
-    expect(decide("/admin", ["hub_administrator"]).kind).toBe("not_ready_yet");
+    // F-034 (CR-07) builds Admin: a hub administrator's /admin is the item's page now, no longer "not ready yet".
+    expect(decide("/admin", ["hub_administrator"]).kind).toBe("item_page");
   });
 
   it("refuses an item the roles do not allow, and names the roles that do", () => {

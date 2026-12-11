@@ -2,7 +2,7 @@
 // on the started system.
 // - The hub administrator adds a value to each of the five lists, and it is offered at once through `listReferenceValues`
 //   (the list a link form reads), with no release.
-// - Retiring a value (rename and retire only; no door brings one back) takes it out of the default list, keeps it with
+// - Retiring a value (F-034 FR-006: it can be reinstated; nothing is deleted) takes it out of the default list, keeps it with
 //   `includeRetired` marked inactive, refuses it on a new create or change with 400 naming the field, and every record that
 //   holds it still shows it, marked retired.
 // - Every role but the administrator is refused 403 `not_allowed` on both doors, and the list read again is unchanged.
@@ -53,17 +53,21 @@ describe("TS-29 the administrator adds a value, offered at once (FR-026)", () =>
 });
 
 describe("TS-29 retiring a value (FR-026, BRU-09; TS-11 retired part)", () => {
-  it("fr_026 a retired value leaves the default list, stays with includeRetired marked inactive, and can't be brought back", async () => {
+  it("fr_026 a retired value leaves the default list, stays with includeRetired marked inactive, and can be reinstated (F-034 FR-006)", async () => {
     const token = await adminToken();
     for (const list of REFERENCE_LISTS) {
+      // F-034 FR-007: the last active value of a list cannot be retired (the category list starts empty), so a spare comes first.
+      await registerWrites.addReferenceValue(system, token, list, { name: `Spare ${list} ${tag()}` });
       const added = (await registerWrites.addReferenceValue(system, token, list, { name: `To retire ${list} ${tag()}` })).body;
       const retired = await registerWrites.changeReferenceValue(system, token, list, added.id, { active: false }, { version: added.version });
       expect(retired.status, `${list}: ${retired.text}`).toBe(200);
       expect(retired.body).toMatchObject({ id: added.id, active: false });
       expect((await valuesOf(token, list, false)).some((value) => value.id === added.id), `${list} default`).toBe(false);
       expect((await valuesOf(token, list, true)).find((value) => value.id === added.id)?.active, `${list} includeRetired`).toBe(false);
+      // F-034 FR-006 (CR-06): a retired value can be reinstated, so it is back in the default list.
       const back = await registerWrites.changeReferenceValue(system, token, list, added.id, { active: true }, { version: String(retired.body.version) });
-      expect([back.status, back.body.field], `${list} bring back`).toEqual([400, "active"]);
+      expect([back.status, back.body.active], `${list} bring back: ${back.text}`).toEqual([200, true]);
+      expect((await valuesOf(token, list, false)).some((value) => value.id === added.id), `${list} reinstated`).toBe(true);
     }
   });
 
@@ -80,6 +84,8 @@ describe("TS-29 retiring a value (FR-026, BRU-09; TS-11 retired part)", () => {
       const list = lists[field];
       const current = (await valuesOf(token, list, true)).find((value) => value.id === ref.id)!;
       expect(current, `${field} is in its list`).toBeDefined();
+      // F-034 FR-007: the last active value of a list cannot be retired, so a spare is added first (the seed holds one active group).
+      expect((await registerWrites.addReferenceValue(system, token, list, { name: `Spare ${list} ${tag()}` })).status).toBe(201);
       const retired = await registerWrites.changeReferenceValue(system, token, list, current.id, { active: false }, { version: current.version });
       expect(retired.status, `${field}: ${retired.text}`).toBe(200);
 

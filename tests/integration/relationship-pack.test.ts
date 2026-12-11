@@ -52,8 +52,9 @@ const sumOf = (row: Row, weights: Record<string, number>) =>
   weights.power * Number(row.srih_power) + weights.proximity * Number(row.srih_proximity) + weights.interest * Number(row.srih_interest) + weights.urgency * Number(row.srih_urgency);
 
 describe("TS-34 the assessments of the pack (FR-025 item 1)", () => {
-  it("fr_025 holds exactly 600 assessments: the 6 placeholders unchanged and 594 new", () => {
-    expect(assessments()).toHaveLength(600);
+  it("fr_025 holds exactly 602 assessments: the 6 placeholders unchanged, 594 new and the 2 of F-034", () => {
+    // F-034 adds two assessments under the retired status `cooling` (admin-items.ts); they are not relationship rows.
+    expect(assessments()).toHaveLength(602);
     const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${PATHS.recordsSeed}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as ReturnType<typeof recordsSeed>;
     const placeholders = rowsOf("srih_assessments", before);
     expect(placeholders).toHaveLength(6);

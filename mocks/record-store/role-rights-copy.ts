@@ -7,7 +7,7 @@
 // scope and clearance rule alone, as before F-006.
 import { existsSync, readFileSync } from "node:fs";
 
-type KindClass = "business" | "configuration";
+type KindClass = "business" | "configuration" | "totals";
 
 /**
  * Data-model section 2, by the mock's entity set names, for the tables the access answer key judges (the tables the
@@ -39,6 +39,12 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   // F-024: likewise for a document's link and history rows.
   srih_documentlinks: "business",
   srih_documenthistories: "business",
+  // F-035 CR-F035-02 B: the mock judges `view` only; who may write is the access model's rule (actor is the caller), and
+  // the refusal of a change to an entry or a mention is RS-36 (table-privileges.ts).
+  srih_activities: "business",
+  srih_follows: "business",
+  srih_mentions: "business",
+  srih_notedmarks: "business",
   // F-025 CR-F025-01 part C: the mock judges `view` only, so the owner rule for creating an assessment and the refusal of
   // edit and delete are not copied here; the refusal of a change at the store is RS-24 (table-privileges.ts).
   srih_assessments: "business",
@@ -59,6 +65,13 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_categories: "configuration",
   // F-016: the interaction topics, a configuration list the records seed now holds.
   srih_topics: "configuration",
+  // F-034 (CR-01, CR-03, CR-04): the two reference tables are configuration; the measure results are totals.
+  // Weekly activity is left out on purpose: RS-35 refuses every user token on it before this rule is asked.
+  srih_interactiontypes: "configuration",
+  srih_ratingvalues: "configuration",
+  srih_measureresults: "totals",
+  // An AI suggestion is a business record, as the package's kind classes have it (F-034's seed holds some, T015).
+  srih_aisuggestions: "business",
 };
 
 /**
@@ -139,7 +152,11 @@ export function mayRemoveInteraction(roles: readonly string[], kind: string): bo
  */
 export function rolesMayViewEntitySet(roles: readonly string[], entitySet: string): boolean {
   const kindClass = KIND_CLASS_OF_ENTITY_SET[entitySet];
+  // F-034 CR-04 (RS-35): weekly activity has no class, so no user token holds a right on it; only the service identity writes it.
+  if (entitySet === "srih_weeklyactivities") return false;
   if (kindClass === "business") return roles.some((role) => ROLES_THAT_VIEW_BUSINESS.has(role));
   if (kindClass === "configuration") return roles.length > 0;
+  // F-034 CR-01: the whole-hub totals are the hub administrator's alone.
+  if (kindClass === "totals") return roles.includes("hub_administrator");
   return true;
 }

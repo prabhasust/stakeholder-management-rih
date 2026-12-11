@@ -6,6 +6,8 @@ export const NAVIGATION_ICONS: Record<NavigationItemKey, IconName> = {
   home: "home",
   "capture-inbox": "inbox",
   "my-commitments": "commitments",
+  // ASSUMPTION: the existing "list" icon stands for the feed; a new icon would be a design-system change (not in T043).
+  feed: "list",
   stakeholders: "people",
   organisations: "organisations",
   "priority-map": "map",
@@ -20,4 +22,6 @@ export const NAVIGATION_ICONS: Record<NavigationItemKey, IconName> = {
   admin: "admin",
   migration: "migration",
   "knowledge-sessions": "knowledge",
+  // The shared lock: the report is about who opened what, and no new drawing is needed (F-034 CR-07).
+  "access-report": "lock",
 };

@@ -1,0 +1,453 @@
+openapi: 3.1.0
+info:
+  title: SRIH administration doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-034 FR-009 to FR-028. The doors the admin area (screen S18) adds: the settings list and change for the hub
+    administrator, the read of one setting for any hub role, the usage report, the success measures and the manual
+    measure results. The reference lists are F-014's reference-value doors, extended by CR-06 (see
+    cross-feature-deltas.md); the access report is F-008's door, unchanged. Served by services/bff. Every door
+    follows F-013's record-door conventions RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md),
+    reused, not copied. Every request is decided by F-006's access decision against the current settings, a repeat
+    included (constitution P7). Writes run F-006's change sequence (decide, log with the old and new value, store
+    call as the signed-in user), failing closed with log_unavailable. Usage and measure figures are whole-hub counts
+    made by the backend service identity with a count-only query after the administrator's view of kind hub-totals
+    (class totals, CR-01) is allowed; no reply holds a person's name (other than the typed "checked by" of a manual
+    result), a record id or a record field (FR-016, FR-020). Access settings are never listed, read or changed here
+    (FR-013). Problem replies, the request identifier, the idempotency key, the version header and the security
+    scheme are F-006's and F-014's definitions, referenced. F-034 adds no problem type.
+  x-srih-feature: F-034
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data.
+x-srih-input-rule: >
+  An operation that declares no query parameter refuses any query string, and one that declares no body refuses any
+  body, with 400 bad_request naming the parameter (F-006 request steps: QUERY_ROUTES, BODY_ROUTES).
+paths:
+  /api/v1/admin/settings:
+    get:
+      operationId: listAdminSettings
+      security: [{HubUserToken: []}]
+      summary: Every non-access setting with its definition and current value (FR-009, FR-012)
+      description: >
+        Hub administrator only (F-006 configuration edit). Every other caller 403, logged. While the access settings
+        are unusable every caller is 403, F-006's repair group included. The seven access settings are never listed.
+        A defined key with no row, or whose row cannot be read for its kind, is a SettingView with state
+        cannot-be-read and no value. A row whose key has no definition is an UnknownSettingView (key and state only).
+        Not paged: at most 200 entries.
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The settings, in catalogue order.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSettingsList'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/LogOrStoreUnavailable'}
+  /api/v1/admin/settings/{key}:
+    put:
+      operationId: changeAdminSetting
+      security: [{HubUserToken: []}]
+      summary: Change one setting; used from the next read (FR-009 to FR-011, FR-024)
+      description: >
+        Hub administrator only. The key must have a definition with change "here". An access-setting key or a
+        read-only key (ai.enabled included, which only F-019's own control changes) is refused 403 and logged for
+        every caller, the administrator included (FR-013). A key with no definition is 404. The value is checked
+        against the definition's kind and limits; anything else is 400 field value and nothing changes (FR-010). The
+        change is logged with the old and new stored text before the store call; if the entry cannot be written
+        nothing changes (503 log_unavailable). One admin.action event follows a successful change (CR-02). A stale
+        If-Match is 412. The body is at most 4,000 characters of JSON (the backend's body limit).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/SettingKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingChange'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingView'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '404': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotFound'}
+        '412': {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/Conflict'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/LogOrStoreUnavailable'}
+  /api/v1/settings/{key}:
+    get:
+      operationId: readSetting
+      security: [{HubUserToken: []}]
+      summary: Read one non-access setting (Story 3 independent test; FR-011 "the next read")
+      description: >
+        Any hub role (F-006 configuration view). An access-setting key is 403 and logged for every caller; F-006's
+        GET /api/v1/access/settings stays the only read of those. A key with no definition, or with no row, is 404.
+        A row that cannot be read for its kind is 200 with state cannot-be-read and no value. Not logged when allowed
+        (general data).
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/SettingKey'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingValueView'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '404': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotFound'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Unavailable'}
+  /api/v1/admin/usage:
+    get:
+      operationId: readUsageReport
+      security: [{HubUserToken: []}]
+      summary: Whole-hub usage figures for one week (FR-019 to FR-022)
+      description: >
+        Hub administrator only (F-006 view of kind hub-totals, class totals, CR-01). Every figure is a whole-hub count;
+        no person, record id or record field and no split by scope, sensitivity, organisation or person. Without the
+        week parameter, the current week. The week is a Monday (YYYY-MM-DD, Canberra time), not after the current week
+        and not more than 104 weeks before it; anything else is 400 field week.
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - name: week
+          in: query
+          required: false
+          schema: {type: string, format: date, x-data-class: general}
+      responses:
+        '200':
+          description: The week's figures.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UsageReport'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/LogOrStoreUnavailable'}
+  /api/v1/admin/success-measures:
+    get:
+      operationId: readSuccessMeasures
+      security: [{HubUserToken: []}]
+      summary: The six FS section 11 measures against their targets (FR-023 to FR-028)
+      description: >
+        Hub administrator only (view of hub-totals). Six measures in the fixed order. A measure whose defining
+        feature is not merged is not-measured-yet with measuredBy; a measure with no data in its period is
+        not-measured-yet with reason no-data, never met (FR-026). Whole-hub figures only.
+      x-srih-door-kind: read
+      x-srih-access-probe: backend-for-frontend
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The measures.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SuccessMeasures'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/LogOrStoreUnavailable'}
+  /api/v1/admin/success-measures/{measure}/results:
+    post:
+      operationId: addManualMeasureResult
+      security: [{HubUserToken: []}]
+      summary: Enter a manual measure result; kept, never overwritten (FR-027)
+      description: >
+        Hub administrator only (create on srih_measureresult, class totals). The backend chooses the result's id,
+        then writes one log entry naming it with the new values before the store call (no entry, no action); one
+        admin.action event follows a successful create. Text holds no control character other than tab, line feed
+        and carriage return. A repeat with the same Idempotency-Key within 24 hours is
+        decided again first and, if allowed, gets the first reply; one result is stored.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - name: measure
+          in: path
+          required: true
+          schema: {type: string, enum: [six-week-question, ai-trust-permission-tests], x-data-class: general}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ManualResultCreate'}
+      responses:
+        '201':
+          description: Stored.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManualResult'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/LogOrStoreUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    SettingKey:
+      name: key
+      in: path
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 100, pattern: '^[a-z][a-zA-Z0-9.]*$', x-data-class: general}
+  schemas:
+    SettingKind:
+      type: string
+      enum: [days, months, minutes, day-and-time, channel, percentage, list, fixed-text, whole-number, on-off]
+      x-data-class: general
+    Channel:
+      type: string
+      enum: [teams, email, teams-and-email, weekly-digest, daily-teams-summary, none]
+      x-data-class: general
+    DayAndTime:
+      type: object
+      additionalProperties: false
+      required: [day, time]
+      properties:
+        day: {type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday], x-data-class: general}
+        time: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', x-data-class: general}
+    SettingValue:
+      description: The value in the form of its kind. Number kinds are integers; channel and fixed-text are strings; on-off is a boolean; day-and-time is DayAndTime; list is an array of integers (days) or of strings (text).
+      oneOf:
+        - {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        - {type: string, minLength: 1, maxLength: 4000, x-data-class: general}
+        - {type: boolean, x-data-class: general}
+        - {$ref: '#/components/schemas/DayAndTime'}
+        - {type: array, minItems: 1, maxItems: 5, items: {type: integer, minimum: 0, maximum: 90, x-data-class: general}, x-data-class: general}
+        - {type: array, minItems: 1, maxItems: 5, items: {type: string, minLength: 1, maxLength: 2000, x-data-class: general}, x-data-class: general}
+    SettingChangeValue:
+      description: A value that may be sent. Narrower than SettingValue, which also shows values stored before these limits.
+      oneOf:
+        - {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        - {type: string, minLength: 1, maxLength: 500, x-data-class: general}
+        - {type: boolean, x-data-class: general}
+        - {$ref: '#/components/schemas/DayAndTime'}
+        - {type: array, minItems: 1, maxItems: 5, items: {type: integer, minimum: 0, maximum: 90, x-data-class: general}, x-data-class: general}
+        - {type: array, minItems: 1, maxItems: 5, items: {type: string, minLength: 1, maxLength: 300, x-data-class: general}, x-data-class: general}
+    SettingLimits:
+      type: object
+      additionalProperties: false
+      properties:
+        min: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        max: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        allowed: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Channel'}, x-data-class: general}
+        refused: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Channel'}, x-data-class: general}
+        minItems: {type: integer, minimum: 0, maximum: 5, x-data-class: general}
+        maxItems: {type: integer, minimum: 1, maximum: 5, x-data-class: general}
+        itemKind: {type: string, enum: [days, text], x-data-class: general}
+        itemMin: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        itemMax: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+        maxLength: {type: integer, minimum: 1, maximum: 4000, x-data-class: general}
+    SettingView:
+      type: object
+      additionalProperties: false
+      required: [key, name, description, kind, unit, limits, fsDefault, change, state, ownedBy]
+      properties:
+        key: {type: string, maxLength: 100, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: general}
+        description: {type: string, maxLength: 1000, x-data-class: general}
+        kind: {$ref: '#/components/schemas/SettingKind'}
+        unit: {type: string, maxLength: 50, x-data-class: general}
+        limits: {$ref: '#/components/schemas/SettingLimits'}
+        fsDefault: {$ref: '#/components/schemas/SettingValue'}
+        change: {type: string, enum: [here, read-only], x-data-class: general}
+        readOnlyReason: {type: string, maxLength: 200, description: Shown in words, for example "Changed only with the access settings"., x-data-class: general}
+        userMayMute: {type: boolean, description: Notification defaults only; false for FS-NOT-04, fixed., x-data-class: general}
+        state: {type: string, enum: [readable, cannot-be-read], x-data-class: general}
+        value: {$ref: '#/components/schemas/SettingValue'}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        ownedBy: {type: string, pattern: '^F-[0-9]{3}$', x-data-class: general}
+    AdminSettingsList:
+      type: object
+      additionalProperties: false
+      required: [settings]
+      properties:
+        settings:
+          type: array
+          maxItems: 200
+          x-data-class: general
+          items:
+            oneOf:
+              - {$ref: '#/components/schemas/SettingView'}
+              - {$ref: '#/components/schemas/UnknownSettingView'}
+    UnknownSettingView:
+      description: A stored row whose key has no definition (spec edge case). No value is returned.
+      type: object
+      additionalProperties: false
+      required: [key, state]
+      properties:
+        key: {type: string, maxLength: 100, x-data-class: general}
+        state: {type: string, const: cannot-be-read, x-data-class: general}
+    SettingValueView:
+      type: object
+      additionalProperties: false
+      required: [key, kind, state]
+      properties:
+        key: {type: string, maxLength: 100, x-data-class: general}
+        kind: {$ref: '#/components/schemas/SettingKind'}
+        state: {type: string, enum: [readable, cannot-be-read], x-data-class: general}
+        value: {$ref: '#/components/schemas/SettingValue'}
+        version: {type: string, maxLength: 100, x-data-class: general}
+    SettingChange:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value: {$ref: '#/components/schemas/SettingChangeValue'}
+    Week:
+      type: object
+      additionalProperties: false
+      required: [start, end, timeZone]
+      properties:
+        start: {type: string, format: date, description: The Monday., x-data-class: general}
+        end: {type: string, format: date, description: The Sunday., x-data-class: general}
+        timeZone: {type: string, const: Australia/Sydney, description: Canberra time (FS 9.6)., x-data-class: general}
+    Count:
+      type: integer
+      minimum: 0
+      maximum: 100000000
+      x-data-class: general
+    UsageReport:
+      type: object
+      additionalProperties: false
+      required: [week, currentWeek, earliestWeek, pilotUsers, activeUsers, captures, confirmations, aiSuggestions, hasActivity]
+      properties:
+        week: {$ref: '#/components/schemas/Week'}
+        currentWeek: {type: string, format: date, x-data-class: general}
+        earliestWeek: {type: string, format: date, x-data-class: general}
+        pilotUsers: {$ref: '#/components/schemas/Count'}
+        activeUsers: {$ref: '#/components/schemas/Count'}
+        captures: {$ref: '#/components/schemas/Count'}
+        confirmations: {$ref: '#/components/schemas/Count'}
+        aiSuggestions:
+          type: object
+          additionalProperties: false
+          required: [made, accepted, edited, rejected, acceptedIncludingEdited]
+          x-data-class: general
+          properties:
+            made: {$ref: '#/components/schemas/Count'}
+            accepted: {$ref: '#/components/schemas/Count'}
+            edited: {$ref: '#/components/schemas/Count'}
+            rejected: {$ref: '#/components/schemas/Count'}
+            acceptedIncludingEdited: {$ref: '#/components/schemas/Count'}
+        hasActivity: {type: boolean, x-data-class: general}
+    MeasureStatus:
+      type: string
+      enum: [met, not-met, not-measured-yet]
+      x-data-class: general
+    MeasureTarget:
+      type: object
+      additionalProperties: false
+      required: [settingKey, kind]
+      properties:
+        settingKey: {type: string, maxLength: 100, x-data-class: general}
+        kind: {type: string, enum: [percentage, minutes, fixed-text], x-data-class: general}
+        number: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        text: {type: string, maxLength: 500, x-data-class: general}
+    MeasureValue:
+      type: object
+      additionalProperties: false
+      properties:
+        percentage: {type: integer, minimum: 0, maximum: 100, x-data-class: general}
+        activeUsers: {$ref: '#/components/schemas/Count'}
+        pilotUsers: {$ref: '#/components/schemas/Count'}
+        counted:
+          description: Commitments only, the size of the counted set (data-model section 6).
+          $ref: '#/components/schemas/Count'
+        manualResult: {$ref: '#/components/schemas/ManualResult'}
+    MeasurePart:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: {type: string, enum: [ai-lines, permission-tests], x-data-class: general}
+        status: {$ref: '#/components/schemas/MeasureStatus'}
+        statusReason: {type: string, enum: [not-merged, no-data, no-result], x-data-class: general}
+        measuredBy: {type: array, maxItems: 2, items: {type: string, pattern: '^F-[0-9]{3}$', x-data-class: general}, x-data-class: general}
+        value: {$ref: '#/components/schemas/MeasureValue'}
+    Measure:
+      type: object
+      additionalProperties: false
+      required: [id, whereMeasured, target, status]
+      properties:
+        id: {type: string, enum: [capture-rate, six-week-question, briefing-time, commitments, ai-trust, use], x-data-class: general}
+        whereMeasured: {type: string, pattern: '^FS-[A-Z]{3}-[0-9]{2}$', x-data-class: general}
+        target: {$ref: '#/components/schemas/MeasureTarget'}
+        value: {$ref: '#/components/schemas/MeasureValue'}
+        periodFrom: {type: string, format: date, x-data-class: general}
+        periodTo: {type: string, format: date, x-data-class: general}
+        status: {$ref: '#/components/schemas/MeasureStatus'}
+        statusReason: {type: string, enum: [not-merged, no-data, no-result], x-data-class: general}
+        measuredBy: {type: array, maxItems: 2, items: {type: string, pattern: '^F-[0-9]{3}$', x-data-class: general}, x-data-class: general}
+        parts: {type: array, maxItems: 2, items: {$ref: '#/components/schemas/MeasurePart'}, x-data-class: general}
+    SuccessMeasures:
+      type: object
+      additionalProperties: false
+      required: [measures]
+      properties:
+        measures: {type: array, minItems: 6, maxItems: 6, items: {$ref: '#/components/schemas/Measure'}, x-data-class: general}
+    ManualResultCreate:
+      type: object
+      additionalProperties: false
+      required: [met, checkedOn, checkedBy]
+      properties:
+        met: {type: boolean, x-data-class: general}
+        checkedOn: {type: string, format: date, description: Not after today (Canberra time)., x-data-class: general}
+        checkedBy: {type: string, minLength: 1, maxLength: 200, x-data-class: general-personal}
+        note: {type: string, maxLength: 1000, x-data-class: general}
+    ManualResult:
+      type: object
+      additionalProperties: false
+      required: [id, measure, met, checkedOn, checkedBy, enteredOn]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        measure: {type: string, enum: [six-week-question, ai-trust-permission-tests], x-data-class: general}
+        met: {type: boolean, x-data-class: general}
+        checkedOn: {type: string, format: date, x-data-class: general}
+        checkedBy: {type: string, maxLength: 200, x-data-class: general-personal}
+        note: {type: string, maxLength: 1000, x-data-class: general}
+        enteredOn: {type: string, format: date-time, x-data-class: general}

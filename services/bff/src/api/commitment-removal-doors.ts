@@ -7,6 +7,7 @@ import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { createFailureResult } from "../../../../connectors/shared/result";
 import { decideAction, refusal } from "../../../../packages/access-model";
 import { withChangeLogged } from "../access/access-logging-steps";
+import { entriesFor } from "../activity/door-entries";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { COMMITMENT_FIELDS, isRemovedRow } from "../commitments/commitment-page";
 import { removalFacts, removalRequestOf } from "../commitments/commitment-removal";
@@ -48,9 +49,14 @@ export async function removeCommitmentDoor(services: CommitmentDoorServices, cal
   return once(services, call, key.key, async () => {
     if (isRemovedRow(stored)) return refusedFor("already_removed", "state");
     if (String(stored.version) !== version) return problem("conflict");
-    const written = await withChangeLogged(reader.request, {
+    // F-035 (CR-F035-03 D): an archive is also an activity entry, saved with it as one change set. A soft delete writes none.
+    const [entry] = await entriesFor(reader, [{ recordTable: "commitment", record: id, change: "archived", revision: version, removal: input.removal }], (services.now ?? (() => new Date()))());
+    const changes = { state: "archived", removal: input.removal };
+    const written = await withChangeLogged<unknown>(reader.request, {
       operation: call.route.operation, action: "delete", storeTable: storeTableOf("commitment"), id,
-      call: () => reader.request.store.updateRecord("commitment", id, version, { state: "archived", removal: input.removal }),
+      call: () => entry === undefined
+        ? reader.request.store.updateRecord("commitment", id, version, changes)
+        : reader.applyChangeSet([{ action: "update", table: "commitment", id, version, changes }, entry]),
     });
     return written.status === "success" ? pageAfter(services, call, id) : problemOfWrite(reader, written);
   });

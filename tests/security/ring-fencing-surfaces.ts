@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-033" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -282,6 +282,27 @@ export const MIGRATION_SURFACES: readonly RingFencingSurface[] = [
 ];
 
 /**
+ * F-035's activity surfaces (FR-008, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; CR-F035-02 part C). In their
+ * own list, as F-025's are. The tests named are written by later F-035 tasks (T027, T035, T044, T052, T057, T062, T066).
+ */
+export const ACTIVITY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "activity-feed", builtBy: "F-035", checkedBy: "tests/system/activity-feed.test.ts",
+    roleRule: "The record set and every record an item names are read as the user; an item whose record or related record the user may not open is left out; no counts" },
+  { id: "activity-record", builtBy: "F-035", checkedBy: "tests/system/activity-record.test.ts",
+    roleRule: "The record is read as the user first (one 404 for hidden and missing); related records are read as the user" },
+  { id: "activity-following", builtBy: "F-035", checkedBy: "tests/system/activity-follow.test.ts",
+    roleRule: "Follows are party-only; each is listed only while the user may open its record now" },
+  { id: "activity-social", builtBy: "F-035", checkedBy: "tests/system/activity-follow.test.ts",
+    roleRule: "The record is read as the user first (one 404 for hidden and missing)" },
+  { id: "activity-colleagues", builtBy: "F-035", checkedBy: "tests/system/activity-mention.test.ts",
+    roleRule: "Active internal hub users only, never the caller and never a stakeholder record" },
+  { id: "activity-mention", builtBy: "F-035", checkedBy: "tests/system/activity-mention.test.ts",
+    roleRule: "The record is read as the caller; each colleague's access is checked; a colleague who may not open it is reported as not sent, without a reason" },
+  { id: "activity-noted", builtBy: "F-035", checkedBy: "tests/system/activity-noted.test.ts",
+    roleRule: "The item's records are read as the caller; marks are party-only; 'Noted by' lists only noters who may still open the record" },
+];
+
+/**
  * F-016's interaction surfaces (FR-011, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; T008). In their own list,
  * as F-014's are, so F-006's pack stays as F-006 built it.
  */
@@ -362,9 +383,26 @@ export const AI_CAPTURE_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Only for a user with the capture role and the right to create commitments; an owner is proposed only if the user may open that person; until confirm the draft is as private as the item" },
 ];
 
+/**
+ * F-034's administration surfaces (FR-032, NFR-RF-01, NFR-RF-04; CR-11). In their own list, as F-014's are. Each is checked
+ * by the door-outcome matrix (every seeded user against every door) and the reply sweep (no business record in a reply).
+ */
+export const ADMIN_SURFACES: readonly RingFencingSurface[] = [
+  { id: "admin-reference-lists", builtBy: "F-034", checkedBy: "tests/security/admin-retired-values.test.ts",
+    roleRule: "Every role holder reads the active values; retired values, add, change and reorder need configuration edit, which only the hub administrator holds; a refusal is logged with access.denied" },
+  { id: "admin-settings", builtBy: "F-034", checkedBy: "tests/security/admin-door-outcomes.test.ts",
+    roleRule: "Only the hub administrator lists or changes settings; an access setting is refused for every caller and is never in a reply; a read-only setting is refused" },
+  { id: "admin-usage", builtBy: "F-034", checkedBy: "tests/security/admin-usage-marks.test.ts",
+    roleRule: "Only the hub administrator reads usage; figures are whole-hub counts and name no user" },
+  { id: "admin-success-measures", builtBy: "F-034", checkedBy: "tests/security/admin-reply-sweep.test.ts",
+    roleRule: "Only the hub administrator reads the measures or adds a manual result; figures are whole-hub counts and name no record" },
+  { id: "access-report-page", builtBy: "F-034", checkedBy: "tests/integration/admin-access-report.test.ts",
+    roleRule: "The page shows what F-008's door returns for the signed-in user; a user without the right is refused by the door, and the page is not offered to them" },
+];
+
 /** What happens to a surface built after this list (FR-036). */
 export const LATER_SURFACES_RULE =
-  "Each later surface (AI context, documents, reports, the activity feed, notifications) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
+  "Each later surface (AI context, documents, reports, notifications; the activity feed is in ACTIVITY_SURFACES, F-035) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
 
 interface SeededUser { hubUserId: string; scopes: string[] }
 

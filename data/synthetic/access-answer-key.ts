@@ -13,7 +13,7 @@ import type { SeededHubUserEntry } from "./seeded-users";
 import type { Sensitivity } from "./types";
 
 type Action = "view" | "create" | "edit" | "approve" | "export" | "delete";
-type KindClass = "business" | "report" | "configuration" | "technical";
+type KindClass = "business" | "report" | "configuration" | "technical" | "totals";
 // F-014 CR-F014-06 adds `unverified-stakeholder`: the data steward's confirm right (approve) on an unverified record.
 type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder" | "unverified-stakeholder";
 type Receipt = "role" | "action" | "scope" | "sensitivity" | "field";
@@ -60,6 +60,11 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_relationshipassignments: "business", srih_categories: "configuration",
   // F-016: the interaction topics are configuration.
   srih_topics: "configuration",
+  // F-034 (CR-01, CR-03, CR-04): the two reference tables are configuration; the success measure results and the
+  // whole-hub usage figures (the virtual kind hub-totals) are totals. Weekly activity has no class, so no token holds a right on it.
+  srih_interactiontypes: "configuration", srih_ratingvalues: "configuration", srih_measureresults: "totals", "hub-totals": "totals",
+  // An AI suggestion is a business record, as the hub's own kind classes have it (F-034's seed holds some, T015).
+  srih_aisuggestions: "business",
   // F-023 (CR-F023-02): the rows that hang from a risk are business records, as the risk is.
   srih_riskescalations: "business", srih_escalationevents: "business", srih_riskrelations: "business",
   // F-021 (CR-F021-02): a commitment's history is a business record, as the commitment is.
@@ -75,7 +80,22 @@ const KIND_CLASS: Record<string, KindClass> = {
 // capture owner may do is checked by F-018's own tests.
 // F-015 (CR-F015-03 A, RS-31): a role suggestion is read by the owner of the draft it is about, so it is kept out of the actions too.
 const OWNER_ONLY_KINDS: ReadonlySet<string> = new Set(["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates", "srih_aisuggestions"]);
-const classOf = (kind: string): KindClass | undefined => (OWNER_ONLY_KINDS.has(kind) ? "business" : KIND_CLASS[kind]);
+// F-035: the feed's rows (activity, follow, mention, noted mark) are business records. Like the capture tables they
+// are kept out of KIND_CLASS, so the key writes visibility rows for them and no action rows: the feed's own tests
+// (and its answer key) judge who sees which feed entry.
+const FEED_KINDS: ReadonlySet<string> = new Set(["srih_activities", "srih_follows", "srih_mentions", "srih_notedmarks"]);
+// F-035 CR-F035-02 A (DEC-F035-COORD-05): a follow, a mention and a noted mark are party-only rows. Only the hub users
+// the row names see it; this is the generator's own copy of the rule, with the seeded column that names each party.
+// A row naming nobody belongs to nobody (fail closed).
+const PARTY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  srih_follows: ["srih_follower"],
+  srih_mentions: ["srih_author", "srih_recipient"],
+  srih_notedmarks: ["srih_notedby", "srih_itemauthor"],
+};
+// F-034 (CR-04): weekly activity has no class, so no user token holds any right on a row of it. The key still writes its
+// visibility rows, all hidden, so every row of the seed has one for every seeded user.
+const NO_RIGHTS_KINDS: ReadonlySet<string> = new Set(["srih_weeklyactivities"]);
+const classOf = (kind: string): KindClass | undefined => (OWNER_ONLY_KINDS.has(kind) || FEED_KINDS.has(kind) ? "business" : KIND_CLASS[kind]);
 
 /** The canonical table name of each entity set, as `access.hiddenFields` writes it (`table.field`). */
 const FIELD_PREFIX: Record<string, string> = {
@@ -87,6 +107,8 @@ const FIELD_PREFIX: Record<string, string> = {
   // F-018: the capture tables, so a hidden field of one (captureItem.noteText) comes back empty.
   srih_captureitems: "captureItem", srih_calendaroptins: "calendarOptIn", srih_calendarreadpoints: "calendarReadPoint", srih_capturerates: "captureRate",
   srih_commitmenthistories: "commitmentHistory", srih_documentlinks: "documentLink", srih_documenthistories: "documentHistory",
+  // F-035: the feed's tables.
+  srih_activities: "activity", srih_follows: "follow", srih_mentions: "mention", srih_notedmarks: "notedMark",
   srih_aisuggestions: "aiSuggestion",
 };
 
@@ -114,7 +136,9 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
     grant("approve", "business", "unverified-stakeholder", ["accounts", "contacts"])],
   executive: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("export", "business")],
   hub_administrator: [grant("view", "configuration"), grant("view", "technical"), grant("create", "configuration"), grant("edit", "configuration"),
-    grant("export", "configuration"), grant("delete", "configuration")],
+    grant("export", "configuration"), grant("delete", "configuration"),
+    // F-034 CR-01: the whole-hub totals are view and create for the hub administrator alone.
+    grant("view", "totals"), grant("create", "totals")],
   compliance_reviewer: [grant("view", "report"), grant("view", "configuration"), grant("export", "report")],
   support_admin: [grant("view", "technical"), grant("view", "configuration"), grant("edit", "technical")],
 };
@@ -214,16 +238,24 @@ function isOthersCapture(user: SeededHubUserEntry, record: MockSeedItem): boolea
   return String(record.mockSeedForm._srih_user_value ?? "").toLowerCase() !== user.hubUserId.toLowerCase();
 }
 
+/** A follow, mention or noted mark that does not name this user. A record of any other table is not. */
+function isNotAPartyTo(user: SeededHubUserEntry, record: MockSeedItem): boolean {
+  const columns = PARTY_COLUMNS[entitySetOfSeed(record)];
+  if (columns === undefined) return false;
+  return !columns.some((column) => String(record.mockSeedForm[column] ?? "").toLowerCase() === user.hubUserId.toLowerCase());
+}
+
 function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly MockSeedItem[], settings: AccessSettingValues): RecordVisibility[] {
   const draftOwners = draftOwnersOf(records);
   return records.flatMap((record) => {
     const recordId = rowIdOf(record.mockSeedForm);
     const kind = String(record.mockSeedForm["@srih.entitySet"] ?? "");
-    if (!recordId || !classOf(kind)) return [];
+    if (!recordId || (!classOf(kind) && !NO_RIGHTS_KINDS.has(kind))) return [];
     const hidden = settings["access.hiddenFields"].filter((field) => field.startsWith(`${FIELD_PREFIX[kind]}.`));
     return users.map((user) => {
       // F-016 CR-F016-02 A: a seeded draft interaction, and a link to one, is seen by its owner alone.
-      const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners) && !isOthersCapture(user, record);
+      const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners) && !isOthersCapture(user, record)
+        && !isNotAPartyTo(user, record);
       // AM-05: a user without the column profile gets the hidden fields empty; a record not seen returns no field.
       return { hubUserId: user.hubUserId, recordId, visible, emptyFields: visible && !user.holdsColumnProfile ? hidden : [] };
     });

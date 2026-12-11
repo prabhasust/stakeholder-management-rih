@@ -40,7 +40,15 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_documenthistories: "srih_document@odata.bind",
   // F-033: a proposal takes its session's scope and level.
   srih_sessionproposals: "srih_knowledgesession@odata.bind",
+  // F-035: a row names its record by a table and an id (two plain columns), so the parent is read from the pair.
+  srih_activities: "srih_record",
+  srih_follows: "srih_record",
+  srih_mentions: "srih_record",
+  srih_notedmarks: "srih_record",
 };
+
+// F-035: the column holding the record's table, beside the `srih_record` id column.
+const RECORD_TABLE_COLUMN = "srih_recordtable";
 
 export interface RuleOutcome {
   /** Set when a rule refused the write. */
@@ -71,6 +79,11 @@ function parentTarget(entitySet: string, body: ColumnValues): Target | undefined
   if (column === "srih_targetrecord") {
     const [table, id] = String(body[column] ?? "").split(":");
     const parentSet = table ? entitySetOfTable(table) : undefined;
+    return parentSet && id ? { entitySet: parentSet, id } : undefined;
+  }
+  if (column === "srih_record") {
+    const parentSet = entitySetOfTable(String(body[RECORD_TABLE_COLUMN] ?? ""));
+    const id = String(body[column] ?? "").toLowerCase();
     return parentSet && id ? { entitySet: parentSet, id } : undefined;
   }
   return targetOf(body[column]);
@@ -376,6 +389,8 @@ function configuredTypes(context: OperationContext): InteractionTypeEntry[] | un
 
 /** RS-06 and RS-07 for the type: it must be on the list, and a retired one is refused on a create or a change of type. */
 function checkInteractionType(context: OperationContext, current: StoredRow | undefined, body: ColumnValues): Reply | undefined {
+  // Once the seed holds the type rows, RS-33 judges the code against them and the setting no longer decides.
+  if (codesAreJudgedAgainstRows(context)) return undefined;
   const sent = body.srih_interactiontype;
   if (sent === undefined) return undefined;
   // A record that already holds a code keeps it when another field changes, even after the code is retired.
@@ -387,14 +402,67 @@ function checkInteractionType(context: OperationContext, current: StoredRow | un
   return undefined;
 }
 
+// ----- RS-33 (F-034 CR-03): a code names an active row of its reference table -----
+
+/**
+ * Whether the codes are judged against the reference rows: switched on (T015) when the store holds the interaction type
+ * rows, which F-034's seed does. A store seeded without them (an older pack, or a test's own small seed) would refuse
+ * every create of an interaction, so there the setting `interaction.types` still decides the type, as F-016 built it.
+ */
+function codesAreJudgedAgainstRows(context: OperationContext): boolean {
+  return context.store.rowsOf("srih_interactiontypes").length > 0;
+}
+
+interface CodeColumn {
+  entitySet: string;
+  column: string;
+  /** The reference table that holds the codes. */
+  table: string;
+  /** Only the rows of this scale are the codes of the column (`srih_ratingvalues` holds two scales). */
+  scale?: string;
+}
+
+const CODE_COLUMNS: readonly CodeColumn[] = [
+  { entitySet: "srih_interactions", column: "srih_interactiontype", table: "srih_interactiontypes" },
+  { entitySet: "srih_interactions", column: "srih_sentiment", table: "srih_ratingvalues", scale: "sentiment" },
+  { entitySet: "srih_assessments", column: "srih_sentiment", table: "srih_ratingvalues", scale: "sentiment" },
+  { entitySet: "srih_assessments", column: "srih_statusrating", table: "srih_ratingvalues", scale: "status-rating" },
+];
+
+function codeRow(context: OperationContext, spec: CodeColumn, code: unknown): StoredRow | undefined {
+  return context.store.rowsOf(spec.table).find((row) => row.columns.srih_code === code
+    && (spec.scale === undefined || row.columns.srih_scale === spec.scale));
+}
+
+/**
+ * RS-33: a code sent on a create, or changed on an existing record, must name a row of its reference table, and the row
+ * must be active (a retired one is refused with the RS-07 wording). A record that already holds the code keeps it, and
+ * `null` clears an optional code. Judged only once the store holds the rows (codesAreJudgedAgainstRows).
+ */
+function checkCodesNameActiveRows(context: OperationContext, entitySet: string, current: StoredRow | undefined, body: ColumnValues): Reply | undefined {
+  if (!codesAreJudgedAgainstRows(context)) return undefined;
+  for (const spec of CODE_COLUMNS.filter((candidate) => candidate.entitySet === entitySet)) {
+    const sent = body[spec.column];
+    if (sent === undefined || sent === null || current?.columns[spec.column] === sent) continue;
+    const row = codeRow(context, spec, sent);
+    if (!row) return ruleRefusal("RS-33", spec.column, "The code names no row of its reference table.");
+    if (row.columns.srih_active === false) return ruleRefusal("RS-07", spec.column, "A retired value is not accepted on a new record or a change of this field.");
+  }
+  return undefined;
+}
+
 // ----- RS-05: confirming an interaction -----
 
 /**
- * Whether the type is internal only. The setting `interaction.types` decides when it exists. While it does not, the
- * retired setting `interaction.internalOnlyTypes` (a comma list) still decides, so a store seeded before F-016 works.
+ * Whether the type is internal only. Once the seed holds the type rows, the row's `internalOnly` decides (F-034 CR-03,
+ * FS-DM-02). Before that the setting `interaction.types` decides when it exists, and while it does not, the retired
+ * setting `interaction.internalOnlyTypes` (a comma list) still decides, so a store seeded before F-016 works.
  */
 function isInternalOnly(context: OperationContext, interactionType: unknown): boolean {
   const code = String(interactionType).toLowerCase();
+  if (codesAreJudgedAgainstRows(context)) {
+    return codeRow(context, CODE_COLUMNS[0], code)?.columns.srih_internalonly === true;
+  }
   const listed = configuredTypes(context);
   if (listed) return listed.some((entry) => entry.code === code && entry.internalOnly);
   const legacy = String(settingValue(context, SETTING_INTERNAL_ONLY_TYPES) ?? "").split(",");
@@ -432,6 +500,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
     checkDocumentLinkAccess(context, entitySet, filled),
     checkSuggestionNamesPerson(entitySet, filled),
     entitySet === "srih_interactions" ? checkInteractionType(context, undefined, filled) : undefined,
+    checkCodesNameActiveRows(context, entitySet, undefined, filled),
     entitySet === "contacts" ? checkHubUserPair(context, filled) : undefined,
   ];
   const broken = rules.find((refusal) => refusal !== undefined);
@@ -468,6 +537,20 @@ export function refuseProposalChangeByNonParticipant(context: OperationContext, 
   return forbiddenReply("SRIH:RS-29:srih_status Only the participant of the session decides its proposals.");
 }
 
+/**
+ * RS-35 (F-034): the create the backend service identity makes of a usage mark. The table is a reference table (hub-wide,
+ * general), so no parent and no signed-in user is looked at: the shape is judged (RS-08, RS-06), the required columns
+ * must be present, and the scope, level and owning team are filled in as for any reference row.
+ */
+export function prepareReferenceCreate(entitySet: string, body: ColumnValues): RuleOutcome {
+  const shape = checkShape(entitySet, body);
+  if (shape) return { refusal: shape, body };
+  const filled = { ...body, ...optionsOf("hub-wide", "general") };
+  const missing = requiredOnCreate(entitySet).find((column) => filled[column] === undefined || filled[column] === null);
+  if (missing) return { refusal: ruleRefusal("RS-06", missing, "A value is required when the record is created."), body };
+  return { body: { ...filled, _ownerid_value: owningTeamOf(filled) } };
+}
+
 /** The rules that judge a change to an existing record, in the order they apply. */
 export function refuseChange(context: OperationContext, row: StoredRow, body: ColumnValues): Reply | undefined {
   const refusal = refuseProposalChangeByNonParticipant(context, row)
@@ -478,7 +561,8 @@ export function refuseChange(context: OperationContext, row: StoredRow, body: Co
     ?? checkSuggestionUnchanged(row, body)
     ?? checkShape(row.entitySet, body)
     ?? checkNoRetiredValue(context, body)
-    ?? (row.entitySet === "srih_interactions" ? checkInteractionType(context, row, body) : undefined);
+    ?? (row.entitySet === "srih_interactions" ? checkInteractionType(context, row, body) : undefined)
+    ?? checkCodesNameActiveRows(context, row.entitySet, row, body);
   if (refusal) return refusal;
   const isConfirming = row.entitySet === "srih_interactions" && body.srih_status === "confirmed" && row.columns.srih_status !== "confirmed";
   return isConfirming ? checkCanConfirm(context, row.id, body.srih_interactiontype ?? row.columns.srih_interactiontype) : undefined;

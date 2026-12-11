@@ -18,9 +18,12 @@ import { registerRegisterPages } from "../../register/register-registrations";
 import { registerRelationshipPages } from "../../relationships/relationship-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerMigrationPages } from "../../migration/migration-registrations";
+// Loaded for what it registers: the `feed` page and the Follow, Mention and Activity-tab parts of the record pages (F-035).
+import "../../activity/activity-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
+import { registerAdminPages } from "../../admin/admin-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -152,6 +155,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-033 (CR-F033-04 part A): the Migration review and Knowledge sessions pages, registered the same way.
   useState(registerMigrationPages);
   useEffect(() => registerMigrationPages(), []);
+  // F-034 (CR-07): the admin area and the access-report page, registered the same way.
+  useState(registerAdminPages);
+  useEffect(() => registerAdminPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

@@ -36,6 +36,7 @@ export type NavigationItemKey =
   | "home"
   | "capture-inbox"
   | "my-commitments"
+  | "feed"
   | "stakeholders"
   | "organisations"
   | "priority-map"
@@ -49,7 +50,8 @@ export type NavigationItemKey =
   | "data-quality"
   | "admin"
   | "migration"
-  | "knowledge-sessions";
+  | "knowledge-sessions"
+  | "access-report";
 
 export interface NavigationGroup {
   groupKey: NavigationGroupKey;
@@ -79,6 +81,8 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "my-work", itemKey: "home", title: "Home", path: "/", built: true },
   { groupKey: "my-work", itemKey: "capture-inbox", title: "Capture inbox", path: "/capture-inbox", built: true },
   { groupKey: "my-work", itemKey: "my-commitments", title: "Commitments", path: "/my-commitments", built: true },
+  // F-035 CR-F035-05 A (DEC-F035-COORD-01): the activity feed sits under My work, after Commitments.
+  { groupKey: "my-work", itemKey: "feed", title: "Activity feed", path: "/feed", built: true },
   { groupKey: "relationships", itemKey: "stakeholders", title: "Stakeholders", path: "/stakeholders", built: true },
   { groupKey: "relationships", itemKey: "organisations", title: "Organisations", path: "/organisations", built: true },
   { groupKey: "relationships", itemKey: "priority-map", title: "Priority map", path: "/priority-map", built: true },
@@ -94,7 +98,9 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: false },
   // F-033 (CR-F033-04 part A): Migration review (S19), for the data steward.
   { groupKey: "care", itemKey: "migration", title: "Migration review", path: "/migration", built: true },
-  { groupKey: "care", itemKey: "admin", title: "Admin", path: "/admin", built: false },
+  // F-034 (CR-07): Admin is built; Access report is the compliance reviewer's page, offered to that role only.
+  { groupKey: "care", itemKey: "admin", title: "Admin", path: "/admin", built: true },
+  { groupKey: "care", itemKey: "access-report", title: "Access report", path: "/access-report", built: true },
 ];
 
 /** F-018 (CR-F018-05): a page reached from the user menu, not from the navigation, so it is not a catalogue item. */

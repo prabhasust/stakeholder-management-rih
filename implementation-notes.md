@@ -294,3 +294,10 @@ The log has no assertion text, so none of these causes is confirmed.
 - **Observed in the log:** the failures are in F-043 start-up (`start-token`, `local-start*`, `start-command`, `start-background`), the `*-offline` suites, `f009-pack` byte-identity, `timeline-block` focus, `supplied-list-leak`, `identity-seed-review` and the access started-backend file. None is in an area F-033 changes.
 - **Inferred, not confirmed:** most are 5 s timeouts or port/start-up contention in a 2599 s run under load. `f009-pack` and `identity-seed-review` compare generated files with committed ones and may be a real mismatch from the uncommitted `data/synthetic/` changes.
 - **Next human action:** re-run each failed file alone with `npx vitest run --testTimeout=60000 <file>`. Anything that still fails is a real fault. Then decide on the `data/synthetic/` changes.
+## Update (fix-failures, this attempt)
+
+I could not re-run any test: `npx vitest` needs approval in this session and I did not bypass it. I changed no code or test.
+
+**Observed in `.sdd-verify/verify.log`:** lint and type-check pass. The `test` step shows no assertion text and no summary line. Many system, integration and security files (for example `register-move`, `register-person-page`, `capture-opt-in`, `capture-scenarios`, `saas-webhook-refusals`) show every test skipped, which points to a shared start-up failure, probably the regenerated `data/synthetic/` files (about 50 uncommitted modifications).
+
+**Next human action:** decide whether to keep the uncommitted `data/synthetic/` changes, then re-run one all-skipped file on its own to read its start-up error.

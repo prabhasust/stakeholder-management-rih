@@ -13,14 +13,16 @@ const rows = (JSON.parse(readFileSync("tests/fixtures/environment-profiles/simul
 }).shell.navigation;
 
 const BUSINESS_ITEMS = [
-  "my-commitments", "stakeholders", "organisations", "priority-map", "interactions",
+  // "feed" (F-035 CR-F035-05 B) is listed for the six roles that view business records.
+  "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions",
   "issues", "positions", "risks", "accountability", "dashboards", "briefings",
 ];
 
 // F-033 CR-F033-04 part A: Knowledge sessions for S&E leads and data stewards, Migration review for data stewards.
 // They sit in catalogue order: Knowledge sessions after Accountability, Migration review after Data quality.
+// "feed" (F-035) is listed for these two roles as for every role that views business records.
 const businessItemsWithSessions = [
-  "my-commitments", "stakeholders", "organisations", "priority-map", "interactions",
+  "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions",
   "issues", "positions", "risks", "accountability", "knowledge-sessions", "dashboards", "briefings",
 ];
 
@@ -33,7 +35,7 @@ const EXPECTED: Record<HubRoleId, string[]> = {
   data_steward: ["home", ...businessItemsWithSessions, "data-quality", "migration"],
   executive: ["home", ...BUSINESS_ITEMS],
   hub_administrator: ["home", "admin"],
-  compliance_reviewer: ["home"],
+  compliance_reviewer: ["home", "access-report"], // F-034 (CR-07): the access report is the reviewer's page
   support_admin: ["home"],
 };
 
@@ -48,8 +50,8 @@ describe("allowedItemKeys", () => {
     expect(allowedItemKeys(["hub_administrator", "data_steward"], rows)).toEqual([...EXPECTED.data_steward, "admin"]);
   });
 
-  it("gives Compliance Reviewer and Support Admin Home only, and Hub Administrator Home and Admin", () => {
-    expect(allowedItemKeys(["compliance_reviewer"], rows)).toEqual(["home"]);
+  it("gives Support Admin Home only, Compliance Reviewer Home and Access report, and Hub Administrator Home and Admin", () => {
+    expect(allowedItemKeys(["compliance_reviewer"], rows)).toEqual(["home", "access-report"]);
     expect(allowedItemKeys(["support_admin"], rows)).toEqual(["home"]);
     expect(allowedItemKeys(["hub_administrator"], rows)).toEqual(["home", "admin"]);
   });

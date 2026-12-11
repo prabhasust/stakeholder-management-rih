@@ -1,0 +1,12 @@
+gate: G2
+feature: 035-activity-feed-and-light
+decision: approved
+approver: "Prabhakaran"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/035-activity-feed-and-light/spec.md
+    sha256: "eb18ffd30520eaab399869a6d22668cbfe057d832ac9fe6aa8dd9bc6175db285"
+notes: "G2 (spec) approved for F-035 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-035 since 056e0b4c, expires 18 Dec), 10 Dec 2026.\n\nIndependent review pass 1: 0 blocking. Carried to the plan (Worth fixing, to settle in plan.md and the G3 pack):\n1. Privacy (not decided here; compliance owner): \"Noted\" marks, follows and mentions record staff behaviour. Treat the governance row \"records opinion or behaviour about a person\" as Yes, and draft the privacy impact assessment at plan for the compliance owner. Interim until decided: the most restrictive reading (marks visible only to the item author and only for colleagues who may still open the record; no counts of a person reading across records).\n2. The 30-day window: define it as Canberra calendar days before the request date, and state T in the tests.\n3. FR-026: follows, mentions and marks live in the existing system of record (SYS-006), which meets FS 6.20 \"no new place where data is stored\". Confirmed by the coordinator; no new store.\n4. FR-020: add the \"may still open the record\" condition to Story 4 sc. 3 and a case to FR-029 case 7.\n5. Tidy the FR-004 repeat; say how the pack builds the leaver case; name the more-than-one-page user as the measured case for NFR-001 (speed runs stay deferred to the end-to-end pass, WVR-PERF-01)."

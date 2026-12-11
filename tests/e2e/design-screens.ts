@@ -24,6 +24,7 @@ import { moveTo, signInAsSeeded } from "./framework-support";
 import { RISK_DIALOGS } from "./risk-screen-list";
 import { packRisk, riskPack } from "./risk-support";
 import { acceptPrivacyNoticeIfShown, signInButtonName } from "./support";
+import { ADMIN_STATES, userOfState } from "./admin-screen-states";
 
 /** The three value sets of the token package; the shell picks one from the Teams `theme` value. */
 export const VALUE_SETS = ["light", "dark", "contrast"] as const;
@@ -40,7 +41,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-027" | "F-028" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-027" | "F-028" | "F-034" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */
@@ -356,13 +357,37 @@ const DASHBOARD_ENTRY: DesignScreen = {
   },
 };
 
+/** F-034's two screens (CR-16): rows 28 and 29 of F-051's Screens table, each opened by the one role that may see it. */
+const ADMIN_ENTRIES: readonly DesignScreen[] = [
+  {
+    id: "admin-area", row: 28, states: ["admin area"], feature: "F-034", user: userWithRole("hub_administrator"),
+    open: async (page) => { await moveTo(page, "/admin"); await expect(page.getByTestId("admin-area")).toBeVisible(); },
+  },
+  {
+    id: "access-report", row: 29, states: ["access report"], feature: "F-034", user: userWithRole("compliance_reviewer"),
+    open: async (page) => { await moveTo(page, "/access-report"); await expect(page.getByTestId("access-report")).toBeVisible(); },
+  },
+];
+
+/**
+ * Every named state of T039's rows 1 to 5 except loading (CR-16 is not widened: the same two table rows, more entries), so the
+ * theme, accessibility and density checks cover them. The loading states are pictured by `admin-screenshots.spec.ts` instead.
+ * Row 6 (refused) is the existing `shell-cannot-open` entry.
+ */
+const ADMIN_STATE_ENTRIES: readonly DesignScreen[] = ADMIN_STATES
+  .filter((state) => state.loading !== true && state.row <= 5)
+  .map((state): DesignScreen => ({
+    id: state.id, row: state.row <= 4 ? 28 : 29, states: [state.state], feature: "F-034", user: userOfState(state), open: state.open,
+    userMenuCovered: state.menuCovered,
+  }));
+
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
   ...INTERACTION_ENTRIES, ...REGISTER_STATE_ENTRIES, ...INTERACTION_STATE_ENTRIES, ...RISK_ENTRIES,
-  ...RISK_DIALOG_ENTRIES, ...CAPTURE_ENTRIES, DASHBOARD_ENTRY,
+  ...RISK_DIALOG_ENTRIES, ...CAPTURE_ENTRIES, DASHBOARD_ENTRY, ...ADMIN_ENTRIES, ...ADMIN_STATE_ENTRIES,
 ];
 
 /**

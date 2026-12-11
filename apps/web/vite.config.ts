@@ -46,6 +46,12 @@ const localServer = {
       // Trust only the local certificate on this leg.
       agent: new Agent({ ca: certificate }),
     },
+    // F-008's routes (the access report, F-034 CR-07) are under /bff and go to the same backend.
+    "/bff": {
+      target: backendUrl,
+      secure: true,
+      agent: new Agent({ ca: certificate }),
+    },
   },
 };
 

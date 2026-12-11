@@ -3,6 +3,7 @@ import type { RiskSettingsView } from "../../apps/web/src/features/risks/risk-cl
 import { hubRowId } from "../../data/synthetic/hub-records";
 import type { DoorReply } from "../helpers/record-doors";
 import type { StartedSystem } from "../helpers/started-system";
+import { f034RowIdsOf } from "./f034-admin-rows";
 import { riskDoors } from "./risk-doors";
 import { users, versionOfRisk } from "./risk-writes";
 
@@ -29,7 +30,10 @@ export async function rolesFor(system: StartedSystem) {
   const reply = await riskDoors.settings(system, await system.tokenFor(users().lead));
   const roles = (reply.body as unknown as RiskSettingsView).roles;
   const first = (side: "stakeholder" | "client", retired: boolean) => roles.find((role) => role.side === side && role.retired === retired);
-  return { stakeholder: first("stakeholder", false)!, client: first("client", false)!, retired: roles.find((role) => role.retired) };
+  // F-034, merged after F-023, adds a second retired role ("Former Advisor") that only its hidden-link case carries
+  // (FR-033, data-model.md section 11). It is left out by id, so "the" retired role is still the pack's earlier one.
+  const f034Roles = f034RowIdsOf("srih_roles", "srih_roleid");
+  return { stakeholder: first("stakeholder", false)!, client: first("client", false)!, retired: roles.find((role) => role.retired && !f034Roles.has(role.id)) };
 }
 
 export async function addTo(system: StartedSystem, profile: string, riskId: string, tail: "/people" | "/related", body: unknown): Promise<DoorReply> {

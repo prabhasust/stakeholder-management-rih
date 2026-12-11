@@ -11,8 +11,11 @@ export type RoleId = (typeof ROLE_IDS)[number];
 /** The six actions of FS-ACC-02 (FR-003). `delete` means archive (BRU-10). */
 export type Action = "view" | "create" | "edit" | "approve" | "export" | "delete";
 
-/** The four record-kind classes (FR-004, decision D5). */
-export type KindClass = "business" | "report" | "configuration" | "technical";
+/**
+ * The record-kind classes (FR-004, decision D5). `totals` (F-034 CR-01) is the whole-hub figures and results that only
+ * the hub administrator sees: counts across every scope, so no ring-fence applies to them.
+ */
+export type KindClass = "business" | "report" | "configuration" | "technical" | "totals";
 
 /** A scope a user can hold through a team group (decision D1). */
 export type TeamScope = "network" | "retail-facing";

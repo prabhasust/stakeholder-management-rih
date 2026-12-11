@@ -101,8 +101,22 @@ const KIND_CODES = {
   // F-024 (T019): a document's links to further records, and its change history.
   "document-link": { prefix: "DLK", guid: "001a" },
   "document-history": { prefix: "DHI", guid: "001b" },
-  // F-015 (T011): a pending or decided role suggestion of an interaction draft (table srih_aisuggestion).
-  "ai-suggestion": { prefix: "AIS", guid: "001c" },
+  // F-035 (T009): the feed entries, follows, mentions and noted marks. 0025 to 0028 are the next free codes: F-024 holds
+  // 001a and 001b on the base, F-015 stages 001c and F-034 0020 to 0024 (the F-035 codes were 001a to 001d, then 001c to 001f).
+  activity: { prefix: "ACT", guid: "0025" },
+  follow: { prefix: "FOL", guid: "0026" },
+  mention: { prefix: "MEN", guid: "0027" },
+  "noted-mark": { prefix: "NTD", guid: "0028" },
+  // F-034 (T015): the reference tables and usage tables of CR-03 and CR-04. Item ids of these rows are `PACK-ADM-nnnn`
+  // (admin-items.ts), so the prefix is not used for them; it is kept so every kind has the same shape. 0020 to 0024: F-024
+  // holds 001a and 001b on the base, and F-035 and F-015 stage 001c to 001f (001a to 001e before the base merge).
+  "interaction-type": { prefix: "ITY", guid: "0020" },
+  "rating-value": { prefix: "RTV", guid: "0021" },
+  "weekly-activity": { prefix: "WKA", guid: "0022" },
+  // F-015 (T011): its role suggestions (PACK-AIS-1nnnn) are rows of the same table, so they share this code (001c before
+  // the F-034 base merge) and its pack kind.
+  "ai-suggestion": { prefix: "AIS", guid: "0023" },
+  "measure-result": { prefix: "MSR", guid: "0024" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -118,7 +132,9 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "capture-rate": "srih_capturerates",
   "commitment-history": "srih_commitmenthistories",
   "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
-  "ai-suggestion": "srih_aisuggestions",
+  activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
+  "interaction-type": "srih_interactiontypes", "rating-value": "srih_ratingvalues", "weekly-activity": "srih_weeklyactivities",
+  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -132,7 +148,9 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "capture-rate": "srih_capturerateid",
   "commitment-history": "srih_commitmenthistoryid",
   "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
-  "ai-suggestion": "srih_aisuggestionid",
+  activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
+  "interaction-type": "srih_interactiontypeid", "rating-value": "srih_ratingvalueid", "weekly-activity": "srih_weeklyactivityid",
+  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -190,8 +208,7 @@ interface Placement {
 // The pack's own interaction, commitment and document items are counted by kind (SYN-CHK-08) and a pack document is
 // routed to the files mock (R4), so the hub's own rows of those tables are kept apart.
 function packKindOf(table: HubKind): PackItem["kind"] {
-  // A role suggestion belongs to an interaction draft, so it is routed with the hub's interactions (no schema change).
-  if (table === "interaction" || table === "ai-suggestion") return "hub-interaction";
+  if (table === "interaction") return "hub-interaction";
   if (table === "commitment") return "hub-commitment";
   // A document's links and history are counted with the hub's own documents, not as kinds of their own (no schema change).
   if (table === "document" || table === "document-link" || table === "document-history") return "hub-document";
@@ -260,6 +277,9 @@ const SETTINGS: Array<[string, string, string]> = [
   ["stale.days", "60", "A relationship is stale with no confirmed interaction in this many days (FS 5.4)"],
   // F-021 (FR-013, ADR-F021-07): the default schedule as JSON, which the reminder rule reads: 7 days before, 1 day before,
   // on the day, then every 7 days while overdue (FS 5.4).
+  // F-034 (CR-12, DEC-F034-05): the schedule is 7 days before, 1 day before and on the day. F-021 merged first and its
+  // reminder rule and contract read this object form only, so the row keeps it: `[7,1,0]` days before is `[-7,-1,0]` here
+  // (ASSUMPTION A-T015-01 in implementation-notes.md; a person decides whether F-034's list form replaces it).
   ["commitment.reminders", JSON.stringify({ offsetsDays: [-7, -1, 0], overdueEveryDays: 7 }), "Commitment reminders (FS 5.4)"],
 ];
 

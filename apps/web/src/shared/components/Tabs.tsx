@@ -22,12 +22,16 @@ interface TabsProps {
   registered: ReadonlySet<string>;
   selectedId?: string;
   onSelect?: (id: string) => void;
+  /** The tab that is selected first (F-034: the admin area opens on the section the address names); the first tab when absent or not shown. */
+  initialTabId?: string;
+  /** When given, each tab button carries `data-testid="<prefix><tab id>"`. */
+  testIdPrefix?: string;
 }
 
-export function Tabs({ label, tabs, registered, selectedId, onSelect }: TabsProps) {
+export function Tabs({ label, tabs, registered, selectedId, onSelect, initialTabId, testIdPrefix }: TabsProps) {
   const base = useId();
   const shown = tabs.filter((tab) => tab.requires === undefined || registered.has(tab.requires));
-  const [ownSelectedId, setOwnSelectedId] = useState(shown[0]?.id);
+  const [ownSelectedId, setOwnSelectedId] = useState(initialTabId ?? shown[0]?.id);
   const selected = shown.find((tab) => tab.id === (selectedId ?? ownSelectedId)) ?? shown[0];
   const select = onSelect ?? setOwnSelectedId;
 
@@ -53,6 +57,7 @@ export function Tabs({ label, tabs, registered, selectedId, onSelect }: TabsProp
             id={`${base}-tab-${tab.id}`}
             type="button"
             role="tab"
+            {...(testIdPrefix === undefined ? {} : { "data-testid": `${testIdPrefix}${tab.id}` })}
             className="tabs-tab"
             aria-selected={tab.id === selected.id}
             aria-controls={`${base}-panel`}

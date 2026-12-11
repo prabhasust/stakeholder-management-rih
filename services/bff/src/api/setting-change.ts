@@ -24,10 +24,20 @@ export function isStaleSettingVersion(sent: string, row: StoredRecord | undefine
 export interface SettingChange {
   key: string;
   fields: RecordFields;
-  /** A rule of this setting that needs the request's access settings, asked once the change is allowed. */
-  check?: (reader: RegisterReader) => RegisterDoorOutcome | undefined;
+  /** A rule of this setting that needs the request's access settings, asked once the change is allowed. It is given the row now stored. */
+  check?: (reader: RegisterReader, row: StoredRecord | undefined) => RegisterDoorOutcome | undefined | Promise<RegisterDoorOutcome | undefined>;
+  /**
+   * F-034 CR-05: the text the setting will hold. When given, the change's log entry carries the setting key and the old and
+   * new text (the writer accepts them for a configuration row only). Other features' doors leave it out and log as before.
+   */
+  newValue?: string;
   reply: () => Promise<RegisterDoorOutcome>;
 }
+
+/** The log entry holds at most 4,000 characters of a value; a longer stored one is cut and says so (data-model section 8). */
+const MAX_LOGGED_VALUE = 4000;
+const CUT_MARK = "…(cut)";
+export const cutForLog = (text: string): string => (text.length <= MAX_LOGGED_VALUE ? text : `${text.slice(0, MAX_LOGGED_VALUE - CUT_MARK.length)}${CUT_MARK}`);
 
 /** What a settings door is given: the caller, the request and the headers, and the route of the operation. */
 export type SettingChangeCall = Pick<RegisterDoorCall, "claims" | "requestId" | "headers"> & { route: { operation: string; id?: string } };
@@ -52,7 +62,8 @@ export async function ownSettingRow(
 }
 
 /** One settings change: the checks of a write door, then the row created or updated on the version sent. */
-export async function changeSetting(services: RegisterDoorServices, call: SettingChangeCall, { key, fields, check, reply }: SettingChange): Promise<RegisterDoorOutcome> {
+export async function changeSetting(services: RegisterDoorServices, call: SettingChangeCall, change: SettingChange): Promise<RegisterDoorOutcome> {
+  const { key, check, reply } = change;
   const idempotency = keyOf(call);
   if ("refusal" in idempotency) return idempotency.refusal;
   const version = versionOf(call);
@@ -62,8 +73,14 @@ export async function changeSetting(services: RegisterDoorServices, call: Settin
   const setting = await ownSettingRow(reader, call.route.operation, key);
   if ("refusal" in setting) return setting.refusal;
   const { row } = setting;
-  const broken = check?.(reader);
+  const broken = await check?.(reader, row);
   if (broken) return broken;
+  // `fields` and `newValue` are read after the check: a door whose value needs the stored row (the reminders) sets them there.
+  const { fields, newValue } = change;
+  const oldText = typeof row?.value === "string" ? row.value : undefined;
+  const loggedValues = newValue === undefined ? {} : {
+    settingKey: key, newValue: cutForLog(newValue), ...(oldText === undefined ? {} : { oldValue: cutForLog(oldText) }),
+  };
   return once(services, { claims: call.claims, route: { operation: call.route.operation, id: key } }, idempotency.key, async () => {
     if (isStaleSettingVersion(version, row)) return problem("conflict");
     const written = await withChangeLogged(reader.request, {
@@ -71,6 +88,7 @@ export async function changeSetting(services: RegisterDoorServices, call: Settin
       call: async () => (row === undefined
         ? reader.request.store.createRecord("setting", { key, ...fields })
         : reader.request.store.updateRecord("setting", row.id, version, fields)),
+      ...loggedValues,
     });
     return written.status === "success" ? reply() : problemOfWrite(reader, written);
   });

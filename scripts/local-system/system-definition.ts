@@ -681,7 +681,7 @@ const backend: SystemPart = {
         context.profile.mode, needed(context.assistantMock, "The assistant mock"), needed(context.documentsMock, "The documents mock"), access,
         context.assistantHarness,
       ),
-      elevation: createSimulatedElevationServices(context.profile.mode),
+      elevation: createSimulatedElevationServices(context.profile.mode, securityEvents),
       // F-027: CON-10 to the reports mock, with the viewer's own token.
       reports: createSimulatedReportsServices(context.profile.mode, needed(context.reportsMock, "The reports mock"), context.reportsHarness),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
@@ -771,7 +771,7 @@ const webApp: SystemPart = {
       logLevel: "silent",
       clearScreen: false,
       define: { __SRIH_WEB_SETTINGS__: JSON.stringify(settings) },
-      server: { port: Number(new URL(context.webOrigin).port), strictPort: true, proxy: { "/api": { target: context.addresses.backend } } },
+      server: { port: Number(new URL(context.webOrigin).port), strictPort: true, proxy: { "/api": { target: context.addresses.backend }, "/bff": { target: context.addresses.backend } } },
     });
     await server.listen();
     return {

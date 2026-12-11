@@ -15,6 +15,11 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_commitment: "business",
   // F-021 CR-F021-02 part B: without a class a table grants nothing (P7), so the history could not be read.
   srih_commitmenthistory: "business",
+  // F-035 CR-F035-02 B: without a class a table grants nothing (P7), so none of the four could be written or read.
+  srih_activity: "business",
+  srih_follow: "business",
+  srih_mention: "business",
+  srih_notedmark: "business",
   srih_risk: "business",
   srih_riskescalation: "business",
   srih_escalationevent: "business",
@@ -48,8 +53,15 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_role: "configuration",
   srih_topic: "configuration",
   srih_category: "configuration",
+  // F-034 CR-03 (D-01 item 2): the two reference tables for interaction types and rating values.
+  srih_interactiontype: "configuration",
+  srih_ratingvalue: "configuration",
   srih_setting: "configuration",
   srih_aifieldmode: "configuration",
+  // totals (F-034 CR-01): the success measure results and the virtual kind of the whole-hub usage figures. The usage
+  // marks (srih_weeklyactivity) are left out on purpose, so no user token holds any right on them (P7, fail closed).
+  srih_measureresult: "totals",
+  "hub-totals": "totals",
   // report: the access log and the reports built on it
   srih_accesslogentry: "report",
 };

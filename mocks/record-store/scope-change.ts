@@ -130,6 +130,8 @@ function planOf(store: RecordStore, record: StoredRow): MovePlan {
  */
 function childrenOf(store: RecordStore, id: string): StoredRow[] {
   const byParent = Object.entries(PARENT_COLUMN).flatMap(([childSet, parentColumn]) => store.rowsOf(childSet).filter((row) => {
+    // F-035 rows name their record by a plain id column, beside a column holding its table.
+    if (parentColumn === "srih_record") return String(row.columns[parentColumn] ?? "").toLowerCase() === id.toLowerCase();
     // An AI suggestion names its parent as `<table>:<id>` text; every other child has a lookup column.
     if (!parentColumn.endsWith(BIND_SUFFIX)) return String(row.columns[parentColumn] ?? "").endsWith(`:${id}`);
     return row.columns[`_${parentColumn.slice(0, -BIND_SUFFIX.length)}_value`] === id;

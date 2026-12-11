@@ -22,9 +22,11 @@ import {
   AUDIT_SELECT_WITH_VALUES, hierarchyTerm, inTerm, isRecordId, toAuditedHistoryEntry, withStoredDefaults, type AuditedChangeHistoryEntry,
 } from "./mapping";
 import { interactionTerms, keysetTerms, orderByTextOf } from "./interaction-terms";
+import { COUNTABLE_TABLES, countQueryFilterOf, isCountCell } from "./count-query";
+import { checkUsageMark, usageMarkIdOf } from "./usage-mark";
 import {
   isServiceCallContext, type AccessLogEntryInput, type AccessLogEntryPage, type AccessLogListPort, type AccessLogListQuery,
-  type CallContext, type CountCell, type InteractionStorePort, type ListQuery, type RecordFields, type RelatedQuery,
+  type CallContext, type CountCell, type CountQuery, type UsageMark, type InteractionStorePort, type ListQuery, type RecordFields, type RelatedQuery,
   type RecordStorePort, type Relationship, type ScopeChangePort, type ScopeChangeResult, type SearchHit, type SearchOptions,
   type ServiceCallContext, type StoredRecord,
   isAuditCallContext, isDirectorySyncCallContext, type AuditCallContext, type ChangeSetResult, type ChangeSetWrite,
@@ -46,10 +48,10 @@ const MAX_KEYWORD = 100;
 /** F-013 CR-F013-01: a search names at most five tables. */
 const MAX_SEARCH_TABLES = 5;
 const FIXED_AT_CREATION = ["scope", "sensitivity"];
-/** F-014 (ADR-F014-02): a change set holds 2 to 10 writes; F-016 (CR-F016-01 F) raises that to 60. */
+/** F-014 (ADR-F014-02): a change set holds 2 to 10 writes; F-016 (CR-F016-01 F) raises that to 60; F-034 (CR-06) to 200. */
 const MIN_CHANGE_SET_WRITES = 2;
-const MAX_CHANGE_SET_WRITES = 60;
-/** F-020 (data-model 5.1): one proposal holds at most 52 rows, so its change set stays below the store's 60. */
+const MAX_CHANGE_SET_WRITES = 200;
+/** F-020 (data-model 5.1): one proposal holds at most 52 rows, so its change set stays below the store's limit (60 when F-020 set it; 200 since F-034 CR-06). */
 const MAX_AI_LOG_ROWS = 52;
 /** The most pages of related rows one call follows (100 rows a page): more than an interaction's topics, or its 250 documents. */
 const MAX_RELATED_PAGES = 10;
@@ -578,7 +580,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   // ----- F-014 CR-F014-01: change sets, the hierarchy and the directory sync -----
 
   /**
-   * Applies 2 to 60 writes as one change set, all or none, as the signed-in user (ADR-F014-02). Two change sets made
+   * Applies 2 to 200 writes (F-034 CR-06) as one change set, all or none, as the signed-in user (ADR-F014-02). Two change sets made
    * on one version cannot both be applied: the second is refused `conflict` and none of its writes is kept. Repeated
    * only when the store did not apply it (503, 429); a timeout comes back as `timeout`.
    */
@@ -906,16 +908,57 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
    * impact preview (R-12, DEC-F006-12). It asks for `$count` only: no row, no column and no id is returned.
    * It is a read, so a timeout or a throttle is retried like every other read.
    */
-  public async countRecords(context: ServiceCallContext, table: TableName, cell: CountCell): Promise<ConnectorResult<number>> {
+  public async countRecords(context: ServiceCallContext, table: TableName, cell: CountCell): Promise<ConnectorResult<number>>;
+  /**
+   * F-034 CR-04: the same count-only read with a CountQuery. Only the tables of COUNTABLE_TABLES may be counted, and the
+   * query is checked before any call. The request is `$count` with a `$filter`: no row, column or id is asked for.
+   */
+  public async countRecords(context: ServiceCallContext, table: TableName, query: CountQuery): Promise<ConnectorResult<number>>;
+  public async countRecords(context: ServiceCallContext, table: TableName, cellOrQuery: CountCell | CountQuery): Promise<ConnectorResult<number>> {
     return this.runAsService("countRecords", context, async () => {
       requireTable(table);
-      if (!COUNTABLE_SCOPES.includes(cell?.scope)) refuse("scope");
-      if (!COUNTABLE_SENSITIVITIES.includes(cell?.sensitivity)) refuse("sensitivity");
+      if (typeof cellOrQuery !== "object" || cellOrQuery === null) refuse();
+      const filter = isCountCell(cellOrQuery) ? this.cellFilterOf(cellOrQuery) : this.queryFilterOf(table, cellOrQuery);
       const reply = await this.call(asSender(context), {
-        method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}/$count`,
-        query: { $filter: countFilterOf(cell.scope, cell.sensitivity) },
+        method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}/$count`, query: { $filter: filter },
       }, table);
       return countOf(reply.body);
+    });
+  }
+
+  /** The filter of F-006's impact preview: one scope and one level, both checked. */
+  private cellFilterOf(cell: CountCell): string {
+    if (!COUNTABLE_SCOPES.includes(cell?.scope)) refuse("scope");
+    if (!COUNTABLE_SENSITIVITIES.includes(cell?.sensitivity)) refuse("sensitivity");
+    return countFilterOf(cell.scope, cell.sensitivity);
+  }
+
+  /** The filter of a CountQuery; a table outside the allowed list or a malformed query is bad_data (FieldError). */
+  private queryFilterOf(table: TableName, query: CountQuery): string {
+    if (!COUNTABLE_TABLES.includes(table)) refuse();
+    return countQueryFilterOf(table, query);
+  }
+
+  /**
+   * F-034 CR-04: records that a user held a business role in a week, or opened the hub, as the backend service
+   * identity. Create only (constitution P6): the id comes from the week, the user and the mark kind, so a mark made
+   * twice is one row. The store answers the second create with 412, and that means "already marked", which is success.
+   * There is no operation to change or remove a mark.
+   */
+  public async markWeeklyActivity(context: ServiceCallContext, mark: UsageMark): Promise<ConnectorResult<{ id: string }>> {
+    return this.runAsService("markWeeklyActivity", context, async () => {
+      checkUsageMark(mark);
+      const id = usageMarkIdOf(mark);
+      const body = toWriteBody("weekly-activity", { weekStart: mark.weekStart, user: mark.user, mark: mark.mark });
+      try {
+        await this.guarded(isRepeatableForWrite, () => this.attempt(asSender(context), {
+          method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("weekly-activity")}(${id})`, headers: { "If-None-Match": "*" }, body,
+        }, "weekly-activity"));
+      } catch (error) {
+        // A 412 is the store saying the mark is already there: the same three values were marked before.
+        if (!(isConnectorFailure(error) && error.category === "conflict")) throw error;
+      }
+      return { id };
     });
   }
 

@@ -11,6 +11,7 @@ import { SERVED_CONTRACTS, type ServedContract } from "../../scripts/local-syste
 import { dereference, loadContractFile, operationsOf, type Json } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { AI_CAPTURE_DOORS_NOT_BUILT } from "../support/ai-capture-doors";
+import { ACTIVITY_DOORS_NOT_BUILT } from "../support/activity-doors";
 import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
 import { MIGRATION_DOORS_NOT_BUILT } from "../support/migration-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
@@ -56,7 +57,8 @@ function sampleValue(name: string, schema: Json): string {
 
 /** The seeded user, by role, a backend operation is called as: one allowed to use it. */
 function roleFor(path: string): string {
-  if (path.startsWith("/api/v1/access/settings") || path.includes("/scope-change")) return "hub_administrator";
+  // F-034 T-APRB-01: the administration doors are called as the hub administrator, the one role they allow.
+  if (path.startsWith("/api/v1/access/settings") || path.startsWith("/api/v1/admin/") || path.includes("/scope-change")) return "hub_administrator";
   if (path.startsWith("/api/v1/access-log")) return "compliance_reviewer";
   if (path.startsWith("/v1/elevation-requests") || path.startsWith("/v1/security")) return "support_admin";
   return "engager";
@@ -118,7 +120,9 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
       const operationId = String(resolved.operationId);
       const notBuiltYet = (contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(operationId))
         || (contract.feature === "F-020" && AI_CAPTURE_DOORS_NOT_BUILT.includes(operationId))
-        || (contract.feature === "F-033" && MIGRATION_DOORS_NOT_BUILT.includes(operationId));
+        || (contract.feature === "F-033" && MIGRATION_DOORS_NOT_BUILT.includes(operationId))
+        // F-035 doors are built one task at a time in the same way (tests/support/activity-doors.ts; activity-door-inventory.test.ts).
+        || (contract.feature === "F-035" && ACTIVITY_DOORS_NOT_BUILT.includes(operationId));
       if (reply.status === 501 && notBuiltYet) continue;
       if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
       else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
@@ -137,6 +141,11 @@ describe("TS-05 door inventory of the started system", () => {
     expect(checked).toBeGreaterThan(0);
     expect(findings.map((finding) => `${finding.operation} → ${finding.status} ${finding.why}`)).toEqual([]);
   }, 120_000);
+
+  it("fr_032 the administration contract is served, so the inventory above calls every F-034 operation (T-APRB-01)", () => {
+    const served = SERVED_CONTRACTS.filter((contract) => contract.feature === "F-034").map((contract) => contract.path);
+    expect(served).toEqual(["specs/034-administration/contracts/admin-bff.openapi.yaml"]);
+  });
 
   it("fr_028 no F-013 operation creates, changes or archives a record", async () => {
     const records = loadContractFile("specs/013-record-screens-framework/contracts/records-bff.openapi.yaml");

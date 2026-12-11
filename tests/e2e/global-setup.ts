@@ -48,9 +48,12 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-018: the capture pictures too, so a review names the user's colleagues as a system in use would.
   // F-033: a session is planned with a hub user as its participant, found by name, so the migration specs need the sync too.
   const migrationSpecs = process.argv.some((argument) => /migration-/.test(argument)) || process.env.MIGRATION_E2E === "on";
-  if (process.env.RISK_SHOTS === "take" || process.env.CAPTURE_SHOTS || migrationSpecs) await system.runInternalPeopleSync();
+  // F-035: the activity feed names the colleague who made each change, so its specs sync first (`npm run test:e2e:activity`).
+  const activitySpecs = process.env.SRIH_E2E_INTERNAL_PEOPLE === "on";
+  const peopleSynced = process.env.RISK_SHOTS === "take" || Boolean(process.env.CAPTURE_SHOTS) || migrationSpecs || activitySpecs;
+  if (peopleSynced) await system.runInternalPeopleSync();
   // Tells the specs that need the hub users' names whether this run made them.
-  process.env.SRIH_E2E_PEOPLE_SYNCED = migrationSpecs || process.env.RISK_SHOTS === "take" || process.env.CAPTURE_SHOTS ? "on" : "off";
+  process.env.SRIH_E2E_PEOPLE_SYNCED = peopleSynced ? "on" : "off";
   // F-033: the S&E master spreadsheet in the network data steward's own drive, so the migration journey can load it first
   // (FS-MIG-04). The same table the pack's seed holds; the run's own copy, so a spec that changes it leaves the seed alone.
   const workbooks = system.notesWorkbooks.workbooks;

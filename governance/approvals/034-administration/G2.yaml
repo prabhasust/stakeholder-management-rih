@@ -1,0 +1,12 @@
+gate: G2
+feature: 034-administration
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/034-administration/spec.md
+    sha256: "b3e4a85065f038092e570a19eb6c4e8ee7efa27f85f60cc331bbea219109ef48"
+notes: "Approved with conditions. Independent review pass 3: 0 blocking (B1 fixed: interaction types and rating-scale value states need CR-03 on F-005, a schema change decided at G3 with an ADR; \"no field is added\" is limited to roles, stakeholder groups, topics and categories). Q1 to Q5 stand as decided by the coordinator agent under the product owner's delegation and are confirmed here. Conditions carried to G3: CR-03 and its ADR are decided at the plan gate; the F-006 change request for the admin.action event is accepted at G3; existing srih_interactiontype text and srih_setting scale values migrate without loss."

@@ -32,7 +32,7 @@
               "type": "object",
               "required": ["@srih.entitySet"],
               "properties": {
-                "@srih.entitySet": { "enum": ["accounts", "contacts", "srih_interactions", "srih_links", "srih_commitments", "srih_issues", "srih_positions", "srih_positionversions", "srih_risks", "srih_assessments", "srih_roles", "srih_settings", "srih_stakeholdergroups", "srih_documents", "srih_relationshipassignments", "srih_categories", "srih_topics", "srih_riskescalations", "srih_escalationevents", "srih_riskrelations", "srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates", "srih_commitmenthistories", "srih_documentlinks", "srih_documenthistories", "srih_aisuggestions"] }
+                "@srih.entitySet": { "enum": ["accounts", "contacts", "srih_interactions", "srih_links", "srih_commitments", "srih_issues", "srih_positions", "srih_positionversions", "srih_risks", "srih_assessments", "srih_roles", "srih_settings", "srih_stakeholdergroups", "srih_documents", "srih_relationshipassignments", "srih_categories", "srih_topics", "srih_riskescalations", "srih_escalationevents", "srih_riskrelations", "srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates", "srih_commitmenthistories", "srih_documentlinks", "srih_documenthistories", "srih_activities", "srih_follows", "srih_mentions", "srih_notedmarks", "srih_interactiontypes", "srih_ratingvalues", "srih_weeklyactivities", "srih_aisuggestions", "srih_measureresults"] }
               }
             }
           }

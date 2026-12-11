@@ -262,6 +262,8 @@ Every screen on the base, with the components it composes. All sit inside the si
 | 25 | F-028's Ask pane (when on the base) | `Card` surfaces around F-050's `AssistantPanel`; behaviour is F-028's | 2 |
 | 26 | F-016's interaction screens (when on the base) | `Page`, `Card` with `kind="interaction"`, `RecordList` | 2 |
 | 27 | Any other screen on the base at the rebase before G5 | `Page`, `Card` | 2 |
+| 28 | F-034's admin area (`/admin`, four sections as tabs) | `Page`, `Card`, `Tabs` | 2 |
+| 29 | F-034's access-report page (`/access-report`) | `Page`, `Card`, `form-fields`, `EmptyNote` | 2 |
 
 Screens 25 and 26 are not on this checkout (A-11). The plan lists the components they compose; the rebase adds them to the route list, and TS-14 fails if they are present and unthemed.
 
