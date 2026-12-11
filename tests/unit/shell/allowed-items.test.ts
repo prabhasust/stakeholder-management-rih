@@ -17,13 +17,20 @@ const BUSINESS_ITEMS = [
   "issues", "positions", "risks", "accountability", "dashboards", "briefings",
 ];
 
+// F-033 CR-F033-04 part A: Knowledge sessions for S&E leads and data stewards, Migration review for data stewards.
+// They sit in catalogue order: Knowledge sessions after Accountability, Migration review after Data quality.
+const businessItemsWithSessions = [
+  "my-commitments", "stakeholders", "organisations", "priority-map", "interactions",
+  "issues", "positions", "risks", "accountability", "knowledge-sessions", "dashboards", "briefings",
+];
+
 /** The FR-006 table, written out by role. */
 const EXPECTED: Record<HubRoleId, string[]> = {
   engager: ["home", "capture-inbox", ...BUSINESS_ITEMS],
   relationship_owner: ["home", "capture-inbox", ...BUSINESS_ITEMS],
-  se_lead: ["home", "capture-inbox", ...BUSINESS_ITEMS, "data-quality"],
+  se_lead: ["home", "capture-inbox", ...businessItemsWithSessions, "data-quality"],
   approver: ["home", ...BUSINESS_ITEMS],
-  data_steward: ["home", ...BUSINESS_ITEMS, "data-quality"],
+  data_steward: ["home", ...businessItemsWithSessions, "data-quality", "migration"],
   executive: ["home", ...BUSINESS_ITEMS],
   hub_administrator: ["home", "admin"],
   compliance_reviewer: ["home"],

@@ -65,10 +65,10 @@ describe("F-010 fixture profiles", () => {
     }
   });
 
-  it("the shell navigation holds the 15 catalogue items once each", () => {
+  it("the shell navigation holds the 17 catalogue items once each (17 since F-033 CR-F033-04 A)", () => {
     const keys = (read("simulated").shell.navigation as Array<{ itemKey: string }>).map((row) => row.itemKey);
-    expect(keys).toHaveLength(15);
-    expect(new Set(keys).size).toBe(15);
+    expect(keys).toHaveLength(17);
+    expect(new Set(keys).size).toBe(17);
   });
 
   it("second-brand changes the app name, the logo alt text and one colour in each value set", () => {

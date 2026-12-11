@@ -91,6 +91,14 @@ export async function conflictsOfBatch(system: StartedSystem, user: SeededUser, 
   return { lines, texts };
 }
 
+/** Where the S&E master spreadsheet sits in the steward's drive, and its table as the pack's CON-07 seed holds it. */
+export const MASTER_WORKBOOK_PATH = "SE contacts/se-master-contacts.xlsx";
+export interface WorkbookTableSeed { name: string; sheet: string; columns: string[]; rows: Array<Array<string | number | boolean | null>> }
+export function masterWorkbookTable(): WorkbookTableSeed {
+  const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-022.json", "utf8")) as { records: Array<{ itemId: string; realInterfaceForm: { tables: WorkbookTableSeed[] } }> };
+  return seed.records.find((record) => record.itemId === "WB-SE-MASTER")!.realInterfaceForm.tables[0];
+}
+
 // ---------------------------------------------------------------------------------------------------- T043: act and load
 
 export const lowerText = (value: unknown): string => String(value ?? "").trim().toLowerCase();

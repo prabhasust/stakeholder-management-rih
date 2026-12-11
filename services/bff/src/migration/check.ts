@@ -7,8 +7,8 @@ import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { UserAccess } from "../../../../packages/access-model";
 import type { RegisterReader } from "../register/register-reads";
 import type { ReadResult } from "../register/visible-organisation";
-import { normalised } from "../register/duplicates";
-import { conflictLinesOf, organisationCandidates, organisationsByName, personCandidates, type StoredConflictLine } from "./matching";
+import { normalised, type DuplicateCache } from "../register/duplicates";
+import { conflictLinesOf, organisationCandidates, organisationsAndCache, personCandidates, withPeople, type StoredConflictLine } from "./matching";
 import type { MappingTemplate } from "./migration-settings";
 
 /** The most rows one call checks (contract `checkMigrationBatch`). */
@@ -51,6 +51,8 @@ export interface CheckContext {
   /** Every row of the batch, in row order. Rows checked in this call are updated in place so a later row sees them. */
   rows: StoredRecord[];
   organisations: Map<string, string>;
+  /** What the step read once so no row needs a search of its own (NFR-PERF-10). */
+  cache: DuplicateCache;
   otherBatches?: { people: Map<string, StoredRecord>; spreadsheetByTarget: Map<string, Record<string, string>> };
 }
 
@@ -99,9 +101,11 @@ function earlierRowOf(context: CheckContext, row: StoredRecord, data: Record<str
 async function checkedPerson(context: CheckContext, row: StoredRecord, data: Record<string, string>): Promise<Read<Verdict>> {
   const organisationId = context.organisations.get(normalised(data.organisation));
   if (organisationId === undefined) return { ok: true, value: { checkResult: "exception", exceptionReason: "organisation-not-matched" } };
+  const people = await withPeople(context.reader, context.cache);
+  if (!people.ok) return people;
   const candidates = await personCandidates(context.reader, {
     givenName: data.givenName ?? "", familyName: data.familyName ?? "", workEmail: data.workEmail ?? "", organisationId,
-  });
+  }, context.cache);
   if (!candidates.ok) return candidates;
   if (candidates.value.length > 1) return { ok: true, value: { checkResult: "exception", exceptionReason: "duplicate-ambiguous" } };
   if (candidates.value.length === 0) {
@@ -110,7 +114,9 @@ async function checkedPerson(context: CheckContext, row: StoredRecord, data: Rec
     return { ok: true, value: { checkResult: "passed", matchResult } };
   }
   const [match] = candidates.value;
-  const hub = await context.reader.readOne("person", match.id, ["fullName", "positionTitle", "workEmail", "workPhone"]);
+  // The people were read once for this step; a single read is made only when that read was cut short.
+  const cached = context.cache.people?.find((person) => person.id === match.id);
+  const hub = cached ? { ok: true as const, value: cached } : await context.reader.readOne("person", match.id, ["fullName", "positionTitle", "workEmail", "workPhone"]);
   if (!hub.ok) return hub;
   // A record found a moment ago that cannot be read now is treated as not there (fail closed).
   if (hub.value === undefined) return { ok: true, value: { checkResult: "passed", matchResult: { kind: "new" } } };
@@ -122,7 +128,7 @@ async function checkedPerson(context: CheckContext, row: StoredRecord, data: Rec
 }
 
 async function checkedOrganisation(context: CheckContext, data: Record<string, string>): Promise<Read<Verdict>> {
-  const found = await organisationCandidates(context.reader, data.name ?? "");
+  const found = await organisationCandidates(context.reader, data.name ?? "", context.cache);
   if (!found.ok) return found;
   if (found.value.length === 0) return { ok: true, value: { checkResult: "passed", matchResult: { kind: "new" } } };
   const [match] = found.value;
@@ -183,10 +189,10 @@ export function fieldsOfVerdict(verdict: Verdict): Record<string, string | null>
  * Checks the next rows of a batch and writes each result. Stops at the first store failure and returns it: rows already written stay
  * checked, and the next call carries on with the rest.
  */
-export async function runCheckStep(context: Omit<CheckContext, "organisations" | "otherBatches">): Promise<Read<Progress>> {
-  const organisations = await organisationsByName(context.reader);
+export async function runCheckStep(context: Omit<CheckContext, "organisations" | "otherBatches" | "cache">): Promise<Read<Progress>> {
+  const organisations = await organisationsAndCache(context.reader);
   if (!organisations.ok) return organisations;
-  const full: CheckContext = { ...context, organisations: organisations.value };
+  const full: CheckContext = { ...context, organisations: organisations.value.byName, cache: organisations.value.cache };
   const unchecked = full.rows.filter((row) => (row.checkResult ?? "unchecked") === "unchecked").slice(0, ROWS_PER_CHECK);
   for (const row of unchecked) {
     const verdict = await verdictOf(full, row);

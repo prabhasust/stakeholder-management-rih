@@ -120,7 +120,9 @@ export function BatchPage({ batchId }: { batchId: string }) {
     if (batch === undefined) return;
     setRefusal(undefined);
     try {
-      setBatch(await client.signOff(newAction(), batch));
+      // The door answers with the id and the new version only (a WriteResult), so the batch is read again for who signed it off.
+      await client.signOff(newAction(), batch);
+      await load();
     } catch (error) {
       setRefusal(refusalCodeOf(error));
       if (refusalCodeOf(error) === undefined) setFailed(errorWords(error));

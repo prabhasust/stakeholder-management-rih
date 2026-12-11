@@ -5,6 +5,7 @@ import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import type { ConflictLine, MigrationClient, MigrationRow, ReconciliationReport } from "./migration-client";
 import { fieldLabel, MIGRATION_WORDS } from "./migration-messages";
+import { TableScroll } from "./TableScroll";
 
 interface TabProps {
   client: MigrationClient;
@@ -37,15 +38,17 @@ export function BatchRowsTable({ client, batchId }: TabProps) {
   return (
     <Panel loaded={loaded}>
       {(rows) => rows.length === 0 ? <p>No rows.</p> : (
-        <table>
-          <caption className="visually-hidden">Every row of the batch</caption>
-          <thead><tr><th scope="col">Row</th><th scope="col">Check</th><th scope="col">Outcome</th></tr></thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}><td>{row.rowNumber}</td><td>{row.checkResult}</td><td>{row.outcome ?? ""}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        <TableScroll label="Every row of the batch">
+          <table>
+            <caption className="visually-hidden">Every row of the batch</caption>
+            <thead><tr><th scope="col">Row</th><th scope="col">Check</th><th scope="col">Outcome</th></tr></thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}><td>{row.rowNumber}</td><td>{row.checkResult}</td><td>{row.outcome ?? ""}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       )}
     </Panel>
   );
@@ -56,6 +59,7 @@ export function ConflictTable({ client, batchId }: TabProps) {
   return (
     <Panel loaded={loaded}>
       {(lines) => lines.length === 0 ? <p>No conflicts.</p> : (
+        <TableScroll label="Values that differ between the files and the hub">
         <table>
           <caption className="visually-hidden">Values that differ between the files and the hub</caption>
           <thead>
@@ -71,6 +75,7 @@ export function ConflictTable({ client, batchId }: TabProps) {
             ))}
           </tbody>
         </table>
+        </TableScroll>
       )}
     </Panel>
   );
@@ -85,6 +90,7 @@ export function ReconciliationTable({ client, batchId }: TabProps) {
       {(report) => (
         <>
           <p role="status">{report.balanced ? "Every source row is accounted for." : "The counts do not balance yet."}</p>
+          <TableScroll label="Source rows against what was loaded, merged and rejected">
           <table>
             <caption className="visually-hidden">Source rows against what was loaded, merged and rejected</caption>
             <thead>
@@ -99,6 +105,7 @@ export function ReconciliationTable({ client, batchId }: TabProps) {
               ))}
             </tbody>
           </table>
+          </TableScroll>
         </>
       )}
     </Panel>

@@ -47,7 +47,9 @@ export type NavigationItemKey =
   | "dashboards"
   | "briefings"
   | "data-quality"
-  | "admin";
+  | "admin"
+  | "migration"
+  | "knowledge-sessions";
 
 export interface NavigationGroup {
   groupKey: NavigationGroupKey;
@@ -85,9 +87,13 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "engagement", itemKey: "positions", title: "Positions", path: "/positions", built: false },
   { groupKey: "engagement", itemKey: "risks", title: "Risks", path: "/risks", built: true },
   { groupKey: "engagement", itemKey: "accountability", title: "Accountability", path: "/accountability", built: false },
+  // F-033 (CR-F033-04 part A): the sessions list. A participant reaches their own session from a link, not from here.
+  { groupKey: "engagement", itemKey: "knowledge-sessions", title: "Knowledge sessions", path: "/knowledge-sessions", built: true },
   { groupKey: "insight", itemKey: "dashboards", title: "Dashboards", path: "/dashboards", built: false },
   { groupKey: "insight", itemKey: "briefings", title: "Briefings", path: "/briefings", built: false },
   { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: false },
+  // F-033 (CR-F033-04 part A): Migration review (S19), for the data steward.
+  { groupKey: "care", itemKey: "migration", title: "Migration review", path: "/migration", built: true },
   { groupKey: "care", itemKey: "admin", title: "Admin", path: "/admin", built: false },
 ];
 
