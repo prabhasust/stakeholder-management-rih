@@ -61,7 +61,9 @@ describe("TS-31 a kept file is stored and labelled", () => {
 
   it("fr_023 capture itself never calls the labels connector or the documents backend", () => {
     const folder = "services/bff/src/capture";
-    const code = readdirSync(folder).map((name) => readFileSync(join(folder, name), "utf8")).join("\n");
+    // F-020 added the folder `ai/`: every file below `capture/` counts, not only the ones beside it (test fix, no assertion changed).
+    const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+    const code = files.map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8")).join("\n");
     expect(code).not.toMatch(/connectors\/audit-labels|applyLabels|createDocumentStoreConnector/);
   });
 

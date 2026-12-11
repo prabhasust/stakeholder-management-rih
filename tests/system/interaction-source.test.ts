@@ -228,13 +228,15 @@ describe("TS-21 openUrl is https only (G3 item 2)", () => {
     expect(openUrlOf(`https://example.invalid/${"a".repeat(2000)}`)).toBeNull();
   });
 
-  it("every openUrl the door returns is null or https", async () => {
+  // F-024 CR-F024-06: a document source's address is the hub's own document page; any other address is https.
+  it("every openUrl the door returns is null, https, or for a document its hub page", async () => {
     let addresses = 0;
     for (const entry of sourceCases()) {
       const reply = await sourceOf(entry.seededUser, entry.interaction);
       const openUrl = reply.status === 200 ? reply.body.openUrl : undefined;
       if (openUrl === undefined || openUrl === null) continue;
-      expect(String(openUrl).startsWith("https://"), `${entry.caseId} ${entry.seededUser}`).toBe(true);
+      const allowedStart = sourceTypeOf(entry.interaction) === "document" ? "/documents/" : "https://";
+      expect(String(openUrl).startsWith(allowedStart), `${entry.caseId} ${entry.seededUser}`).toBe(true);
       addresses += 1;
     }
     expect(addresses, "the door returned at least one address to check").toBeGreaterThan(0);

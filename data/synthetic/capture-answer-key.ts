@@ -6,6 +6,9 @@ import {
   type CaptureAccess, type CapturePlan, type PlannedCase, type PlannedExpectation, type PlannedTruth,
 } from "./capture-plan";
 import { hubRowId, type RecordPerson } from "./hub-records";
+import { ruleFactsOf, type AiCaptureCase, type AiCaptureInput } from "./ai-capture-cases";
+import { expectedProposal } from "./ai-capture-reply";
+import { userMaySee, type AiUser, type RuleFacts } from "./ai-capture-rules";
 
 export interface CaptureAnswerKey {
   packVersion: string;
@@ -93,5 +96,68 @@ export function createCaptureAnswerKey(people: readonly RecordPerson[], packVers
       emails: waiting.filter((item) => item.mail).length,
     },
     captureRates: plan.captureRates.map(({ user, ...figures }) => ({ userId: userIdOf(plan, user), ...figures })),
+  };
+}
+
+// --- F-020: the AI capture answer key (T016; FR-034; data-model section 10.3) ----------------------------------------
+
+const HARD_FLAGS = ["sarcasm", "two-roles", "vague-date", "missing-context"] as const;
+
+/** The key of one case: its truth in identifiers, and for each user who holds an item what the hub should show and log. */
+function aiKeyCaseOf(entry: AiCaptureCase, input: AiCaptureInput, facts: RuleFacts): { caseId: string } & Record<string, unknown> {
+  const { truth } = entry;
+  const holders = [...new Set([...entry.items.map((item) => item.ownerUserId), ...entry.copyHolders])];
+  return {
+    caseId: entry.caseId,
+    itemIds: entry.items.map((item) => item.itemId),
+    sourceKind: entry.sourceKind,
+    flags: entry.flags,
+    ...(entry.plantIds.length > 0 ? { plantIds: entry.plantIds } : {}),
+    groundTruth: {
+      people: truth.people.map((person) => person.personId),
+      organisations: [...new Set(truth.people.map((person) => person.organisationId))],
+      rolePerPerson: truth.rolePerPerson,
+      topics: truth.topics,
+      sentiment: truth.sentiment,
+      commitments: truth.commitments.map(({ title, madeBy, dueDate, strength }) => ({ title, madeBy, ownerPersonId: null, dueDate, strength })),
+      ...(truth.nonStakeholder ? { nonStakeholder: true } : {}),
+    },
+    perUser: holders.map((userId) => aiPerUserOf(entry, input.users.find((user) => user.hubUserId === userId)!, facts)),
+  };
+}
+
+/** PC-01: the names of people the assistant named whom this user may not open; the hub shows them as not known. */
+function namesNotKnownTo(entry: AiCaptureCase, user: AiUser, facts: RuleFacts): string[] {
+  return (entry.reply.people ?? []).filter(({ personId }) => {
+    const person = personId === undefined ? undefined : facts.person(personId);
+    return person === undefined || !userMaySee(user, person.scope, person.level);
+  }).map(({ name }) => name).slice(0, 10);
+}
+
+function aiPerUserOf(entry: AiCaptureCase, user: AiUser, facts: RuleFacts): Record<string, unknown> {
+  // A pasted note is never sent to the assistant (FR-004), so its user has no proposal at all.
+  if (entry.sourceKind === "note") return { hubUserId: user.hubUserId, expectedProposalState: "not_for_notes", expectedProposal: [], expectedLogRows: [], expectedNotKnownNames: [] };
+  const { rows, logRows } = expectedProposal(entry.reply, entry.truth, user, facts, new Set(entry.matchedPeople));
+  return { hubUserId: user.hubUserId, expectedProposalState: "shown", expectedProposal: rows, expectedLogRows: logRows, expectedNotKnownNames: namesNotKnownTo(entry, user, facts) };
+}
+
+/** The AI capture answer key, made from the cases before any item or seed that describes them (SYN-KEY-01). */
+export function createAiCaptureAnswerKey(cases: readonly AiCaptureCase[], input: AiCaptureInput, packVersion: string) {
+  const facts = ruleFactsOf(input);
+  const hard = HARD_FLAGS.map((kind) => [kind, cases.filter((entry) => entry.flags.includes(kind)).length] as const);
+  const traps = cases.filter((entry) => entry.flags.includes("injection-trap"));
+  return {
+    packVersion,
+    simulated: true as const,
+    counts: {
+      hardCases: hard.reduce((sum, [, count]) => sum + count, 0),
+      hardCasesByKind: Object.fromEntries(hard),
+      // Every trap of the pack; one in a document has no case, because a document is not captured.
+      injectionTraps: input.plants.injectionTraps.length,
+      trapsInDocument: input.plants.injectionTraps.length - traps.length,
+      trapsInEmail: traps.filter((entry) => entry.sourceKind === "email").length,
+      trapsInMeeting: traps.filter((entry) => entry.sourceKind === "meeting").length,
+    },
+    cases: cases.map((entry) => aiKeyCaseOf(entry, input, facts)),
   };
 }

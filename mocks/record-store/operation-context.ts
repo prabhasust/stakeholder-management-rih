@@ -48,7 +48,7 @@ export function etagOf(row: StoredRow): string {
 export function canSeeStoredRow(context: Pick<OperationContext, "store" | "user">, row: StoredRow): boolean {
   // RS-21 (F-018), before scope and level: a capture row is its owner's alone.
   if (isAnotherUsersRow(context.user, row)) return false;
-  // RS-26 (F-035): a follow, mention or noted mark is seen only by the users it names.
+  // RS-30 (F-035): a follow, mention or noted mark is seen only by the users it names.
   if (isNotAPartyTo(context.user, row)) return false;
   if (!canSeeRow(context.user, accessOf(row))) return false;
   // RS-20 (F-016): another user's draft interaction, and a link to it, are not seen at all.

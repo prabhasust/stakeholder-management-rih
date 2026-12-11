@@ -8,9 +8,15 @@ import { describeRecordStoreMock } from "../../mocks/record-store/description";
 // RS-01 to RS-14, then F-023's two (CR-F023-01 part B and C). RS-15 to RS-19 are in SPEC.md only (see CR-F006-02).
 // F-021 adds RS-22 (a commitment's history, CR-F021-01 part C) and RS-23 (the reminder check persona, part F); F-025
 // adds RS-24 (assessments are created and read only, CR-F025-02; F-021 merged first, so it took RS-22 and RS-23).
-const RULE_IDS = [...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`), "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26"];
-// F-035 adds RS-25 (entries and mentions are never changed or archived) and RS-26 (a follow, mention or noted mark is
-// seen only by the users it names), CR-F035-01.
+// F-024 adds RS-25 (a document's parent is fixed), RS-26 (a document link matches its document's access level)
+// and RS-27 (document history rows are never changed), CR-F024-01; F-025 merged first, so it took RS-24. F-020 adds
+// RS-28 (the AI Suggestion log, CR-F020-01 part E; F-025 and F-024 merged first, so it moved from RS-24).
+// F-035 adds RS-29 (entries and mentions are never changed or archived) and RS-30 (a follow, mention or noted mark is
+// seen only by the users it names), CR-F035-01; F-024 and F-020 merged first, so it moved from RS-25 and RS-26.
+const RULE_IDS = [
+  ...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`),
+  "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26", "RS-27", "RS-28", "RS-29", "RS-30",
+];
 
 function testFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -27,7 +33,7 @@ const titles = testFiles("tests").filter((path) => !path.endsWith("records-mock-
 describe("T-MCK-03 the rule list is complete and each rule has a named test", () => {
   const listed = describeRecordStoreMock().rules;
 
-  it("lists RS-01 to RS-14 and RS-20 to RS-26, each once, with a summary", () => {
+  it("lists RS-01 to RS-14 and RS-20 to RS-30, each once, with a summary", () => {
     expect(listed.map((rule) => rule.ruleId).sort()).toEqual(RULE_IDS);
     for (const rule of listed) expect(rule.summary.length).toBeGreaterThan(20);
   });

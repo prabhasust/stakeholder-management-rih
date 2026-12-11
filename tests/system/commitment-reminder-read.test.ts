@@ -11,7 +11,7 @@ import { createServiceCallContext, type CallContext } from "../../connectors/rec
 import { RecordStoreConnector } from "../../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS } from "../../connectors/record-store/settings";
 import { createRequestContext } from "../../connectors/shared/request-context";
-import { dueRemindersOn } from "../../packages/commitment-rules";
+import { canberraDateOf, dueRemindersOn } from "../../packages/commitment-rules";
 import { createCommitmentReminderReader } from "../../services/background/src/adapters/commitment-reminder-reader";
 import { createSimulatedReminderReads } from "../../scripts/simulated-reminder-reads";
 import { sendRequest } from "../helpers/identity-mock-harness";
@@ -29,10 +29,10 @@ afterAll(async () => { await system?.stop(); }, 60_000);
 const key = commitmentKey();
 const layout = commitmentLayout();
 // The records mock moves every date of the pack by the days from the pack's day (T, 2026-12-01) to the day its run was made
-// (the "today" of the run), so the key's days are moved the same way before the rule is asked about them.
+// (the "today" of the run), so the key's days are moved the same way before the rule is asked about them. That day is the
+// Canberra day (canberraDateOf), as the mock counts it, so the move agrees at every hour of the UTC day.
 const DAY_MS = 24 * 60 * 60 * 1000;
-const now = new Date();
-const SHIFT_DAYS = Math.round((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.UTC(2026, 11, 1)) / DAY_MS);
+const SHIFT_DAYS = Math.round((Date.parse(canberraDateOf(new Date())) - Date.UTC(2026, 11, 1)) / DAY_MS);
 const dayOf = (offset: number) => new Date(Date.UTC(2026, 11, 1 + offset + SHIFT_DAYS)).toISOString().slice(0, 10);
 const keyDayOf = (offset: number) => new Date(Date.UTC(2026, 11, 1 + offset)).toISOString().slice(0, 10);
 const WINDOW = Array.from({ length: 23 }, (_, index) => index - 1);
@@ -68,7 +68,7 @@ describe("TS-18 the reminder read gives the answer of T046 and T047 (step 1 and 
       }
     }
     expect([...seen.values()].every((count) => count > 0), "every named case gave at least one reminder in the window").toBe(true);
-  });
+  }, 60_000); // 23 days, each a full read of the store: F-026's ten commitments make the run longer than the default 5 seconds.
 
   it("fs_not_01 a general commitment's title comes back, and none for the three above general", async () => {
     const source = await createCommitmentReminderReader({ ...reads(), settingsStore: seededSettingsStore() }).openForRun();

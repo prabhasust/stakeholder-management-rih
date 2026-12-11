@@ -42,6 +42,12 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml", servedBy: "backend", feature: "F-025" },
   // F-021 T018: the commitment doors (every operation answers 501 until its door task lands, T061 to T076).
   { path: "specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml", servedBy: "backend", feature: "F-021" },
+  // F-024 T042: the document doors (an operation answers 501 until its door task lands, T043 to T091).
+  { path: "specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml", servedBy: "backend", feature: "F-024" },
+  // F-026 T026 (CR-F026-04): the accountability view's three read doors (each answers 501 until its door task, T032, T042, T048).
+  { path: "specs/026-accountability-view/contracts/accountability-bff.openapi.yaml", servedBy: "backend", feature: "F-026" },
+  // F-027: the dashboard, export, board pack and personal view doors.
+  { path: "specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml", servedBy: "backend", feature: "F-027" },
   // F-019 T022: the ask route; the AI control routes join it at T029.
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
   // F-028 T013 (CR-F028-07): the Ask pane's one new route, the suggested questions.
@@ -52,6 +58,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml", servedBy: "backend", feature: "F-041" },
   // F-018 T078: the capture doors and an interaction's document list.
   { path: "specs/018-capture/contracts/capture-bff.openapi.yaml", servedBy: "backend", feature: "F-018" },
+  // F-020 T087: the proposal door (finishCaptureFollowUps answers 501 until T052).
+  { path: "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml", servedBy: "backend", feature: "F-020" },
   // F-035 T033: the activity feed doors (ten operations; each answers 501 until its door task lands, T041 to T068).
   { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
 ];
@@ -75,8 +83,13 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/017-outlook-mail-and-calendar/contracts/outlook-mail-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph mail slice that the mail connector calls." },
   { path: "specs/017-outlook-mail-and-calendar/contracts/outlook-calendar-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph calendar slice that the calendar connector calls." },
   { path: "specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml", reason: "Definition file: the TrustFacts schema and the view=card parameter that F-013's and F-014's own contracts reference (CR-F050-02, CR-F050-03). The two register paths it shows are served from register-bff.openapi.yaml." },
+  { path: "specs/027-dashboards-and-role-based/contracts/reports-powerbi.openapi.yaml", reason: "Vendor interface: the Power BI REST slice that the reports connector calls; the reports mock copies it." },
   { path: "specs/041-saas-product-connector/contracts/saas-product.openapi.yaml", reason: "Vendor interface: the generic SaaS product slice that the CON-23 connector calls; the SaaS mock copies it." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/direct-call-proxy.openapi.yaml", reason: "Simulation part: the direct-call proxy used in simulated mode only, not a hub door." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/mock-control-extensions.openapi.yaml", reason: "Mock contract: F-043's extensions to the mock control interface." },
   { path: "specs/043-scenario-engine-and-simulation/contracts/scenario-engine.openapi.yaml", reason: "Simulation part: the scenario engine that plays test scenarios, not a hub door." },
+  // F-037 (CR-F037-04): the two public-source mocks stand in for SYS-013 and SYS-023.
+  { path: "specs/037-public-feeds-and-consultation/contracts/public-feeds-mock.openapi.yaml", reason: "Mock contract: stands in for the public feeds source (SYS-013); the CON-15 connector calls it." },
+  { path: "specs/037-public-feeds-and-consultation/contracts/consultation-portal-mock.openapi.yaml", reason: "Mock contract: stands in for the consultation portal (SYS-023); the CON-16 connector calls it." },
+  { path: "specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml", reason: "Vendor interface: the Service Bus runtime REST and Logic Apps request trigger slice that the CON-22 connector calls; the messaging mock copies it." },
 ];

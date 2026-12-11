@@ -172,7 +172,7 @@ describe("Story 2 scenario 4 and FR-009: owning teams and record owner = owning 
   it("exposes as each network and retail-facing record's owner the group named for its (scope, level), read by a cleared user", async () => {
     const wrong: string[] = [];
     for (const record of seed.records.filter((candidate) => candidate.scope === "network" || candidate.scope === "retail-facing")) {
-      // F-035's follow, mention and noted-mark rows are party-only (RS-26): the store shows one only to the users it names, so a
+      // F-035's follow, mention and noted-mark rows are party-only (RS-30): the store shows one only to the users it names, so a
       // reader chosen by scope and level is rightly answered "not found". They belong to their parties, not to an owning team.
       if (PARTY_ONLY_SETS.includes(entitySetOf(record))) continue;
       const reader = key.seededHubUsers.find((user) => isVisible(user.hubUserId, idOf(record)));

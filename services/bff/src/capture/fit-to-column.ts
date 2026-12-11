@@ -50,7 +50,7 @@ export type ProposedFieldsInput = Omit<ProposedFields, "attachments" | "filesNot
 const writtenLength = (text: string): number => JSON.stringify(text).length - 2;
 
 /** The longest start of `text` that takes at most `most` characters as written; no character is split. */
-function cutAsWritten(text: string, most: number): string {
+export function cutAsWritten(text: string, most: number): string {
   let cut = "";
   let length = 0;
   for (const character of text) {

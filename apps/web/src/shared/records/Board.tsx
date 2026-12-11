@@ -26,6 +26,10 @@ interface BoardProps<Card> {
   canDrag?: (card: Card) => boolean;
   /** Called when a card is dropped on a column other than the one it is in. Whether the move is allowed is the caller's to say. */
   onDropCard?: (cardId: string, fromColumnId: string, toColumnId: string) => void;
+  /** The column heading. Leave out for the name and the number, "Open (6)"; F-026 says the number in words. */
+  headingOf?: (column: BoardColumnData<Card>) => string;
+  /** What an empty column shows. Leave out for "None"; F-026 says why its Closed column is empty. */
+  emptyOf?: (column: BoardColumnData<Card>) => ReactNode;
 }
 
 /** What a dragged card carries: its id and the column it came from, so a drop knows both. */
@@ -57,7 +61,7 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   }
 }
 
-export function Board<Card>({ columns, cardId, renderCard, cardControls, onShowAll, canDrag, onDropCard }: BoardProps<Card>) {
+export function Board<Card>({ columns, cardId, renderCard, cardControls, onShowAll, canDrag, onDropCard, headingOf, emptyOf }: BoardProps<Card>) {
   return (
     <div className="board" data-testid="board" onKeyDown={moveFocus}>
       {columns.map((column) => (
@@ -69,9 +73,9 @@ export function Board<Card>({ columns, cardId, renderCard, cardControls, onShowA
             const [id, from] = carried.split("|");
             if (id && from && from !== column.id) onDropCard(id, from, column.id);
           }}>
-          <h3 className="board-heading">{`${column.title} (${column.total})`}</h3>
+          <h3 className="board-heading">{headingOf ? headingOf(column) : `${column.title} (${column.total})`}</h3>
           {column.cards.length === 0
-            ? <p className="board-empty">None</p>
+            ? (emptyOf?.(column) ?? <p className="board-empty">None</p>)
             : (
               <ul className="board-cards">
                 {column.cards.map((card) => (

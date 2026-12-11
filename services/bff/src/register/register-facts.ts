@@ -84,8 +84,12 @@ const ARTEFACT_TABLES: ReadonlyArray<{ table: TableName; list: keyof ArtefactRow
   { table: "issue", list: "issues", fields: ["title", "status", "modifiedOn"], rowOf: (row) => ({ id: row.id, title: text(row.title), status: text(row.status), date: dateOf(row.modifiedOn) }) },
   { table: "risk", list: "risks", fields: ["title", "status", "modifiedOn"], rowOf: (row) => ({ id: row.id, title: text(row.title), status: text(row.status), date: dateOf(row.modifiedOn) }) },
   {
-    table: "document", list: "documents", fields: ["title", "documentType", "documentDate"],
-    rowOf: (row) => ({ id: row.id, title: text(row.title), documentType: text(row.documentType), documentDate: dateOf(row.documentDate), date: dateOf(row.documentDate) }),
+    table: "document", list: "documents", fields: ["title", "documentType", "documentDate", "driveId", "driveItemId"],
+    rowOf: (row) => ({
+      id: row.id, title: text(row.title), documentType: text(row.documentType), documentDate: dateOf(row.documentDate), date: dateOf(row.documentDate),
+      // F-024 CR-F024-06: where the file is, so the row can open the document page.
+      driveId: text(row.driveId), driveItemId: text(row.driveItemId),
+    }),
   },
 ];
 

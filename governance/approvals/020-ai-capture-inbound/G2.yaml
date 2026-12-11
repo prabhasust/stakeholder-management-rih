@@ -1,0 +1,12 @@
+gate: G2
+feature: 020-ai-capture-inbound
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/020-ai-capture-inbound/spec.md
+    sha256: "a56f837ce10544c6cd9dff2dc2218157f52c598dd7a1188e8284dc7f94f37fbc"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

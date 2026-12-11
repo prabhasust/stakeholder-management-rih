@@ -98,11 +98,15 @@ const KIND_CODES = {
   "capture-rate": { prefix: "CRT", guid: "0018" },
   // F-021 (T024): a commitment's history of due date, owner and status changes. 0019, as F-018 merged first with 0015 to 0018.
   "commitment-history": { prefix: "CHI", guid: "0019" },
-  // F-035 (T009): the feed's entries, follows, mentions and noted marks. 001a to 001d are the next free codes after F-021's.
-  activity: { prefix: "ACT", guid: "001a" },
-  follow: { prefix: "FOL", guid: "001b" },
-  mention: { prefix: "MEN", guid: "001c" },
-  "noted-mark": { prefix: "NTD", guid: "001d" },
+  // F-024 (T019): a document's links to further records, and its change history.
+  "document-link": { prefix: "DLK", guid: "001a" },
+  "document-history": { prefix: "DHI", guid: "001b" },
+  // F-035 (T009): the feed entries, follows, mentions and noted marks. 001c to 001f are the next free codes after the
+  // F-024 codes 001a and 001b (F-024 merged first, so the F-035 codes moved from 001a to 001d).
+  activity: { prefix: "ACT", guid: "001c" },
+  follow: { prefix: "FOL", guid: "001d" },
+  mention: { prefix: "MEN", guid: "001e" },
+  "noted-mark": { prefix: "NTD", guid: "001f" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -117,6 +121,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "capture-item": "srih_captureitems", "calendar-opt-in": "srih_calendaroptins", "calendar-read-point": "srih_calendarreadpoints",
   "capture-rate": "srih_capturerates",
   "commitment-history": "srih_commitmenthistories",
+  "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
   activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
 };
 
@@ -130,6 +135,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "capture-item": "srih_captureitemid", "calendar-opt-in": "srih_calendaroptinid", "calendar-read-point": "srih_calendarreadpointid",
   "capture-rate": "srih_capturerateid",
   "commitment-history": "srih_commitmenthistoryid",
+  "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
   activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
 };
 
@@ -190,7 +196,8 @@ interface Placement {
 function packKindOf(table: HubKind): PackItem["kind"] {
   if (table === "interaction") return "hub-interaction";
   if (table === "commitment") return "hub-commitment";
-  if (table === "document") return "hub-document";
+  // A document's links and history are counted with the hub's own documents, not as kinds of their own (no schema change).
+  if (table === "document" || table === "document-link" || table === "document-history") return "hub-document";
   return table;
 }
 

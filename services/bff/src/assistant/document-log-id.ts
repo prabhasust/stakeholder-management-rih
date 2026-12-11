@@ -11,6 +11,19 @@ import { createHash } from "node:crypto";
  */
 export const SRIH_DOCUMENT_NAMESPACE = "3f6b2c1e-8d4a-4e7b-9c25-71a0d5e4b9f3";
 
+/**
+ * F-020: the namespace of AI Suggestion log row ids. A row's id is the v5 uuid of `<itemId>:<requestId>:<index>`, so a
+ * retried write of the same proposal names the same rows and never doubles them. Fixed for good, like the one above.
+ */
+export const SRIH_AI_SUGGESTION_NAMESPACE = "b7d1e4a2-5c39-4f86-a0d2-9e3c6f18b574";
+
+/**
+ * F-020 (ADR-F020-04): the namespace of the commitments an AI draft becomes. A commitment's id is the v5 uuid of `<itemId>:<row>`,
+ * and the ids of its links and history rows are made from the commitment's id, so the second phase of confirm, run again, names
+ * the same rows and never makes a second commitment. Fixed for good, like the others.
+ */
+export const SRIH_AI_COMMITMENT_NAMESPACE = "5a0e7c93-d2b8-4e61-9f47-3b8c1d6a02e5";
+
 /** A name-based uuid, version 5 (RFC 4122 §4.3): SHA-1 over the namespace's 16 bytes and then the name in UTF-8. */
 export function uuidVersion5(namespace: string, name: string): string {
   const hash = createHash("sha1")

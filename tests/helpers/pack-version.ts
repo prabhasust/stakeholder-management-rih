@@ -2,8 +2,8 @@
 // the base it was built on, so a test works the new version out from the base and never writes it as a literal. When the
 // branch is rebased onto a base that has already taken a later version, only BASE_PACK_VERSION changes here.
 
-/** The last version already taken: F-025 holds 2.17.0 on the base (merged after F-021), so F-035 takes the next, 2.18.0. */
-export const BASE_PACK_VERSION = "2.17.0";
+/** The last version already taken: F-020 holds 2.23.0 on the base (merged after F-040), so F-035 takes the next, 2.24.0. */
+export const BASE_PACK_VERSION = "2.23.0";
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {

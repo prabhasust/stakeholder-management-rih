@@ -1,8 +1,8 @@
 // F-035 T006 (TS-21; FR-026, SC-010, SIM-CON-08, SIM-MCK-05, SIM-MCK-15, SIM-MCK-16; CR-F035-01): CON-08 and the records mock
 // for the four tables of the feed. A row is created with the caller's own id (a repeated id is a conflict that reads back the
 // same row), read, and listed with whereIn and a keyset. A follow and a noted mark are changed only by their party; an entry
-// and a mention are never changed or archived (RS-25). A row of a follow, mention or noted mark is seen only by the users
-// it names (RS-26), and every row takes its record's scope and level. Each shape behaves under the five fault modes.
+// and a mention are never changed or archived (RS-29). A row of a follow, mention or noted mark is seen only by the users
+// it names (RS-30), and every row takes its record's scope and level. Each shape behaves under the five fault modes.
 // A person runs this same file in sandbox mode (sandbox hand-off T075).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FaultMode } from "../../mocks/shared/fault-modes";
@@ -102,7 +102,7 @@ describe("TS-21 a party changes a follow and a noted mark, nobody else does", ()
   });
 });
 
-describe("TS-21 an entry and a mention are never changed or archived (RS-25)", () => {
+describe("TS-21 an entry and a mention are never changed or archived (RS-29)", () => {
   it.each(TABLES.filter((entry) => !entry.changeable))("fr_023 $table: update, archive and delete get 403 for every seeded user, and the row stays", async ({ table, entitySet, make }) => {
     const id = newId();
     await harness.connector.createRecord(harness.as(LEAD), table, make(LEAD), id);
@@ -124,7 +124,7 @@ describe("TS-21 an entry and a mention are never changed or archived (RS-25)", (
   });
 });
 
-describe("TS-21 a follow, a mention and a noted mark are seen only by the users they name (RS-26)", () => {
+describe("TS-21 a follow, a mention and a noted mark are seen only by the users they name (RS-30)", () => {
   it("fr_008 a user a follow does not name reads the same not_found as for a missing id, and lists nothing", async () => {
     const id = newId();
     await harness.connector.createRecord(harness.as(LEAD), "follow", newFollowFields(LEAD), id);

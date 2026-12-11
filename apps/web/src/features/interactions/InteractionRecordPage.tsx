@@ -215,6 +215,8 @@ function InteractionFacts({ view, reload }: { view: InteractionView; reload: () 
         </section>
       )}
       {recordPageSlotsOf("interaction").documents?.(view)}
+      {/* F-024 (CR-F024-04 B): the Documents tab, after F-018's card. */}
+      {recordPageSlotsOf("interaction").documentsTab?.(view)}
     </article>
   );
 }

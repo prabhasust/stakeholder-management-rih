@@ -10,6 +10,8 @@ export interface MockSeed {
   marker?: "SIMULATED DATA";
   records?: readonly unknown[];
   questionSet?: readonly unknown[];
+  /** The assistant mock's scripted capture proposals, one for each known source (F-020, AST-13). */
+  captureProposals?: readonly unknown[];
   packId?: string;
   packVersion?: string;
   targetSysId?: string;

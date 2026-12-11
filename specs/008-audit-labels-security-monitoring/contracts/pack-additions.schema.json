@@ -111,13 +111,13 @@
       }
     },
     "faultFixtures": {
-      "type": "array", "minItems": 6, "maxItems": 6,
+      "type": "array", "minItems": 8, "maxItems": 8,
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["fixtureId", "mock", "kind", "payload"],
         "properties": {
-          "fixtureId": { "type": "string", "pattern": "^(FAULT-SYS-010-(DUPLICATE|MALFORMED)|FAULT-SYS-01[12]-(DUP|BAD))$", "description": "SYS-010's two sit in its routed seed with every seeded system's (R9); SYS-011 and SYS-012 have no seed" },
-          "mock": { "enum": ["sys-010", "sys-011", "sys-012"] },
+          "fixtureId": { "type": "string", "pattern": "^(FAULT-SYS-(010|020)-(DUPLICATE|MALFORMED)|FAULT-SYS-01[12]-(DUP|BAD))$", "description": "SYS-010's and SYS-020's sit in their routed seeds with every seeded system's (R9); SYS-011 and SYS-012 have no seed. SYS-020 added by F-040 (CR-F040-02)" },
+          "mock": { "enum": ["sys-010", "sys-011", "sys-012", "sys-020"] },
           "kind": { "enum": ["duplicate", "malformed"] },
           "payload": {}
         }

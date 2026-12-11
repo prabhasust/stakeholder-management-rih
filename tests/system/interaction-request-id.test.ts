@@ -11,18 +11,18 @@ import { registerContractErrors, sweepProfilePath } from "../support/register-do
 
 let system: StartedSystem;
 /**
- * Each reply, and the store calls that carried its request id, taken when the reply is kept. Why at that moment: the records mock
- * keeps only its latest 100 calls, and the doors that write (F-035 adds an activity entry to each) make more calls than before, so
- * by the end of the run the first doors' calls have left the log. What is checked is unchanged: the id reached the store.
+ * How many store calls carried each door's request id, counted the moment the reply came. The mock keeps only its latest 100
+ * calls, and the later doors of this run (which read tables of more than 100 rows in pages, and the doors that write, to
+ * which F-035 adds an activity entry each) push the first doors' calls out.
  */
-const storeCallsOf = new Map<string, number>();
-class KeptReplies extends Map<string, DoorReply> {
+const storeCallCounts = new Map<string, number>();
+class Replies extends Map<string, DoorReply> {
   override set(door: string, reply: DoorReply): this {
-    storeCallsOf.set(door, system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId).length);
+    storeCallCounts.set(door, system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId).length);
     return super.set(door, reply);
   }
 }
-const replies = new KeptReplies();
+const replies = new Replies();
 
 beforeAll(async () => {
   system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined });
@@ -80,7 +80,7 @@ describe("the request id on every interaction door (NFR-INT-10)", () => {
     const reply = replies.get(door)!;
     expect(reply.status, reply.text).toBe(status);
     expect(reply.headers["x-request-id"]).toBe(reply.requestId);
-    expect(storeCallsOf.get(door), "store calls with this id").toBeGreaterThan(0);
+    expect(storeCallCounts.get(door), "store calls with this id").toBeGreaterThan(0);
     if (!LOGS_ONLY_REFUSALS.includes(door)) expect(accessLogOf(reply), "access log entries with this id").not.toEqual([]);
   });
 

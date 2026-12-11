@@ -60,7 +60,11 @@ describe("SC-001 every timeline of the key, as every seeded user", () => {
           }
           continue;
         }
-        const shown = (await timelinePages(system, token, record, 100)).flat()
+        const everyEntry = (await timelinePages(system, token, record, 100)).flat();
+        // The commitments are their own kind: the key names which ones (`commitmentIds`); the interactions it orders.
+        const commitmentsShown = everyEntry.filter((entry) => entry.kind === "commitment").map((entry) => entry.id).sort();
+        if (JSON.stringify(commitmentsShown) !== JSON.stringify(expected.commitmentIds ?? [])) differences.push(`${what}: shows ${commitmentsShown.length} commitments, expected ${(expected.commitmentIds ?? []).length}`);
+        const shown = everyEntry.filter((entry) => entry.kind !== "commitment")
           .map((entry) => ({ id: entry.id, group: entry.group, status: entry.status.word, people: chipsOfReply(entry) }));
         const wanted = expectedOrder(expected.entries as KeyEntry[], runDay, new Date())
           .map((entry) => ({ id: entry.id, group: entry.group, status: WORDS[entry.status], people: entry.people }));

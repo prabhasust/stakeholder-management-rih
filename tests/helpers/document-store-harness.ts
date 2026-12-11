@@ -25,6 +25,8 @@ export interface LabelCall {
   kind: "apply" | "read";
   document: DocumentRef;
   labelId?: string;
+  /** F-024: the retention label sent in the same call (CR-F024-03 A). */
+  retentionLabelName?: string;
   userToken: string;
   /** The request id CON-05 passed on (FR-017). */
   requestIdentifier?: string;
@@ -43,17 +45,19 @@ export class LabelsDouble implements Pick<AuditLabelsPort, "applyLabels" | "read
   public readonly labelOnRead = new Map<string, string>();
   public stamp: (() => number) | undefined;
   private readonly applied = new Map<string, string>();
+  private readonly appliedRetention = new Map<string, string>();
 
   public async applyLabels(document: DocumentRef, change: LabelChange, caller: LabelCaller, context?: { requestIdentifier?: string }): Promise<void> {
-    this.calls.push({ kind: "apply", document, labelId: change.sensitivityLabelId, userToken: caller.userToken, requestIdentifier: context?.requestIdentifier, stamp: this.stamp?.() });
+    this.calls.push({ kind: "apply", document, labelId: change.sensitivityLabelId, retentionLabelName: change.retentionLabelName, userToken: caller.userToken, requestIdentifier: context?.requestIdentifier, stamp: this.stamp?.() });
     if (this.failApplyWith) throw new ConnectorFailure(this.failApplyWith);
     if (change.sensitivityLabelId) this.applied.set(document.itemId, change.sensitivityLabelId);
+    if (change.retentionLabelName) this.appliedRetention.set(document.itemId, change.retentionLabelName);
   }
 
   public async readLabels(document: DocumentRef, caller: LabelCaller, context?: { requestIdentifier?: string }): Promise<DocumentLabels> {
     this.calls.push({ kind: "read", document, userToken: caller.userToken, requestIdentifier: context?.requestIdentifier, stamp: this.stamp?.() });
     if (this.failReadWith) throw new ConnectorFailure(this.failReadWith);
-    return { sensitivityLabelId: this.labelOnRead.get(document.itemId) ?? this.applied.get(document.itemId), retentionLabelName: undefined };
+    return { sensitivityLabelId: this.labelOnRead.get(document.itemId) ?? this.applied.get(document.itemId), retentionLabelName: this.appliedRetention.get(document.itemId) };
   }
 
   public applyCalls(): LabelCall[] {

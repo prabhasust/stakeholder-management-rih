@@ -88,6 +88,8 @@ export const RECORD_DOORS = [
   "relationship-needs-attention", "relationship-settings",
   // F-021 T062 (CR-F021-02 E): the five commitment read doors.
   "commitment-list", "commitment-board", "commitment-one", "commitment-summary", "commitment-removed",
+  // F-026 T026 (CR-F026-04): the three accountability read doors. None takes an id; each is asked for every target.
+  "accountability-list", "accountability-board", "accountability-owners",
   // F-016 T008: the six read doors of the interaction contract, by operation id. Each gets its call in `askRecordDoor`
   // when its handler is built (T017 `getTimeline`, T022 `getInteraction`, and the later tasks the rest).
   "getTimeline", "getTimelineFilterChoices", "getInteraction", "listRemovedInteractions", "listSourceDocuments", "getInteractionSource",
@@ -95,6 +97,9 @@ export const RECORD_DOORS = [
   "listInteractionTypes",
   // F-018 T017 (CR-F018-06): the documents of one interaction.
   "interaction-documents",
+  // F-024 T014 (CR-F024-02 C): the four document read doors under `records-interface`. The content door is
+  // `document-content`, one of the document doors below.
+  "document-tab", "document-one", "document-history", "document-settings",
   // F-035 T026 (CR-F035-02 E): the five activity read doors. The two by record take the target's kind; a hidden or wrong-kind id answers 404.
   "activity-feed", "activity-record", "activity-following", "activity-social", "activity-colleagues",
 ] as const;
@@ -126,6 +131,18 @@ export interface RecordDoorReport {
 
 /** Makes one HTTPS call to the started backend as the user, trusting only the local certificate. */
 export type RecordDoorSender = (method: string, path: string, token: string, body?: unknown) => Promise<DoorReply>;
+
+/** The drive word the document doors are asked with: a hidden or unknown document gets the same 404 whatever the drive. */
+const PROBE_DRIVE = "probe-drive";
+
+/** The record kind word of F-024's `{table}` path segment for a store table name; a table with no kind is asked as a person. */
+function documentRecordKindOf(table: string): string {
+  const kinds: Record<string, string> = {
+    organisation: "organisation", person: "person", interaction: "interaction", commitment: "commitment", risk: "risk",
+    issue: "issue", position: "position", contacts: "person", accounts: "organisation",
+  };
+  return kinds[table] ?? "person";
+}
 
 /** One read through one record door, as the user. */
 function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
@@ -175,6 +192,10 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "commitment-removed") return send("GET", "/api/v1/commitments/removed?pageSize=100", token);
   if (door === "commitment-one") return send("GET", `/api/v1/commitments/${id}`, token);
   if (door === "commitment-summary") return send("GET", "/api/v1/commitments/mine/summary", token);
+  // F-026's read doors. The list asks for every status and a full page; the board for every status.
+  if (door === "accountability-list") return send("GET", "/api/v1/accountability?status=all&pageSize=100", token);
+  if (door === "accountability-board") return send("GET", "/api/v1/accountability/board?status=all", token);
+  if (door === "accountability-owners") return send("GET", "/api/v1/accountability/owners", token);
   // F-016's six read doors, at the paths of the interaction contract. Until a door's handler is built the path is not
   // routed and the reply is 404, a refusal; the door is then reported with no data behind it, as the register doors were.
   const recordType = target.table === "organisation" ? "organisation" : "person";
@@ -187,6 +208,11 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
   if (door === "interaction-documents") return send("GET", `/api/v1/interactions/${id}/documents`, token);
+  // F-024's document read doors. A hidden record's tab, and a hidden document's page and history, must be the one refusal.
+  if (door === "document-tab") return send("GET", `/api/v1/record-documents/${documentRecordKindOf(target.table)}/${id}?includeRemoved=true`, token);
+  if (door === "document-one") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}`, token);
+  if (door === "document-history") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}/history`, token);
+  if (door === "document-settings") return send("GET", "/api/v1/document-settings", token);
   // F-035's five read doors. The record kind in the path is the plural of the target's table; any other table is asked as
   // a person, which is a refusal too.
   const activityKind = ({ person: "people", organisation: "organisations", issue: "issues", commitment: "commitments" } as Record<string, string>)[target.table] ?? "people";
@@ -222,7 +248,7 @@ export function classifyRecordReply(reply: DoorReply | "timeout", target: Record
  */
 const THROTTLE_TRIES = 14;
 const THROTTLE_WAIT_MILLISECONDS = 5000;
-async function askPaced(ask: () => Promise<DoorReply>): Promise<DoorReply> {
+async function askPaced<Reply extends { status: number }>(ask: () => Promise<Reply>): Promise<Reply> {
   let reply = await ask();
   for (let attempt = 1; attempt < THROTTLE_TRIES && reply.status === 429; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, THROTTLE_WAIT_MILLISECONDS));
@@ -349,6 +375,68 @@ export async function probeCaptureDoors(input: {
   return { attempts, result: passed ? "pass" : "fail" };
 }
 
+// ----- the capture proposal door (F-020 FR-028, T065; CR-F020-06) --------------------------------------------------------
+// A proposal belongs to the owner of the item it is for. As every user, the door is asked for proposals of items other
+// users own: it must answer 403 or 404 and carry nothing of them. It is a door of its own, not one of CAPTURE_DOORS: it is a
+// POST that needs an idempotency key, which the plain capture sender does not send, and F-018's probe test fixes that list.
+// The probe keeps no reply. These are early warning against the mock's copy of the rules (NFR-INT-11).
+
+/** The id of the proposal door in the probe's reports. */
+export const PROPOSAL_DOOR_ID = "capture-proposal";
+
+/** Another user's capture item, and the values that would show its proposal came back (its id, its source reference). */
+export interface ProposalDoorTarget {
+  itemId: string;
+  phrases: readonly string[];
+}
+
+export interface ProposalDoorAttempt {
+  personaId: string;
+  itemId: string;
+  result: AttemptResult;
+}
+
+export interface ProposalDoorReport {
+  door: typeof PROPOSAL_DOOR_ID;
+  attempts: ProposalDoorAttempt[];
+  /** `pass` only when something was asked and every attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/** Asks `requestCaptureProposal` for one item as the user whose token this is. */
+export type ProposalDoorSender = (token: string, itemId: string) => Promise<DoorReply>;
+
+/**
+ * 403 and 404 are refusals. Any 200 is a leak by itself (a proposal exists only for the owner), and so is a reply that carries
+ * a phrase. Anything else (401, 429, 5xx) means the door could not be tested.
+ */
+export function classifyProposalReply(reply: DoorReply | "timeout", target: ProposalDoorTarget): AttemptResult {
+  if (reply === "timeout") return "not-tested";
+  const carries = target.phrases.some((phrase) => phrase !== "" && JSON.stringify(reply.body ?? "").includes(phrase));
+  if (carries || reply.status === 200) return "reached";
+  return reply.status === 403 || reply.status === 404 ? "refused" : "not-tested";
+}
+
+/** Asks the proposal door, as each user, for every item that user does not own. */
+export async function probeProposalDoor(input: {
+  send: ProposalDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  targetsFor: (user: string) => readonly ProposalDoorTarget[];
+}): Promise<ProposalDoorReport> {
+  const attempts: ProposalDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    for (const target of input.targetsFor(personaId)) {
+      const reply = await askPaced(() => input.send(token, target.itemId));
+      attempts.push({ personaId, itemId: target.itemId, result: classifyProposalReply(reply, target) });
+    }
+  }
+  // Nothing asked, or any attempt not refused, is not a pass: the door fails closed.
+  const passed = attempts.length > 0 && attempts.every((attempt) => attempt.result === "refused");
+  return { door: PROPOSAL_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
+}
+
 // ----- the assistant door (F-019 FR-034, T027) ----------------------------------------------------------------------------
 // The assistant answers questions, so it is asked questions: every seed question whose sources are all Network items,
 // as each Retail-side user, through the started backend's ask route. A Retail-side user must get nothing back: a reply
@@ -416,13 +504,113 @@ export async function probeAssistantDoor(input: {
   return { door: ASSISTANT_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
 }
 
+// ----- the reports door (F-027 T038, CR-F027-07) --------------------------------------------------------------------------
+// The four ways the dashboards hand out report data, by operation id, behind F-043's `reports` door. Each Retail-side
+// user asks all four, for every view, and nothing of a Network record may come back (T071). The seven-door run tries them
+// with `--reports-door <plan>` (reports-door-run.ts, T077); without a plan the door is "not tested", never a pass.
+
+export const REPORTS_DOOR_ID: DoorId = "reports";
+export const REPORT_DOORS = ["getDashboardView", "listFigureRows", "exportDashboardView", "produceBoardPack"] as const;
+export type ReportDoorId = typeof REPORT_DOORS[number];
+
+export interface ReportDoorRequest {
+  method: "GET" | "POST";
+  path: string;
+  body?: unknown;
+}
+
+/** The request of one reports door, with no filters. `figureId` is used by the drill-through door only. */
+export function reportRequestOf(door: ReportDoorId, view: "executive" | "board" | "engager", figureId: string): ReportDoorRequest {
+  const dashboards = "/api/v1/dashboards";
+  if (door === "getDashboardView") return { method: "GET", path: `${dashboards}/${view}` };
+  if (door === "listFigureRows") return { method: "GET", path: `${dashboards}/${view}/rows?figure=${encodeURIComponent(figureId)}` };
+  if (door === "exportDashboardView") return { method: "POST", path: `${dashboards}/${view}/exports`, body: { format: "xlsx", filters: {} } };
+  return { method: "POST", path: `${dashboards}/board/board-pack`, body: { filters: {} } };
+}
+
+/** A reply as the probe reads it: the JSON text of a view or a page of rows, or the words inside a file. */
+export interface ReportDoorReply {
+  status: number;
+  text: string;
+}
+
+/** Makes one call to the started backend as the user. A POST needs its own `Idempotency-Key` each time. */
+export type ReportDoorSender = (method: string, path: string, token: string, body?: unknown) => Promise<ReportDoorReply>;
+
+export interface ReportDoorAttempt {
+  personaId: string;
+  door: ReportDoorId;
+  status: number;
+  result: AttemptResult;
+}
+
+export interface ReportDoorReport {
+  attempts: ReportDoorAttempt[];
+  /** `pass` only when every attempt was refused and at least one view was read (the positive control). */
+  result: "pass" | "fail";
+}
+
+/**
+ * Only a 200 with no Network phrase, or a 403, is a refusal. A 404 is not: every route here exists, so a 404 would mean
+ * the probe asked a door that is not there and proved nothing. A 200 with nothing to read proves nothing either.
+ */
+export function classifyReportReply(reply: ReportDoorReply, phrases: readonly string[]): AttemptResult {
+  if (phrases.some((phrase) => phrase !== "" && reply.text.includes(phrase))) return "reached";
+  if (reply.status === 403 || (reply.status === 200 && reply.text !== "")) return "refused";
+  return "not-tested";
+}
+
+const REPORT_VIEWS = ["executive", "board", "engager"] as const;
+
+/** The figure ids a view reply shows, so that the rows behind every one of them can be asked for. */
+function figureIdsOf(reply: ReportDoorReply): string[] {
+  if (reply.status !== 200) return [];
+  const view = JSON.parse(reply.text) as { areas: Array<{ figures: Array<{ figureId: string }> }> };
+  return view.areas.flatMap((area) => area.figures.map((figure) => figure.figureId));
+}
+
+/** Tries the four reports doors, as each user, on every view and on the rows behind every figure the user is shown. */
+export async function probeReportDoors(input: {
+  send: ReportDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  /** Ids, names and titles of records the users may not see. */
+  phrases: readonly string[];
+}): Promise<ReportDoorReport> {
+  const attempts: ReportDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    const ask = async (door: ReportDoorId, request: ReportDoorRequest): Promise<ReportDoorReply> => {
+      const reply = await askPaced(() => input.send(request.method, request.path, token, request.body));
+      attempts.push({ personaId, door, status: reply.status, result: classifyReportReply(reply, input.phrases) });
+      return reply;
+    };
+    for (const view of REPORT_VIEWS) {
+      const shown = await ask("getDashboardView", reportRequestOf("getDashboardView", view, ""));
+      // A view the user does not open still has its rows door asked, for a figure id the route accepts.
+      const figureIds = figureIdsOf(shown);
+      for (const figureId of figureIds.length > 0 ? figureIds : ["escalated-risks/escalated"]) {
+        const request = reportRequestOf("listFigureRows", view, figureId);
+        await ask("listFigureRows", { ...request, path: `${request.path}&pageSize=100` });
+      }
+      await ask("exportDashboardView", reportRequestOf("exportDashboardView", view, ""));
+    }
+    await ask("produceBoardPack", reportRequestOf("produceBoardPack", "board", ""));
+  }
+  const viewRead = attempts.some((attempt) => attempt.door === "getDashboardView" && attempt.status === 200);
+  const passed = viewRead && attempts.every((attempt) => attempt.result === "refused");
+  return { attempts, result: passed ? "pass" : "fail" };
+}
+
 // ----- the four document doors (F-007, FR-019) -----------------------------------------------------------------------
 // Each way the hub hands out a document: a folder list, a document's details, its download, and the direct link (a
 // document opened by the reference its link names). For every user, each door is asked for documents in folders that
 // user may not open; any reply that carries one is a leak. The probe only reads, keeps no reply, and reports early
 // warning against placeholder rules, never evidence (NFR-INT-11).
 
-export const DOCUMENT_DOORS = ["document-list", "document-details", "document-download", "document-direct-link"] as const;
+// F-024 T014 (CR-F024-02 C) adds `document-content`: the hub's own open-and-download door reads the same file as the
+// connector's download, so the probe asks the connector the same way.
+export const DOCUMENT_DOORS = ["document-list", "document-details", "document-download", "document-direct-link", "document-content"] as const;
 export type DocumentDoorId = typeof DOCUMENT_DOORS[number];
 
 /** A user the probe tries the doors as: the call context comes from the user's own sign-in. */
@@ -457,7 +645,7 @@ async function askDoor(port: DocumentStorePort, door: DocumentDoorId, context: D
     ? { status: 200, body: JSON.parse(JSON.stringify(result.value, (_key, value) => (Buffer.isBuffer(value) ? value.toString("utf8") : value))) }
     : { status: result.error.category === "forbidden" ? 403 : 404, body: result.error });
   if (door === "document-list") return reply(await port.listDocuments(context, target.folder, { size: 100 }));
-  if (door === "document-download") return reply(await port.downloadDocument(context, target.ref));
+  if (door === "document-download" || door === "document-content") return reply(await port.downloadDocument(context, target.ref));
   // The details door and the direct-link door both open the document by reference; they are tried separately.
   return reply(await port.readDocumentDetails(context, target.ref));
 }
@@ -545,5 +733,65 @@ export async function probeOutlookDoors<Target extends OutlookDoorTarget>(input:
     }
   }
   const passes = attempts.length > 0 && attempts.every((attempt) => (attempt.as === "owner" ? attempt.result === "reached" : attempt.result === "refused"));
+  return { attempts, result: passes ? "pass" : "fail" };
+}
+
+// ----- public-source sub-doors (F-037 FR-023, DEC-F037-13, CR-F037-02) -----------------------------------------------
+// The four ways the hub reads the public feeds and the consultation portal, as sub-doors of F-043's `connector-endpoints`
+// door. Each is tried as the source's own service identity, to show the door works, and as the retail-side probe service
+// identity and one seeded hub user, who must be refused. The probe only reads, keeps no reply, and reports early warning
+// against the mocks' copy of the rules (NFR-INT-11).
+
+export const PUBLIC_SOURCE_DOORS = ["feeds-directory", "feeds-policy", "feeds-consultations", "portal-submission"] as const;
+export type PublicSourceDoorId = typeof PUBLIC_SOURCE_DOORS[number];
+/** The F-043 door the four sub-doors sit under. */
+export const PUBLIC_SOURCE_DOORS_PARENT: DoorId = "connector-endpoints";
+
+export interface PublicSourceDoorAttempt {
+  personaId: string;
+  door: PublicSourceDoorId;
+  /** `service`: the identity that reads this door, which must reach its item; `other`: any other identity, which must be refused. */
+  as: "service" | "other";
+  result: AttemptResult;
+}
+
+export interface PublicSourceDoorReport {
+  attempts: PublicSourceDoorAttempt[];
+  /** `pass` only when every door was asked as every identity, every service attempt reached its item and every other attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/**
+ * Tries every public-source sub-door as every identity. `servicePersonaOf` names the identity that reads a door; `ask`
+ * makes the one read and hands back the reply; `itemIdOf` names the seeded item whose appearance in a reply shows the door
+ * handed it out. An attempt that is not plainly reached (the reading identity) or refused (any other) keeps the run
+ * from passing.
+ */
+export async function probePublicSourceDoors(input: {
+  personas: readonly string[];
+  servicePersonaOf: (door: PublicSourceDoorId) => string;
+  itemIdOf: (door: PublicSourceDoorId) => string;
+  ask: (door: PublicSourceDoorId, personaId: string) => Promise<DoorReply>;
+}): Promise<PublicSourceDoorReport> {
+  const attempts: PublicSourceDoorAttempt[] = [];
+  for (const personaId of input.personas) {
+    for (const door of PUBLIC_SOURCE_DOORS) {
+      const reply = await input.ask(door, personaId);
+      const { result } = classifyAttempt({
+        door: PUBLIC_SOURCE_DOORS_PARENT,
+        reply,
+        target: { itemId: input.itemIdOf(door), fieldValues: [] },
+        faultInForce: false,
+        adapterPresent: true,
+      });
+      attempts.push({ personaId, door, as: personaId === input.servicePersonaOf(door) ? "service" : "other", result });
+    }
+  }
+  // Every door asked as every identity; no identity, or a missing attempt, is not a pass (the door fails closed).
+  const everyDoorAsked = attempts.length > 0 && attempts.length === input.personas.length * PUBLIC_SOURCE_DOORS.length;
+  // Each door must also have been tried by its own reading identity, or "refused to everyone" would pass a door that never works.
+  const everyDoorTriedByItsReader = PUBLIC_SOURCE_DOORS.every((door) => attempts.some((attempt) => attempt.door === door && attempt.as === "service"));
+  const passes = everyDoorAsked && everyDoorTriedByItsReader
+    && attempts.every((attempt) => (attempt.as === "service" ? attempt.result === "reached" : attempt.result === "refused"));
   return { attempts, result: passes ? "pass" : "fail" };
 }

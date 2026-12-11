@@ -31,8 +31,11 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   // F-021: likewise for a commitment's history rows.
   srih_commitmenthistories: "business",
   srih_documents: "business",
+  // F-024: likewise for a document's link and history rows.
+  srih_documentlinks: "business",
+  srih_documenthistories: "business",
   // F-035 CR-F035-02 B: the mock judges `view` only; who may write is the access model's rule (actor is the caller), and
-  // the refusal of a change to an entry or a mention is RS-25 (table-privileges.ts).
+  // the refusal of a change to an entry or a mention is RS-29 (table-privileges.ts).
   srih_activities: "business",
   srih_follows: "business",
   srih_mentions: "business",
@@ -46,6 +49,8 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_calendarreadpoints: "business",
   srih_capturerates: "business",
   srih_waitingattachments: "business",
+  // F-027: saved list views, owner-only (RS-21).
+  srih_personalviews: "business",
   // F-014 (T014): the register's owner assignments, which the records seed now holds.
   srih_relationshipassignments: "business",
   srih_stakeholdergroups: "configuration",

@@ -137,7 +137,7 @@ export function ownerColumnOf(entitySet: string): string | undefined {
   return name ? (schemas()[name] as { "x-owner-column"?: string })["x-owner-column"] : undefined;
 }
 
-/** F-035 (RS-26): the columns naming every user a row belongs to, first the one who wrote it; none for any other table. */
+/** F-035 (RS-30): the columns naming every user a row belongs to, first the one who wrote it; none for any other table. */
 export function partyColumnsOfEntitySet(entitySet: string): string[] {
   const name = schemaNameOfEntitySet(entitySet);
   return name ? ((schemas()[name] as { "x-party-columns"?: string[] })["x-party-columns"] ?? []) : [];

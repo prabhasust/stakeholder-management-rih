@@ -29,8 +29,16 @@ export interface PackItem {
     | "capture-item" | "calendar-opt-in" | "calendar-read-point" | "capture-rate"
     // F-021 (T024): a commitment's history of due date, owner and status changes.
     | "commitment-history"
+    // F-037 (CR-F037-05, ADR-F037-04): the public feeds (SYS-013) and the consultation portal (SYS-023).
+    | "directory-change" | "policy-item" | "consultation" | "submission"
+    // F-040: a record that exists only to be referred to by a message, and a message about it. Seeded to SYS-020 only.
+    | "hub-event-record" | "hub-event-message"
     // F-035 (T009): the feed's entries, follows, mentions and noted marks.
     | "activity" | "follow" | "mention" | "noted-mark";
+  /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
+  hubEventRecord?: HubEventRecordDetail;
+  /** `hub-event-message` only (F-040). */
+  hubEventMessage?: HubEventMessageDetail;
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
   hubRecord?: HubRecordMeta;
   /** The seeded hub user accountable for a hub-only record (FR-021). */
@@ -63,7 +71,25 @@ export interface PackItem {
   documentLabel?: DocumentLabelDetail;
 }
 
-export type AuditOperation = "read" | "change" | "export" | "permission_change" | "admin_action";
+/** A commitment, position or risk a message may be about. It holds no title or text; offsets are days from T. */
+export interface HubEventRecordDetail {
+  recordKind: "commitment" | "position" | "risk";
+  recordId: string;
+  dueOffsetDays?: number;
+  submittedOffsetDays?: number;
+  decidedOffsetDays?: number;
+  decision?: "approved" | "returned";
+  escalatedOffsetDays?: number;
+}
+
+export interface HubEventMessageDetail {
+  eventKind: string;
+  aboutItemId: string;
+  eventTimeOffsetMinutes: number;
+  entityRole: "queue" | "topic";
+}
+
+export type AuditOperation ="read" | "change" | "export" | "permission_change" | "admin_action";
 
 /** An audit event of the SYS-010 seed. A staff account is the actor; the object is a pack document. */
 export interface AuditDetail {

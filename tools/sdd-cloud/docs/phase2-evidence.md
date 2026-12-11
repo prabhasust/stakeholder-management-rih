@@ -1,8 +1,11 @@
 # sdd-cloud phase 2 evidence (T036)
 
-**Needs input.** The builder's phase 2 tasks are done (part A). T036 is the owner's: one real
-feature, from its spec stage to its pr gate, in the cloud (parts B and C). The results go in part
-D. Then phase 2 stops for the owner's review; phase 3 waits for that decision.
+**Needs input.** The builder's phase 2 tasks are done (part A); two had faults found in T036 and
+fixed (findings 4 and 5). T036, the owner's, ran F-021 from its spec stage through its pr gate in
+the cloud, and F-021 was merged on 10 Dec (part D). Still the owner's are the pictures check
+record and the phase 2 review. On 10 Dec, about 10:50, the owner asked to start phase 3 if ready
+("are we ready to build the phase 3 sdd-cloud? if so can we start that build"). Phase 3 started
+that day; what is still open is in part E.
 
 ## A. Builder: what phase 2 added (Observed, 9 Dec 2026, at `53f442ca`)
 
@@ -89,21 +92,56 @@ If a stage ends in anything but a gate, `pull` says so (`failed at …`, `stoppe
 `merge-conflict`, `secret-found`); record it in part D and tell the builder. A run that never
 started can be given back with `sdd-cloud cancel <F-NNN>`, then `pull`.
 
-## D. Results (to fill in)
+## D. Results (recorded by the builder, 10 Dec 2026)
 
-Feature: `F-021`, chosen because: `<reason>`.
+**Sources:**
+- The helper's results files, `.local/sdd-cloud-t036/results-20261209.txt` and
+  `results-20261210.txt`. They are git-ignored. **Observed**: I read them.
+- The coordinator's report of 10 Dec. **Data**: I checked it against those files and git.
+- Both files also hold other features' lines, because two helpers wrote to them at once. A line is
+  counted for F-021 only when it names F-021 or its run.
 
-| Stage ending at its gate | Run ID | Job | Result | Execution time | Pull clean | Tree hash | Decision (command) |
-|---|---|---|---|---|---|---|---|
-| spec | | | | | | | |
-| plan | | | | | | | |
-| tasks | | | | | | | |
-| convergence (implement and converge) | | | | | | | |
-| pr | | | | | | | (decided after the pictures check) |
+Feature: `F-021` (Commitments and obligations). The reason for the choice is not recorded here.
 
-- Pictures check at the pr gate: `<n> of <m> pictures differ`; differences worth a note: `<list>`.
-- Peak memory of the heavy executions (Cloud Run console, execution metrics): `<values>`.
-- Anything that needed a laptop step or a fix: `<notes>`.
+Every row came back with `uncommitted-files=0` after `pull`. Times are as the helper measured
+them; tree hashes are shortened.
+
+| Started by | Run ID | Job | Result | Time | Tree |
+|---|---|---|---|---|---|
+| `stage` (spec) | `F-021-20261208T194353-33e9` | sdd-step-light | crashed after its gate; lease broken (finding 1) | 1693 s | n/a |
+| `stage` (spec, again) | `F-021-20261208T204156-919d` | sdd-step-light | awaiting spec | 911 s | `3b10e275` |
+| `approve spec` | `F-021-20261208T210351-ccd9` | sdd-step-light | awaiting plan | 1603 s | `7f0f6f5f` |
+| `reject plan` | `F-021-20261208T214449-5bea` | sdd-step-light | awaiting plan | 318 s | `2de8c14b` |
+| `approve plan` | `F-021-20261208T215245-ce6e` | sdd-step-light | awaiting tasks | 546 s | `a4aba97f` |
+| `stage --merge chore/sdd-factory-setup` | `F-021-20261208T220741-7ec4` | sdd-step-light | awaiting tasks | 378 s | `c737b5f1` |
+| `reject tasks` | `F-021-20261208T221603-fd10` | sdd-step-light | awaiting tasks | 173 s | `f3069f38` |
+| `approve tasks --merge ...` | `F-021-20261208T222720-f970` | sdd-step | `secret-found`; lease broken (finding 2) | 5897 s | n/a |
+| `stage` (implement, again) | `F-021-20261209T012751-a8c0` | sdd-step | awaiting convergence | 25933 s | `6f21e20a` |
+| `approve convergence --merge ...` | `F-021-20261209T094508-05ee` | sdd-step | `merge-conflict`, 45 files; no stage ran | 53 s | `24ac52bb` |
+| `stage` (after the merge on the laptop) | `F-021-20261209T095449-dc93` | sdd-step (`sdd-step-gbj5l`) | awaiting pr | 4209 s | `0deb0a5d` |
+| pr revise round 1 | `F-021-20261209T112210-fa1b` | sdd-step (`sdd-step-c8v82`) | awaiting pr; no packages (finding 4) | 154 s (see below) | `6db5e012` |
+| pr revise round 2, new image | `F-021-20261209T184727-b23c` | sdd-step (`sdd-step-twkfh`) | awaiting pr | 9726 s | `a98ae61e` |
+| pr revise round 3 | `F-021-20261209T215002-7a3f` | sdd-step (`sdd-step-9tngd`) | awaiting pr | 398 s | `d3c70d89` |
+
+**Notes on the table:**
+- **Round 1's time.** The coordinator gave about 238 s for round 1. In the results file, the 238 s
+  line follows round 1's `run=` line but is followed by another feature's `awaiting tasks`. The
+  154 s line is followed by `F-021: awaiting pr`. I read 154 s as F-021's (Inferred).
+- **The image.** Rounds 2 and 3 ran on the image rebuilt at `prepare` on 10 Dec, 05:44 to 05:50:
+  build 344 s, apply 51 s, every location in Australia. That image carries the package fix.
+- **Closed.** F-021 passed the code gate and was squash-merged into the base on 10 Dec. Observed in
+  git: `c729b7c7` "Merge F-021: Commitments and obligations (squashed, product owner decision
+  10 Dec)".
+- **Progress tracking.** `peek` worked during run `...dc93`: the helper logged it at 21:20 and
+  21:35 on 9 Dec, naming execution `sdd-step-gbj5l`.
+
+**Not recorded, for the owner:**
+- **The pictures check at the pr gate.** The results files hold no `pictures check` run. Finding 5
+  says a check ran after the merge, and its clean-up failed. The table it writes is in the main
+  checkout's `.sdd/review/F-021/`, which the builder does not read.
+- **Peak memory of the heavy executions.** It is in the Cloud Run console.
+- **Whether any stage of F-021 ran on the laptop.** The merge conflict of `...05ee` was resolved
+  on the laptop; that was a merge, not a stage.
 
 ### T036 findings
 
@@ -162,6 +200,110 @@ positive.**
   `.local/sdd-cloud-t036.sh` on 9 Dec: a refusal's message now goes to the results file before
   the helper stops.
 
+**Finding 4 (9 Dec 2026): a revise round ran without the product's packages.**
+
+- **Observed (coordinator):**
+  - F-021's pr-gate revise round ran as execution `sdd-step-c8v82` (run
+    `F-021-20261209T112210-fa1b`, heavy, about 238 s) and made commit `af113fe56e`.
+  - Its log: `node_modules` was missing, `npm install` needed approval, and `npm test` stopped at
+    "vitest: not found". It changed one test line and stopped.
+- **Cause (Inferred):** only the build loop's test command (`npm ci ...`) installed the packages.
+  `workflows/sdd-revise.yml` has no step that runs it before its agent.
+- **Owner decision (9 Dec, about 22:35, via the coordinator):** "Fix sdd-cloud, then re-run".
+- **Fix (`9f128669` failing tests, `fca8b423` fix; suite 332 passed, 9 skipped):**
+  - Before every revise round and every heavy stage, the job runs `npm ci` in the feature's
+    worktree.
+  - If that fails, no stage runs, and the result is `failed at package set-up (npm ci exited N)`.
+  - It takes effect after the image is rebuilt and applied.
+  - Details are in `implementation-notes.md`, "T036 finding 4".
+- **Re-run (owner):** `prepare`, then send F-021's revise round again.
+- **Open, for a person:** `prompts/apply-feedback.md` asks for `npx vitest run --changed`, but
+  `npx` is not in the agent's allowed tools (Inferred from `agent.env` and
+  `.claude/settings.json`).
+
+**Finding 5 (10 Dec 2026): the pictures check after a merge.**
+
+- **Observed (coordinator):** the check's clean-up failed with
+  "git checkout -- . :(exclude)test-results/ ... pathspec '.' did not match" after F-021's
+  worktree had been merged.
+- **Fix (`85204395` failing test, `a1745f35` fix):** the check now refuses a folder that is no
+  longer its own git worktree, before it runs anything. Otherwise git would act on the main
+  checkout around that folder. This is a laptop command, so it needs no image rebuild. It reaches
+  the main checkout when `chore/sdd-cloud` is next merged into the base.
+
+**Finding 6 (10 Dec 2026): an exported `SDD_HOME`.**
+
+- **Observed (coordinator):** `SDD_HOME=/private/tmp/sdd-cloud-probe`, left in the owner's shell,
+  sent `sdd.py reject` to the probe copy without a warning.
+- **sdd-cloud is not affected:** it sets `SDD_HOME` for every driver call it makes.
+- **The T036 helper** now stops when `SDD_HOME` names another folder.
+- **Open, for a person:** a direct `uv run tools/sdd.py ...` still follows `SDD_HOME` silently.
+  The driver is human-owned.
+
+**Finding 7 (10 Dec 2026): the code gate's G5 record before the merge.**
+
+- **Observed (coordinator):**
+  - The G5 record stays uncommitted in the worktree until `sdd advance` finalises it.
+  - A squash merge done by hand, then `mark-merged`, lost it, and the owner rebuilt it.
+- **Where it belongs:** this is the driver's merge step (human-owned) and the merge done by hand,
+  not sdd-cloud.
+- **Open, for a person:** either finalise the record before a merge done by hand, or have the
+  driver commit it at the code gate.
+
+**Finding 8 (10 Dec 2026, information only):** the showcase's mock credentials expire after
+60 minutes (`mocks/shared/persona.ts:186`). That is in the product, not sdd-cloud.
+
+**Finding 9 (10 Dec 2026): a subagent in a cloud stage was refused Bash.**
+
+- **Observed (coordinator):** F-026's convergence round 2 (run `F-026-20261210T005709-1ac7`,
+  execution `sdd-step-cjhc9`, heavy job).
+  - The builder handed Phase 2 to the `implementer` subagent.
+  - The subagent was refused Bash and wrote nothing.
+  - The run ended at the pr gate with 3 of 63 tasks done.
+  - F-025's cloud build, whose builder used no subagent, was not affected.
+  - The coordinator told F-026's builder not to delegate.
+- **Where the agent's Bash rules come from in the job (Observed in the files, base branch):**
+  - `agent.env`, `SPECKIT_INTEGRATION_CLAUDE_EXTRA_ARGS`:
+    - `--permission-mode acceptEdits`;
+    - `--allowedTools` with eight command patterns, including `npm run *`, `npm ci*`,
+      `npm test*` and `python3 governance/scripts/*`;
+    - `--disallowedTools` for `git push*` and `git commit*`.
+  - `.claude/settings.json`: 17 narrower allow rules, such as `npm test *`, `npm run lint *`
+    and `pytest *`. These do not include `npm run *` or `npm ci`.
+  - Nothing from sdd-cloud. While `laptop_only` is empty (since Q13) the job writes no
+    user-level settings, and `.claude/settings.local.json` is git-ignored, so none travels.
+  - On this laptop, the user-level `~/.claude/settings.json` has no allow rules either.
+- **The subagent:** `.claude/agents/implementer.md` lists `tools: Read, Grep, Glob, Edit, Write,
+  Bash`, with its own PreToolUse hooks (`protect_paths.py`, `guard_content.py`,
+  `guard_bash.py`). Listing a tool makes it available; the docs do not say it grants permission.
+- **Cause: not established.** Two candidates fit what was seen:
+  1. **The subagent did not get the `--allowedTools` rules from the command line.** It then had
+     only the 17 settings rules. In a `claude -p` run, a call that no rule allows is denied.
+     - The Claude Code docs say a subagent runs with "your permission rules" and inherits the
+       permission mode (sub-agents page, read 10 Dec).
+     - They do not say whether rules from command-line flags reach a subagent.
+  2. **The subagent's own `guard_bash.py` hook blocked the commands.** It prints a line starting
+     with `BLOCKED`, which a permission refusal does not.
+  - Trust is Inferred not to be the cause. Project allow rules and a subagent's hooks are
+    unused in an untrusted folder, but the job trusts the restored repository (T067), and the
+    stage's settings check passed.
+  - **Probably not cloud-only (Inferred):** every rule source I can see is the same on the
+    laptop. The exception is a `.claude/settings.local.json` in the main checkout, which I did
+    not read. So a subagent would likely be refused the same way on the laptop.
+- **What settles it:**
+  - The refusal line in F-026's log (`.sdd/logs/F-026.log` after the pull): `BLOCKED` points to
+    the hook; a permission refusal points to the rules.
+  - Or a person runs one subagent call of an allowed command three ways, with
+    `--output-format stream-json`, whose result lists `permission_denials`:
+    - with `--allowedTools` only;
+    - with a settings allow rule only;
+    - with both.
+- **sdd-cloud cannot fix it, and nothing was changed:** the rules are in `agent.env` and
+  `.claude/`, which are human-owned, and live runs use them.
+- **Open, for a person, once the cause is known:** either have builders not delegate to the
+  `implementer` in a stage, or give the subagent the same rules (for example the `agent.env`
+  patterns as allow rules in `.claude/settings.json`), or both.
+
 ### Owner decision, 9 Dec 2026: progress tracking before more cloud builds
 
 The owner's words (coordinator session, about 18:00): "need to add this as a requirement to track
@@ -182,6 +324,33 @@ progress in cloud delegated feature builds".
 T036 is verified when: every gate up to pr was reached and decided with `decide`; each `pull` was
 clean; no local process ran the feature's stages; the cloud's pictures were compared with the
 laptop's at the pr gate and each difference listed. **STOP for owner review.**
+
+## E. Phase 2 status (builder, 10 Dec 2026)
+
+**Ticked in `tasks.md` on 10 Dec, with evidence:**
+- Phase 2: T021 to T035, T061 and T071.
+  - Each task's files exist.
+  - The suite passes on `chore/sdd-cloud` (Observed, 10 Dec).
+  - T035's Terraform checks passed on 9 Dec (part A).
+- Phase 1, whose boxes had also not been ticked: every task except T019.
+  - The owner accepted phase 1 on 8 Dec (`tasks.md`), on `phase1-evidence.md`.
+
+**Open:**
+
+| Task | What is missing | Whose |
+|---|---|---|
+| T036 | the pictures check record at F-021's pr gate (part D); the phase 2 review (STOP) | owner |
+| T072 | its last check, "the owner runs it once at T036's pr gate", is not recorded. A check after the merge failed (finding 5, fixed). F-025 reached its pr gate on 10 Dec and could be the one. | owner |
+| T062 | the in-image check that an agent's call to a laptop-only script is refused was never run (part A). The `laptop_only` list has been empty since Q13, so nothing is denied today. | owner: run it or waive it |
+| T019 (phase 1) | the object store contract suite against the real bucket is not recorded (`phase1-evidence.md`, part C step 7). The bucket backend has served every T036 run since (Inferred). | owner |
+
+**Open items that do not block phase 3:**
+- Finding 1: other post-stage faults still re-run the whole stage.
+- Finding 2: no release path for a confirmed false positive.
+- Finding 3: `records: []`.
+- Finding 4: `npx` is not in the agent's allowed tools.
+- Findings 6 and 7: the driver, for a person.
+- Finding 9: a subagent refused Bash. The cause is to be settled, and the fix is for a person.
 
 ## Sources used
 

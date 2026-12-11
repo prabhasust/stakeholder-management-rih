@@ -4,6 +4,11 @@
 //   2. the data-class map the F-002 filter uses before every send, read from the vendor contract's x-data-class, so
 //      a field's class is written in one place only (API-09, plan feedback 2 item 1).
 // No semantics mapping specification exists for SYS-009 yet (CF-03 gap, data-model §9); this file follows §9's table.
+// F-020 adds a third thing (section 3 below): the capture proposal schema, whose x-data-class gives the class of every field
+// of a capture request, and the version in the header of the capture instruction file.
+import { readFileSync } from "node:fs";
+import Ajv2020 from "ajv/dist/2020";
+import addFormats from "ajv-formats";
 import { TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
 import { loadOpenApiContract, type OpenApiContract } from "../shared/openapi-contract";
 import type { AssistantCitation } from "./port";
@@ -175,4 +180,77 @@ function outgoingDataClassesOf(document: Json): Record<string, string> {
     for (const body of requestBodiesOf(item)) addBodyFields("", body);
   }
   return classes;
+}
+
+// ----- 3. The capture proposal contract and its instruction file (F-020, CR-F020-02) -----
+
+/** The one schema file the connector and the assistant mock both read for the capture event values (SIM-CON-03). */
+export const CAPTURE_CONTRACT_PATH = "specs/020-ai-capture-inbound/contracts/assistant-capture-proposal.schema.json";
+/** The instructions given to the agent's capture topic. Version-controlled, and the only copy in the code (NFR-AI-10). */
+export const CAPTURE_INSTRUCTIONS_PATH = "connectors/assistant/instructions/capture-proposal.md";
+export const CAPTURE_REQUEST_EVENT = "srih.captureProposalRequest";
+export const CAPTURE_PROPOSAL_EVENT = "srih.captureProposal";
+/** Where the request value sits in the activity, so a field's name here is the name the mock logs for it. */
+const REQUEST_VALUE_PREFIX = "activity.value";
+/** The event activity's own name field, which the vendor contract does not list (it lists `activity.type`). */
+const EVENT_NAME_CLASS = { "activity.name": "general" } as const;
+const VERSION_LINE = /^Version:\s*(\d+\.\d+\.\d+)\s*$/;
+
+export interface CaptureContract {
+  path: string;
+  /** The class of every field of the request value, keyed by its path (`activity.value.from.address`), plus `activity.name`. */
+  requestClasses: Readonly<Record<string, string>>;
+  /** The schema file as parsed, for the reader's projection. */
+  document: Json;
+  /** Why `value` is not a `CaptureProposalRequestValue`; empty when it is. */
+  validateRequest(value: unknown): string[];
+  /** Why `value` is not a `CaptureProposalReplyValue`; empty when it is. */
+  validateReply(value: unknown): string[];
+}
+
+/** Loads the capture schema file. A scalar with no `x-data-class` stops the load, as for the vendor contract. */
+export function loadCaptureContract(path: string = CAPTURE_CONTRACT_PATH): CaptureContract {
+  const document = JSON.parse(readFileSync(path, "utf8")) as Json;
+  const definitions = document.$defs as Record<string, Json>;
+  const unclassed: string[] = [];
+  const requestClasses = { ...classesOfValue(REQUEST_VALUE_PREFIX, definitions.CaptureProposalRequestValue, definitions, unclassed), ...EVENT_NAME_CLASS };
+  classesOfValue("reply", definitions.CaptureProposalReplyValue, definitions, unclassed);
+  if (unclassed.length > 0) throw new Error(`The capture proposal contract has fields with no x-data-class, so the connector does not start: ${unclassed.join(", ")}`);
+
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  addFormats(ajv);
+  ajv.addSchema(document);
+  const checker = (definition: string) => (value: unknown): string[] => {
+    const validate = ajv.getSchema(`${String(document.$id)}#/$defs/${definition}`);
+    if (!validate) throw new Error(`The capture proposal contract has no ${definition}`);
+    return validate(value) ? [] : (validate.errors ?? []).map((problem) => `${problem.instancePath || "/"} ${problem.message ?? "is invalid"}`);
+  };
+  return { path, requestClasses, document, validateRequest: checker("CaptureProposalRequestValue"), validateReply: checker("CaptureProposalReplyValue") };
+}
+
+/** The class of each scalar under `schema`, keyed by path; an array's items are written `[]`. A scalar with no class is listed in `unclassed`. */
+function classesOfValue(path: string, schema: Json, definitions: Record<string, Json>, unclassed: string[]): Record<string, string> {
+  const field = typeof schema.$ref === "string" ? { ...definitions[schema.$ref.replace("#/$defs/", "")], ...schema } : schema;
+  if (field.properties) {
+    return Object.assign({}, ...Object.entries(field.properties as Record<string, Json>).map(([name, property]) => classesOfValue(`${path}.${name}`, property, definitions, unclassed)));
+  }
+  if (field.items) return classesOfValue(`${path}[]`, field.items as Json, definitions, unclassed);
+  if (typeof field["x-data-class"] === "string") return { [path]: field["x-data-class"] };
+  unclassed.push(path);
+  return {};
+}
+
+/** The path of every field a request value carries, in the form of `requestClasses`; an empty array or object adds none. */
+export function captureFieldPaths(value: unknown, path: string = REQUEST_VALUE_PREFIX): string[] {
+  if (Array.isArray(value)) return [...new Set(value.flatMap((item) => captureFieldPaths(item, `${path}[]`)))];
+  if (typeof value === "object" && value !== null) return Object.entries(value).flatMap(([name, inner]) => captureFieldPaths(inner, `${path}.${name}`));
+  return [path];
+}
+
+/** The version in the header of the capture instruction file; a file with no version stops the connector (NFR-AI-10). */
+export function loadCaptureInstructionsVersion(path: string = CAPTURE_INSTRUCTIONS_PATH): string {
+  const header = readFileSync(path, "utf8").split("\n").slice(0, 10);
+  const version = header.map((line) => VERSION_LINE.exec(line)?.[1]).find((found) => found !== undefined);
+  if (!version) throw new Error(`The capture instruction file ${path} has no "Version: x.y.z" line in its header, so the connector does not start.`);
+  return version;
 }

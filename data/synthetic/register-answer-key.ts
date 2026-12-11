@@ -64,6 +64,8 @@ function indexOf(items: readonly ItemRow[]) {
     people: new Map(of("contacts").map((entry) => [entry.id, entry])),
     interactions: new Map(of("srih_interactions").map((entry) => [entry.id, entry])),
     links: of("srih_links"),
+    /** The commitments, issues and risks the pages list as linked (F-026 added them to this key). */
+    artefacts: all.filter((entry) => ["srih_commitments", "srih_issues", "srih_risks"].includes(entry.entitySet)),
     assignments: of("srih_relationshipassignments"),
   };
 }
@@ -116,6 +118,11 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
   const tree = (user: SeededHubUserEntry, focus: string) => ({
     focus, ancestors: [...visibleAncestors(user, focus)].reverse(), descendants: sees(user, index.organisations.get(focus)) ? descendants(user, focus) : {}, truncated: false,
   });
+  /** The ids of the records of one table that the user may open and that a link the user may see joins to one of these people. Every status counts (Q2). */
+  const linkedIds = (user: SeededHubUserEntry, entitySet: string, personIds: readonly string[]) => index.artefacts
+    .filter((artefact) => artefact.entitySet === entitySet && artefact.row.statecode !== ARCHIVED && sees(user, artefact)
+      && index.links.some((link) => link.row._srih_artefact_value === artefact.id && personIds.includes(String(link.row._srih_person_value)) && sees(user, link)))
+    .map((artefact) => artefact.id).sort();
   const record = (user: SeededHubUserEntry, held: Held) => {
     const isOrganisation = held.entitySet === "accounts";
     const peopleIds = isOrganisation
@@ -125,7 +132,7 @@ export function createRegisterAnswerKey(inputs: RegisterAnswerKeyInputs): Regist
     const nearestVisible = unit === undefined ? undefined : sees(user, index.organisations.get(unit)) ? unit : visibleAncestors(user, unit)[0] ?? null;
     return {
       id: held.id, found: sees(user, held), lastContact: sees(user, held) ? lastDateOf(confirmedLinksOf(user, peopleIds)) : null,
-      commitments: [], issues: [], risks: [], documents: [],
+      commitments: linkedIds(user, "srih_commitments", peopleIds), issues: linkedIds(user, "srih_issues", peopleIds), risks: linkedIds(user, "srih_risks", peopleIds), documents: [],
       ...(isOrganisation
         ? { earlierName: (held.row.srih_earliername as string | undefined) ?? null, nameChangedOffsetDays: held.row.srih_namechangedon ? -plan.rename.daysBeforeT : null, rollUpComplete: true }
         : { visibleOrganisation: nearestVisible ?? null }),
