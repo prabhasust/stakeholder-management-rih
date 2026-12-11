@@ -30,15 +30,15 @@ describe("T-AUSE-07 who the pick-up marks", () => {
       entry("00000000-0000-5000-8000-000000000005", [ENGAGER_GROUP, ADMIN_GROUP]),
       entry("00000000-0000-5000-8000-000000000006", ["some-other-group"]),
     );
-    expect(businessRoleHoldersOf(record, MAPPING).sort()).toEqual(["00000000-0000-5000-8000-000000000001", "00000000-0000-5000-8000-000000000005"]);
+    expect(businessRoleHoldersOf(record.entries.values(), MAPPING).sort()).toEqual(["00000000-0000-5000-8000-000000000001", "00000000-0000-5000-8000-000000000005"]);
   });
 
   it("us5_s3 a leaver is marked in the weeks held and not after: a record that no longer holds them gives no mark", () => {
     const held = recordOf(entry("00000000-0000-5000-8000-000000000001", [ENGAGER_GROUP]));
     const left = recordOf(entry("00000000-0000-5000-8000-000000000001", [ENGAGER_GROUP], false));
-    expect(businessRoleHoldersOf(held, MAPPING)).toHaveLength(1);
-    expect(businessRoleHoldersOf(left, MAPPING)).toEqual([]);
-    expect(businessRoleHoldersOf(recordOf(), MAPPING)).toEqual([]);
+    expect(businessRoleHoldersOf(held.entries.values(), MAPPING)).toHaveLength(1);
+    expect(businessRoleHoldersOf(left.entries.values(), MAPPING)).toEqual([]);
+    expect(businessRoleHoldersOf(recordOf().entries.values(), MAPPING)).toEqual([]);
   });
 });
 

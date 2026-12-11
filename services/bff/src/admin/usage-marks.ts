@@ -15,19 +15,28 @@ import { weekStartOf } from "../../../../packages/canonical-model/weeks";
 import type { HubRoleId } from "../../../../packages/navigation-catalogue";
 import { rolesHeldBy } from "../auth/hub-roles";
 import type { HubGroupRolesEntry } from "../config/environment-profile";
-import type { MembershipRecord } from "../directory-access/membership-record";
 
 /** The roles a pilot user holds (F-006 `role-identifiers.json`). The hub administrator and the other support roles are not pilot users. */
 export const BUSINESS_ROLES: readonly HubRoleId[] = ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"];
 
 export const holdsBusinessRole = (roles: readonly HubRoleId[]): boolean => roles.some((role) => BUSINESS_ROLES.includes(role));
 
+/**
+ * The three facts the marker needs about one account the last directory pick-up saw. Privacy threat P-01: only the decision and
+ * the start reach the membership record, so the start hands over these fields and this file never sees the record itself.
+ */
+export interface PickedUpAccount {
+  directoryObjectId: string;
+  accountEnabled: boolean;
+  groupIds: Iterable<string>;
+}
+
 /** The directory object ids of the enabled accounts whose hub groups give a business role. A leaver (disabled) is never one. */
-export function businessRoleHoldersOf(record: MembershipRecord, hubGroupRoles: readonly HubGroupRolesEntry[]): string[] {
+export function businessRoleHoldersOf(accounts: Iterable<PickedUpAccount>, hubGroupRoles: readonly HubGroupRolesEntry[]): string[] {
   const holders: string[] = [];
-  for (const entry of record.entries.values()) {
-    if (!entry.accountEnabled) continue;
-    if (holdsBusinessRole(rolesHeldBy([...entry.groupIds], hubGroupRoles))) holders.push(entry.directoryObjectId);
+  for (const account of accounts) {
+    if (!account.accountEnabled) continue;
+    if (holdsBusinessRole(rolesHeldBy([...account.groupIds], hubGroupRoles))) holders.push(account.directoryObjectId);
   }
   return holders;
 }

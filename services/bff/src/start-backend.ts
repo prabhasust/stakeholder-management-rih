@@ -118,9 +118,10 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     mark: markWeeklyActivity, now: () => clock.now(), writeDiagnosticLine: (line) => { process.stdout.write(`${line}\n`); },
   });
   // D-09: after each successful pick-up, every enabled business-role holder is marked for the current week. It is not waited for.
-  // Added before the first read, so the first read marks too; a mark already there is no change.
+  // Added before the first read, so the first read marks too; a mark already there is no change. Only the accounts in the
+  // record are handed over, so the usage marks never reach the membership record itself (privacy threat P-01).
   if (usageMarker !== undefined) {
-    directoryPickup.afterSuccessfulPickup(() => usageMarker.markHolders(businessRoleHoldersOf(directoryPickup.record(), profile.identity.hubGroupRoles)));
+    directoryPickup.afterSuccessfulPickup(() => usageMarker.markHolders(businessRoleHoldersOf(directoryPickup.record().entries.values(), profile.identity.hubGroupRoles)));
   }
 
   const certificate = readFileSync(options.certificatePath);
