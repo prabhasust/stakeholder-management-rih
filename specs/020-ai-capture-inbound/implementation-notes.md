@@ -689,3 +689,26 @@ The round-2 decision to move the 3 document traps into emails or meetings is wit
   `threat-model.md`, `tasks.md` and the other F-020 plan documents, the ADRs and change requests under
   `specs/020-ai-capture-inbound/architecture/`, and `governance/decisions/WVR-F020-01-ai-suggestion-log-writer.md`
   still say RS-24 (now RS-28) and architecture section 20 (now 26).
+- **Fixes after the merge (Observed):** `1074d381fa` F-026 TS-16 and `d838f04112` F-024 TS-31 fr_030 leave out the F-020
+  capture items from their "new items" sets, as they already leave out the F-024 rows and F-037 kinds. **For the F-024
+  and F-026 owners to confirm.**
+- **Checks (Observed, 11 Dec):** `npx --no-install tsc --noEmit` exit 0; `-p apps/web/tsconfig.json` exit 0; `npm run
+  build` exit 0; `npx --no-install eslint apps services connectors mocks packages scripts tests data/synthetic --ext
+  .ts,.tsx,.js,.jsx` exit 0 and `scripts/check-token-use.ts` 0 findings (`npm run lint` itself exits 1 in this worktree
+  only because `./node_modules/.bin/eslint` is not there). `npm test` over the F-020 unit and contract files, the
+  `tests/integration/*pack*` files, capture-pack, framework-pack-items, local-start-simulation, start-command,
+  foundation-scan and the records rule files (38 files): before the two fixes 10 failed, 467 passed. Left red: 6 files
+  stop at `startSystem()` on the missing review record `directory-review-GEN-028.yaml` (expected until the product owner
+  writes it); `f009-pack` TS-F009-GEN-02 (2) builds from an empty log, so it takes the config id `GEN-009-R19` while the
+  committed files carry `GEN-009-R18` (clears at the second base merge after F-040); and the item below.
+- **DECISION NEEDED (not fixed): F-024 TS-31 `syn_chk_02` "every earlier pack item is as it was" fails.** Since the merge,
+  the F-024 test checks the 2,071 items of pack 2.16.0, and F-020 changes them by design (T015 ASSUMPTION placement,
+  and its capture plan cases): (a) 25 items are put in the middle of the pack, in the F-018 block (11 mails and a meeting
+  of `capture-plan.json`, `CAP-MAIL-B3` to `CAP-MAIL-F10C` and `CAP-CAL-F9`, at positions 1903 to 1935, and 14 capture
+  items `PACK-CAI-8022` to `PACK-CAI-8035`); (b) 28 source items change: 13 hard cases and 1 trap moved to capturable
+  carriers, so 14 `SRC-` items gained a phrase and 14 lost one (9 meetings, 14 emails, 5 documents). Every other earlier
+  item is byte for byte as on the base, in order (Observed). SYN-SEED-01 says new items go last and no earlier item
+  moves. Options: (1) accept the F-020 changes by a decision, as DEC-F027-01 and DEC-F027-03 did for F-027, and change
+  the F-024 digest the F-027 way (without the 25 items and the 28 phrase changes); (2) change F-020 so that its plan
+  cases and capture items are appended last and the base carriers are kept (changes the F-020 answer key and hard case
+  placement, T015).
