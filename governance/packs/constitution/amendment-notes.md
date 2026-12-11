@@ -1,75 +1,85 @@
-# Constitution Amendment Notes: F-035 Replanning (Activity feed and light social features)
+# Constitution Amendment Notes: F-034 Replanning (Administration)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
 (both SHA-256 `b181f3125d7d…`, **Observed**).
 
-**For a person to look at first:** follow-up 1 below. Many F-035 tests were written after their
-code. Each one was reported as a P10 gap, but none was ever seen to fail.
+**Look at this first:** follow-up 1. F-034 is the eighth feature in a row whose seed growth
+broke older tests that pin the whole pack. The rule that covers it (P10, answer key) already
+exists. Nobody owns the backlog item that would move those tests onto the answer key.
 
 ## Test applied
 
-`prompts/replan.md` allows an amendment only for (a) a recurring failure the principles did not
-prevent, (b) a decision every later feature must follow, or (c) a principle that proved wrong or
-unworkable. The default is no change, and a MUST is never loosened.
+`prompts/replan.md` allows an amendment only for one of these:
+
+- (a) a recurring failure the principles did not prevent;
+- (b) a decision every later feature must follow;
+- (c) a principle that proved wrong or unworkable.
+
+The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed (Observed by reading the files)
 
-- In full: `reviews/pr-review.md` (pass 1), `tasks.md` Phase 11 and Phase 12 (Convergence),
-  the G5 record's notes.
-- In part: `implementation-notes.md` (the GAP, ASSUMPTION and OPEN entries, run 10 and the
-  close-out run).
-- Not read: `spec.md`, `plan.md`, `analysis.md` (hashed only).
-- **Convergence:** one task, T085. FS-DQ-05 (the weekly digest is out of scope) had a task but
-  no test that named it. This is a traceability gap on an out-of-scope requirement. It is a
-  single case, and `check_traceability.py` found it, so the control worked.
+- Read in full: `tasks.md` Phase 12 and Phase 13 (Convergence) and `implementation-notes.md`.
+  Also the G5 approval notes and the verdict and blocking lines of `reviews/pr-review.md`.
+- Not read: `spec.md`, `plan.md`, `analysis.md` (only `analysis.md` was hashed).
+- **Convergence (T041 to T043):** three gaps, none of a new kind.
+  - T041 was a stored-value conflict with merged F-021. The merged contract won (DEC-F034-COORD-03).
+  - T042 was two sources for interaction types. The rows became the one source (FR-026,
+    DEC-F034-COORD-04 and COORD-10).
+  - T043 was a full-suite run that was never finished in one pass. It was closed at G5 by the
+    cloud gate suite plus targeted re-runs.
 
-Checks run in this stage: `check_gate.py --gate G0` (passed). No test was run. Test results below
-come from the files (**Inferred**).
+Checks run in this stage: `check_gate.py --gate G0` passed. No test was run. The test results
+below come from the files (**Inferred**).
 
 ## Lessons looked at
 
-| Lesson | Where | Why not a constitution change |
+| Lesson | Where | Why it is not a constitution change |
 |---|---|---|
-| Many tests were written after their code and never seen to fail (T006, T007, T027 to T029, T034, T042, T044 to T053, T058, T063, T067, T078 and others) | Notes, "GAP (P10)" entries | P10 (1.1.1) already says a test never seen to fail "does not meet this principle: report it as a P10 gap for the code gate to decide". Each one was reported. The principle worked as written, but the work was done in the wrong order. Adding text would not change that; a control would. See follow-up 1 |
-| An owner decision (DEC-F035-COORD-04, post cards) was made mid-build with no spec, CR or task | PR review blocking 2; G5 notes | One instance. It was settled through the existing route: owner option A, test first (`FeedInteractionCard.test.tsx` failed first), pictures under P21, and the rest went to CR-F035-07. Article 8 and Part C already cover changes to approved artifacts |
-| Pack growth broke other features' tests that pin the whole pack (`framework-pack-items`, `accountability-pack`, `interaction-pack-items`, `messaging-seed` and others) | PR review "worth fixing"; notes, run 10 | This keeps happening: F-033's follow-up 5 lists six features and asks the next replanning to weigh a rule. Weighed here: P10's answer-key rule (1.6.0) already forbids expected results typed into a test. These are older tests, written before 1.6.0, and merged features are not re-opened. F-035 retyped their values instead of moving them to the answer key. That is a backlog item for the pack owner, not a missing rule. See follow-up 2 |
-| `relationship-budgets` (F-025) failed: 70 store calls against a budget of 62 | PR review blocking 1; G5 | The G5 notes say it fails the same way on the base. It goes to the end-to-end pass under WVR-PERF-01. P12 worked: the failure was blocked and then waived by a person, not hidden |
-| Pack version, mock rule ids, section number and record codes clashed at the base merge (renumbered to 2.27.0, RS-36, RS-37, section 30) | Notes, run 10 | Keeps happening when features are built side by side. F-033's replanning already found it covered by P3 and WVR-SEED-01 |
-| Plan documents left with plan-time numbers | G5 notes; T084 | Housekeeping. A mapping is in `how-to-read-this-change.md`. The architecture rollback was fixed (`80c230f9f`), so P17 was applied |
-| The started system refused the seed without review records | Notes, run 10 | A tooling issue, covered by WVR-SEED-01 |
-| The word "post" is banned in web names (TS-25), so the post card is named `FeedInteractionCard` | Notes, run 10 | A feature-level naming choice. No principle is involved |
+| Older tests pinned to whole-pack values broke when F-034 added seed rows. Examples: `commitment-pack` 109, `relationship-pack` 602, `accountability-pack` 139, `messaging-seed` fingerprints, `commitment-links`, `risk-links`, `capture-many-attachments`, `ai-capture-no-user`. Some values were retyped; later fixes left the F-034 rows out by id (`tests/support/f034-admin-rows.ts`) | Notes: verification rounds, verify-failure round 2, code-gate re-run fixes; G5 | P10's answer-key rule (1.6.0) applies to any test that checks seeded records, so the rule exists. Retyping a count into a test does not meet it. The pinned tests are pre-1.6.0, and merged features are not re-opened. F-033 and F-035 weighed this and came to the same view. Adding text cannot fix a backlog of old tests; a person has to schedule the work. See follow-up 1 |
+| Two sources of truth for interaction types (F-016's setting and F-034's reference rows) | T042; DEC-F034-COORD-04 and COORD-10 | P3 already requires one definition per shared concept, with a change request for any second one. The conflict was settled that way |
+| F-034's stored form for `commitment.reminders` conflicted with merged F-021's object form | T041; DEC-F034-COORD-03 | One instance. P3's reuse rule already says the merged definition wins. P5 contracts held |
+| Pack version, mock rule ids (RS-25 to RS-28, now RS-32 to RS-35), row-id codes and the architecture section number clashed at base merges | Notes: deviations and the base merge | This happens when features are built side by side. F-033 and F-035 already found it covered by P3 and WVR-SEED-01 |
+| The P21 picture run was blocked for several rounds because the shell refused the env-prefix command. It was solved by an npm script (`test:e2e:shots-admin`) | T039 notes | A tool issue, already in memory and the run-command notes. P21 then did its job: 182 pictures, and one real defect found and fixed test first (d7135648f) |
+| P21 named states for row 9 (masked field, failed reference read) were not pictured; accepted at G5 as FU-F034-PICS-01 | G5 notes | P21 lets a case that cannot be met be "recorded with its cause for the code gate to decide". The gate decided. The principle worked as written |
+| `usage-marks.ts` reached the membership record, past the F-009 security allowlist | PR review P-01; G5 | Caught by an existing security test and fixed without changing that test (762a00aec). P6 and P7 held |
+| `ai-capture-no-user` was changed to compare ids before and after, rather than expect zero rows | DEC-F034-COORD-11, approved by the owner as security lead | A security-test change made by a person's decision. A planted extra row still fails it, so nothing was loosened. One instance |
 
 ## Decisions every later feature must follow
 
-None needs constitution text. The shared feed card (`apps/web/src/shared/feed/`), the header
-action and tab registries (`record-header-actions.ts`, `registeredTabsOf`) and RS-36 and RS-37
-are F-035's design. Later features reuse them under P3.
+None of them needs constitution text. Later features reuse these F-034 designs under P3:
+
+- the reference-value rows as the one source for pick lists (FR-026);
+- the admin section registry (`registerAdminSection`);
+- the settings catalogue (`packages/settings-catalogue/`);
+- mock rules RS-32 to RS-35.
 
 ## Outcome
 
 - No version bump, no amendment log row and no change to `constitution.draft.md`.
-  `G1-pack.md` is left as it is, as in earlier no-change replannings. It still describes
-  F-041's amendment (1.6.0).
+- `G1-pack.md` is left as it is, as in earlier no-change replannings. It still describes F-041's
+  amendment (1.6.0).
 - Follow-ups for a person, not for this file:
-  1. **PROPOSAL, tech lead (tasks template owner):** make the order of test-first work
-     checkable. Each build task would name the failing run of its test task (command and
-     failure), and the implementer would not tick a build task until that run is recorded.
-     F-035 reported over 20 P10 gaps, and the code gate accepted them. If a later feature shows
-     the same pattern after such a control exists, the next replanning should weigh whether P10
-     needs a stronger rule.
-  2. **PROPOSAL, pack owner:** move pinned whole-pack expectations in older tests to the answer
-     key (P10, SYN-KEY-06). Each test then checks only its own feature's items. This is now
-     seven features in a row (F-018, F-020, F-024, F-026, F-033, F-040, F-035).
-  3. **Product owner:** CR-F035-07 (participants with role chips, one card per interaction)
-     has no carrier yet.
-  4. **Performance owner:** FU-PERF-DRAFT-OWNER. `relationship-budgets` and F-035's T076 or
-     SC-008 go to the end-to-end pass before F-036 (WVR-PERF-01).
-  5. **Housekeeping:** the base web type check fails on `ProposalPanel.tsx` (F-033's
-     `onenote-page` wording). F-035's plan documents still use plan-time numbers.
-- Still open from earlier rounds: F-033's follow-ups 1 to 6 (git `662f4dc46`), and those of
-  F-020, F-040, F-037, F-027 and F-024 as listed there. Part C rule 6 still says the roadmap "is
-  not present in this checkout" (a patch-level fix).
+  1. **PROPOSAL, pack owner:** move the pinned whole-pack expectations in older tests to the
+     answer key (P10, SYN-KEY-06), so each test checks only its own feature's items. This is now
+     eight features in a row: F-018, F-020, F-024, F-026, F-033, F-040, F-035 and F-034.
+     - F-034's helper `f034RowIdsOf` (`tests/support/f034-admin-rows.ts`) is a per-feature
+       workaround, and the next feature will need its own.
+     - The rule exists, so the gap is ownership, not text. Before 1.6.0, the answer-key gap
+       recurred while each replanning proposed a control and none was built.
+     - If a ninth feature retypes pack values into an older test after this item is assigned,
+       the next replanning should weigh a P10 clause. That clause would say a feature that
+       changes such a test moves its expectation to the answer key.
+  2. **Coordinator:** FU-F034-PICS-01. Picture the row 9 record-page states (masked field,
+     failed reference read).
+  3. **Performance owner:** FU-PERF-DRAFT-OWNER (WVR-PERF-01, end-to-end pass before F-036).
+  4. **Housekeeping:** the web type check fails on the base in `ProposalPanel.tsx` (F-033
+     wording). F-034's plan documents still use plan-time ids (RS-25 to RS-28, section 22,
+     pack 2.19.0).
+- Still open from earlier rounds: F-035's follow-ups 1, 3 and 5 (git `0f786a555`), and F-033's
+  and older rounds' follow-ups as listed there. Part C rule 6 still says the roadmap "is not
+  present in this checkout" (a patch-level fix).
 
 ## Sources used
 
@@ -78,9 +88,9 @@ are F-035's design. Later features reuse them under P3.
 | `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
 | `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/035-activity-feed-and-light/tasks.md` | As merged (`70abf9fd2`) | `1a216de2ac8d` |
-| `specs/035-activity-feed-and-light/implementation-notes.md` | As merged | `51a29ca42c89` |
-| `specs/035-activity-feed-and-light/analysis.md` | As merged (not read) | `689e081cfb51` |
-| `specs/035-activity-feed-and-light/reviews/pr-review.md` | Pass 1, as merged | `56cb979b932e` |
-| `governance/approvals/035-activity-feed-and-light/G5.yaml` | 2026-12-12 | `28d22f1c96ff` |
-| F-033 replanning notes (`amendment-notes.md` at `662f4dc46`) | As committed | see git `662f4dc46` |
+| `specs/034-administration/tasks.md` | As merged (`9619e113d`) | `b9e367b3b91f` |
+| `specs/034-administration/implementation-notes.md` | As merged | `f078a423d561` |
+| `specs/034-administration/reviews/pr-review.md` | As merged (verdict lines read) | `fb7c7482f96c` |
+| `specs/034-administration/analysis.md` | As merged (not read) | `85248e56eaa4` |
+| `governance/approvals/034-administration/G5.yaml` | 2026-12-12 | `f6dac4400114` |
+| F-035 replanning notes (`amendment-notes.md` at `0f786a555`) | As committed | see git `0f786a555` |
