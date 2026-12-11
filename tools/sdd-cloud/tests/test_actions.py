@@ -87,6 +87,15 @@ def test_fr27_a_failed_build_step_is_retried_in_the_heavy_class(step):
     assert (choice.action, choice.stage, choice.stage_class) == ("retry", f"retry:{step}", "heavy")
 
 
+@pytest.mark.parametrize("step", ["build:implement:1", "build:converge-check:2", "build:repair:1"])
+def test_fr27_a_step_that_fails_in_a_later_loop_round_retries_its_loop(step):
+    # The engine names the steps of a loop's second and later rounds <loop>:<step>:<round>, and
+    # a resume re-runs the loop from its start (docs/proposals/build-rounds.md).
+    choice = choose_action(status_row("failed", step), CONFIG)
+
+    assert (choice.action, choice.stage, choice.stage_class) == ("retry", "retry:build", "heavy")
+
+
 @pytest.mark.parametrize("status, detail, stage", [
     # Names no workflow has: every real stage is classified (test_stage_classes.py, T065).
     ("rejected", "no-such-gate", "revise:no-such-gate"),

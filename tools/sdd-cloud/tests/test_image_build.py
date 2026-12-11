@@ -231,3 +231,21 @@ def test_gcloudignore_and_gitignore_keep_every_file_the_image_copies(tmp_path):
     assert "tools/sdd-cloud/image/Dockerfile" in tracked
     rules = (REPO_ROOT / ".gitignore").read_text() + "\n" + (REPO_ROOT / ".gcloudignore").read_text()
     assert ignored_by(rules, tracked, tmp_path / "rules") == []
+
+
+def test_every_path_the_dockerfile_copies_is_sent_to_the_build():
+    # Dockerfile.dockerignore sends nothing unless a "!" line lists it, so a COPY of an unlisted
+    # path fails in Cloud Build (T036, 10 Dec: build 3fcf9400 failed on tools/sdd-cloud/prompts).
+    image = MODULE_DIR / "image"
+    sent = [line[1:] for line in (image / "Dockerfile.dockerignore").read_text().splitlines() if line.startswith("!")]
+    copied = []
+    for line in (image / "Dockerfile").read_text().splitlines():
+        if not line.startswith("COPY "):
+            continue
+        words = shlex.split(line)
+        if not words[1].startswith(("--from=", "<<")):
+            copied += words[1:-1]   # every source; the last word is the destination
+
+    assert copied, "no COPY lines found"
+    unsent = [path for path in copied if not any(path == item or path.startswith(item + "/") for item in sent)]
+    assert unsent == [], f"the Dockerfile copies paths the ignore file does not send: {unsent}"

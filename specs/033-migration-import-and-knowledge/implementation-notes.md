@@ -709,3 +709,94 @@ Only this section was added to `implementation-notes.md`. Read "BLOCKED" under R
 **Not run this session:** `npm run type-check` (started, output not seen), `vitest --changed`, the browser smoke set, the full `npm test`, `gitleaks`, `check_residency.py`, `check_graph_scopes.py`, `check_traceability.py`.
 
 **Decision needed from a person:** as in Round 26.
+
+## Base merge before the code gate (11 Dec 2026)
+
+**How to read this change.** `chore/sdd-factory-setup` (501 commits, pack 2.23.0) was merged into the F-033 stage branch.
+Generated data took the base side and was then regenerated with `npm run generate`. Lists, registries, route tables,
+`App.tsx`, `Shell.tsx`, the navigation catalogue and test lists keep both sides, base entries first.
+
+- **Pack version:** F-033 moves from 2.18.0 to **2.24.0**, the next free minor above the base's 2.23.0
+  (`tests/helpers/pack-version.ts` now has `BASE_PACK_VERSION = "2.23.0"`). The F-033 tests that named 2.18.0
+  (`pack-version-migration`, `notes-workbooks-seeds`) now take `PACK_VERSION` from that helper.
+- **Port move, DEC-F033-MERGE-01:** the base holds 3449 (F-027 reports mock) and 3450 (F-037 consultation portal mock).
+  The notes mock (SYS-005, CON-06) moves to **3453** and the workbooks mock (SYS-022, CON-07) to **3454**: the two
+  `DEFAULT_*_MOCK_PORT` values, the CON06 and CON07 simulated-address defaults, the two mock `SPEC.md` files, the
+  `PortPlan` comment and section 27 of the architecture document. The hashed plan documents (ADR-F033-07, CON-06.md,
+  CON-07.md, `notes-workbooks-ports.md`, the two Graph contracts, `research.md`, `quickstart.md`, `tasks.md`, the mock
+  specifications) still say 3449 and 3450; they are left for a person.
+- **Records-mock rule renumbered:** the base took RS-25 to RS-28 (F-024, F-020). F-033's proposal-decision rule moves
+  from RS-25 to **RS-29** (`record-rules.ts`, `description.ts`, `SPEC.md`, `records-mock-rules.test.ts`,
+  `migration-record-tables.test.ts`).
+- **Seed routing renumbered:** the base took R12 to R14 (F-037, F-040). F-033's notes and workbooks routing rules move
+  from R12 and R13 to **R15** and **R16**; no code names them.
+- **Architecture document:** F-033's section moves from 21 to **27** (the base holds 21 to 26).
+- **Access model:** F-033's grants are kept beside F-027's `personal-view` grants. The engager's export stays
+  `own-saved-view` (CR-F033-02 E), which still allows nothing. F-027 has now built saved views (`personal-view`), so
+  whether `own-saved-view` should now mean an F-027 Personal View is **a decision for a person**; nothing was changed.
+- **Name clash:** the base has `exportRouteOf` (F-027 dashboard export); F-033's list export route is imported as
+  `listExportRouteOf` in `server.ts`. The paths do not overlap (`/api/v1/exports...` and `/api/v1/dashboards/...`).
+- **Seed reviews needed (not written):** the regenerated pack asks for directory review `GEN-030` and change-records
+  review `GEN-009-R20` (both pack 2.24.0). They are the product owner's to write.
+
+## Fix: note and transcript texts name cast people by reference (11 Dec 2026; FR-015, SYN-SAF-01)
+
+**Defect.** `PLANNED_PAGES` and `TRANSCRIPT_LINES` in `data/synthetic/migration-answer-key.ts` wrote cast display names
+as literal text (for example the planned name of GOV-001 in NOTE-001), and the ARIA history rows wrote a fixed staff
+email made from a planned name. A build with a supplied name list replaces or rejects planned candidates, but these
+literal names still reached the pack, so `tests/security/supplied-list-leak.test.ts` failed.
+
+**How to read this change.**
+1. `data/synthetic/migration-answer-key.ts`: `withCastNames` (new, beside `castById`) replaces `{GOV-001}` with the
+   name the screened cast holds and `{EVO-001.given}` with its given name only. The page texts and transcript lines now
+   hold only these references. The history rows' staff email is made from the cast name of EVO-001. Every expected
+   value (castPersonId, roles, topics, organisations) is unchanged.
+2. `data/synthetic/notes-items.ts` and `data/synthetic/migration-items.ts`: the page text and the transcript pass
+   through `withCastNames` with the cast of the build; `createNotesItems` now takes the cast, and `generate-pack.ts`
+   passes `registerInputs.cast`, the same screened cast the workbooks and ARIA files already use.
+3. `tests/unit/migration-cast-references.test.ts` (new): the case table holds no cast name, and the names of a renamed
+   cast reach the notes page, the transcript and the history file.
+
+No existing helper fills cast names into free text (other generators read `inventedName` from the cast directly), so
+one small function was added. Organisation names are not screened (`name-screening.ts`: organisation is never used),
+so they stay literal. The default build gives the same names as before: `npm run generate` changed no output.
+
+**Observed results.**
+- Before: `supplied-list-leak.test.ts` exit 1 (1 failed, 2 passed: a rejected candidate name in `pack.json`); the new
+  unit test exit 1 (3 failed).
+- After: both exit 0 (6 passed). `npm run generate` twice: exit 0, no generated file changed. `npm run validate`
+  exit 0. `tsc --noEmit` exit 0. `npm run lint` exit 0.
+- Leak, `f009-pack` and the 32 migration, notes and onenote test files outside `tests/system`: 29 files passed, 5
+  failed. Four need a started system, which stops on the missing seed review record `GEN-030`. One,
+  `notes-workbooks-mock-boundary`, fails on ports 3449 and 3450 in `infra/profiles/proposed/public-sources.simulation.json`,
+  a file this fix does not touch (from the base merge port move).
+
+**Open item for a person.** The ARIA and S&E rows also hold invented names of people who are not in the cast (the new,
+unverified contacts, for example in ARIA-P-006 and R3). They are not drawn through name screening, so a supplied list
+does not check them. Whether they should be is a decision for a person.
+
+## Fix: new-contact names pass name screening like cast names (FR-015, SYN-SAF-01)
+
+Coordinator decision (DLG-001, restrictive): every person name the pack writes goes through the same screening as the
+cast names. This closes the open item above.
+
+**How to read this change.**
+1. `data/synthetic/migration-answer-key.ts`: `NEW_CONTACTS` lists the seven new contacts by source row key (ARIA-P-006,
+   -007, -008, -011, -012, R3, R4), each with its planned name as first candidate and a name group to draw from.
+   `withNewContacts` adds them to the cast through `chooseName`, with the same list, resources and accepted names as the
+   cast, so a rejected planned name is replaced by a seeded draw (FR-012). `newContactCells` writes the chosen first
+   name, surname and work email into the rows. The older ARIA email of GOV-008 (ARIA-P-010, `a.lyndon`) is now made
+   from the screened cast name too. No expected value or id changes.
+2. `data/synthetic/generate-pack.ts`: the migration key, notes pages, workbooks and ARIA files are built with that cast.
+3. Tests: `tests/security/supplied-list-leak.test.ts` puts one new-contact name (ARIA-P-006) in the supplied list and
+   searches every output and the console for its two parts with any short separator (cells, CSV, email);
+   `tests/unit/migration-cast-references.test.ts` passes the renamed cast through `withNewContacts`.
+
+As for F-043's simulation cast, the new contacts' rejections are not added to the pack's screening counts, so the
+default build is unchanged: the planned names pass the test list and `npm run generate` changed no output. A
+replacement name is screened against the list and the cast's full names only; it is not also kept apart from a cast
+person with the same surname and initial (a rare draw, only in a supplied-list build).
+
+**Observed results.**
+- Before: `supplied-list-leak.test.ts` exit 1 (1 failed, 2 passed: the new-contact name in `migration/aria-people.csv`).
+- After: leak and cast-references tests exit 0 (6 passed). See the commit for the full check list.

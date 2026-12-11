@@ -2,7 +2,8 @@
 // case table in migration-answer-key.ts. Every page exists in both forms: the Graph page of onenote-graph.openapi.yaml
 // (realInterfaceForm) and the hub-side seed form (mockSeedForm), with the same title and text (SIM-DAT-10).
 import { hubDaysBeforeT } from "./hub-records";
-import { NOTES_ACCESS_PLANT, PLANNED_PAGES, planUsers, type PlannedPage, type PlanUsers } from "./migration-answer-key";
+import { NOTES_ACCESS_PLANT, PLANNED_PAGES, planUsers, withCastNames, type PlannedPage, type PlanUsers } from "./migration-answer-key";
+import type { CastPerson } from "./register-items";
 import { SIMULATED_FOOTER } from "./simulated-markings";
 import type { SeededUser } from "./seeded-users";
 import type { PackItem } from "./types";
@@ -32,23 +33,25 @@ function seedForm(fields: { notebookRef: string; notebookName: string; sectionRe
 }
 
 /** One planned page as a pack item. The owner is the only viewer: a notebook is in its owner's account (A-04). */
-function pageItem(page: PlannedPage, plan: PlanUsers): PackItem {
+function pageItem(page: PlannedPage, plan: PlanUsers, cast: readonly CastPerson[]): PackItem {
   const owner = (page.owner === "A" ? plan.ownerA : plan.ownerB).hubUserId;
+  // The names come from the screened cast of this build, never from the case table (FR-015, SYN-SAF-01).
+  const text = withCastNames(page.text, cast);
   const castPeople = page.expected.people.map((person) => person.castPersonId);
   return {
-    itemId: page.itemId, kind: "notes-page", scope: "network", sensitivity: page.sensitivity, dataClass: page.text === "" ? "general" : "opinion",
+    itemId: page.itemId, kind: "notes-page", scope: "network", sensitivity: page.sensitivity, dataClass: text === "" ? "general" : "opinion",
     responsiblePersonId: owner, ownerUserId: owner, permittedViewers: [owner], notebookRole: { [owner]: "Owner" },
     dateOffsetDays: -page.daysBeforeT, rebasingRuleId: "rebasing-t", sentiment: null, simulatedMarking: true, seedTargets: [NOTES_TARGET],
     ...(page.trap ? { trapId: page.trap } : {}),
-    realInterfaceForm: graphPage({ pageRef: page.pageRef, title: page.title, daysBeforeT: page.daysBeforeT, notebookRef: page.notebookRef, text: page.text }),
-    mockSeedForm: seedForm({ ...page, images: page.hasImagesOrAttachments, castPeople }),
+    realInterfaceForm: graphPage({ pageRef: page.pageRef, title: page.title, daysBeforeT: page.daysBeforeT, notebookRef: page.notebookRef, text }),
+    mockSeedForm: seedForm({ ...page, text, images: page.hasImagesOrAttachments, castPeople }),
   };
 }
 
-/** The pages of the two engagers' notebooks. */
-export function createNotesItems(users: readonly SeededUser[]): PackItem[] {
+/** The pages of the two engagers' notebooks, naming the people the screened cast holds. */
+export function createNotesItems(users: readonly SeededUser[], cast: readonly CastPerson[]): PackItem[] {
   const plan = planUsers(users);
-  return PLANNED_PAGES.map((page) => pageItem(page, plan));
+  return PLANNED_PAGES.map((page) => pageItem(page, plan, cast));
 }
 
 /**

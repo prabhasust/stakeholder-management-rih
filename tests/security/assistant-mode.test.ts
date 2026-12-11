@@ -12,6 +12,9 @@ const SANDBOX_READY = {
   CON11_CROSS_REGION_MOVEMENT_OFF: "true",
   CON11_PERMISSION_APPROVED: "true",
   CON11_SPEND_CAP_IN_FORCE: "true",
+  // F-020 (CR-F020-02) adds two conditions for the capture operation; assistant-capture-mode.test.ts tests them one by one.
+  CON11_LOG_WRITER_CONTROL_VERIFIED: "true",
+  CON11_NFR_AI_12_APPROVED: "true",
 };
 
 const CONDITIONS: Array<[keyof typeof SANDBOX_READY, string]> = [
@@ -19,6 +22,8 @@ const CONDITIONS: Array<[keyof typeof SANDBOX_READY, string]> = [
   ["CON11_CROSS_REGION_MOVEMENT_OFF", "true"],
   ["CON11_PERMISSION_APPROVED", "true"],
   ["CON11_SPEND_CAP_IN_FORCE", "true"],
+  ["CON11_LOG_WRITER_CONTROL_VERIFIED", "true"],
+  ["CON11_NFR_AI_12_APPROVED", "true"],
 ];
 
 describe("T-MODE-03 sandbox needs all four conditions", () => {

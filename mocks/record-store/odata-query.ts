@@ -30,7 +30,8 @@ export interface FilterContext {
 export const MAX_IN_VALUES = 100;
 const HIERARCHY_FUNCTIONS = ["Microsoft.Dynamics.CRM.Above", "Microsoft.Dynamics.CRM.Under"];
 const IN_FUNCTION = "Microsoft.Dynamics.CRM.In";
-const RELATED_TOPICS = "srih_interaction_topic";
+/** The topics relationship of an interaction (F-016) and of a document (F-024); both are filtered with `<navigation>/any(...)`. */
+const RELATED_TOPICS = ["srih_interaction_topic", "srih_document_topic"];
 export type RowPredicate = (row: ColumnValues, context: FilterContext) => boolean;
 
 /** Reads `$select`. It is always sent (MS-10), so a missing one is a bad request. */
@@ -270,7 +271,7 @@ class FilterParser {
   }
 
   private parseAny(collection: string): RowPredicate {
-    if (collection !== "srih_links" && collection !== RELATED_TOPICS) throw new QueryError("any() is supported on srih_links and srih_interaction_topic only");
+    if (collection !== "srih_links" && !RELATED_TOPICS.includes(collection)) throw new QueryError("any() is supported on srih_links, srih_interaction_topic and srih_document_topic only");
     this.expect("(");
     this.take();
     this.expect(":");

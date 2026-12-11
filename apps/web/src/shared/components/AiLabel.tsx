@@ -11,17 +11,19 @@ interface AiLabelProps {
   children: ReactNode;
   /** A test id for the tag, for a screen whose tests must find it (F-028's `ask-ai-label`). Changes nothing else. */
   tagTestId?: string;
+  /** The words of the tag. CR-F020-07: capture review says "AI suggested". Every other screen keeps "AI". */
+  words?: string;
 }
 
 /** A value, with the "AI" tag beside it while it is still an unconfirmed suggestion. */
-export function AiLabel({ isConfirmed, children, tagTestId }: AiLabelProps) {
+export function AiLabel({ isConfirmed, children, tagTestId, words = "AI" }: AiLabelProps) {
   return (
     <span>
       {children}
       {!isConfirmed && (
         <span className="chip chip-ai" data-testid={tagTestId}>
           <Icon name="ai" />
-          <span>AI</span>
+          <span>{words}</span>
         </span>
       )}
     </span>

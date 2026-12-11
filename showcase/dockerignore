@@ -1,0 +1,31 @@
+# Copied in as .dockerignore of the build context (a git archive of one commit). Leaves out what the running hub
+# never reads: agent and pipeline tooling, notes, screenshots and scratch files. Runtime folders stay.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+agent.env
+scratch-*
+scratch-*/
+.github
+.claude
+.specify
+.sdd
+speckit-governed-sdd-library
+intent
+docs
+tools
+pipeline
+workflows
+prompts
+test-results
+specs/**/*.png
+tests/**/*.png
+governance/packs
+# Bicep templates only: the start reads infra/profiles/.
+infra/**/*.bicep
+# Test files: the start imports tests/support, tests/stand-ins and tests/fixtures, never the tests themselves.
+tests/**/*.test.ts
+tests/**/*.spec.ts
+tests/e2e
+tests/performance

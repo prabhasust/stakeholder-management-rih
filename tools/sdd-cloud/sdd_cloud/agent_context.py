@@ -30,16 +30,26 @@ def delegation_refusal(repo: Path, driver: Path, feature_id: str, gate: str, by:
         return (f"in a Claude Code session, decide accepts only --by {COORDINATOR}, within DLG-001. "
                 "The owner decides from their own terminal.")
     governed = load_sdd_governed(driver)
-    delegation = Path(repo) / governed.DELEGATION
-    if not delegation.is_file():
+    text = delegation_text(repo, governed)
+    if text is None:
         return f"there is no DLG-001 ({governed.DELEGATION}), so no decision is delegated to {COORDINATOR}."
     if not governed.delegated_agent(by, Path(repo)):
         return f"DLG-001 does not name {by}, or it has expired. The owner decides."
-    if feature_id not in (yaml.safe_load(delegation.read_text()).get("features_named") or []):
+    if feature_id not in (yaml.safe_load(text).get("features_named") or []):
         return f"DLG-001 does not name {feature_id}. The owner decides."
     if gate in NOT_DELEGATED_GATES:
         return f"DLG-001 does not delegate the {gate} gate. The owner decides."
     return None
+
+
+def delegation_text(repo: Path, governed) -> str | None:
+    """DLG-001 as the driver reads it, or None if there is none. A driver with the owner's patch of 11 Dec 2026 reads it
+    as committed at the main checkout's HEAD (sdd_governed.delegation_on_base), never from a working copy, so
+    sdd-cloud reads the same copy and the two cannot disagree (T103). An older driver read the file in `repo`."""
+    if hasattr(governed, "delegation_on_base"):
+        return governed.delegation_on_base(Path(repo))
+    path = Path(repo) / governed.DELEGATION
+    return path.read_text() if path.is_file() else None
 
 
 def load_sdd_governed(driver: Path):

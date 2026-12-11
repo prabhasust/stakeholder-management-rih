@@ -9,6 +9,8 @@ import type { ServerResponse } from "node:http";
 export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "throttled" | "identity_unavailable"
   | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings" | "outcome_unknown"
   | "token_predates_change" | "timeout" | "bad_data" | "auto_not_available" | "count_limit_reached"
+  // F-020 (CR-F020-02 c): sentiment suggestions cannot be switched on outside a simulation in this build.
+  | "privacy_sign_off_required"
   // F-041 (CR-F041-03): a send that sent nothing, and the webhook entry point's two input refusals.
   | "not_sent" | "payload_too_large" | "unsupported_media_type"
   // F-018: Outlook throttled the hub. The contract's `throttled` type, but 503: the caller did not send too much.
@@ -59,6 +61,10 @@ const PROBLEMS: Record<ProblemKind, ProblemText> = {
   unsupported_media_type: { status: 415, title: "The request is not in a format the hub reads.", detail: "Nothing was kept." },
   // F-019 (CR-F019-04; manifest decision 1): the Auto field mode is held as a value but never set in this build.
   auto_not_available: { status: 422, title: "This mode cannot be set.", detail: "Auto is not available in this build." },
+  // F-020 (CR-F020-02 c; data-model SM-03): the words of the contract, which say nothing of what the caller entered.
+  privacy_sign_off_required: {
+    status: 422, title: "The privacy review must be signed before sentiment suggestions can be switched on.", detail: "Nothing was changed.",
+  },
   // F-051 (CR-F051-04): more records than the count read walks, so no count is given rather than a partial one.
   count_limit_reached: { status: 503, title: "There are too many records to count.", detail: "Open the list to see them." },
 };

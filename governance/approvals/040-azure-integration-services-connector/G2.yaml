@@ -1,0 +1,12 @@
+gate: G2
+feature: 040-azure-integration-services-connector
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/040-azure-integration-services-connector/spec.md
+    sha256: "9975a6e7c9988522183a06297c17758488373c6eb2381f622be7c159bf13d143"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

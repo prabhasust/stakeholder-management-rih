@@ -5,18 +5,21 @@
 // answers in the command's system (the proving write door is test-only, DEC-F013-01).
 import { randomUUID } from "node:crypto";
 import { request as httpsRequest } from "node:https";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { SERVED_CONTRACTS, type ServedContract } from "../../scripts/local-system/served-contracts";
 import { dereference, loadContractFile, operationsOf, type Json } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { AI_CAPTURE_DOORS_NOT_BUILT } from "../support/ai-capture-doors";
 import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
 import { MIGRATION_DOORS_NOT_BUILT } from "../support/migration-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
-afterAll(async () => { await system?.stop(); }, 60_000);
+// Why a system for each test: the backend allows 120 calls a minute from one address, and the inventory alone now
+// uses most of them, so a test after it would be answered 429 and prove nothing about its own paths.
+beforeEach(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+afterEach(async () => { await system?.stop(); }, 60_000);
 
 interface Reply { status: number; contentType: string }
 
@@ -110,10 +113,13 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
       const isProblemBody = /json/.test(reply.contentType);
       // F-021's doors answer 501 until their tasks build them; tests/support/commitment-doors.ts lists exactly those, and
       // commitment-door-inventory.test.ts fails if a built door stays listed, so this allowance only shrinks.
-      const notBuiltYet = contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(String(resolved.operationId));
+      // F-020's one door still to build (finishCaptureFollowUps, T052) is listed the same way in tests/support/ai-capture-doors.ts.
       // F-033's doors answer 501 until their tasks build them; tests/support/migration-doors.ts lists exactly those.
-      const migrationNotBuiltYet = contract.feature === "F-033" && MIGRATION_DOORS_NOT_BUILT.includes(String(resolved.operationId));
-      if (reply.status === 501 && (notBuiltYet || migrationNotBuiltYet)) continue;
+      const operationId = String(resolved.operationId);
+      const notBuiltYet = (contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(operationId))
+        || (contract.feature === "F-020" && AI_CAPTURE_DOORS_NOT_BUILT.includes(operationId))
+        || (contract.feature === "F-033" && MIGRATION_DOORS_NOT_BUILT.includes(operationId));
+      if (reply.status === 501 && notBuiltYet) continue;
       if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
       else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
       else if (reply.status === 404 && !isProblemBody) findings.push({ operation: name, status: 404, why: "no route on a declared path" });

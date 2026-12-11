@@ -23,7 +23,7 @@ async function decideChange(
 ): Promise<ConnectorFailureResult | undefined> {
   const user = await userAccess(request);
   const storeTable = storeTableOf(table);
-  const early = roleStep(user, action, kindClassOf(storeTable));
+  const early = roleStep(user, action, kindClassOf(storeTable), storeTable);
   if (early) return refuse(request, operation, action, storeTable, early, id);
   const facts = await factsFor(request, table, id);
   const decision = facts ? await decideWithLinkedOwners(request, user, action, table, id, { ...facts, ...askedFacts }) : refusal("not_found");
@@ -130,7 +130,7 @@ export async function disassociateRecord(
 export async function createRecord(request: AccessRequest, table: TableName, fields: RecordFields): Promise<ConnectorResult<{ id: string; version: string }>> {
   const user = await userAccess(request);
   const storeTable = storeTableOf(table);
-  const early = roleStep(user, "create", kindClassOf(storeTable));
+  const early = roleStep(user, "create", kindClassOf(storeTable), storeTable);
   if (early) return refuse(request, "create", "create", storeTable, early);
   // A new record is judged by the values it would be saved with: its scope, level and responsible person.
   const decision = decideAction(user, "create", factsOf(table, fields));

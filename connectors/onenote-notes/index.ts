@@ -35,7 +35,7 @@ export function notesSettingsFromEnvironment(
   return buildNotesSettings({
     environment: connectorEnvironment,
     mode: environment.CON06_MODE ?? "",
-    simulatedUrl: environment.CON06_SIMULATED_URL ?? "https://127.0.0.1:3449/v1.0",
+    simulatedUrl: environment.CON06_SIMULATED_URL ?? "https://127.0.0.1:3453/v1.0",
     sandboxUrl: environment.CON06_SANDBOX_URL,
     processingLocation: environment.CON06_PROCESSING_LOCATION,
     caCertificatePem: caPath ? readFileSync(caPath, "utf8") : undefined,

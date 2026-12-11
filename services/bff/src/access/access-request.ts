@@ -6,7 +6,7 @@ import type { ConnectorFailureResult } from "../../../../connectors/shared/resul
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
 import type { ScopeChangePort } from "../../../../connectors/record-store/port";
 import {
-  accessOf, grantHeld, refusal, ROLE_RIGHTS, type AccessSettings, type Action, type Decision, type KindClass, type ReturnedRow, type UserAccess,
+  accessOf, grantCoversTable, grantHeld, refusal, ROLE_RIGHTS, type AccessSettings, type Action, type Decision, type KindClass, type ReturnedRow, type UserAccess,
 } from "../../../../packages/access-model";
 import { applySupportAccess, type SupportAccessDependency } from "../directory-access/support-access";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
@@ -99,13 +99,17 @@ export function failure(operation: string, category: SharedErrorCategory, fieldN
  * Whether any role the user holds grants the action on the class at all (the role step before the store call). A
  * `while-elevated` grant counts only while the support step marked the request elevated (CR-F009-04).
  */
-function mayEverDo(user: UserAccess, action: Action, kindClass: KindClass): boolean {
-  return user.roles.some((role) => ROLE_RIGHTS[role][action].some((grant) => grant.kindClass === kindClass && grantHeld(grant, user)));
+function mayEverDo(user: UserAccess, action: Action, kindClass: KindClass, storeTable: string | undefined): boolean {
+  return user.roles.some((role) => ROLE_RIGHTS[role][action]
+    .some((grant) => grant.kindClass === kindClass && grantCoversTable(grant, storeTable) && grantHeld(grant, user)));
 }
 
-/** The role step: no role (AM-01), then whether any role grants the action on the table's class (AM-02). */
-export function roleStep(user: UserAccess, action: Action, kindClass: KindClass | undefined): Decision | undefined {
+/**
+ * The role step: no role (AM-01), then whether any role grants the action on the table's class (AM-02). The table is
+ * named so a grant about one table only (`personal-view`) never opens the rest of its class.
+ */
+export function roleStep(user: UserAccess, action: Action, kindClass: KindClass | undefined, storeTable?: string): Decision | undefined {
   if (user.roles.length === 0) return refusal("no_role");
-  if (kindClass === undefined || !mayEverDo(user, action, kindClass)) return refusal("action_not_allowed");
+  if (kindClass === undefined || !mayEverDo(user, action, kindClass, storeTable)) return refusal("action_not_allowed");
   return undefined;
 }

@@ -1,5 +1,9 @@
 """Tests for the git side of the round trip on real temporary repositories
 (spec FR-13, FR-14, FR-19, FR-20; tasks T003)."""
+import errno
+import os
+import subprocess
+
 import pytest
 from gitrepo import BASE_BRANCH, FEATURE_BRANCH, FEATURE_ID, TEST_IDENTITY, git, make_laptop_repo
 
@@ -8,6 +12,25 @@ from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forwar
 
 EXCLUDE = ["test-results/"]
 CLOUD_REF = f"refs/remotes/cloud/{FEATURE_ID}"
+# Linux will not start a program when one argument, with its closing NUL byte, is over 32 pages
+# (MAX_ARG_STRLEN, 128 KiB): errno 7, "Argument list too long". The job runs on Linux; macOS has no
+# such limit, so the tests below impose it. F-034's builder-mode merge hit it on 10 Dec 2026.
+LINUX_ARGUMENT_LIMIT = 32 * 4096
+MANY_FILES = 3000
+NAMED_IN_MESSAGE = 200
+
+
+@pytest.fixture
+def linux_argument_limit(monkeypatch):
+    """subprocess.run as the job's Linux sees it: a program given an argument over the limit does not start."""
+    real_run = subprocess.run
+
+    def run(args, *rest, **options):
+        if any(len(os.fsencode(arg)) + 1 > LINUX_ARGUMENT_LIMIT for arg in args):
+            raise OSError(errno.E2BIG, "Argument list too long", args[0])
+        return real_run(args, *rest, **options)
+
+    monkeypatch.setattr(subprocess, "run", run)
 
 
 def restore_in_job(bundle, root):
@@ -52,6 +75,22 @@ def test_fr14_wip_commit_makes_no_commit_when_nothing_changed(tmp_path):
     _, worktree = make_laptop_repo(tmp_path)
 
     assert commit_wip(worktree, f"wip({FEATURE_ID}): local changes", EXCLUDE) is None
+
+
+def test_fr14_a_wip_commit_of_thousands_of_files_names_200_and_keeps_them_all(tmp_path, linux_argument_limit):
+    _, worktree = make_laptop_repo(tmp_path)
+    folder = worktree / "data" / "synthetic" / "generated"
+    folder.mkdir(parents=True)
+    for number in range(MANY_FILES):   # about 240 KB of names, like a merge of a big base branch
+        (folder / f"record-{number:05d}-brought-in-by-a-merge-of-a-big-base-branch.json").write_text(f"{number}\n")
+
+    commit = commit_wip(worktree, f"merge into {FEATURE_BRANCH}: conflicts resolved by the revise round", EXCLUDE)
+
+    message = git(worktree, "log", "-1", "--format=%B", commit)
+    assert message.count("\n- data/synthetic/generated/") == NAMED_IN_MESSAGE
+    assert message.endswith(f"\n- and {MANY_FILES - NAMED_IN_MESSAGE} more")
+    assert len(git(worktree, "show", "--name-only", "--format=", commit).splitlines()) == MANY_FILES
+    assert git(worktree, "status", "--porcelain") == ""
 
 
 def test_fr13_bundle_holds_the_feature_and_base_branches(tmp_path):

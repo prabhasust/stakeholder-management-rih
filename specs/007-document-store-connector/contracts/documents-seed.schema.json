@@ -36,7 +36,8 @@
         "author": { "type": "string", "maxLength": 50, "x-data-class": "general-personal" },
         "reviewers": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 50 }, "x-data-class": "general-personal" },
         "contentType": { "type": "string", "maxLength": 50, "x-data-class": "general" },
-        "simulatedFooter": { "const": "SIMULATED DATA – NOT A REAL COMMUNICATION" }
+        "simulatedFooter": { "const": "SIMULATED DATA – NOT A REAL COMMUNICATION" },
+        "simulatedWatermark": { "const": "SIMULATED DATA", "description": "F-024: a letter carries the watermark as well as the footer (SYN-SAF-10)." }
       }
     },
     "documentItem": {

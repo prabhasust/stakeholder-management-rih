@@ -1,8 +1,10 @@
 // The "Documents" section of an interaction's page (F-018 FR-021, FR-024; CR-F018-04 part C). Everyone who may open the
 // interaction sees its documents. The user who confirmed it also sees their own files that are not stored, in words.
 // An interaction with neither has no section.
+import { InAppLink } from "../../shared/components/InAppLink";
 import { SensitivityBadge, type SensitivityLevel } from "../../shared/components/SensitivityBadge";
 import { formatDate } from "../../shared/format/date-time";
+import { isDocumentPagePath } from "../documents/document-paths";
 import { useInteractionClient } from "../interactions/interaction-session";
 import { useRegisterRead } from "../register/useRegisterRead";
 import { createCaptureClient, type AttachmentStatusList } from "./capture-client";
@@ -49,8 +51,9 @@ export default function AttachmentStatusSection({ interactionId }: { interaction
         <ul>
           {documents.map((document) => (
             <li key={document.id}>
-              {document.openUrl
-                ? <a href={document.openUrl} target="_blank" rel="noreferrer">{document.title}</a>
+              {/* F-024 CR-F024-06: a stored attachment opens its document page in the hub. */}
+              {isDocumentPagePath(document.openUrl)
+                ? <InAppLink path={document.openUrl}>{document.title}</InAppLink>
                 : <span>{document.title}</span>}
               {` · ${formatDate(document.documentDate)} `}
               {document.sensitivity !== "general" && <SensitivityBadge level={document.sensitivity as SensitivityLevel} />}

@@ -59,7 +59,7 @@ describe("apart from product code and never deployed to a client (NFR-INT-10, SI
   });
 
   it("is named by no client deployment file: the client templates, the deployment inventory, the package file list or a Dockerfile", () => {
-    const named = /onenote-notes|excel-workbooks|\b3449\b|\b3450\b/;
+    const named = /onenote-notes|excel-workbooks|\b3453\b|\b3454\b/; // F-033 mock ports after DEC-F033-MERGE-01 (3449 and 3450 belong to F-027 and F-037)
     const infraFiles = (directory: string): string[] => {
       if (!existsSync(directory)) return [];
       return readdirSync(directory).flatMap((name) => {

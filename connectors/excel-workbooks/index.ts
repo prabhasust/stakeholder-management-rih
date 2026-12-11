@@ -35,7 +35,7 @@ export function workbooksSettingsFromEnvironment(
   return buildWorkbooksSettings({
     environment: connectorEnvironment,
     mode: environment.CON07_MODE ?? "",
-    simulatedUrl: environment.CON07_SIMULATED_URL ?? "https://127.0.0.1:3450/v1.0",
+    simulatedUrl: environment.CON07_SIMULATED_URL ?? "https://127.0.0.1:3454/v1.0",
     sandboxUrl: environment.CON07_SANDBOX_URL,
     processingLocation: environment.CON07_PROCESSING_LOCATION,
     caCertificatePem: caPath ? readFileSync(caPath, "utf8") : undefined,

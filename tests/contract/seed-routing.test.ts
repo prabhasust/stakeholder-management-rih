@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkStructure } from "../../data/synthetic/check-structure";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { compileMessagingSchema } from "../helpers/con-22-contract-fields";
 import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
@@ -33,10 +34,21 @@ function schemaCheckFor(targetSysId: string): (written: unknown) => unknown[] {
   // F-017: the mail and calendar seeds have their own profiles of the F-003 contract (data-model §8).
   if (targetSysId === "SYS-002") return schemaProblems(MAIL_SEED_SCHEMA_PATH);
   if (targetSysId === "SYS-021") return schemaProblems(CALENDAR_SEED_SCHEMA_PATH);
+  // F-040: the messaging seed has its own profile (it names each record's kind). Compiled with Ajv 2020, because
+  // checkStructure ignores `unevaluatedProperties`.
+  if (targetSysId === "SYS-020") {
+    const validate = compileMessagingSchema("messaging-seed.schema.json");
+    return (written) => (validate(written) ? [] : [...(validate.errors ?? [])]);
+  }
   // F-033: the notes seed (SYS-005) and the workbooks seed (SYS-022) have their own profiles of the F-003 contract.
   if (targetSysId === "SYS-005") return schemaProblems(NOTES_SEED_SCHEMA_PATH);
   if (targetSysId === "SYS-022") return schemaProblems(WORKBOOKS_SEED_SCHEMA_PATH);
   return (written) => checkStructure(seedSchema, written);
+}
+
+/** F-040: of the items routed to SYS-020 only the messages become records; the six source records are in no seed. */
+function routedItems(targetSysId: string) {
+  return pack.items.filter((item) => item.seedTargets.includes(targetSysId) && item.kind !== "hub-event-record");
 }
 
 describe("SYN-SEED-01 24 seeds from the catalogue", () => {
@@ -59,12 +71,15 @@ describe("SYN-SEED-01 24 seeds from the catalogue", () => {
 describe("FR-007 each seed holds the items routed to it", () => {
   it("holds non-fixture records equal to the items whose seedTargets name its system", () => {
     for (const seed of seeds) {
-      const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId));
+      const routed = routedItems(seed.targetSysId);
       // F-017: a mail or calendar seed holds one copy per owner of each routed message or meeting (`SRC-006-U003`).
       const expected = (isOutlookTarget(seed.targetSysId)
         ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).map((record) => record.itemId)
         : routed.map((item) => item.itemId)).sort();
       const found = seed.records.filter((record) => !isFixture(record)).map((record) => record.itemId).sort();
+      // F-027: the reports seed (SYS-008) is built by script from the records seed, so it holds the routed items
+      // (the ACCESS-018 plant) and the report rows besides; the report rows are checked in reports-seed*.test.ts.
+      if (seed.targetSysId === "SYS-008") { expect(found, seed.seedName).toEqual(expect.arrayContaining(expected)); continue; }
       expect(found, seed.seedName).toEqual(expected);
     }
   });
@@ -119,7 +134,11 @@ describe("FR-007 each seed holds the items routed to it", () => {
       }
       for (const record of seed.records.filter((candidate) => !isFixture(candidate))) {
         const item = byId.get(record.itemId);
+        // F-027: a report row of the reports seed is not a pack item; only the routed plant is compared.
+        if (seed.targetSysId === "SYS-008" && !item) continue;
         expect([record.scope, record.sensitivity, record.permittedViewers]).toEqual([item?.scope, item?.sensitivity, item?.permittedViewers]);
+        // The routed plant (ACCESS-018) sits on a real report row there, in the report's own column names.
+        if (seed.targetSysId === "SYS-008") continue;
         // F-041: the SaaS seed holds each item in the product's own field names (saas-items.ts).
         const expectedForm = seed.targetSysId === "SYS-017" ? saasSeedForms(item!, pack.items).realInterfaceForm : item?.realInterfaceForm;
         expect(record.realInterfaceForm).toEqual(expectedForm);

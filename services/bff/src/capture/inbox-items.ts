@@ -31,7 +31,7 @@ export interface ItemMaker extends CaptureRecording {
  * What confirm and dismiss write to leave an item holding none of its values (FR-017; data-model §2.2). The two JSON
  * columns take no null in the store's contract, so empty text empties them.
  */
-export const EMPTIED_VALUES = { proposedMatches: "", proposedSummaryAndFields: "", noteText: null, sharedIdentity: null };
+export const EMPTIED_VALUES = { proposedMatches: "", proposedSummaryAndFields: "", noteText: null, sharedIdentity: null, aiProposal: null };
 
 /**
  * What a OneNote item also gives up when it is closed (F-033 CR-F033-03 part D): the page's title and changed time. Only an

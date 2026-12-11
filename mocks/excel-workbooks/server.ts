@@ -1,6 +1,6 @@
 // The workbooks mock: stands in for the Microsoft Graph v1.0 drive item and workbook slice CON-07 uses (SYS-022;
 // FR-044, FR-045). Test code, never deployed to a client (FR-046, SIM-MCK-18). It answers only the ten routes of
-// contracts/excel-graph.openapi.yaml, in the caller's own drive, over TLS 1.2 or higher on loopback (127.0.0.1:3450 by
+// contracts/excel-graph.openapi.yaml, in the caller's own drive, over TLS 1.2 or higher on loopback (127.0.0.1:3454 by
 // default), to mock tokens it issued for a live run. What it applies and leaves out: description.ts and
 // S/mock-specifications/workbooks-mock.md.
 //
@@ -26,7 +26,7 @@ import {
 import { SELF_THROTTLE, SelfThrottle } from "./self-throttle";
 
 const SEED_NAME = "sys-022";
-export const DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT = 3450;
+export const DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT = 3454; // DEC-F033-MERGE-01: off 3450, which the F-037 portal mock holds
 /** The contract's upload limit for the blank workbook (excel-graph.openapi.yaml createWorkbookFile). */
 const MAX_UPLOAD_BYTES = 65_536;
 const MAX_JSON_BYTES = 1_048_576;

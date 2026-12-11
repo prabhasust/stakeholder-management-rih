@@ -4,7 +4,7 @@ The approved specification is `S/mock-specifications/notes-mock.md`, where S is 
 
 | File | What it holds |
 |---|---|
-| `server.ts` | The HTTPS server (TLS 1.2 or higher, loopback, port 3449), the five read routes, run creation, reset and the test views |
+| `server.ts` | The HTTPS server (TLS 1.2 or higher, loopback, port 3453; DEC-F033-MERGE-01 moved it off 3449), the five read routes, run creation, reset and the test views |
 | `notebook-store.ts` | One run's notebooks, sections and pages, built from `data/synthetic/seeds/sys-005.json`, dates re-based; read-only |
 | `access-rules.ts` | ON-01 and ON-02 (who sees what, and with which role); the delegated-token check of ON-03 is the Outlook mocks' helper |
 | `faults.ts`, `self-throttle.ts` | The Outlook mocks' fault replies and self-throttle, re-exported (one copy); `faults.ts` adds the HTML page reply |

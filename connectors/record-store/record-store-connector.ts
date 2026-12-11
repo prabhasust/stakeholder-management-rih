@@ -17,7 +17,7 @@ import { loadAccessContracts, validateAgainstContract, type RecordStoreContract 
 import {
   ACCESS_LOG_ENTITY_SET, ACCESS_LOG_ORDER, accessLogBodyOf, accessLogEntryOfRow, accessLogFilterOf, splitStoredLogRow, countFilterOf, archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
   fieldOfColumn, fromRow, hasRoleTerm, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, relatedOf, restoreBody, schemaNameFor,
-  SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody,
+  SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, topicsNavigationOf,
   withoutSecuredNulls, type ChangeHistoryEntry,
   AUDIT_SELECT_WITH_VALUES, hierarchyTerm, inTerm, isRecordId, toAuditedHistoryEntry, withStoredDefaults, type AuditedChangeHistoryEntry,
 } from "./mapping";
@@ -30,6 +30,7 @@ import {
   isAuditCallContext, isDirectorySyncCallContext, type AuditCallContext, type ChangeSetResult, type ChangeSetWrite,
   type DirectorySyncCallContext, type HierarchyPageQuery, type InternalPersonFields, type RegisterStorePort,
   isReminderCheckCallContext, type ReminderCheckCallContext, type ReminderCheckPort, type ReminderFacts,
+  isAiLogWriterCallContext, type AiLogWriterCallContext, type AiLogWriterPort, type AiSuggestionOutcome, type NewAiSuggestionRow,
 } from "./port";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
@@ -48,6 +49,8 @@ const FIXED_AT_CREATION = ["scope", "sensitivity"];
 /** F-014 (ADR-F014-02): a change set holds 2 to 10 writes; F-016 (CR-F016-01 F) raises that to 60. */
 const MIN_CHANGE_SET_WRITES = 2;
 const MAX_CHANGE_SET_WRITES = 60;
+/** F-020 (data-model 5.1): one proposal holds at most 52 rows, so its change set stays below the store's 60. */
+const MAX_AI_LOG_ROWS = 52;
 /** The most pages of related rows one call follows (100 rows a page): more than an interaction's topics, or its 250 documents. */
 const MAX_RELATED_PAGES = 10;
 /** F-021 RS-23: the step 1 columns of the reminder read, and the setting row it reads (ADR-F021-07). */
@@ -83,7 +86,7 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -335,10 +338,12 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         ...interactionTerms(table, query),
         ...keysetTerms(table, query),
       ];
-      if (query.expandTopics && table !== "interaction") refuse("expandTopics");
+      // Only an interaction and (F-024) a document have topics to expand.
+      const topicsNavigation = topicsNavigationOf(table);
+      if (query.expandTopics && topicsNavigation === undefined) refuse("expandTopics");
       const page = await this.readPage(context, table, {
         $select: selectOf(table, query.fields ?? []),
-        ...(query.expandTopics ? { $expand: topicsExpand() } : {}),
+        ...(query.expandTopics && topicsNavigation ? { $expand: topicsExpand(topicsNavigation) } : {}),
         ...(terms.length > 0 ? { $filter: terms.join(" and ") } : {}),
         ...(query.orderBy ? { $orderby: orderByTextOf(table, query.orderBy) } : {}),
         ...(query.cursor ? { $skiptoken: query.cursor } : {}),
@@ -346,7 +351,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const records = uniqueById(page.entries.map((entry) => {
         const record = withStoredDefaults(table, query.fields ?? [], fromRow(table, entry)) as StoredRecord;
         if (!query.expandTopics) return record;
-        const topics = (entry[TOPICS_NAVIGATION] ?? []) as Json[];
+        const topics = (entry[topicsNavigation as string] ?? []) as Json[];
         return { ...record, topics: topics.map((topic) => fromRow("topic", topic)) } as unknown as StoredRecord;
       }));
       return { records, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
@@ -709,6 +714,62 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
+  // ----- F-020 CR-F020-01 / RS-28: the AI Suggestion log writer -----
+
+  /**
+   * Creates the rows of one proposal, all or none: one row on its own, two or more as one change set. Any context but one
+   * made by createAiLogWriterCallContext is refused `not_allowed` before a request is built, and outside simulated mode the
+   * writer is `unavailable` until a person has run T-SBX-03 against the real store (WVR-F020-01).
+   */
+  public async createAiSuggestionRows(context: AiLogWriterCallContext, rows: NewAiSuggestionRow[]): Promise<ConnectorResult<{ written: number }>> {
+    const refusal = !isAiLogWriterCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked("createAiSuggestionRows", context, refusal, async () => {
+      requireWithin(rows?.length, 1, MAX_AI_LOG_ROWS, "rows");
+      const sender: CallContext = { identity: context.identity, userToken: context.aiLogWriterToken, requestContext: context.requestContext };
+      const writes = rows.map(({ id, ...fields }): ChangeSetWrite => ({ action: "create", table: "ai-suggestion", id, fields }));
+      if (writes.length === 1) {
+        const [{ id, fields }] = writes as Array<Extract<ChangeSetWrite, { action: "create" }>>;
+        const body = toWriteBody("ai-suggestion", this.approvedFields("ai-suggestion", fields));
+        await this.write(sender, "ai-suggestion", id, {
+          method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("ai-suggestion")}(${id})`, headers: { "If-None-Match": "*" }, body,
+        }, body);
+      } else {
+        const requests = writes.map((write, index) => this.changeSetRequestOf(write, index));
+        const reply = await this.guarded(isRepeatableForWrite, () => this.attempt(sender, { method: "POST", path: `${DATA_API_PATH}/$batch`, body: { requests } }));
+        this.checkAgainstContract("ChangeSetResponse", reply.body);
+      }
+      return { written: rows.length };
+    });
+  }
+
+  /**
+   * Sets the outcome of rows of the log, all or none (RS-28b). `If-Match: *` says "a row that is there": the writer reads no
+   * row (RS-28d), so it holds no version, and a write must never create a row it names. The store refuses a row whose outcome
+   * is already set (409), so a second set changes nothing. Guarded like the create: a context made by createAiLogWriterCallContext
+   * and simulated mode only, until a person has run T-SBX-03 (WVR-F020-01).
+   */
+  public async setAiSuggestionOutcomes(context: AiLogWriterCallContext, outcomes: AiSuggestionOutcome[]): Promise<ConnectorResult<{ written: number }>> {
+    const refusal = !isAiLogWriterCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked("setAiSuggestionOutcomes", context, refusal, async () => {
+      requireWithin(outcomes?.length, 1, MAX_AI_LOG_ROWS, "outcomes");
+      const sender: CallContext = { identity: context.identity, userToken: context.aiLogWriterToken, requestContext: context.requestContext };
+      const writes = outcomes.map(({ id, action, targetRecord, emptied }): ChangeSetWrite => ({
+        action: "update", table: "ai-suggestion", id, version: "*",
+        changes: { action, ...(targetRecord !== undefined && { targetRecord }), ...(emptied && { suggestedValue: "", sources: "" }) },
+      }));
+      if (writes.length === 1) {
+        const [{ id, changes }] = writes as Array<Extract<ChangeSetWrite, { action: "update" }>>;
+        const body = toWriteBody("ai-suggestion", this.approvedFields("ai-suggestion", changes));
+        await this.write(sender, "ai-suggestion", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("ai-suggestion")}(${id})`, headers: { "If-Match": "*" }, body }, body);
+      } else {
+        const requests = writes.map((write, index) => this.changeSetRequestOf(write, index));
+        const reply = await this.guarded(isRepeatableForWrite, () => this.attempt(sender, { method: "POST", path: `${DATA_API_PATH}/$batch`, body: { requests } }));
+        this.checkAgainstContract("ChangeSetResponse", reply.body);
+      }
+      return { written: outcomes.length };
+    });
+  }
+
   // ----- F-021 CR-F021-06 / RS-23: the commitment reminder check's reads (read only, two steps) -----
 
   /**
@@ -901,7 +962,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       if (idOfDeletedEntry(entry)) this.checkAgainstContract("DeletedEntity", entry);
       else {
         // F-016: expanded topics are checked as topics, the rest as the table's own row.
-        const { [TOPICS_NAVIGATION]: topics, ...row } = entry;
+        const { [topicsNavigationOf(table) ?? TOPICS_NAVIGATION_OF_INTERACTION]: topics, ...row } = entry;
         this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, row));
         for (const topic of (topics ?? []) as Json[]) this.checkAgainstContract(schemaNameFor("topic"), topic);
       }
@@ -914,9 +975,10 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 }
 
-/** An interaction's topics, as the store names the relationship, and the columns read when they are expanded. */
-const TOPICS_NAVIGATION = "srih_interaction_topic";
-const topicsExpand = () => `${TOPICS_NAVIGATION}($select=${selectOf("topic", ["name", "active"])})`;
+/** An interaction's topics, as the store names the relationship (the word used when a table has no topics of its own). */
+const TOPICS_NAVIGATION_OF_INTERACTION = "srih_interaction_topic";
+/** The columns read when a table's topics are expanded; `navigation` is `topicsNavigationOf(table)`. */
+const topicsExpand = (navigation: string) => `${navigation}($select=${selectOf("topic", ["name", "active"])})`;
 
 const COUNTABLE_SCOPES: readonly unknown[] = ["network", "retail-facing", "hub-wide", "network-and-retail-facing"];
 const COUNTABLE_SENSITIVITIES: readonly unknown[] = ["general", "sensitive", "restricted"];

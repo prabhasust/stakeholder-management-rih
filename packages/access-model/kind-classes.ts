@@ -20,6 +20,9 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_escalationevent: "business",
   srih_riskrelation: "business",
   srih_document: "business",
+  // F-024 CR-F024-02 part B: without a class no right applies (fail closed).
+  srih_documentlink: "business",
+  srih_documenthistory: "business",
   srih_relationshipassignment: "business",
   srih_assessment: "business",
   srih_captureitem: "business",
@@ -28,6 +31,8 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_calendarreadpoint: "business",
   srih_capturerate: "business",
   srih_waitingattachment: "business",
+  // F-027 CR-F027-02: a user's saved list filters, narrowed to the owner by visibility.ts.
+  srih_personalview: "business",
   srih_briefingpack: "business",
   srih_briefingsource: "business",
   srih_aisuggestion: "business",

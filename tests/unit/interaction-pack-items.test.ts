@@ -300,8 +300,8 @@ describe("TS-29 every confirmed interaction meets FR-021 (FS-DM-02)", () => {
     }
     // The first few only, so a failure names the rule without printing every interaction.
     expect({ count: failures.length, first: failures.slice(0, 5) }).toEqual({ count: 0, first: [] });
-    // F-025 (pack 2.17.0) adds some 700 rows to the seed this loop reads, so the default five seconds is not enough;
-    // the check is unchanged, only the time it is given.
+    // F-025 (pack 2.17.0) and F-024 each add some 700 rows to the seed this loop reads, so the default five seconds is not
+    // enough; the check is unchanged, only the time it is given.
   }, 60_000);
 });
 
@@ -330,10 +330,10 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record.mockSeedForm]));
     // F-028 plants an opinion marker in the hidden notes of one hub interaction (FILTER-013); that one change is its own.
     // F-018 adds one hidden field to one setting (capture-pack-change.ts); that one change is its own too.
-    // F-033 (pack 2.18.0) changes two values and nothing else: see tests/support/f033-earlier-rows.ts. They are left out
-    // on both sides, judged by what the earlier row held.
+    // F-033 (merged after F-027) changes two values and nothing else: see tests/support/f033-earlier-rows.ts. They are left
+    // out on both sides, judged by what the earlier row held.
     const withoutPlant = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>) =>
-      JSON.stringify(withoutCaptureNoteField(withoutF033Changes(form, earlierForm))).replace(" OPINION-MARKER-CON11-013", "");
+      JSON.stringify(withoutCaptureNoteField(withoutF033Changes(form, earlierForm))).replace(" OPINION-MARKER-CON11-013", "").replace(" OPINION-MARKER-CON10-014", "");
     // F-021 (CR-F021-10, FR-013) changes two kinds of item, each by one value: the three commitments stored "overdue" are
     // Open or In progress with the same due date, and the setting `commitment.reminders` holds the default schedule as JSON.
     const storedOverdue = earlier.records.filter((record) => record.mockSeedForm.srih_status === "overdue");

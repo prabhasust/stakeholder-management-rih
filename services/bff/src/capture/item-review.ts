@@ -11,6 +11,7 @@ import type { UserNotes } from "../onenote/notes-gateway";
 import { hubUserNamesOf } from "../register/register-facts";
 import type { RegisterReader } from "../register/register-reads";
 import type { ReadResult } from "../register/visible-organisation";
+import type { BackendAccessServices } from "../api/me-access-route";
 import { closeAsRecorded, findRecorded, type Recorded } from "./already-recorded";
 import { sensitivityChoicesOf } from "./capture-access";
 import { withIdentityLock } from "./capture-locks";
@@ -31,6 +32,8 @@ const CLOSED_INTERACTION_FIELDS = ["status", "state", "removal", "responsiblePer
 export interface ReviewContext extends CaptureRecording {
   /** The user's sign-in address, so their own entry among the people is known to be them. */
   userAddress: string;
+  /** F-020: the log writer, which closes an item's AI suggestion rows when the item is closed as already recorded. */
+  access?: Pick<BackendAccessServices, "aiLogWriter">;
   /** The user's own OneNote notebooks, read to open a OneNote item (F-033). */
   notes?: UserNotes;
 }
@@ -139,7 +142,7 @@ async function openWaiting(context: ReviewContext, item: StoredRecord): Promise<
   if (recorded.kind === "needs_owner") {
     return { ok: true, value: { ...held, marks: [...held.marks, "already_recorded_needs_owner"] } };
   }
-  const closed = await closeAsRecorded(context, item, recorded.interaction.id);
+  const closed = await closeAsRecorded(context, item, recorded.interaction.id, context.access ?? {});
   return closed.status === "failure" ? { ok: false, failure: closed } : { ok: true, value: { ...held, status: "confirmed" } };
 }
 

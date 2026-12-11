@@ -5,9 +5,11 @@
 // raise the pack version.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { PACK_VERSION } from "../helpers/pack-version";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 
-const NEW_PACK_VERSION = "2.18.0";
+// The base merge of 11 Dec moved F-033 from 2.18.0 to the next free minor above the base (tests/helpers/pack-version.ts).
+const NEW_PACK_VERSION = PACK_VERSION;
 const SEED_FILES = { "sys-005": "data/synthetic/seeds/sys-005.json", "sys-022": "data/synthetic/seeds/sys-022.json" } as const;
 const CLASSES = { "sys-005": ["general", "sensitive", "opinion"], "sys-022": ["general", "general-personal"] } as const;
 const MIGRATION_FOLDER = "data/synthetic/generated/migration";

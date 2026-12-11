@@ -14,7 +14,7 @@ export const PAGE_CEILING_BYTES = 4_194_304;
 
 export interface NotesSettings {
   mode: Exclude<ConnectorMode, "live">;
-  /** The Graph address with its version path, for example `https://127.0.0.1:3449/v1.0`. Always https. */
+  /** The Graph address with its version path, for example `https://127.0.0.1:3453/v1.0`. Always https. */
   baseUrl: string;
   /** A certificate to trust instead of the system's: the local certificate of the mock. */
   caCertificatePem?: string;
@@ -35,7 +35,7 @@ export interface NotesOptions {
   environment: ConnectorEnvironment;
   /** CON06_MODE: simulated, sandbox or live (live is refused). */
   mode: string;
-  /** CON06_SIMULATED_URL: the notes mock, `https://127.0.0.1:3449/v1.0`. */
+  /** CON06_SIMULATED_URL: the notes mock, `https://127.0.0.1:3453/v1.0`. */
   simulatedUrl: string;
   /** CON06_SANDBOX_URL: the Graph address of the UST simulation tenant, set by a person. */
   sandboxUrl?: string;

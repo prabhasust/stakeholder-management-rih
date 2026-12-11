@@ -12,7 +12,7 @@ export const ATTEMPT_TIMEOUT_MILLISECONDS = GRAPH_CONNECTOR_LIMITS.attemptTimeou
 
 export interface WorkbooksSettings {
   mode: Exclude<ConnectorMode, "live">;
-  /** The Graph address with its version path, for example `https://127.0.0.1:3450/v1.0`. Always https. */
+  /** The Graph address with its version path, for example `https://127.0.0.1:3454/v1.0`. Always https. */
   baseUrl: string;
   /** A certificate to trust instead of the system's: the local certificate of the mock. */
   caCertificatePem?: string;
@@ -32,7 +32,7 @@ export interface WorkbooksOptions {
   environment: ConnectorEnvironment;
   /** CON07_MODE: simulated, sandbox or live (live is refused). */
   mode: string;
-  /** CON07_SIMULATED_URL: the workbooks mock, `https://127.0.0.1:3450/v1.0`. */
+  /** CON07_SIMULATED_URL: the workbooks mock, `https://127.0.0.1:3454/v1.0`. */
   simulatedUrl: string;
   /** CON07_SANDBOX_URL: the Graph address of the UST simulation tenant, set by a person. */
   sandboxUrl?: string;

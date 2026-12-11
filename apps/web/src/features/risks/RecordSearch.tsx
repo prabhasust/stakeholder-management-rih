@@ -18,12 +18,14 @@ interface RecordSearchProps {
   search: (keyword: string) => Promise<FoundRecord[]>;
   chosen: FoundRecord | undefined;
   onChoose: (record: FoundRecord | undefined) => void;
+  /** True when the search sits in a row of filter pickers: it then lines up with them (risks.css .risk-field-inline). */
+  inline?: boolean;
 }
 
 /** The search doors refuse a shorter keyword. */
 const SHORTEST_KEYWORD = 2;
 
-export function RecordSearch({ label, search, chosen, onChoose }: RecordSearchProps) {
+export function RecordSearch({ label, search, chosen, onChoose, inline = false }: RecordSearchProps) {
   const fieldId = useId();
   const [keyword, setKeyword] = useState("");
   const [found, setFound] = useState<FoundRecord[] | "failed" | undefined>(undefined);
@@ -39,7 +41,7 @@ export function RecordSearch({ label, search, chosen, onChoose }: RecordSearchPr
   }
 
   return (
-    <div className="risk-field">
+    <div className={inline ? "risk-field risk-field-inline" : "risk-field"}>
       <label htmlFor={fieldId}>{label}</label>
       <div className="risk-search">
         <input id={fieldId} type="search" value={keyword} maxLength={100} onChange={(event) => setKeyword(event.target.value)}
