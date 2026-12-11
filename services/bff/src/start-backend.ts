@@ -19,6 +19,7 @@ import type { HubClock } from "./directory-access/membership-record";
 import { createPickupHealth, type PickupHealth } from "./directory-access/pickup-health";
 import { createPickupHealthTimer, type PickupHealthTimer } from "./directory-access/pickup-health-timer";
 import type { JobControlServices } from "./job-control/relay";
+import { businessRoleHoldersOf, createUsageMarker } from "./admin/usage-marks";
 import { createBackendServer, type BackendOptions } from "./server";
 
 export interface StartBackendOptions {
@@ -60,6 +61,8 @@ export interface StartBackendOptions {
   assistant?: BackendOptions["assistant"];
   /** F-041: CON-23 and the SaaS stores, built by the caller. Absent, every SaaS route answers 503. */
   saas?: BackendOptions["saas"];
+  /** F-027: CON-10 and the viewer's reporting token, built by the caller. Absent, the dashboard routes answer 503. */
+  reports?: BackendOptions["reports"];
   /** Test only (F-018): `createBackendServer` refuses it outside a simulated test harness. */
   calendarMatchingTestSwitch?: boolean;
   /** Test only (F-025): `createBackendServer` refuses it outside a simulated test harness. */
@@ -109,8 +112,20 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     directory: options.pickupDirectory, settings, clock, events, health, log: options.pickupLog ?? writePickupLine,
   });
 
+  // F-034 (D-09, D-10): the usage marks. Without the access services' create-only write there are none, and nothing else changes.
+  const markWeeklyActivity = options.access?.markWeeklyActivity?.bind(options.access);
+  const usageMarker = markWeeklyActivity === undefined ? undefined : createUsageMarker({
+    mark: markWeeklyActivity, now: () => clock.now(), writeDiagnosticLine: (line) => { process.stdout.write(`${line}\n`); },
+  });
+  // D-09: after each successful pick-up, every enabled business-role holder is marked for the current week. It is not waited for.
+  // Added before the first read, so the first read marks too; a mark already there is no change.
+  if (usageMarker !== undefined) {
+    directoryPickup.afterSuccessfulPickup(() => usageMarker.markHolders(businessRoleHoldersOf(directoryPickup.record(), profile.identity.hubGroupRoles)));
+  }
+
   const certificate = readFileSync(options.certificatePath);
   const server = createBackendServer({
+    usageMarker,
     profile,
     tls: { cert: certificate, key: readFileSync(options.keyPath) },
     // The local certificate is trusted for reading the identity mock's keys, in simulated mode only.
@@ -123,6 +138,7 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     assistant: options.assistant,
     securityEvents: options.securityEvents,
     saas: options.saas,
+    reports: options.reports,
     calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
     relationshipClock: options.relationshipClock,
     membership:{ record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },

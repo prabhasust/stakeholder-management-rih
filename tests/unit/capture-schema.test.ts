@@ -10,6 +10,8 @@ const CAPTURE_ITEM = {
   sourceType: "general", sourceReference: "general", proposedMatches: "general-personal",
   proposedSummaryAndFields: "restricted", status: "general", user: "general-personal",
   interaction: "general", sharedIdentity: "general", noteText: "opinion",
+  // F-020 (data-model 2.1): the AI proposal's state and stored proposal, srih_aiproposal in the store.
+  aiProposal: "restricted",
 };
 
 const NEW_TABLES = [

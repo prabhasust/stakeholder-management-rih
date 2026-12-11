@@ -10,10 +10,13 @@ import { useShellSession } from "../features/shell/hooks/useShellSession";
 import { SignInPage } from "../features/sign-in/components/SignInPage";
 import { createInteractionClient } from "../features/interactions/interaction-client";
 import { InteractionSessionProvider } from "../features/interactions/interaction-session";
+import { createAdminClient } from "../features/admin/api/admin-client";
+import { AdminSessionProvider } from "../features/admin/api/admin-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
 import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
+import { DocumentSessionProvider } from "../features/documents/document-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
@@ -49,6 +52,11 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   // F-014: the register screens' client, over the same sign-in client, so the register calls only the BFF too.
   const register = useMemo(
     () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
+  // F-034: the admin area's client, over the same sign-in client, so the admin calls only the BFF too.
+  const admin = useMemo(
+    () => createAdminClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
   // F-023: the risk screens sign in the same way; their client is built when one of them is opened.
@@ -93,7 +101,11 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                 <CaptureSignInProvider signIn={captureSignIn}>
                   <CommitmentSessionProvider signIn={riskSignIn}>
                     <AccountabilitySessionProvider signIn={riskSignIn}>
-                      <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                      <DocumentSessionProvider signIn={riskSignIn}>
+                        <AdminSessionProvider client={admin}>
+                          <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                        </AdminSessionProvider>
+                      </DocumentSessionProvider>
                     </AccountabilitySessionProvider>
                   </CommitmentSessionProvider>
                 </CaptureSignInProvider>

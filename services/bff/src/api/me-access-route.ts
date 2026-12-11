@@ -4,7 +4,7 @@
 // every request is decided again on the server (FR-003). A user whose groups give no role is refused 403, and the
 // refusal is logged by the service identity like every other (AM-01, AM-13).
 import type { ServerResponse } from "node:http";
-import type { AccessLogListPort, CountCell, RegisterStorePort, ScopeChangePort } from "../../../../connectors/record-store/port";
+import type { AccessLogListPort, AiLogWriterCallContext, AiLogWriterPort, CountCell, CountQuery, RegisterStorePort, ScopeChangePort, UsageMark } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { accessOf, areasFor, type AllowedAreas } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
@@ -28,6 +28,16 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * row (R-12, DEC-F006-12, constitution 1.2.0 P6). Used by the impact preview alone.
    */
   countRecords(table: TableName, cell: CountCell): Promise<ConnectorResult<number>>;
+  /**
+   * F-034 (CR-04): a count-only read of one table by a CountQuery, as the backend service identity: a number, never a row.
+   * `requestId` is the door call's own, so the store's request log shows which page asked. Absent, the usage report answers 503.
+   */
+  countWhere?(table: TableName, query: CountQuery, requestId?: string): Promise<ConnectorResult<number>>;
+  /**
+   * F-034 (CR-04, CR-09, CR-10): creates one usage mark as the backend service identity. Create only: a mark already there is
+   * counted as success and nothing is changed. Absent, no mark is written and the hub works as before.
+   */
+  markWeeklyActivity?(mark: UsageMark): Promise<ConnectorResult<{ id: string }>>;
   /** The users the impact preview counts: the seeded users in simulated mode; null elsewhere (not built yet). */
   impactUsers: readonly { groupIds: string[] }[] | null;
   /** CON-08's bound scope-change action (T077). Absent, a scope change replies 503 (fail closed). */
@@ -50,10 +60,26 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    */
   documentStoreFor?: SourceGateways["documentsFor"];
   /**
+   * F-024: the names on F-008's retention label list (its `retentionLabels` setting, read through CON-12), which a
+   * document retention mapping may name. Absent, a change of that mapping answers 503 (fail closed).
+   */
+  retentionLabelNames?: () => Promise<readonly string[]>;
+  /**
+   * F-024 (FR-016): the client tenant's SharePoint host, which a document's edit address must be on. A setting a person
+   * enters for sandbox and live (T099); absent in simulated mode, where no document has an edit address.
+   */
+  sharePointTenantHost?: string;
+  /**
    * F-018: the signed-in user's own calendar, for capture only (F-016 reads no calendar, DEC-F016-09). Absent, capture
    * reads no meeting (fail closed).
    */
   calendarFor?: (claims: VerifiedClaims, requestId: string) => UserCalendar;
+  /**
+   * F-020 (CR-F020-01): the one identity that creates AI Suggestion log rows, and the port it does it through. The
+   * context is made for each request so the rows carry that request's id. Absent, a proposal cannot be stored and the
+   * capture proposal door answers `not_available` (fail closed).
+   */
+  aiLogWriter?: { port: AiLogWriterPort; contextFor(requestId: string): AiLogWriterCallContext };
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

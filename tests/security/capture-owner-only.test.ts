@@ -148,7 +148,10 @@ describe("TS-25 CAP-C36 the planted item of another user", () => {
     for (const user of planted.users) {
       // The user column is asked for: a list returns only the id and version otherwise.
       const listed = ok(await harness.connector.listRecords(harness.as(user.userId), "capture-item", { pageSize: 100, fields: ["user"] }));
-      const seededIds = rows.map((record) => String(record.mockSeedForm.srih_captureitemid));
+      // F-020 (FR-033) seeds a capture item for each pack source that holds a hard case, a trap or the canary, for many
+      // engagers (source reference AAMkAD-SRC-...). They are not this case's plant, so they are left out of the check.
+      const seededIds = rows.filter((record) => !String(record.mockSeedForm.srih_sourcereference).startsWith("AAMkAD-SRC-"))
+        .map((record) => String(record.mockSeedForm.srih_captureitemid));
       const sees = listed.records.some((record) => seededIds.includes(record.id) && record.user === user.userId);
       expect(sees, user.userId).toBe(user.itemExpected);
       expect(listed.records.filter((record) => record.user !== user.userId), user.userId).toEqual([]);

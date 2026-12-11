@@ -2,7 +2,10 @@ openapi: 3.1.0
 info:
   title: SRIH record store Web API slice - access model additions (overlay on F-005)
   # 1.1.0 (F-019 CR-F019-02, additive): srih_action gains ai-query.
-  version: 1.1.0
+  # 1.2.0 (F-027 CR-F027-03, additive): srih_detail may hold the nine report keys view, format, leftOut, filterRole,
+  # filterTopic, filterOrganisation, filterOwner, filterFrom and filterTo. This file sets no pattern on srih_detail (the
+  # BFF's access-log schema does), so only this note and the version change.
+  version: 1.2.0
   description: >-
     Additions F-006 makes to the Dataverse Web API slice that CON-08 and the records mock both read (F-005
     contracts/record-store-webapi.openapi.yaml, not edited here: plan-context.md rule 3). The records mock's contract

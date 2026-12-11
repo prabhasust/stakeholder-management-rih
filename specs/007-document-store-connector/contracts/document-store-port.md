@@ -1,6 +1,8 @@
 # Contract: Document store port (CON-05), the interface hub code calls
 
-**Ready for review (G3).** An in-process TypeScript interface, not HTTP, so it is written here rather than in OpenAPI (API-01 covers HTTP and messages), as F-005 did for CON-08. Implemented in `connectors/document-store/port.ts` exactly as below. Types are in `data-model.md` §1. Version `1.0.0`; a breaking change is a new major version and a change request (IA-14).
+**Ready for review (G3).** An in-process TypeScript interface, not HTTP, so it is written here rather than in OpenAPI (API-01 covers HTTP and messages), as F-005 did for CON-08. Implemented in `connectors/document-store/port.ts` exactly as below. Types are in `data-model.md` §1. Version `1.1.0`; a breaking change is a new major version and a change request (IA-14).
+
+**Version 1.1.0 (F-024, CR-F024-03).** Three additions, none breaking: (A) `storeDocument`'s request may carry `retentionLabelName` (1 to 200 characters), sent to CON-12 `applyLabels` in the same call as the sensitivity label; a refused label gives `stored_label_not_applied` as before. (B) A new operation `relabelDocument(ref, { retentionLabelName })`, as the signed-in user only (a service identity is `forbidden`, no call made): it finds the file's folder as for a read (a file the user may not open is `not_found`), then applies the folder level's sensitivity label and the retention label in one CON-12 call. It answers `{ outcome: "labelled" }` or `{ outcome: "label_not_applied", labelFailure }`. `capabilities()` lists it as the ninth operation. (C) `storeDocument`'s `documentType` is any code matching `^[a-z][a-z0-9-]{0,99}$` (the hub's document type setting); the connector no longer holds the list of seven. A code that breaks the pattern is `bad_data`, `fieldName: "documentType"`.
 
 **Source**: FR-001 to FR-010, FR-017, FR-035, FR-036; SIM-CON-04; CF-01, CF-02, CF-06, CF-08; G2 approval note 2 and 3.
 
@@ -19,7 +21,7 @@ Every operation returns `ConnectorResult<T>` (F-002 `connectors/shared/result.ts
 | Operation | Input (limits) | Success value | Failures | Target calls (contract `operationId`) |
 |---|---|---|---|---|
 | `health()` | — | `{ status: "ok" \| "unavailable", mode }` | — | none (breaker state only) |
-| `capabilities()` | — | exactly: `listFolders`, `listDocuments`, `readDocumentDetails`, `downloadDocument`, `storeDocument`, `moveDocument`, `previewAudience`, `setUpScopeFolders` | — | none |
+| `capabilities()` | — | exactly: `listFolders`, `listDocuments`, `readDocumentDetails`, `downloadDocument`, `storeDocument`, `moveDocument`, `previewAudience`, `setUpScopeFolders`, `relabelDocument` (from 1.1.0) | — | none |
 | `listFolders(scope?)` | `scope` optional, one of the layout's scopes | `FolderRef[]` the user may open (never a `_srih-move` sub-folder) | `unauthorised`, `bad_data`, transient | `listDrives`, `listChildren` |
 | `listDocuments(folder, page)` | `folder: FolderRef`; `page.size` 1 to 100 (default 50); `page.cursor` opaque | `{ documents: DocumentPointer[], nextCursor? }`, no document twice, none from `_srih-move` | `not_found` (a folder the user may not open, same as missing), `unauthorised`, `bad_data`, transient | `listChildren` |
 | `readDocumentDetails(ref)` | `ref: DocumentRef` (each id 1 to 128 characters, `[A-Za-z0-9!_-]`) | `DocumentPointer` with `labelCheck` from CON-12 `readLabels` | `not_found` (hidden, missing, or inside `_srih-move`, one answer), `unauthorised`, `bad_data`, transient | `getItem`; CON-12 `readLabels` |

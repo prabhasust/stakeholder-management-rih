@@ -51,6 +51,14 @@ resource "google_service_account" "nightly" {
   depends_on = [google_project_service.api]
 }
 
+resource "google_service_account" "gate_suite" {
+  account_id   = "sdd-gate-suite"
+  display_name = "sdd-cloud gate suite"
+  description  = "Runs sdd-gate-suite. Uses the state bucket only. No secrets."
+
+  depends_on = [google_project_service.api]
+}
+
 resource "google_service_account" "scheduler" {
   account_id   = "sdd-scheduler"
   display_name = "sdd-cloud scheduler"
@@ -69,6 +77,12 @@ resource "google_storage_bucket_iam_member" "nightly_uses_state_objects" {
   bucket = google_storage_bucket.state.name
   role   = "roles/storage.objectUser"
   member = google_service_account.nightly.member
+}
+
+resource "google_storage_bucket_iam_member" "gate_suite_uses_state_objects" {
+  bucket = google_storage_bucket.state.name
+  role   = "roles/storage.objectUser"
+  member = google_service_account.gate_suite.member
 }
 
 # The "job launcher" role: the permissions verification-notes.md item 1 confirmed (T008). No actAs

@@ -3,6 +3,95 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 5: portability, hardening and part E (11 Dec 2026)
+
+The owner's go-ahead on 11 Dec 2026, after T105, covered part E, T053, T054, T055 and T056. T057 (the runbook) and T058 (the owner's final checks) are still open.
+
+### T102 to T105: fixes after the base's driver changed (11 Dec 2026)
+
+- **Why:** bringing `chore/sdd-cloud` up to the base (`003dc1b424`) left 9 failures. They came from the owner's PR80, DLG-001 and seed-record patches.
+- **The fixes:**
+  - T102: PR80's 12 stages are heavy.
+  - T103: DLG-001 is read where the driver reads it, and the tests commit it.
+  - T104: the proposal tests check the base's real files.
+  - T105: the gitleaks test's random keys no longer contain a word that gitleaks skips.
+- **Where the detail is:** each commit message.
+- **Image:** none of the four needs a rebuild. T103 changes `delegated.py`, but in the cloud the run's clone has no uncommitted DLG-001, so its behaviour there is the same.
+
+### T106: part E, the slow-test report
+
+- `docs/phase5-slow-tests.md` is proposals only. No test file changed, because the files belong to features.
+- The numbers are from the per-file Vitest reports of the F-040 and F-020 gate suites. I made read-only copies of the coordinator's report folders under `.sdd/coordinator/gate-suite/`.
+- F-037's suite had no per-file reports, so it is not counted.
+- Which proposals to take, and through which feature, is a person's call. P1 spans 14 features' offline tests and `vitest.config.ts`.
+
+### T053: what the sample repository showed
+
+- **No code change was needed.** The round trip took every repository value from the sample's own `sdd-cloud.yaml` and passed at its first run.
+- **Proof the test can fail:** two deliberate breaks, each undone straight after:
+  - the job ignoring the repository's driver: 1 failed;
+  - `run` ignoring the manifest setting: 2 failed.
+- **One test held a repository value:** `test_stage_classes.py` read the driver at `tools/sdd.py`. It now reads `CONFIG.driver`.
+- **Fixed values, not settings:**
+  - Stop notes stay at `governance/stops/`, because the driver reads that folder itself (`cmd_expect`).
+  - **Known limit:** `delegated.py` keeps its own copies of the approvals folder and the constitution draft path, which `sdd_governed.py` also defines (`APPROVALS`, `DRAFT`). A repository with other values needs `delegated.py` to read them from the driver, as T103 does for DLG-001. Not done: it is outside the round trip. It is listed in `docs/sdd-cloud-yaml.md`.
+
+### T054: what is not yet known about Azure
+
+- `docs/azure-adapter.md` marks these **Unverified**:
+  - the upper limit of `replicaTimeout`, against 24 h heavy stages;
+  - whether 8 vCPU and 16 GiB fit a consumption-plan replica;
+  - Container Apps in Australia Southeast;
+  - Claude through Azure in an Australian region.
+- **Gaps an Azure build must design for:**
+  - no documented replica index or attempt number;
+  - a start template that replaces the job's whole template;
+  - `config.py`'s `australia-` region rule, which is Google's naming.
+
+### T055: the build trigger
+
+- **Off by default.** `sdd-cloud image build` stays the way the owner builds.
+- **Only a pushed tag starts a build**, never a pushed branch, so a person decides when to build.
+- **The build only pushes an image.** The jobs run what `image_digest` says until the owner changes it and applies, so a build can never change a running setup by itself.
+- **Not in the Terraform:** the GitHub connection. Cloud Build's 2nd-gen connection needs the GitHub app installed and a token. The owner sets that up in the console, where the token stays in Google's hands.
+
+### T056: the egress allow list
+
+- **Off by default.** While on, it costs money: Cloud NAT, a private DNS zone, and a Cloud NGFW Standard rule billed per GiB it evaluates. `network.tf` says so; no price is written anywhere, so check the current pricing pages first.
+- **Residual risk (Inferred):** the allow list narrows where a leaked credential can go, but does not close it. The npm registry accepts uploads, and the Anthropic API accepts any account's key. It stops a token being sent to any other site.
+- **Watch the first run:**
+  - Cloud NGFW resolves each named host itself. Google's FQDN documentation warns that a host reached through a CNAME needs every alias named.
+  - If a run fails to reach a host, its log names the host. Add it to `egress_allowed_domains` and apply.
+  - Claude Code runs with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, so it should need only `api.anthropic.com` (Inferred, not yet seen in a run).
+- **Google APIs** go to the `private.googleapis.com` addresses through a private DNS zone. So the dispatcher's Cloud Run calls, the bucket, and Vertex AI in vertex mode keep working. The secret, the image pull and the logs are the platform's own, outside the job's network.
+
+### Owner steps for phase 5 (none is needed to keep running as today)
+
+To merge this work into the base (from the main checkout):
+
+1. `git -C /Users/karansai/code/stakeholder-management-rih merge --no-edit chore/sdd-cloud`
+2. `git -C /Users/karansai/code/stakeholder-management-rih push origin chore/sdd-factory-setup`
+
+No image rebuild and no apply is needed. T055 and T056 are off by default, and with both off they add nothing: the Terraform tests show no new resource and no change to the jobs (Inferred for a real `terraform plan`, which I cannot run).
+
+To turn on the build trigger (T055), only if wanted:
+
+1. In the Google Cloud console, Cloud Build, Repositories (2nd gen): connect the GitHub repository in `australia-southeast1`.
+2. In `owner.tfvars`, set `enable_build_trigger = true` and `build_trigger_repository` to that repository's name, `projects/<project>/locations/australia-southeast1/connections/<connection>/repositories/<repository>`.
+3. Run `terraform plan`, read it, then `terraform apply`.
+4. Push a tag such as `sdd-cloud-image-20261212`. When the build ends, put its digest in `image_digest` and apply.
+
+To undo it: set `enable_build_trigger` back to false and apply. That removes the trigger and the builder identity.
+
+To turn on the egress allow list (T056), only if wanted:
+
+1. Check the current prices of Cloud NAT, Cloud DNS private zones and Cloud NGFW Standard.
+2. In `owner.tfvars`, set `enable_egress_allow_list = true`.
+3. Run `terraform plan`, read it, then `terraform apply`.
+4. Run one light stage and one gate suite, and check that both finish.
+
+To undo it: set `enable_egress_allow_list` back to false and apply. The jobs go back to Cloud Run's own egress, and the network is removed.
+
 ## Phase 4: coordination (started 10 Dec 2026)
 
 - **The owner's words** (in the sdd-cloud session, 10 Dec): "ok start phase 4".
@@ -544,6 +633,536 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
 - **The job adds no permission rule while `laptop_only` is empty,** so this is Inferred not to be
   sdd-cloud's.
 - **Nothing was changed.** The rules are human-owned, and live runs use them.
+
+### T036 finding 10: cloud build stages refused shell commands (10 Dec 2026)
+
+- **Reported by the coordinator:** F-033's implement stage built nothing (0 of 107). Its
+  prerequisites script, gate check and checks were refused with "This command requires approval".
+  F-020's fix stage was also refused commands.
+- **Cause (Observed in the files):** the 17:54 image changed nothing for step jobs. The stage
+  instructions lead to commands that neither `agent.env` nor `.claude/settings.json` allows:
+  - `bash .specify/...`, after the direct run fails because the script is not executable;
+  - `uv run governance/scripts/check_gate.py`;
+  - `npx vitest run --changed`.
+  The settings also lack `agent.env`'s patterns, which matters for a subagent (finding 9).
+- **Proposal for the owner:** `docs/proposals/agent-rules-cloud-builds.md` and `.patch`, which add
+  12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
+  Nothing human-owned was changed.
+
+### T096 to T101: gate suite fixes after the first real suite (11 Dec 2026)
+
+- **Why:** the coordinator ran the first real gate suite on F-037 (suite `F-037-20261211T000031-e2e9`, `sdd/F-037` at `af204253d8`, merge base `66ecad248e`), and asked for three fixes, tests first, in separate commits. "Run nothing against features." I ran nothing against F-037 or the bucket. I read its tested commit in this repository with `git show`.
+- **T096, logs next to the report:** `--report` copies each task's `log.txt`, and each shard's vitest `report.json`, into `task-<n>/` next to `report.md`. That includes the failure messages a person needs: the report itself names failed tests only.
+- **T097, shards that hang, die or are stopped:**
+  - The three quiet shards were still running when the report was first joined. The coordinator joined it again at 00:34 UTC: all 8 shards had reported (1,363 files, 35 failed, wall time 28.4 min), the slowest after 1,694 s of the task's 1,800 s. Still, a task stored its log and result only at its end, so a task that hung past the timeout, or was killed for memory, would have left only `started.json`; with `max_retries = 1`, Cloud Run would then have run it again.
+  - `sdd_cloud/vitest_progress.mjs` is a vitest reporter the job adds to the unit command. Checked with vitest 4.0.15 (Observed): `onTestRunStart` receives every file, not the shard's. So the reporter asks vitest's own sequencer for the shard's share, and its plan then equals the files in vitest's report, shard by shard.
+  - While a command runs, the task:
+    - uploads its progress and log while they change, at most every 15 s, and prints each progress line for Cloud Logging;
+    - stops the command's process group at `gate_suite.deadline_minutes` (29, a minute under the 30-minute timeout; F-037's slowest shard took 1,694 s) or on SIGTERM;
+    - stores what it has. As PID 1 in the container, Python would otherwise ignore SIGTERM.
+  - The report lists the files with no result, marking which were running. Each shard gets a note: why it ended, what was running, and the memory (cgroup v2).
+  - A shard that ended early is `incomplete`, unless a file it ran failed.
+- **T098, failures from the job's environment:** a read of the 21 files that had failed when the report was first joined (35 once all 8 shards reported), at `af204253d8` (Inferred from the code, not from failure messages, which the stored vitest reports hold):
+  - **Environment, 1 file:** `tests/system/accountability-offline.test.ts:59` runs `git merge-base HEAD main`, and the job's clone had only the feature's branch. The fix: `gate_suite.extra_branches: [main]`. The bundle carries `main`, and the job makes it a local branch at the laptop's head; `main` is an ancestor of the base, so the bundle barely grows. Every other git read in the tests names a fixed commit in the feature's own history, which the bundle already has.
+  - **Real at that commit, 2 files** (checked by reading both commits, Observed):
+    - `tests/security/foundation-scan.test.ts`: F-037's `tests/unit/public-sources-shared-interface.test.ts` adds a `token:` literal that its secret pattern matches; there is no hit at the merge base.
+    - `tests/unit/design-words.test.ts` expects a sentence in `HomeBoard.tsx` that is in `HomeRowCards.tsx` at both commits, a known base failure (`governance/packs/constitution/amendment-notes.md`).
+  - **Load, about 17 files:** tests on vitest's default 5 s timeout (`vitest.config.ts` sets none) that build the pack, start the system or make many calls: identity-seed-review, supplied-list-build and -leak, generate-directory, observability, proxy-log, mock-boundary, the system tests, the timing tests (reports-fault-slow 9.3 s, local-smoke-start), and the offline files whose nested vitest runs reached their 600 s limits. web-direct-call-boundary and start-command are unclear (a scan result; fixed ports).
+  - The laptop's own full-suite evidence runs with `--maxWorkers=3`. A cloud shard runs vitest's default workers, and the offline files start more.
+  - **Not done, for the coordinator and the owner:** fewer workers per shard, more shards, or more memory each trade wall time (NFR-16) or CPU quota (DEC-SDDC-GATE-01). Decide from the failure messages, which `--report` now brings back. The 14 further failures in the three shards that reported late are not classified here. The coordinator's later asks are T099 to T101: still running is not failed; shards balanced by time; a named list of cloud-environment failures, shown apart from other failures and never as passed.
+- **T099, still running is not failed** (the coordinator's ask, 11 Dec 2026): a task with no result is `running` while within its time. Its time is its deadline and a minute, or the job's 30-minute timeout for a request without a deadline. A task not yet started is `waiting`. The verdict is then `running`, never `failed`, with the time to try again. Past its time, the note says when the task should have reported.
+- **T100, shards balanced by time** (the coordinator's ask; NFR-16):
+  - Observed in F-037's report: vitest's own split gave each shard about 170 files, and shard 3 got 7,112 s of them (risk-offline 1,330 s, document-offline 1,211 s, commitment-offline 1,081 s, and two more over 700 s) against 911 s in shard 6. Longest first to the shard with the fewest seconds gives about 3,190 s to each of the 8 shards.
+  - With `balance: time`, the laptop sends each file's newest time from its earlier reports. The job runs each shard with `--config node_modules/.sdd-gate/vitest.config.mjs`: a copy of `vitest_balanced.config.mjs` that imports the repository's own configuration and only adds a sequencer.
+  - The sequencer splits by seconds and starts the longest files first. A cloud checkout has no vitest cache, so vitest's own order would otherwise go by file size.
+  - Checked with vitest 4.0.15 (Observed):
+    - in a test with real vitest, the split equals the expected one;
+    - with the wrapper, the product's own configuration lists the same 1,179 files as without it;
+    - a product test file runs and passes through it, with its `globalSetup`;
+    - the checkout stays clean (node_modules is ignored).
+  - Still true: the longest file (1,330 s) bounds a shard's time. Shortening that file is part E's.
+- **T101, known cloud failures:** `gate_suite.known_cloud_failures: [{file, why}]`.
+  - The report shows a listed file that failed in its own section, with why. It still fails the suite.
+  - When only listed files failed, the next step is the laptop run of those files.
+  - A listed file that passed gets a note to take it off.
+  - The list is empty: add a file only from its failure message, and only if it passes on the laptop.
+- **Disk (11 Dec 2026):** the Mac's disk filled (198 MB free) during these runs. I removed this session's 7.1 GB of throwaway replay clones from its scratchpad. 7 to 8 GB stay free on a 228 GB disk, which a long e2e or suite run on the laptop can use up.
+- **Owner steps:** rebuild the image: the job's side of T097, T098 and T100. `--report`, the bundle's extra branch, the times and T099's and T101's report work from the laptop at once.
+
+### T090 to T095: parallel code gates, part D, the merge train (11 Dec 2026)
+
+- **Decisions:** the owner in this session's chat:
+  - "Start part D";
+  - asked how a train's throwaway branches get their seed records, "Driver patch (Recommended)": `sdd seed-record F-NNN --worktree <train folder>`, which the owner applies (`docs/proposals/seed-record-worktree.patch`). WVR-SEED-01 says the records are written "through the driver".
+- **`sdd-cloud train F-A F-B [F-C]`**, on the laptop:
+  - It refuses before building anything:
+    - fewer than two features, or more than `train.max_cars` (3);
+    - a feature named twice, a missing branch, or a feature the cloud holds;
+    - no regenerating merge step, or a `train.link` folder the checkout lacks.
+  - It builds one car per feature, in order: `sdd-train/<train>/<n>-F-NNN` from the feature's head, in its own folder under `.sdd/trains/`. The folder borrows the main checkout's `node_modules` through a link.
+    - The merge step (`merge_into`, T091) merges the base, or the car before it. It renumbers, regenerates, and has the driver write the seed records with `--worktree`.
+    - The folder goes afterwards; the branch stays.
+  - It stops building at the first car the merge step cannot prepare; the cars before it still run. If the driver does not know `--worktree` yet, the stop names the patch.
+  - It starts one gate suite per built car on the car's branch (`send_suite`). The request and the suite report carry the train. It keeps `.sdd/coordinator/trains/<train>/train.json`.
+  - The features' own branches and worktrees never change. The job and its image do not change: the job already checks out the branch its request names.
+- **`sdd-cloud train --report [TRAIN]`:** each car's suite verdict, and whether it counts for its feature's pr gate. A car counts only when:
+  - its suite passed;
+  - the feature's head is still the one tested;
+  - every earlier car's feature is merged into the base or unchanged, and none is rejected (the driver's `sdd status`).
+  - A void reason shows whatever the suite's state, so a rejected F-A tells F-B at once to run on its own.
+  - `report.md` adds each car's merge-step account: renumbering, artifacts to re-approve, and lines a person checks.
+- **Tests (Observed):**
+  - `test_train.py`, 27 tests: synthetic repositories, the merge step's stand-in generator and driver, and the job's entrypoint with the stand-in vitest.
+  - `test_seed_record_worktree_proposal.py`, 6 tests: the real driver, patched in a copy as the base has it, run end to end.
+- **A train on real code** (Observed, a throwaway `--shared` clone at today's base `80931e4a98`, pack 2.19.0). The setup:
+  - the real generator ran, and the real driver was patched with `--worktree` in the clone's own working tree only;
+  - suites went to a fake runner and a local folder;
+  - three synthetic features: F-902 changes a document; F-901 takes 2.20.0 with F-024's ten-line pattern and regenerates (seeds not yet recorded); F-903 does the same as F-901 with its own prose.
+  - The train ran F-902, then F-901, then F-903, in 27 s to build and send.
+  - **Car 1, F-902:** it already had the base, so nothing was merged.
+  - **Car 2, F-901 on top of F-902:**
+    - It merged and regenerated: 64 generated files differ from the base's.
+    - The driver wrote and committed two seed records in the car's folder, `directory-review-GEN-026` and `change-records-review-GEN-009-R16`.
+    - Its generated files match F-901's own except the generation log. There the two reviews go from `pending` to `approved`, with the records' hashes.
+  - **Car 3, F-903 on top of car 2:**
+    - It renumbered 2.20.0 to 2.21.0 in 6 files.
+    - It would have resolved `pack.json` and the three answer-key schemas.
+    - It stopped on `tests/helpers/pack-version.ts` and `tests/unit/capture-pack.test.ts`, whose prose names features. A person resolves those.
+  - The features' branches were unchanged, the cars' folders were gone, and each suite request named its car's branch and head.
+- **Limits a person should know:**
+  - Two features that both take a pack version still meet in the prose lines that name features: the comment above `BASE_PACK_VERSION` and the capture-pack test's comment. So in a train, the second version-taker stops for a person, as at a hand merge. Part B's proposal still stands: if those comments named no feature, the step would merge them.
+  - A train holds at most 3 cars: each car's suite takes `gate_suite.shards + 1` tasks of the heavy size at once. The owner's CPU quota check covers `max_cars` times that.
+  - A car's result is for the combination it tested. When an earlier feature merges, the later feature's own merge step should give the same tree, unless the base moved in other ways, for example a replanning merge. The report does not compare trees; it checks heads, merges and rejections, as FR-63 says.
+  - Before the owner applies the driver patch, any car whose merge needs seed records stops before its suite.
+  - The cars' branches stay after a train (`sdd-train/<train>/…`). They are refs only and cost little; a person can delete them with `git branch -D` once the train's gates are decided.
+- **Found, not changed:** `sdd seed-record` without `--worktree`, for a feature with no worktree in the driver's state, reads `Path("")` as the folder it runs in (noted in the proposal).
+
+### T086 to T089: parallel code gates, part C, regeneration inside the merge step (11 Dec 2026)
+
+- **Decision:** the owner in this session's chat, "Start part C". `tools/sdd.py` does not change: the
+  step calls the driver's own `sdd seed-record F-NNN` (item 8, already on the base).
+- **With `merge_step.regenerate` set** (`npm run generate`), `sdd-cloud merge-step F-NNN`:
+  - merges the base with `--no-commit`, and commits the merge itself;
+  - gives every generated path the base's copy. A conflict there is no longer a person's: the
+    feature's generated files are dropped and rebuilt;
+  - runs the regenerate command on the merged code, so the generator takes the next free generation
+    ids after the base's log. The regenerated files go into the merge commit, and the report names
+    those that differ from the base's;
+  - takes the merge back if the command fails, or if it changes a file outside
+    `merge_step.generated`. It removes the untracked files the regeneration wrote, and only those;
+  - after the merge commit, runs the driver's `seed_record` command. The driver writes and commits
+    the review records of version-only seeds (WVR-SEED-01). If it refuses a seed, the step stops
+    with the merge committed, and the next step is the product owner's review. The step itself
+    writes nothing under `governance/approvals/`.
+  - Without `regenerate`, a generated conflict stops the step, as in part B.
+- **Settings:** `merge_step.generated` now lists every path the generator writes. `data/synthetic/inputs/`,
+  `config/invented-names.json` and `tests/scenarios/f009/` were missing; the inventory had called the
+  inputs and a scenario comment hand-kept, and is corrected.
+- **A third conflict rule, found in the replay** (FR-62; FR-61 unchanged): where the feature changed
+  nothing in a conflict but the `BASE_PACK_VERSION` line, and the base changed more (the comment
+  above it names features), the base's lines win, with that line set to the base's highest version.
+  That is what DEC-F028-01 says a merge changes. Where the feature rewrote the comment too, the
+  conflict is still a person's. **The owner may want to look at this rule**: it widens part B's two.
+- **Tests:** a stand-in generator and a stand-in driver (`tests/fixtures/stand-in-merge/`), with marker
+  files that make them fail, write outside the generated paths, or refuse a seed.
+- **Replay on real history** (Observed, each in a throwaway `--shared` clone in the scratchpad, the real
+  generator, this worktree's `node_modules` linked in):
+  - **F-026** (`5a49de6d17`): the step merged and regenerated in 5 s, and its merge has the same tree
+    as the coordinator's, hash for hash. Both sides had the same `data/synthetic`, so there was
+    nothing to regenerate.
+  - **The regeneration at nine past coordinator merges.** The coordinator's own code resolution was kept,
+    the generated paths took the base's copy, and the real `npm run generate` ran (2 to 3 s each).
+    - **Same as committed (5):** `9ba060ea24`, `5a49de6d17`, `132973d125`, `b18c61b9f7`, `9b92d77ddc`.
+    - **The coordinator's generated files were stale (2):** `cf536c3a1e` (F-026, 15 files; 2693 pack
+      items against the step's 2741) and `5e7e179b59` (F-025, 10 files; 2071 against 2693). Running
+      the generator on the coordinator's own merge gives exactly the step's files.
+    - **One field differs (2):** `b56277fb83` and `c16c238b7b`. The `configHash` of one history entry
+      in `directory/generation-log.json` differs (GEN-009-R11, GEN-009-R9). The step's entry records
+      the hash of the merged config; the coordinator's records an earlier one. The generator keeps an
+      entry whose records have not changed, so each version regenerates to itself. Inferred: the
+      step's is the more accurate, and neither fails the generator's checks.
+    - No regeneration wrote outside the generated paths. A second run of the generator changed nothing
+      (checked on three merges).
+  - **A constructed collision on real code:** a synthetic F-900 from `08ad4f58ab` (pack 2.18.0) took
+    2.19.0, against today's base `80931e4a98`, which holds 2.19.0.
+    - With only `pack.json` and `BASE_PACK_VERSION` changed, the step renumbered to 2.20.0 and
+      stopped on `tests/helpers/pack-version.ts`, which led to the third rule. After it, the merge
+      reached the real generator, which refused: `directory-changes-answer-key-invalid`. The
+      answer-key contracts still said 2.19.0. The step took the merge back, kept the renumbering
+      commit, and left the worktree clean: the failure path, with the real generator.
+    - With F-024's own version change (ten lines in six files), the step renumbered six files and
+      stopped on five hand-kept files. In this construction both sides made the same prose change,
+      because it copies F-024, which the base already holds. The newer-number rule also asks the
+      merge base's lines to match, so it does not apply. A real parallel feature writes its own
+      prose there, so a person resolves those lines anyway.
+  - **Not replayed:** the real `sdd seed-record`. A throwaway clone has no driver state for the
+    feature, and bases from before 11 Dec have no WVR-SEED-01. It is covered by the stand-in driver
+    only.
+- **Limits a person should know:**
+  - The feature's worktree needs `node_modules` (`npm ci` once). The regenerate command runs in a
+    shell in the worktree; it comes from `sdd-cloud.yaml`, the repository's own settings.
+  - Part C does not remove code conflicts. In the survey (part B alone, 12 merges), 7 stopped on code;
+    none stopped on generated files alone.
+- **Proposals, not built:**
+  - The newer-number rule could compare only the two sides, not the merge base, so a prose change both
+    sides made alike would not stop it. Seen only in a constructed case.
+  - For the coordinator: two past hand merges committed generated files that their code does not
+    generate. With part C, a person no longer regenerates by hand.
+
+### T081 to T085: parallel code gates, part B, the merge step (11 Dec 2026)
+
+- **Decision:** the owner in this session's chat, "Approve both", on the inventory's two points
+  (`docs/phase5-numbers-inventory.md`):
+  - numbers are renumbered after the fact, with no provisional numbers, so `prompts/**` is unchanged;
+  - a G3 made stale by renumbering is re-approved at the code gate.
+- **Command:** `sdd-cloud merge-step F-NNN`, on the laptop, in the feature's worktree. It uses no
+  bucket and no job. It refuses a worktree with uncommitted changes, a merge in progress, a feature
+  the cloud holds (the local lease copy), and a base that is not a local branch.
+- **The renumbering rule** (`renumber_plan`):
+  - It reads each series' numbers from its `set_in` files at three points: the merge base, the base
+    and the feature's head.
+  - It acts when the base added numbers, and the feature's added numbers do not all come after the
+    base's highest.
+  - The feature's added numbers then move **as a block**, in order, after the base's highest. FR-61's
+    first wording said only the shared numbers move. Moving just RS-24 would have landed it on the
+    feature's own RS-25. The F-024 hand merge moved all three rules (RS-24..26 to RS-25..27), and
+    FR-61 now says this.
+  - A minor series takes the next minor version (DEC-F028-01). `last_taken_as` sets the line that
+    names the base's last version (`BASE_PACK_VERSION`) to it.
+- **What is rewritten:**
+  - only lines the feature added (`git diff -U0` merge base..HEAD);
+  - only forms that surely name the series (`written_as`: `RS-{n}`, `pack {n}`, `architecture §{n}`).
+    The form that sets a number (`set_as`, such as `## {n}.`) is rewritten only in the series' own
+    `set_in` files, because elsewhere it may be any heading. Bare forms (`maybe_as`: `§{n}`, a bare
+    version) are never rewritten; the report lists those lines for a person;
+  - never a path under `never_rewrite` (the human-owned paths of AGENTS.md, `governance/` with its
+    packs, the driver's files, and `package.json` and `package-lock.json`). Dependency versions can
+    look like a pack version. A never-rewrite file whose added lines name a moved number is listed
+    for a person;
+  - never a `generated` folder: part C regenerates them.
+  - The rewrite is one commit, `chore(F-NNN): renumber after the base (sdd-cloud merge-step)`, whose
+    message lists the moves.
+- **Approvals:** the feature's records `governance/approvals/<NNN>-*/G*.yaml`.
+  - A changed artifact approved at a `stop_for` gate (G2) stops the step before anything is written.
+  - Others are listed for re-approval at the code gate.
+- **The merge** uses diff3 markers, so each conflict also shows the merge base's lines. Two rules
+  only:
+  - **the feature's newer number:** the three sides differ only in one series' numbers, and the
+    feature's are higher;
+  - **appends to a numbered list** (a `set_in` file): the base's entries, then the feature's. A JSON
+    list's old last entry gains a comma on both sides; that change stays, and the base's last new
+    entry gets the comma too. A JSON file must still parse.
+  - A conflict in a never-rewrite or generated path is always a person's, even when only a number
+    differs.
+  - Any other conflict takes the whole merge back. The report lists what a person resolves and what
+    the step would have resolved.
+- **Replay on real history** (Observed, each in a throwaway `--shared` clone in the scratchpad):
+  - **F-008** before its base merge (`196554c1b0^1`) and the base, which brought F-005: both took
+    pack 2.2.0 and seed rule R10.
+    - The step found the same moves the coordinator made by hand: 2.2.0 to 2.3.0 and R10 to R11.
+    - It stopped before any write, because F-008's G2-approved `spec.md` says "one for CON-12 in
+      pack 2.2.0". That is the stop rule working.
+    - **What the first run showed:** with the first settings (a bare `§{n}`, a bare version), the
+      same spec's citations "SIM §8" and "Synthetic Data Specification §8" would also have been
+      rewritten if section 8 had collided. Specs on the base cite "SIM §1x", "SDS §1x" and
+      "data model §1x" over 100 times. So the settings now rewrite only forms that surely name
+      the series, and list the bare forms (`maybe_as`).
+  - **F-024** before its base merge (`e0fd59d0a5^1`) and the base it merged (`e0fd59d0a5^2`).
+  - The step moved pack 2.17.0 to 2.19.0, section 20 to 22, and RS-24..26 to RS-25..27, as the
+    coordinator did by hand (`e0fd59d0a5`, `0a4af41ea8`). With the final settings it changed 42 files,
+    listed 5 G3/G4 artifacts to re-approve, and listed 27 lines in bare forms for a person (for
+    example "read §20.4 S1" and "The pack is version 2.17.0").
+  - It would have resolved 6 conflicts: `pack.json`, two input files, two schemas and
+    `architecture.md`.
+  - It stopped on 23 others: code both sides changed, and prose lines both sides rewrote. Examples
+    of prose: the doc comment above `BASE_PACK_VERSION`, a schema `description` that lists pack
+    history, a test comment that names features. 56 generated files are left to part C.
+  - A second run renumbered nothing and left the head as it was.
+  - **One difference from the hand merge:** the coordinator left the G3-approved `plan.md` with the
+    old numbers. The step rewrites it and lists it for re-approval, as the owner's second decision
+    says.
+- **Limits a person should know:**
+  - Prose that discusses the old numbers is rewritten like any other mention ("they were RS-24 to
+    RS-26 on this branch" would read RS-25 to RS-27). The renumbering commit is one commit to read.
+  - A bare form left as it was can leave a line half old ("architecture §22 and new §20.7"). The
+    report lists each such line with its text.
+  - Paths that git quotes in a diff (tabs or quotes in the name) are not renumbered. This repository
+    has none (Inferred).
+- **Proposals, not built:**
+  - The doc comment above `BASE_PACK_VERSION` (`tests/helpers/pack-version.ts`) names features and
+    versions, so it conflicts at every base merge. If it named none, the step would merge that file
+    on its own. That is a product file for a feature or the coordinator to change.
+  - **For part C:** regeneration has to run while the merge is in progress. So part C should keep the
+    merge open with the step's resolutions applied, rather than take it back, and regenerate before
+    the merge commit.
+
+### T075 to T079: parallel code gates, part A, the gate suite (11 Dec 2026)
+
+- **Decision:** DEC-SDDC-GATE-01, the owner in this session's chat: 8 shards at the heavy size.
+- **What runs where:**
+  - **The laptop** sends the head of `sdd/F-NNN`. The suite tests only committed work, and the
+    report names the commit.
+  - **The job** has 9 tasks: tasks 0 to 7 run shards 1 to 8 of `npx vitest run`, and task 8 runs
+    gitleaks, then the browser specs.
+  - **The report** is written to `.sdd/coordinator/gate-suite/F-NNN/<suite>/`.
+- **vitest's JSON report** (Observed, vitest 4.0.15):
+  - shape: `testResults[]` with `name` (an absolute path), `status`, `startTime` and `endTime` in
+    ms, and `assertionResults[]` with `fullName` and `status`;
+  - the stand-in in the tests writes the same shape;
+  - `--shard=1/2 --reporter=default --reporter=json --outputFile.json=<path>` worked on two files.
+- **gitleaks** reuses `redact.scan_config` and `scan_commits`:
+  - the rules come from the merge base's `.gitleaks.toml`, so a feature cannot change the rules it
+    is checked by;
+  - a bare clone is scanned, and allow comments are ignored;
+  - the test uses its own rule and a synthetic marker, so it is not exposed to the random-key flake
+    of `test_redact`.
+- **The browser specs** are WVR-E2E-01's smoke set plus the feature's new or changed `*.spec.ts`
+  under `tests/e2e/` (merge base..head, deleted specs left out).
+  - **Not covered:** the full browser suite that WVR-E2E-01 asks of a feature that changes shared
+    screens. That still runs in the feature's own pack round, or nightly.
+- **Verdict:**
+  - `passed` only when all 9 tasks reported and nothing failed;
+  - `failed` when anything that reported failed;
+  - `incomplete` when a task has no result, or a shard wrote no vitest report.
+  - A task that hangs ends at the 30-minute task timeout and leaves no result, so the suite is
+    `incomplete`, never `passed`.
+- **The shard count is in two places:** `gate_suite.shards` in `sdd-cloud.yaml`, and
+  `gate_suite_shards` in the Terraform.
+  - If the job runs fewer tasks than the request needs, the report says so and gives the number
+    to set.
+- **No new launcher binding:** the laptop starts `sdd-gate-suite` with the owner's identity, as
+  it starts step jobs. The dispatcher cannot start it.
+- **Retention:** `gate-suite/` objects are deleted after `run_retention_days`.
+  - The full-history bundle is the largest object (Inferred).
+  - A later change could send only the commits after the base's bundle.
+- **Not done (T080, the owner):**
+  - apply the Terraform and rebuild the image (the new job kind is in the image);
+  - check the CPU quota: 9 × 8 vCPU = 72 vCPU for one suite, on top of the 10 stage slots;
+  - run the first suite. The 20 to 25 minute goal (NFR-16) is not yet measured.
+
+### Item 6: no pr gate below 80% of tasks ticked, as a patch (11 Dec 2026)
+
+- **Decision:** the product owner's own OK, in this session's chat: "OK, count all tasks"
+  (DEC-SDDC-PR80-01).
+- **What the patch adds:**
+  - in `tools/sdd.py`: `open-tasks --at-least 80`, the workflow step `pr-ready`, and
+    `pr-ready --below-80 -m` for a recorded reason;
+  - in the governed workflow: a third rounds block before `review-pr`.
+- **The proposal** is `docs/proposals/pr-gate-task-ratio.md`.
+- **Observed with Spec Kit 0.12.11** (a shell-only copy of the block):
+  - the run fails at `pr-ready`;
+  - a resume re-runs the block, so it builds again, unless a reason was recorded, in which case
+    it skips the rounds.
+- **The patch** has two lines of context, so it applies both to the base (which has
+  `seed-record`) and to this branch.
+- **Tests:** `test_pr_gate_ratio_proposal.py`, 14 tests, written after the patch's first draft. The
+  engine test runs only where the Spec Kit CLI is installed.
+
+### Item 8: `sdd seed-record F-NNN` under WVR-SEED-01, as a patch (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38), once the owner committed the
+  waiver.
+  - WVR-SEED-01 is on the base branch (08ad4f58ab). It says the coordinator writes a version-only
+    seed's record "through the driver".
+- **Why a patch:** the waiver asks for a driver command, and this session cannot write
+  `tools/sdd.py`. The patch adds `tools/sdd_seed_record.py` and wires `seed-record` into the
+  driver. The proposal is `docs/proposals/seed-record-command.md`.
+- **How it decides:**
+  - It follows `regenerationOf` back to the newest approved generation, and checks that
+    generation's record as the seed-review check (T-30) does.
+  - It finds that seed's bytes by hash, on the base branch or in the repository's history.
+  - It compares the bytes with only `packVersion` and the generation or review id masked. Each
+    must appear exactly once.
+  - Every seed is checked before anything is written. Then it writes the records, sets the log
+    entry's review as `readReviewAt` would, and commits only those files.
+- **Observed on the base's real seed (scratch copy):**
+  - GEN-024 regenerated with only the version and id changed got its record.
+  - With one more byte changed, it was refused.
+- **Tests:** `test_seed_record_proposal.py`, 9 tests, on a patched copy of the driver.
+  - **Written after the module's first draft, not before it.** The refusal paths were also checked
+    on the real seed, where a one-byte change was refused.
+
+### Item 7: checkpoints after each build round and at a crash (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): "periodic repository
+  checkpoints during a stage: upload a bundle every N minutes or after each build round".
+- **Already there (T043, Observed in `progress.py`):** a checkpoint every 15 minutes
+  (`SDD_CHECKPOINT_SECONDS`), scanned for secrets before upload. Until now only `peek` used it.
+- **Added:**
+  - **After each build round:** the progress watch brings the next checkpoint forward at once when
+    the driver logs a new round in `.sdd-verify/build-rounds.log`. Rounds logged before the watch
+    began bring none.
+  - **At a crash:** `hand_back_after_crash` writes one last checkpoint first, scanned like the
+    others; one holding a secret is never uploaded. F-034 crashed after its whole stage had run,
+    so this copy would have held all of it.
+  - **`pull` after a crash:** it fetches the checkpoint into the peek ref, as `peek` does, and names
+    the one command that keeps it: `git -C .sdd/worktrees/F-NNN merge --ff-only refs/sdd-cloud/peek/F-NNN`.
+    It keeps nothing by itself: the checkpoint is the worktree mid-way, and a person, or the
+    coordinator, decides. The driver state stays as it was sent, so the next run repeats the
+    stage, starting from the kept work.
+- **Deploy:** the job half needs the image rebuild, and the `pull` half arrives with the base merge.
+- **Tests:** `test_checkpoint_rounds_and_crash.py`, 4 tests. 3 failed before the change; the
+  secret test held because nothing was uploaded yet.
+
+### Item 5(b): the driver reads DLG-001 from the base branch, as a patch (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner's OK (about 05:00).
+  - On 10 Dec, F-040's `sdd approve --by claude-coordinator` was refused as "a bot or agent
+    account": its worktree had no copy of DLG-001.
+- **Why a patch:** the repository's guard hook does not let this session write
+  `tools/sdd_governed.py`, and an OK relayed by another session does not lift a hook.
+  - The proposal is `docs/proposals/delegation-from-base-branch.md`, with its patch beside it.
+- **The change:** `delegated_agent` reads DLG-001 as committed at HEAD of the main checkout that the
+  folder belongs to (`git rev-parse --git-common-dir`, then `git show HEAD:<path>`). Outside git, it
+  reads the file as it is. The rest of the bot check is unchanged.
+- **Observed:** a scratch copy of the unpatched module gives `False` for a worktree older than
+  DLG-001. The patched module gives `True`.
+- **Not changed (human-owned, outside the OK):** `governance/scripts/check_gate.py`
+  `is_delegated_agent` reads the same way, from the folder it checks (Inferred risk, not seen).
+- **Tests:** `test_delegation_from_base.py`, 6 tests. They apply the patch to a copy of the module.
+  Once the owner has applied it, they run on the module as it is.
+
+### Item 5(a): `sdd-cloud decide --accept-blocking` (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner's OK (about 05:00).
+  - `sdd approve` refuses a reviewed gate with blocking checks unless given `--accept-blocking`,
+    and `decide` had no way to pass it on.
+- **The change:** `decide` passes `--accept-blocking` to `sdd approve` unchanged. It refuses the
+  flag on a rejection.
+- **In a Claude Code session,** the flag also needs `-m`. DLG-001 lets the coordinator approve past
+  blocking findings only "after recording a written decision for each" (lines 23 and 24), and `-m`
+  is that decision's text on the approval.
+  - **ASSUMPTION:** the coordinator still keeps the fuller entry in its decision log; `-m` is the
+    minimum the command can check.
+- **Tests:** `test_decide_accept_blocking.py`, 4 tests, which record the arguments handed to the
+  driver.
+
+### Phase 2 finding 2, built: `sdd-cloud release-quarantine` (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 4 of the overnight
+  retrospective.
+  - The night before, fetching a quarantined bundle by hand failed with "couldn't find remote ref
+    HEAD", because the bundle holds only the feature branch.
+- **The command:** `sdd-cloud release-quarantine F-NNN --reason "..."` (`cli.release_quarantine`).
+  - It refuses with no reason, with a lease that is not `held`, and with a result that is not
+    `secret-found` (it says to use `pull` instead).
+  - It shows each finding (rule, file, commit) and asks `[y/N]`.
+  - It is a person-only command, like `lease break`: `ask` answers no when there is no terminal,
+    so an agent or a script cannot release.
+  - On a yes, it brings the quarantined outputs back the way `pull` does (`bring_back`, now shared
+    by both). It fetches `refs/heads/sdd/F-NNN` from the bundle by name, not HEAD.
+  - It writes `quarantine_released` to the laptop's audit trail, with `by`, `reason`, `run_id` and
+    the findings.
+- **`pull`'s refusal** for a `secret-found` result now names `release-quarantine` as well as
+  `lease break`.
+- **ASSUMPTION:** releasing is a person's decision that FR-34 did not name. The owner asked for it
+  through the coordinator (finding 2's PROPOSAL). It is not in DLG-001's command list for the
+  delegate, and the code refuses without a terminal anyway.
+- **Tests:** `test_release_quarantine.py`, 4 tests. The quarantine comes from the job's own
+  credential check, which is reliable; the gitleaks rule is not, because its key is random.
+- **A laptop command:** it reaches the main checkout when this branch is merged into the base. No
+  image rebuild is needed.
+
+#### After a lease break: `--run RUN_ID` (11 Dec 2026)
+
+- **Asked by** the coordinator, for F-040 (run `F-040-20261210T112900-bbac`) and F-035 (run
+  `F-035-20261210T105944-a1e9`).
+  - At about 04:20 the owner broke both leases and fetched the quarantined bundles by hand. They
+    fast-forwarded both branches, but the driver state was still as sent.
+- **Before this change:** `release-quarantine` refused, because a lease break deletes the lease.
+- **Now:** `--run` names the run when there is no lease.
+  - It still checks that run's result is `secret-found`, and it still asks first.
+  - The question says the laptop's driver state will be replaced by the run's.
+  - It brings the outputs back as `pull` does: the branch moves only by fast-forward, which is a
+    no-op when it is already there.
+  - It refuses before any state changes if the worktree is dirty or the branch has laptop-only
+    commits.
+- **With a lease,** `--run` must match the lease's run.
+- **The audit event** records `after_lease_break`.
+- **Tests:** 4 more in `test_release_quarantine.py`, which failed before the change.
+
+### T036 finding 13: a crashed job gives the feature back (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 3 of the overnight
+  retrospective.
+  - After F-034's crash (finding 11), the lease was marked `failed`. Only a person's
+    `sdd-cloud lease break` could give the feature back.
+- **What the job does now** (`entrypoint.hand_back_after_crash`), on an unexpected exception after
+  it holds the lease:
+  - It keeps nothing from the stage, because a crash can stop it half way through a commit or a
+    merge.
+  - It uploads the stage log, with the error and traceback added, as the attempt's outputs.
+  - It writes a result with `result: infrastructure-error` and `as_sent: true`, and moves the lease
+    `running` → `held`, a move the lease rules already allow ("the job wrote its result").
+  - It exits 0, because a retry would meet the same fault. If the hand-back itself fails, it exits
+    1 as before.
+- **A crash before the job holds the lease** changes nothing: exit 1, as before.
+- **`pull`** (`cli.give_back_after_crash`): for an `as_sent` result, it keeps the log and gives the
+  feature back with its branch and driver state as they were sent. The coordinator can run it
+  under DLG-001, with no lease break.
+- **Deploy both halves together (Inferred).** `pull` runs from the base branch's copy of sdd-cloud
+  on the laptop, while the job runs the image. An older `pull` expects a `repo.bundle` that a crash
+  result does not have, and stops with an error. So merge this change into the base when the image
+  is rebuilt.
+- **Tests:** `test_crash_hand_back.py`, 3 tests. The job runs in the test's own process, with the
+  commit step made to fail as F-034's did.
+
+### T036 finding 12: a build stage ends at once when its agent stops for a person (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 2 of the overnight
+  retrospective. F-033 ran build rounds 8 and 9 after its agent had stopped on a refused command,
+  and neither round changed anything.
+- **What the job does now** (`sdd_cloud/stop_watch.py`, `entrypoint.run_stage`):
+  - It applies to heavy stages only, the ones that build or test.
+  - The job checks the stage every 60 s (`WATCH_SECONDS`). A person is needed when either is true
+    since the stage began:
+    - the agent wrote a new stop note;
+    - an agent's status block says `STATUS: stopped`, and the worktree has not changed since the
+      status block before it.
+  - The job then presses Ctrl-C (SIGINT) on the driver's process group, as a person would on the
+    laptop. Spec Kit records the run as `paused` at its step, which the driver shows as
+    `failed <step>`.
+  - The result is `stopped` at that step, with the stop note if there is one. The job log says
+    why. The work so far goes back as usual, and after the person acts, `sdd retry` or a cloud run
+    resumes from that step.
+  - After 120 s (`INTERRUPT_GRACE_SECONDS`) with the driver still running, the job sends SIGKILL.
+- **Choices (PROPOSAL):**
+  - Any new stop note counts, whatever its reason. A1 makes a stop note a request for a person, so
+    a refused command, a missing approval and a missing seed record are all covered. Telling an
+    environment stop from a code stop would mean reading the note's text.
+  - A stop after a change lets the stage go on, because the next round may build on that change.
+  - Light stages (specify, plan, tasks) are not watched: their stretch ends at a gate anyway.
+- **Checked on the real engine (Observed, laptop, Spec Kit 0.12.11, 11 Dec 2026):**
+  - A throwaway two-step workflow got Ctrl-C to its process group during step 1. It was saved as
+    `paused` at that step, and `specify workflow resume` re-ran step 1 and step 2, ending
+    `completed`.
+  - In the code, `run` and `resume` both catch `KeyboardInterrupt` and save `PAUSED`.
+  - The committed tests use a stand-in driver and child. They check that Ctrl-C reaches the whole
+    group; they do not run Spec Kit itself.
+- **Tests:** `test_stop_watch.py`, 10 tests.
+
+### T036 finding 11: a builder-mode merge crashed with "Argument list too long" (11 Dec 2026)
+
+- **Reported by the coordinator:** F-034's run `F-034-20261210T111148-1f0e` (builder mode, a
+  606-commit merge of the base) crashed after the revise round succeeded:
+  `OSError: [Errno 7] Argument list too long: git`, from `finish_builder_merge` in `commit_wip`.
+- **Cause (Observed in the code):** `commit_wip` gave git the commit message as one argument
+  (`-m <message>`), and the message named every changed file. About 1,960 names went over Linux's
+  limit of 128 KiB on a single argument. macOS has no such limit, so the laptop tests passed.
+- **Fix:**
+  - The message goes to git on stdin (`commit -F -`), so its length has no limit.
+  - It names at most 200 files (`MESSAGE_FILE_LIMIT`), then "and N more". Git itself still
+    records every file.
+  - No code reads the list back.
+- **Test (failing first, with F-034's own error):**
+  `test_fr14_a_wip_commit_of_thousands_of_files_names_200_and_keeps_them_all`.
+  - It commits 3,000 files, about 240 KB of names.
+  - A fixture makes `subprocess.run` refuse an argument over the Linux limit, as the job's Linux
+    does.
+- **Not recovered:** F-034's revise work existed only in that job's container. The progress thread
+  uploads logs, not the repository.
+- **Needs an image rebuild** (owner). Until then, the coordinator merges big bases on the laptop and
+  sends no cloud run with `--merge`.
 
 ### T036 finding 6: an exported SDD_HOME (10 Dec 2026)
 

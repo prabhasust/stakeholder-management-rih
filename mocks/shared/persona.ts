@@ -71,7 +71,37 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-037 (CR-F037-01, ADR-F037-02): the identity CON-15 uses against the public feeds mock. It may read the three
+  // feeds and nothing on the consultation portal.
+  {
+    personaId: "MOCK-FEEDS-SERVICE-PERSONA",
+    scope: ["public-feeds:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
+  // F-037 (CR-F037-01, ADR-F037-02): the identity CON-16 uses against the consultation portal mock. It may read a
+  // receipt and nothing else; it can never lodge (FR-006).
+  {
+    personaId: "MOCK-PORTAL-SERVICE-PERSONA",
+    scope: ["submission-receipt:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
+  // F-020 (RS-28, DEC-F020-02): the AI Suggestion log writer. It creates log rows and sets each row's outcome once, and does
+  // nothing else; a user token never writes the log. Its connector side is built at T035 and T047.
+  {
+    personaId: "MOCK-RECORDS-AI-LOG-WRITER-PERSONA",
+    scope: ["ai-suggestion-log:write"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
 ];
+
+/** The persona id of CON-15's service identity against the public feeds mock (F-037). */
+export const FEEDS_SERVICE_PERSONA_ID = "MOCK-FEEDS-SERVICE-PERSONA";
+
+/** The persona id of CON-16's service identity against the consultation portal mock (F-037). */
+export const PORTAL_SERVICE_PERSONA_ID = "MOCK-PORTAL-SERVICE-PERSONA";
 
 /** The persona id of the records mock's backend service identity (F-006). */
 export const RECORDS_SERVICE_PERSONA_ID = "MOCK-RECORDS-SERVICE-PERSONA";
@@ -84,6 +114,9 @@ export const RECORDS_AUDIT_PERSONA_ID = "MOCK-RECORDS-AUDIT-PERSONA";
 
 /** The persona id of the commitment reminder check against the records mock (F-021, `records-reminder-check`, RS-23). */
 export const RECORDS_REMINDER_CHECK_PERSONA_ID = "MOCK-RECORDS-REMINDER-CHECK-PERSONA";
+
+/** The persona id of the AI Suggestion log writer against the records mock (F-020, `ai-suggestion-log-writer`, RS-28). */
+export const RECORDS_AI_LOG_WRITER_PERSONA_ID = "MOCK-RECORDS-AI-LOG-WRITER-PERSONA";
 
 /**
  * The id the records mock writes as `createdby` of an entry its backend service identity creates. The overlay contract

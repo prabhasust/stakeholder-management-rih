@@ -854,7 +854,7 @@ components:
         fromName: {type: string, maxLength: 200, x-data-class: general-personal}
         organiserName: {type: string, maxLength: 200, x-data-class: general-personal}
         documentType: {type: string, maxLength: 100, x-data-class: general}
-        openUrl: {type: [string, 'null'], maxLength: 2000, format: uri, pattern: '^https://', description: The source system's own link, https only (G3 item 2); null in simulated mode when the mock gives none., x-data-class: general}
+        openUrl: {type: [string, 'null'], maxLength: 2000, pattern: '^(https://|/documents/)', description: 'For a document source, the hub document page /documents/{driveId}/{itemId} (F-024 CR-F024-06). Otherwise the source system''s own link, https only (G3 item 2); null in simulated mode when the mock gives none.', x-data-class: general}
         ownerName: {type: string, maxLength: 200, description: source_not_yours only., x-data-class: general-personal}
     SourceDocument:
       type: object

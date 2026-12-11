@@ -37,7 +37,7 @@ describe("TS-28 assessment creates and settings changes are in the change histor
     const [first, second] = [newId(), newId()];
     await harness.connector.createRecord(harness.as(LEAD), "assessment", newAssessmentFields(), first);
     const before = JSON.stringify(await historyOf("assessment", first));
-    await harness.connector.createRecord(harness.as(LEAD), "assessment", // F-034 (FR-006, RS-26) retires `cooling` in the seed, so a new assessment may not carry it; any other status will do here.
+    await harness.connector.createRecord(harness.as(LEAD), "assessment", // F-034 (FR-006, RS-33) retires `cooling` in the seed, so a new assessment may not carry it; any other status will do here.
     newAssessmentFields({ statusRating: "at-risk" }), second);
     expect((await historyOf("assessment", second)).map((entry) => entry.action)).toEqual(["create"]);
     expect(JSON.stringify(await historyOf("assessment", first))).toBe(before);

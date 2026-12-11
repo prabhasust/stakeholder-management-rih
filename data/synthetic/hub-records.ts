@@ -98,13 +98,17 @@ const KIND_CODES = {
   "capture-rate": { prefix: "CRT", guid: "0018" },
   // F-021 (T024): a commitment's history of due date, owner and status changes. 0019, as F-018 merged first with 0015 to 0018.
   "commitment-history": { prefix: "CHI", guid: "0019" },
+  // F-024 (T019): a document's links to further records, and its change history.
+  "document-link": { prefix: "DLK", guid: "001a" },
+  "document-history": { prefix: "DHI", guid: "001b" },
   // F-034 (T015): the reference tables and usage tables of CR-03 and CR-04. Item ids of these rows are `PACK-ADM-nnnn`
-  // (admin-items.ts), so the prefix is not used for them; it is kept so every kind has the same shape.
-  "interaction-type": { prefix: "ITY", guid: "001a" },
-  "rating-value": { prefix: "RTV", guid: "001b" },
-  "weekly-activity": { prefix: "WKA", guid: "001c" },
-  "ai-suggestion": { prefix: "AIS", guid: "001d" },
-  "measure-result": { prefix: "MSR", guid: "001e" },
+  // (admin-items.ts), so the prefix is not used for them; it is kept so every kind has the same shape. 0020 to 0024: F-024
+  // holds 001a and 001b on the base, and F-035 and F-015 stage 001c to 001f (001a to 001e before the base merge).
+  "interaction-type": { prefix: "ITY", guid: "0020" },
+  "rating-value": { prefix: "RTV", guid: "0021" },
+  "weekly-activity": { prefix: "WKA", guid: "0022" },
+  "ai-suggestion": { prefix: "AIS", guid: "0023" },
+  "measure-result": { prefix: "MSR", guid: "0024" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -119,6 +123,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "capture-item": "srih_captureitems", "calendar-opt-in": "srih_calendaroptins", "calendar-read-point": "srih_calendarreadpoints",
   "capture-rate": "srih_capturerates",
   "commitment-history": "srih_commitmenthistories",
+  "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
   "interaction-type": "srih_interactiontypes", "rating-value": "srih_ratingvalues", "weekly-activity": "srih_weeklyactivities",
   "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults",
 };
@@ -133,6 +138,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "capture-item": "srih_captureitemid", "calendar-opt-in": "srih_calendaroptinid", "calendar-read-point": "srih_calendarreadpointid",
   "capture-rate": "srih_capturerateid",
   "commitment-history": "srih_commitmenthistoryid",
+  "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
   "interaction-type": "srih_interactiontypeid", "rating-value": "srih_ratingvalueid", "weekly-activity": "srih_weeklyactivityid",
   "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid",
 };
@@ -194,7 +200,8 @@ interface Placement {
 function packKindOf(table: HubKind): PackItem["kind"] {
   if (table === "interaction") return "hub-interaction";
   if (table === "commitment") return "hub-commitment";
-  if (table === "document") return "hub-document";
+  // A document's links and history are counted with the hub's own documents, not as kinds of their own (no schema change).
+  if (table === "document" || table === "document-link" || table === "document-history") return "hub-document";
   return table;
 }
 

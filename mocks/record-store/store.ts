@@ -19,7 +19,8 @@ export const ARCHIVED_STATE = 1;
 const ENTITY_SET_MARKER = "@srih.entitySet";
 /** F-016: the seed column that lists an interaction's topic ids, and the relationship the store attaches them on. */
 const TOPICS_MARKER = "@srih.topics";
-const TOPIC_NAVIGATION = "srih_interaction_topic";
+/** The topics relationship of each table that has one: an interaction (F-016) and a document (F-024). */
+const TOPIC_NAVIGATION_OF_SET: Record<string, string> = { srih_interactions: "srih_interaction_topic", srih_documents: "srih_document_topic" };
 /** F-021: the seed columns that list a commitment's consulted and informed people (internal person ids), and their relationships. */
 const COMMITMENT_PEOPLE_MARKERS: ReadonlyArray<{ marker: string; navigation: string }> = [
   { marker: "@srih.consulted", navigation: "srih_commitment_consulted" },
@@ -186,6 +187,9 @@ export class RecordStore {
   private readonly faultFixtures: ColumnValues[] = [];
   private readonly unwritableTables = new Set<FailableTable>();
   private readonly seededIds = new Set<string>();
+  // F-020 (RS-28e): the security events the log rules raised. Kept outside `snapshot`, so a refused write's event
+  // stays when the change set it was in is put back.
+  private readonly securityEventList: Array<{ rowId: string; ruleId: string; time: string }> = [];
   // One counter serves as row version and as the position in the change feed.
   private sequence = 0;
 
@@ -214,7 +218,7 @@ export class RecordStore {
       // F-016: an interaction's topics are many-to-many rows, which a seed row cannot hold as a column, so the seed names
       // them in a marker column and the store attaches them here, as a write to the relationship would.
       const topicIds = Array.isArray(form[TOPICS_MARKER]) ? (form[TOPICS_MARKER] as string[]) : [];
-      for (const topicId of topicIds) this.associate(seeded, TOPIC_NAVIGATION, `/srih_topics(${topicId})`);
+      for (const topicId of topicIds) this.associate(seeded, TOPIC_NAVIGATION_OF_SET[entitySet] ?? "srih_interaction_topic", `/srih_topics(${topicId})`);
       // F-021: a commitment's consulted and informed people are many-to-many rows too, attached the same way.
       for (const { marker, navigation } of COMMITMENT_PEOPLE_MARKERS) {
         const personIds = Array.isArray(form[marker]) ? (form[marker] as string[]) : [];
@@ -260,6 +264,15 @@ export class RecordStore {
       this.associations.splice(0, this.associations.length, ...associations);
       this.sequence = sequence;
     };
+  }
+
+  /** F-020 (RS-28e): one security event for a refused write. It holds the row id, the rule id and the time, never a value. */
+  public raiseSecurityEvent(rowId: string, ruleId: string): void {
+    this.securityEventList.push({ rowId, ruleId, time: new Date().toISOString() });
+  }
+
+  public securityEvents(): ReadonlyArray<{ rowId: string; ruleId: string; time: string }> {
+    return this.securityEventList.map((event) => ({ ...event }));
   }
 
   /** F-016 (RS-20): whether the row came from the pack's seed, not from a call to the mock. */

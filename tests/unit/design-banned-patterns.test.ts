@@ -36,8 +36,11 @@ const allowingRiskRating = (path: string, text: string) => (path.startsWith(RISK
 const RELATIONSHIP_CONTRACT_TYPES = join("apps", "web", "src", "features", "relationships", "relationship-types.ts");
 const allowingContractSchemaName = (path: string, text: string) => (path === RELATIONSHIP_CONTRACT_TYPES ? text.replace(/\bScore\b/g, "") : text);
 
+// F-034 CR-17: the one exact string `"status-rating"` (the name of a reference list) is let through; see the test below.
+const allowingStatusRatingListName = (text: string) => text.replace(/(?<![\w-])"status-rating"(?![\w-])/g, "");
+
 const findings = (path: string, text: string) => {
-  const seen = allowingContractSchemaName(path, allowingRiskRating(path, withoutComments(text)));
+  const seen = allowingStatusRatingListName(allowingContractSchemaName(path, allowingRiskRating(path, withoutComments(text))));
   return BANNED.filter((ban) => ban.pattern.test(seen)).map((ban) => `${path}: ${ban.rule}`);
 };
 
@@ -50,6 +53,17 @@ describe("banned patterns", () => {
 
   it.each(BANNED)("the scan finds a planted $rule", ({ rule, planted }) => {
     expect(findings("Planted.tsx", planted)).toEqual([`Planted.tsx: ${rule}`]);
+  });
+
+  // F-034 CR-17 (D-06): the reference list of the relationship status scale is named `status-rating` in the register contract
+  // and the admin screen. It is a list name, never a rating of a person, so that one double-quoted string is let through and
+  // every other use of the word stays banned, in the admin folder as everywhere else.
+  it("fr_002 lets through the list name \"status-rating\" and nothing else with the word rating", () => {
+    const inAdmin = join("apps", "web", "src", "features", "admin", "Planted.tsx");
+    expect(findings(inAdmin, 'const list = "status-rating";')).toEqual([]);
+    for (const planted of ["Status rating", "'status-rating'", '"status-rating-score"', '"status-ratings"', "Relationship rating", '"status-rating" Score']) {
+      expect(findings(inAdmin, planted), planted).toHaveLength(1);
+    }
   });
 
   it("fr_003 allows a risk's rating in the risks folder only, and no score, grade or star rating there", () => {

@@ -1,98 +1,75 @@
-// F-014 T035 (FR-026, FR-007, BRU-09, NFR-CAP-03, FS-REG-08; contracts/register-bff.openapi.yaml): the two reference-value
-// doors, for the hub administrator.
+// F-014 T035 (FR-026, FR-007, BRU-09, NFR-CAP-03, FS-REG-08) and F-034 T020 (CR-06; FR-001 to FR-008; contracts/register-bff.openapi.yaml):
+// the reference-value doors that change a list, for the hub administrator.
 //   POST  /api/v1/register/reference-values/{list}        addReferenceValue
 //   PATCH /api/v1/register/reference-values/{list}/{id}   changeReferenceValue
+// (reorderReferenceValues is in register-reference-order-door.ts.)
 //
 // Each does the same steps as the other changing doors (register-write-doors.ts), in this order:
-//   1 checks the list in the path, the headers (Idempotency-Key; If-Match on a change) and the body against the contract,
-//     before the store is asked anything;
+//   1 checks the list in the path and the headers (Idempotency-Key; If-Match on a change), before the store is asked anything;
 //   2 decides with F-006 as the signed-in user: `create` on a new value, `edit` on the stored one. Both are on the
 //     `configuration` class, which only the hub administrator holds; no role is named here. Anyone else is 403, logged;
 //   3 gives the kept reply of an earlier send with the same key;
-//   4 logs and writes through F-006 (`withChangeLogged`): one create or one update with the version sent;
-//   5 answers the value as the list now shows it (contract ReferenceValue).
+//   4 reads the list's rows and checks the body against them (reference-value-rules.ts: name, parent, last active value...);
+//   5 logs and writes through F-006 (`withChangeLogged`): one create or one update, one log entry that holds the changed
+//     fields before and after (CR-05), and one `admin.action` event (CR-02);
+//   6 answers the value as the list now shows it (contract ReferenceValue).
 // A new value is usable at once: the list door reads the table on every call, so nothing is released or cached.
-// A value is retired by `active: false`, once and for good; the door does not bring one back (no source asks for it), and
-// the records that hold it keep it (the pages mark it retired). A create or change that names a retired value is refused
-// by the stakeholder doors (`retired_value`), not here.
+// A value is retired by `active: false` and brought back by `active: true` (FR-006); no door deletes one. The records that
+// hold a retired value keep it (the pages mark it retired); a create or change that names it is refused by the doors of
+// those records (`retired_value`), not here.
+import { randomUUID } from "node:crypto";
 import { decideAction } from "../../../../packages/access-model";
 import type { RecordFields } from "../../../../connectors/record-store/port";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { factsOf, storeTableOf } from "../access/record-facts";
+import { addWriting, changeWriting, isRefused } from "../register/reference-value-rules";
 import {
-  isReferenceList, ORGANISATION_STATUS_PARENT, ORGANISATION_TYPE_PARENT, rowsOfList, tableOfList, valuesOfList, type ReferenceList, type ReferenceValue,
+  fieldsOfList, isReferenceList, ORGANISATION_STATUS_PARENT, ORGANISATION_TYPE_PARENT, rowsOfList, tableOfList, valueOfRow, type ReferenceList, type ReferenceRow, type ReferenceValue,
 } from "../register/reference-values";
-import { referenceRowOf } from "../register/stakeholder-cards";
 import type { RegisterReader } from "../register/register-reads";
+import { mirrorTypeToSetting } from "../register/interaction-type-setting";
+import { referenceRowOf } from "../register/stakeholder-cards";
 import type { RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import {
   decideOnStored, keyOf, once, problem, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf,
 } from "./register-write-doors";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_NAME = 200;
-
-/** The columns a reference row is read with: only the category table has a parent. */
-const fieldsOf = (table: TableName): string[] => (table === "category" ? ["name", "parent", "active"] : table === "role" ? ["name", "side", "active"] : ["name", "active"]);
 
 /** The list in the path, or the 400 naming it. */
-function listOf(call: RegisterDoorCall): { list: ReferenceList } | { refusal: RegisterDoorOutcome } {
+export function listOf(call: RegisterDoorCall): { list: ReferenceList } | { refusal: RegisterDoorOutcome } {
   const list = call.route.list;
   return list !== undefined && isReferenceList(list) ? { list } : { refusal: refused("list") };
 }
 
-/** A name: text of 1 to 200 characters, not only spaces. */
-const nameOk = (value: unknown): value is string => typeof value === "string" && value.trim().length >= 1 && value.length <= MAX_NAME;
-
-/** The body of an add (contract ReferenceValueCreate): a name, and for a role a side. The first field at fault is named. */
-function createBodyOf(body: unknown, list: ReferenceList): { name: string; side?: "stakeholder" | "client" } | { field: string } {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return { field: "body" };
-  const sent = body as Record<string, unknown>;
-  for (const field of Object.keys(sent)) if (field !== "name" && field !== "side") return { field: field.slice(0, 60) };
-  if (!nameOk(sent.name)) return { field: "name" };
-  if (sent.side === undefined) return { name: sent.name.trim() };
-  if (list !== "role" || (sent.side !== "stakeholder" && sent.side !== "client")) return { field: "side" };
-  return { name: sent.name.trim(), side: sent.side };
-}
-
-/** The body of a change (contract ReferenceValueChange): a new name and/or `active: false`, at least one. */
-function changeBodyOf(body: unknown): { name?: string; active?: false } | { field: string } {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return { field: "body" };
-  const sent = body as Record<string, unknown>;
-  for (const field of Object.keys(sent)) if (field !== "name" && field !== "active") return { field: field.slice(0, 60) };
-  if (sent.name === undefined && sent.active === undefined) return { field: "name" };
-  if (sent.name !== undefined && !nameOk(sent.name)) return { field: "name" };
-  // Retire only: `true` would bring a value back, which no door does.
-  if (sent.active !== undefined && sent.active !== false) return { field: "active" };
-  return { ...(sent.name === undefined ? {} : { name: (sent.name as string).trim() }), ...(sent.active === false ? { active: false as const } : {}) };
+/** Every row of the list's table, and the rows that belong to the list (a category table holds four lists). */
+export async function rowsOfListRead(reader: RegisterReader, list: ReferenceList): Promise<{ all: ReferenceRow[]; rows: ReferenceRow[] } | { refusal: RegisterDoorOutcome }> {
+  const read = await reader.listAll(tableOfList(list), { fields: fieldsOfList(list) });
+  if (!read.ok) return { refusal: problemOfWrite(reader, read.failure) };
+  const all = read.value.rows.map(referenceRowOf);
+  return { all, rows: rowsOfList(list, all) };
 }
 
 /** The id of the parent category of an organisation list, found by name among the top-level categories. */
-async function parentCategoryOf(reader: RegisterReader, list: ReferenceList): Promise<{ parent?: string } | { refusal: RegisterDoorOutcome }> {
+function parentCategoryOf(all: readonly ReferenceRow[], list: ReferenceList): { parent?: string } | { refusal: RegisterDoorOutcome } {
   if (list !== "organisation-type" && list !== "organisation-status") return {};
-  const categories = await reader.listAll("category", { fields: ["name", "parent", "active"] });
-  if (!categories.ok) return { refusal: problemOfWrite(reader, categories.failure) };
   const wanted = list === "organisation-type" ? ORGANISATION_TYPE_PARENT : ORGANISATION_STATUS_PARENT;
-  const parent = categories.value.rows.map(referenceRowOf).find((row) => row.parent === null && row.name === wanted)?.id;
+  const parent = all.find((row) => row.parent === null && row.name === wanted)?.id;
   // No parent category means the list cannot take a value: told as unavailable, never as a refusal of the user.
   return parent === undefined ? { refusal: unavailable } : { parent };
 }
 
 /** The value as the list shows it now: read again after the write, by id. */
-async function valueAfter(reader: RegisterReader, list: ReferenceList, table: TableName, id: string): Promise<RegisterDoorOutcome> {
-  const read = await reader.readOne(table, id, fieldsOf(table));
+export async function valueAfter(reader: RegisterReader, list: ReferenceList, table: TableName, id: string): Promise<RegisterDoorOutcome> {
+  const read = await reader.readOne(table, id, fieldsOfList(list));
   // Made, but not read back: "could not confirm", as the stakeholder doors say.
   if (!read.ok || read.value === undefined) return problem("outcome_unknown");
-  const value = valuesOfList(list, [referenceRowOf(read.value)], true)[0] ?? valuesOfRow(list, read.value);
-  return { kind: "ok", body: value };
+  return { kind: "ok", body: valueOfRow(list, referenceRowOf(read.value)) };
 }
 
-/** A row that `valuesOfList` leaves out (a category list needs its siblings to be told apart) shown as a value of the list. */
-function valuesOfRow(list: ReferenceList, row: RecordFields): ReferenceValue {
-  const referenced = referenceRowOf(row as never);
-  return { id: referenced.id, list, name: referenced.name ?? "", active: referenced.active, version: referenced.version };
-}
+/** The values of changed columns as the log keeps them: JSON of the changed fields only (data-model §8). */
+export const logTextOf = (fields: RecordFields): string => JSON.stringify(fields);
 
 /** POST /reference-values/{list}: a new value, usable at once. */
 export async function addReferenceValueDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
@@ -102,8 +79,6 @@ export async function addReferenceValueDoor(services: RegisterDoorServices, call
   for (const parameter of call.query.keys()) return refused(parameter.slice(0, 60));
   const key = keyOf(call);
   if ("refusal" in key) return key.refusal;
-  const input = createBodyOf(call.body, list);
-  if ("field" in input) return refused(input.field);
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
   const table = tableOfList(list);
@@ -113,24 +88,29 @@ export async function addReferenceValueDoor(services: RegisterDoorServices, call
   const decision = decideAction(user, "create", factsOf(table, {}));
   if (!decision.allowed) return refusedAndLogged(reader, "addReferenceValue", "create", table, decision);
   return once(services, call, key.key, async () => {
-    const parent = await parentCategoryOf(reader, list);
+    const read = await rowsOfListRead(reader, list);
+    if ("refusal" in read) return read.refusal;
+    const codesTaken = new Set(read.rows.flatMap((row) => (row.code === undefined ? [] : [row.code])));
+    const writing = addWriting(list, call.body, read.rows, codesTaken);
+    if (isRefused(writing)) return refused(writing.field);
+    const parent = parentCategoryOf(read.all, list);
     if ("refusal" in parent) return parent.refusal;
-    const fields: RecordFields = {
-      name: input.name, active: true,
-      ...(table === "role" ? { side: input.side ?? "stakeholder" } : {}),
-      ...(parent.parent === undefined ? {} : { parent: parent.parent }),
-    };
+    const fields: RecordFields = { ...writing.fields, ...(parent.parent === undefined ? {} : { parent: parent.parent }) };
+    // The door chooses the id first, so the one log entry names the new record (data-model section 8).
+    const id = randomUUID();
     const written = await withChangeLogged(reader.request, {
-      operation: "addReferenceValue", action: "create", storeTable: storeTableOf(table), id: undefined,
-      call: () => reader.request.store.createRecord(table, fields), newIdOf: (result) => result.id,
+      operation: "addReferenceValue", action: "create", storeTable: storeTableOf(table), id,
+      call: () => reader.request.store.createRecord(table, fields, id), newValue: logTextOf(fields),
     });
     if (written.status !== "success") return problemOfWrite(reader, written);
-    const read = await valueAfter(reader, list, table, written.value.id);
-    return read.kind === "ok" ? { kind: "ok", body: read.body, status: 201 } : read;
+    const after = await valueAfter(reader, list, table, id);
+    if (after.kind !== "ok") return after;
+    const mirrored = await mirroredToSetting(reader, list, after.body as ReferenceValue);
+    return mirrored ?? { kind: "ok", body: after.body, status: 201 };
   });
 }
 
-/** PATCH /reference-values/{list}/{id}: rename, or retire (`active: false`), on the version sent (If-Match). */
+/** PATCH /reference-values/{list}/{id}: rename, retire or reinstate, or change another field the list has, on the version sent (If-Match). */
 export async function changeReferenceValueDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
   const checked = listOf(call);
   if ("refusal" in checked) return checked.refusal;
@@ -142,25 +122,37 @@ export async function changeReferenceValueDoor(services: RegisterDoorServices, c
   if ("refusal" in key) return key.refusal;
   const version = versionOf(call);
   if (version === undefined) return refused("If-Match");
-  const input = changeBodyOf(call.body);
-  if ("field" in input) return refused(input.field);
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
   const table = tableOfList(list);
-  const decided = await decideOnStored(reader, "changeReferenceValue", "edit", table, id, fieldsOf(table));
+  const decided = await decideOnStored(reader, "changeReferenceValue", "edit", table, id, fieldsOfList(list));
   if ("refusal" in decided) return decided.refusal;
-  // A value of another list is the same 404 as a missing one: the category table holds four of the lists.
-  if (table === "category") {
-    const categories = await reader.listAll("category", { fields: ["name", "parent", "active"] });
-    if (!categories.ok) return problemOfWrite(reader, categories.failure);
-    if (!rowsOfList(list, categories.value.rows.map(referenceRowOf)).some((row) => row.id === id)) return problem("not_found");
-  }
   return once(services, call, key.key, async () => {
+    const read = await rowsOfListRead(reader, list);
+    if ("refusal" in read) return read.refusal;
+    // A value of another list is the same 404 as a missing one: a table can hold several lists.
+    const row = read.rows.find((candidate) => candidate.id === id);
+    if (row === undefined) return problem("not_found");
+    const writing = changeWriting(list, call.body, row, read.rows);
+    if (isRefused(writing)) return refused(writing.field);
     const written = await withChangeLogged(reader.request, {
       operation: "changeReferenceValue", action: "edit", storeTable: storeTableOf(table), id,
-      call: () => reader.request.store.updateRecord(table, id, version, input as RecordFields),
+      call: () => reader.request.store.updateRecord(table, id, version, writing.fields),
+      oldValue: logTextOf(writing.before ?? {}), newValue: logTextOf(writing.fields),
     });
     if (written.status !== "success") return problemOfWrite(reader, written);
-    return valueAfter(reader, list, table, id);
+    const after = await valueAfter(reader, list, table, id);
+    if (after.kind !== "ok") return after;
+    return (await mirroredToSetting(reader, list, after.body as ReferenceValue)) ?? after;
   });
+}
+
+/**
+ * An interaction type is also kept in F-016's setting `interaction.types` (FR-026: the rows are the truth, the setting
+ * follows). Undefined when it is in step; otherwise the problem to answer, as the write was made but the setting was not.
+ */
+async function mirroredToSetting(reader: RegisterReader, list: ReferenceList, value: ReferenceValue): Promise<RegisterDoorOutcome | undefined> {
+  if (list !== "interaction-type") return undefined;
+  const failure = await mirrorTypeToSetting(reader, value);
+  return failure === undefined ? undefined : problemOfWrite(reader, failure);
 }

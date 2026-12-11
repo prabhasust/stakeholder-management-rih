@@ -34,7 +34,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from sdd_cloud.actions import ActionRefused, choose_action, row_for
-from sdd_cloud.agent_context import COORDINATOR, delegation_refusal, load_sdd_governed
+from sdd_cloud.agent_context import COORDINATOR, delegation_refusal, delegation_text, load_sdd_governed
 from sdd_cloud.backends.base import AlreadyExists
 from sdd_cloud.cli import CliRefusal, driver_status, new_run_id, upload_run_inputs
 from sdd_cloud.config import ConfigError, load_config
@@ -200,10 +200,9 @@ def queue_next_stage(store, repo: Path, config, driver: Path, inputs: dict, feat
 
 
 def delegation_record(repo: Path, driver: Path) -> dict:
-    path = Path(repo) / load_sdd_governed(driver).DELEGATION
-    if not path.is_file():
-        return {}
-    return yaml.safe_load(path.read_text()) or {}
+    """DLG-001 as the driver reads it (T103), or {} if there is none."""
+    text = delegation_text(repo, load_sdd_governed(driver))
+    return (yaml.safe_load(text) or {}) if text else {}
 
 
 def log_decision(store, repo: Path, driver: Path, feature_id: str, run_id: str, gate: str, draft: str,

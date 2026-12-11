@@ -5,17 +5,20 @@
 // answers in the command's system (the proving write door is test-only, DEC-F013-01).
 import { randomUUID } from "node:crypto";
 import { request as httpsRequest } from "node:https";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { SERVED_CONTRACTS, type ServedContract } from "../../scripts/local-system/served-contracts";
 import { dereference, loadContractFile, operationsOf, type Json } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { AI_CAPTURE_DOORS_NOT_BUILT } from "../support/ai-capture-doors";
 import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
-afterAll(async () => { await system?.stop(); }, 60_000);
+// Why a system for each test: the backend allows 120 calls a minute from one address, and the inventory alone now
+// uses most of them, so a test after it would be answered 429 and prove nothing about its own paths.
+beforeEach(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+afterEach(async () => { await system?.stop(); }, 60_000);
 
 interface Reply { status: number; contentType: string }
 
@@ -52,7 +55,8 @@ function sampleValue(name: string, schema: Json): string {
 
 /** The seeded user, by role, a backend operation is called as: one allowed to use it. */
 function roleFor(path: string): string {
-  if (path.startsWith("/api/v1/access/settings") || path.includes("/scope-change")) return "hub_administrator";
+  // F-034 T-APRB-01: the administration doors are called as the hub administrator, the one role they allow.
+  if (path.startsWith("/api/v1/access/settings") || path.startsWith("/api/v1/admin/") || path.includes("/scope-change")) return "hub_administrator";
   if (path.startsWith("/api/v1/access-log")) return "compliance_reviewer";
   if (path.startsWith("/v1/elevation-requests") || path.startsWith("/v1/security")) return "support_admin";
   return "engager";
@@ -109,7 +113,10 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
       const isProblemBody = /json/.test(reply.contentType);
       // F-021's doors answer 501 until their tasks build them; tests/support/commitment-doors.ts lists exactly those, and
       // commitment-door-inventory.test.ts fails if a built door stays listed, so this allowance only shrinks.
-      const notBuiltYet = contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(String(resolved.operationId));
+      // F-020's one door still to build (finishCaptureFollowUps, T052) is listed the same way in tests/support/ai-capture-doors.ts.
+      const operationId = String(resolved.operationId);
+      const notBuiltYet = (contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(operationId))
+        || (contract.feature === "F-020" && AI_CAPTURE_DOORS_NOT_BUILT.includes(operationId));
       if (reply.status === 501 && notBuiltYet) continue;
       if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
       else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
@@ -128,6 +135,11 @@ describe("TS-05 door inventory of the started system", () => {
     expect(checked).toBeGreaterThan(0);
     expect(findings.map((finding) => `${finding.operation} → ${finding.status} ${finding.why}`)).toEqual([]);
   }, 120_000);
+
+  it("fr_032 the administration contract is served, so the inventory above calls every F-034 operation (T-APRB-01)", () => {
+    const served = SERVED_CONTRACTS.filter((contract) => contract.feature === "F-034").map((contract) => contract.path);
+    expect(served).toEqual(["specs/034-administration/contracts/admin-bff.openapi.yaml"]);
+  });
 
   it("fr_028 no F-013 operation creates, changes or archives a record", async () => {
     const records = loadContractFile("specs/013-record-screens-framework/contracts/records-bff.openapi.yaml");

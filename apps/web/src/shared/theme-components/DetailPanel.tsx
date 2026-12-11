@@ -11,10 +11,12 @@ interface DetailPanelProps {
   /** True when the panel lies over the list and not beside it. */
   overlay: boolean;
   onClose: () => void;
+  /** What the overlay's back button says, where there is no list behind it. */
+  backWords?: string;
   children: ReactNode;
 }
 
-export function DetailPanel({ label, overlay, onClose, children }: DetailPanelProps) {
+export function DetailPanel({ label, overlay, onClose, backWords = "Back to the list", children }: DetailPanelProps) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function DetailPanel({ label, overlay, onClose, children }: DetailPanelPr
     <>
       <button type="button" className="detail-panel-close" data-testid="detail-close" onClick={onClose}>
         <Icon name={overlay ? "back" : "close"} />
-        <span className="detail-panel-close-words">{overlay ? "Back to the list" : "Close"}</span>
+        <span className="detail-panel-close-words">{overlay ? backWords : "Close"}</span>
       </button>
       {children}
     </>

@@ -25,7 +25,7 @@ const HEADER_NAMES = ["If-Match", "If-None-Match"];
 
 type WriteKind = "record" | "associate" | "disassociate";
 
-interface ChangeSetWrite {
+export interface ChangeSetWrite {
   requestId: string;
   kind: WriteKind;
   entitySet: string;
@@ -78,8 +78,7 @@ function readWrite(request: unknown): ChangeSetWrite | undefined {
 }
 
 /** One write, judged by the rules of the single call of the same kind. */
-function runWrite(context: OperationContext, write: ChangeSetWrite): Reply {
-  const writeContext = { ...context, headers: write.headers };
+function runWrite(context: OperationContext, write: ChangeSetWrite): Reply {  const writeContext = { ...context, headers: write.headers };
   if (write.kind === "associate") return associateRecords(writeContext, write.entitySet, write.id, write.navigation as string, write.body);
   if (write.kind === "disassociate") return disassociateRecords(writeContext, write.entitySet, write.id, write.navigation as string, write.target);
   return writeRecord(writeContext, write.entitySet, write.id, write.body);
@@ -91,9 +90,23 @@ function runWrite(context: OperationContext, write: ChangeSetWrite): Reply {
  * `onWrite` is told the status of each write tried, so the request log shows every store call (SIM-CON-08).
  */
 export function applyChangeSet(context: OperationContext, body: ColumnValues, onWrite: (status: number) => void): Reply {
+  return applyChangeSetWith(context, body, onWrite, runWrite, MAX_CHANGE_SET_WRITES);
+}
+
+/** The part of the context a change set needs; the AI Suggestion log writer has no signed-in user to put in the rest. */
+type ChangeSetStore = Pick<OperationContext, "store" | "faultMode" | "headers">;
+
+/**
+ * The change set's whole run, with the judge of each write given: the signed-in user's rules (`runWrite`), or the AI
+ * Suggestion log writer's (RS-28). `most` is the largest set the caller may send (the writer's is 52, data-model 5.1).
+ */
+export function applyChangeSetWith<C extends ChangeSetStore>(
+  context: C, body: ColumnValues, onWrite: (status: number) => void,
+  judge: (context: C & { atCommit: NonNullable<OperationContext["atCommit"]> }, write: ChangeSetWrite) => Reply, most: number,
+): Reply {
   const requests = body.requests;
-  if (!Array.isArray(requests) || requests.length < MIN_CHANGE_SET_WRITES || requests.length > MAX_CHANGE_SET_WRITES) {
-    return badRequestReply(`A change set holds ${MIN_CHANGE_SET_WRITES} to ${MAX_CHANGE_SET_WRITES} writes.`);
+  if (!Array.isArray(requests) || requests.length < MIN_CHANGE_SET_WRITES || requests.length > most) {
+    return badRequestReply(`A change set holds ${MIN_CHANGE_SET_WRITES} to ${most} writes.`);
   }
   const writes = requests.map(readWrite);
   if (writes.some((write) => write === undefined)) return badRequestReply("Each write of a change set is a PATCH of one record, or a POST or DELETE of one association.");
@@ -104,7 +117,7 @@ export function applyChangeSet(context: OperationContext, body: ColumnValues, on
   const responses: ColumnValues[] = [];
   const atCommit: NonNullable<OperationContext["atCommit"]> = [];
   for (const write of writes as ChangeSetWrite[]) {
-    const reply = runWrite({ ...context, atCommit }, write);
+    const reply = judge({ ...context, atCommit }, write);
     onWrite(reply.status);
     if (reply.status >= 300) {
       restore();
@@ -112,7 +125,7 @@ export function applyChangeSet(context: OperationContext, body: ColumnValues, on
     }
     responses.push({ id: write.requestId, status: reply.status, headers: reply.headers ?? {} });
   }
-  const broken = atCommit.map((judge) => judge()).find((refusal) => refusal !== undefined);
+  const broken = atCommit.map((judgeAtCommit) => judgeAtCommit()).find((refusal) => refusal !== undefined);
   if (broken) {
     restore();
     return broken;

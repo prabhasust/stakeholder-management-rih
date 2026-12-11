@@ -6,15 +6,30 @@ import { Tabs, type TabSpec } from "../../shared/components/Tabs";
 import { Page } from "../../shared/theme-components/Page";
 import { registeredAdminSections } from "./admin-section-registry";
 import { ADMIN_SECTIONS, adminSectionIdOf } from "./admin-paths";
+import { useOptionalAdminClient } from "./api/admin-session";
+import { SuccessMeasuresSection } from "./measures/SuccessMeasuresSection";
+import { ReferenceListsSection } from "./reference-lists/ReferenceListsSection";
+import { SettingsSection } from "./settings/SettingsSection";
+import { UsageSection } from "./usage/UsageSection";
 
-// Later tasks put each section's screen here (T019 reference lists, T025 settings, T030 usage, T033 success measures).
+// The four built sections are chosen here; a section a person has no session for shows the placeholder.
 function placeholderFor(label: string): ReactNode {
   return <p data-testid="admin-section-placeholder">{label} is not built yet.</p>;
 }
 
+/** The screen of a built section; a section not built yet, or one shown with no signed-in session, has the placeholder. */
+function panelFor(sectionId: string, label: string, signedIn: boolean): ReactNode {
+  if (sectionId === "reference-lists" && signedIn) return <ReferenceListsSection />;
+  if (sectionId === "settings" && signedIn) return <SettingsSection />;
+  if (sectionId === "usage" && signedIn) return <UsageSection />;
+  if (sectionId === "success-measures" && signedIn) return <SuccessMeasuresSection />;
+  return placeholderFor(label);
+}
+
 export function AdminArea({ path }: { path: string }) {
+  const signedIn = useOptionalAdminClient() !== undefined;
   const tabs: TabSpec[] = [
-    ...ADMIN_SECTIONS.map((section) => ({ id: section.id, label: section.label, panel: placeholderFor(section.label) })),
+    ...ADMIN_SECTIONS.map((section) => ({ id: section.id, label: section.label, panel: panelFor(section.id, section.label, signedIn) })),
     ...registeredAdminSections().map((section) => ({ id: section.id, label: section.label, panel: section.render() })),
   ];
   return (

@@ -27,8 +27,8 @@ import { buildTrustFacts, type WhoCanSeeResolver } from "../records/trust-facts"
 import { artefactsOf, assignmentsOf, contactOf, hubUserNamesOf, primaryOwnerIdOf } from "../register/register-facts";
 import { createRegisterReader, onceEach, organisationReaderOf, organisationRowOf, type RegisterReader } from "../register/register-reads";
 import { buildCardView, ownersSectionOf, organisationRecordViewOf, personNameOf, personRecordViewOf } from "../register/register-views";
-import { isReferenceList, referenceRefOf, tableOfList, valuesOfList, type ReferenceRow } from "../register/reference-values";
-import { peopleSeenInRole, rolesSeenOf, type RoleRow } from "../register/roles-seen";
+import { fieldsOfList, isReferenceList, referenceRefOf, tableOfList, valuesOfList, type ReferenceRow } from "../register/reference-values";
+import { peopleSeenInRole, retiredRolesSeenOf, rolesSeenOf, type RetiredRoleSeen, type RoleRow } from "../register/roles-seen";
 import {
   cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
@@ -42,11 +42,14 @@ import { issueCursor, nextSearchCursor, readCursor, readSearchCursor } from "./r
 import type { RegisterDoor, RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices, RegisterOperation, RegisterRoute } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
 import {
-  checkDuplicatesDoor, createOrganisationDoor, createPersonDoor, updateOrganisationDoor, updatePersonDoor,
+  checkDuplicatesDoor, createOrganisationDoor, createPersonDoor, problemOfWrite, refusedAndLogged, updateOrganisationDoor, updatePersonDoor,
 } from "./register-write-doors";
+import { decideAction } from "../../../../packages/access-model";
+import { factsOf } from "../access/record-facts";
 import { addSecondaryOwnerDoor, changePrimaryOwnerDoor, endSecondaryOwnerDoor } from "./register-owner-doors";
 import { archiveStakeholderDoor, confirmStakeholderDoor } from "./register-status-doors";
 import { addReferenceValueDoor, changeReferenceValueDoor } from "./register-reference-doors";
+import { reorderReferenceValuesDoor } from "./register-reference-order-door";
 
 // ----- the route table: every operation of the contract, and nothing else -----
 
@@ -77,6 +80,7 @@ const ROUTES: ReadonlyArray<{ method: string; pattern: RegExp; operation: Regist
   { method: "GET", pattern: new RegExp(`^/reference-values/${SEGMENT}$`), operation: "listReferenceValues", names: ["list"] },
   { method: "POST", pattern: new RegExp(`^/reference-values/${SEGMENT}$`), operation: "addReferenceValue", names: ["list"] },
   { method: "PATCH", pattern: new RegExp(`^/reference-values/${SEGMENT}/${SEGMENT}$`), operation: "changeReferenceValue", names: ["list", "id"] },
+  { method: "POST", pattern: new RegExp(`^/reference-values/${SEGMENT}/order$`), operation: "reorderReferenceValues", names: ["list"] },
   { method: "GET", pattern: /^\/summary\/by-organisation-type$/, operation: "countsByOrganisationType", names: [] },
 ];
 
@@ -187,8 +191,32 @@ async function cardPage(
   if (!page.ok) return problemOf(reader, page.failure, "many");
   const cards = await cardsOf(reader, page.value.rows, newOrganisationCache(), (services.now ?? (() => new Date()))(), whoCanSeeOf(services));
   if (!cards.ok) return problemOf(reader, cards.failure, "many");
+  const retired = await retiredRolesOnPage(reader, page.value.rows);
+  if (!retired.ok) return problemOf(reader, retired.failure, "many");
   const next = page.value.next === undefined ? undefined : issueCursor(key, statesText(page.value.next), bound);
-  return ok({ cards: cards.value, pageSize, ...(next === undefined ? {} : { nextCursor: next }) });
+  return ok({
+    cards: cards.value, pageSize,
+    ...(retired.value.length === 0 ? {} : { retiredRolesSeen: retired.value }),
+    ...(next === undefined ? {} : { nextCursor: next }),
+  });
+}
+
+/**
+ * F-034 CR-13 (D-13 item 2): the retired roles seen on the people of this page, from the links and interactions the user may
+ * open. The register filter offers them, so it never needs the role list's retired values (administrator only).
+ */
+async function retiredRolesOnPage(
+  reader: RegisterReader, rows: ReadonlyArray<{ table: TableName; row: StoredRecord }>,
+): Promise<{ ok: true; value: RetiredRoleSeen[] } | { ok: false; failure: ConnectorFailureResult }> {
+  const personIds = rows.filter((entry) => entry.table === "person").map((entry) => entry.row.id);
+  const contact = await contactOf(reader, personIds);
+  if (!contact.ok) return { ok: false, failure: contact.failure };
+  const roleIds = [...new Set(contact.value.links.map((link) => link.role).filter((role): role is string => role !== null))];
+  if (roleIds.length === 0) return { ok: true, value: [] };
+  const read = await reader.listIn("role", "id", roleIds, { fields: ["name", "active"], includeArchived: true });
+  if (!read.ok) return { ok: false, failure: read.failure };
+  const roles = new Map<string, RoleRow>(read.value.map((role) => [role.id, { id: role.id, name: typeof role.name === "string" ? role.name : null, active: role.active !== false }]));
+  return { ok: true, value: retiredRolesSeenOf(contact.value.links, contact.value.interactions, roles) };
 }
 
 const LIST_PARAMETERS = ["kind", "organisation", "owner", "roleSeen", "status", "personType", "relationshipStatus", "includeArchived", "pageSize", "cursor"];
@@ -657,21 +685,38 @@ export async function listOrganisationPeopleDoor(services: RegisterDoorServices,
   return cardPage(services, reader, sources, bound, values.cursor, pageSize);
 }
 
+/** The refusal for a caller who may not ask for retired values, or undefined when the caller may (the hub administrator). */
+async function retiredValuesRefusal(reader: RegisterReader, table: TableName): Promise<RegisterDoorOutcome | undefined> {
+  const user = await reader.user();
+  const storeFailure = reader.settingsStoreFailure();
+  if (storeFailure !== undefined) return problemOfWrite(reader, storeFailure);
+  const decision = decideAction(user, "edit", factsOf(table, {}));
+  return decision.allowed ? undefined : refusedAndLogged(reader, "listReferenceValues", "edit", table, decision);
+}
+
 /** GET /api/v1/register/reference-values/{list}: one page of a list's values, by name. */
 export async function listReferenceValuesDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
   const list = call.route.list ?? "";
   if (!isReferenceList(list)) return refused("list");
-  const { values, refusal } = checkedQuery(call.query, ["includeRetired", "pageSize", "cursor"]);
+  const { values, refusal } = checkedQuery(call.query, ["includeRetired", "side", "pageSize", "cursor"]);
   if (refusal) return refusal;
   const includeRetired = booleanOf(values.includeRetired);
   if (includeRetired === "refused") return refused("includeRetired");
+  // F-034 CR-06: `side` filters the role list only; on any other list it is 400 naming side.
+  if (values.side !== undefined && (list !== "role" || (values.side !== "stakeholder" && values.side !== "client"))) return refused("side");
   const askedSize = pageSizeOfText(values.pageSize);
   if (askedSize === "refused") return refused("pageSize");
   if (values.cursor !== undefined && !CURSOR.test(values.cursor)) return refused("cursor");
   const reader = readerOf(services, call);
   if (!reader || !services.cursorKey) return unavailable;
+  // F-034 CR-13 (D-13 item 1): the retired values are the administrator's. The door decides `edit` on the list's `configuration`
+  // table, which only the hub administrator holds, so no role is named here; anyone else is 403, logged, with access.denied.
+  if (includeRetired === true) {
+    const refusalOfRetired = await retiredValuesRefusal(reader, tableOfList(list));
+    if (refusalOfRetired !== undefined) return refusalOfRetired;
+  }
   const pageSize = askedSize ?? await reader.defaultPageSize();
-  const bound = { door: "register-reference-values", list, includeRetired: includeRetired === true, pageSize };
+  const bound = { door: "register-reference-values", list, includeRetired: includeRetired === true, side: values.side ?? "", pageSize };
   let offset = 0;
   if (values.cursor !== undefined) {
     const text = readCursor(services.cursorKey, values.cursor, bound);
@@ -679,10 +724,10 @@ export async function listReferenceValuesDoor(services: RegisterDoorServices, ca
     offset = Number(text);
   }
   const table = tableOfList(list);
-  const alsoRead = table === "category" ? ["parent"] : table === "role" ? ["side"] : [];
-  const rows = await reader.listAll(table, { fields: ["name", "active", ...alsoRead] });
+  const rows = await reader.listAll(table, { fields: fieldsOfList(list) });
   if (!rows.ok) return problemOf(reader, rows.failure, "many");
-  const all = valuesOfList(list, rows.value.rows.map(referenceRowOf), includeRetired === true);
+  const listed = valuesOfList(list, rows.value.rows.map(referenceRowOf), includeRetired === true);
+  const all = values.side === undefined ? listed : listed.filter((value) => value.side === values.side);
   const page = all.slice(offset, offset + pageSize);
   const nextOffset = offset + pageSize;
   const nextCursor = nextOffset < all.length ? issueCursor(services.cursorKey, String(nextOffset), bound) : undefined;
@@ -742,6 +787,7 @@ const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   confirmStakeholder: confirmStakeholderDoor,
   addReferenceValue: addReferenceValueDoor,
   changeReferenceValue: changeReferenceValueDoor,
+  reorderReferenceValues: reorderReferenceValuesDoor,
 };
 
 /** The page door of the stakeholder an owner door's path names (`{kind}`: people or organisations). */

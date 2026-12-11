@@ -108,6 +108,16 @@ def quarantine_folder(run_id: str, attempt: int) -> str:
     return f"quarantine/{run_id}/attempt-{attempt}"
 
 
+def gate_suite_folder(suite_id: str) -> str:
+    """One gate suite: its request, the feature's bundle, and a folder per task (spec FR-59)."""
+    return f"gate-suite/{suite_id}"
+
+
+def gate_suite_task_folder(suite_id: str, index: int) -> str:
+    """One task of a gate suite: started.json, result.json, log.txt and vitest's report.json (FR-60)."""
+    return f"{gate_suite_folder(suite_id)}/task-{index}"
+
+
 def feature_branch(feature_id: str) -> str:
     return f"sdd/{feature_id}"
 

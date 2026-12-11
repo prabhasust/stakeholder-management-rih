@@ -6,7 +6,9 @@ import { MAX_SUBJECT_LENGTH } from "../interactions/interaction-client";
 import { TEXT_FIELDS, type TextFieldName } from "../interactions/interaction-form-values";
 import { FORM_WORDS, neededWords } from "../interactions/interaction-messages";
 import type { PersonRow } from "../interactions/PeopleGrid";
-import type { CaptureReviewView, ConfirmRequest, ProposedAttachment } from "./capture-client";
+import { aiPartOf } from "./ai/ai-confirm-part";
+import type { Decisions } from "./ai/decision-types";
+import type { CaptureProposalView, CaptureReviewView, ConfirmRequest, ConfirmWithAi, ProposedAttachment } from "./capture-client";
 import { REVIEW_WORDS } from "./capture-messages";
 
 export interface ReviewValues {
@@ -20,6 +22,8 @@ export interface ReviewValues {
   topics: string[];
   /** The user's own ticks, by attachment key. A file not named here keeps its default tick. */
   keep: Record<string, boolean>;
+  /** F-020: what the user decided about each AI value, by the value's id. Empty when no proposal is shown. */
+  decisions: Decisions;
 }
 
 /** The boxes that must be filled, in the order shown, so focus goes to the first one at fault. */
@@ -50,6 +54,7 @@ export function initialValuesOf(review: CaptureReviewView): ReviewValues {
     rows: matched,
     topics: [],
     keep: {},
+    decisions: {},
   };
 }
 
@@ -75,7 +80,9 @@ export const isKept = (values: ReviewValues, file: ProposedAttachment): boolean 
  */
 export function confirmBodyOf(
   values: ReviewValues, review: CaptureReviewView, files: readonly ProposedAttachment[], hiddenFields: readonly string[],
-): ConfirmRequest {
+  proposal?: CaptureProposalView,
+): ConfirmWithAi {
+  const ai = proposal === undefined ? undefined : aiPartOf(proposal, values.decisions);
   const filled = TEXT_FIELDS.filter((name) => !hiddenFields.includes(name) && values.texts[name].trim() !== "");
   const untouched = values.occurredAt === canberraBoxValueOf(review.occurredAt);
   const choices = files.filter((file) => file.storable).map((file) => ({ attachmentKey: file.attachmentKey, keep: isKept(values, file) }));
@@ -89,5 +96,6 @@ export function confirmBodyOf(
     ...(filled.length > 0 ? { fields: Object.fromEntries(filled.map((name) => [name, values.texts[name]])) } : {}),
     ...(values.topics.length > 0 ? { topics: values.topics } : {}),
     ...(choices.length > 0 ? { attachments: choices } : {}),
+    ...(ai === undefined ? {} : { ai }),
   };
 }

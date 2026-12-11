@@ -1,0 +1,12 @@
+# T058 (FR-021, T-ENG-05): the first step of the F-043 directory sample as it was before CR-F037-03, with the id it then
+# named. PACK-ITEM-020 is not an item of the feeds mock's seed, so the step is refused and nothing is added.
+scenario: A directory step naming an id the feeds mock does not hold
+mode: fast
+steps:
+  - id: old-id
+    at: Mon 09:00
+    event: directory.change
+    action: role-change
+    person: official.004@gov-sim.example
+    item: PACK-ITEM-020
+trace: [FR-021, US4-16]

@@ -7,13 +7,16 @@
     {"ruleId": "R4", "kinds": ["document"], "seedTargets": ["SYS-004"]},
     {"ruleId": "R7", "kinds": ["commitment"], "sensitivity": "general", "seedTargets": ["SYS-017", "SYS-016", "SYS-026"]},
     {"ruleId": "R10", "kinds": ["organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "issue", "risk", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate", "commitment-history", "interaction-type", "rating-value", "weekly-activity", "ai-suggestion", "measure-result"], "seedTargets": ["SYS-006"]},
-    {"ruleId": "R11", "kinds": ["audit-event", "document-labels"], "seedTargets": ["SYS-010"]}
+    {"ruleId": "R11", "kinds": ["audit-event", "document-labels"], "seedTargets": ["SYS-010"]},
+    {"ruleId": "R12", "kinds": ["directory-change", "policy-item", "consultation"], "seedTargets": ["SYS-013"]},
+    {"ruleId": "R13", "kinds": ["submission"], "seedTargets": ["SYS-023"]},
+    {"ruleId": "R14", "kinds": ["hub-event-record", "hub-event-message"], "seedTargets": ["SYS-020"]}
   ],
   "plantRules": {"access": "R5", "filter": "R6", "writeAttempt": "R8", "faultFixture": "R9"},
   "connectorSystems": {
     "CON-01": "SYS-001", "CON-02": "SYS-002", "CON-03": "SYS-021", "CON-04": "SYS-003", "CON-05": "SYS-004",
     "CON-06": "SYS-005", "CON-07": "SYS-022", "CON-08": "SYS-006", "CON-09": "SYS-007", "CON-10": "SYS-008",
-    "CON-11": "SYS-009", "CON-12": "SYS-010", "CON-18": "SYS-018", "CON-23": "SYS-017", "CON-24": "SYS-016",
-    "CON-26": "SYS-026"
+    "CON-11": "SYS-009", "CON-12": "SYS-010", "CON-15": "SYS-013", "CON-16": "SYS-023", "CON-18": "SYS-018", "CON-23": "SYS-017", "CON-24": "SYS-016",
+    "CON-22": "SYS-020", "CON-26": "SYS-026"
   }
 }

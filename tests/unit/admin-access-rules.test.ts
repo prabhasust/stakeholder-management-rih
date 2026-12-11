@@ -66,7 +66,7 @@ describe("the usage marks have no class, so no user token reaches them", () => {
   });
 
   // The role step the BFF runs before any store call (access-request.ts) refuses a table with no class for every role
-  // and every action; the store's own refusal of a user token (RS-28) is tested with the records mock.
+  // and every action; the store's own refusal of a user token (RS-35) is tested with the records mock.
   it.each(ROLE_IDS)("fr_021 %s is refused every action on a usage mark by the role step", (role) => {
     for (const action of ACTIONS) {
       const decision = roleStep(holding(role), action, kindClassOf("srih_weeklyactivity"));

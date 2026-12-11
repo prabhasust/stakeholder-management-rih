@@ -147,7 +147,8 @@ export function createAdminAnswerKey(inputs: AdminKeyInputs): AdminAnswerKey {
   const codeCounts: Array<Record<string, unknown>> = [];
   const countField = (field: string, entitySet: string, column: string, codes: readonly string[]) => {
     for (const code of codes) {
-      const holders = setOf(entitySet).filter((entry) => entry.mockSeedForm[column] === code);
+      // A planted fault fixture (FAULT-...) is a deliberate copy of a real row, so it is not a second holder of the code.
+      const holders = setOf(entitySet).filter((entry) => !entry.itemId.startsWith("FAULT-") && entry.mockSeedForm[column] === code);
       codeCounts.push({ field, code, records: holders.length, trace: { seedItemIds: idsOf(holders).slice(0, SAMPLE_LIMIT), testIds: ["T-AMIG-01"] } });
     }
   };
