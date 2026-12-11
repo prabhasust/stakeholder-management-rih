@@ -12,6 +12,7 @@ import { createAccountabilityItems } from "../../data/synthetic/accountability-i
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
+import { isF034Row, rowsWithoutF034 } from "../support/f034-admin-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -50,9 +51,11 @@ describe("TS-16 the accountability cases of the pack (FR-018)", () => {
   });
 
   it("fr_018 the seed holds 138 issues, 108 commitments and 65 risks: the earlier ones and the 22 new", () => {
-    expect(rowsOf("srih_issues")).toHaveLength(EARLIER.srih_issues + 6);
-    expect(rowsOf("srih_commitments")).toHaveLength(EARLIER.srih_commitments + 10);
-    expect(rowsOf("srih_risks")).toHaveLength(EARLIER.srih_risks + 6);
+    // F-034, merged after F-026, adds one issue and one commitment of its own (data-model.md section 11, FR-033); they are
+    // left out by id (tests/support/f034-admin-rows.ts), so the count is still the earlier rows and F-026's.
+    expect(rowsWithoutF034("srih_issues")).toHaveLength(EARLIER.srih_issues + 6);
+    expect(rowsWithoutF034("srih_commitments")).toHaveLength(EARLIER.srih_commitments + 10);
+    expect(rowsWithoutF034("srih_risks")).toHaveLength(EARLIER.srih_risks + 6);
   });
 
   it("fr_018 each case is in the seed as the layout says: status, owner, scope, level and due date from T", () => {
@@ -142,8 +145,10 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // cases, PACK-CAI-8022 onward; F-018's own capture items are in the base seed). F-026 adds no capture item, so they are
     // left out here too, and F-026's rows are still the only other new ones.
     const isF020Row = (itemId: string): boolean => itemId.startsWith("PACK-CAI-");
+    // F-034, merged after F-026, adds its administration items (PACK-ADM-nnnn, FR-033) and changes no earlier row, so the
+    // byte-for-byte check above still covers every base record. Its rows are left out here by id.
     const added = recordsSeed().records
-      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId))
+      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isF034Row(record.itemId))
       .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });
