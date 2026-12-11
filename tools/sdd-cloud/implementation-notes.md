@@ -3,6 +3,95 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 5: portability, hardening and part E (11 Dec 2026)
+
+The owner's go-ahead on 11 Dec 2026, after T105, covered part E, T053, T054, T055 and T056. T057 (the runbook) and T058 (the owner's final checks) are still open.
+
+### T102 to T105: fixes after the base's driver changed (11 Dec 2026)
+
+- **Why:** bringing `chore/sdd-cloud` up to the base (`003dc1b424`) left 9 failures. They came from the owner's PR80, DLG-001 and seed-record patches.
+- **The fixes:**
+  - T102: PR80's 12 stages are heavy.
+  - T103: DLG-001 is read where the driver reads it, and the tests commit it.
+  - T104: the proposal tests check the base's real files.
+  - T105: the gitleaks test's random keys no longer contain a word that gitleaks skips.
+- **Where the detail is:** each commit message.
+- **Image:** none of the four needs a rebuild. T103 changes `delegated.py`, but in the cloud the run's clone has no uncommitted DLG-001, so its behaviour there is the same.
+
+### T106: part E, the slow-test report
+
+- `docs/phase5-slow-tests.md` is proposals only. No test file changed, because the files belong to features.
+- The numbers are from the per-file Vitest reports of the F-040 and F-020 gate suites. I made read-only copies of the coordinator's report folders under `.sdd/coordinator/gate-suite/`.
+- F-037's suite had no per-file reports, so it is not counted.
+- Which proposals to take, and through which feature, is a person's call. P1 spans 14 features' offline tests and `vitest.config.ts`.
+
+### T053: what the sample repository showed
+
+- **No code change was needed.** The round trip took every repository value from the sample's own `sdd-cloud.yaml` and passed at its first run.
+- **Proof the test can fail:** two deliberate breaks, each undone straight after:
+  - the job ignoring the repository's driver: 1 failed;
+  - `run` ignoring the manifest setting: 2 failed.
+- **One test held a repository value:** `test_stage_classes.py` read the driver at `tools/sdd.py`. It now reads `CONFIG.driver`.
+- **Fixed values, not settings:**
+  - Stop notes stay at `governance/stops/`, because the driver reads that folder itself (`cmd_expect`).
+  - **Known limit:** `delegated.py` keeps its own copies of the approvals folder and the constitution draft path, which `sdd_governed.py` also defines (`APPROVALS`, `DRAFT`). A repository with other values needs `delegated.py` to read them from the driver, as T103 does for DLG-001. Not done: it is outside the round trip. It is listed in `docs/sdd-cloud-yaml.md`.
+
+### T054: what is not yet known about Azure
+
+- `docs/azure-adapter.md` marks these **Unverified**:
+  - the upper limit of `replicaTimeout`, against 24 h heavy stages;
+  - whether 8 vCPU and 16 GiB fit a consumption-plan replica;
+  - Container Apps in Australia Southeast;
+  - Claude through Azure in an Australian region.
+- **Gaps an Azure build must design for:**
+  - no documented replica index or attempt number;
+  - a start template that replaces the job's whole template;
+  - `config.py`'s `australia-` region rule, which is Google's naming.
+
+### T055: the build trigger
+
+- **Off by default.** `sdd-cloud image build` stays the way the owner builds.
+- **Only a pushed tag starts a build**, never a pushed branch, so a person decides when to build.
+- **The build only pushes an image.** The jobs run what `image_digest` says until the owner changes it and applies, so a build can never change a running setup by itself.
+- **Not in the Terraform:** the GitHub connection. Cloud Build's 2nd-gen connection needs the GitHub app installed and a token. The owner sets that up in the console, where the token stays in Google's hands.
+
+### T056: the egress allow list
+
+- **Off by default.** While on, it costs money: Cloud NAT, a private DNS zone, and a Cloud NGFW Standard rule billed per GiB it evaluates. `network.tf` says so; no price is written anywhere, so check the current pricing pages first.
+- **Residual risk (Inferred):** the allow list narrows where a leaked credential can go, but does not close it. The npm registry accepts uploads, and the Anthropic API accepts any account's key. It stops a token being sent to any other site.
+- **Watch the first run:**
+  - Cloud NGFW resolves each named host itself. Google's FQDN documentation warns that a host reached through a CNAME needs every alias named.
+  - If a run fails to reach a host, its log names the host. Add it to `egress_allowed_domains` and apply.
+  - Claude Code runs with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, so it should need only `api.anthropic.com` (Inferred, not yet seen in a run).
+- **Google APIs** go to the `private.googleapis.com` addresses through a private DNS zone. So the dispatcher's Cloud Run calls, the bucket, and Vertex AI in vertex mode keep working. The secret, the image pull and the logs are the platform's own, outside the job's network.
+
+### Owner steps for phase 5 (none is needed to keep running as today)
+
+To merge this work into the base (from the main checkout):
+
+1. `git -C /Users/karansai/code/stakeholder-management-rih merge --no-edit chore/sdd-cloud`
+2. `git -C /Users/karansai/code/stakeholder-management-rih push origin chore/sdd-factory-setup`
+
+No image rebuild and no apply is needed. T055 and T056 are off by default, and with both off they add nothing: the Terraform tests show no new resource and no change to the jobs (Inferred for a real `terraform plan`, which I cannot run).
+
+To turn on the build trigger (T055), only if wanted:
+
+1. In the Google Cloud console, Cloud Build, Repositories (2nd gen): connect the GitHub repository in `australia-southeast1`.
+2. In `owner.tfvars`, set `enable_build_trigger = true` and `build_trigger_repository` to that repository's name, `projects/<project>/locations/australia-southeast1/connections/<connection>/repositories/<repository>`.
+3. Run `terraform plan`, read it, then `terraform apply`.
+4. Push a tag such as `sdd-cloud-image-20261212`. When the build ends, put its digest in `image_digest` and apply.
+
+To undo it: set `enable_build_trigger` back to false and apply. That removes the trigger and the builder identity.
+
+To turn on the egress allow list (T056), only if wanted:
+
+1. Check the current prices of Cloud NAT, Cloud DNS private zones and Cloud NGFW Standard.
+2. In `owner.tfvars`, set `enable_egress_allow_list = true`.
+3. Run `terraform plan`, read it, then `terraform apply`.
+4. Run one light stage and one gate suite, and check that both finish.
+
+To undo it: set `enable_egress_allow_list` back to false and apply. The jobs go back to Cloud Run's own egress, and the network is removed.
+
 ## Phase 4: coordination (started 10 Dec 2026)
 
 - **The owner's words** (in the sdd-cloud session, 10 Dec): "ok start phase 4".

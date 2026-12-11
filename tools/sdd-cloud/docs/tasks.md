@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 105 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105). T059 to T074 were added after the first draft; they sit in their
+**Size:** 106 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -140,10 +140,10 @@ probe executions (the owner's to read in the Cloud Run console). Phase 2 may sta
 
 ## Phase 5: portability and hardening (T053 to T058)
 
-- [ ] T053 [FR-53, SC-09] Write the `sdd-cloud.yaml` reference and a failing test that runs the round trip on a small synthetic sample repository (fixture) with its own `sdd-cloud.yaml` and no code change; then fix whatever repository-specific value the test exposes. — `tools/sdd-cloud/docs/sdd-cloud-yaml.md`, `tools/sdd-cloud/tests/test_portability.py`, `tests/fixtures/sample-repo/` — verified by: the test passes
-- [ ] T054 [FR-54, NFR-13] Write the Azure adapter notes: how `ObjectStore`, `JobRunner` and `EventBus` map to Azure Blob Storage (leases and conditional writes), Container Apps jobs (manual trigger with overrides) and Event Grid; what stays the same. No code. — `tools/sdd-cloud/docs/azure-adapter.md` — verified by: every interface method has a named Azure counterpart or a stated gap
-- [ ] T055 [FR-07] Optional, off by default: a Cloud Build trigger behind `enable_build_trigger` (tests first). — `terraform/build.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test` with the variable on and off
-- [ ] T056 [NFR-02] Optional, off by default and only if the owner asks: an egress allow list behind a variable (tests first). — `terraform/network.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test`
+- [x] T053 [FR-53, SC-09] Write the `sdd-cloud.yaml` reference and a failing test that runs the round trip on a small synthetic sample repository (fixture) with its own `sdd-cloud.yaml` and no code change; then fix whatever repository-specific value the test exposes. — `tools/sdd-cloud/docs/sdd-cloud-yaml.md`, `tools/sdd-cloud/tests/test_portability.py`, `tests/fixtures/sample-repo/` — verified by: the test passes
+- [x] T054 [FR-54, NFR-13] Write the Azure adapter notes: how `ObjectStore`, `JobRunner` and `EventBus` map to Azure Blob Storage (leases and conditional writes), Container Apps jobs (manual trigger with overrides) and Event Grid; what stays the same. No code. — `tools/sdd-cloud/docs/azure-adapter.md` — verified by: every interface method has a named Azure counterpart or a stated gap
+- [x] T055 [FR-07] Optional, off by default: a Cloud Build trigger behind `enable_build_trigger` (tests first). — `terraform/build.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test` with the variable on and off
+- [x] T056 [NFR-02] Optional, off by default and only if the owner asks: an egress allow list behind a variable (tests first). — `terraform/network.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test`
 - [ ] T057 [NFR-15] Write the runbook: set up, add and rotate secret values, build the image, break a lease, recover a failed run, restore an object from a bucket version, tear down. — `tools/sdd-cloud/docs/runbook.md` — verified by: the owner follows it once on the probe clone
 - [ ] T058 [SC-06, SC-07, SC-08] **(owner)** Final checks: `terraform plan -detailed-exitcode` returns 0 after apply; gitleaks finds nothing in the Terraform state, the image and a sample of run outputs; the T013 residency check passes. — `tools/sdd-cloud/docs/phase5-evidence.md` — verified by: the three results recorded
 
@@ -210,6 +210,12 @@ On 11 Dec 2026 `chore/sdd-cloud` was brought up to the base (`003dc1b424`), whos
 - [x] T104 The proposal tests check the base's real files once a patch is on the base, not the patch text. — tests — verified by: tests
 - [x] T105 [FR-04] The image secret-scan tests make random keys that gitleaks always finds: a random token_urlsafe value escaped the generic-api-key rule in 1.4% of 2,000 tries (2.8% in the manifest form), because gitleaks skips values with a common word inside. — `tests/test_image_gitleaks_config.py` — verified by: 0 escapes in 12,000 generated keys; the tests 100 times in a row
 
+## Parallel code gates, part E (T106)
+
+The owner's go-ahead on 11 Dec 2026 (after T105) started part E, with T053 to T056.
+
+- [x] T106 [NFR-16] Report the 20 slowest test files from two real gate suites' per-file times, with proposed cuts that weaken no test. Proposals only: the files belong to features. — `docs/phase5-slow-tests.md` — verified by: every number is from the suites' Vitest reports (Observed) or labelled Inferred; a person reads it
+
 | Requirement | Tasks |
 |---|---|
 | FR-01 to FR-05 (image) | T004, T019, T067, T068, T073, T074 |
@@ -223,7 +229,7 @@ On 11 Dec 2026 `chore/sdd-cloud` was brought up to the base (`003dc1b424`), whos
 | FR-46 to FR-52 (coordination) | T031 to T034, T048 to T052 |
 | FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054 |
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
-| FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080, T096 to T101 |
+| FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080, T096 to T101, T106 |
 | FR-61 (parallel code gates, part B) | T081 to T085 |
 | FR-62 (parallel code gates, part C) | T086 to T089 |
 | FR-63 (parallel code gates, part D) | T090 to T095 |
