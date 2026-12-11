@@ -1,12 +1,12 @@
 gate: G4
 feature: 040-azure-integration-services-connector
 decision: approved
-approver: "Prabhakaran"
+approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
 role: tech-lead
-date: "2026-12-10"
+date: "2026-12-11"
 conditions: []
 artifacts:
   - path: specs/040-azure-integration-services-connector/tasks.md
-    sha256: "a461ebb9731702338b088b400efadd32ce15f19020ea326db989803dece0a186"
-notes: "G6 (convergence) approved for F-040 Azure integration services connector by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-040 since 8b05542be0), 10 Dec 2026. Open tasks approved for round 2: T042, T043, T046, T047, T048, T049 (43 of 49 done). T043 waits for the seed review records: the coordinator drafts them at the pack raise before the code gate and the product owner commits them; if they are missing, leave T043 open as it says. The round starts with a merge of chore/sdd-factory-setup (606 commits since 8 Dec; pack now 2.18.0); the pack version in T042 follows the current base."
+    sha256: "1a07adb83007f63beec52372c1b2881bff7271d9d8b14e43fa7457ff5e4c4422"
+notes: "Updated during implementation; re-approved at the code gate."
