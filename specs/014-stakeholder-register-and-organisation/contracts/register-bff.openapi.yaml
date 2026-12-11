@@ -32,6 +32,7 @@ paths:
   /api/v1/register/stakeholders:
     get:
       operationId: listStakeholders
+      x-srih-role-lens: no-six-type-records
       summary: One page of the people and organisations the signed-in user may open (FR-001, FR-002, FR-017)
       description: >
         Archived records are left out unless includeArchived is true (FR-022). Every filter value, card field and
@@ -84,6 +85,7 @@ paths:
   /api/v1/register/stakeholders/search:
     post:
       operationId: searchStakeholders
+      x-srih-role-lens: no-six-type-records
       summary: Keyword search over name, organisation, position title, branch, work email and work phone (FR-001)
       description: >
         POST keeps the keyword out of the address and logs (FE-17, BE-20); changes nothing; takes no Idempotency-Key.
@@ -155,6 +157,7 @@ paths:
   /api/v1/register/people/{id}:
     get:
       operationId: getPersonRecord
+      x-srih-role-lens: served-by:listLinkedRecords
       summary: One person's record page (FR-003, FR-005, FR-016)
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
@@ -254,6 +257,7 @@ paths:
   /api/v1/register/organisations/{id}:
     get:
       operationId: getOrganisationRecord
+      x-srih-role-lens: served-by:listLinkedRecords
       summary: One organisation's record page; linked lists and last contact over its people and its visible units' people (FR-004, A-06)
       description: >
         The roll-up over its visible units uses the store's hierarchy query (listUnder) run as the user. Until the
@@ -324,6 +328,7 @@ paths:
   /api/v1/register/organisations/{id}/tree:
     get:
       operationId: getOrganisationTree
+      x-srih-role-lens: no-six-type-records
       summary: The organisation's ancestors to the visible top and its visible descendants (FR-018, FR-020)
       description: >
         Built from the store's hierarchy queries run as the user (ADR-F014-04). A visible organisation under a hidden
@@ -356,6 +361,7 @@ paths:
   /api/v1/register/organisations/{id}/people:
     get:
       operationId: listOrganisationPeople
+      x-srih-role-lens: no-six-type-records
       summary: The people of the organisation and of every unit below it the user may open, each with its visible unit (FR-004, A-06)
       description: >
         The units below come from the store's hierarchy query (listUnder) run as the user. Until the vendor's hierarchy
@@ -550,6 +556,7 @@ paths:
   /api/v1/register/duplicate-check:
     post:
       operationId: checkDuplicates
+      x-srih-role-lens: no-six-type-records
       summary: Likely duplicates the user may open, for a person or organisation about to be saved (FR-008, FR-009)
       description: >
         Changes nothing; takes no Idempotency-Key. People: same work email, or same normalised full name and same
@@ -587,6 +594,7 @@ paths:
   /api/v1/register/reference-values/{list}:
     get:
       operationId: listReferenceValues
+      x-srih-role-lens: no-six-type-records
       summary: The values of one reference list (FR-026)
       description: Every role holder (F-006 configuration view). includeRetired false gives the values offered for a new choice.
       x-srih-door-kind: read
@@ -678,6 +686,7 @@ paths:
   /api/v1/register/summary/by-organisation-type:
     get:
       operationId: countsByOrganisationType
+      x-srih-role-lens: no-six-type-records
       summary: Counts of stakeholders and organisations by organisation type, for Home's charts (F-051 FR-041, CR-F051-04)
       description: >
         Counted as the signed-in user over the same read as listStakeholders, so only records the user may open are

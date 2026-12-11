@@ -220,7 +220,7 @@ function expectedAccess(context: OperationContext, entitySet: string, body: Colu
   return { scope: access.scope as string, sensitivity: access.sensitivity as string };
 }
 
-// ----- RS-21 (F-015): a role suggestion is as strict as the record it is about and the person it names -----
+// ----- RS-31 (F-015): a role suggestion is as strict as the record it is about and the person it names -----
 
 const SUGGESTIONS = "srih_aisuggestions";
 const SUGGESTED_PERSON_BIND = "srih_suggestedperson@odata.bind";
@@ -251,24 +251,24 @@ function suggestionAccess(context: OperationContext, body: ColumnValues, ruleId:
   };
 }
 
-/** RS-21 (2): a suggestion about the roles of someone names that person. */
+/** RS-31 (2): a suggestion about the roles of someone names that person. */
 function checkSuggestionNamesPerson(entitySet: string, body: ColumnValues): Reply | undefined {
   if (entitySet !== SUGGESTIONS || body.srih_field !== "roles" || body[SUGGESTED_PERSON_BIND] !== undefined) return undefined;
-  return ruleRefusal("RS-21", "srih_suggestedperson", "A role suggestion names the person it is about.");
+  return ruleRefusal("RS-31", "srih_suggestedperson", "A role suggestion names the person it is about.");
 }
 
 /**
- * RS-21 (3) and (4): the person and the target of a suggestion never change, and once the user's action is recorded
+ * RS-31 (3) and (4): the person and the target of a suggestion never change, and once the user's action is recorded
  * the action, who and when never change. A body that sends the stored value again is accepted.
  */
 function checkSuggestionUnchanged(row: StoredRow, body: ColumnValues): Reply | undefined {
   if (row.entitySet !== SUGGESTIONS) return undefined;
   const personTarget = targetOf(body[SUGGESTED_PERSON_BIND]);
   if (body[SUGGESTED_PERSON_BIND] !== undefined && personTarget?.id !== row.columns[SUGGESTED_PERSON_READ]) {
-    return ruleRefusal("RS-21", "srih_suggestedperson", "The person a suggestion is about never changes.");
+    return ruleRefusal("RS-31", "srih_suggestedperson", "The person a suggestion is about never changes.");
   }
   if (body.srih_targetrecord !== undefined && body.srih_targetrecord !== row.columns.srih_targetrecord) {
-    return ruleRefusal("RS-21", "srih_targetrecord", "The record a suggestion is about never changes.");
+    return ruleRefusal("RS-31", "srih_targetrecord", "The record a suggestion is about never changes.");
   }
   if (!row.columns.srih_action) return undefined;
   const changed = SUGGESTION_OUTCOME_COLUMNS.find((column) => {
@@ -276,12 +276,12 @@ function checkSuggestionUnchanged(row: StoredRow, body: ColumnValues): Reply | u
     if (column !== "srih_user@odata.bind") return body[column] !== row.columns[column];
     return targetOf(body[column])?.id !== row.columns._srih_user_value;
   });
-  return changed ? ruleRefusal("RS-21", changed.replace(BIND_SUFFIX, ""), "The outcome of a suggestion is recorded once.") : undefined;
+  return changed ? ruleRefusal("RS-31", changed.replace(BIND_SUFFIX, ""), "The outcome of a suggestion is recorded once.") : undefined;
 }
 
 function applyScopeRule(context: OperationContext, entitySet: string, body: ColumnValues): RuleOutcome {
   const rule = scopeRuleOf(entitySet);
-  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("suggestion-stricter") ? "RS-21" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
+  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("suggestion-stricter") ? "RS-31" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
   if (rule === "no-parent") {
     for (const column of ["srih_scope", "srih_sensitivity"]) {
       if (body[column] === undefined) return { refusal: ruleRefusal(ruleId, column, "A value is required when the record is created."), body };

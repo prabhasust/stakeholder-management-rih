@@ -120,7 +120,7 @@ export interface GroupSetup {
 
 export interface FaultFixture {
   fixtureId: string;
-  mock: "sys-010" | "sys-011" | "sys-012";
+  mock: "sys-010" | "sys-011" | "sys-012" | "sys-020";
   kind: "duplicate" | "malformed";
   payload: unknown;
 }

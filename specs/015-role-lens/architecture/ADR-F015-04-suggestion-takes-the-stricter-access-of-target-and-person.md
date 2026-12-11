@@ -1,6 +1,6 @@
 # ADR-F015-04 — A role suggestion names its person and takes the stricter access of interaction and person
 
-**Status**: Proposed (plan stage). **Decides OI-F015-07.** Approvers: architect and security lead at G3, with the
+**Status**: Built in the mock at the implement stage (11 Dec 2026); was Proposed at plan stage. **Not proved on the real store** (DEC-F015-03: see `evidence/sandbox-handoff.md`). Approval stays with its approvers at G5. **Decides OI-F015-07.** Approvers: architect and security lead at G3, with the
 compliance owner for the D14 assessment. **Source**: FR-010, FR-014, Story 5 sc. 11, SC-004; constitution P7; research R-10.
 
 ## Context

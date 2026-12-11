@@ -5,6 +5,8 @@ import { DOCUMENTS_TARGET, deriveDocumentsSeedItems, type DocumentsSeedContext }
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type OutlookSeedContext } from "./mail-calendar-forms";
+import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
+import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
 import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
@@ -87,6 +89,11 @@ export function deriveMockSeed(
     targetConId,
     records: [],
   };
+  // F-040: the messaging seed holds one record for each message, with its own two fault fixtures.
+  if (targetSysId === MESSAGING_TARGET) {
+    const messages = deriveMessagingSeedRecords(targetItems);
+    return { ...seed, records: [...messages, ...createMessagingFaultFixtures(messages)] };
+  }
   // The records store (SYS-006) holds table rows, so its items are turned into rows (F-005, hub-records.ts).
   // The documents store (SYS-004) holds files in folders, so its items get a place, a parent and a type (F-007).
   // The mail and calendar stores (SYS-002, SYS-021) hold one Graph-shaped copy per owner (F-017, mail-calendar-forms.ts).
@@ -97,6 +104,9 @@ export function deriveMockSeed(
     return { ...seed, records: [...outlookRecords, ...createFaultFixtures(targetSysId, outlookRecords, planted)] };
   }
   if (targetSysId === SAAS_TARGET) return { ...seed, records: deriveSaasRecords(targetItems, items, itemsToKeepOutOfCopies) };
+  // F-037 (CR-F037-05): the public feeds and the consultation portal hold records of exactly the seed schema's fields. A
+  // pack with none of their items (an older or smaller one) is seeded the generic way, with fixtures only.
+  if (isPublicSourcesTarget(targetSysId) && targetItems.length > 0) return { ...seed, records: derivePublicSourcesRecords(targetSysId, targetItems, items) };
   const records = targetSysId === DOCUMENTS_TARGET && documentsContext
     ? deriveDocumentsSeedItems(targetItems, items, documentsContext)
     : targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));
@@ -278,8 +288,11 @@ export function reconcileSeedWithPack(
   const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
   // F-017: a mail or calendar seed must be exactly the per-owner records its routed items give, in order.
-  if (isOutlookTarget(seed.targetSysId)) {
-    const expected = deriveOutlookSeedRecords(seed.targetSysId, routed, outlookContext ?? loadOutlookSeedContext());
+  // F-040: the messaging seed must be exactly the records its routed messages give; a source record gives none.
+  if (isOutlookTarget(seed.targetSysId) || seed.targetSysId === MESSAGING_TARGET) {
+    const expected = seed.targetSysId === MESSAGING_TARGET
+      ? deriveMessagingSeedRecords(routed)
+      : deriveOutlookSeedRecords(seed.targetSysId, routed, outlookContext ?? loadOutlookSeedContext());
     return found.length === expected.length && expected.every((record, index) => canonicalJson(found[index]) === canonicalJson(record));
   }
   if (found.length !== routed.length) return false;

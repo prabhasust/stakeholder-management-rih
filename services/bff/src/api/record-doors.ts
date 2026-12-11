@@ -18,7 +18,9 @@ import type { ListQuery, RecordFields } from "../../../../connectors/record-stor
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import { isFilterValueAccepted, vendorColumnOf } from "../../../../connectors/record-store/mapping";
 import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-model/types";
-import { listRecords as readList, readOne, searchRecords as readSearch } from "../access/access-reads";
+import { listRecords as readList, readOne, rememberDraftOwners, searchRecords as readSearch } from "../access/access-reads";
+import { loggedAsOneRead } from "../access/access-logging-steps";
+import { checkedLens, LENS_RECORD_TABLES, MOST_LENS_PAGES, pageAfter, readPages, recordsMatchingLens } from "../role-lens/lens-records";
 import { createAccessRequest, userAccess, type AccessRequest } from "../access/access-request";
 import type { AccessSettingsReader } from "../access/access-settings-reader";
 import { factFieldsOf, factsOf, hiddenFieldsOf, opinionFieldsOf } from "../access/record-facts";
@@ -87,6 +89,8 @@ const MAX_KEYWORD = 100;
 const MAX_PAGE_SIZE = 100;
 const DEFAULT_PAGE_SIZE = 25;
 const PAGE_SIZE_SETTING = "records.listPageSize";
+/** The most hits one store search page gives. */
+const STORE_SEARCH_PAGE = 100;
 /**
  * Fields a door never returns: the scope is read for the decision only (FS 9.6), and the owning team tells it. The
  * interaction's `removal` (F-016 CR-F016-04) is read only by F-016's own removed list; a record page never asks for it.
@@ -142,10 +146,13 @@ interface ListInput {
   includeArchived: boolean;
   pageSize: number | undefined;
   cursor: string | undefined;
+  /** The role lens as sent (F-015): the role ids of the two groups, whichever were sent; empty is "All contexts". */
+  lens: Record<string, string>;
 }
 
 const FILTER_PARAMETER = /^filter\[([^\]]*)\]$/;
-const LIST_PARAMETERS = ["fields", "sort", "order", "includeArchived", "pageSize", "cursor"];
+const LENS_PARAMETERS = ["internalRole", "externalRole"] as const;
+const LIST_PARAMETERS = ["fields", "sort", "order", "includeArchived", "pageSize", "cursor", ...LENS_PARAMETERS];
 
 /** The list request's parameters, each within its limit; the first one outside names itself. */
 function checkedListInput(table: TableName, door: RecordDoorFields, query: URLSearchParams): Checked<ListInput> {
@@ -163,9 +170,18 @@ function checkedListInput(table: TableName, door: RecordDoorFields, query: URLSe
     where[filtered] = value;
   }
   if (Object.keys(where).length > MAX_FILTERS) return { refusal: refused("filter") };
-  const [fieldsText, sort, order, archived, pageSizeText, cursorText] = LIST_PARAMETERS.map((name) => single(query, name));
-  const first = [fieldsText, sort, order, archived, pageSizeText, cursorText].find((checked) => checked.refusal);
+  const [fieldsText, sort, order, archived, pageSizeText, cursorText, internalRole, externalRole] = LIST_PARAMETERS.map((name) => single(query, name));
+  const first = [fieldsText, sort, order, archived, pageSizeText, cursorText, internalRole, externalRole].find((checked) => checked.refusal);
   if (first) return { refusal: first.refusal };
+  // A lens names role ids; whether they are roles of the right side is checked against the role list, with the lens door's reads.
+  const lens: Record<string, string> = {};
+  for (const [name, one] of [["internalRole", internalRole], ["externalRole", externalRole]] as const) {
+    if (one.value === undefined) continue;
+    if (!UUID.test(one.value)) return { refusal: refused(name) };
+    lens[name] = one.value.toLowerCase();
+  }
+  // The lens is for the six record types only (FR-004); any other table is 400 naming the parameter sent.
+  if (Object.keys(lens).length > 0 && !LENS_RECORD_TABLES.includes(table)) return { refusal: refused(Object.keys(lens)[0]) };
   if (fieldsText.value === undefined) return { refusal: refused("fields") };
   const fields = checkedFields(table, fieldsText.value.split(","));
   if (fields.refusal) return fields as Checked<never>;
@@ -186,6 +202,7 @@ function checkedListInput(table: TableName, door: RecordDoorFields, query: URLSe
       includeArchived: archived.value === "true",
       pageSize: pageSize.value,
       cursor: cursor.value,
+      lens,
     },
   };
 }
@@ -315,6 +332,7 @@ export async function listRecordsDoor(services: RecordDoorServices, call: Record
     if (hiddenFieldsOf(user, name).includes(asked.sort.field)) return refused(asked.sort.field);
   }
   const pageSize = await pageSizeOf(request, asked.pageSize);
+  if (Object.keys(asked.lens).length > 0) return listWithLens(services, call, doorRequest, name, door, asked, pageSize);
   const bound: BoundQuery = {
     door: "list", table: name, fields: asked.fields, where: asked.where, sort: asked.sort.field, order: asked.sort.order,
     includeArchived: asked.includeArchived, pageSize,
@@ -335,6 +353,139 @@ export async function listRecordsDoor(services: RecordDoorServices, call: Record
   if (!shown.ok) return problemOf(doorRequest, shown.failure, "many");
   const nextCursor = listed.value.nextCursor === undefined ? undefined : issueCursor(services.cursorKey, listed.value.nextCursor, bound);
   return { kind: "ok", body: { records, pageSize, ...(nextCursor === undefined ? {} : { nextCursor }) } };
+}
+
+// ----- the role lens (F-015 CR-F015-02 A; research R-06) -----
+
+/** What the store is asked for while a list is only being matched: the name, state, level and facts, never the fields asked. */
+function matchFieldsOf(table: TableName, door: RecordDoorFields): string[] {
+  // F-006's second check on an interaction's links reads its draft owner, so the status and owner are always read.
+  return [...new Set([...storeFieldsOf(table, door, []), ...(table === "interaction" ? ["status", "responsiblePerson"] : [])])];
+}
+
+/** What a lens list or search gives the screen: the rows and, only when it is false, that the list may be short (W-15). */
+function lensBody(records: RecordView[], pageSize: number, nextCursor: string | undefined, complete: boolean, count?: number) {
+  return {
+    records, ...(count === undefined ? {} : { count }), pageSize,
+    ...(nextCursor === undefined ? {} : { nextCursor }), ...(complete ? {} : { lensComplete: false }),
+  };
+}
+
+/**
+ * GET /api/v1/records/{table}?internalRole=&externalRole=: the list as it is without a lens, kept to the records that match
+ * the lens (I-LENS-1), then cut into a page. The rows are matched on their ids and facts only; the fields asked are read for
+ * the page shown (so no opinion field of a row that is not shown is read or logged). The cursor holds the id of the last row
+ * shown and is bound to the query and the lens. The whole call is one read in the access log.
+ */
+async function listWithLens(
+  services: RecordDoorServices, call: RecordDoorCall, doorRequest: DoorRequest, name: TableName, door: RecordDoorFields, asked: ListInput, pageSize: number,
+): Promise<RecordDoorOutcome> {
+  const { request } = doorRequest;
+  const cursorKey = services.cursorKey!;
+  const outcome = await loggedAsOneRead(request, "listRecords", async (): Promise<RecordDoorOutcome> => {
+    const checked = await checkedLens(request, asked.lens);
+    if (!checked.ok) return problemOf(doorRequest, checked.failure, "many");
+    if (!checked.value.ok) return refused(checked.value.field);
+    const lens = checked.value.lens;
+    const bound: BoundQuery = {
+      door: "list-lens", table: name, fields: asked.fields, where: asked.where, sort: asked.sort.field, order: asked.sort.order,
+      includeArchived: asked.includeArchived, pageSize, internalRole: lens.internalRole, externalRole: lens.externalRole,
+    };
+    const afterId = asked.cursor === undefined ? undefined : readCursor(cursorKey, asked.cursor, bound);
+    if (asked.cursor !== undefined && afterId === undefined) return refused("cursor");
+
+    // Every archived interaction is a removed one, which only F-016's own removed list shows (F-016 FR-035).
+    const includeArchived = name === "interaction" ? false : asked.includeArchived;
+    const listed = await readPages(request, name, { where: asked.where, fields: matchFieldsOf(name, door), includeArchived, orderBy: { field: asked.sort.field, direction: asked.sort.order } }, MOST_LENS_PAGES);
+    if (!listed.ok) return problemOf(doorRequest, listed.failure, "many");
+    const rows = onceEach(listed.value.rows);
+    if (name === "interaction") rememberDraftOwners(request, rows.map((row) => ({ id: row.id, status: row.status, responsiblePerson: row.responsiblePerson })));
+    const match = await recordsMatchingLens(request, lens);
+    if (!match.ok) return problemOf(doorRequest, match.failure, "many");
+    const kept = match.value.ids === null ? rows : rows.filter((row) => match.value.ids!.has(row.id.toLowerCase()));
+    const page = pageAfter(kept, afterId, pageSize);
+    if (page === "unknownCursor") return refused("cursor");
+
+    // The fields asked are read for the page shown only, and the page keeps the order the list gave.
+    const shownRows: Array<RecordFields & { id: string }> = [];
+    if (page.rows.length > 0) {
+      const read = await readPages(request, name, { whereIn: { field: "id", values: page.rows.map((row) => row.id) }, fields: storeFieldsOf(name, door, asked.fields), includeArchived }, 1);
+      if (!read.ok) return problemOf(doorRequest, read.failure, "many");
+      const byId = new Map(read.value.rows.map((row) => [row.id, row]));
+      for (const row of page.rows) if (byId.has(row.id)) shownRows.push(byId.get(row.id)!);
+    }
+    const records = shownRows.map((row) => viewOf(whoCanSeeOf(services), request, name, door, row, asked.fields));
+    const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, records);
+    if (!shown.ok) return problemOf(doorRequest, shown.failure, "many");
+    const nextCursor = page.more && page.lastId !== undefined ? issueCursor(cursorKey, page.lastId, bound) : undefined;
+    return { kind: "ok", body: lensBody(records, pageSize, nextCursor, listed.value.complete && match.value.complete) };
+  }, (reply) => reply.kind === "ok");
+  return "kind" in outcome ? outcome : failedWith({ kind: "log_unavailable" });
+}
+
+/** The search body's `lens`: an object of at most the two role ids, on one of the six record types, else 400 naming `lens`. */
+function checkedSearchLens(sent: unknown, table: TableName): Checked<Record<string, string> | undefined> {
+  if (sent === undefined) return { value: undefined };
+  if (sent === null || typeof sent !== "object" || Array.isArray(sent) || !LENS_RECORD_TABLES.includes(table)) return { refusal: refused("lens") };
+  const lens: Record<string, string> = {};
+  for (const [name, value] of Object.entries(sent)) {
+    if (name !== "internalRole" && name !== "externalRole") return { refusal: refused("lens") };
+    if (typeof value !== "string" || !UUID.test(value)) return { refusal: refused(`lens.${name}`) };
+    lens[name] = value.toLowerCase();
+  }
+  return { value: lens };
+}
+
+interface LensSearch {
+  name: TableName; door: RecordDoorFields; keyword: string; fields: string[]; pageSize: number; cursor: string | undefined; lens: Record<string, string>;
+}
+
+/**
+ * POST /api/v1/records/{table}/search with a lens: the store's search matches, kept to the records that match the lens, then cut
+ * into a page after the one the cursor names. The search is run again for each page, as the store's order is its own.
+ * `lensComplete` is false when the search read 50 pages and had more, or when it stopped because F-006 dropped a hit it could
+ * not show (that page's cursor is left out, so the rest of the matches cannot be followed; W2).
+ */
+async function searchWithLens(services: RecordDoorServices, call: RecordDoorCall, doorRequest: DoorRequest, input: LensSearch): Promise<RecordDoorOutcome> {
+  const { request } = doorRequest;
+  const { name, door, keyword, fields, pageSize } = input;
+  const cursorKey = services.cursorKey!;
+  const outcome = await loggedAsOneRead(request, "searchRecords", async (): Promise<RecordDoorOutcome> => {
+    const checked = await checkedLens(request, input.lens);
+    if (!checked.ok) return problemOf(doorRequest, checked.failure, "many");
+    if (!checked.value.ok) return refused(`lens.${checked.value.field}`);
+    const lens = checked.value.lens;
+    // The keyword is bound into the cursor's signature but never written into the cursor (R-09).
+    const bound: BoundQuery = { door: "search-lens", table: name, fields, keyword, pageSize, internalRole: lens.internalRole, externalRole: lens.externalRole };
+    const afterId = input.cursor === undefined ? undefined : readCursor(cursorKey, input.cursor, bound);
+    if (input.cursor !== undefined && afterId === undefined) return refused("cursor");
+
+    const hits: Array<RecordFields & { id: string }> = [];
+    let storeCursor: string | undefined;
+    let searchComplete = true;
+    for (let page = 0; ; page += 1) {
+      if (page === MOST_LENS_PAGES) { searchComplete = false; break; }
+      const found = await readSearch(request, keyword, { tables: [name], fields: [...new Set([...storeFieldsOf(name, door, fields), ...(name === "interaction" ? ["status", "responsiblePerson"] : [])])], top: STORE_SEARCH_PAGE, cursor: storeCursor });
+      if (found.status === "failure") return problemOf(doorRequest, found, "many");
+      hits.push(...found.value.hits.filter((hit) => hit.table === name).map((hit) => ({ ...(hit.fields ?? {}), id: hit.id })));
+      if (found.value.droppedAHit) { searchComplete = false; break; }
+      storeCursor = found.value.nextCursor;
+      if (storeCursor === undefined) break;
+    }
+    const rows = onceEach(hits);
+    if (name === "interaction") rememberDraftOwners(request, rows.map((row) => ({ id: row.id, status: row.status, responsiblePerson: row.responsiblePerson })));
+    const match = await recordsMatchingLens(request, lens);
+    if (!match.ok) return problemOf(doorRequest, match.failure, "many");
+    const kept = rows.filter((row) => match.value.ids!.has(row.id.toLowerCase()));
+    const page = pageAfter(kept, afterId, pageSize);
+    if (page === "unknownCursor") return refused("cursor");
+    const records = page.rows.map((row) => viewOf(whoCanSeeOf(services), request, name, door, row, fields));
+    const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, records);
+    if (!shown.ok) return problemOf(doorRequest, shown.failure, "many");
+    const nextCursor = page.more && page.lastId !== undefined ? issueCursor(cursorKey, page.lastId, bound) : undefined;
+    return { kind: "ok", body: lensBody(records, pageSize, nextCursor, searchComplete && match.value.complete, records.length) };
+  }, (reply) => reply.kind === "ok");
+  return "kind" in outcome ? outcome : failedWith({ kind: "log_unavailable" });
 }
 
 /** GET /api/v1/records/{table}/{id}: one record; a record the caller may not see is the same 404 as a missing one. */
@@ -369,10 +520,12 @@ export async function searchRecordsDoor(services: RecordDoorServices, call: Reco
   const { table: name, door } = table.value!;
   const body = call.body;
   if (body === null || typeof body !== "object" || Array.isArray(body)) return refused("body");
-  const allowed = ["keyword", "fields", "pageSize", "cursor"];
+  const allowed = ["keyword", "fields", "pageSize", "cursor", "lens"];
   const unknown = Object.keys(body).find((property) => !allowed.includes(property));
   if (unknown !== undefined) return refused(unknown.slice(0, 60));
-  const { keyword, fields: askedFields, pageSize: askedSize, cursor: askedCursor } = body as Record<string, unknown>;
+  const { keyword, fields: askedFields, pageSize: askedSize, cursor: askedCursor, lens: askedLens } = body as Record<string, unknown>;
+  const lens = checkedSearchLens(askedLens, name);
+  if (lens.refusal) return lens.refusal;
   if (typeof keyword !== "string" || keyword.length < 1 || keyword.length > MAX_KEYWORD) return refused("keyword");
   const fields = checkedFields(name, askedFields);
   if (fields.refusal) return fields.refusal;
@@ -390,6 +543,9 @@ export async function searchRecordsDoor(services: RecordDoorServices, call: Reco
   const { request } = doorRequest;
 
   const pageSize = await pageSizeOf(request, size.value);
+  if (lens.value !== undefined && Object.keys(lens.value).length > 0) {
+    return searchWithLens(services, call, doorRequest, { name, door, keyword, fields: fields.value!, pageSize, cursor: cursor.value, lens: lens.value });
+  }
   // The keyword is bound into the cursor's signature but never written into the cursor (R-09).
   const bound: BoundQuery = { door: "search", table: name, fields: fields.value, keyword, pageSize };
   const skip = cursor.value === undefined ? undefined : readSearchCursor(services.cursorKey, cursor.value, bound);

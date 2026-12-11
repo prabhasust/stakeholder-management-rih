@@ -43,6 +43,18 @@ resource "google_cloud_run_v2_job" "step" {
     task_count = 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       max_retries     = 1
       timeout         = each.value.timeout
       service_account = google_service_account.agent.email
@@ -127,6 +139,18 @@ resource "google_cloud_run_v2_job" "dispatch" {
     task_count = 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       max_retries     = 1
       timeout         = local.dispatch_size.timeout
       service_account = google_service_account.dispatch.email
@@ -180,6 +204,18 @@ resource "google_cloud_run_v2_job" "nightly" {
     task_count = 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       # A failed suite is a result and exits 0, so this retry is only for a fault of the job.
       max_retries     = 1
       timeout         = var.nightly_timeout
@@ -234,6 +270,18 @@ resource "google_cloud_run_v2_job" "coordinate" {
     task_count = 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       # A retry keeps any draft the first attempt wrote.
       max_retries     = 1
       timeout         = var.coordinate_timeout
@@ -312,6 +360,18 @@ resource "google_cloud_run_v2_job" "gate_suite" {
     parallelism = var.gate_suite_shards + 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       # A failed test is a result and exits 0, so this retry is only for a fault of the task itself.
       max_retries     = 1
       timeout         = var.gate_suite_timeout

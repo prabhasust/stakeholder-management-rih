@@ -1,6 +1,6 @@
 # ADR-F015-02 — The chosen role is a browser session mark
 
-**Status**: Proposed (plan stage, for G3). **Source**: FR-007; Q4 (decided, spec gate review 1); research R-07.
+**Status**: Built in simulated mode at the implement stage (11 Dec 2026); was Proposed at plan stage. Approval stays with its approvers at G5. **Source**: FR-007; Q4 (decided, spec gate review 1); research R-07.
 
 ## Context
 The choice must stay while the user moves between pages, until they clear it or sign out; it must never be stored on a

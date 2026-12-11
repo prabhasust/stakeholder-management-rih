@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -55,6 +55,9 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
   // F-028 (FR-012 to FR-014; CR-F028-05): the pane shows what the route returned and decides nothing itself.
   { id: "ask-pane", builtBy: "F-028", checkedBy: "tests/e2e/ask-pane-ring-fence.spec.ts",
     roleRule: "The pane shows only what the ask route returned for the signed-in user; the route decides who sees what, so the pane has no filter of its own, and every source link opens a record page that applies the user's access again" },
+  // F-040 (FR-009, FR-021): the record rule on what may be put there is proved by tests/security/con-22-refusals.test.ts.
+  { id: "messaging", builtBy: "F-040", checkedBy: "tests/security/con-22-mock-tokens.test.ts",
+    roleRule: "No person reaches it: only CON-22's service identity does, and only hub-wide General or Sensitive records may be put on it" },
 ];
 
 /**
@@ -321,6 +324,19 @@ export const CAPTURE_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Request ids and outcomes only; no content and no note text" },
 ];
 
+/**
+ * F-020's AI capture surfaces (FR-028, NFR-RF-01; ring-fencing-residency.md section 1; CR-F020-06; T065). In their own list,
+ * as F-014's and F-018's are. Each is run by `tests/security/ai-capture-ring-fence.test.ts` (the probe and the canary sweep).
+ */
+export const AI_CAPTURE_SURFACES: readonly RingFencingSurface[] = [
+  { id: "ai-proposal", builtBy: "F-020", checkedBy: "tests/security/ai-capture-ring-fence.test.ts",
+    roleRule: "The item's owner only, with a capture role; every proposed person, organisation, topic and owner is checked as the user and dropped without a trace when they may not open it; sentiment only with the column profile" },
+  { id: "ai-suggestion-log", builtBy: "F-020", checkedBy: "tests/security/ai-capture-no-leak.test.ts",
+    roleRule: "No reading screen; the store reads rows as the user, so while the item is open they are its owner's alone; only the log writer writes, and a sentiment read is logged" },
+  { id: "draft-commitments", builtBy: "F-020", checkedBy: "tests/security/ai-capture-checks-access.test.ts",
+    roleRule: "Only for a user with the capture role and the right to create commitments; an owner is proposed only if the user may open that person; until confirm the draft is as private as the item" },
+];
+
 /** What happens to a surface built after this list (FR-036). */
 export const LATER_SURFACES_RULE =
   "Each later surface (AI context, documents, reports, the activity feed, notifications) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
@@ -328,6 +344,30 @@ export const LATER_SURFACES_RULE =
 interface SeededUser { hubUserId: string; scopes: string[] }
 
 /** The seeded users per team scope who hold that scope alone, read from the generated pack (FR-019). */
+/**
+ * F-015's role lens surfaces (FR-009, FR-010, NFR-RF-01; ring-fencing-residency.md "Surfaces"; CR-F015-04 A to C). In their
+ * own list, as F-014's and F-016's are, so F-006's pack stays as F-006 built it. A row whose test a later task writes names the
+ * file with "(T0nn, not yet built)"; the row is then changed when that task is done (T047 checks none is left).
+ */
+export const ROLE_LENS_SURFACES: readonly RingFencingSurface[] = [
+  { id: "lens-linked-records", builtBy: "F-015", checkedBy: "tests/system/role-lens-linked-records.test.ts",
+    roleRule: "Linked commitments, issues, risks and documents of a person or organisation, by role: links and records read as the user, a link as strict as both its ends, counts after the lens over rows the user may open" },
+  { id: "lens-timeline", builtBy: "F-015", checkedBy: "tests/system/role-lens-timeline.test.ts",
+    roleRule: "The timeline with a lens holds only interactions, links and people the user may open; another user's draft never appears; the lens is applied before paging" },
+  { id: "lens-removed-list", builtBy: "F-015", checkedBy: "tests/system/role-lens-lists.test.ts",
+    roleRule: "Removed interactions by role, for the holder of the removal kind's right only, in scope and level" },
+  { id: "lens-record-lists", builtBy: "F-015", checkedBy: "tests/system/role-lens-lists.test.ts",
+    roleRule: "Issues and commitments by role through the shared record list and search: rows the user may open, counted after the lens" },
+  { id: "lens-choices", builtBy: "F-015", checkedBy: "tests/system/role-lens-choices.test.ts",
+    roleRule: "Role names are reference data; a retired role is offered only when a link the user may open holds it" },
+  { id: "lens-answer-key-sweep", builtBy: "F-015", checkedBy: "tests/system/role-lens-answer-key.test.ts",
+    roleRule: "Every answer-key surface for every seeded user lists the key's records, none of its canaries, and a subset of All contexts" },
+  { id: "role-suggestions", builtBy: "F-015", checkedBy: "tests/security/rs21-suggestion-access.test.ts",
+    roleRule: "A suggested person and role is read only by the draft's owner, only when the person may be opened, and is hidden again when the person or draft moves out of reach (RS-31)" },
+  { id: "confirm-refusal", builtBy: "F-015", checkedBy: "tests/system/role-lens-confirm.test.ts",
+    roleRule: "One sentence that names, counts and identifies nobody hidden; one yes or no from the store; an access log entry per question" },
+];
+
 export function seededUsersPerScope(): Record<TeamScope, string[]> {
   const users = (JSON.parse(readFileSync("data/synthetic/generated/seeded-hub-users.json", "utf8")) as { seededHubUsers: SeededUser[] }).seededHubUsers;
   const holding = (scope: TeamScope) => users.filter((user) => user.scopes.length === 1 && user.scopes[0] === scope).map((user) => user.hubUserId);

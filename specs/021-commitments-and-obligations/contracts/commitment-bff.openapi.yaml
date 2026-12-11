@@ -147,6 +147,8 @@ paths:
   /api/v1/commitments/mine/summary:
     get:
       operationId: getMyCommitmentsSummary
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "three counts for Home, which is left out by name (OI-F015-02)"
       summary: Home - the hero count, the "Due soon" card and whether the list may be opened (FR-031)
       description: >
         Over the open commitments the signed-in user owns and may open. dueThisWeek counts those due in the
@@ -201,6 +203,8 @@ paths:
   /api/v1/commitments/{id}:
     get:
       operationId: getCommitment
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one record, not a list"
       summary: One commitment's page - header facts, details, people, source, history and allowed actions (FR-023 to FR-029)
       description: >
         A commitment the user may not open, or a missing one, is 404 with one body. A removed commitment opens for a

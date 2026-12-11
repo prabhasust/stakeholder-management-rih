@@ -10,7 +10,7 @@ export type ScopeRule =
   /** The link takes the stricter of its artefact and its person (RS-03). */
   | { kind: "link-stricter"; artefactField: string; personField: string }
   /**
-   * F-015 RS-21: a role suggestion takes the stricter access of the record it is about and the person it names, as a
+   * F-015 RS-31: a role suggestion takes the stricter access of the record it is about and the person it names, as a
    * link does (RS-03). With no person (a suggestion for another field) it follows its target, as `child-of` does.
    */
   | { kind: "suggestion-stricter"; parentField: string; personField: string }
@@ -53,6 +53,8 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "briefing-pack": { kind: "no-parent" },
   "briefing-source": { kind: "child-of", parentField: "briefingPack", parentTables: ["briefing-pack"] },
   // The target of a suggestion can be a record of any table, so the parent field names it.
+  // F-020 CR-F020-01: a log row is a child of the record it is about (a capture item, then the interaction, link or
+  // commitment it became; data-model 3). F-015: a role suggestion also names a person and takes the stricter of the two.
   "ai-suggestion": { kind: "suggestion-stricter", parentField: "targetRecord", personField: "suggestedPerson" },
   "knowledge-session": { kind: "no-parent" },
   "migration-batch": { kind: "no-parent" },

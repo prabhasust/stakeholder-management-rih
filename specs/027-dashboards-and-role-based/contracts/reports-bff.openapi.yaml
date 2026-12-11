@@ -31,6 +31,7 @@ paths:
   /api/v1/dashboards:
     get:
       operationId: getDashboardsAccess
+      x-srih-role-lens: no-six-type-records
       summary: Which dashboard views the signed-in user opens, where they land, and what they may produce (FR-001, FR-002, FR-017, FR-020)
       description: >
         Worked out from the user's roles only (data-model section 1.1 and 7); no report is read. A user whose roles open
@@ -174,6 +175,8 @@ paths:
   /api/v1/dashboards/board/board-pack:
     post:
       operationId: produceBoardPack
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "produces one board pack document"
       summary: The board pack - the Board view with the current filters, as one PowerPoint file, in one action (FR-020)
       description: >
         Only for a user who opens the Board view and holds the export right (executive, Strategy and Engagement lead;
@@ -210,6 +213,7 @@ paths:
   /api/v1/personal-views:
     get:
       operationId: listPersonalViews
+      x-srih-role-lens: no-six-type-records
       summary: The signed-in user's own personal views on one list screen (FR-021, FR-023)
       description: >
         Only the caller's own active views; nobody else's view, the hub administrator's included, is ever listed or
@@ -267,6 +271,7 @@ paths:
   /api/v1/personal-views/{id}:
     get:
       operationId: getPersonalView
+      x-srih-role-lens: no-six-type-records
       summary: Open one of the caller's personal views, with unavailable saved values removed (FR-023)
       description: >
         Another user's view, an archived view and a missing view all give the same 404 (FR-023, FS-ACC-04). Each saved

@@ -1,6 +1,6 @@
 # CR-F015-01 — F-016 interaction doors: the lens, suggestion decisions and the confirm order
 
-**Status**: Proposed for G3. **Owner of the changed artefacts**: F-016 (merged). **Contract**:
+**Status**: Built in simulated mode at the implement stage (11 Dec 2026); was Proposed for G3. Approval stays with its approvers at G5. **Owner of the changed artefacts**: F-016 (merged). **Contract**:
 `specs/016-interaction-history/contracts/interaction-bff.openapi.yaml` 1.0.0 → **1.1.0** (minor: additive only; no
 request that was valid becomes invalid, no reply loses a field). **Decision records**: ADR-F015-01, ADR-F015-03,
 ADR-F015-05.

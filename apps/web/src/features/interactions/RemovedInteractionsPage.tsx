@@ -10,6 +10,12 @@ import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { VISUALLY_HIDDEN } from "../../shared/components/visually-hidden";
 import { formatDate } from "../../shared/format/date-time";
 import { problemMessage } from "../../shared/records/problem-messages";
+import { RoleLens } from "../../shared/role-lens/RoleLens";
+import { RoleLensBusy } from "../../shared/role-lens/RoleLensBusy";
+import { RoleLensEmpty } from "../../shared/role-lens/RoleLensEmpty";
+import { RoleLensSummary } from "../../shared/role-lens/RoleLensSummary";
+import { isBusyProblem, lensQueryOf } from "../../shared/role-lens/role-lens-client";
+import { useOptionalRoleLens } from "../../shared/role-lens/role-lens-session";
 import { RecordsProblem, type ProblemKind, type WriteAction } from "../../shared/records/records-client";
 import type { Removal, RemovedInteraction } from "./interaction-client";
 import { interactionSaveMessage, REMOVAL_WORDS } from "./interaction-messages";
@@ -30,20 +36,27 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
   const [busyId, setBusyId] = useState<string | undefined>(undefined);
   const actions = useRef(new Map<string, WriteAction>());
   const [reads, setReads] = useState(0);
+  // F-015: the session's role lens narrows this list too (FR-004); a new choice reads the list again from its start.
+  const roleLens = useOptionalRoleLens();
+  const lensKey = JSON.stringify(roleLens === undefined ? {} : lensQueryOf(roleLens.choice));
+  const lensSet = lensKey !== "{}";
+  const lens = lensSet ? (JSON.parse(lensKey) as { internalRole?: string; externalRole?: string }) : undefined;
 
   useEffect(() => {
     let current = true;
     setState({ status: "loading" });
-    client.listRemovedInteractions(removal, undefined).then(
+    // The third argument is given only with a lens, so a read at "All contexts" is the read it always was.
+    (lens === undefined ? client.listRemovedInteractions(removal, undefined) : client.listRemovedInteractions(removal, undefined, lens)).then(
       (page) => { if (current) setState({ status: "ready", items: page.items, nextCursor: page.nextCursor, isComplete: page.complete !== false }); },
       (failure: unknown) => { if (current) setState({ status: "failed", kind: failure instanceof RecordsProblem ? failure.kind : "unavailable" }); },
     );
     return () => { current = false; };
-  }, [client, removal, reads]);
+  // `lens` is rebuilt each render; `lensKey` stands for it.
+  }, [client, removal, reads, lensKey]);
 
   async function showMore(cursor: string) {
     try {
-      const page = await client.listRemovedInteractions(removal, cursor);
+      const page = lens === undefined ? await client.listRemovedInteractions(removal, cursor) : await client.listRemovedInteractions(removal, cursor, lens);
       setState((shown) => (shown.status === "ready"
         ? { status: "ready", items: [...shown.items, ...page.items], nextCursor: page.nextCursor, isComplete: shown.isComplete && page.complete !== false }
         : shown));
@@ -72,18 +85,22 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
   // The shell's page title (`h1`) already shows these words, so this heading is for screen readers moving by heading.
   // The size is the theme's, so the browser's own heading size is on the page nowhere, hidden or not.
   const title = <h2 style={{ ...VISUALLY_HIDDEN, fontSize: "var(--component-type-heading-size)" }}>{REMOVAL_WORDS.listTitleOf[removal]}</h2>;
-  if (state.status === "loading") return <div>{title}<LoadingState /></div>;
+  const lensControls = roleLens === undefined ? null : <><RoleLens /><RoleLensSummary /></>;
+  if (state.status === "loading") return <div>{title}{lensControls}<LoadingState /></div>;
   if (state.status === "failed") {
     if (state.kind === "not_allowed") return <div>{title}<div role="alert"><p>{REMOVAL_WORDS.notAllowed(REMOVAL_WORDS.roleWordOf[removal])}</p></div></div>;
+    // The hub could not filter: W-10 and Try again, the choice kept (NFR-UX-09).
+    if (lensSet && isBusyProblem(new RecordsProblem(state.kind))) return <div>{title}{lensControls}<RoleLensBusy onTryAgain={() => setReads((count) => count + 1)} /></div>;
     return <div>{title}<ErrorState message={problemMessage(state.kind, "read").lines.join(" ")} onTryAgain={() => setReads((count) => count + 1)} /></div>;
   }
   return (
     <div className="theme-card">
       {title}
+      {lensControls}
       {restoreLines.length > 0 && <div role="alert">{restoreLines.map((line) => <p key={line}>{line}</p>)}</div>}
       {!state.isComplete && <p>{REMOVAL_WORDS.notAllShown}</p>}
       {state.items.length === 0 ? (
-        state.isComplete && <p data-testid="empty-state">{REMOVAL_WORDS.nothingToRestore}</p>
+        state.isComplete && (lensSet && state.nextCursor === undefined ? <RoleLensEmpty /> : <p data-testid="empty-state">{REMOVAL_WORDS.nothingToRestore}</p>)
       ) : (
         <ul data-testid="removed-interactions" className="interaction-list">
           {state.items.map((item) => (

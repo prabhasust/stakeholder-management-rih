@@ -1,5 +1,5 @@
 // T003 (TS-15; FR-010, FR-012, FR-014, NFR-RF-01, SIM-MCK-05, SIM-CON-08): what CON-08 and the records mock must do for
-// F-015. The `suggestedPerson` column of a role suggestion reads and writes through the connector, RS-21 refuses the four
+// F-015. The `suggestedPerson` column of a role suggestion reads and writes through the connector, RS-31 refuses the four
 // writes it names, and the hidden-links question answers two yes-or-no values. The mock is a copy of the real rule:
 // early warning only (NFR-INT-11). Synthetic data only.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -33,10 +33,10 @@ describe("CR-F015-03 A: the suggestedPerson column reads and writes through CON-
   });
 });
 
-describe("RS-21 refusals: each is a 400 `SRIH:RS-21:<column>` the connector reads as bad data", () => {
+describe("RS-31 refusals: each is a 400 `SRIH:RS-31:<column>` the connector reads as bad data", () => {
   it("refuses a role suggestion created with no person", async () => {
     const meeting = await interaction();
-    expect(refusalOf(await suggest(meeting.id, {}))).toEqual({ category: "bad_data", ruleId: "RS-21", fieldName: "suggestedPerson" });
+    expect(refusalOf(await suggest(meeting.id, {}))).toEqual({ category: "bad_data", ruleId: "RS-31", fieldName: "suggestedPerson" });
   });
 
   it("refuses a later change of suggestedPerson or of targetRecord", async () => {
@@ -46,9 +46,9 @@ describe("RS-21 refusals: each is a 400 `SRIH:RS-21:<column>` the connector read
     const otherPerson = await person();
     const otherMeeting = await interaction();
     expect(refusalOf(await harness.connector.updateRecord(context(), "ai-suggestion", saved.id, saved.version, { suggestedPerson: otherPerson })))
-      .toEqual({ category: "bad_data", ruleId: "RS-21", fieldName: "suggestedPerson" });
+      .toEqual({ category: "bad_data", ruleId: "RS-31", fieldName: "suggestedPerson" });
     expect(refusalOf(await harness.connector.updateRecord(context(), "ai-suggestion", saved.id, saved.version, { targetRecord: `interaction:${otherMeeting.id}` })))
-      .toEqual({ category: "bad_data", ruleId: "RS-21", fieldName: "targetRecord" });
+      .toEqual({ category: "bad_data", ruleId: "RS-31", fieldName: "targetRecord" });
   });
 
   it("lets the outcome be recorded once, then refuses a change of action, user or time", async () => {
@@ -61,7 +61,7 @@ describe("RS-21 refusals: each is a 400 `SRIH:RS-21:<column>` the connector read
     expect(someoneElse).not.toBe(sample.person().responsiblePerson); // a different user, not the stored value sent again
     for (const change of [{ action: "rejected" }, { user: someoneElse }, { time: "2026-12-11T01:00:00Z" }]) {
       const refused = refusalOf(await harness.connector.updateRecord(context(), "ai-suggestion", saved.id, recorded.version, change));
-      expect(refused).toMatchObject({ category: "bad_data", ruleId: "RS-21" });
+      expect(refused).toMatchObject({ category: "bad_data", ruleId: "RS-31" });
     }
   });
 
@@ -74,7 +74,7 @@ describe("RS-21 refusals: each is a 400 `SRIH:RS-21:<column>` the connector read
   });
 });
 
-describe("RS-21 gives the row the stricter access of its target and its person", () => {
+describe("RS-31 gives the row the stricter access of its target and its person", () => {
   it("takes the stricter level and both scopes when they differ, and refuses a write that names other values", async () => {
     const meeting = await interaction(); // network, general
     const retail = await person({ scope: "retail-facing", sensitivity: "restricted" });
@@ -83,7 +83,7 @@ describe("RS-21 gives the row the stricter access of its target and its person",
     expect(stored).toMatchObject({ srih_scope: expect.anything(), srih_sensitivity: expect.anything() });
     const asRow = (id: string) => harness.running.mock.readRow(harness.running.run.runId, "contacts", id);
     expect(stored?.srih_sensitivity).toBe(asRow(retail)?.srih_sensitivity);
-    expect(refusalOf(await suggest(meeting.id, { suggestedPerson: retail, scope: "network", sensitivity: "general" }))).toMatchObject({ ruleId: "RS-21" });
+    expect(refusalOf(await suggest(meeting.id, { suggestedPerson: retail, scope: "network", sensitivity: "general" }))).toMatchObject({ ruleId: "RS-31" });
   });
 });
 

@@ -183,13 +183,33 @@ export class RecordStore {
   private readonly faultFixtures: ColumnValues[] = [];
   private readonly unwritableTables = new Set<FailableTable>();
   private readonly seededIds = new Set<string>();
+  // F-020 (RS-28e): the security events the log rules raised. Kept outside `snapshot`, so a refused write's event
+  // stays when the change set it was in is put back.
+  private readonly securityEventList: Array<{ rowId: string; ruleId: string; time: string }> = [];
   // One counter serves as row version and as the position in the change feed.
   private sequence = 0;
 
+  private readonly daysFromAnchor: number;
+  private readonly seededOn: string;
+
   public constructor(seed: MockSeed, simulationNow: Date) {
-    const days = daysFromPackAnchor(simulationNow);
-    const createdOn = simulationNow.toISOString();
-    for (const record of (seed.records ?? []) as SeedRow[]) {
+    this.daysFromAnchor = daysFromPackAnchor(simulationNow);
+    this.seededOn = simulationNow.toISOString();
+    this.loadSeedRecords((seed.records ?? []) as SeedRow[]);
+  }
+
+  /**
+   * Test hook (F-015 TS-06): adds seed rows after the start, as the pack's own rows are added, so a test can hold more rows
+   * than the Local pack does (101 records of one role, more than 1,000 links) without a bigger seed. A reset removes them.
+   */
+  public addSeedRecordsForTest(records: readonly SeedRow[]): void {
+    this.loadSeedRecords(records);
+  }
+
+  private loadSeedRecords(records: readonly SeedRow[]): void {
+    const days = this.daysFromAnchor;
+    const createdOn = this.seededOn;
+    for (const record of records) {
       const form = record.mockSeedForm;
       // The fault fixtures are not records: they are used only when a fault asks for them.
       if (form.faultFixtureId !== undefined) {
@@ -253,6 +273,15 @@ export class RecordStore {
       this.associations.splice(0, this.associations.length, ...associations);
       this.sequence = sequence;
     };
+  }
+
+  /** F-020 (RS-28e): one security event for a refused write. It holds the row id, the rule id and the time, never a value. */
+  public raiseSecurityEvent(rowId: string, ruleId: string): void {
+    this.securityEventList.push({ rowId, ruleId, time: new Date().toISOString() });
+  }
+
+  public securityEvents(): ReadonlyArray<{ rowId: string; ruleId: string; time: string }> {
+    return this.securityEventList.map((event) => ({ ...event }));
   }
 
   /** F-016 (RS-20): whether the row came from the pack's seed, not from a call to the mock. */

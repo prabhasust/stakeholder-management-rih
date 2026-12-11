@@ -11,10 +11,14 @@ The approved specification is `specs/019-assistant-connector-and-ai/connector-sp
 | File | What it holds |
 |---|---|
 | `index.ts` | `createAssistantConnector`: the only place the settings, and so the mode, are read; the address, the reachability check and the extra headers for the mode |
-| `settings.ts` | The `CON11_*` settings, the §6 limits, and the refusals for live and for sandbox without its four conditions |
-| `assistant-connector.ts` | `askQuestion`, `health`, `capabilities`; the data-class filter before any send; the request limit, the breaker and one retry in a new conversation |
-| `conversation-client.ts` | The two HTTPS calls (start a conversation, ask in it), TLS 1.2 or higher, https only; reads the whole reply |
+| `settings.ts` | The `CON11_*` settings, the §6 limits, and the refusals for live and for sandbox without its six conditions (four of F-019, two of F-020) |
+| `assistant-connector.ts` | `askQuestion`, `proposeCaptureFields`, `health`, `capabilities`; the data-class filter before any send; the request limit, the breaker and one retry in a new conversation |
+| `conversation-client.ts` | The HTTPS calls (start a conversation, ask in it, send an event into it), TLS 1.2 or higher, https only; reads the whole reply |
 | `reply-reader.ts` | Keeps message activities and the write refusal event; drops and counts every other activity |
+| `capture-proposal-reader.ts` | F-020: keeps the one `srih.captureProposal` event, projects its value onto the declared properties, validates it, drops and counts the rest |
 | `vendor-errors.ts` | Vendor status → failure category, and whether one retry may help (§7) |
-| `mapping.ts` | The vendor contract's data classes, and a citation address → a hub record or document |
+| `mapping.ts` | The vendor contract's data classes, the capture proposal schema's data classes, the version of the capture instruction file, and a citation address → a hub record or document |
+| `instructions/capture-proposal.md` | F-020: the versioned instructions for the agent's capture topic; the only copy in the code (NFR-AI-10) |
 | `port.ts` | The port's types, operations and input limits |
+
+F-020 adds `proposeCaptureFields` (port 1.3.0; `specs/020-ai-capture-inbound/contracts/assistant-capture-proposal-port.md`, `connector-specification-update.md`). The assistant mock serves it as rule AST-13 (`mocks/assistant/SPEC.md`).

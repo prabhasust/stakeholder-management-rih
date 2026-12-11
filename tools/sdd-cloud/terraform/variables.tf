@@ -244,3 +244,51 @@ variable "coordinate_timeout" {
     error_message = "coordinate_timeout must be a number of seconds followed by s, for example 3600s."
   }
 }
+
+variable "enable_build_trigger" {
+  description = "Build the job image in Cloud Build when a person pushes a tag matching build_trigger_tag (T055). Off: the owner builds with `sdd-cloud image build`."
+  type        = bool
+  default     = false
+}
+
+variable "build_trigger_repository" {
+  description = "The Cloud Build repository the trigger watches: projects/<project>/locations/<region>/connections/<connection>/repositories/<repository>. The owner connects it once in the console. Empty while the trigger is off."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.build_trigger_repository == "" || can(regex("^projects/[^/]+/locations/australia-[a-z0-9-]+/connections/[^/]+/repositories/[^/]+$", var.build_trigger_repository))
+    error_message = "build_trigger_repository must be projects/<project>/locations/australia-.../connections/<connection>/repositories/<repository>: a repository connected in Australia (NFR-05)."
+  }
+  validation {
+    condition     = !var.enable_build_trigger || var.build_trigger_repository != ""
+    error_message = "enable_build_trigger needs build_trigger_repository: connect the repository to Cloud Build first (T055)."
+  }
+}
+
+variable "build_trigger_tag" {
+  description = "A regular expression for the tags whose push starts a build (T055)."
+  type        = string
+  default     = "^sdd-cloud-image-.+$"
+}
+
+variable "enable_egress_allow_list" {
+  description = "Send every job's traffic through the sdd-egress network, which allows out only egress_allowed_domains and Google APIs (T056). Off: Cloud Run's own egress. Costs money while on (network.tf)."
+  type        = bool
+  default     = false
+}
+
+variable "egress_allowed_domains" {
+  description = "The sites the jobs may reach on HTTPS when the egress allow list is on, as exact host names (no wildcards: Cloud NGFW FQDN objects do not take them)."
+  type        = list(string)
+  default     = ["api.anthropic.com", "registry.npmjs.org"]
+  validation {
+    condition     = length(var.egress_allowed_domains) > 0 && alltrue([for name in var.egress_allowed_domains : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", name))])
+    error_message = "egress_allowed_domains must be exact host names, such as api.anthropic.com: no wildcard, scheme, path or port."
+  }
+}
+
+variable "egress_subnet_range" {
+  description = "The private address range of the sdd-egress subnet. Each running task takes addresses from it, so keep it at /24 or larger."
+  type        = string
+  default     = "10.80.0.0/24"
+}

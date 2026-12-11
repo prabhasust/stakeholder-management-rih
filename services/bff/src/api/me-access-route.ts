@@ -4,7 +4,7 @@
 // every request is decided again on the server (FR-003). A user whose groups give no role is refused 403, and the
 // refusal is logged by the service identity like every other (AM-01, AM-13).
 import type { ServerResponse } from "node:http";
-import type { AccessLogListPort, CountCell, RegisterStorePort, ScopeChangePort } from "../../../../connectors/record-store/port";
+import type { AccessLogListPort, AiLogWriterCallContext, AiLogWriterPort, CountCell, RegisterStorePort, ScopeChangePort } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { accessOf, areasFor, type AllowedAreas } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
@@ -64,6 +64,12 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * reads no meeting (fail closed).
    */
   calendarFor?: (claims: VerifiedClaims, requestId: string) => UserCalendar;
+  /**
+   * F-020 (CR-F020-01): the one identity that creates AI Suggestion log rows, and the port it does it through. The
+   * context is made for each request so the rows carry that request's id. Absent, a proposal cannot be stored and the
+   * capture proposal door answers `not_available` (fail closed).
+   */
+  aiLogWriter?: { port: AiLogWriterPort; contextFor(requestId: string): AiLogWriterCallContext };
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

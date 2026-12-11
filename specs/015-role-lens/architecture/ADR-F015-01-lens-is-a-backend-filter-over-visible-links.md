@@ -1,6 +1,6 @@
 # ADR-F015-01 — The lens is a backend filter over links read as the user
 
-**Status**: Proposed (plan stage, for G3). **Source**: FR-001, FR-004, FR-009, FR-010; research R-03, R-05, R-06.
+**Status**: Built in simulated mode at the implement stage (11 Dec 2026); was Proposed at plan stage. Approval stays with its approvers at G5. **Source**: FR-001, FR-004, FR-009, FR-010; research R-03, R-05, R-06.
 
 ## Context
 The lens must narrow every list of the six record types to records where someone held a chosen role, counting only

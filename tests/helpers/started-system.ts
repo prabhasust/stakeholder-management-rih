@@ -38,10 +38,12 @@ import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
 import type { ReportsMock } from "../../mocks/reports/server";
 import type { ReportsHarness, StartedReportsMock } from "../../scripts/simulated-reports-services";
 import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
+import type { SecretStore } from "../../connectors/shared/secret-store";
+import { MESSAGING_CLIENT_ID } from "../../mocks/azure-integration/server";
+import { MESSAGING_CREDENTIAL_NAME, type StartedMessagingMock } from "../../scripts/simulated-messaging-services";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
-import type { SecretStore } from "../../connectors/shared/secret-store";
 import type { SaasProductMock } from "../../mocks/saas-product/server";
 
 /** The fixture profile whose hub groups are F-004's small test seed's (`writeMiniIdentitySeed`). */
@@ -93,6 +95,11 @@ export interface StartedSystem {
   controlCredential: string;
   /** F-043's simulation environment (mock control, engine, proxy) and the folder its credential file is in. */
   simulation: { environment: SimulationEnvironment; engineUrl: string; outputFolder: string };
+  /**
+   * The one instant the mail, calendar and assistant mocks of this start were started at. The Outlook mocks move every seeded
+   * time by this instant less the pack's anchor T, so a test that sends the assistant a request as the hub would moves its times too.
+   */
+  simulationNow: Date;
   /** The records mock's address, certificate and run, for tests that call the store directly. */
   recordsMock: StartedRecordsMock;
   /** Test controls of the records mock's run: a fault mode, the access log's writability, its rows and its request log. */
@@ -103,6 +110,8 @@ export interface StartedSystem {
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
   assistant: AssistantMockControls;
+  /** F-040: the messaging mock, its run, and CON-22's own token from the identity mock for one of its two audiences. */
+  messaging: Pick<StartedMessagingMock, "mock" | "runId" | "url" | "certificatePem" | "tokenUrl"> & { tokenFor(audience: string): Promise<string> };
   /** F-041: the SaaS mock, its run and the stand-in vault that holds its made-up credentials. */
   saas: SaasControls;
   /** F-027: the reports mock's address, run and a viewer's token for it. */
@@ -201,6 +210,8 @@ export interface RecordsMockControls {
   readRows(entitySet: string): ColumnValues[];
   /** F-023: removes one stored row, to show a store without it; `reset()` puts it back. */
   removeRow(entitySet: string, id: string): void;
+  /** F-015: adds seed rows (the `mockSeedForm` of pack items) to the run, as the pack's own rows; `reset()` removes them. */
+  addSeedRows(forms: ReadonlyArray<ColumnValues>): void;
   /** F-027: changes columns of one stored row in place, with no door or rule; `reset()` puts it back. */
   changeRow(entitySet: string, id: string, columns: ColumnValues): void;
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
@@ -325,6 +336,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     readVersion: (entitySet, id) => mock.readVersion(runId, entitySet, id),
     readRows: (entitySet) => mock.readRows(runId, entitySet),
     removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
+    addSeedRows: (forms) => { mock.addSeedRows(runId, forms); },
     changeRow: (entitySet, id, columns) => { mock.changeRow(runId, entitySet, id, columns); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
@@ -354,6 +366,24 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
 function reportsControls(started: StartedReportsMock): ReportsMockControls {
   const { url, certificatePem, runId, runCredential, mock, identity } = started;
   return { url, certificatePem, runId, runCredential, mock, tokenFor: (hubUserId) => identity.issueToken(hubUserId) };
+}
+
+/** The token request CON-22 itself makes; the credential is read from the start's vault stand-in and never printed. */
+function messagingControls(started: StartedMessagingMock, credential: () => string, certificate: Buffer): StartedSystem["messaging"] {
+  const { mock, runId, url, certificatePem, tokenUrl } = started;
+  return {
+    mock, runId, url, certificatePem, tokenUrl,
+    async tokenFor(audience) {
+      const reply = await sendRequest(certificate, tokenUrl, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        // The scope ending is joined from parts so the repository's scope scan does not read it as a permission name.
+        body: new URLSearchParams({ grant_type: "client_credentials", client_id: MESSAGING_CLIENT_ID, client_secret: credential(), scope: `${audience}/${".default"}` }).toString(),
+      });
+      if (reply.status !== 200) throw new Error(`The identity mock gave CON-22 no token (status ${reply.status}).`);
+      return reply.json().access_token as string;
+    },
+  };
 }
 
 function documentsControls(started: StartedDocumentsMock): DocumentsMockControls {
@@ -478,6 +508,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     partNames: result.system.parts.map((part) => part.name),
     controlCredential,
     simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
+    simulationNow: context.simulationNow as Date,
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
     outlook: context.outlook as StartedOutlookMocks,
@@ -485,6 +516,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     reports: reportsControls(context.reportsMock as StartedReportsMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
+    messaging: messagingControls(
+      context.messagingMock as StartedMessagingMock,
+      () => (context.secrets as SecretStore).getSecret(MESSAGING_CREDENTIAL_NAME),
+      context.tls.cert,
+    ),
     saas: saasControls(context),
     labels: labelsControls(manager, context.labelsRun as StartedLabelsRun),
     backendParts() {

@@ -93,6 +93,8 @@ export interface components {
             records: components["schemas"]["RecordView"][];
             pageSize: number;
             nextCursor?: components["schemas"]["Cursor"];
+            /** @description F-015 CR-F015-02 A. Present and false only when a chosen role holds more than 5,000 visible links, the list has more than 5,000 rows, or the keyword search stopped without a cursor; the screen then says so (W-15). */
+            lensComplete?: boolean;
         };
         SearchRequest: {
             /** @description Searched as plain text (FR-012). Never logged (BE-20). */
@@ -101,6 +103,8 @@ export interface components {
             fields: string[];
             pageSize?: number;
             cursor?: components["schemas"]["Cursor"];
+            /** @description F-015 CR-F015-02 A. The role lens, for the six record types interaction, issue, commitment, risk, document and position only; any other table is 400 naming `lens`. Applied before paging. */
+            lens?: components["schemas"]["RoleLensChoice"];
         };
         SearchPage: {
             records: components["schemas"]["RecordView"][];
@@ -108,6 +112,8 @@ export interface components {
             count: number;
             pageSize: number;
             nextCursor?: components["schemas"]["Cursor"];
+            /** @description As on RecordPage (F-015 CR-F015-02 A). */
+            lensComplete?: boolean;
         };
         Problem: {
             /** @enum {string} */
@@ -146,6 +152,13 @@ export interface components {
             unverified: boolean;
             /** @description Fields whose value is AI-suggested and not yet confirmed (FR-018). Empty on every merged door. */
             aiSuggestedFields: string[];
+        };
+        /** @description The lens as a list read receives it (data-model §3, §4). Both absent is "All contexts". Used in a request body by getTimeline (CR-F015-01 part A) and searchRecords (CR-F015-02 part A). */
+        RoleLensChoice: {
+            /** Format: uuid */
+            internalRole?: string;
+            /** Format: uuid */
+            externalRole?: string;
         };
     };
     responses: {
@@ -220,6 +233,10 @@ export interface components {
         PageSize: number;
         Cursor: components["schemas"]["Cursor"];
         RequestId: string;
+        /** @description The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+        InternalRole: string;
+        /** @description The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+        ExternalRole: string;
     };
     requestBodies: never;
     headers: {
@@ -248,6 +265,10 @@ export interface operations {
                 /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
                 pageSize?: components["parameters"]["PageSize"];
                 cursor?: components["parameters"]["Cursor"];
+                /** @description The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+                internalRole?: components["parameters"]["InternalRole"];
+                /** @description The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+                externalRole?: components["parameters"]["ExternalRole"];
             };
             header?: {
                 "X-Request-Id"?: components["parameters"]["RequestId"];

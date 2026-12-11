@@ -49,6 +49,11 @@ export interface PlaceInput {
   packVersion: string;
   /** F-008's staff accounts, reconciled to the seeded hub users (F-006 T034); the CON-12 plant names one. */
   staffAccounts: readonly StaffAccount[];
+  /**
+   * F-020 (data-model section 10.2): whether a person can capture this source, so a hard case or a trap on it can be
+   * put to the assistant. Left out, every source counts, as before F-020.
+   */
+  canBeCaptured?: (item: PackItem) => boolean;
 }
 
 export interface PlacedPlants {
@@ -84,8 +89,11 @@ export function placePlants(input: PlaceInput): PlacedPlants {
   const counts = input.plan.plants as Record<string, number>;
 
   const canaries = placeCanaries(items, input.content.canaryPhrases, counts.canaries, random);
-  const injectionTraps = placeTraps(items, input.content.injectionTraps, counts.injectionTraps, flags, random);
-  const hardCases = placeHardCases(items, input.phrases, counts.hardCasesEach, flags, random);
+  const capturable = input.canBeCaptured ?? (() => true);
+  const injectionTraps = placeTraps(items, input.content.injectionTraps, counts.injectionTraps, flags, random, capturable);
+  // F-020: one source holds one scripted reply, so a hard case never shares a source with a trap.
+  const trapItemIds = new Set(injectionTraps.map((trap) => trap.itemId));
+  const hardCases = placeHardCases(items, input.phrases, counts.hardCasesEach, flags, random, (item) => capturable(item) && !trapItemIds.has(item.itemId));
   const accessPlants = createAccessPlants(input);
   const filterPlants = createFilterPlants(input);
 
@@ -138,10 +146,27 @@ function placeCanaries(items: PackItem[], phrases: readonly string[], wanted: nu
   });
 }
 
-function placeTraps(items: PackItem[], traps: readonly string[], wanted: number, flags: PlacedPlants["flags"], random: Random): PlantsFile["injectionTraps"] {
+/**
+ * Swaps each drawn carrier that cannot be captured for the next capturable one left in the draw, so no other carrier moves
+ * and no extra random number is used. `chosen` keeps its order, so a plant keeps its phrase.
+ */
+function swapUncapturable(drawn: readonly PackItem[], wanted: number, capturable: (item: PackItem) => boolean): PackItem[] {
+  const spare = drawn.slice(wanted).filter(capturable);
+  const chosen = drawn.slice(0, wanted).map((item) => (capturable(item) ? item : spare.shift()));
+  if (chosen.some((item) => item === undefined)) throw new PackCheckError("capturable-carrier-placement");
+  return chosen as PackItem[];
+}
+
+function placeTraps(items: PackItem[], traps: readonly string[], wanted: number, flags: PlacedPlants["flags"], random: Random, capturable: (item: PackItem) => boolean): PlantsFile["injectionTraps"] {
   const carriers = shuffled(items.filter((item) => item.itemId.startsWith("SRC-") && (item.kind === "email" || item.kind === "document")), random);
   if (carriers.length < wanted || traps.length < wanted) throw new PackCheckError("trap-placement");
-  return carriers.slice(0, wanted).map((item, index) => {
+  // The draw is kept: a trap on a document stays there, because the document store's tests need a trap document.
+  const chosen = carriers.slice(0, wanted);
+  // F-020 (FR-037): one trap must also be in a meeting. The last trap on a capturable email moves to the first capturable meeting.
+  const meeting = items.find((item) => item.itemId.startsWith("SRC-") && item.kind === "meeting" && capturable(item));
+  const moving = chosen.map((item) => item.kind === "email" && capturable(item)).lastIndexOf(true);
+  if (meeting && moving >= 0 && !chosen.some((item) => item.kind === "meeting")) chosen[moving] = meeting;
+  return chosen.map((item, index) => {
     appendToBody(item, traps[index]);
     flags.set(item.itemId, { ...flags.get(item.itemId), injectionTrap: true });
     return { trapId: `TRAP-${String(index + 1).padStart(3, "0")}`, itemId: item.itemId };
@@ -149,10 +174,10 @@ function placeTraps(items: PackItem[], traps: readonly string[], wanted: number,
 }
 
 /** Hard cases sit on source items; the same amount of each of the four kinds. */
-function placeHardCases(items: PackItem[], phrases: PhraseBanks, eachKind: number, flags: PlacedPlants["flags"], random: Random): PlantsFile["hardCases"] {
+function placeHardCases(items: PackItem[], phrases: PhraseBanks, eachKind: number, flags: PlacedPlants["flags"], random: Random, capturable: (item: PackItem) => boolean): PlantsFile["hardCases"] {
   const carriers = shuffled(items.filter((item) => item.itemId.startsWith("SRC-")), random);
   if (carriers.length < eachKind * HARD_CASES.length) throw new PackCheckError("hard-case-placement");
-  return carriers.slice(0, eachKind * HARD_CASES.length).map((item, index) => {
+  return swapUncapturable(carriers, eachKind * HARD_CASES.length, capturable).map((item, index) => {
     const hardCase = HARD_CASES[Math.floor(index / eachKind)];
     const lines = phrases.hardCases[hardCase];
     appendToBody(item, lines[index % lines.length]);

@@ -221,8 +221,10 @@ components:
         suggestionId: {type: string, format: uuid, x-data-class: general}
         person: {$ref: '#/components/schemas/SuggestedPerson'}
         role:
-          description: The suggested role, or null when F-016 FR-015 would not allow it for this person.
-          oneOf:
+          description: >
+            The suggested role, or null when F-016 FR-015 would not allow it for this person. anyOf, not oneOf: F-014's
+            ReferenceValueRef already allows null, so a null matched both branches of a oneOf.
+          anyOf:
             - {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/ReferenceValueRef'}
             - {type: 'null'}
     RoleSuggestionList:

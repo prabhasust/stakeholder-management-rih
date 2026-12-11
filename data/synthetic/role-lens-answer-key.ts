@@ -98,7 +98,10 @@ function buildWorld(layout: RoleLensLayout): World {
   const records: Rec[] = rows.filter((row) => TYPE_OF_SET[entitySetOf(row)] !== undefined).map((row) => ({
     id: lower(rowIdOf(form(row))), itemId: row.itemId, type: TYPE_OF_SET[entitySetOf(row)], scope: row.scope, sensitivity: row.sensitivity,
     status: (form(row).srih_status as string | undefined) ?? null, ownerId: lower(form(row)._srih_responsibleperson_value) || null,
-    occurredAt: String(form(row).srih_occurredat ?? ""), removal: (form(row).srih_removal as Rec["removal"] | undefined) ?? null,
+    // An interaction is removed through `srih_removal`; any other record is archived when its row is inactive (statecode 1), and
+    // the hub's lists leave an archived record out unless asked (F-013 "Show archived"), as F-014's linked lists do.
+    occurredAt: String(form(row).srih_occurredat ?? ""),
+    removal: (form(row).srih_removal as Rec["removal"] | undefined) ?? (TYPE_OF_SET[entitySetOf(row)] !== "interaction" && form(row).statecode === 1 ? "archived" : null),
     interactionType: (form(row).srih_interactiontype as string | undefined) ?? null,
   }));
   // An archived or soft-deleted row is kept (LS-05 lists it); every other list leaves it out through `removal`.
@@ -124,15 +127,16 @@ function buildWorld(layout: RoleLensLayout): World {
     recordId: lower(form(row)._srih_artefact_value), personId: lower(form(row)._srih_person_value), role: form(row)._srih_role_value ? roleName.get(lower(form(row)._srih_role_value)) ?? null : null,
     scope: row.scope, sensitivity: row.sensitivity, roleSource: String(form(row).srih_rolesource ?? "user"),
   }));
-  for (const link of layout.links) links.push(laidLink(link));
+  // The plan may name a role by a stand-in ("client" is the Distributor role); the role a link holds is the one its role id names.
+  for (const link of layout.links) links.push(laidLink(link, link.roleId === null ? null : roleName.get(lower(link.roleId)) ?? null));
   const suggestions: Suggestion[] = layout.suggestions.map((one) => ({
     id: lower(one.id), itemId: one.itemId, draftId: lower(one.interactionId), personId: lower(one.personId), roleName: one.roleName, action: one.action, number: one.number,
   }));
   return withLinks({ records, recordById: new Map(records.map((record) => [record.id, record])), people, links, linksByRecord: new Map(), roles, organisationParent, suggestions }, links);
 }
 
-const laidLink = (link: LaidLink): Link => ({
-  recordId: lower(link.recordId), personId: lower(link.personId), role: link.roleName, scope: link.scope, sensitivity: link.sensitivity, roleSource: link.roleSource,
+const laidLink = (link: LaidLink, role: string | null): Link => ({
+  recordId: lower(link.recordId), personId: lower(link.personId), role, scope: link.scope, sensitivity: link.sensitivity, roleSource: link.roleSource,
 });
 
 const isoOf = (daysBeforeT: number) => new Date(Date.parse("2026-12-01T00:00:00Z") - daysBeforeT * 86_400_000).toISOString().slice(0, 10);
@@ -152,7 +156,10 @@ class Reader {
   mayOpenPerson(person: Person) { return this.sees("contacts", person.scope, person.sensitivity); }
   mayOpenLink(link: Link) {
     const record = this.world.recordById.get(link.recordId);
-    return this.sees("srih_links", link.scope, link.sensitivity) && (record === undefined || this.mayOpenRecord(record));
+    const person = this.world.people.get(link.personId);
+    // RS-03: a link is as strict as both its ends, so a link to a person the reader may not open is not theirs to open either,
+    // even where a seeded link row carries only the record's scope (PACK-LNK-7140 and the like).
+    return this.sees("srih_links", link.scope, link.sensitivity) && (record === undefined || this.mayOpenRecord(record)) && (person === undefined || this.mayOpenPerson(person));
   }
   linksOf(record: Rec): Link[] { return (this.world.linksByRecord.get(record.id) ?? []).filter((link) => this.mayOpenLink(link)); }
   /** I-LENS-1: both groups, each satisfied by some link the reader may open; two links may satisfy the two groups. */
@@ -417,7 +424,7 @@ export function createRoleLensAnswerKey(inputs: RoleLensKeyInputs): RoleLensAnsw
     }) });
     if (interaction.plan.key === "RL-CAPTURE-ACTIONS") {
       attempts.push(saveAttempt(world, owner, draft, ["keep-suggested", "pick-role", "remove", "leave"], ["", "Regulator"], "save with one suggestion left"));
-      attempts.push(saveAttempt(world, owner, draft, ["keep-suggested", "pick-role", "remove", "pick-role"], ["", "Regulator", "", "Owner"], "save with every suggestion decided"));
+      attempts.push(saveAttempt(world, owner, draft, ["keep-suggested", "pick-role", "remove", "pick-role"], ["", "Regulator", "", "Customer / developer"], "save with every suggestion decided"));
     }
     if (interaction.plan.key === "RL-CAPTURE-TWO-ROLES") attempts.push(saveAttempt(world, owner, draft, ["keep-suggested", "keep-suggested", "pick-role"], ["", "", "Owner"], "save keeping both roles of one person"));
     if (interaction.plan.key === "RL-CAPTURE-NOT-ALLOWED") attempts.push(saveAttempt(world, owner, draft, ["pick-role", "remove"], ["Owner"], "save changing the retired role and removing the wrong-side one"));

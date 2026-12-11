@@ -22,6 +22,8 @@ import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
 import type { SignedInUser } from "../shared/api/bff-client";
 import { clearListViewStates } from "../shared/records/list-view-state";
+import { createRoleLensClient } from "../shared/role-lens/role-lens-client";
+import { RoleLensProvider } from "../shared/role-lens/role-lens-session";
 import { createRecordsClient } from "../shared/records/records-client";
 import { RecordsSessionProvider } from "../shared/records/records-context";
 import type { Situation } from "../shared/situation";
@@ -59,6 +61,11 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
+  // F-015: the role lens's client; one lens choice serves every screen of the session.
+  const roleLens = useMemo(
+    () => createRoleLensClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
   // F-016: the interaction screens' client (the page, the form), over the same sign-in client.
   const interactions = useMemo(
     () => createInteractionClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
@@ -86,6 +93,7 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   return (
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
+        <RoleLensProvider client={roleLens}>
         <TimelineSessionProvider client={timeline}>
           <InteractionSessionProvider client={interactions}>
             <RiskSessionProvider signIn={riskSignIn}>
@@ -104,6 +112,7 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
             </RiskSessionProvider>
           </InteractionSessionProvider>
         </TimelineSessionProvider>
+        </RoleLensProvider>
       </RegisterSessionProvider>
     </RecordsSessionProvider>
   );

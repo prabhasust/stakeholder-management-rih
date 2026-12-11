@@ -167,6 +167,8 @@ export const ITEM_CHANGED = "This item changed. What you entered is kept. Check 
 export function refusalWords(kind: ProblemKind, field: string | undefined, detail: string | undefined): string | undefined {
   if (field === undefined) return undefined;
   if (REFUSALS[field] !== undefined) return REFUSALS[field];
+  // F-020: a refusal of the AI part (values waiting, a value that changed). The hub's sentence names only values the person was shown.
+  if (field === "ai") return detail;
   const saysItself = field === "people" || field === "attachments" || field.startsWith("confirm_rule_");
   return kind === "bad_request" && saysItself ? detail : undefined;
 }

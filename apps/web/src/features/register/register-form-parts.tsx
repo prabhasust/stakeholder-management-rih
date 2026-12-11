@@ -43,8 +43,8 @@ export function ReadOnlyOwner({ displayName }: { displayName: string }) {
 }
 
 /** The form's Save control: reads "Saving" and is disabled while the action runs (F-013 FR-023). */
-export function SaveButton({ saving }: { saving: boolean }) {
-  return <button type="submit" className="button-primary" disabled={saving}>{saving ? "Saving" : "Save"}</button>;
+export function SaveButton({ saving, disabled = false }: { saving: boolean; disabled?: boolean }) {
+  return <button type="submit" className="button-primary" disabled={saving || disabled}>{saving ? "Saving" : "Save"}</button>;
 }
 
 /** The team a new record is in, in the words the hub shows: never the word "scope" (FR-027). */

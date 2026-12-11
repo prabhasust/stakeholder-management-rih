@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import type { MockSeed } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
 import { ROW_ITS_OWNER_LOST_ACCESS_TO } from "../support/records-fixtures";
 
 const { pack, plants } = builtLocalPack();
@@ -76,7 +77,9 @@ describe("FR-002 / FR-022 access plants", () => {
     const ordinary = pack.items.filter((candidate) => !plantItemIds.has(candidate.itemId));
     const forServiceIdentitiesOnly = ordinary.filter((item) => item.permittedViewers.every(isServiceIdentity));
     expect(forServiceIdentitiesOnly.length, "the exception covers the flow runs and nothing else").toBeGreaterThan(0);
-    expect(forServiceIdentitiesOnly.every((item) => item.kind === "flow-run")).toBe(true);
+    // F-037 adds the four public-source kinds: each is served only to its connector's service identity (DEC-F037-17).
+    const serviceOnlyKinds: string[] = ["flow-run", ...PUBLIC_SOURCE_KINDS];
+    expect(forServiceIdentitiesOnly.every((item) => serviceOnlyKinds.includes(item.kind))).toBe(true);
     for (const item of ordinary.filter((candidate) => !forServiceIdentitiesOnly.includes(candidate))) {
       expect(item.permittedViewers, item.itemId).toEqual(["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"]);
     }

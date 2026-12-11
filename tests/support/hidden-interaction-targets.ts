@@ -2,7 +2,7 @@
 // open. The probe's two doors by interaction id are asked for nothing else. Test-only (it reads the seed).
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import type { RecordDoorTarget } from "../../mocks/ring-fence-probe/door-registry";
-import { seedTable, userMayOpen, type SeedRow } from "./register-doors";
+import { seedTable, userMayOpen, type SeedRow } from "./seed-rows";
 
 const interactions = (): SeedRow[] => [...new Map(seedTable("srih_interactions").map((row) => [row.id, row])).values()];
 

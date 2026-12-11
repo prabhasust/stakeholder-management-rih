@@ -1,7 +1,7 @@
 // T003 (TS-17, store part; FR-017, NFR-INT-11, SIM-MCK-05, SIM-MCK-10, SIM-MCK-12, SIM-MCK-15, SIM-MCK-16, SIM-CON-08):
 // every new or changed CON-08 operation of F-015 gives the plain failure for each of the five fault modes and loses no
 // change, never sends a field of a class the store is not approved for, and carries one request identifier from the
-// caller to the mock's request log. The door part of TS-17 is added by T038 in this file.
+// caller to the mock's request log. The door part of TS-17 (T038) is in role-lens-door-faults.test.ts: it needs the whole started system, not this connector harness.
 import { afterEach, describe, expect, it } from "vitest";
 import type { ConnectorResult } from "../../connectors/shared/result";
 import type { ConnectorDiagnostic } from "../../connectors/shared/request-context";
@@ -106,10 +106,13 @@ describe.each(OPERATIONS)("TS-17 five fault modes: $name", (operation) => {
 
   it("duplicate gives the one answer a read gives, and a write is applied once", async () => {
     const { started, arranged } = await startWith("duplicate");
+    // The seeded pack already holds suggestion rows, so count what this call adds, not the table.
+    const rowCount = () => started.running.mock.readRows(started.running.run.runId, "srih_aisuggestions").length;
+    const before = rowCount();
     const result = await operation.call(started, arranged);
     expect(result.status).toBe("success");
     if (operation.name.startsWith("createRecord")) {
-      expect(started.running.mock.readRows(started.running.run.runId, "srih_aisuggestions")).toHaveLength(2); // the arranged one and this one, not three
+      expect(rowCount()).toBe(before + 1); // this one is added once, not twice
     }
   });
 });

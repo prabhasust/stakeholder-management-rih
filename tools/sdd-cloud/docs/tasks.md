@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 80 tasks: six phases, then part A of the parallel code gates (T075 to T080, 11 Dec 2026). T059 to T074 were added after the first draft; they sit in their
+**Size:** 106 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -140,10 +140,10 @@ probe executions (the owner's to read in the Cloud Run console). Phase 2 may sta
 
 ## Phase 5: portability and hardening (T053 to T058)
 
-- [ ] T053 [FR-53, SC-09] Write the `sdd-cloud.yaml` reference and a failing test that runs the round trip on a small synthetic sample repository (fixture) with its own `sdd-cloud.yaml` and no code change; then fix whatever repository-specific value the test exposes. — `tools/sdd-cloud/docs/sdd-cloud-yaml.md`, `tools/sdd-cloud/tests/test_portability.py`, `tests/fixtures/sample-repo/` — verified by: the test passes
-- [ ] T054 [FR-54, NFR-13] Write the Azure adapter notes: how `ObjectStore`, `JobRunner` and `EventBus` map to Azure Blob Storage (leases and conditional writes), Container Apps jobs (manual trigger with overrides) and Event Grid; what stays the same. No code. — `tools/sdd-cloud/docs/azure-adapter.md` — verified by: every interface method has a named Azure counterpart or a stated gap
-- [ ] T055 [FR-07] Optional, off by default: a Cloud Build trigger behind `enable_build_trigger` (tests first). — `terraform/build.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test` with the variable on and off
-- [ ] T056 [NFR-02] Optional, off by default and only if the owner asks: an egress allow list behind a variable (tests first). — `terraform/network.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test`
+- [x] T053 [FR-53, SC-09] Write the `sdd-cloud.yaml` reference and a failing test that runs the round trip on a small synthetic sample repository (fixture) with its own `sdd-cloud.yaml` and no code change; then fix whatever repository-specific value the test exposes. — `tools/sdd-cloud/docs/sdd-cloud-yaml.md`, `tools/sdd-cloud/tests/test_portability.py`, `tests/fixtures/sample-repo/` — verified by: the test passes
+- [x] T054 [FR-54, NFR-13] Write the Azure adapter notes: how `ObjectStore`, `JobRunner` and `EventBus` map to Azure Blob Storage (leases and conditional writes), Container Apps jobs (manual trigger with overrides) and Event Grid; what stays the same. No code. — `tools/sdd-cloud/docs/azure-adapter.md` — verified by: every interface method has a named Azure counterpart or a stated gap
+- [x] T055 [FR-07] Optional, off by default: a Cloud Build trigger behind `enable_build_trigger` (tests first). — `terraform/build.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test` with the variable on and off
+- [x] T056 [NFR-02] Optional, off by default and only if the owner asks: an egress allow list behind a variable (tests first). — `terraform/network.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test`
 - [ ] T057 [NFR-15] Write the runbook: set up, add and rotate secret values, build the image, break a lease, recover a failed run, restore an object from a bucket version, tear down. — `tools/sdd-cloud/docs/runbook.md` — verified by: the owner follows it once on the probe clone
 - [ ] T058 [SC-06, SC-07, SC-08] **(owner)** Final checks: `terraform plan -detailed-exitcode` returns 0 after apply; gitleaks finds nothing in the Terraform state, the image and a sample of run outputs; the T013 residency check passes. — `tools/sdd-cloud/docs/phase5-evidence.md` — verified by: the three results recorded
 
@@ -159,7 +159,62 @@ Plan: [`phase5-parallel-code-gates.md`](phase5-parallel-code-gates.md). DEC-SDDC
 - [x] T079 [FR-59, NFR-16] Terraform (tests first): the `sdd-gate-suite` job with `gate_suite_shards` + 1 tasks, all in parallel, at the heavy size, with its own identity, which uses the state bucket only and reads no secret. — `terraform/jobs.tf`, `terraform/iam.tf`, `terraform/variables.tf`, `terraform/tests/gate-suite.tftest.hcl` — verified by: `terraform test`
 - [ ] T080 **(owner)** Apply the Terraform, rebuild the image, check that 9 tasks at 8 vCPU fit the Cloud Run CPU quota in `australia-southeast1` with the 10 stage slots, then run one gate suite on a feature at its pr gate and compare it with that feature's own full `npm test`. — evidence: the report and the times — verified by: NFR-16, and the first of the five suites DEC-SDDC-GATE-01 re-checks
 
-## Traceability
+## Parallel code gates, part B (T081 to T085)
+
+Part B renumbers what collides when a feature merges the base (FR-61). The inventory is T081. The owner approved its two decisions on 11 Dec 2026 ("Approve both"): numbers are renumbered after the fact, with no provisional numbers, and a G3 made stale by renumbering is re-approved at the code gate.
+
+- [x] T081 [FR-61] Inventory each numbered thing: where it is set, where it is referenced, the collisions so far, and the renumbering rule. — `docs/phase5-numbers-inventory.md` — verified by: review
+- [x] T082 [FR-61] Write the failing merge-step tests on synthetic repositories: two features that both took pack 2.19.0, RS-24, architecture section 22 and seed rule R10; the second gets 2.20.0, RS-25, section 23 and R11 in every line it added, and nowhere else, and its tests' base pack version becomes 2.19.0; a line already at the merge base and a generated folder are left as they were; a never-rewritten file is left as it was and listed; an approved artifact that changed is listed; a change to an approved `spec.md` stops the step; a conflict that is not an append stops the step; running it twice changes nothing. — `tools/sdd-cloud/tests/test_merge_step.py` — verified by: the tests fail
+- [x] T083 [FR-61] Build the `merge_step` settings (with its `numbers`) and the renumbering commit on the feature branch. — `sdd_cloud/config.py`, `sdd_cloud/merge_step.py`, `sdd-cloud.yaml` — verified by: T082's renumbering tests pass
+- [x] T084 [FR-61] Build the merge of the base after renumbering: appends to a numbered list keep the base's entries, then the feature's; where the two sides differ only in a series' number the feature's newer one stays; any other conflict stops for the builder. — `sdd_cloud/merge_step.py` — verified by: T082's merge tests pass
+- [x] T085 [FR-61, NFR-15] Build `sdd-cloud merge-step F-NNN` on the laptop, with its report of what was renumbered, what must be re-approved and what a person must look at. — `sdd_cloud/cli.py` — verified by: T082's command tests pass
+
+## Parallel code gates, part C (T086 to T089)
+
+Part C regenerates the generated files inside the merge step (FR-62). The owner said to start it on 11 Dec 2026 ("Start part C"). Item 8's `sdd seed-record F-NNN` is on the base (`tools/sdd.py`), so the step calls it; nothing in `tools/sdd.py` changes.
+
+- [x] T086 [FR-62] Write the failing tests with a stand-in generator and a stand-in driver: the generated folders take the base's copy and are regenerated from the merged code before the merge commit, with the next free generation id after the base's; a conflict in a generated file no longer stops the step; a failed regeneration, or one that writes outside the generated paths, takes the merge back; the driver's seed-record runs after the merge commit and its records are reported; a refused seed stops the step with the merge committed; running it twice changes nothing. — `tools/sdd-cloud/tests/test_merge_step.py` — verified by: the tests fail
+- [x] T087 [FR-62] Build the regeneration inside the merge, and complete `merge_step.generated` with every path the generator writes. — `sdd_cloud/merge_step.py`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: T086's regeneration tests pass
+- [x] T088 [FR-62, NFR-15] Build the seed records through the driver after the merge commit, and their part of the report. — `sdd_cloud/merge_step.py` — verified by: T086's seed tests pass
+- [x] T089 [FR-62] Replay the step with the real generator on a past base merge, in a throwaway clone, and record the result. — `implementation-notes.md` — verified by: review
+
+
+## Parallel code gates, part D (T090 to T095)
+
+Part D is the merge train (FR-63). The owner said to start it on 11 Dec 2026 ("Start part D"), and chose how a train's branches get their seed records: a driver patch, `sdd seed-record F-NNN --worktree`, which the owner applies (WVR-SEED-01 says the records are written "through the driver"). The job and its image do not change: a gate suite already checks out the branch its request names.
+
+- [x] T090 [FR-63] Write the failing tests: the cars are built in order on throwaway branches and the features' own branches never change; a later car renumbers after the earlier cars; seed records go through the driver with `--worktree`, and a driver without it stops that car; the train stops building at the first car the merge step cannot prepare; one gate suite per prepared car; the report says which cars count; the refusals. — `tools/sdd-cloud/tests/test_train.py`, `tests/test_seed_record_worktree_proposal.py` — verified by: the tests fail
+- [x] T091 [FR-63] Let the merge step merge any local branch into any branch's folder, so a car can take the car before it; `sdd-cloud merge-step F-NNN` is unchanged. — `sdd_cloud/merge_step.py` — verified by: the part B and C tests pass
+- [x] T092 [FR-63] Propose `sdd seed-record F-NNN --worktree <train folder>` as a patch for the owner, with its note. — `docs/proposals/seed-record-worktree.patch`, `.md` — verified by: the patch tests pass on a copy of the driver
+- [x] T093 [FR-63, NFR-15] Build `sdd-cloud train F-A F-B …`: the cars, a gate suite per car, the train record, and the `train` settings. — `sdd_cloud/train.py`, `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py`, `sdd_cloud/cli.py`, `sdd-cloud.yaml` — verified by: T090's train tests pass
+- [x] T094 [FR-63] Build `sdd-cloud train --report`: each car's verdict, and whether it counts for its feature's gate. — `sdd_cloud/train.py`, `sdd_cloud/cli.py` — verified by: T090's report tests pass
+- [x] T095 [FR-63] Build a train on real history in a throwaway clone, with the real generator, and record the result. — `implementation-notes.md` — verified by: review
+
+## Gate suite fixes after the first real suite (T096 to T101)
+
+The coordinator ran the first real gate suite on F-037 (11 Dec 2026, suite `F-037-20261211T000031-e2e9`, `sdd/F-037` at `af204253d8`) and asked for three fixes in separate commits, tests first. Observed in its report: three of eight shards never reported (512 of 1,363 files with no result); 21 failed files, many of which look like the job's environment rather than the code; and `--report` brought back only `report.md` and `report.json`.
+
+- [x] T096 [FR-60] `--report` brings each task's log, and each shard's vitest report, back next to the report. — `sdd_cloud/gate_suite.py` — verified by: the new report test passes
+- [x] T097 [FR-59, FR-60] A shard that is killed or hangs still says what it ran: a progress reporter lists the shard's files and each one's start and end, the task uploads its progress and log while they change (at most every 15 seconds), stops at its deadline or Cloud Run's SIGTERM and stores what it has, and the report names the files with no result, the files running when it stopped, and the memory in use. — `sdd_cloud/gate_suite.py`, `sdd_cloud/vitest_progress.mjs`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: tests with a stand-in vitest that hangs, dies, or is killed or stopped; the reporter in the repository's own vitest
+- [x] T098 [FR-59] The job's checkout has the branches the suite's tests read by name (`gate_suite.extra_branches`; `accountability-offline` reads `main`). F-037's 21 failures read at `af204253d8` and classified in `implementation-notes.md`. — `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: tests; the next real suite
+- [x] T099 [FR-59] `--report` says a task with no result is still running while it is within its time (the deadline, or the job's timeout), and when to try again; the verdict is `running`, not `failed`, until every task has reported or run out of time. — `sdd_cloud/gate_suite.py` — verified by: tests
+- [x] T100 [FR-59, NFR-16] Shards balanced by time: each shard gets about the same seconds of test files, from the times of earlier suites, so no shard nears the task's limit and the wall time meets NFR-16's 25 minutes. — `sdd_cloud/gate_suite.py`, `sdd_cloud/vitest_balanced.config.mjs`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: tests, one with the repository's own vitest; the next real suite's shard times
+- [x] T101 [FR-59, FR-60] A named list of failures known to come from the cloud job's environment, in `sdd-cloud.yaml`, each with its reason; the report shows them apart from other failures, and never as passed. — `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py` — verified by: tests
+
+## Fixes on the base's driver (T102 to T105)
+
+On 11 Dec 2026 `chore/sdd-cloud` was brought up to the base (`003dc1b424`), whose driver has the owner's PR80, DLG-001 and seed-record patches. The sdd-cloud suite then had 9 failures; the coordinator asked for these fixes in this order, one commit each.
+
+- [x] T102 [FR-27] Class the 12 stages that DEC-SDDC-PR80-01 added to `sdd-feature-governed.yml` (round 3, `pr-ready`, `below-80-accepted`) as heavy, like round 2's, so a cloud retry of them is accepted. — `sdd-cloud.yaml` — verified by: `tests/test_stage_classes.py`
+- [x] T103 [FR-47] The delegation tests commit their synthetic DLG-001, and sdd-cloud's own check of the features DLG-001 names reads it from the same place as the driver (the main checkout's HEAD). — `sdd_cloud/agent_context.py`, tests — verified by: tests
+- [x] T104 The proposal tests check the base's real files once a patch is on the base, not the patch text. — tests — verified by: tests
+- [x] T105 [FR-04] The image secret-scan tests make random keys that gitleaks always finds: a random token_urlsafe value escaped the generic-api-key rule in 1.4% of 2,000 tries (2.8% in the manifest form), because gitleaks skips values with a common word inside. — `tests/test_image_gitleaks_config.py` — verified by: 0 escapes in 12,000 generated keys; the tests 100 times in a row
+
+## Parallel code gates, part E (T106)
+
+The owner's go-ahead on 11 Dec 2026 (after T105) started part E, with T053 to T056.
+
+- [x] T106 [NFR-16] Report the 20 slowest test files from two real gate suites' per-file times, with proposed cuts that weaken no test. Proposals only: the files belong to features. — `docs/phase5-slow-tests.md` — verified by: every number is from the suites' Vitest reports (Observed) or labelled Inferred; a person reads it
 
 | Requirement | Tasks |
 |---|---|
@@ -174,7 +229,10 @@ Plan: [`phase5-parallel-code-gates.md`](phase5-parallel-code-gates.md). DEC-SDDC
 | FR-46 to FR-52 (coordination) | T031 to T034, T048 to T052 |
 | FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054 |
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
-| FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080 |
+| FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080, T096 to T101, T106 |
+| FR-61 (parallel code gates, part B) | T081 to T085 |
+| FR-62 (parallel code gates, part C) | T086 to T089 |
+| FR-63 (parallel code gates, part D) | T090 to T095 |
 | SC-01 | T017, T020 |
 | SC-02, SC-03, SC-05, SC-10 | T036, T047 |
 | SC-06, SC-07, SC-08 | T013, T058 |

@@ -1,4 +1,4 @@
-// T003 (TS-27; FR-010, FR-014, NFR-RF-01, NFR-INT-11): the scope-change action re-sets role suggestions by RS-21 from
+// T003 (TS-27; FR-010, FR-014, NFR-RF-01, NFR-INT-11): the scope-change action re-sets role suggestions by RS-31 from
 // both ends. Connector level only: no route calls the action until F-049 (G3 note W1). Suggestion rows are CREATED
 // THROUGH THE STORE (never written straight into the mock), then the interaction or the person moves, so the test
 // proves what the rule does and not what a seed said. A copy of the store's rule: early warning only (NFR-INT-11).
@@ -56,7 +56,7 @@ async function arrange() {
   return { interaction, person, pending, decided };
 }
 
-describe("RS-21 within the scope-change action: the interaction moves", () => {
+describe("RS-31 within the scope-change action: the interaction moves", () => {
   it("re-sets a pending and a decided suggestion to the stricter values of both ends, counting each once", async () => {
     const { interaction, person, pending, decided } = await arrange();
     const reply = await move("srih_interactions", interaction.id, interaction.version, "retail-facing", "sensitive");
@@ -69,11 +69,15 @@ describe("RS-21 within the scope-change action: the interaction moves", () => {
   });
 });
 
-describe("RS-21 within the scope-change action: the person moves", () => {
+describe("RS-31 within the scope-change action: the person moves", () => {
   it("re-sets the suggestions about that person, and a user who may open the interaction but not the person no longer gets the row", async () => {
     const { interaction, person, pending, decided } = await arrange();
-    const before = await records.call(networkOnly.hubUserId, "GET", `${API}/srih_aisuggestions?$select=srih_field`);
-    expect((before.body.value as unknown[]).length).toBe(2); // visible while the person is network / general
+    // The seeded pack also holds suggestion rows (PACK-AIS-10001 to 10013), so count only the two this test arranged.
+    const ownRows = async () => {
+      const reply = await records.call(networkOnly.hubUserId, "GET", `${API}/srih_aisuggestions?$select=srih_aisuggestionid`);
+      return (reply.body.value as { srih_aisuggestionid: string }[]).filter((row) => [pending.id, decided.id].includes(row.srih_aisuggestionid));
+    };
+    expect(await ownRows()).toHaveLength(2); // visible while the person is network / general
 
     const reply = await move("contacts", person.id, person.version, "retail-facing", "restricted");
     expect(reply.status).toBe(200);
@@ -84,7 +88,6 @@ describe("RS-21 within the scope-change action: the person moves", () => {
 
     const openedInteraction = await records.call(networkOnly.hubUserId, "GET", `${API}/srih_interactions(${interaction.id})?$select=srih_subject`);
     expect(openedInteraction.status).toBe(200);
-    const after = await records.call(networkOnly.hubUserId, "GET", `${API}/srih_aisuggestions?$select=srih_field`);
-    expect(after.body.value).toEqual([]);
+    expect(await ownRows()).toEqual([]);
   });
 });

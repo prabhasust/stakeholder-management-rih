@@ -34,6 +34,7 @@ paths:
   /api/v1/timeline/query:
     post:
       operationId: getTimeline
+      x-srih-role-lens: required
       summary: One page of the timeline of one person or organisation (FR-001 to FR-012)
       description: >
         POST keeps the keyword and filters out of the address and logs (FE-17, BE-20); changes nothing; takes no
@@ -77,6 +78,7 @@ paths:
   /api/v1/timeline/filter-choices:
     post:
       operationId: getTimelineFilterChoices
+      x-srih-role-lens: no-six-type-records
       summary: The values the timeline's filters may offer, from entries the user may open only (FR-012)
       description: >
         Worked out over the entries of this timeline the user may open (no draft of another user, no removed
@@ -146,6 +148,7 @@ paths:
   /api/v1/interactions/removed:
     get:
       operationId: listRemovedInteractions
+      x-srih-role-lens: required
       summary: The interactions of one removal kind in the user's scope, for the role that may restore them (FR-035)
       description: >
         The one exception to "a removed interaction leaves every list" (FR-035 Proposal). Offered only to a user who
@@ -182,6 +185,8 @@ paths:
   /api/v1/interactions/source-documents:
     get:
       operationId: listSourceDocuments
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "a pick list in the interaction form (P-07)"
       summary: Documents in the hub's document store that the signed-in user may open, to choose a source from (FR-024)
       description: >
         Through the documents gateway (CON-05) as the signed-in user: listFolders (the folders of the scopes and levels
@@ -210,6 +215,7 @@ paths:
   /api/v1/interactions/types:
     get:
       operationId: listInteractionTypes
+      x-srih-role-lens: no-six-type-records
       summary: The interaction types a user may pick, and for the hub administrator the stored list (FR-026; CR-F016-07)
       description: >
         types holds every active type of the setting interaction.types, so a type the administrator adds is listed on
@@ -238,6 +244,8 @@ paths:
   /api/v1/interactions/{id}:
     get:
       operationId: getInteraction
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one record, not a list"
       summary: One interaction as the signed-in user may see it (FR-016, FR-018)
       description: >
         404 for a missing, hidden, removed, or another user's draft interaction (one body). People: only those the user
@@ -428,6 +436,8 @@ paths:
   /api/v1/interactions/{id}/source:
     get:
       operationId: getInteractionSource
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one source, not a list"
       summary: Open the email, calendar event or document an interaction was made from, as the signed-in user (FR-023)
       description: >
         The interaction is read as the user first (404 if not openable). Then the source is read through its gateway as

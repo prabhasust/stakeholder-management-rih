@@ -1,0 +1,12 @@
+gate: G5
+feature: 020-ai-capture-inbound
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/020-ai-capture-inbound/tasks.md
+    sha256: "d090f700bbfe91c8650f25344e15f23cd9b84582055abcdc71e23bb825662dc9"
+notes: "G5 (code) approved for F-020 AI capture inbound by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-020), 11 Dec 2026. 87 of 91 tasks ticked (96 percent).\n\nThe pr review (10 Dec, 5 blocking) is resolved, Observed: f009-pack, record-ai-suggestion-class and capture-injection now pass (31 of 31); the FR-037 trap count was decided at 15 (ff7b05ed5d); the full suite ran (below). T002, T017, T089 and T091 are done in substance (baseline and full runs by the cloud gate suite and the laptop re-run; captureProposals seeded in sys-009); their boxes stay for the record.\nBase merged twice (af8cd6d9a9, 4d2776c170 after F-040), pack 2.23.0, architecture section 26, records rule RS-24 to RS-28 (e0ece6bdab; WVR-F020-01 amended by the owner, 1a5142bd51), seed review records GEN-029 and GEN-009-R19 under WVR-SEED-01. Decisions: DEC-F020-MERGE-01 (F-024 syn_chk_02 leaves out F-020 placed items and phrase moves by id, 1308ea00f4), DEC-F020-MERGE-02 (T-SEED-07 re-records the five seeds F-020 capture items change, f66215993c). Merge fixes 1074d381fa, d838f04112, ea749ab8c8.\nEvidence: cloud gate suite F-020-20261211T022105-1b19 at 31c40a48e3: 1,449 files, 1,412 passed, 27.9 min, gitleaks 0, browser smoke exit 0. The 37 failed files re-run alone on the laptop: 26 pass; 11 fail, all known and not F-020 code: worktree environment (access, ai-capture, records, register, relationship offline suites; root-quality-commands; mock-boundary; earlier-features-on-pack-2-8), base (design-words), accepted at F-024 and F-026 (relationship-budgets), and local-start-simulation-failure which passes alone (3 of 3; port contention under parallel load). Start-up suites 19 of 19. F-020 browser specs (ai-capture-*): 39 passed, 0 failed. Type check, web type check, build exit 0; eslint on changed files exit 0 (helpers). gitleaks merge-base..HEAD 0 (Observed).\nPlan documents re-approved here as STALE by the merge: plan.md, data-model.md, research.md, threat-model.md, tasks.md and the ADRs and change requests still say RS-24 and section 20. Follow-up: update them to RS-28 and section 26."

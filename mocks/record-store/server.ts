@@ -8,9 +8,10 @@ import type { AddressInfo } from "node:net";
 import { resolveSeededUserId, seededUserAliasIds } from "../../data/synthetic/seeded-users";
 import { getFaultBehavior } from "../shared/fault-modes";
 import {
-  findSeededUser, listSeededUsers, RECORDS_AUDIT_PERSONA_ID, RECORDS_DIRECTORY_SYNC_PERSONA_ID, RECORDS_REMINDER_CHECK_PERSONA_ID,
+  findSeededUser, listSeededUsers, RECORDS_AI_LOG_WRITER_PERSONA_ID, RECORDS_AUDIT_PERSONA_ID, RECORDS_DIRECTORY_SYNC_PERSONA_ID, RECORDS_REMINDER_CHECK_PERSONA_ID,
   RECORDS_SERVICE_PERSONA_ID, RECORDS_SERVICE_WRITER_ID, type SeededHubUser,
 } from "../shared/persona";
+import { aiLogWriterReply } from "./ai-suggestion-log-rule";
 import { reminderCheckReply } from "./reminder-read";
 import { applyChangeSet } from "./change-set";
 import { upsertInternalPerson } from "./directory-sync";
@@ -125,6 +126,8 @@ export interface RecordStoreRun {
   auditToken: string;
   /** F-021: the commitment reminder check's token for this run (RS-23). Accepted in simulated mode only. */
   reminderCheckToken: string;
+  /** F-020: the AI Suggestion log writer's token for this run (RS-28). Accepted in simulated mode only. */
+  aiLogWriterToken: string;
 }
 
 export interface ListeningRecordStoreMock {
@@ -153,12 +156,16 @@ export interface RecordStoreMock {
   readRows(runId: string, entitySet: string): ColumnValues[];
   /** Test hook (F-023 FR-004): removes one row, to show what a store without it gives. A reset puts it back. */
   removeRow(runId: string, entitySet: string, id: string): void;
+  /** Test hook (F-015 TS-06): adds seed rows after the start, as the pack's rows are added. A reset removes them. */
+  addSeedRows(runId: string, forms: ReadonlyArray<ColumnValues>): void;
   /**
    * Test hook (F-027 T-RF-03): changes columns of one row in place, as a change made after the report's last refresh,
    * with no door, rule or history. A reset puts it back.
    */
   changeRow(runId: string, entitySet: string, id: string, columns: ColumnValues): void;
   auditActions(runId: string, id: string): string[];
+  /** F-020 (RS-28e): the security events raised by refused writes to the AI Suggestion log (row id, rule id, time; no value). */
+  securityEvents(runId: string): Array<{ rowId: string; ruleId: string; time: string }>;
   associationCount(runId: string, id: string, navigation: string): number;
   /** Test hook (F-006 RS-14): makes the access log or the held-move table refuse writes, until set writable again. */
   setWritable(runId: string, entitySet: FailableTable, writable: boolean): void;
@@ -331,6 +338,8 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     const isAuditIdentity = found?.personaId === RECORDS_AUDIT_PERSONA_ID && mode === "simulated";
     // F-021 (RS-23): the background service's reminder check, accepted in simulated mode only.
     const isReminderCheck = found?.personaId === RECORDS_REMINDER_CHECK_PERSONA_ID && mode === "simulated";
+    // F-020 (RS-28): the AI Suggestion log writer, accepted in simulated mode only.
+    const isAiLogWriter = found?.personaId === RECORDS_AI_LOG_WRITER_PERSONA_ID && mode === "simulated";
     const seededUser = found && found.run.seedName === SEED_NAME ? findSeededUser(found.personaId) : undefined;
     // A test may have changed this user's access in this run; it is read on every call, so no decision is cached.
     // Changes are keyed by hub user id, so a change made through an alias applies whichever id the user calls with.
@@ -339,7 +348,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       ? withChanges(withSettingsAccess(seededUser), userChanges.get(`${found.run.runId}:${seededUser.personaId}`))
       : undefined;
     const store = found ? storeOf(found.run.runId) : undefined;
-    if (!found || !store || (!user && !isServiceIdentity && !isDirectorySync && !isAuditIdentity && !isReminderCheck)) {
+    if (!found || !store || (!user && !isServiceIdentity && !isDirectorySync && !isAuditIdentity && !isReminderCheck && !isAiLogWriter)) {
       return sendReply(response, errorReply(401, ERROR_CODES.unauthorised, "The access token is missing or not accepted."));
     }
     const { run } = found;
@@ -388,6 +397,18 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       return finish(operation?.name === "readChangeHistory"
         ? readAuditedChangeHistory(store, url.searchParams, origin, run.faultMode)
         : forbiddenReply("SRIH:RS-19 The audit identity may only read a change history."));
+    }
+
+    // F-020 (RS-28): the log writer creates log rows and sets each row's outcome once; every other call is refused to it.
+    if (isAiLogWriter) {
+      return finish(aiLogWriterReply({
+        store, faultMode: run.faultMode, headers: request.headers, method: request.method ?? "", pathname: url.pathname, body,
+        onWrite: (status) => {
+          manager.recordRequest(run.runId, {
+            requestIdentifier: callerRequestIdentifier(request.headers), fieldNames: [], dataClasses: [], outcome: `aiLogWriter:write:${status}`,
+          });
+        },
+      }));
     }
 
     // F-021 (RS-23): the reminder check reads the listed commitment facts and nothing else; a write, a log route or any other
@@ -446,7 +467,8 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       const directorySyncToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_DIRECTORY_SYNC_PERSONA_ID)?.credential ?? "";
       const auditToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_AUDIT_PERSONA_ID)?.credential ?? "";
       const reminderCheckToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_REMINDER_CHECK_PERSONA_ID)?.credential ?? "";
-      return { runId: run.runId, tokens, serviceToken, directorySyncToken, auditToken, reminderCheckToken };
+      const aiLogWriterToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_AI_LOG_WRITER_PERSONA_ID)?.credential ?? "";
+      return { runId: run.runId, tokens, serviceToken, directorySyncToken, auditToken, reminderCheckToken, aiLogWriterToken };
     },
     changeUserAccess(runId, personaId, changes) {
       userChanges.set(`${runId}:${hubUserIdOf(personaId)}`, changes);
@@ -495,11 +517,13 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     },
     readRows: (runId, entitySet) => (storeOf(runId)?.rowsOf(entitySet) ?? []).map((row) => ({ ...row.columns })),
     removeRow: (runId, entitySet, id) => storeOf(runId)?.removeForTest(entitySet, id),
+    addSeedRows: (runId, forms) => storeOf(runId)?.addSeedRecordsForTest(forms.map((mockSeedForm) => ({ mockSeedForm }))),
     changeRow: (runId, entitySet, id, columns) => {
       const row = storeOf(runId)?.find(entitySet, id);
       if (!row) throw new Error(`The records run holds no ${entitySet} row ${id}.`);
       Object.assign(row.columns, columns);
     },
+    securityEvents: (runId) => [...(storeOf(runId)?.securityEvents() ?? [])],
     auditActions: (runId, id) => storeOf(runId)?.auditActionsOf(id) ?? [],
     associationCount: (runId, id, navigation) => storeOf(runId)?.associationCount(id, navigation) ?? 0,
     setWritable: (runId, entitySet, writable) => storeOf(runId)?.setWritable(entitySet, writable),

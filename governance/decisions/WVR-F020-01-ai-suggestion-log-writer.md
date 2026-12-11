@@ -13,9 +13,9 @@
 - **Risk and who carries it:** faulty hub code could record a wrong outcome or empty a value. The
   product owner carries it, also holding the security lead role under waiver WVR-001.
 - **Compensating controls:**
-  - Records rule RS-24b: one update per row, only while `action` is empty; every other update is
-    refused (409 `outcome_recorded`). Delete is refused to everyone (RS-24c).
-  - The writer is refused to user tokens and to every other table (RS-24a); it never reads a
+  - Records rule RS-28b: one update per row, only while `action` is empty; every other update is
+    refused (409 `outcome_recorded`). Delete is refused to everyone (RS-28c).
+  - The writer is refused to user tokens and to every other table (RS-28a); it never reads a
     business record.
   - Each outcome update is one change set per item, tested by T-LOG-04 to T-LOG-07.
   - The writer may set the target record only to a record created by the same confirm, with a
@@ -23,7 +23,7 @@
   - Every refused write by the writer raises a security event (F-008), so misuse is seen before
     F-034 gives the log a screen.
   - Before the writer is first used in sandbox (a precondition, not a reminder), a person runs
-    T-SBX-03 and confirms in the real store a server-side control that enforces RS-24b (plug-in
+    T-SBX-03 and confirms in the real store a server-side control that enforces RS-28b (plug-in
     or column rule) and records it; a person lists the writer in the
     integration catalogue service uses of SYS-006 before G4.
 - **Open with this waiver:** a row written once cannot be corrected, and "no delete for anyone"
@@ -33,3 +33,5 @@
   (ADR-F020-05 option 3).
 - **Approved by:** Prabha Periasamy, product owner, also holding the security lead role under
   waiver WVR-001, 10 December 2026 (decided in chat, about 11:50; drafted by the coordinator agent).
+
+Amended 11 Dec 2026 (product owner): the records rule is RS-28 (parts a to c), not RS-24. The base merge before the F-020 code gate renumbered it because F-025 holds RS-24 on the base. Meaning unchanged.

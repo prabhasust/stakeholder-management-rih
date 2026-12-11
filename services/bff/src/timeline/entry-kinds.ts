@@ -6,6 +6,7 @@
 // connector or a service identity, so it cannot read anything the user may not.
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import type { RegisterReader } from "../register/register-reads";
+import type { RoleLensChoice } from "../role-lens/lens-input";
 
 /** Where an entry sits on the timeline: overdue and upcoming come before history. */
 export type TimelineGroup = "overdue" | "upcoming" | "history";
@@ -56,7 +57,13 @@ export interface TimelineKindCall {
   filters: TimelineFilterValues;
   /** The current time, used to say whether an entry is upcoming or history. */
   now: Date;
+  /** The role lens (F-015): absent, or with both roles null, is "All contexts". */
+  lens?: RoleLensChoice;
 }
+
+/** True when the lens has at least one role chosen. */
+export const lensIsSet = (lens: RoleLensChoice | undefined): lens is RoleLensChoice =>
+  lens !== undefined && (lens.internalRole !== null || lens.externalRole !== null);
 
 /**
  * The place of an entry in the order: group first, then date, then subject, then id.
@@ -102,6 +109,11 @@ export interface TimelineEntryKind {
   recordTypes: readonly TimelineRecordType[];
   /** The filters this kind can apply. When any other filter is chosen it adds nothing (FR-003). */
   supportedFilters: readonly TimelineFilterName[];
+  /**
+   * True when the kind applies the role lens to its entries (F-015 FR-022). A kind that does not say so adds its entries
+   * under "All contexts" and none while a role is chosen, so a chosen role never shows an entry it was not applied to.
+   */
+  supportsLens?: boolean;
   /** Up to `limit` entries strictly after `after` (null for the first page), in sort order. */
   page(call: TimelineKindCall, after: SortKey | null, limit: number): Promise<KindPage>;
   /**
@@ -139,9 +151,12 @@ export function registerTimelineEntryKind(kind: TimelineEntryKind): () => void {
 }
 
 /** The registered kinds that add entries to this record type's timeline and support every chosen filter. */
-export function kindsFor(recordType: TimelineRecordType, filters: TimelineFilterValues): TimelineEntryKind[] {
+export function kindsFor(recordType: TimelineRecordType, filters: TimelineFilterValues, lens?: RoleLensChoice): TimelineEntryKind[] {
   const chosen = (Object.keys(filters) as TimelineFilterName[]).filter((name) => filters[name] !== undefined);
   return [...kindsById.values()].filter(
-    (kind) => kind.recordTypes.includes(recordType) && chosen.every((name) => kind.supportedFilters.includes(name)),
+    (kind) => kind.recordTypes.includes(recordType)
+      && chosen.every((name) => kind.supportedFilters.includes(name))
+      // A kind that does not apply the lens adds nothing while a role is chosen (F-015 FR-022).
+      && (!lensIsSet(lens) || kind.supportsLens === true),
   );
 }

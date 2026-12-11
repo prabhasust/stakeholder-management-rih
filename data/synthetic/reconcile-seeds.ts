@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { isFaultFixture, reconcileSeedWithPack } from "./derive-seeds";
 import { isOutlookTarget } from "./mail-calendar-forms";
+import { MESSAGING_TARGET } from "./messaging-seed";
 import type { MockSeed } from "./seed-access";
 import type { SyntheticDataPack } from "./types";
 
@@ -80,7 +81,10 @@ function hasExactlyTheRoutedItems(seed: SeedFile, pack: PackSummary): boolean {
   // F-017: a mail or calendar seed holds one copy per owner (`SRC-006-U003`), so it is checked against the copies its
   // routed items give, by the same derivation the generator used.
   // F-027: the reports seed is built from the records seed, not from routed items; its own reconcile checks it.
-  if (isOutlookTarget(seed.targetSysId ?? "") || seed.targetSysId === "SYS-008") return reconcileSeedWithPack(pack as unknown as SyntheticDataPack, seed as unknown as MockSeed);
+  // F-040: the messaging seed likewise: only the routed messages are records, not the source records routed with them.
+  if (isOutlookTarget(seed.targetSysId ?? "") || seed.targetSysId === "SYS-008" || seed.targetSysId === MESSAGING_TARGET) {
+    return reconcileSeedWithPack(pack as unknown as SyntheticDataPack, seed as unknown as MockSeed);
+  }
   const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId ?? "")).map((item) => item.itemId).sort();
   const found = (seed.records ?? [])
     .filter((record) => !isFaultFixture({ mockSeedForm: record.mockSeedForm ?? {} }))

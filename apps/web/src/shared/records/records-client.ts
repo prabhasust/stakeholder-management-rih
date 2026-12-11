@@ -70,6 +70,14 @@ export interface RecordPage {
   records: RecordView[];
   pageSize: number;
   nextCursor?: string;
+  /** F-015: false when the lens read hit its limit, so the list may be short (W-15). Absent when no lens was sent. */
+  lensComplete?: boolean;
+}
+
+/** The role lens a list or search is asked with (F-015 FR-004): only a group that has a role chosen is present. */
+export interface LensParts {
+  internalRole?: string;
+  externalRole?: string;
 }
 
 export interface SearchPage extends RecordPage {
@@ -85,6 +93,7 @@ export interface ListQuery {
   includeArchived?: boolean;
   pageSize?: number;
   cursor?: string;
+  lens?: LensParts;
 }
 
 export interface SearchQuery {
@@ -92,6 +101,7 @@ export interface SearchQuery {
   fields: string[];
   pageSize?: number;
   cursor?: string;
+  lens?: LensParts;
 }
 
 /** A page, and whether the client had to start again from page 1 because the cursor no longer fitted. */
@@ -173,6 +183,8 @@ function listAddress(table: string, query: ListQuery): string {
   if (query.includeArchived === true) params.set("includeArchived", "true");
   if (query.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
   if (query.cursor !== undefined) params.set("cursor", query.cursor);
+  if (query.lens?.internalRole !== undefined) params.set("internalRole", query.lens.internalRole);
+  if (query.lens?.externalRole !== undefined) params.set("externalRole", query.lens.externalRole);
   return `/api/v1/records/${encodeURIComponent(table)}?${params.toString()}`;
 }
 
@@ -237,6 +249,7 @@ export function createRecordsClient(options: RecordsClientOptions): RecordsClien
     return withPageOneOnStaleCursor(query.cursor, async (cursor) => {
       // Only the properties the contract's SearchRequest allows, and no cursor property when there is none.
       const body: SearchQuery = { keyword: query.keyword, fields: query.fields };
+      if (query.lens !== undefined && (query.lens.internalRole !== undefined || query.lens.externalRole !== undefined)) body.lens = query.lens;
       if (query.pageSize !== undefined) body.pageSize = query.pageSize;
       if (cursor !== undefined) body.cursor = cursor;
       const path = `/api/v1/records/${encodeURIComponent(table)}/search`;

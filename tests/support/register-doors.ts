@@ -9,9 +9,8 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { userSeesRecord } from "../../data/synthetic/access-answer-key";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
-import { callBackend, type DoorReply } from "../helpers/record-doors";
+import { callBackend, type DoorReply, type StartedBackend } from "../helpers/record-doors";
 import { dereference, followRef, type Json } from "../helpers/openapi-refs";
-import type { StartedSystem } from "../helpers/started-system";
 import { DEFAULT_LOCAL_PROFILE } from "../../scripts/local-system/start-system";
 import { PATHS, recordsSeed, type Row, type SeedRecord } from "./register-pack";
 
@@ -102,58 +101,9 @@ export { onRunDay } from "./run-day";
 
 // ----- the records seed, as each seeded user may see it (F-006's rule, as the key generator uses it) -----
 
-let loadedUsers: SeededHubUserEntry[] | undefined;
-
-/** A seeded hub user's facts (roles, scopes, clearance) from the generated pack. */
-export function hubUser(hubUserId: string): SeededHubUserEntry {
-  loadedUsers ??= (JSON.parse(readFileSync(PATHS.seededHubUsers, "utf8")) as { seededHubUsers: SeededHubUserEntry[] }).seededHubUsers;
-  const user = loadedUsers.find((candidate) => candidate.hubUserId === hubUserId);
-  if (!user) throw new Error(`No seeded hub user ${hubUserId}.`);
-  return user;
-}
-
-const ID_COLUMN: Record<string, string> = {
-  accounts: "accountid", contacts: "contactid", srih_links: "srih_linkid", srih_interactions: "srih_interactionid",
-  srih_roles: "srih_roleid", srih_stakeholdergroups: "srih_stakeholdergroupid", srih_categories: "srih_categoryid",
-  srih_relationshipassignments: "srih_relationshipassignmentid",
-  // The records a page lists as linked (F-026 put them in the register key).
-  srih_commitments: "srih_commitmentid", srih_issues: "srih_issueid", srih_risks: "srih_riskid",
-};
-
-export interface SeedRow { id: string; entitySet: string; row: Row; record: SeedRecord }
-
-// The seed does not change during a run, and F-016 made it several times larger, so each table is worked out once: tests
-// call this inside loops, and a slow loop between requests lets the started backend close an idle connection.
-const seedTables = new Map<string, SeedRow[]>();
-// F-025 grew the seed again (assessments, interactions, links), and reading the file once for each of the eight tables took
-// about 7 s on the first call of a test, longer than a test may take. The file is read once.
-let seedRecords: ReturnType<typeof recordsSeed>["records"] | undefined;
-
-/** The seed rows of one table (fault fixtures left out), each with its id. */
-export function seedTable(entitySet: string): SeedRow[] {
-  const known = seedTables.get(entitySet);
-  if (known) return known;
-  seedRecords ??= recordsSeed().records;
-  const rows = seedRecords
-    .filter((record) => !record.itemId.startsWith("FAULT-") && record.mockSeedForm["@srih.entitySet"] === entitySet)
-    .map((record) => ({ id: String(record.mockSeedForm[ID_COLUMN[entitySet]]), entitySet, row: record.mockSeedForm, record }));
-  seedTables.set(entitySet, rows);
-  return rows;
-}
-
-/** One seed row by id, from any of the tables above. */
-export function seedRow(id: string): SeedRow | undefined {
-  for (const entitySet of Object.keys(ID_COLUMN)) {
-    const found = seedTable(entitySet).find((row) => row.id === id);
-    if (found) return found;
-  }
-  return undefined;
-}
-
-/** Whether a seeded user may open a seed row (F-006's rule: a viewing role, cleared to its scope and level). */
-export function userMayOpen(hubUserId: string, row: SeedRow): boolean {
-  return userSeesRecord(hubUser(hubUserId), row.entitySet, String(row.record.scope), row.record.sensitivity as "general" | "sensitive" | "restricted");
-}
+// The reading lives in seed-rows.ts (it breaks an import cycle through the started system); the names stay available here.
+export { hubUser, seedTable, seedRow, userMayOpen, type SeedRow } from "./seed-rows";
+import { seedTable, type SeedRow } from "./seed-rows";
 
 export const isArchived = (row: SeedRow): boolean => row.row.statecode === 1;
 
@@ -192,17 +142,17 @@ function queryOf(parameters: Record<string, string | number | boolean | undefine
 }
 
 export const registerDoors = {
-  listStakeholders: (system: StartedSystem, token: string, query: StakeholderQuery = {}, requestId?: string) =>
+  listStakeholders: (system: StartedBackend, token: string, query: StakeholderQuery = {}, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/stakeholders${queryOf({ ...query })}`, { requestId }),
-  searchStakeholders: (system: StartedSystem, token: string, body: Record<string, unknown>, requestId?: string) =>
+  searchStakeholders: (system: StartedBackend, token: string, body: Record<string, unknown>, requestId?: string) =>
     callBackend(system, token, "POST", "/api/v1/register/stakeholders/search", { body, requestId }),
-  getPersonRecord: (system: StartedSystem, token: string, id: string, requestId?: string) =>
+  getPersonRecord: (system: StartedBackend, token: string, id: string, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/people/${id}`, { requestId }),
-  getOrganisationRecord: (system: StartedSystem, token: string, id: string, requestId?: string) =>
+  getOrganisationRecord: (system: StartedBackend, token: string, id: string, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/organisations/${id}`, { requestId }),
-  listOrganisationPeople: (system: StartedSystem, token: string, id: string, query: { includeArchived?: boolean; pageSize?: number; cursor?: string } = {}, requestId?: string) =>
+  listOrganisationPeople: (system: StartedBackend, token: string, id: string, query: { includeArchived?: boolean; pageSize?: number; cursor?: string } = {}, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/organisations/${id}/people${queryOf({ ...query })}`, { requestId }),
-  listReferenceValues: (system: StartedSystem, token: string, list: string, query: { includeRetired?: boolean; pageSize?: number; cursor?: string } = {}, requestId?: string) =>
+  listReferenceValues: (system: StartedBackend, token: string, list: string, query: { includeRetired?: boolean; pageSize?: number; cursor?: string } = {}, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/reference-values/${list}${queryOf({ ...query })}`, { requestId }),
 };
 
@@ -224,7 +174,7 @@ export interface Card {
 }
 
 /** Every card of a list, following nextCursor; fails the test when a page is not 200. */
-export async function allCards(system: StartedSystem, token: string, query: StakeholderQuery = {}): Promise<Card[]> {
+export async function allCards(system: StartedBackend, token: string, query: StakeholderQuery = {}): Promise<Card[]> {
   const cards: Card[] = [];
   let cursor: string | undefined;
   let pages = 0;
@@ -239,7 +189,7 @@ export async function allCards(system: StartedSystem, token: string, query: Stak
 }
 
 /** Every person card of an organisation's people list, following nextCursor. */
-export async function allOrganisationPeople(system: StartedSystem, token: string, id: string): Promise<Card[]> {
+export async function allOrganisationPeople(system: StartedBackend, token: string, id: string): Promise<Card[]> {
   const cards: Card[] = [];
   let cursor: string | undefined;
   let pages = 0;
@@ -256,7 +206,7 @@ export async function allOrganisationPeople(system: StartedSystem, token: string
 export interface ReferenceValueReply { id: string; list: string; name: string; active: boolean; version: string }
 
 /** Every value of one reference list, following nextCursor. */
-export async function allReferenceValues(system: StartedSystem, token: string, list: string, includeRetired: boolean): Promise<ReferenceValueReply[]> {
+export async function allReferenceValues(system: StartedBackend, token: string, list: string, includeRetired: boolean): Promise<ReferenceValueReply[]> {
   const values: ReferenceValueReply[] = [];
   let cursor: string | undefined;
   let pages = 0;

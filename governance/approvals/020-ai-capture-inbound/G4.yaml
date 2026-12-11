@@ -1,0 +1,12 @@
+gate: G4
+feature: 020-ai-capture-inbound
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/020-ai-capture-inbound/tasks.md
+    sha256: "d090f700bbfe91c8650f25344e15f23cd9b84582055abcdc71e23bb825662dc9"
+notes: "Updated during implementation; re-approved at the code gate."
