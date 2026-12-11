@@ -13,6 +13,7 @@ import { hubIdOfItem, hubIdOfRole, organisationOfPersonItem } from "../support/r
 import { userOfProfile } from "../support/role-lens-doors";
 import { changeAiSettings, interactionIdOfCase } from "../support/role-lens-drafts";
 import { sweepProfilePath } from "../support/register-doors";
+import { seedTable, userMayOpen } from "../support/seed-rows";
 
 let system: StartedSystem;
 beforeAll(async () => {
@@ -28,8 +29,8 @@ const ALL_ON = { peopleMode: "suggest", rolesMode: "suggest", aiSwitch: "on" } a
 // The corrected budgets of nfr-verification-plan.md, on the Local pack, counted as every door's store calls (the signed-in user's
 // settings read is one of them, as in F-016's budgets). Measured 11 Dec 2026; the plan's first figures left out that read, the organisation
 // read of the suggested people, the links and roles reads of the save, and the draft-owner read the reader makes for each link it
-// returns (the choices door finds seven such links of the retired role on the Local pack).
-const BUDGET = { choices: 10, suggestions: 10, suggestionsNonePending: 3, update: 12, confirm: 10 };
+// returns. The choices budget is the plan's formula, worked out from the pack (choicesBudget below), not a fixed number.
+const BUDGET = { suggestions: 10, suggestionsNonePending: 3, update: 12, confirm: 10 };
 const measured: Record<string, number> = {};
 const kinds: Record<string, string[]> = {};
 /** Each request the CON-08 client sends, by request id: the path and fields asked for, so a count over budget names its reads. */
@@ -65,12 +66,30 @@ const personItem = () => entry().surfaces![0].subject!;
 const OWNER = () => hubIdOfRole("Owner");
 const token = () => system.tokenFor(reader());
 
+/**
+ * The getRoleLensChoices budget of nfr-verification-plan.md, worked out from the records seed by its formula: the settings read,
+ * the role list, one link read for each retired role, and one draft-owner read for each link of a retired role the reader may
+ * open (by the link's own scope and sensitivity, F-006's rule as the key reads it). Later features' rows count like any other:
+ * F-034 added the retired role "Former Advisor" and its link, so the budget grows with them, as the plan says it does.
+ */
+function choicesBudget(readerId: string): { budget: number; retiredRoles: number; retiredRoleLinks: number } {
+  const retired = new Set(seedTable("srih_roles").filter((role) => role.row.srih_active === false).map((role) => role.id.toLowerCase()));
+  const retiredRoleLinks = seedTable("srih_links").filter((link) =>
+    link.row.statecode !== 1 && retired.has(String(link.row._srih_role_value ?? "").toLowerCase()) && userMayOpen(readerId, link)).length;
+  return { budget: 1 + 1 + retired.size + retiredRoleLinks, retiredRoles: retired.size, retiredRoleLinks };
+}
+
 /** C: the records a person's page holds before any lens (the key's All contexts list of LS-01). */
 const candidates = (item: string) => entry().surfaces!.find((surface) => surface.surface === "LS-01" && surface.subject === item && Object.keys(surface.choice).length === 0)!.listed.length;
 
 describe("TS-24 store calls per request stay within the plan's budgets (NFR-001)", () => {
   it("nfr_001 getRoleLensChoices makes at most 2 calls (the role list, and one read for each retired role)", async () => {
-    expect(await measure("getRoleLensChoices", async (requestId) => callBackend(system, await token(), "GET", "/api/v1/role-lens/choices", { requestId }))).toBeLessThanOrEqual(BUDGET.choices);
+    const { budget, retiredRoles, retiredRoleLinks } = choicesBudget(reader());
+    // The formula must see the pack's retired roles and their links, or it would allow only the two fixed reads.
+    expect(retiredRoles, "retired roles in the pack").toBeGreaterThan(0);
+    expect(retiredRoleLinks, "links of a retired role the reader may open").toBeGreaterThan(0);
+    const calls = await measure("getRoleLensChoices", async (requestId) => callBackend(system, await token(), "GET", "/api/v1/role-lens/choices", { requestId }));
+    expect(calls, `choices: ${calls}, budget ${budget} (2 + ${retiredRoles} retired roles + ${retiredRoleLinks} links)`).toBeLessThanOrEqual(budget);
   });
 
   it("nfr_001 listLinkedRecords (person) makes at most F-014's person reads + ceil(C / 30) link reads + 1", async () => {
