@@ -270,3 +270,25 @@ variable "build_trigger_tag" {
   type        = string
   default     = "^sdd-cloud-image-.+$"
 }
+
+variable "enable_egress_allow_list" {
+  description = "Send every job's traffic through the sdd-egress network, which allows out only egress_allowed_domains and Google APIs (T056). Off: Cloud Run's own egress. Costs money while on (network.tf)."
+  type        = bool
+  default     = false
+}
+
+variable "egress_allowed_domains" {
+  description = "The sites the jobs may reach on HTTPS when the egress allow list is on, as exact host names (no wildcards: Cloud NGFW FQDN objects do not take them)."
+  type        = list(string)
+  default     = ["api.anthropic.com", "registry.npmjs.org"]
+  validation {
+    condition     = length(var.egress_allowed_domains) > 0 && alltrue([for name in var.egress_allowed_domains : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", name))])
+    error_message = "egress_allowed_domains must be exact host names, such as api.anthropic.com: no wildcard, scheme, path or port."
+  }
+}
+
+variable "egress_subnet_range" {
+  description = "The private address range of the sdd-egress subnet. Each running task takes addresses from it, so keep it at /24 or larger."
+  type        = string
+  default     = "10.80.0.0/24"
+}

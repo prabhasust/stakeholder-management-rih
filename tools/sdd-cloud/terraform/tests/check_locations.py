@@ -21,6 +21,9 @@ AUSTRALIAN_PREFIX = "australia-"
 TYPES_WITH_A_LOCATION = {
     "google_artifact_registry_repository",
     "google_cloudbuild_trigger",          # a trigger with no location is global (T055)
+    "google_compute_router",              # T056: the egress network's router, NAT and subnet
+    "google_compute_router_nat",
+    "google_compute_subnetwork",
     "google_cloud_run_v2_job",
     "google_cloud_scheduler_job",
     "google_logging_project_bucket_config",

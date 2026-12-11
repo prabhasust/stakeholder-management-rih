@@ -62,13 +62,18 @@ def test_nfr05_a_location_outside_australia_or_missing_fails(tmp_path, name, pro
     assert result.returncode == 1
     assert problem in result.stdout
 
-def test_nfr05_a_build_trigger_with_no_location_fails(tmp_path):
-    # T055: a Cloud Build trigger with no location is a global one, whose builds may run outside Australia.
+
+@pytest.mark.parametrize("address, kind", [
+    ("google_cloudbuild_trigger.image[0]", "google_cloudbuild_trigger"),    # T055: a global trigger
+    ("google_compute_subnetwork.egress[0]", "google_compute_subnetwork"),  # T056: the egress network
+    ("google_compute_router_nat.egress[0]", "google_compute_router_nat"),
+])
+def test_nfr05_a_phase_5_resource_with_no_location_fails(tmp_path, address, kind):
+    # Each of these has a region or location when made right; one without may be outside Australia.
     state = {"values": {"root_module": {"resources": [
-        {"address": "google_cloudbuild_trigger.image[0]", "mode": "managed", "type": "google_cloudbuild_trigger",
-         "values": {"name": "sdd-cloud-image", "filename": "tools/sdd-cloud/image/cloudbuild.yaml"}}]}}}
+        {"address": address, "mode": "managed", "type": kind, "values": {"name": "sdd-synthetic"}}]}}}
 
     result = run_check(tmp_path, state)
 
     assert result.returncode == 1
-    assert "google_cloudbuild_trigger.image[0] has no location" in result.stdout
+    assert f"{address} has no location" in result.stdout
