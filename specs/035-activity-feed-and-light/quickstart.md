@@ -5,7 +5,7 @@
 ## Prerequisites
 
 - Node.js `24.18.0`, npm `11.16.0` (`package.json` `engines`); no tenant, no internet.
-- `npm ci`, then `npm run generate` (pack 2.24.0 with the activity cases; the number is the next free minor at the merge, DEC-F035-08), `npm run validate`, `npm run reconcile`.
+- `npm ci`, then `npm run generate` (pack 2.27.0 with the activity cases; the number is the next free minor at the merge, DEC-F035-08), `npm run validate`, `npm run reconcile`.
 
 ## Scenarios
 

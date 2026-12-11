@@ -59,7 +59,7 @@ describe("T-ACC-04 mock decision for every seed item", () => {
         const decided = canSeeRecord(user, entitySet, record.scope, record.sensitivity)
           && !(draft !== undefined && hidesDraftInteraction(draft.status, draft.owner, user.personaId))
           && !isAnotherUsersRow(user, { entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isAnotherUsersRow>[1])
-          // F-035 RS-30: a follow, mention or noted mark is seen only by the users it names.
+          // F-035 RS-37: a follow, mention or noted mark is seen only by the users it names.
           && !isNotAPartyTo(user, { entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isNotAPartyTo>[1]);
         expect(decided, `${record.itemId} ${user.personaId}`).toBe(expected);
       }

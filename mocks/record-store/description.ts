@@ -63,10 +63,10 @@ const RULES: MockRule[] = [
   { ruleId: "RS-28", summary: "Rows of srih_aisuggestions (the AI Suggestion log) are created only by the log writer persona, which sets each row's outcome once (409 outcome_recorded after that) and may re-target a row only to a record the same confirm made (403 target_not_from_this_confirm); no user token writes the log, nothing is deleted, the writer reads no record, and every refused write raises one security event holding the row id, the rule id and the time. While its target is a capture item a row is read only by that item's owner." },
   // F-033 CR-F033-01 part E: the next free id after F-020's RS-28 (F-024 and F-020 merged first, so it moved from RS-25).
   { ruleId: "RS-29", summary: "A change to a row of srih_sessionproposals (the decision) is refused with 403 unless the caller is the participant the proposal's session names, whatever their role; a proposal takes its session's scope and level." },
-  // F-035 CR-F035-01. RS-29 and RS-30 are the next free ids after F-020's RS-28 (F-024 and F-020 merged first, so the
-  // F-035 rules moved from RS-25 and RS-26).
-  { ruleId: "RS-29", summary: "Rows of srih_activities and srih_mentions are created and read only: every change, archive and delete is refused with 403, for every user. A row of srih_follows, srih_mentions or srih_notedmarks takes the scope and sensitivity of its record (RS-02)." },
-  { ruleId: "RS-30", summary: "A row of srih_follows, srih_mentions or srih_notedmarks is seen only by the hub users its party columns name; for anyone else it is as missing (404, left out of lists, search and counts), before scope and level are judged. A create names the caller in its first party column or is answered as missing." },
+  // F-035 CR-F035-01. RS-36 and RS-37 are the next free ids after F-034's RS-32 to RS-35 (F-033 holds RS-29 on the base,
+  // F-015 RS-31 and F-034 RS-32 to RS-35; the F-035 rules were RS-25 and RS-26, then RS-29 and RS-30).
+  { ruleId: "RS-36", summary: "Rows of srih_activities and srih_mentions are created and read only: every change, archive and delete is refused with 403, for every user. A row of srih_follows, srih_mentions or srih_notedmarks takes the scope and sensitivity of its record (RS-02)." },
+  { ruleId: "RS-37", summary: "A row of srih_follows, srih_mentions or srih_notedmarks is seen only by the hub users its party columns name; for anyone else it is as missing (404, left out of lists, search and counts), before scope and level are judged. A create names the caller in its first party column or is answered as missing." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

@@ -6835,7 +6835,7 @@ Deltas from the plan-stage text:
 
 **Processing locations and rollback**: unchanged from §21.5 and §21.6 (no new service, region or model).
 
-## 27. F-035 activity feed and light social features (built in simulated mode; awaiting G5)
+## 30. F-035 activity feed and light social features (built in simulated mode; awaiting G5)
 
 **Source**: `specs/035-activity-feed-and-light/plan.md`, ADR-F035-01 to ADR-F035-03, CR-F035-01 to CR-F035-06,
 contracts `activity-bff.openapi.yaml` (10 operations) and `activity-screens-ui.md`. **Status**: Checked against the code at
@@ -6860,7 +6860,7 @@ files named; sequence S1 to S7 are exercised by the system tests `activity-feed`
 - The "Activity" tab is registered for person, organisation, commitment and issue pages; a commitment page gains a "Details" tab
   strip as a result (CR-F035-04 C).
 
-### 27.1 Context (delta)
+### 30.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
@@ -6871,7 +6871,7 @@ New for F-035: the activity doors (5 read, 5 write), four tables in SYS-006 (`sr
 identity or direct call from the browser. Teams (SYS-003, CON-04) and Outlook mail (SYS-002, CON-02) are **not** reached:
 mentions stay in the hub; delivery by Teams or mail is F-032's.
 
-### 27.2 Containers (delta)
+### 30.2 Containers (delta)
 
 ```text
 Web app
@@ -6894,7 +6894,7 @@ Backend-for-frontend
 packages/canonical-model: + activity, follow, mention, noted-mark schemas (CR-F035-01 A)
 packages/access-model: + x-party-columns (owner-only widened), rights party-is-caller / actor-is-caller (CR-F035-02)
 Mocks
-  records mock: + RS-29 (srih_activities, srih_mentions create and read only), RS-30 (party-only rows on
+  records mock: + RS-36 (srih_activities, srih_mentions create and read only), RS-37 (party-only rows on
                 srih_follows, srih_mentions, srih_notedmarks) (CR-F035-01 C)
   ring-fence probe: + five read door ids (CR-F035-02 E)
 ```
@@ -6903,7 +6903,7 @@ Mocks
 the signed-in user (store row security; party-only rows; append-only on activities and mentions; the mock applies its
 copy). No new boundary. The generic record doors of F-013 refuse the four new tables (CR-F035-02 D).
 
-### 27.3 Data flows
+### 30.3 Data flows
 
 1. Feed: followed and owned records (each ≤ 500) read as the user → five sources (activity entries, commitment history,
    overdue worked out, mentions to the user, the user's own mentions) read by keyset from the Canberra window start →
@@ -6917,7 +6917,7 @@ copy). No new boundary. The generic record doors of F-013 refuse the four new ta
 6. A change in F-014, F-016, F-018 or F-021: the owning door adds one activity row (field names only, opinion names
    dropped) to its change set; both saved or neither.
 
-### 27.4 Text sequences (each with its failure path)
+### 30.4 Text sequences (each with its failure path)
 
 **S1 — Open the feed**
 
@@ -7004,19 +7004,19 @@ Backend --> Web app: 200 colleagues (HubUserRef)
 Failure paths: q too short or long -> 400 field q; directory unreadable -> 503.
 ```
 
-### 27.5 Processing locations
+### 30.5 Processing locations
 
 As §3: browser and backend on loopback (hosting F-011); the four tables in SYS-006 per the integration catalogue. No new
 region, service or model.
 
-### 27.6 Rollback
+### 30.6 Rollback
 
 Revert the F-035 merge commits (the six CRs with them) and run `npm run generate` to rebuild pack 2.17.0. The four tables
 keep any rows saved while F-035 was live; nothing reads them after the revert, and a person decides whether to drop
 them. The F-014, F-016, F-018 and F-021 doors stop writing entries. Revert F-022, F-031 or F-032 first if they have
 merged and call `activityWriteOf` or `feed-words.ts`.
 
-### 27.7 Sources
+### 30.7 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

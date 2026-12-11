@@ -101,12 +101,12 @@ const KIND_CODES = {
   // F-024 (T019): a document's links to further records, and its change history.
   "document-link": { prefix: "DLK", guid: "001a" },
   "document-history": { prefix: "DHI", guid: "001b" },
-  // F-035 (T009): the feed entries, follows, mentions and noted marks. 001c to 001f are the next free codes after the
-  // F-024 codes 001a and 001b (F-024 merged first, so the F-035 codes moved from 001a to 001d).
-  activity: { prefix: "ACT", guid: "001c" },
-  follow: { prefix: "FOL", guid: "001d" },
-  mention: { prefix: "MEN", guid: "001e" },
-  "noted-mark": { prefix: "NTD", guid: "001f" },
+  // F-035 (T009): the feed entries, follows, mentions and noted marks. 0025 to 0028 are the next free codes: F-024 holds
+  // 001a and 001b on the base, F-015 stages 001c and F-034 0020 to 0024 (the F-035 codes were 001a to 001d, then 001c to 001f).
+  activity: { prefix: "ACT", guid: "0025" },
+  follow: { prefix: "FOL", guid: "0026" },
+  mention: { prefix: "MEN", guid: "0027" },
+  "noted-mark": { prefix: "NTD", guid: "0028" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;

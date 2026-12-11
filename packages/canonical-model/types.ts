@@ -173,7 +173,7 @@ export interface CommitmentHistory extends RecordBase {
 /** The tables a feed item, a follow, a mention or a noted mark can be about (F-035 data-model §1). */
 export type ActivityRecordTable = "person" | "organisation" | "issue" | "commitment";
 
-/** One change to a record, as the hub wrote it. Created and read, never changed (RS-29). No value of any field is kept. */
+/** One change to a record, as the hub wrote it. Created and read, never changed (RS-36). No value of any field is kept. */
 export interface Activity extends RecordBase {
   recordTable?: ActivityRecordTable;
   record?: string;
@@ -191,7 +191,7 @@ export interface Activity extends RecordBase {
   related?: string | null;
 }
 
-/** A user following a record. Only that user reads it (RS-30). */
+/** A user following a record. Only that user reads it (RS-37). */
 export interface Follow extends RecordBase {
   follower?: string;
   recordTable?: "person" | "organisation" | "issue";
@@ -201,7 +201,7 @@ export interface Follow extends RecordBase {
   stoppedOn?: string | null;
 }
 
-/** One notice to one colleague. No free text. Created and read, never changed (RS-29); read only by its two parties (RS-30). */
+/** One notice to one colleague. No free text. Created and read, never changed (RS-36); read only by its two parties (RS-37). */
 export interface Mention extends RecordBase {
   mentionKey?: string;
   author?: string;
@@ -212,7 +212,7 @@ export interface Mention extends RecordBase {
   sentOn?: string;
 }
 
-/** A user's "Noted" on a feed item. Read by the one who noted and by the item's author (RS-30). */
+/** A user's "Noted" on a feed item. Read by the one who noted and by the item's author (RS-37). */
 export interface NotedMark extends RecordBase {
   notedBy?: string;
   itemAuthor?: string | null;

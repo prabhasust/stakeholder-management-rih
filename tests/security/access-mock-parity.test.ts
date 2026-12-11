@@ -110,7 +110,7 @@ describe("T-PAR-01 the hub decision and the mock's copy on every recordVisibilit
       const mockVisible = canSeeRecord(mock, record.entitySet, record.scope, record.sensitivity)
         && !(draft !== undefined && hidesDraftInteraction(draft.status, draft.owner, row.hubUserId))
         && !isAnotherUsersRow(mock, { entitySet: record.entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isAnotherUsersRow>[1])
-        // F-035 RS-30: the mock's copy of the party-only rule (a follow, a mention, a noted mark).
+        // F-035 RS-37: the mock's copy of the party-only rule (a follow, a mention, a noted mark).
         && !isNotAPartyTo(mock, { entitySet: record.entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isNotAPartyTo>[1]);
       // The hub's empty fields for this record: its hidden fields that belong to the record's table.
       // A field is written with its table in camel case (`captureItem.noteText`, F-018), the table name with hyphens.

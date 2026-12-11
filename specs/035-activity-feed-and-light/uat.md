@@ -3,7 +3,7 @@
 
 **Needs input.** The agent drafted these from the user stories of `spec.md`. People run them and record the results; only the business owner signs.
 
-All data is from the synthetic pack (2.24.0 on this branch). A run in `simulated` mode is early warning only. Evidence for access rules, ring-fence and sensitivity behaviour comes only from the real record store in sandbox mode (NFR-INT-11), run by a person (`sandbox-handoff.md`, T075).
+All data is from the synthetic pack (2.27.0 on this branch). A run in `simulated` mode is early warning only. Evidence for access rules, ring-fence and sensitivity behaviour comes only from the real record store in sandbox mode (NFR-INT-11), run by a person (`sandbox-handoff.md`, T075).
 
 ## Scenarios
 

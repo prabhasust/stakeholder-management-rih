@@ -1,4 +1,4 @@
-// RS-30 (F-035 CR-F035-01 part C, CR-F035-02 A; FR-008, FR-020): a row of a table that names party columns in the contract
+// RS-37 (F-035 CR-F035-01 part C, CR-F035-02 A; FR-008, FR-020): a row of a table that names party columns in the contract
 // (`x-party-columns`: follow, mention, noted mark) belongs to the hub users those columns name. Every other user gets the
 // answer for a missing row, before scope and level are judged. A copy of the access rule in CR-F035-02 part A: early
 // warning only (NFR-INT-11); evidence for the rule comes from the real store and the access model.

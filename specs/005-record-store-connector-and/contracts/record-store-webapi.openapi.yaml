@@ -1062,7 +1062,7 @@ components:
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
       description: |
-        F-035 CR-F035-01. One change to a person, organisation, issue or commitment. Create and read only (RS-29). It takes
+        F-035 CR-F035-01. One change to a person, organisation, issue or commitment. Create and read only (RS-36). It takes
         its record's scope and sensitivity (RS-02). Holds no value of any field. The record and the people are plain id
         columns, not lookups (ASSUMPTION: a person confirms the real store's form in sandbox, OI-F035-02).
       x-required-on-create: [srih_recordtable, srih_record, srih_change, srih_occurredon]
@@ -1085,7 +1085,7 @@ components:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
-      description: F-035 CR-F035-01. One user following one record. Read only by that user (RS-30). Takes its record's scope and sensitivity (RS-02).
+      description: F-035 CR-F035-01. One user following one record. Read only by that user (RS-37). Takes its record's scope and sensitivity (RS-02).
       x-required-on-create: [srih_follower, srih_recordtable, srih_record, srih_following, srih_since]
       x-scope-rule: "child-of:<record>"
       x-party-columns: [srih_follower]
@@ -1101,7 +1101,7 @@ components:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
-      description: F-035 CR-F035-01. One notice to one colleague. No free text. Create and read only (RS-29); read only by its two parties (RS-30).
+      description: F-035 CR-F035-01. One notice to one colleague. No free text. Create and read only (RS-36); read only by its two parties (RS-37).
       x-required-on-create: [srih_mentionkey, srih_author, srih_authorname, srih_recipient, srih_recordtable, srih_record, srih_senton]
       x-scope-rule: "child-of:<record>"
       x-party-columns: [srih_author, srih_recipient]
@@ -1118,7 +1118,7 @@ components:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
-      description: F-035 CR-F035-01. One user's "Noted" on one feed item. Read by the one who noted and by the item's author (RS-30).
+      description: F-035 CR-F035-01. One user's "Noted" on one feed item. Read by the one who noted and by the item's author (RS-37).
       x-required-on-create: [srih_notedby, srih_itemkind, srih_itemid, srih_recordtable, srih_record, srih_noted, srih_notedon]
       x-scope-rule: "child-of:<record>"
       x-party-columns: [srih_notedby, srih_itemauthor]
