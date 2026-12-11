@@ -178,3 +178,8 @@ the F-025 merge), so it is not caused by F-015. The full `npm test` is still for
   - Seed routing rules: none moved (the base ends at `R11`; F-015 adds none).
 - **Regenerated**: `npm run generate` from the merged code, 3,575 items; a second run changed nothing. `sys-001.json` and
   `sys-001-changes.json` equal the base apart from the pack version, the generation id and the review id.
+
+## Coordinator note (11 Dec, after the mid-build base merge)
+- Seed review records GEN-027 and GEN-009-R17 are written (WVR-SEED-01, version-only; the stop note for 2.20.0 is resolved by the base merge).
+- Fix first in the next round: tests/security/rs21-scope-change.test.ts ("the person moves", 3 visible not 2) and tests/system/role-lens-faults.test.ts (duplicate createRecord, srih_aisuggestions 15 not 2). Both T003 tests assumed no seeded suggestion rows; T011 now seeds PACK-AIS-10001 to 10013. Make each test count only the rows it arranged (filter by its own ids) or take the seeded count from the answer key; do not loosen what is asserted about its own rows.
+- Then carry on from T013 in order, ticking and committing each task when its test passes.
